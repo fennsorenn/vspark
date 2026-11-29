@@ -2428,11 +2428,13 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     retarget?: boolean;
     fps?: number;
     historyShift?: 'none' | 'every' | 'alternate';
+    tracker?: string;
   };
   const camera = cfg.camera ?? 0;
   const retarget = cfg.retarget ?? false;
   const fps = cfg.fps ?? 10;
   const historyShift = cfg.historyShift ?? 'none';
+  const tracker = cfg.tracker ?? 'mg3';
   const previewOpen = useEditorStore(
     (s) => s.learnedPreviewBehavior === comp.id
   );
@@ -2639,6 +2641,46 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
               >
                 {t('learned.retargetInactive', {
                   reason: status.retarget.reason ?? '',
+                })}
+              </div>
+            )}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+        <span style={labelStyle}>{t('learned.tracker')}</span>
+        <div style={{ flex: 1 }}>
+          <select
+            className="vs-learned-tracker"
+            style={{ ...inputStyle, width: '100%', cursor: 'pointer' }}
+            value={tracker}
+            onChange={(e) => save({ tracker: e.target.value })}
+          >
+            {(status?.trackers?.length
+              ? status.trackers
+              : [{ name: tracker, label: tracker }]
+            ).map((o) => (
+              <option key={o.name} value={o.name}>
+                {t(`learned.trackerOptions.${o.name}`, {
+                  defaultValue: o.label,
+                })}
+              </option>
+            ))}
+          </select>
+          <div style={{ fontSize: 10, color: '#777', lineHeight: 1.4 }}>
+            {t('learned.trackerHint')}
+          </div>
+          {status?.state === 'running' &&
+            status.tracker !== undefined &&
+            status.tracker !== tracker && (
+              <div
+                className="vs-learned-tracker-state"
+                style={{ fontSize: 10, color: '#facc15' }}
+              >
+                {t('learned.trackerMismatch', {
+                  tracker: t(`learned.trackerOptions.${status.tracker}`, {
+                    defaultValue: status.tracker,
+                  }),
                 })}
               </div>
             )}

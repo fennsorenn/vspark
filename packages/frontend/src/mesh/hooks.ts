@@ -118,6 +118,9 @@ export interface LearnedRuntimeStatus {
     fps: number;
     historyShift: 'none' | 'every' | 'alternate' | null;
   };
+  /** Tracker in use and the ones the runtime offers (absent: an older runtime). */
+  tracker?: string;
+  trackers?: Array<{ name: string; label: string }>;
 }
 
 /** Every receiver's status this tab holds, by behavior id. */

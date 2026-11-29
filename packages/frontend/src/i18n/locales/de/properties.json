@@ -476,6 +476,16 @@
     "retarget": "Retarget",
     "retargetLabel": "An die Proportionen des Avatars anpassen",
     "retargetInactive": "Nicht aktiv: {{reason}}",
+    "tracker": "Tracker",
+    "trackerOptions": {
+      "mg3": "Merger mg3 (Standard)",
+      "m1": "M1-Lifter (Oberkörper)",
+      "s2h": "Joint-Modell s2h",
+      "nz2b": "Joint-Modell nz2b",
+      "algo": "Deterministisch (angepasstes Skelett)"
+    },
+    "trackerHint": "Wechselt live, zum Vergleich. Der deterministische Tracker braucht mehr CPU.",
+    "trackerMismatch": "Die Runtime nutzt {{tracker}} (sie bietet den gewählten Tracker eventuell nicht an).",
     "restart": "Runtime neu starten",
     "restarting": "Startet neu…",
     "restartHint": "Beendet die Runtime und startet sie neu, z. B. wenn die Kamera keine Bilder mehr liefert",

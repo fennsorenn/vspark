@@ -21,6 +21,7 @@ import { loadVrmSkeleton } from '../../vrm/skeleton.js';
 import type { VrmSkeletonData } from '../../vrm/skeleton.js';
 import { join } from 'path';
 import {
+  DEFAULT_TRACKER,
   LearnedRuntime,
   learnedRuntimeDir,
   type RuntimeStatus,
@@ -767,6 +768,10 @@ export class VmcManager {
       )
         ? (config.historyShift as 'every' | 'alternate')
         : 'none',
+      tracker:
+        typeof config.tracker === 'string' && config.tracker
+          ? config.tracker
+          : DEFAULT_TRACKER,
     });
   }
 

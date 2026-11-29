@@ -14,8 +14,9 @@ import { PREVIEW_OFF, type PreviewWanted } from './preview.js';
  *
  * Control runs over the child's stdin/stdout as JSON lines (motiontracker
  * `service/src/mtservice/cli.py`): commands `avatar` / `camera` / `retarget` /
- * `preview` / `fps` / `history_shift` / `stop` in, events `ready` / `status` /
- * `retarget` / `settings` / `preview` / `error` / `stopped` out. Closing stdin stops it,
+ * `preview` / `fps` / `history_shift` / `tracker` / `stop` in, events `ready` /
+ * `status` / `retarget` / `settings` / `tracker` / `preview` / `error` /
+ * `stopped` out. Closing stdin stops it,
  * so it never outlives vspark. Pose data itself arrives over UDP at the
  * behavior's VMC receiver, not here.
  */
@@ -44,7 +45,21 @@ export interface RuntimeStatus {
   /** Frame rate and history shift in effect, from the runtime's `settings`
    *  event (historyShift null: the runtime has no merger model). */
   settings?: { fps: number; historyShift: HistoryShift | null };
+  /** The tracker in use and the ones this runtime offers, from the runtime's
+   *  `ready` and `tracker` events (absent: a runtime without trackers). */
+  tracker?: string;
+  trackers?: TrackerInfo[];
 }
+
+/** A tracker the runtime can switch to (motiontracker `cli.trackers`): mg3,
+ *  m1, s2h, nz2b, algo, as far as their models are installed. */
+export interface TrackerInfo {
+  name: string;
+  label: string;
+}
+
+/** The runtime's default tracker. */
+export const DEFAULT_TRACKER = 'mg3';
 
 /** History shift (motiontracker `mtcore.merged.HISTORY_SHIFTS`): experiment
  *  for 20 FPS, half a 10 FPS step older on every step but the newest
@@ -66,6 +81,9 @@ export interface RuntimeOptions {
   /** Frames the runtime processes per second (its default: 10). */
   fps: number;
   historyShift: HistoryShift;
+  /** Tracker name (`TrackerInfo.name`); anything but the default goes over
+   *  stdin, so a runtime without trackers only reports an unknown command. */
+  tracker: string;
 }
 
 /** Restart delays after an unexpected exit; the last one repeats. */
@@ -208,6 +226,8 @@ export class LearnedRuntime {
     if (prev.fps !== opts.fps) this.send({ cmd: 'fps', value: opts.fps });
     if (prev.historyShift !== opts.historyShift)
       this.send({ cmd: 'history_shift', mode: opts.historyShift });
+    if (prev.tracker !== opts.tracker)
+      this.send({ cmd: 'tracker', name: opts.tracker });
   }
 
   /** Ask the runtime for picture and/or landmarks per frame (both false: none).
@@ -310,6 +330,8 @@ export class LearnedRuntime {
     if (opts.fps !== 10) this.send({ cmd: 'fps', value: opts.fps });
     if (opts.historyShift !== 'none')
       this.send({ cmd: 'history_shift', mode: opts.historyShift });
+    if (opts.tracker !== DEFAULT_TRACKER)
+      this.send({ cmd: 'tracker', name: opts.tracker });
     if (this.preview.image || this.preview.landmarks)
       this.send({ cmd: 'preview', ...this.preview });
     let buf = '';
@@ -358,9 +380,25 @@ export class LearnedRuntime {
     switch (ev.event) {
       case 'ready': {
         const model = (ev.model as { run?: string } | undefined)?.run;
-        this.setStatus({ state: 'running', model });
+        this.setStatus({
+          state: 'running',
+          model,
+          tracker: typeof ev.tracker === 'string' ? ev.tracker : undefined,
+          trackers: Array.isArray(ev.trackers)
+            ? (ev.trackers as TrackerInfo[])
+            : undefined,
+        });
         break;
       }
+      case 'tracker':
+        this.setStatus({
+          ...this.status,
+          tracker: String(ev.name),
+          trackers: Array.isArray(ev.trackers)
+            ? (ev.trackers as TrackerInfo[])
+            : this.status.trackers,
+        });
+        break;
       case 'status':
         this.setStatus({
           ...this.status,

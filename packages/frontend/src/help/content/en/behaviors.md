@@ -193,6 +193,13 @@ Smooth preset of the avatar's motion filter calms that. **History shift** is an
 experiment for 20 fps: it reduces a slight flicker from one frame to the next.
 Both take effect immediately.
 
+**Tracker** picks how the runtime turns the camera's landmarks into a pose, for
+comparison: the merger mg3 (the default), the older M1 lifter (upper body only),
+the joint models s2h and nz2b, or a deterministic tracker that fits a skeleton
+to the landmarks without a learned model. The list shows the trackers the
+installed runtime offers. Switching takes effect immediately; the deterministic
+tracker uses noticeably more CPU than the others.
+
 The avatar follows only while a body is in view; the avatar's idle fallback
 takes over after that. Calibration works like the VMC receiver's.
 
