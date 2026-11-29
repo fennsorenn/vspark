@@ -22,7 +22,7 @@ import {
 
 const FAKE = `
 const out = (e) => process.stdout.write(JSON.stringify(e) + '\\n');
-out({ event: 'ready', model: { run: 'fake-v1' }, bones: [] });
+out({ event: 'ready', model: { run: 'fake-v1' }, bones: [], tracker: 'mg3', trackers: [{ name: 'mg3', label: 'Merger' }] });
 out({ event: 'status', fps: 10, detect_ms: 20, model_ms: 1.5, latency_ms: 40, present: 1 });
 let buf = '';
 process.stdin.setEncoding('utf8');
@@ -37,6 +37,7 @@ process.stdin.on('data', (c) => {
       out({ event: 'preview', t: 1, width: 320, height: 240, mirrored: true, image: cmd.image ? 'JPEG' : undefined });
     if (cmd.cmd === 'fps') out({ event: 'settings', fps: cmd.value, history_shift: 'none' });
     if (cmd.cmd === 'history_shift') out({ event: 'settings', fps: 10, history_shift: cmd.mode });
+    if (cmd.cmd === 'tracker') out({ event: 'tracker', name: cmd.name, bones: [], trackers: [{ name: 'mg3', label: 'Merger' }, { name: 'algo', label: 'Deterministic' }] });
     if (cmd.cmd === 'retarget') out({ event: 'retarget', enabled: cmd.enabled, active: cmd.enabled, reason: null });
     out({ event: 'error', message: 'got ' + JSON.stringify(cmd) });
   }
@@ -63,6 +64,7 @@ const opts = (patch: Partial<RuntimeOptions> = {}): RuntimeOptions => ({
   retarget: false,
   fps: 10,
   historyShift: 'none',
+  tracker: 'mg3',
   ...patch,
 });
 
@@ -140,6 +142,36 @@ describe('LearnedRuntime', () => {
     rt.apply(opts({ fps: 20, historyShift: 'every' }));
     await until(statuses, (s) => s.settings?.historyShift === 'every');
     expect(statuses.filter((s) => s.state === 'starting')).toHaveLength(1);
+  });
+
+  it('switches the tracker at start when not the default, and live', async () => {
+    const statuses: RuntimeStatus[] = [];
+    const rt = make(statuses);
+    rt.apply(opts({ tracker: 'algo' }));
+    await until(
+      statuses,
+      (s) => s.tracker === 'algo' && s.trackers?.length === 2
+    );
+    rt.apply(opts({ tracker: 'mg3' }));
+    await until(
+      statuses,
+      (s, i = statuses.indexOf(s)) =>
+        s.tracker === 'mg3' &&
+        i > 0 &&
+        statuses.slice(0, i).some((p) => p.tracker === 'algo')
+    );
+    expect(statuses.filter((s) => s.state === 'starting')).toHaveLength(1);
+  });
+
+  it('reports the tracker from the ready event and sends none at start by default', async () => {
+    const statuses: RuntimeStatus[] = [];
+    make(statuses).apply(opts());
+    await until(
+      statuses,
+      (s) => s.tracker === 'mg3' && s.trackers?.length === 1
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    expect(statuses.some((s) => s.message?.includes('"tracker"'))).toBe(false);
   });
 
   it('sends nothing about retargeting at start when it is off', async () => {

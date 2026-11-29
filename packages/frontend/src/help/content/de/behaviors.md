@@ -207,6 +207,13 @@ Avatars beruhigt das. **Verlaufsversatz** ist ein Experiment für 20 fps: Er
 verringert ein leichtes Flackern von einem Bild zum nächsten. Beides wirkt
 sofort.
 
+**Tracker** wählt, wie die Runtime die Landmarks der Kamera in eine Pose
+umsetzt, zum Vergleich: der Merger mg3 (Standard), der ältere M1-Lifter (nur
+Oberkörper), die Joint-Modelle s2h und nz2b oder ein deterministischer Tracker,
+der ohne gelerntes Modell ein Skelett an die Landmarks anpasst. Die Liste zeigt
+die Tracker, die die installierte Runtime anbietet. Der Wechsel wirkt sofort;
+der deterministische Tracker braucht deutlich mehr CPU als die anderen.
+
 Der Avatar folgt nur, solange ein Körper im Bild ist; danach übernimmt die
 Leerlauf-Animation des Avatars. Die Kalibrierung funktioniert wie beim
 VMC-Empfänger.

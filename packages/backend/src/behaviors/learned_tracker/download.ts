@@ -20,13 +20,13 @@ import { getInstallDir } from '../../routes/update.js';
  * Electron), where in-app updates leave it alone.
  */
 export const MOTIONTRACKER_RUNTIME = {
-  version: 'v0.4.1',
-  asset: 'motiontracker-runtime-v0.4.1.zip',
-  sha256: 'dea90031a57f369e0756c943c600e0cd453432970f2bd5c3ea7dbdbd09a00b95',
+  version: 'v0.5.0',
+  asset: 'motiontracker-runtime-v0.5.0.zip',
+  sha256: '99d4e3c74fa551d34819ca7e2c60dc4f972c66025bdcb13ba05301f43a665317',
   /** Download size, for the UI before the download starts. */
-  bytes: 16773539,
+  bytes: 42568343,
   /** Top-level folder inside the zip. */
-  folder: 'motiontracker-v0.4.1',
+  folder: 'motiontracker-v0.5.0',
   repo: 'fennsorenn/motiontracker',
 } as const;
 
