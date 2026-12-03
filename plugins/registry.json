@@ -1,4 +1,33 @@
 {
   "schema": 1,
-  "plugins": []
+  "plugins": [
+    {
+      "id": "spotify",
+      "name": {
+        "en": "Spotify",
+        "de": "Spotify"
+      },
+      "description": {
+        "en": "Connect Spotify: show the current song on stream, control playback from hotkeys, chat and triggers, and take song requests with a moderated queue.",
+        "de": "Spotify verbinden: aktuellen Song im Stream zeigen, Wiedergabe per Hotkey, Chat und Trigger steuern und Songwünsche über eine moderierte Warteschlange annehmen."
+      },
+      "author": "vspark",
+      "homepage": "https://github.com/fennsorenn/vspark_spotify",
+      "network": [
+        "api.spotify.com",
+        "accounts.spotify.com",
+        "i.scdn.co"
+      ],
+      "versions": [
+        {
+          "version": "0.1.0",
+          "apiVersion": 1,
+          "vspark": ">=0.13.0",
+          "channel": "stable",
+          "url": "https://github.com/fennsorenn/vspark_spotify/releases/download/v0.1.0/spotify-0.1.0.zip",
+          "sha256": "b6004b998cd99ff5ca94c0f1984d629b60efa5e3dffe3d78c35cc32d42ab91e1"
+        }
+      ]
+    }
+  ]
 }
