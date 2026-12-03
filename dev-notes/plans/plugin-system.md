@@ -385,14 +385,15 @@ Deviations from the design above (Claude's calls unless marked):
 
 ## Open follow-ups
 
-- **`.github/workflows` changes could not be pushed** (the GitHub app lacks the
-  `workflow` scope): move `packages/plugin-sdk/publish-workflow.example.yml` to
-  `.github/workflows/plugin-sdk.yml`; optionally make the start scripts skip the unzip
-  when no update zip exists (`[ -f "$ZIP" ] && …` / `if exist`), so a plugin restart
-  does not print an unzip error.
+- The SDK publish workflow is in `.github/workflows/plugin-sdk.yml` (moved 2026-12-04);
+  publishing still needs the `@vspark` npm scope and an `NPM_TOKEN` repository secret.
+- Optionally make the start scripts skip the unzip when no update zip exists
+  (`[ -f "$ZIP" ] && …` / `if exist`), so a plugin restart does not print an unzip error.
 - The `vspark_plugin_template` / `vspark_spotify` drafts were updated to the shipped
   API (2026-11-27; real SDK typings in `sdk-preview/`, host label keys) and loaded into
-  the real host; they still need repos, and Spotify a run against the live API.
+  the real host. They live in the private repos `fennsorenn/vspark_spotify` and
+  `fennsorenn/vspark_plugin_template` (template repo) since 2026-12-04; Spotify still
+  needs a run against the live API.
 
 ## Open questions (for the user)
 
