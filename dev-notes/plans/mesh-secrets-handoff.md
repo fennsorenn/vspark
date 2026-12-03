@@ -1,6 +1,7 @@
 # Plan: Secrets on the mesh — check the extracted mesh repo, then decide
 
-> **Status:** design-only (handoff to a local session, 2026-11-27)
+> **Status:** deferred (user, 2026-12-03). Findings below; the stop-gap (option 1) shipped
+> instead — see [../modules/plugins.md](../modules/plugins.md#secrets).
 > **Follows:** [plugin-system.md](plugin-system.md) (phases 1–4 shipped on
 > `claude/sharp-davinci-ig0xws`); mesh principle 9 in
 > [../modules/mesh.md](../modules/mesh.md#core-principles).
@@ -96,6 +97,26 @@ write-only right, no encryption.
    carrying only `hasSecret: { <field>: true }` — the same guarantees as today's REST
    credentials, but on the mesh. Present it as the stop-gap it is, next to the full
    principle-9 design.
+
+## Findings (local session, 2026-12-03)
+
+- The mesh extraction repo is `~/projects/mesh` (`@fennsorenn/mesh`, `-transports`,
+  `-react`, `-svelte`; no git remote). It is ahead of vspark's `packages/mesh*` (blob
+  transfer, sibling direct links, on-demand loading, Svelte bindings).
+- **No secrets** on any of its 12 branches: principle 9's secret rule exists only in
+  `dev-notes/modules/mesh.md:147`. Grants can express "update without read"
+  (`rights`, `packages/mesh/src/sync.ts:198`), but the writer's replica and undo
+  history keep the value, the authority holds it in memory, nothing replaces it with an
+  "is set" flag, and there is no encryption at rest (durability is the app's).
+- **No secure channel**: tabs authenticate with a token in the websocket hello;
+  messages are not encrypted by the mesh (transport security is `ws`/`wss` or WebRTC's
+  own); relayed traffic is documented as not end-to-end encrypted (`mesh.md:121–123`).
+
+## Decision (user, 2026-12-03)
+
+Option 1 (stop-gap in vspark: `set_app_secret` request, server-only column,
+`hasSecret` flag) **now**; option 2 (the secret type in the mesh repo, then vspark
+adopting the extracted package and moving every credential onto it) **deferred**.
 
 ## Out of scope
 

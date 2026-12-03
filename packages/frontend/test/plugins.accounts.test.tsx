@@ -8,7 +8,14 @@ import type { PluginDoc } from '@vspark/shared/types';
 import { renderWithProviders, userEvent, waitFor } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { PluginAccountsSection, pluginAuthStartUrl } from '../src/components/editor/PluginAccountsSection';
+const sent: unknown[] = [];
+vi.mock('../src/mesh/pluginCommands', () => ({
+  sendPluginCommand: vi.fn(async (cmd: unknown) => {
+    sent.push(cmd);
+    return { ok: true };
+  }),
+}));
+const { PluginAccountsSection, pluginAuthStartUrl } = await import('../src/components/editor/PluginAccountsSection');
 
 const P = 'proj-acc';
 const v = (n: number) => ({ v: { t: n, c: 0, n: 'seed' } });
@@ -109,5 +116,44 @@ describe('plugin accounts section', () => {
 
   it('builds the OAuth start URL (reconnect carries the account id)', () => {
     expect(pluginAuthStartUrl('demo:svc', 'p1', 'a1')).toBe('/api/plugin-auth/start?provider=demo%3Asvc&projectId=p1&accountId=a1');
+  });
+});
+
+describe('secret app fields', () => {
+  it('sends the secret as a command, never shows it, and counts it for Connect', async () => {
+    col('plugin').put(
+      pluginDoc({
+        providers: [
+          {
+            id: 'demo:svc',
+            label: 'account.provider',
+            appFields: [
+              { path: 'clientId', label: 'id' },
+              { path: 'clientSecret', label: 'secret', secret: true },
+            ],
+            redirectUri: 'http://127.0.0.1:3001/api/plugin-auth/callback',
+          },
+        ],
+      }) as never,
+      v(5)
+    );
+    col('plugin_app').put({ id: `${P}:demo:svc`, projectId: P, provider: 'demo:svc', fields: { clientId: 'c' }, hasSecret: {} }, v(6));
+    sent.length = 0;
+    const user = userEvent.setup();
+    const { container } = render();
+    const connect = container.querySelector('.vs-plugin-account-connect') as HTMLButtonElement;
+    expect(connect.disabled).toBe(true);
+    const input = container.querySelector('.vs-plugin-app-secret-clientSecret') as HTMLInputElement;
+    expect(input.type).toBe('password');
+    await user.type(input, 's3cr3t{Enter}');
+    await waitFor(() =>
+      expect(sent).toEqual([{ action: 'set_app_secret', projectId: P, provider: 'demo:svc', field: 'clientSecret', value: 's3cr3t' }])
+    );
+    await waitFor(() => expect(input.value).toBe(''));
+    // The server answers with the flag only.
+    col('plugin_app').put({ id: `${P}:demo:svc`, projectId: P, provider: 'demo:svc', fields: { clientId: 'c' }, hasSecret: { clientSecret: true } }, v(7));
+    await waitFor(() => expect(connect.disabled).toBe(false));
+    expect(container.textContent).not.toContain('s3cr3t');
+    expect(container.querySelector('.vs-plugin-app-secret-clear')).not.toBeNull();
   });
 });

@@ -136,6 +136,12 @@
     "empty": "Noch kein Konto verbunden.",
     "removeConfirm": "„{{label}}“ trennen? Aktionen und Knoten, die es nutzen, verwenden dann das Standardkonto des Projekts.",
     "connectFailed": "Das Konto konnte nicht verbunden werden.",
-    "help": "Konten von Plugins (zum Beispiel Spotify)"
+    "help": "Konten von Plugins (zum Beispiel Spotify)",
+    "secretSet": "•••••• gespeichert",
+    "secretUnset": "nicht gesetzt",
+    "secretSave": "Speichern",
+    "secretReplace": "Ersetzen",
+    "secretClear": "Entfernen",
+    "secretFailed": "Das Geheimnis konnte nicht gespeichert werden."
   }
 }

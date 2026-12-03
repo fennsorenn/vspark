@@ -99,7 +99,12 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
       .map((pr) => ({
         id: pr.fullId,
         label: pr.label,
-        appFields: pr.auth.appFields.map((f) => ({ path: f.path, label: f.label, ...(f.hint ? { hint: f.hint } : {}) })),
+        appFields: pr.auth.appFields.map((f) => ({
+          path: f.path,
+          label: f.label,
+          ...(f.hint ? { hint: f.hint } : {}),
+          ...(f.secret ? { secret: true } : {}),
+        })),
         ...(pr.setupHelp ? { setupHelp: pr.setupHelp } : {}),
         redirectUri: oauthRedirectUri(),
       })),

@@ -136,6 +136,12 @@
     "empty": "No account connected yet.",
     "removeConfirm": "Disconnect \"{{label}}\"? Actions and nodes that use it fall back to the project's default account.",
     "connectFailed": "Could not connect the account.",
-    "help": "Accounts of plugins (for example Spotify)"
+    "help": "Accounts of plugins (for example Spotify)",
+    "secretSet": "•••••• stored",
+    "secretUnset": "not set",
+    "secretSave": "Save",
+    "secretReplace": "Replace",
+    "secretClear": "Remove",
+    "secretFailed": "Could not save the secret."
   }
 }

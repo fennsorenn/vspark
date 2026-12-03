@@ -28,7 +28,10 @@ export function guardPluginAccount(d: Dto, prev: Dto | undefined, fromTab: boole
   return out;
 }
 
-export function guardPluginApp(d: Dto, allowedFields?: readonly string[]): Dto {
+/** `allowedFields`: the provider's NON-secret app fields. `hasSecret` is the
+ *  server's to set (set_app_secret): a tab's value is replaced by the stored
+ *  one (`prev`). */
+export function guardPluginApp(d: Dto, allowedFields?: readonly string[], prev?: Dto, fromTab = false): Dto {
   if (typeof d.projectId !== 'string' || !d.projectId) throw new Error('App credentials need a project.');
   if (typeof d.provider !== 'string' || !PROVIDER_RE.test(d.provider))
     throw new Error('App credentials need a provider "<plugin>:<provider>".');
@@ -38,5 +41,8 @@ export function guardPluginApp(d: Dto, allowedFields?: readonly string[]): Dto {
     if (allowedFields && !allowedFields.includes(k)) continue;
     if (typeof v === 'string') fields[k] = v.trim().slice(0, 500);
   }
-  return { ...d, fields };
+  const src = fromTab ? prev?.hasSecret : d.hasSecret;
+  const hasSecret: Record<string, true> = {};
+  if (isObj(src)) for (const [k, v] of Object.entries(src)) if (v === true) hasSecret[k] = true;
+  return { ...d, fields, hasSecret };
 }

@@ -872,7 +872,10 @@ export interface PluginAppDoc {
   id: string;
   projectId: string;
   provider: string;
+  /** Non-secret fields only. */
   fields: Record<string, string>;
+  /** Which secret fields are set (values stay on the server). */
+  hasSecret?: Record<string, true>;
 }
 
 /** An account provider as the editor sees it (in its plugin's document). */
@@ -881,7 +884,7 @@ export interface PluginProviderInfo {
   id: string;
   /** i18n key in the plugin namespace. */
   label: string;
-  appFields: { path: string; label: string; hint?: string }[];
+  appFields: { path: string; label: string; hint?: string; secret?: boolean }[];
   /** i18n key of a markdown walkthrough; `{{redirectUri}}` is filled in. */
   setupHelp?: string;
   /** The redirect URI to register with the provider. */
@@ -944,4 +947,6 @@ export type PluginCommand =
   | { action: 'install' | 'update'; pluginId: string; version?: string }
   | { action: 'enable' | 'disable' | 'uninstall' | 'cancel_pending'; pluginId: string }
   | { action: 'set_registries'; registries: { url: string; trusted: boolean }[] }
+  /** Store (value '' clears) a secret app field — server-side only. */
+  | { action: 'set_app_secret'; projectId: string; provider: string; field: string; value: string }
   | { action: 'restart' };

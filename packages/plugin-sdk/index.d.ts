@@ -356,6 +356,9 @@ export interface AccountProviderDef<Identity = Record<string, unknown>> {
     tokenUrl: string;
     scopes: readonly string[];
     /** App credentials the user enters once per project (e.g. `clientId`). */
+    /** `secret: true` (e.g. `clientSecret`): kept server-side only and sent to
+     *  the token endpoint as `client_secret`; the editor shows only whether it
+     *  is set. */
     appFields: readonly { path: string; control: 'text'; label: string; hint?: string; secret?: boolean }[];
     /** Extra authorize params. */
     extraParams?: Record<string, string>;

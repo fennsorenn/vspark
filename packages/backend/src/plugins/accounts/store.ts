@@ -28,9 +28,48 @@ export type RegisteredProvider = AccountProviderDef & { pluginId: string; fullId
 /** `<pluginId>:<id>` → provider. */
 export const PROVIDERS = new Map<string, RegisteredProvider>();
 
-/** Field names of a provider's app credentials (undefined: unknown provider). */
+/** Names of a provider's NON-secret app fields — the ones a `plugin_app`
+ *  document may carry (undefined: unknown provider). */
 export function appFieldsOf(provider: string): string[] | undefined {
-  return PROVIDERS.get(provider)?.auth.appFields.map((f) => f.path);
+  return PROVIDERS.get(provider)?.auth.appFields.filter((f) => !f.secret).map((f) => f.path);
+}
+
+/** A provider's app credentials in a project: the document's fields plus the
+ *  server-only secrets. For the token endpoints only — never send this out. */
+export function appCredentials(projectId: string, provider: string): Record<string, string> {
+  const r = getDb()
+    .prepare('SELECT fields, secrets FROM plugin_apps WHERE project_id = ? AND provider = ?')
+    .get(projectId, provider) as { fields: string; secrets: string } | undefined;
+  return { ...parse<Record<string, string>>(r?.fields, {}), ...parse<Record<string, string>>(r?.secrets, {}) };
+}
+
+/**
+ * Store (or, with '', clear) one secret app field. The value goes to a
+ * server-only column; the `plugin_app` document is (re)written so readers see
+ * `hasSecret` change. Stop-gap for mesh secrets (dev-notes/modules/plugins.md#secrets).
+ */
+export async function setAppSecret(projectId: string, provider: string, field: string, value: string): Promise<{ ok: boolean; error?: string }> {
+  const def = PROVIDERS.get(provider);
+  if (!def) return { ok: false, error: 'unknown_provider' };
+  if (!def.auth.appFields.some((f) => f.path === field && f.secret)) return { ok: false, error: 'not_a_secret' };
+  if (!getDb().prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL').get(projectId))
+    return { ok: false, error: 'unknown_project' };
+  const col = getMeshCollection('plugin_app');
+  if (!col) return { ok: false, error: 'not_ready' };
+  const id = `${projectId}:${provider}`;
+  if (!col.get(id)) {
+    const out = await col.create({ id, projectId, provider, fields: {}, hasSecret: {} } as never).ack;
+    if (out.status === 'rejected') return { ok: false, error: out.reason ?? 'rejected' };
+  }
+  const row = getDb().prepare('SELECT secrets FROM plugin_apps WHERE id = ?').get(id) as { secrets: string } | undefined;
+  const secrets = parse<Record<string, string>>(row?.secrets, {});
+  const v = value.trim();
+  if (v) secrets[field] = v.slice(0, 2000);
+  else delete secrets[field];
+  getDb().prepare("UPDATE plugin_apps SET secrets = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(secrets), id);
+  // Only the flag reaches the document (written as the server; tabs cannot).
+  col.set(id, 'hasSecret', Object.fromEntries(Object.keys(secrets).map((k) => [k, true])));
+  return { ok: true };
 }
 
 const events = new EventEmitter();
@@ -168,13 +207,12 @@ async function refresh(account: PluginAccountDoc, tokens: OAuthTokens): Promise<
   const provider = PROVIDERS.get(account.provider);
   if (!provider) throw new Error(`provider ${account.provider} is not available (plugin not running)`);
   if (!tokens.refreshToken) throw new ReauthRequired('no refresh token');
-  const app = getMeshCollection('plugin_app')?.get(`${account.projectId}:${account.provider}`) as
-    | { fields?: Record<string, string> }
-    | undefined;
+  const app = appCredentials(account.projectId, account.provider);
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: tokens.refreshToken,
-    client_id: app?.fields?.clientId ?? '',
+    client_id: app.clientId ?? '',
+    ...(app.clientSecret ? { client_secret: app.clientSecret } : {}),
   });
   const res = await fetch(provider.auth.tokenUrl, {
     method: 'POST',
@@ -217,8 +255,6 @@ export function createAccountsApi(
       const fullId = `${pluginId}:${def.id}`;
       if (!/^[a-z][a-z0-9_]*$/.test(def.id)) throw new Error(`invalid provider id "${def.id}"`);
       if (PROVIDERS.has(fullId)) throw new Error(`account provider "${fullId}" already exists`);
-      if (def.auth.appFields.some((f) => f.secret))
-        throw new Error('secret app fields are not supported (apiVersion 1): use PKCE');
       PROVIDERS.set(fullId, { ...def, pluginId, fullId });
       onDispose(() => PROVIDERS.delete(fullId));
     },

@@ -497,9 +497,14 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'plugin_app',
     clients: TAB_AUTHORED,
     table: 'plugin_apps',
-    validate: (data) => {
+    validate: (data, { origin, prev }) => {
       const d = data as Dto;
-      return guardPluginApp(d, appFieldsOf(String(d.provider ?? '')));
+      return guardPluginApp(
+        d,
+        appFieldsOf(String(d.provider ?? '')),
+        prev as Dto | undefined,
+        isClientParticipant(origin)
+      );
     },
     persists: (d) => ownProject(d.projectId),
   },

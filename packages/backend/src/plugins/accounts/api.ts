@@ -37,6 +37,9 @@ export interface AppField {
   control: 'text';
   label: string;
   hint?: string;
+  /** Stored server-side only; the editor shows whether it is set, never the
+   *  value (written with the set_app_secret command). Sent as `client_secret`
+   *  when the path is `clientSecret`. */
   secret?: boolean;
 }
 

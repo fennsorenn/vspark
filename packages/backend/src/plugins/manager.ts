@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { logicManager } from '../logic/manager.js';
 import { getPluginHost, type PluginHost } from './loader.js';
 import { pluginVersionDir } from './paths.js';
+import { setAppSecret } from './accounts/store.js';
 import { readState, writeState, type PluginState } from './state.js';
 import { downloadAndUnpack, removeInstalled } from './installer.js';
 import {
@@ -271,6 +272,8 @@ export class PluginManager {
           return { ok: true };
         case 'set_registries':
           return await this.setRegistries(cmd.registries);
+        case 'set_app_secret':
+          return await setAppSecret(cmd.projectId, cmd.provider, cmd.field, typeof cmd.value === 'string' ? cmd.value : '');
         case 'restart':
           if (!canRestart()) return { ok: false, error: 'not_packaged' };
           setTimeout(() => (this.deps.exit ?? process.exit)(42), 500);

@@ -222,14 +222,14 @@ describe('Migration runner — idempotency', () => {
     expect(countAfter).toBe(countBefore);
   });
 
-  it('all 48 migrations are recorded in _migrations after a full run', () => {
+  it('all 49 migrations are recorded in _migrations after a full run', () => {
     const count = (
       getDb()
         .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
         .all() as { cnt: number }[]
     )[0].cnt;
-    // There are 48 migrations (001 – 048).
-    expect(count).toBe(48);
+    // There are 49 migrations (001 – 049).
+    expect(count).toBe(49);
   });
 
   it('each migration name appears exactly once in _migrations', () => {

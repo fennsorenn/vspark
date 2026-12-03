@@ -201,3 +201,63 @@ describe('provider info and guards', () => {
     expect(createHash('sha256').update(verifier).digest('base64url')).toBe(challenge);
   });
 });
+
+describe('secret app fields (stop-gap)', () => {
+  const defineConfidential = () =>
+    createAccountsApi('hello', () => {}).defineProvider({
+      id: 'conf',
+      label: 'account.provider',
+      auth: {
+        kind: 'oauth_pkce',
+        authorizeUrl: 'https://example.test/authorize',
+        tokenUrl: 'https://example.test/token',
+        scopes: ['a'],
+        appFields: [
+          { path: 'clientId', control: 'text', label: 'id' },
+          { path: 'clientSecret', control: 'text', label: 'secret', secret: true },
+        ],
+      },
+      fetchIdentity: async (t) => ({ label: t.accessToken, identity: {} }),
+    });
+
+  it('stores the secret server-side; the document only says it is set', async () => {
+    defineConfidential();
+    const { setAppSecret, PROVIDERS } = await import('../src/plugins/accounts/store.js');
+    expect(await setAppSecret(projectId, 'hello:conf', 'clientId', 'x')).toEqual({ ok: false, error: 'not_a_secret' });
+    expect(await setAppSecret(projectId, 'nope:x', 'clientSecret', 'x')).toEqual({ ok: false, error: 'unknown_provider' });
+    expect(await setAppSecret(projectId, 'hello:conf', 'clientSecret', 's3cr3t')).toEqual({ ok: true });
+    const doc = getMeshCollection('plugin_app')!.get(`${projectId}:hello:conf`) as Record<string, unknown>;
+    expect(doc.hasSecret).toEqual({ clientSecret: true });
+    expect(JSON.stringify(doc)).not.toContain('s3cr3t');
+    const row = getDb().prepare('SELECT secrets FROM plugin_apps WHERE id = ?').get(`${projectId}:hello:conf`) as { secrets: string };
+    expect(JSON.parse(row.secrets)).toEqual({ clientSecret: 's3cr3t' });
+    // A tab cannot smuggle the secret into fields nor fake the flag.
+    expect(guardPluginApp(
+      { id: 'p:hello:conf', projectId: 'p', provider: 'hello:conf', fields: { clientId: 'a', clientSecret: 'leak' }, hasSecret: { clientId: true } },
+      ['clientId'],
+      { hasSecret: {} },
+      true
+    )).toMatchObject({ fields: { clientId: 'a' }, hasSecret: {} });
+    expect(await setAppSecret(projectId, 'hello:conf', 'clientSecret', '')).toEqual({ ok: true });
+    expect((getMeshCollection('plugin_app')!.get(`${projectId}:hello:conf`) as Record<string, unknown>).hasSecret).toEqual({});
+    PROVIDERS.delete('hello:conf');
+  });
+
+  it('the OAuth flow needs the secret and sends it to the token endpoint', async () => {
+    defineConfidential();
+    const { setAppSecret, PROVIDERS } = await import('../src/plugins/accounts/store.js');
+    await getMeshCollection('plugin_app')!.set(`${projectId}:hello:conf`, '', {
+      id: `${projectId}:hello:conf`, projectId, provider: 'hello:conf', fields: { clientId: 'cid' },
+    } as never).ack;
+    const early = await request(app).get('/api/plugin-auth/start').query({ provider: 'hello:conf', projectId });
+    expect(early.status).toBe(400);
+    await setAppSecret(projectId, 'hello:conf', 'clientSecret', 's3cr3t');
+    const start = await request(app).get('/api/plugin-auth/start').query({ provider: 'hello:conf', projectId });
+    expect(start.status).toBe(302);
+    tokenResponses.push({ status: 200, body: { access_token: 't', refresh_token: 'r', expires_in: 3600 } });
+    const state = new URL(start.headers.location).searchParams.get('state');
+    expect((await request(app).get('/api/plugin-auth/callback').query({ code: 'c', state })).status).toBe(200);
+    expect(tokenRequests.at(-1)!.get('client_secret')).toBe('s3cr3t');
+    PROVIDERS.delete('hello:conf');
+  });
+});

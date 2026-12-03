@@ -28,7 +28,7 @@
   "components/editor/Live2dManifestPicker.tsx": "7d93e7701309",
   "components/editor/LogicSection.tsx": "aec31b4569f9",
   "components/editor/OverliveAccountsModal.tsx": "018b3d6f8d81",
-  "components/editor/PluginAccountsSection.tsx": "4b5a20a36072",
+  "components/editor/PluginAccountsSection.tsx": "30b7c22bbc57",
   "components/editor/PluginsWindow.tsx": "a6ea8b77c57d",
   "components/editor/PresetLibrary.tsx": "5e213dcc738a",
   "components/editor/PropertiesPanel.tsx": "5eae2abc4921",

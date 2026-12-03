@@ -210,4 +210,4 @@ Everything else in the sweep — all 34 other paths — is _migrate_.
 
 | Plan | Status |
 | --- | --- |
-| [`mesh-secrets-handoff.md`](./mesh-secrets-handoff.md) | design-only — local session: check the mesh extraction repo for secrets (principle 9) |
+| [`mesh-secrets-handoff.md`](./mesh-secrets-handoff.md) | deferred — the mesh repo has no secret type; plugin secrets use a stop-gap (plugins.md#secrets) |

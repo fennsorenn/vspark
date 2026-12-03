@@ -986,12 +986,18 @@ defineResource({
   cls: 'document',
   load: (id) => {
     const r = getDb()
-      .prepare('SELECT id, project_id, provider, fields FROM plugin_apps WHERE id = ?')
+      .prepare('SELECT id, project_id, provider, fields, secrets FROM plugin_apps WHERE id = ?')
       .get(id) as unknown as
-      | { id: string; project_id: string; provider: string; fields: string }
+      | { id: string; project_id: string; provider: string; fields: string; secrets: string }
       | undefined;
+    // Secret values never enter the document; readers learn only which are set.
+    const hasSecret = Object.fromEntries(
+      Object.entries(parseObj(r?.secrets))
+        .filter(([, v]) => typeof v === 'string' && v !== '')
+        .map(([k]) => [k, true])
+    );
     return r
-      ? { id: r.id, projectId: r.project_id, provider: r.provider, fields: parseObj(r.fields) }
+      ? { id: r.id, projectId: r.project_id, provider: r.provider, fields: parseObj(r.fields), hasSecret }
       : undefined;
   },
   save: (dto) => {

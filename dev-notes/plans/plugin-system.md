@@ -377,8 +377,9 @@ Deviations from the design above (Claude's calls unless marked):
   code needs `release.yml` — see Open follow-ups.
 - Install / enable are live; disable / uninstall / update of a running plugin wait for
   a restart (as designed; the user accepted restarts, 2026-11-26).
-- App credentials allow only non-secret fields (PKCE), because secrets would need the
-  write-only secret grant pattern (mesh principle 9), not built yet.
+- Secret app fields use a stop-gap (server-only column + `hasSecret`, decided by the
+  user 2026-12-03); the mesh secret type is deferred
+  ([../modules/plugins.md](../modules/plugins.md#secrets)).
 - The registry is the official URL on `main`; the plugin repos use `v*` tags (one repo
   per plugin), not `<id>-v*`.
 

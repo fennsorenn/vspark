@@ -12,8 +12,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Router, type Response } from 'express';
 import { getDb } from '../../db/index.js';
-import { getMeshCollection } from '../../mesh/index.js';
-import { PROVIDERS, emitAccountsChanged, upsertAccount } from './store.js';
+import { PROVIDERS, appCredentials, emitAccountsChanged, upsertAccount } from './store.js';
 
 const TTL_MS = 10 * 60_000;
 
@@ -91,11 +90,11 @@ router.get('/plugin-auth/start', (req, res) => {
   if (!def) return finish(res, { ok: false, message: 'This account provider is not available (is its plugin running?).' });
   if (!getDb().prepare('SELECT 1 FROM projects WHERE id = ?').get(projectId))
     return finish(res, { ok: false, message: 'Unknown project.' });
-  const app = getMeshCollection('plugin_app')?.get(`${projectId}:${provider}`) as
-    | { fields?: Record<string, string> }
-    | undefined;
-  const clientId = app?.fields?.clientId?.trim() ?? '';
+  const app = appCredentials(projectId, provider);
+  const clientId = app.clientId?.trim() ?? '';
   if (!clientId) return finish(res, { ok: false, message: 'Enter the app’s client id first.' });
+  const missing = def.auth.appFields.find((f) => !(app[f.path] ?? '').trim());
+  if (missing) return finish(res, { ok: false, message: `Enter the app’s ${missing.path} first.` });
 
   const state = b64url(randomBytes(24));
   const { verifier, challenge } = pkcePair();
@@ -142,6 +141,10 @@ router.get('/plugin-auth/callback', async (req, res) => {
         redirect_uri: p.redirectUri,
         client_id: p.clientId,
         code_verifier: p.verifier,
+        // Confidential clients (a provider with a secret app field) also send it.
+        ...(appCredentials(p.projectId, p.provider).clientSecret
+          ? { client_secret: appCredentials(p.projectId, p.provider).clientSecret! }
+          : {}),
       }),
     });
     if (!tokenRes.ok) throw new Error(`token exchange failed (${tokenRes.status})`);

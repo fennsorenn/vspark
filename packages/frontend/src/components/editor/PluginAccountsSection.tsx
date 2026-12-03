@@ -22,6 +22,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { useConfirm } from '../DialogProvider';
 import { getMeshHandles } from '../../mesh/peer';
 import { createDoc, removeDoc, setField } from '../../mesh/docs';
+import { sendPluginCommand } from '../../mesh/pluginCommands';
 import { useServerStatuses } from '../../mesh/runtime';
 import { DraftText } from './actions/draftInputs';
 import {
@@ -75,7 +76,9 @@ function ProviderBlock({
   const statuses = useServerStatuses('plugin_account');
   const [showSetup, setShowSetup] = useState(false);
   const h = handleOf(provider.id);
-  const ready = provider.appFields.every((f) => (app?.fields?.[f.path] ?? '').trim() !== '');
+  const ready = provider.appFields.every((f) =>
+    f.secret ? app?.hasSecret?.[f.path] === true : (app?.fields?.[f.path] ?? '').trim() !== ''
+  );
 
   // A finished popup posts back; the account itself arrives via the mesh.
   const [popupError, setPopupError] = useState<string | null>(null);
@@ -127,11 +130,21 @@ function ProviderBlock({
       {provider.appFields.map((f) => (
         <label key={f.path} style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
           <span style={{ minWidth: 80 }}>{t(`${ns}:${f.label}`, { defaultValue: f.path })}</span>
-          <DraftText
-            className={`vs-plugin-app-field vs-plugin-app-field-${f.path}`}
-            value={app?.fields?.[f.path] ?? ''}
-            onCommit={(v) => void setAppField(f.path, v)}
-          />
+          {f.secret ? (
+            <SecretField
+              className={`vs-plugin-app-secret vs-plugin-app-secret-${f.path}`}
+              isSet={app?.hasSecret?.[f.path] === true}
+              onSave={(value) =>
+                sendPluginCommand({ action: 'set_app_secret', projectId, provider: provider.id, field: f.path, value })
+              }
+            />
+          ) : (
+            <DraftText
+              className={`vs-plugin-app-field vs-plugin-app-field-${f.path}`}
+              value={app?.fields?.[f.path] ?? ''}
+              onCommit={(v) => void setAppField(f.path, v)}
+            />
+          )}
         </label>
       ))}
       <div style={{ ...rowSubStyle, marginBottom: 6 }}>
@@ -197,6 +210,61 @@ function ProviderBlock({
         })
       )}
     </section>
+  );
+}
+
+/**
+ * A secret app field (e.g. a client secret). The value is sent once to the
+ * server (set_app_secret) and never shown again: the field only says whether
+ * one is stored. Stop-gap until the mesh has a secret type
+ * (dev-notes/modules/plugins.md#secrets).
+ */
+function SecretField({
+  className,
+  isSet,
+  onSave,
+}: {
+  className: string;
+  isSet: boolean;
+  onSave: (value: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const { t } = useTranslation('accounts');
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const save = async (value: string) => {
+    const r = await onSave(value);
+    setError(r.ok ? null : (r.error ?? t('plugins.secretFailed')));
+    if (r.ok) setDraft('');
+  };
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <input
+        type="password"
+        autoComplete="off"
+        className={className}
+        value={draft}
+        placeholder={isSet ? t('plugins.secretSet') : t('plugins.secretUnset')}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && draft.trim()) void save(draft);
+        }}
+        style={{ background: '#111', border: '1px solid #333', color: '#ddd', borderRadius: 4, padding: '2px 6px' }}
+      />
+      <button
+        className="vs-plugin-app-secret-save"
+        style={secondaryBtnStyle}
+        disabled={!draft.trim()}
+        onClick={() => void save(draft)}
+      >
+        {isSet ? t('plugins.secretReplace') : t('plugins.secretSave')}
+      </button>
+      {isSet && (
+        <button className="vs-plugin-app-secret-clear" style={secondaryBtnStyle} onClick={() => void save('')}>
+          {t('plugins.secretClear')}
+        </button>
+      )}
+      {error && <span style={{ color: '#f87171' }}>{error}</span>}
+    </span>
   );
 }
 

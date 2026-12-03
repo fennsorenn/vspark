@@ -127,14 +127,33 @@ load plugins that become active later (live install). Idempotent.
 
 ## Accounts {#accounts}
 
-`accounts/` — providers (`defineProvider`: `oauth_pkce` only in API 1; app fields are
-non-secret), `store.ts` (`list` / `get` / `defaultFor` / `withToken` with refresh and
+`accounts/` — providers (`defineProvider`: `oauth_pkce` only in API 1; app fields may
+be `secret`, see [Secrets](#secrets)), `store.ts` (`list` / `get` / `defaultFor` / `withToken` with refresh and
 rotation, `needs_reauth` on a refused refresh / `invalidate` / `setStatus` /
 `onChanged`; one default per project + provider), `oauth.ts` (`/api/plugin-auth/start`
 → provider → `/api/plugin-auth/callback`; PKCE S256; state map in memory, 10 min;
 redirect URI `http://127.0.0.1:<PORT>/api/plugin-auth/callback`,
 `VSPARK_OAUTH_REDIRECT_BASE` overrides), `guards.ts`. Editor:
 `PluginAccountsSection.tsx` inside the Accounts window, account picker in SchemaForm.
+
+## Secrets {#secrets}
+
+**Decided (user, 2026-12-03):** a stop-gap until the mesh has a secret type; the
+principle-9 secret type (own rtype, write-only, encrypted at rest) is **deferred** —
+the extracted mesh repo (`~/projects/mesh`) does not have it either
+([plans/mesh-secrets-handoff.md](../plans/mesh-secrets-handoff.md)).
+
+A provider app field with `secret: true` (e.g. `clientSecret`) is written with the
+`plugin_command` request `set_app_secret { projectId, provider, field, value }` (value
+`''` clears). The server stores it in `plugin_apps.secrets` (migration 049, plaintext,
+like the other credentials); the `plugin_app` document only carries
+`hasSecret: { <field>: true }`, which tabs cannot set (`guardPluginApp`), and its
+`fields` never hold a secret field. `appCredentials()` merges both for the token
+endpoints: the code exchange and refresh send `client_secret` when one is stored, and
+`/api/plugin-auth/start` refuses until every app field (secret ones included) is set.
+Editor: `SecretField` in `PluginAccountsSection.tsx` (password input, *Save / Replace /
+Remove*, never displays the value). Same guarantees as the Twitch client secret / OBS
+password: write-only to the editor, server-only storage, not encrypted.
 
 ## Managing {#managing}
 
