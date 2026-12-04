@@ -351,6 +351,20 @@ with the action's name and kind, so a graph opened from the Actions panel shows
 as selected. The row's dot switches the action itself (`enabled` on the
 action, re-enabling the graph document too if it was off).
 
+The list shows only kinds that have at least one action (groups are built
+from `ACTION_KINDS`, so an action whose kind is not registered is not listed
+at all — see [Plugin contributions](#plugin-contributions)).
+
+New actions are created from the **action drawer** (`ActionKindDrawer.tsx`),
+which `Editor.tsx` renders in the bottom dock while the Actions tab is open
+(merged to dev 2026-12-04; it replaced the former "+ Add" dropdown in the
+panel). It shows every Action kind as a card, mirroring the Logic tab's node
+palette: a tab strip with All / Built-in / one tab per plugin (named after the
+plugin, sorted by name) — **Decided** (user, 2026-12-04) — and a search that
+spans every tab. Clicking a card creates an action of that kind (named
+"<kind label> <n>") and selects it (`useAddAction.ts`, shared with the group
+header `+`).
+
 Other panel behaviour (added for Hotkey parity with the former Macros panel): each group header
 has a `+` that adds another action of that kind in one click; a newly added
 action is selected, so its settings open in the main view. (An inline
@@ -369,8 +383,9 @@ The trigger, counter name and cooldown group fields suggest names in use
 (`DraftText` `suggestions` → `<datalist>`) while accepting new ones — see
 [variables.md](variables.md#name-suggestions-editor).
 
-`vs-` handles: `vs-tab-actions`, `vs-action-add`, `vs-action-add-kind`
-(`-<kind>`), `vs-action-group-add`, `vs-action-enable`, `vs-action-row` (select),
+`vs-` handles: `vs-tab-actions`, `vs-action-add-kind` (`-<kind>`, the
+drawer cards), `vs-action-drawer-tab` (`-all`, `-builtin`, `-plugin-<id>`),
+`vs-action-drawer-search`, `vs-action-group-add`, `vs-action-enable`, `vs-action-row` (select),
 `vs-action-editor-enable`, `vs-action-name`, `vs-action-shortcut`,
 `vs-action-mode`, `vs-action-positions`, `vs-action-response-type`,
 `vs-action-field` (+ `-<field>`), `vs-action-account`, `vs-action-command`,
@@ -382,7 +397,7 @@ The trigger, counter name and cooldown group fields suggest names in use
 `vs-action-threshold`, `vs-action-window`, `vs-action-unique`,
 `vs-action-end-message`, `vs-action-reward`, `vs-action-mark-complete`,
 `vs-action-reset`, `vs-action-open-graph`, `vs-action-delete`; non-interactive
-markers `vs-action-row`, `vs-action-group-<kind>`, `vs-action-preview`,
+markers `vs-action-drawer`, `vs-action-row`, `vs-action-group-<kind>`, `vs-action-preview`,
 `vs-action-form`, `vs-action-response`,
 `vs-action-badge-{modified,template,missing}`. e2e:
 `e2e/tests/cov-actions.spec.ts` (core + Hotkey) and
@@ -442,10 +457,33 @@ The registries in `@vspark/shared/actions` are extended in place:
   help button (their help comes with the plugin, phase 2).
 - Ids must start with `<pluginId>_` (`checkContributionId`); duplicates and
   built-in ids are refused (`RegistrationError`).
-  `unregisterActionContributions(pluginId)` removes both; stored actions of a
-  removed kind remain and show as unknown kinds.
+  `unregisterActionContributions(pluginId)` removes both. Stored actions of a
+  removed kind remain in the `actions` table but are not listed in the
+  Actions panel (it groups only kinds in `ACTION_KINDS`); their stored graph
+  still runs in the backend, because the logic manager starts action graphs
+  without checking the kind.
 - Exported for plugin templates: `Tpl`, `Out`, `addRankGate`, `addCooldown`,
   `normalizeCooldown`, `rankOf` (plus the already exported matchers).
+
+## Planned: trigger → step remodel
+
+Status: **planned, design-only** — see
+[plans/action-triggers-steps.md](../plans/action-triggers-steps.md); nothing
+is implemented yet. The plan replaces "action kind = a trigger with built-in
+behaviour" with **Action = one swappable Trigger → Step(s)**, with ready-made
+combinations offered as presets. Triggers declare the payload data they
+provide (`user`, `rank`, `text`, `groups`, `reward`, `count`, `payload`);
+steps declare the inputs they read. Decided in the plan (user, 2026-12-04):
+the drawer gets Actions / Triggers / Steps tabs grouped by source (Built-in /
+per plugin), and the action list can be grouped by step or by trigger. The
+plugin API is proposed to move to `registerTriggerType` / `registerStepType` /
+`registerActionPreset`.
+
+Still open (need the user; see the plan's *Open decisions*): how today's
+multi-outcome kinds map onto steps (step list vs. one step + extras vs.
+splitting actions), whether plugin apiVersion 1 action kinds keep working
+through an adapter or are hard-switched, and whether existing built-in
+actions are converted automatically or dropped.
 
 ## Known gaps (observed, not decided)
 
