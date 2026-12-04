@@ -112,7 +112,7 @@ describe('shape vs value', () => {
     const next = normalizeActionSettings({
       ...s,
       trigger: { ...(s.trigger as object), command: 'hello' },
-      steps: [{ ...(s.steps as object[])[0], template: 'Hi ${user}' }],
+      steps: { '0': { ...(s.steps as Record<string, object>)['0'], template: 'Hi ${user}' } },
       options: { ...(s.options as object), minRank: 'mod' },
     });
     expect(changesShape(ACTION_KIND, s, next)).toBe(false);
@@ -132,6 +132,12 @@ describe('shape vs value', () => {
 });
 
 describe('steps', () => {
+  it('stores steps as a keyed map in order (mesh paths treat arrays as one value)', () => {
+    const s = normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip' }, { type: 'reply' }] });
+    expect(Object.keys(s.steps as object)).toEqual(['0', '1']);
+    expect(normalizeActionSettings(s)).toEqual(s);
+  });
+
   it('runs all steps from the gated fire, or one per firing in cycle mode', () => {
     const all = normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip' }, { type: 'play_sound' }] });
     expect(node(all, 'cycle')).toBeUndefined();
@@ -156,7 +162,7 @@ describe('steps', () => {
       expect.arrayContaining([expect.objectContaining({ fromNodeId: 'cfg_steps_0_inputs_query_value', toPort: 'query' })])
     );
     expect(unmetInputs(hotkey)).toEqual([{ step: 0, input: 'query' }]);
-    expect(unmetInputs({ ...hotkey, steps: [{ type: 'demo_queue', inputs: { query: { value: 'never gonna' } } }] })).toEqual([]);
+    expect(unmetInputs({ ...hotkey, steps: { '0': { type: 'demo_queue', inputs: { query: { value: 'never gonna' } } } } })).toEqual([]);
   });
 
   it('keeps an unknown step in place (cycle count) but builds nothing for it', () => {
@@ -192,7 +198,7 @@ describe('converting the former kinds', () => {
       counter: { enabled: true, name: '', step: 1, persistent: true },
     })!;
     expect(s.trigger).toMatchObject({ type: 'chat_command', command: '!hi', aliases: 'hey', account: 'acc' });
-    expect(s.steps).toEqual([expect.objectContaining({ type: 'reply', template: 'Hi ${user}', account: 'acc' })]);
+    expect(s.steps).toEqual({ '0': expect.objectContaining({ type: 'reply', template: 'Hi ${user}', account: 'acc' }) });
     expect(s.options).toMatchObject({ minRank: 'mod', cooldown: { seconds: 5, group: 'g' }, counter: { enabled: true } });
     expectValid(s);
   });
@@ -203,10 +209,10 @@ describe('converting the former kinds', () => {
       mode: 'toggle',
       responses: { '0': { type: 'play_clip', clipId: 'a' }, '1': { type: 'play_clip', clipId: 'b' } },
     })!;
-    expect(s).toMatchObject({ stepMode: 'cycle', steps: [{ type: 'play_clip', clipId: 'a' }, { type: 'play_clip', clipId: 'b' }] });
+    expect(s).toMatchObject({ stepMode: 'cycle', steps: { '0': { type: 'play_clip', clipId: 'a' }, '1': { type: 'play_clip', clipId: 'b' } } });
     expect(node(s, 'cycle')?.defaultConfig).toEqual({ count: 2 });
     const single = convertLegacyAction('hotkey', { mode: 'single', responses: { '0': { type: 'play_sound' } } })!;
-    expect(single).toMatchObject({ stepMode: 'all', steps: [{ type: 'play_sound' }] });
+    expect(single).toMatchObject({ stepMode: 'all', steps: { '0': { type: 'play_sound' } } });
   });
 
   it('redemption → response, reply and send trigger as steps; mark complete stays with the trigger', () => {
@@ -217,7 +223,7 @@ describe('converting the former kinds', () => {
       trigger: 'hydrated',
       markComplete: true,
     })!;
-    expect((s.steps as { type: string }[]).map((x) => x.type)).toEqual(['play_sound', 'reply', 'send_trigger']);
+    expect(Object.values(s.steps as Record<string, { type: string }>).map((x) => x.type)).toEqual(['play_sound', 'reply', 'send_trigger']);
     expect(s.trigger).toMatchObject({ type: 'redemption', reward: 'Hydrate', markComplete: true });
     expect(node(s, 'complete')).toBeDefined();
     expectValid(s);
@@ -237,7 +243,7 @@ describe('converting the former kinds', () => {
     registerLegacyConverter('demo', 'demo_old', () => null);
     expect(convertLegacyAction('demo_old', {})).toBeNull();
     registerLegacyConverter('demo', 'demo_older', (s) => ({ trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip', clipId: s.clip }] }));
-    expect(convertLegacyAction('demo_older', { clip: 'c' })!.steps).toEqual([expect.objectContaining({ clipId: 'c' })]);
+    expect(convertLegacyAction('demo_older', { clip: 'c' })!.steps).toEqual({ '0': expect.objectContaining({ clipId: 'c' }) });
   });
 
   it('a converted action gets a new template fingerprint (the boot rebuild picks it up)', () => {

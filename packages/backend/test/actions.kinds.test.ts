@@ -480,7 +480,7 @@ describe('Redemption', () => {
 
     await edit('redemption', (s) => {
       s.trigger.markComplete = false;
-      for (const st of s.steps) {
+      for (const st of Object.values<any>(s.steps)) {
         if (st.type === 'send_trigger') st.name = '';
         if (st.type === 'reply') st.template = '';
       }

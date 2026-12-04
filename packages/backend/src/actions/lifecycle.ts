@@ -243,6 +243,13 @@ export const actionLifecycle = {
   convertLegacy(): void {
     const col = actionsCol();
     if (!col) return;
+    // Early converted actions stored `steps` as an array; mesh paths treat an
+    // array as one value, so per-step field writes need the keyed form.
+    for (const raw of col.all()) {
+      const st = (raw.settings as Dto | undefined)?.steps;
+      if (raw.kind === ACTION_KIND && Array.isArray(st))
+        col.set(String(raw.id), 'settings', normalizeSettings(ACTION_KIND, raw.settings));
+    }
     const legacy = col
       .all()
       .filter((d) => d.kind !== ACTION_KIND && convertLegacyAction(String(d.kind), d.settings) !== undefined);

@@ -6,7 +6,7 @@
  * settings hold the trigger, the steps, the step mode and the options:
  *
  *   { trigger: { type, …trigger settings } | null,
- *     steps:   [{ type, …step settings, inputs: { <name>: { from, value } } }],
+ *     steps:   { "0": { type, …step settings, inputs: { <name>: { from, value } } }, "1": … },
  *     stepMode: 'all' | 'cycle',
  *     options: { minRank, cooldown, userCooldown, counter },
  *     derived: { … } }
@@ -19,7 +19,12 @@
  *
  * Shape vs. value keeps its meaning: the trigger / step types, the step mode,
  * each input's source and the shape fields a type declares rebuild the graph;
- * everything else is read live through `settings` nodes. Trigger settings
+ * everything else is read live through `settings` nodes.
+ *
+ * Steps are a keyed map ("0", "1", … in order), not an array: mesh paths treat
+ * arrays as single values, and a value edit addresses `steps.<i>.<field>`.
+ * Adding, removing or reordering steps changes the shape, which rewrites the
+ * whole settings (and renumbers the keys). Trigger settings
  * live under `trigger.`, step settings under `steps.<i>.`, options under
  * `options.` — so a part's settings-node ids never collide.
  */
@@ -699,9 +704,9 @@ function normalizeTrigger(raw: unknown): ActionSettings | null {
   return { ...def.normalize(raw), type: def.type };
 }
 
-function stepsOf(raw: unknown): unknown[] {
+/** The steps in order, from the stored keyed map (an array is accepted too). */
+export function stepsOf(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
-  // Tolerate a keyed map ({"0": …}) — mesh field writes address array items by key.
   if (isObj(raw))
     return Object.keys(raw)
       .filter((k) => /^\d+$/.test(k))
@@ -713,7 +718,7 @@ function stepsOf(raw: unknown): unknown[] {
 export function normalizeActionSettings(raw: unknown): ActionSettings {
   const src = isObj(raw) ? raw : {};
   const trigger = normalizeTrigger(src.trigger);
-  const steps = stepsOf(src.steps).map(normalizeStep);
+  const steps = Object.fromEntries(stepsOf(src.steps).map((st, i) => [String(i), normalizeStep(st)]));
   const o = isObj(src.options) ? src.options : {};
   const counter = normalizeCounter(o.counter);
   const uc = isObj(o.userCooldown) ? o.userCooldown : {};

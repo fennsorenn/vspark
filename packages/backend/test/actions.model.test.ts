@@ -73,11 +73,18 @@ describe('boot conversion', () => {
     expect(a.settings).toMatchObject({
       trigger: { type: 'hotkey', shortcut: { key: 'F8' } },
       stepMode: 'cycle',
-      steps: [{ type: 'play_clip', clipId: 'a' }, { type: 'play_clip', clipId: 'b' }],
+      steps: { '0': { type: 'play_clip', clipId: 'a' }, '1': { type: 'play_clip', clipId: 'b' } },
     });
     expect(await statusOf('toggle')).toMatchObject({ modified: false, templateUpdateAvailable: false });
     expect(graphOf('toggle').nodes.map((n) => n.id)).toEqual(expect.arrayContaining(['hotkey', 'cycle', 's0_sink', 's1_sink']));
     expect(running()).toContain(actionGraphId('toggle'));
+  });
+
+  it('rewrites steps stored as an array into the keyed form', async () => {
+    await create({ id: 'arr', kind: ACTION_KIND, settings: normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip' }] }) });
+    await actionsCol().set('arr', 'settings.steps', [{ type: 'play_clip', clipId: 'x' }]).ack;
+    actionLifecycle.bootSync();
+    expect((actionsCol().get('arr') as Json).settings.steps).toEqual({ '0': expect.objectContaining({ type: 'play_clip', clipId: 'x' }) });
   });
 
   it('keeps a graph the user edited and flags it', async () => {
