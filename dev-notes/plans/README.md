@@ -205,3 +205,9 @@ left exactly four:
   semantics downgrade, not a core-extension cost.
 
 Everything else in the sweep — all 34 other paths — is _migrate_.
+
+## Handoffs
+
+| Plan | Status |
+| --- | --- |
+| [`mesh-secrets-handoff.md`](./mesh-secrets-handoff.md) | deferred — the mesh repo has no secret type; plugin secrets use a stop-gap (plugins.md#secrets) |

@@ -178,6 +178,13 @@ to the window, which draws the picture and the overlay with `CameraCapture.drawL
 legend as the Media Input window). Nothing is sent while no window is open. Needs a runtime with the `preview`
 command (motiontracker after v0.2.0); an older one answers "unknown command".
 
+**Tracker** (config `tracker`, default `mg3`): which tracker the runtime runs (motiontracker v0.5.0+: `mg3`, `m1`,
+`s2h`, `nz2b`, `algo`, as far as the installed runtime has their models). Sent over stdin
+(`{"cmd":"tracker","name":...}`) at spawn when not the default and live on change; the runtime keeps the camera
+running and answers with a `tracker` event. `RuntimeStatus.tracker` / `trackers` come from the `ready` and `tracker`
+events; the properties dropdown lists `trackers` (labels translated by name, `learned.trackerOptions`) and warns when
+the runtime runs a different tracker than configured (an older runtime answers "unknown command" and stays on mg3).
+
 Unexpected exit: restart with backoff 2 s / 5 s (the last repeats; capped at 5 s, owner 2026-11-23: someone is
 usually waiting for it); a run longer than
 60 s resets the backoff. A failed spawn (`uv` missing → ENOENT) is handled like a crash. A missing
@@ -240,9 +247,9 @@ The runtime also needs `uv` on PATH. A checkout needs an exported model bundle (
 `download.ts`, same pattern as the output windows' Electron download (`output_window/runtime.ts`,
 see [compose.md](compose.md)):
 
-- **Pin** `MOTIONTRACKER_RUNTIME`: `version` (v0.4.1, camera at full rate), `asset` (`motiontracker-runtime-v0.4.1.zip`),
-  `sha256`, `bytes` (download size, ~16.7 MB, shown before the download starts), `folder` (top folder in the zip,
-  `motiontracker-v0.4.1`), `repo` (`fennsorenn/motiontracker`). Each motiontracker release bumps the pin
+- **Pin** `MOTIONTRACKER_RUNTIME`: `version` (v0.5.0, live tracker switch), `asset` (`motiontracker-runtime-v0.5.0.zip`),
+  `sha256`, `bytes` (download size, ~42.6 MB with the joint models, shown before the download starts), `folder` (top
+  folder in the zip, `motiontracker-v0.5.0`), `repo` (`fennsorenn/motiontracker`). Each motiontracker release bumps the pin
   (motiontracker `dev-notes/modules/service.md`, Releases); a new folder means vspark offers the download again,
   the old version's folder stays in `runtime/` until deleted. The zip holds `core/`, `service/`
   and the model bundles; uv still builds the Python environment on first start.

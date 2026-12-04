@@ -2,11 +2,13 @@ import { useId, useState } from 'react';
 import { commitBehaviorPatch } from '../../../mesh/behaviorWrites';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { PluginDoc } from '@vspark/shared/types';
+import { pluginForKind } from '../../../plugins/loader';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore, type Behavior } from '../../../store/editorStore';
-import { useCollection } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@vspark/mesh-react';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
@@ -17,6 +19,9 @@ export interface SignalNodeData extends Record<string, unknown> {
   graphId: string;
   kind: string;
   display: NodeDisplay | undefined;
+  /** The catalog does not know the kind (e.g. its plugin is not installed):
+   *  shown as a placeholder; the backend runs it as an inert node. */
+  missing?: boolean;
   inputPorts: NodePortMeta[];
   outputPorts: NodePortMeta[];
   connectedInputPorts: string[];
@@ -506,9 +511,11 @@ export function SignalNodeCard({
     portValues,
     config,
     scopeSource,
+    missing,
   } = data;
-  const headerColor = display?.color ?? '#2a2a3a';
-  const label = display?.label ?? kind;
+  const { t, i18n } = useTranslation('signalGraph');
+  const headerColor = missing ? '#6a2a2a' : (display?.color ?? '#2a2a3a');
+  const label = missing ? t('missingKind.label', { kind }) : (display?.label ?? kind);
   const maxPorts = Math.max(inputPorts.length, outputPorts.length);
   const connectedSet = new Set(connectedInputPorts);
   const configRecord =
@@ -517,6 +524,12 @@ export function SignalNodeCard({
       : {};
 
   const behaviorCol = useCollection<Behavior>('behavior');
+  // A missing kind may belong to a plugin we (or a peer we share with) know
+  // by name: say which one is needed.
+  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
+  const neededPlugin = missing
+    ? pluginForKind(pluginDocs, kind, i18n.resolvedLanguage)
+    : undefined;
   const nameCtx: NameCtx = {
     kind,
     scope:
@@ -608,7 +621,17 @@ export function SignalNodeCard({
           gap: 6,
         }}
       >
-        <span style={{ fontSize: 11, fontWeight: 600, color: '#fff', flex: 1 }}>
+        <span
+          className={missing ? 'vs-signal-node-missing' : undefined}
+          title={
+            missing
+              ? neededPlugin
+                ? t('missingKind.tipPlugin', { kind, plugin: neededPlugin })
+                : t('missingKind.tip', { kind })
+              : undefined
+          }
+          style={{ fontSize: 11, fontWeight: 600, color: '#fff', flex: 1 }}
+        >
           {label}
         </span>
         <RelativeTime ts={lastExecutedAt} />

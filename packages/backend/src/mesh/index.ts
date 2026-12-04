@@ -48,6 +48,10 @@ import {
   initServerStatus,
   resetServerStatus,
 } from './status.js';
+import { initMeshPlugins, resetMeshPlugins } from './plugins.js';
+import { initMeshPluginCatalog, resetMeshPluginCatalog } from './pluginCatalog.js';
+import { guardPluginAccount, guardPluginApp } from '../plugins/accounts/guards.js';
+import { appFieldsOf, pluginAccountLifecycle } from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
 import {
   persistentVariableId,
@@ -417,13 +421,20 @@ const BINDINGS: RtypeBinding[] = [
     // commits `set(id, 'descriptor', …)`; the check sees the whole document.
     // A behavior's graph is checked on its own terms: it may use the
     // behavior-context nodes Logic refuses, and must still be buildable.
-    validate: (data) => {
+    validate: (data, { prev }) => {
       const d = data as Dto;
       if (d.descriptor) {
         const descriptor = toGraphDescriptor(
           d.descriptor as GraphDescriptorDoc
         );
-        if (d.ownerKind === 'behavior') validateBehaviorGraph(descriptor);
+        const prevDoc = (prev as Dto | undefined)?.descriptor;
+        if (d.ownerKind === 'behavior')
+          validateBehaviorGraph(
+            descriptor,
+            prevDoc
+              ? toGraphDescriptor(prevDoc as GraphDescriptorDoc)
+              : undefined
+          );
         else validateDescriptor(descriptor, String(d.ownerKind));
       }
       return d;
@@ -466,6 +477,35 @@ const BINDINGS: RtypeBinding[] = [
     clients: TAB_AUTHORED,
     table: 'variables',
     validate: (data) => guardVariable(data as Dto, 'var'),
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
+    // A plugin provider's account (plugin-system phase 3). Created by the
+    // server when an OAuth flow completes; tabs rename it, make it the
+    // default or delete it. Tokens are a server-only column (not in the doc).
+    rtype: 'plugin_account',
+    clients: { read: true, update: true, delete: true },
+    table: 'plugin_accounts',
+    validate: (data, { origin, prev }) =>
+      guardPluginAccount(data as Dto, prev as Dto | undefined, isClientParticipant(origin)),
+    onSaved: (d) => pluginAccountLifecycle.onSaved(d),
+    onRemoving: (id) => pluginAccountLifecycle.onRemoving(id),
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
+    // A provider's app credentials in a project (e.g. a client id).
+    rtype: 'plugin_app',
+    clients: TAB_AUTHORED,
+    table: 'plugin_apps',
+    validate: (data, { origin, prev }) => {
+      const d = data as Dto;
+      return guardPluginApp(
+        d,
+        appFieldsOf(String(d.provider ?? '')),
+        prev as Dto | undefined,
+        isClientParticipant(origin)
+      );
+    },
     persists: (d) => ownProject(d.projectId),
   },
   {
@@ -623,6 +663,8 @@ export function initBackendMesh(): MeshPeer {
   // collection is silent, and the overrides simply stop arriving.
   initMeshRuntime(peer);
   initServerStatus(peer);
+  initMeshPlugins(peer);
+  initMeshPluginCatalog(peer);
   initRuntimeVariables(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
   // store once a fetched blob lands.
@@ -652,6 +694,8 @@ export function resetBackendMesh(): void {
   COLLECTIONS.clear();
   resetMeshRuntime();
   resetServerStatus();
+  resetMeshPlugins();
+  resetMeshPluginCatalog();
   resetRuntimeVariables();
 }
 
