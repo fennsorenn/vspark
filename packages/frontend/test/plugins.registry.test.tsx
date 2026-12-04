@@ -20,6 +20,7 @@ import { renderWithProviders, userEvent } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
 import { ActionsPanel } from '../src/components/editor/actions/ActionsPanel';
+import { ActionKindDrawer } from '../src/components/editor/actions/ActionKindDrawer';
 import { ActionEditor } from '../src/components/editor/actions/ActionEditor';
 import { effectiveFields } from '../src/components/editor/actions/responseFields';
 import {
@@ -123,6 +124,23 @@ describe('plugin Action kind', () => {
     await user.selectOptions(container.querySelector('.vs-action-schema-field-mode') as HTMLSelectElement, 'b');
     const desc = logic().get(actionGraphId('g2'))!.descriptor as { nodes: Record<string, unknown> };
     expect(Object.keys(desc.nodes)).toContain('tb');
+  });
+});
+
+describe('action drawer', () => {
+  it('gives each plugin its own tab, named after the plugin', async () => {
+    testPeer()
+      .collection<Record<string, unknown>>('plugin')
+      .put({ id: 'srv:demo', pluginId: 'demo', name: { en: 'Demo Plugin' } } as never, { v: { t: 1, c: 0, n: 'seed' } });
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(<ActionKindDrawer />);
+    const tab = container.querySelector('.vs-action-drawer-tab-plugin-demo')!;
+    expect(tab.textContent).toBe('Demo Plugin');
+    await user.click(tab);
+    const cards = [...container.querySelectorAll('.vs-action-add-kind')].map((c) => c.className);
+    expect(cards).toEqual([expect.stringContaining('vs-action-add-kind-demo_greeter')]);
+    await user.click(container.querySelector('.vs-action-drawer-tab-builtin')!);
+    expect(container.querySelector('.vs-action-add-kind-demo_greeter')).toBeNull();
   });
 });
 

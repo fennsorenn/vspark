@@ -9,12 +9,10 @@
  * update badges and an enable toggle. Clicking a row opens its settings in the
  * main view (ActionEditor). All writes go through the mesh (mesh/actions.ts).
  */
-import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ACTION_KINDS, actionKind } from '@vspark/shared/actions';
 import { useEditorStore } from '../../../store/editorStore';
 import {
-  commitActionCreate,
   commitActionPatch,
   statusOf,
   useActionGraphs,
@@ -23,6 +21,7 @@ import {
 } from '../../../mesh/actions';
 import { HelpButton } from '../../../help/HelpButton';
 import { hasActionsHelp, kindKey } from './kindKeys';
+import { useAddAction } from './useAddAction';
 import { PreviewLine, RenderBoundary, StatusBadges } from './parts';
 import { buttonStyle } from './styles';
 
@@ -116,28 +115,11 @@ export function ActionsPanel({
   const projectId = propProjectId ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
   const graphs = useActionGraphs();
-  const [adding, setAdding] = useState(false);
   const activeId = useEditorStore((s) => s.activeActionId);
   const setActiveAction = useEditorStore((s) => s.setActiveAction);
-  const busy = useRef(false);
-
-  const onAdd = async (kind: string) => {
-    if (!projectId || busy.current) return;
-    busy.current = true;
-    setAdding(false);
-    try {
-      const sameKind = actions.filter((a) => a.kind === kind).length;
-      const created = await commitActionCreate(
-        projectId,
-        kind,
-        `${t(kindKey(kind, 'label'))} ${sameKind + 1}`
-      );
-      // The new action opens in the main view right away.
-      if (created) setActiveAction(created.id);
-    } finally {
-      busy.current = false;
-    }
-  };
+  // New actions are added from the action drawer at the bottom; the "+" on a
+  // kind's group header adds another of that kind.
+  const onAdd = useAddAction(projectId);
 
   const groups = ACTION_KINDS.map((k) => ({
     def: k,
@@ -174,49 +156,6 @@ export function ActionsPanel({
             size={12}
           />
         </div>
-        <button
-          className="vs-action-add"
-          onClick={() => setAdding((a) => !a)}
-          aria-expanded={adding}
-          style={{ ...buttonStyle, color: '#8ac' }}
-        >
-          + {t('add')}
-        </button>
-        {adding && (
-          <div
-            className="vs-action-add-menu"
-            role="menu"
-            style={{
-              position: 'absolute',
-              right: 10,
-              top: 34,
-              zIndex: 10,
-              background: '#1a1a26',
-              border: '1px solid #333',
-              borderRadius: 4,
-              padding: 4,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
-              minWidth: 160,
-            }}
-          >
-            {ACTION_KINDS.map((k) => (
-              <button
-                key={k.kind}
-                role="menuitem"
-                className={`vs-action-add-kind vs-action-add-kind-${k.kind}`}
-                onClick={() => void onAdd(k.kind)}
-                style={{ ...buttonStyle, textAlign: 'left', border: 'none' }}
-              >
-                {k.icon} {t(kindKey(k.kind, 'label'))}
-                <div style={{ fontSize: 9, color: '#777' }}>
-                  {t(kindKey(k.kind, 'description'))}
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       <div
         style={{

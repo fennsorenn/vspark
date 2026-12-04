@@ -8,7 +8,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
  * graph (dev-notes/modules/actions.md).
  *
  * Targeted `vs-` handles:
- *   vs-tab-actions, vs-action-add, vs-action-add-kind, vs-action-enable,
+ *   vs-tab-actions, vs-action-add-kind, vs-action-enable,
  *   vs-action-row (select → editor), vs-action-editor-enable, vs-action-name,
  *   vs-logic-action-row, vs-logic-action-enable (Logic list, Action Logic), vs-action-shortcut, vs-action-mode,
  *   vs-action-positions, vs-action-response-type, vs-action-field (-paramPath,
@@ -59,7 +59,6 @@ test('Actions panel: add, configure, badges, reset, open graph, delete (REST-ver
   await openActionsTab(page, projectId);
 
   // ── add (pick kind) ────────────────────────────────────────────────────────
-  await page.locator('.vs-action-add').click();
   await page.locator('.vs-action-add-kind-hotkey').click();
   await expect.poll(async () => (await first(request, projectId))?.kind).toBe('hotkey');
   const id = (await first(request, projectId))!.id as string;

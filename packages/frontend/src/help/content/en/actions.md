@@ -12,8 +12,14 @@ and change it any time.
 
 ## Adding an action {#add}
 
-Click **+ Add** and pick a kind. The new action appears in the list, grouped
-with the other actions of the same kind. Each row shows its most important
+While the Actions tab is open, the drawer at the bottom lists every kind of
+action. **All** shows everything, **Built-in** the kinds vspark comes with, and
+each installed plugin has a tab of its own. Type in the search box to find a
+kind by name. Click a kind to add an action of it; the **+** next to a group in
+the list adds another one of that kind.
+
+The new action appears in the list, grouped with the other actions of the same
+kind. Each row shows its most important
 settings at a glance — for a hotkey, the key combination and what it does.
 
 - Click a row to edit that action: its settings open in the main area next to
