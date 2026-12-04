@@ -1,7 +1,7 @@
 # @vspark/plugin-sdk
 
 TypeScript typings of the [vspark](https://github.com/fennsorenn/vspark) plugin
-API (`apiVersion` 1). **Types only:** vspark injects the SDK into each entry
+API (`apiVersion` 2). **Types only:** vspark injects the SDK into each entry
 module's default-exported factory at runtime, so plugin code imports nothing
 but types from here:
 
@@ -17,4 +17,10 @@ export default plugin;
 ```
 
 Start a plugin from the `vspark_plugin_template` repository. The package
-major version follows `apiVersion`.
+version is `0.<apiVersion>.x` (0.1.x: API 1, 0.2.x: API 2): a plugin built
+against one API version needs the matching range, e.g. `^0.2.0`.
+
+API 2 replaced Action kinds and response types with **trigger types**, **step
+types** and **action presets** (`triggerTypes`, `stepTypes`, `actionPresets`
+in the shared module's output), plus `legacyConverters` that turn actions
+stored with a plugin's API 1 kinds into the new form.

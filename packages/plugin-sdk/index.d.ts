@@ -1,16 +1,16 @@
 /**
- * @vspark/plugin-sdk — typings of the vspark plugin API (apiVersion 1).
+ * @vspark/plugin-sdk — typings of the vspark plugin API (apiVersion 2).
  *
  * vspark INJECTS the SDK into each entry module's default-exported factory;
  * nothing in this package runs. Plugin code must only `import type` from it
  * (bundling vspark's modules would register nodes in a copy the engine never
  * sees). Kept in step with the host by hand: packages/backend/src/plugins/
  * (loader.ts BACKEND_SDK, context.ts, accounts/api.ts) and
- * @vspark/shared/actions (PLUGIN_ACTIONS_SDK, FormField, registries).
+ * @vspark/shared/actions (PLUGIN_ACTIONS_SDK, FormField, actionModel.ts).
  * See vspark dev-notes/modules/plugins.md.
  */
 
-export type ApiVersion = 1;
+export type ApiVersion = 2;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Signal graph
@@ -160,72 +160,179 @@ export interface FormField {
 
 export type ActionSettings = Record<string, unknown>;
 
-export interface ActionSettingField {
-  path: string;
-  class: 'value' | 'shape';
-}
-
+/**
+ * Plugin API 2: every action is a trigger → steps. A plugin contributes
+ * trigger types (what starts an action), step types (what it does) and
+ * presets (ready-made trigger + steps). vspark assembles the graph: trigger →
+ * rank gate → cooldown → per-viewer cooldown → counter → steps; the options
+ * (rank, cooldowns, counter) are the host's, not the plugin's.
+ *
+ * Labels: `triggers.<type>.label` / `.description`, `steps.<type>.label` /
+ * `.description`, `presets.<id>.label` / `.description` in the plugin's
+ * namespace. Ids must start with `<pluginId>_`.
+ */
 export type PreviewToken =
   | { t: 'text'; text: string }
   | { t: 'msg'; key: string; params?: Record<string, string | number> };
 
-export interface ActionPreview {
-  headline: PreviewToken[];
-  lines: PreviewToken[][];
-}
-
-export interface ActionKindDef {
-  /** Must start with `<pluginId>_`. */
-  kind: string;
-  label: string;
-  icon: string;
-  fields: readonly ActionSettingField[];
-  /** The generated form (host `SchemaForm`). Omit when `ui.mjs` provides one. */
-  form?: readonly FormField[];
-  defaults(): ActionSettings;
-  normalize(raw: unknown): ActionSettings;
-  build(shape: ActionSettings): TemplateGraph;
-  preview(settings: ActionSettings): ActionPreview;
-}
-
-/** A response a Hotkey / Chat keyword / Keyword combo / Redemption / Named
- *  trigger action can run. */
-export interface ResponseTypeDef {
-  /** Sink node kind. */
-  nodeKind: string;
-  /** Event input the trigger wires into. */
-  entryPort: string;
-  /** Value inputs of the sink, fed from `response.<field>`. */
-  fields: readonly string[];
-  /** How the editor renders each field. */
-  form: readonly FormField[];
-  /** i18n key of the response's label. */
-  label: string;
-}
-
 export type Out = [nodeId: string, port: string];
 
-/** The template builder the built-in Action kinds use (`Tpl`). */
+/** What a trigger can hand to the steps. */
+export type PayloadField = 'user' | 'rank' | 'text' | 'groups' | 'reward' | 'count' | 'payload';
+
+export interface UserOuts {
+  /** Login / unique name (per-viewer cooldowns key on it). */
+  name: Out;
+  /** Display name. */
+  display: Out;
+}
+
+export interface RankOuts {
+  isSub: Out;
+  isMod: Out;
+  isBroadcaster: Out;
+}
+
+/** Outputs of the trigger part, per payload field it `provides`. */
+export interface TriggerData {
+  user?: UserOuts;
+  rank?: RankOuts;
+  text?: Out;
+  groups?: Out;
+  reward?: Out;
+  count?: Out;
+  payload?: Out;
+}
+
+export type StepInputType = 'text' | 'number' | 'user' | 'record';
+
+/** An input a step needs from the trigger. The user picks where it comes from
+ *  (a payload field matching the type, or a fixed value). */
+export interface StepInput {
+  /** Key in `ctx.inputs` and in the step's `inputs.<name>` binding. */
+  name: string;
+  type: StepInputType;
+  /** Shows "needs input" when neither the trigger nor a fixed value provides it. */
+  required?: boolean;
+  /** i18n key (plugin namespace). */
+  label: string;
+  /** Default source when the trigger provides it. */
+  from?: PayloadField;
+}
+
+/** A `user` input with a fixed value carries that value as name and display. */
+export type InputOut = Out | UserOuts;
+
+/**
+ * The builder a trigger or step part gets. Node ids are local to the part
+ * (vspark prefixes them); settings fields are relative to the part's own
+ * settings. Outputs handed in from elsewhere (trigger data, the fire signal,
+ * inputs) are absolute and start with `@` — `wire` accepts both.
+ */
 export interface TemplateBuilder {
   node(id: string, kind: string, x: number, y: number, defaultConfig?: Record<string, unknown>): string;
   wire(fromNodeId: string, fromPort: string, toNodeId: string, toPort: string): void;
-  /** Feed settings field `field` into `to.toPort` through a `settings` node. */
+  /** Feed a settings field of this part into `to.toPort` (a `settings` node). */
   setting(field: string, to: string, toPort: string, x: number, y: number): void;
-  out(): TemplateGraph;
+  /** A settings field of this part as an output. */
+  value(field: string, x: number, y: number): Out;
 }
+
+interface PartDef {
+  type: string;
+  /** English fallback label. */
+  label: string;
+  icon: string;
+  /** Settings paths (relative, dotted) that change the graph structure; every
+   *  other field is a value read live by the graph. */
+  shapeFields?: readonly string[];
+  defaults(): ActionSettings;
+  normalize(raw: unknown): ActionSettings;
+  /** Tokens for the action list row. `msg` keys are in the plugin namespace. */
+  preview(settings: ActionSettings): PreviewToken[];
+  /** The generated form (host `SchemaForm`). */
+  form?: readonly FormField[];
+}
+
+export interface TriggerParts {
+  /** Fires when the trigger matched (several outputs = any of them). */
+  fire: Out | Out[];
+  data: TriggerData;
+  /** Work done once the action runs (after the option gates). */
+  afterRun?(b: TemplateBuilder, fired: Out[]): void;
+}
+
+export interface TriggerTypeDef extends PartDef {
+  /** Payload fields `build` returns in `data`. `rank` enables the rank
+   *  option, `user` the per-viewer cooldown. */
+  provides: readonly PayloadField[];
+  /** Cooldown (seconds) a new action with this trigger starts with. */
+  defaultCooldown?: number;
+  /** Gets the shape projection of the trigger's settings. */
+  build(b: TemplateBuilder, shape: ActionSettings): TriggerParts;
+}
+
+export interface StepContext {
+  /** Fire signals (absolute): wire each into the step's entry. */
+  fire: Out[];
+  data: TriggerData;
+  /** Resolved inputs by name. */
+  inputs: Record<string, InputOut | undefined>;
+  /** The action counter's value after this run's increment. */
+  counter: Out;
+}
+
+export interface StepTypeDef extends PartDef {
+  inputs?: readonly StepInput[];
+  /** The trigger a new action started from this step gets. */
+  defaultTrigger?: string;
+  /** Gets the shape projection of the step's settings. */
+  build(b: TemplateBuilder, shape: ActionSettings, ctx: StepContext): void;
+}
+
+export type StepMode = 'all' | 'cycle';
+
+export interface ActionPresetDef {
+  id: string;
+  /** i18n key (plugin namespace), e.g. `presets.<id>.label`. */
+  label: string;
+  icon: string;
+  /** `{ type, ...settings }` or null (the user picks a trigger). */
+  trigger: ActionSettings | null;
+  /** `[{ type, ...settings }]`. */
+  steps: ActionSettings[];
+  stepMode?: StepMode;
+  /** `{ minRank?, cooldown?: { seconds, group }, userCooldown?: { seconds }, counter? }`. */
+  options?: ActionSettings;
+}
+
+/** Turns a stored action of a former (API 1) kind into trigger → steps
+ *  settings (`{ trigger, steps: [...], stepMode?, options? }`). Return `null`
+ *  to delete the action. Runs once when vspark starts. */
+export type LegacyConverter = (settings: ActionSettings) => ActionSettings | null;
 
 export interface CooldownSettings {
   seconds: number;
   group: string;
 }
 
+export interface SinkStepDef {
+  nodeKind: string;
+  /** Event input fired by the action (default `fire`). */
+  entryPort?: string;
+  /** Value inputs of the sink, each fed from the step setting of the same name. */
+  fields?: readonly string[];
+  form?: readonly FormField[];
+  icon?: string;
+  defaults?: () => ActionSettings;
+  preview?: (settings: ActionSettings) => PreviewToken[];
+  defaultTrigger?: string;
+}
+
 export interface ActionsSdk {
-  Tpl: new () => TemplateBuilder;
-  /** `chat_rank` gate fed by `minRank`. Returns the gate's pass output. */
-  addRankGate(b: TemplateBuilder, source: string, entry: Out, x: number): Out;
-  /** `cooldown` fed by `cooldown.seconds` / `cooldown.group`. */
-  addCooldown(b: TemplateBuilder, entries: Out[], x: number): Out;
-  /** Builds `!name` aliases → anchored regex (the Chat command kind's matcher). */
+  /** A step that fires one node (the common case). */
+  sinkStep(type: string, def: SinkStepDef): StepTypeDef;
+  /** `!name` aliases → names (the Chat command trigger's matcher). */
   commandNames(command: unknown, aliases: unknown): string[];
   commandPattern(names: string[]): string;
   escapeRegExp(text: string): string;
@@ -306,8 +413,11 @@ export interface SharedSdk {
 }
 
 export interface SharedPlugin {
-  responseTypes?: Record<string, ResponseTypeDef>;
-  actionKinds?: ActionKindDef[];
+  triggerTypes?: TriggerTypeDef[];
+  stepTypes?: StepTypeDef[];
+  actionPresets?: ActionPresetDef[];
+  /** Former (API 1) action kind → converter. */
+  legacyConverters?: Record<string, LegacyConverter>;
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: FeedCompositePreset[];
 }
@@ -465,12 +575,12 @@ export interface UiSdk extends SharedSdk {
 }
 
 export interface UiPlugin {
-  /** Custom forms per action kind (instead of the generated `SchemaForm`). */
+  /** Custom forms per trigger / step type (instead of the generated `SchemaForm`). */
   actionForms?: Record<string, unknown>;
 }
 
 /** `ui.mjs` default export. Reserved: the editor does not load `ui.mjs` yet
- *  (apiVersion 1 generates forms from `form`). */
+ *  (forms are generated from `form`). */
 export type UiFactory = (sdk: UiSdk) => UiPlugin;
 
 // ─────────────────────────────────────────────────────────────────────────────
