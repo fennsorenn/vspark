@@ -1,8 +1,10 @@
 # Actions
 
-**Status: in progress — the trigger → steps model is implemented for the
-built-in parts (plan phases 1–3); the plugin API v2 (phase 4: Spotify, the
-template repo, `@vspark/plugin-sdk` 0.2.0) is open.** See
+**Status: in progress — the trigger → steps model is implemented (plan phases
+1–3) and plugin API 2 is implemented in this repo (phase 4), on branch
+`feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk` 0.2.0
+is not yet published and the Spotify / template ports are unreleased branches.
+Phase 5 (e2e, controls bless) remains.** See
 [plans/action-triggers-steps.md](../plans/action-triggers-steps.md) (the
 remodel) and [plans/actions.md](../plans/actions.md) (the original Actions
 plan). Behaviors getting the same stored-graph treatment is implemented — see
@@ -55,8 +57,8 @@ otherwise):
   converted automatically; existing `spotify_chat_command` actions are
   dropped, not converted.
 - **Decided (user, 2026-12-04):** the plugin API switches hard to
-  `apiVersion` 2 (trigger types, step types, presets) — phase 4, **not done
-  yet**; see [Plugin contributions](#plugin-contributions).
+  `apiVersion` 2 (trigger types, step types, presets) — implemented (phase
+  4); see [Plugin contributions](#plugin-contributions).
 
 The fingerprint-based boot regeneration was *proposed, not decided* in the
 original plan; it is implemented as proposed (below).
@@ -65,9 +67,9 @@ original plan; it is implemented as proposed (below).
 
 | File | Role |
 |---|---|
-| `packages/shared/src/actionCore.ts` | Building blocks: `ActionKindDef`, `Tpl` (incl. `value(field)`), `settingsNode` / `valueEdge`, the response sink table `RESPONSE_TYPES` + `responsePreview`, matchers (`commandNames`/`commandPattern`, `keywordList`/`keywordPattern`, `fullTextPattern`, `rewardPattern`, `escapeRegExp`), cooldown / counter / rank normalizers, the apiVersion-1 helpers `addRankGate` / `addCooldown`, plugin id checks (`checkContributionId`, `pluginKey`, `qualifyForm`, `RegistrationError`). |
-| `packages/shared/src/actionModel.ts` | The trigger → steps model: payload contract, `TRIGGER_TYPES` / `STEP_TYPES` / `ACTION_PRESETS`, the built-in triggers, steps and presets, normalize / shape / `assembleAction` / preview, `composedActionKind`, `missingTypes` / `unmetInputs`, creation helpers, `convertLegacyAction`, apiVersion-2 registration functions. |
-| `packages/shared/src/actions.ts` (`@vspark/shared/actions`) | Re-exports `actionCore` + `actionModel`; the kind registry `ACTION_KINDS` (holds `composedActionKind`, plus plugin kinds of the former API), `shapeOf`, `buildActionGraph`, fingerprints, `actionGraphStatus`, `actionRunnable`, legacy plugin registration (`registerActionKind`, `registerResponseType`), `PLUGIN_ACTIONS_SDK`. Shared so backend and editor run the same template code. |
+| `packages/shared/src/actionCore.ts` | Building blocks: `ActionKindDef`, `Tpl` (incl. `value(field)`), `settingsNode` / `valueEdge`, the response sink table `RESPONSE_TYPES` + `responsePreview`, matchers (`commandNames`/`commandPattern`, `keywordList`/`keywordPattern`, `fullTextPattern`, `rewardPattern`, `escapeRegExp`), cooldown / counter / rank normalizers, plugin id checks (`checkContributionId`, `pluginKey`, `qualifyForm`, `RegistrationError`). |
+| `packages/shared/src/actionModel.ts` | The trigger → steps model: payload contract, `TRIGGER_TYPES` / `STEP_TYPES` / `ACTION_PRESETS`, the built-in triggers, steps and presets, normalize / shape / `assembleAction` / preview, `composedActionKind`, `missingTypes` / `unmetInputs`, creation helpers, `convertLegacyAction`, `sinkStep`, plugin registration functions (API 2). |
+| `packages/shared/src/actions.ts` (`@vspark/shared/actions`) | Re-exports `actionCore` + `actionModel`; the kind registry `ACTION_KINDS` (only `composedActionKind`), `shapeOf`, `buildActionGraph`, fingerprints, `actionGraphStatus`, `actionRunnable`, `unregisterActionContributions`, `PLUGIN_ACTIONS_SDK`. Shared so backend and editor run the same template code. |
 | `packages/backend/src/db/migrations/045_actions.sql` | `actions` table. |
 | `packages/backend/src/sync/resources.ts` (`action` resource) | Row ⇄ DTO. |
 | `packages/backend/src/mesh/index.ts` (`action` binding) | Tab rights, `guardAction` validation, `withPrev` tap → lifecycle. |
@@ -269,9 +271,10 @@ supplies its own `shape()` projection.
 edges }`, `preview(settings)`, optional `form`.
 
 - **Value vs shape is enforced by projection:** `build` receives only
-  `shapeOf(kind, settings)` — the kind's `shape()` or the shape fields picked
-  from the normalized settings — so a template cannot bake value settings into
-  the graph.
+  `shapeOf(kind, settings)` = `def.shape(def.normalize(settings))` (`{}` for
+  an unknown kind or one without `shape`), so a template cannot bake value
+  settings into the graph. The field-pick path (shape fields picked by
+  `fields`) and `settingClassOf` were removed with the API 1 kinds.
 - `graphFingerprint(descriptor)` (also used for Behaviors' stored graphs —
   [component-managers.md](component-managers.md#stored-editable-graphs))
   hashes node ids, kinds and `defaultConfig` plus the edges; positions, the
@@ -341,10 +344,14 @@ aligned; a modified graph is left alone.
 | `named_trigger` | Named trigger → response step |
 
 Other former kinds go through a converter registered with
-`registerLegacyConverter(pluginId, kind, fn)`. Observed: no plugin registers
-one yet (phase 4), so `spotify_chat_command` / `spotify_song_request` actions
-currently stay as former plugin kinds — the decided drop of
-`spotify_chat_command` lands with the Spotify plugin's v2 update.
+`registerLegacyConverter(pluginId, kind, fn)` — plugins declare them as
+`legacyConverters` in their shared module (backend only; see
+[plugins.md](plugins.md#contribution-ids-and-labels)). Plugins load before
+`bootSync`, so their converters take part in the boot conversion. Inferred from
+the code: a plugin installed or enabled live gets its legacy actions converted
+only at the next restart. The Spotify port (unreleased branch) registers
+converters and drops `spotify_chat_command` (decided); until it is installed,
+such actions stay as former plugin kinds.
 
 ## Running (`logic/manager.ts`)
 
@@ -482,10 +489,12 @@ handles (`vs-action-shortcut`, `-account`, `-command`, `-aliases`,
 
 ### Tests
 
-Shared `actions.model` / `actions` / `actions.kinds` / `actions.registry`;
+Shared `actions.model` / `actions.model.edges` / `actions` / `actions.kinds` / `actions.registry`;
 backend `actions.model`, `actions.kinds` (scenarios run on converted actions,
 overlive events delivered through `OverliveManager`'s routing),
-`api.actions`; frontend `actions`, `actions.kinds`, `plugins.registry`; e2e
+`api.actions`, `plugins.loader` (fixture `hello`: trigger, `sinkStep` step,
+preset, legacy converter); frontend `actions`, `actions.kinds`,
+`plugins.registry`, `plugins.loader`; e2e
 `cov-actions.spec.ts`, `cov-actions-kinds.spec.ts`, `cov-plugins.spec.ts`.
 
 ## Extending
@@ -510,7 +519,12 @@ overlive events delivered through `OverliveManager`'s routing),
 `addStep({...})` (plugins: `registerStepType`) with `inputs` for anything
 that should come from the trigger; `build(b, shape, { fire, data, inputs,
 counter })` wires `fire` into its entry and reads `inputs.<name>`. A plain
-sink can be a response type (`RESPONSE_TYPES` → `responseStep`). Add
+built-in sink can be a response type (`RESPONSE_TYPES` → `responseStep`); a
+plugin's plain sink uses `sinkStep(type, { nodeKind, entryPort?, fields?,
+form?, icon?, defaults?, preview?, defaultTrigger? })` (`sdk.actions.sinkStep`):
+one sink node fired by the action, each of `fields` fed from the step's setting
+of the same name; its label is the plugin's `steps.<type>.label` (no
+`labelKey`). Add
 `steps.<type>.*` i18n keys, a form branch in `StepForms.tsx` if needed, help.
 
 ### A preset
@@ -523,26 +537,33 @@ boot; modified ones show "Template update".
 
 ## Plugin contributions
 
-**apiVersion 1 (what plugins use today):** `PLUGIN_API_VERSION` is still 1
-(`backend/src/plugins/manifest.ts`, editor `EDITOR_SHARED_SDK`), and the
-shared SDK is `PLUGIN_ACTIONS_SDK`.
+**Plugin API 2** (`PLUGIN_API_VERSION = 2`; API 1 plugins load as
+`incompatible`). A plugin's shared module returns `triggerTypes`,
+`stepTypes`, `actionPresets` and `legacyConverters`; the backend and editor
+loaders register them (the editor skips converters) — see
+[plugins.md](plugins.md#contribution-ids-and-labels).
 
-- `registerResponseType(pluginId, id, def)` adds the response type **and**
-  registers it as a step (`addResponseStep`).
-- `registerActionKind(pluginId, def)` appends a kind to `ACTION_KINDS`; its
-  actions are listed in their own group and edited with the generated
-  `SchemaForm`. Ids must start with `<pluginId>_`.
-- `unregisterActionContributions(pluginId)` removes kinds, response types and
-  (via `unregisterModelContributions`) model parts.
-
-**apiVersion 2 (implemented in shared, not wired into the plugin host yet —
-phase 4):** `registerTriggerType`, `registerStepType`,
-`registerActionPreset`, `registerLegacyConverter`,
-`unregisterModelContributions`. Registration qualifies preview `msg` keys,
-form labels, input labels and preset labels with the plugin namespace and
-checks the `<pluginId>_` prefix. Open in phase 4: the host loaders, the SDK
-types / publish (`@vspark/plugin-sdk` 0.2.0), the Spotify plugin and the
-template repo.
+- `registerTriggerType`, `registerStepType`, `registerActionPreset`,
+  `registerLegacyConverter` (`actionModel.ts`) check the `<pluginId>_`
+  prefix and qualify preview `msg` keys, form labels, step input labels and
+  preset labels with the plugin namespace.
+- Labels the editor reads in the plugin namespace (`modelKeys.ts`):
+  `triggers.<type>.label|description`, `steps.<type>.label|description`,
+  `presets.<id>.label|description`.
+- `unregisterActionContributions(pluginId)` →
+  `unregisterModelContributions`: removes the plugin's trigger / step types,
+  presets and converters.
+- `registerActionKind`, `registerResponseType`, `addResponseStep` and the
+  plugin response-field code in the editor (`pluginResponseFields`) were
+  removed; `StepForms` renders `ResponseStep` for every `RESPONSE_TYPES` id
+  (all built-in now).
+- `PLUGIN_ACTIONS_SDK` (`sdk.actions`): `sinkStep`, `commandNames`,
+  `commandPattern`, `escapeRegExp`, `rewardPattern`, `normalizeRank`,
+  `normalizeCooldown`, `sources`. Typings: `packages/plugin-sdk` 0.2.0
+  (`TriggerTypeDef`, `StepTypeDef`, `StepInput`, `TriggerData`, `UserOuts`,
+  `RankOuts`, `PayloadField`, `StepContext`, `ActionPresetDef`,
+  `LegacyConverter`, `SinkStepDef`, `TemplateBuilder` incl. `value()`); not
+  yet published to npm.
 
 ## Known gaps (observed, not decided)
 
@@ -558,6 +579,22 @@ template repo.
   formatted reply, so a `${word}` typed by a chatter is blanked.
 - `PUT /api/actions/:id` deep-merges `settings`, so a step cannot be removed
   through REST (a key missing from the keyed map is kept by the merge).
+- "Needs input" is only a badge: an action with an unmet required input still
+  runs (`actionRunnable` checks only missing types).
+- Swapping a trigger or step gives no warning when it breaks an input
+  binding.
+- **`number` inputs from `text`:** `INPUT_SOURCES` lets a `number` step input
+  be bound to the trigger's `text`, but `resolveInput` wires the trigger's
+  String output straight into the step's port, so a `Float` port rejects the
+  edge (type mismatch) and the input is silently unconnected. No built-in step
+  has a `number` input; the Spotify port worked around it by typing its
+  remove-request position port `Any`. A host-side conversion (e.g. a
+  string → number node inserted by `resolveInput`) is an open option, **not
+  decided** — awaiting the user.
+- Shared coverage gate: branch coverage is 89.17% against the 90% threshold
+  after phase 4 (`dev` was already failing at 88.85%) — a pre-existing gap,
+  not fixed. `actions.model.edges.test.ts` (table-driven edge cases) recovered
+  part of it.
 - Presets and project export do not include Actions.
 - Deleting a project (`DELETE /api/projects/:id`, a raw SQL delete) removes
   its `actions` rows through the FK cascade, but not the action graphs'

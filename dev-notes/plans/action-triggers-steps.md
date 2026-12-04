@@ -1,6 +1,6 @@
 # Plan: Actions as Trigger → Step
 
-> **Status:** in progress — phases 1–3 shipped on the branch, phase 4 (plugin API v2) open. Decisions settled 2026-12-04 (see end).
+> **Status:** in progress — phases 1–4 implemented on the branch (not released); phase 5 (e2e + controls bless) open. Decisions settled 2026-12-04 (see end).
 
 > Branch: `feature/action-triggers-steps`
 > This plan is the seed context for the remodel. It is a starting point, not an
@@ -230,6 +230,16 @@ Spotify 0.2.0 (queue rework, not yet released) ships with it.
 3. **Editor** — drawer (3 tabs), action editor (trigger/options/steps/bindings),
    list grouping, replace flow, badges, i18n, help.
 4. **Plugin API v2** — SDK, host loaders, Spotify + template repos, SDK publish.
+   **Implemented locally, not released** (commits `8f799db1`, `54bf198a`):
+   `PLUGIN_API_VERSION` 2, loaders register `triggerTypes` / `stepTypes` /
+   `actionPresets` / `legacyConverters`, `sdk.actions.sinkStep`, API 1
+   registration removed, `@vspark/plugin-sdk` 0.2.0 typings. Still pending:
+   npm publish of 0.2.0; releases of `vspark_spotify` and
+   `vspark_plugin_template` (ported on their `feature/plugin-api-2` branches,
+   still depending on `^0.1.0`). Answer to the open question above: no thin
+   response-type adapter was kept — API 1 plugins load as incompatible.
+   Open (not decided): `number` step inputs bound to `text` drop the edge on
+   a `Float` port; see [modules/actions.md](../modules/actions.md#known-gaps-observed-not-decided).
 5. **e2e** + controls bless; doc-updater.
 
 ## Acceptance / verification
