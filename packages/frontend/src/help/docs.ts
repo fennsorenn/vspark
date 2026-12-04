@@ -57,6 +57,7 @@ const TOPIC_ORDER = [
   'obs',
   'multiplayer',
   'assistant',
+  'plugins',
   // Parameter-reference pages
   'transform',
   'camera',
@@ -120,6 +121,17 @@ export function listDocTopics(lng: LanguageCode | string): DocTopic[] {
       if (ra !== rb) return ra - rb;
       return a.title.localeCompare(b.title);
     });
+}
+
+/** Add (or replace) one locale of a help topic at runtime — plugin help pages,
+ *  loaded from the server at start (see plugins/loader.ts). */
+export function registerDocTopic(topic: string, lng: string, markdown: string): void {
+  let entry = docs.get(topic);
+  if (!entry) {
+    entry = { topic, byLang: {} };
+    docs.set(topic, entry);
+  }
+  entry.byLang[lng] = markdown;
 }
 
 export function docExists(topic: string): boolean {

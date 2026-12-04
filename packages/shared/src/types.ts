@@ -613,6 +613,19 @@ export interface AppConfig {
    */
   live2dLicenseAccepted?: boolean;
   assistant?: AssistantConfig;
+  /** Plugin settings (see dev-notes/plans/plugin-system.md). */
+  plugins?: PluginsConfig;
+}
+
+export interface PluginsConfig {
+  /** Absolute paths of unpacked plugin folders (a built `dist/`) loaded
+   *  without installing — for plugin development. */
+  dev?: string[];
+  /** Per-plugin settings, by plugin id (the plugin's `ctx.config`). */
+  settings?: Record<string, Record<string, unknown>>;
+  /** Registries the Plugins window lists (default: the official one). A
+   *  registry that is not `trusted` is listed but cannot be installed from. */
+  registries?: { url: string; trusted: boolean }[];
 }
 
 /** An editor element the user attached to an assistant message via the attach
@@ -804,3 +817,136 @@ export interface APIError {
 export type APIResponse<T> =
   | { ok: true; data: T }
   | { ok: false; error: APIError };
+
+/** A `plugin` mesh document: one plugin as one server loaded it. Its own tabs
+ *  see every field; remote peers only `name` (the id carries server + plugin). */
+export interface PluginDoc {
+  /** `${serverPeerId}:${pluginId}`. */
+  id: string;
+  /** Localized names (`{ en, de, … }`). The only field remote peers read. */
+  name: Record<string, string>;
+  pluginId: string;
+  server: string;
+  version: string;
+  description: Record<string, string>;
+  author: string;
+  homepage: string | null;
+  network: string[];
+  source: 'installed' | 'dev';
+  status: 'active' | 'failed' | 'incompatible';
+  error: string | null;
+  contributes: { nodes: string[]; actionKinds: string[]; responseTypes: string[]; composites: string[] };
+  /** Browser entries, served as static files under `baseUrl` (decided: user,
+   *  2026-11-27 — plugin code travels like the app bundle, not over the mesh). */
+  baseUrl: string;
+  entries: { shared: string | null; ui: string | null };
+  /** Merged locale bundle per language (i18n namespace `plugin-<id>`). */
+  locales: Record<string, Record<string, unknown>>;
+  /** Help pages per language: page name (without `.md`) → markdown. */
+  help: Record<string, Record<string, string>>;
+  /** Account providers it defined. */
+  providers: PluginProviderInfo[];
+}
+
+/** Split a `plugin` document id into its server and plugin id. */
+export function splitPluginDocId(id: string): { server: string; pluginId: string } {
+  const i = id.lastIndexOf(':');
+  return i < 0 ? { server: '', pluginId: id } : { server: id.slice(0, i), pluginId: id.slice(i + 1) };
+}
+
+/** A `plugin_account` mesh document. Tokens are not part of it. */
+export interface PluginAccountDoc {
+  id: string;
+  projectId: string;
+  /** `<pluginId>:<provider>`. */
+  provider: string;
+  label: string;
+  identity: Record<string, unknown>;
+  isDefault: boolean;
+  createdAt?: string;
+}
+
+/** A `plugin_app` mesh document: a provider's app credentials in a project,
+ *  id `<projectId>:<provider>` (e.g. `{ clientId }`). Non-secret fields only. */
+export interface PluginAppDoc {
+  id: string;
+  projectId: string;
+  provider: string;
+  /** Non-secret fields only. */
+  fields: Record<string, string>;
+  /** Which secret fields are set (values stay on the server). */
+  hasSecret?: Record<string, true>;
+}
+
+/** An account provider as the editor sees it (in its plugin's document). */
+export interface PluginProviderInfo {
+  /** `<pluginId>:<provider>`. */
+  id: string;
+  /** i18n key in the plugin namespace. */
+  label: string;
+  appFields: { path: string; label: string; hint?: string; secret?: boolean }[];
+  /** i18n key of a markdown walkthrough; `{{redirectUri}}` is filled in. */
+  setupHelp?: string;
+  /** The redirect URI to register with the provider. */
+  redirectUri: string;
+}
+
+/** A `plugin_catalog` mesh document (server-written, our tabs read): one
+ *  plugin as the Plugins window shows it — offered by a registry, installed,
+ *  or both. Id = plugin id. */
+export interface PluginCatalogDoc {
+  id: string;
+  pluginId: string;
+  name: Record<string, string>;
+  description: Record<string, string>;
+  author: string;
+  homepage: string | null;
+  tags: string[];
+  network: string[];
+  registry: { url: string; trusted: boolean; official: boolean } | null;
+  versions: { version: string; channel: string; compatible: boolean; notes: Record<string, string> }[];
+  /** Newest compatible version on the user's update channel. */
+  latest: string | null;
+  installed: { version: string; enabled: boolean; source: 'installed' | 'dev' } | null;
+  running: { version: string; status: 'active' | 'failed' | 'incompatible'; error: string | null } | null;
+  /** Takes effect at the next start. */
+  pending: { action: 'disable' | 'enable' | 'uninstall' | 'update'; version?: string } | null;
+  job: {
+    action: 'install' | 'update';
+    state: 'running' | 'done' | 'failed';
+    version: string;
+    error: string | null;
+    progress: number | null;
+  } | null;
+}
+
+/** The plugin host's state (`server_status` kind `plugins`, key `main`). */
+export interface PluginHostStatus {
+  registries: {
+    url: string;
+    trusted: boolean;
+    official: boolean;
+    ok: boolean;
+    error: string | null;
+    problems: string[];
+    checkedAt: string | null;
+    count: number;
+  }[];
+  /** Something changes only after a restart. */
+  restartRequired: boolean;
+  /** A packaged build (its start script relaunches); dev servers cannot. */
+  canRestart: boolean;
+  hostVersion: string;
+  channel: string;
+}
+
+/** A request on the `plugin_command` collection (control channel), from a
+ *  tab to its server; the reply is `{ ok, error? }`. */
+export type PluginCommand =
+  | { action: 'refresh' }
+  | { action: 'install' | 'update'; pluginId: string; version?: string }
+  | { action: 'enable' | 'disable' | 'uninstall' | 'cancel_pending'; pluginId: string }
+  | { action: 'set_registries'; registries: { url: string; trusted: boolean }[] }
+  /** Store (value '' clears) a secret app field — server-side only. */
+  | { action: 'set_app_secret'; projectId: string; provider: string; field: string; value: string }
+  | { action: 'restart' };

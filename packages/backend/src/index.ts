@@ -314,6 +314,38 @@ async function start() {
 
   // Standalone project graphs — start every persisted-enabled graph on boot.
   // See dev-notes/modules/project-graphs.md.
+  // Plugins before anything that resolves node kinds, Action kinds or
+  // composite types: their contributions must be registered when graphs are
+  // built and action graphs are regenerated. A failing plugin never blocks
+  // boot. See dev-notes/modules/plugins.md.
+  {
+    const { getPluginHost } = await import('./plugins/loader.js');
+    const { readConfig } = await import('./routes/config.js');
+    const { applyPendingChanges, PluginManager, setPluginManager } = await import('./plugins/manager.js');
+    const { publishCatalog, setPluginCommandHandler } = await import('./mesh/pluginCatalog.js');
+    // What the Plugins window scheduled for this start (disable / uninstall /
+    // update) happens before anything loads.
+    applyPendingChanges();
+    const cfg = await readConfig();
+    await getPluginHost().loadAll({
+      dev: cfg.plugins?.dev,
+      settings: cfg.plugins?.settings,
+    });
+    // Tabs learn about plugins from `plugin` mesh documents (principle 7).
+    const { publishPlugins } = await import('./mesh/plugins.js');
+    publishPlugins(getPluginHost().list());
+    const manager = new PluginManager({
+      publish: publishCatalog,
+      publishPlugins: () => publishPlugins(getPluginHost().list()),
+      hostVersion: getPluginHost().version,
+    });
+    setPluginManager(manager);
+    setPluginCommandHandler((cmd) => manager.handle(cmd));
+    manager.publish();
+    // Registries are an outside service: never block boot on them.
+    void manager.refresh();
+  }
+
   const { logicManager } = await import('./logic/manager.js');
   // Actions first: create missing action graphs and regenerate unmodified
   // ones whose template changed, so the graphs started below are current.

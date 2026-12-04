@@ -56,8 +56,11 @@ next message, so a reconcile that wipes node state self-heals.)
 ### `DataChannelManager` — `data_channels/manager.ts`
 Sibling of `RuntimeOverrideManager`. In-memory, keyed by **`(scope, field)`** —
 `scope → Map<field, value>`:
-- **scope** — a consumer's id (a compose layer / scene node id), or `''` for
-  GLOBAL (visible to every consumer). A consumer reads `global ∪ its-own-id`.
+- **scope** — a consumer's id (a compose layer / scene node id), `''` for
+  GLOBAL (visible to every consumer), or `project:<projectId>` (visible to that
+  project's consumers only — plugin data, `projectDataScope`). A consumer reads
+  `global ∪ its-project ∪ its-own-id`, later wins (`useFeedFields` in
+  `frontend/src/mesh/runtime.ts`).
 - **field** — one published value's label (the former "channel name"), referenced
   by bare name in templates.
 
@@ -243,6 +246,14 @@ hour else `H:MM:SS`; `hh:mm:ss`; `mm:ss`) and `className`. While running it re-r
 every 250 ms from `endsAt`, corrected by the skew between the publisher's `now` and the
 viewer's clock; while paused it shows the frozen `remaining`. Usage:
 `<${Countdown} state=${timer} />`. `formatCountdown` is exported alongside.
+
+**`<Progress>` helper** (added for plugin now-playing widgets, plugin-system phase 4):
+a progress bar that advances on the page from `{ startedAt (epoch ms), durationMs,
+isPlaying, progressMs? }` — the same no-per-second-updates rule as `Countdown`.
+Renders an outer element (`className`) with one inner element whose width is the
+progress (style it as `.bar > *`). `<${Progress} state=${spotifyNowPlaying}
+className="bar" />`. `progressFraction` is exported alongside; the helper is in
+scope for both the renderer and `validateFeedTemplate`.
 `validateFeedTemplate` in `packages/shared/src/feedValidation.ts` mirrors the extra
 `Countdown` parameter, so templates using it validate.
 
