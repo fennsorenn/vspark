@@ -386,7 +386,7 @@ Deviations from the design above (Claude's calls unless marked):
 ## Open follow-ups
 
 - The SDK publish workflow is in `.github/workflows/plugin-sdk.yml` (moved 2026-12-04);
-  publishing still needs the `@vspark` npm scope and an `NPM_TOKEN` repository secret.
+  it uses npm trusted publishing (no token secret); 0.1.0 was published by hand on 2026-12-04 to create the package.
 - Optionally make the start scripts skip the unzip when no update zip exists
   (`[ -f "$ZIP" ] && …` / `if exist`), so a plugin restart does not print an unzip error.
 - The `vspark_plugin_template` / `vspark_spotify` drafts were updated to the shipped

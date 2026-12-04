@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "Typings of the vspark plugin API (apiVersion 1). Types only — vspark injects the SDK at runtime.",
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fennsorenn/vspark.git",
+    "directory": "packages/plugin-sdk"
+  },
   "type": "module",
   "types": "index.d.ts",
   "files": ["index.d.ts", "README.md"],
