@@ -89,17 +89,16 @@ export interface ActionKindDef {
   label: string;
   /** A glyph for the panel's group header. */
   icon: string;
-  /** Shape fields, plus value fields for documentation. A path matched by no
-   *  shape field is a value. */
+  /** Settings fields with their class, for documentation (the composed kind's
+   *  shape comes from {@link ActionKindDef.shape}). */
   fields: readonly ActionSettingField[];
   /** Fresh default settings. */
   defaults(): ActionSettings;
   /** Coerce stored/incoming settings into a well-formed object (defaults
    *  filled in, enums and ranges enforced). Idempotent. */
   normalize(raw: unknown): ActionSettings;
-  /** The shape projection of normalized settings, when it depends on the
-   *  settings themselves (the composed trigger → steps kind); otherwise the
-   *  `shape` fields are picked. */
+  /** The shape projection of normalized settings (what `build` receives and
+   *  the template fingerprint covers). Without it the projection is empty. */
   shape?(normalized: ActionSettings): ActionSettings;
   /** The template. Receives ONLY the shape projection of the settings. */
   build(shape: ActionSettings): TemplateGraph;
