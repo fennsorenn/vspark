@@ -1,6 +1,6 @@
 # Plan: Actions as Trigger → Step
 
-> **Status:** design-only — open decisions at the end need the user before implementation.
+> **Status:** in progress — decisions settled 2026-12-04 (see end).
 
 > Branch: `feature/action-triggers-steps`
 > This plan is the seed context for the remodel. It is a starting point, not an
@@ -15,8 +15,14 @@ combinations stay one click away as **presets**.
 
 ## Constraints
 
-- **[decided]** (user, 2026-12-04) An action has one trigger and, for now, one step;
-  the data model and graph assembly must stay open for several steps later.
+- **[decided]** (user, 2026-12-04) An action has one trigger and a **list of steps**
+  from day one, run in order, with a list mode *all* / *cycle* (cycle covers the
+  former hotkey toggle/cycle). The editor offers *Add step*.
+- **[decided]** (user, 2026-12-04) Plugin API: hard switch to `apiVersion` 2
+  (trigger types, step types, presets); apiVersion-1 plugins stop loading. Spotify,
+  the template repo and `@vspark/plugin-sdk` 0.2.0 ship with it.
+- **[decided]** (user, 2026-12-04) Existing built-in actions are converted
+  automatically (migration + rebuild); user-modified graphs are kept and flagged.
 - **[decided]** (user, 2026-12-04) Workflow: the drawer has three tabs —
   **Actions** (ready-made trigger → step presets), **Triggers**, **Steps** — each
   grouped by category, usually the source plugin (All / Built-in / per plugin).
@@ -59,7 +65,8 @@ ActionRecord {
   id, projectId, name, enabled, createdAt, templateFingerprint,
   settings: {
     trigger: { type: string, ...triggerSettings } | null,
-    steps:   { type: string, ...stepSettings, inputs?: Bindings }[],   // length 0..1 for now
+    steps:   { type: string, ...stepSettings, inputs?: Bindings }[],   // run in order
+    stepMode: 'all' | 'cycle',                                          // cycle: one step per firing, in rotation
     options: { cooldown, userCooldown, minRank, counter },              // shown when the trigger supports them
     derived: { … },                                                     // normalize-computed, value class
   }
@@ -144,12 +151,12 @@ Built-in actions are converted by a DB migration + `bootSync` rebuild:
 | Old kind | New action |
 |---|---|
 | hotkey single | Hotkey → (response as step) |
-| hotkey toggle/cycle | **see open decision 1** |
+| hotkey toggle/cycle | Hotkey → steps (one per position), list mode *cycle* |
 | chat_command | Chat command → Reply in chat (+ options rank/cooldown/counter) |
 | chat_pattern | Chat message → Reply in chat |
-| chat_keyword | Chat keyword → response step (+ Send named trigger: **decision 1**) |
+| chat_keyword | Chat keyword → response step + Send named trigger (if a name is set) |
 | keyword_combo | Keyword combo → response step (end message stays a trigger setting) |
-| redemption | Redemption → response + reply + send trigger (**decision 1**); mark complete is a trigger setting |
+| redemption | Redemption → response + Reply in chat (if set) + Send named trigger (if set); mark complete is a trigger setting |
 | named_trigger | Named trigger → response step |
 | spotify_chat_command | dropped [decided] |
 | spotify_song_request | Chat command / Redemption / Named trigger (its `source`) → Song request |
@@ -235,19 +242,8 @@ Spotify 0.2.0 (queue rework, not yet released) ships with it.
   viewer's input.
 - An action whose plugin is removed is listed as missing, deletable, and does not run.
 
-## Open decisions (need the user)
+## Decisions (settled 2026-12-04, user)
 
-1. **Several outcomes in today's kinds.** Redemption (response + reply + send
-   trigger), chat keyword (response + send trigger) and hotkey toggle/cycle (2–8
-   rotating responses) can't be expressed with exactly one step. Options:
-   a. **Steps list from day one** (run in order; plus a list mode *all* / *cycle*
-      for the hotkey toggle/cycle), the editor shows *Add step*. Converts
-      everything 1:1. *(recommended — the data model is a list anyway)*
-   b. **One step + per-action "after it runs" extras** (reply in chat, send named
-      trigger) and drop toggle/cycle hotkeys (they become one step).
-   c. One step; convert multi-outcome actions into several actions sharing the
-      trigger settings (loses the rotation for toggle/cycle).
-2. **Plugin API:** hard switch to apiVersion 2 (only Spotify + template exist) —
-   *recommended* — or keep apiVersion 1 action kinds working through an adapter.
-3. **Conversion of built-in actions:** convert automatically (*recommended*) or
-   start fresh (drop all existing actions).
+1. Several outcomes → **steps list from day one** with list mode *all* / *cycle*.
+2. Plugin API → **hard switch to apiVersion 2**.
+3. Built-in actions → **converted automatically**.

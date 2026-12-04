@@ -476,14 +476,13 @@ provide (`user`, `rank`, `text`, `groups`, `reward`, `count`, `payload`);
 steps declare the inputs they read. Decided in the plan (user, 2026-12-04):
 the drawer gets Actions / Triggers / Steps tabs grouped by source (Built-in /
 per plugin), and the action list can be grouped by step or by trigger. The
-plugin API is proposed to move to `registerTriggerType` / `registerStepType` /
+plugin API moves to `registerTriggerType` / `registerStepType` /
 `registerActionPreset`.
 
-Still open (need the user; see the plan's *Open decisions*): how today's
-multi-outcome kinds map onto steps (step list vs. one step + extras vs.
-splitting actions), whether plugin apiVersion 1 action kinds keep working
-through an adapter or are hard-switched, and whether existing built-in
-actions are converted automatically or dropped.
+**Decided (user, 2026-12-04):** an action holds a list of steps from day one
+(list mode *all* / *cycle*, covering the former hotkey toggle/cycle); the plugin
+API hard-switches to apiVersion 2; existing built-in actions are converted
+automatically.
 
 ## Known gaps (observed, not decided)
 
