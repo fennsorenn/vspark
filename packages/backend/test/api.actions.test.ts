@@ -6,10 +6,12 @@ import { getMeshCollection } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import { logicManager } from '../src/logic/manager.js';
 import { hotkeyManager } from '../src/hotkeys/manager.js';
-import { actionLifecycle } from '../src/actions/lifecycle.js';
+import { actionLifecycle, guardAction } from '../src/actions/lifecycle.js';
 import {
+  ACTION_KIND,
   actionGraphId,
   graphFingerprint,
+  normalizeActionSettings,
   templateFingerprint,
 } from '@vspark/shared/actions';
 import {
@@ -39,10 +41,15 @@ describe('actions', () => {
   let app: Express;
   let projectId: string;
 
+  /** A hotkey → play clip action unless `settings` (trigger → steps) says otherwise. */
   const create = async (body: Json = {}) =>
     request(app)
       .post(`/api/projects/${projectId}/actions`)
-      .send({ kind: 'hotkey', ...body });
+      .send({
+        kind: ACTION_KIND,
+        ...body,
+        settings: normalizeActionSettings(body.settings ?? { trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip' }] }),
+      });
 
   beforeEach(async () => {
     ({ app } = await makeTestApp({ mesh: true }));
@@ -60,7 +67,7 @@ describe('actions', () => {
     expect(res.status).toBe(201);
     expect(
       getDb().prepare('SELECT name, kind FROM actions WHERE id = ?').get('a1')
-    ).toEqual({ name: 'My hotkey', kind: 'hotkey' });
+    ).toEqual({ name: 'My hotkey', kind: ACTION_KIND });
     expect(
       getDb()
         .prepare('SELECT owner_kind, owner_id FROM logic WHERE id = ?')
@@ -78,21 +85,21 @@ describe('actions', () => {
   it('create builds and stores the graph and its fingerprint', async () => {
     const res = await create({
       id: 'a1',
-      settings: { responses: { '0': { type: 'play_clip', clipId: 'c1' } } },
+      settings: { trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip', clipId: 'c1' }] },
     });
     const data = res.body.data as Json;
     expect(data).toMatchObject({
-      kind: 'hotkey',
-      name: 'Hotkey',
+      kind: ACTION_KIND,
+      name: 'Action',
       enabled: true,
       graphId: actionGraphId('a1'),
       modified: false,
       templateUpdateAvailable: false,
       missingGraph: false,
     });
-    expect(data.settings.mode).toBe('single');
+    expect(data.settings.stepMode).toBe('all');
     expect(data.templateFingerprint).toBe(
-      templateFingerprint('hotkey', data.settings)
+      templateFingerprint(ACTION_KIND, data.settings)
     );
     expect(kindsOf('a1')).toEqual(
       expect.arrayContaining(['system_hotkey', 'start_clip', 'settings'])
@@ -140,16 +147,11 @@ describe('actions', () => {
       (await request(app).put('/api/actions/missing').send({ name: 'x' }))
         .status
     ).toBe(404);
-    // Tabs cannot write an unknown kind either.
-    const out = await actionsCol().set('bad', '', {
-      id: 'bad',
-      projectId,
-      kind: 'nope',
-      name: 'x',
-      enabled: true,
-      settings: {},
-    }).ack;
-    expect(out.status).toBe('rejected');
+    // Tabs cannot write an unknown kind either; the server's own writes
+    // (hydration of a former or missing plugin's kind) may.
+    const doc = { id: 'bad', projectId, kind: 'nope', name: 'x', enabled: true, settings: {} };
+    expect(() => guardAction(doc, true)).toThrow(/unknown action kind/);
+    expect(guardAction(doc, false)).toMatchObject({ kind: 'nope' });
   });
 
   it('lists a project’s actions and the kinds', async () => {
@@ -158,10 +160,11 @@ describe('actions', () => {
     const list = (await request(app).get(`/api/projects/${projectId}/actions`))
       .body.data as Json[];
     expect(list.map((a) => a.id)).toEqual(['a1', 'a2']);
-    const kinds = (await request(app).get('/api/action-kinds')).body
-      .data as Json[];
-    expect(kinds[0]).toMatchObject({ kind: 'hotkey', label: 'Hotkey' });
-    expect(kinds[0].fields).toContainEqual({ path: 'mode', class: 'shape' });
+    const parts = (await request(app).get('/api/action-kinds')).body.data as Json;
+    expect(parts.kinds[0]).toMatchObject({ kind: ACTION_KIND });
+    expect(parts.triggers.find((t: Json) => t.type === 'chat_command')).toMatchObject({ provides: ['user', 'rank', 'text', 'groups'] });
+    expect(parts.steps.map((st: Json) => st.type)).toEqual(expect.arrayContaining(['play_clip', 'reply', 'send_trigger']));
+    expect(parts.presets[0].settings.trigger.type).toBeTruthy();
   });
 
   // ── value vs shape ───────────────────────────────────────────────────────
@@ -169,38 +172,35 @@ describe('actions', () => {
   it('a value-setting change leaves the graph untouched; the running graph sees it', async () => {
     await create({
       id: 'a1',
-      settings: {
-        shortcut: { key: 'F8' },
-        responses: { '0': { type: 'play_clip', clipId: 'c1' } },
-      },
+      settings: { trigger: { type: 'hotkey', shortcut: { key: 'F8' } }, steps: [{ type: 'play_clip', clipId: 'c1' }] },
     });
     const graphId = actionGraphId('a1');
     const before = JSON.stringify(logicCol().get(graphId)?.descriptor);
-    expect(logicManager.pullInput(graphId, 'response_0', 'clipId')).toBe('c1');
+    expect(logicManager.pullInput(graphId, 's0_sink', 'clipId')).toBe('c1');
 
     const res = await request(app)
       .put('/api/actions/a1')
       .send({
         settings: {
-          shortcut: { key: 'F9', ctrl: true },
-          responses: { '0': { clipId: 'c2' } },
+          trigger: { shortcut: { key: 'F9', ctrl: true } },
+          steps: { '0': { clipId: 'c2' } },
         },
       });
     expect(res.status).toBe(200);
-    expect(res.body.data.settings.responses['0']).toEqual({
+    expect(res.body.data.settings.steps['0']).toMatchObject({
       type: 'play_clip',
       clipId: 'c2',
     });
     expect(JSON.stringify(logicCol().get(graphId)?.descriptor)).toBe(before);
     expect(res.body.data.modified).toBe(false);
     // Live: the settings nodes resolve the new values without a rebuild.
-    expect(logicManager.pullInput(graphId, 'response_0', 'clipId')).toBe('c2');
+    expect(logicManager.pullInput(graphId, 's0_sink', 'clipId')).toBe('c2');
     expect(logicManager.pullInput(graphId, 'hotkey', 'key')).toBe('F9');
     expect(logicManager.pullInput(graphId, 'hotkey', 'ctrl')).toBe(true);
   });
 
   it('the hotkey fires on the shortcut read from settings', async () => {
-    await create({ id: 'a1', settings: { shortcut: { key: 'F8', shift: true } } });
+    await create({ id: 'a1', settings: { trigger: { type: 'hotkey', shortcut: { key: 'F8', shift: true } }, steps: [{ type: 'play_clip' }] } });
     const graphId = actionGraphId('a1');
     const press = (key: string, shift: boolean) =>
       hotkeyManager.dispatch({ key, ctrl: false, shift, alt: false, meta: false });
@@ -219,8 +219,8 @@ describe('actions', () => {
       .put('/api/actions/a1')
       .send({
         settings: {
-          mode: 'toggle',
-          responses: { '1': { type: 'spawn_clip' } },
+          stepMode: 'cycle',
+          steps: { '1': { type: 'spawn_clip' } },
         },
       });
     expect(kindsOf('a1')).toEqual(
@@ -233,12 +233,12 @@ describe('actions', () => {
   });
 
   it('a shape change done through the mesh rebuilds too (tab path)', async () => {
-    await create({ id: 'a1' });
-    await actionsCol().set('a1', 'settings.mode', 'cycle').ack;
+    await create({ id: 'a1', settings: { trigger: { type: 'hotkey' }, steps: [{ type: 'play_clip' }, { type: 'play_clip' }, { type: 'play_clip' }] } });
+    await actionsCol().set('a1', 'settings.stepMode', 'cycle').ack;
     expect(graphOf('a1').nodes.find((n) => n.id === 'cycle')?.defaultConfig)
       .toEqual({ count: 3 });
     expect(actionsCol().get('a1')?.templateFingerprint).toBe(
-      templateFingerprint('hotkey', actionsCol().get('a1')?.settings)
+      templateFingerprint(ACTION_KIND, actionsCol().get('a1')?.settings)
     );
   });
 
@@ -275,7 +275,7 @@ describe('actions', () => {
     const data = (
       await request(app)
         .put('/api/actions/a1')
-        .send({ settings: { mode: 'toggle' } })
+        .send({ settings: { stepMode: 'cycle', steps: { '1': { type: 'play_clip' } } } })
     ).body.data as Json;
     expect(JSON.stringify(logicCol().get(graphId)?.descriptor)).toBe(edited);
     expect(data).toMatchObject({ modified: true, templateUpdateAvailable: true });
@@ -307,8 +307,8 @@ describe('actions', () => {
     // Simulate an older template: a graph that differs from today's output,
     // recorded as what it was generated from (so: unmodified, but outdated).
     const old = graphOf('stale');
-    old.nodes = old.nodes.filter((n) => n.id !== 'cfg_shortcut_meta');
-    old.edges = old.edges.filter((e) => e.fromNodeId !== 'cfg_shortcut_meta');
+    old.nodes = old.nodes.filter((n) => n.id !== 'cfg_trigger_shortcut_meta');
+    old.edges = old.edges.filter((e) => e.fromNodeId !== 'cfg_trigger_shortcut_meta');
     await logicCol().set(actionGraphId('stale'), 'descriptor', toDescriptorDoc(old)).ack;
     await actionsCol().set('stale', 'templateFingerprint', graphFingerprint(old)).ack;
 
@@ -376,14 +376,14 @@ describe('actions', () => {
 
   it('allows the settings node in an action graph and rejects it in plain Logic', async () => {
     await create({ id: 'a1' });
-    const node = { id: 's', kind: 'settings', position: { x: 0, y: 0 }, defaultConfig: { field: 'mode' } };
+    const node = { id: 's', kind: 'settings', position: { x: 0, y: 0 }, defaultConfig: { field: 'stepMode' } };
     const inAction = await logicCol().set(
       actionGraphId('a1'),
       'descriptor.nodes.s',
       node
     ).ack;
     expect(inAction.status).not.toBe('rejected');
-    expect(logicManager.pullInput(actionGraphId('a1'), 's', 'field')).toBe('mode');
+    expect(logicManager.pullInput(actionGraphId('a1'), 's', 'field')).toBe('stepMode');
 
     await request(app)
       .post(`/api/projects/${projectId}/logic`)

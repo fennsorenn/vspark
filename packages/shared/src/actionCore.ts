@@ -218,51 +218,6 @@ export function responseTypeIds(): string[] {
   return Object.keys(RESPONSE_TYPES);
 }
 
-/**
- * Add one response sink (by the slot's `type`) fired from `from`, its value
- * fields fed by settings nodes reading `<fieldPrefix><field>`. Nothing is
- * added when the slot has no known type. Returns whether a sink was added.
- */
-export function addResponse(
-  nodes: GraphNodeDescriptor[],
-  edges: GraphEdgeDescriptor[],
-  o: {
-    slot: unknown;
-    sinkId: string;
-    cfgPrefix: string;
-    fieldPrefix: string;
-    from: { nodeId: string; port: string };
-    x: number;
-    y: number;
-  }
-): boolean {
-  const type =
-    isObj(o.slot) && typeof o.slot.type === 'string' ? o.slot.type : '';
-  const def = RESPONSE_TYPES[type];
-  if (!def) return false;
-  nodes.push({ id: o.sinkId, kind: def.nodeKind, position: { x: o.x, y: o.y } });
-  edges.push({
-    fromNodeId: o.from.nodeId,
-    fromPort: o.from.port,
-    toNodeId: o.sinkId,
-    toPort: def.entryPort,
-  });
-  def.fields.forEach((f, j) => {
-    const id = `${o.cfgPrefix}${f}`;
-    nodes.push(settingsNode(id, `${o.fieldPrefix}${f}`, o.x - 280, o.y + j * 70));
-    edges.push(valueEdge(id, o.sinkId, f));
-  });
-  return true;
-}
-
-/** A response slot with a known `type` kept, an unknown one dropped. */
-export function normalizeResponse(v: unknown): Record<string, unknown> {
-  if (!isObj(v)) return {};
-  const r = { ...v };
-  if (typeof r.type !== 'string' || !RESPONSE_TYPES[r.type]) delete r.type;
-  return r;
-}
-
 /** Preview tokens for one configured response. */
 export function responsePreview(resp: Record<string, unknown>): PreviewToken[] {
   const type = typeof resp.type === 'string' ? resp.type : '';
@@ -317,11 +272,6 @@ export interface HotkeyComboSettings {
   meta: boolean;
 }
 
-export type HotkeyMode = 'single' | 'toggle' | 'cycle';
-export const HOTKEY_MODES: readonly HotkeyMode[] = ['single', 'toggle', 'cycle'];
-export const MIN_CYCLE_POSITIONS = 2;
-export const MAX_CYCLE_POSITIONS = 8;
-
 /** Keyword combo modes. `threshold`: the response runs as soon as the count
  *  reaches the threshold. `timeout`: it runs when the combo ends (no hit for
  *  the window), if the count reached the threshold. */
@@ -346,22 +296,6 @@ export function formatHotkeyCombo(c: Partial<HotkeyComboSettings>): string {
   );
   return parts.join(' + ');
 }
-
-/** How many response positions a hotkey mode uses. */
-export function hotkeyPositionCount(settings: ActionSettings): number {
-  const mode = settings.mode as HotkeyMode;
-  if (mode === 'toggle') return 2;
-  if (mode === 'cycle') return clampPositions(settings.positions);
-  return 1;
-}
-
-export function clampPositions(v: unknown): number {
-  const n = Math.floor(Number(v));
-  if (!Number.isFinite(n)) return 3;
-  return Math.min(MAX_CYCLE_POSITIONS, Math.max(MIN_CYCLE_POSITIONS, n));
-}
-
-export const COMBO_KEYS = ['key', 'ctrl', 'shift', 'alt', 'meta'] as const;
 
 // ── chat / redemption building blocks ───────────────────────────────────────
 //
@@ -573,115 +507,6 @@ export function addCooldown(b: Tpl, entries: Out[], x: number): Out {
   b.setting('cooldown.group', 'cooldown', 'group', x - 280, 710);
   return ['cooldown', 'out'];
 }
-
-/**
- * Optional counter + chat reply, from `entry`:
- *
- *   entry ─▶ if_else(counter.enabled) ─then▶ increment_variable ─done▶ send
- *                                     └else────────────────────────────▶ send
- *   text_format(reply; fields…, count ← variable, values ← `values`) ─▶ send.template
- *
- * The counter's variable is `derived.counterName` in the scope rendered from
- * `derived.counterScope` (graph-local or shared). An empty reply sends nothing.
- */
-export function addCounterReply(
-  b: Tpl,
-  entry: Out,
-  fields: Record<string, Out>,
-  values: Out | null,
-  x: number
-): void {
-  b.node('counter_gate', 'if_else', x, 200);
-  b.wire(entry[0], entry[1], 'counter_gate', 'in');
-  b.setting('counter.enabled', 'counter_gate', 'condition', x - 280, 780);
-  b.node('this_logic', 'logic_id', x, 860);
-  b.node('counter_scope', 'text_format', x + 280, 860, { fields: ['id'] });
-  b.wire('this_logic', 'id', 'counter_scope', 'id');
-  b.setting('derived.counterScope', 'counter_scope', 'template', x, 960);
-  b.node('counter', 'increment_variable', x + 560, 420);
-  b.wire('counter_gate', 'then', 'counter', 'fire');
-  b.setting('derived.counterName', 'counter', 'name', x + 280, 560);
-  b.wire('counter_scope', 'text', 'counter', 'scope');
-  b.setting('counter.step', 'counter', 'by', x + 280, 640);
-  b.setting('counter.persistent', 'counter', 'persistent', x + 280, 710);
-  b.node('count', 'variable', x + 560, 760);
-  b.setting('derived.counterName', 'count', 'name', 0, 0);
-  b.wire('counter_scope', 'text', 'count', 'scope');
-  b.node('reply', 'text_format', x + 840, 560, {
-    fields: [...Object.keys(fields), 'count'],
-  });
-  b.setting('reply', 'reply', 'template', x + 560, 940);
-  for (const [field, [n, p]] of Object.entries(fields)) b.wire(n, p, 'reply', field);
-  b.wire('count', 'value', 'reply', 'count');
-  if (values) b.wire(values[0], values[1], 'reply', 'values');
-  b.node('send', 'overlive_send_chat', x + 1120, 200);
-  b.wire('counter', 'done', 'send', 'fire');
-  b.wire('counter_gate', 'else', 'send', 'fire');
-  b.wire('reply', 'text', 'send', 'template');
-  b.setting('account', 'send', 'account', 0, 0);
-}
-
-/** Preview tokens for rank / cooldown / counter, where they are set. */
-export function chatMeta(s: ActionSettings): PreviewToken[] {
-  const out: PreviewToken[] = [];
-  const rank = rankOf(s.minRank);
-  if (rank !== 'everyone') out.push({ t: 'msg', key: `preview.rank.${rank}` });
-  const cd = normalizeCooldown(s.cooldown, 0);
-  if (cd.seconds > 0)
-    out.push(
-      cd.group
-        ? { t: 'msg', key: 'preview.cooldownGroup', params: { s: cd.seconds, group: cd.group } }
-        : { t: 'msg', key: 'preview.cooldown', params: { s: cd.seconds } }
-    );
-  out.push(...counterMeta(s));
-  return out;
-}
-
-export function counterMeta(s: ActionSettings): PreviewToken[] {
-  const c = normalizeCounter(s.counter);
-  if (!c.enabled) return [];
-  return [
-    c.name
-      ? { t: 'msg', key: 'preview.counter', params: { name: c.name } }
-      : { t: 'msg', key: 'preview.counterOwn' },
-  ];
-}
-
-/** The reply as a quoted line, or "no reply". */
-export function replyLine(reply: unknown): PreviewToken[] {
-  const r = strOf(reply).trim();
-  return r
-    ? [{ t: 'text', text: `“${r}”` }]
-    : [{ t: 'msg', key: 'preview.noReply' }];
-}
-
-export function triggerLine(s: ActionSettings): PreviewToken[][] {
-  const name = strOf(s.trigger).trim();
-  return name ? [[{ t: 'msg', key: 'preview.trigger', params: { name } }]] : [];
-}
-
-/** Fields every chat-reply kind shares, normalized. */
-export function chatBase(src: Record<string, unknown>, cooldownSeconds: number) {
-  const counter = normalizeCounter(src.counter);
-  return {
-    account: strOf(src.account),
-    minRank: rankOf(src.minRank),
-    cooldown: normalizeCooldown(src.cooldown, cooldownSeconds),
-    reply: strOf(src.reply),
-    counter,
-  };
-}
-
-export const VALUE_FIELDS_CHAT: ActionSettingField[] = [
-  { path: 'account', class: 'value' },
-  { path: 'minRank', class: 'value' },
-  { path: 'cooldown', class: 'value' },
-  { path: 'reply', class: 'value' },
-  { path: 'counter', class: 'value' },
-  { path: 'derived', class: 'value' },
-];
-
-export const DEFAULT_CHAT_COOLDOWN = 10;
 
 /** Regex (flags `i`) matching a reward title exactly (surrounding spaces
  *  ignored), or '' for none. */

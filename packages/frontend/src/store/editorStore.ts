@@ -274,6 +274,12 @@ export {
   type CameraEffectKind,
 } from '@vspark/shared/cameraEffects';
 
+/** A slot of an action the drawer fills: its trigger, a step (by index), or a new step. */
+export type ActionSlot =
+  | { actionId: string; slot: 'trigger' }
+  | { actionId: string; slot: 'step'; index: number }
+  | { actionId: string; slot: 'newStep' };
+
 export interface EditorState {
   projectId: string | null;
   projectName: string;
@@ -306,6 +312,11 @@ export interface EditorState {
   activeLogicId: string | null;
   /** The action whose settings the Actions tab shows in the main view. */
   activeActionId: string | null;
+  /** An action slot waiting for a card from the action drawer ("Change
+   *  trigger", "Change step", "Add step"); null when the drawer creates. */
+  actionSlot: ActionSlot | null;
+  /** How the Actions list groups its rows. */
+  actionGrouping: 'step' | 'trigger';
   /** True when the active graph is a writable standalone project graph;
    *  false when it's a behavior-owned (read-only) graph or no graph is active.
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
@@ -406,6 +417,8 @@ export interface EditorState {
   ) => void;
   setActiveLogic: (id: string | null) => void;
   setActiveAction: (id: string | null) => void;
+  setActionSlot: (slot: ActionSlot | null) => void;
+  setActionGrouping: (g: 'step' | 'trigger') => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
   setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
@@ -515,6 +528,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   activeLogicWritable: false,
   activeLogicId: null,
   activeActionId: null,
+  actionSlot: null,
+  actionGrouping: 'step',
   selectedSignalNodeId: null,
   boneListExpanded: {},
   fbxDebugVisible: {},
@@ -643,7 +658,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       leftTab: id != null ? 'graphs' : s.leftTab,
     }));
   },
-  setActiveAction: (id) => set({ activeActionId: id }),
+  // Selecting another action abandons a pending slot choice.
+  setActiveAction: (id) => set((s) => ({ activeActionId: id, actionSlot: s.actionSlot?.actionId === id ? s.actionSlot : null })),
+  setActionSlot: (slot) => set({ actionSlot: slot }),
+  setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
   setBoneListExpanded: (nodeId, expanded) =>
     set((s) => ({

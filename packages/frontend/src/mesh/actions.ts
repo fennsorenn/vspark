@@ -120,12 +120,13 @@ function writeGraph(a: ActionRecord, settings: ActionSettings): void {
 export async function commitActionCreate(
   projectId: string,
   kind: string,
-  name: string
+  name: string,
+  initial?: ActionSettings
 ): Promise<ActionRecord | undefined> {
   const def = actionKind(kind);
   if (!def) return undefined;
   const id = randomUUID();
-  const settings = def.normalize(def.defaults());
+  const settings = def.normalize(initial ?? def.defaults());
   const action: ActionRecord = {
     id,
     projectId,
@@ -168,6 +169,15 @@ export const commitActionPatch = (
 /** Delete an action AND its graph (a child document) as one undo step. */
 export const commitActionDelete = (id: string): Promise<boolean> =>
   removeDoc(RTYPE, id);
+
+function readSetting(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const seg of path.split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  return cur;
+}
 
 function setPath(
   obj: Record<string, unknown>,
@@ -228,14 +238,16 @@ export function commitActionSetting(
     // (`settings.derived`, e.g. a command's regex) go along in the same undo
     // step; the server would correct them too, but the running graph and this
     // tab should not wait for that round trip.
-    const derived = next.derived;
-    const derivedChanged =
-      derived !== undefined &&
-      JSON.stringify(derived) !== JSON.stringify(a.settings?.derived);
+    // The trigger → steps kind keeps the trigger's own derived values under
+    // `trigger.derived` (a command's regex), next to the action's `derived`.
+    const derivedPaths = ['derived', 'trigger.derived'].filter((p) => {
+      const n = readSetting(next, p);
+      return n !== undefined && !path.startsWith(p) && JSON.stringify(n) !== JSON.stringify(readSetting(a.settings, p));
+    });
     meshBatch(() => {
       watch(col.set(a.id, `settings.${path}`, value).ack, actionLabel(RTYPE));
-      if (derivedChanged && !path.startsWith('derived'))
-        watch(col.set(a.id, 'settings.derived', derived).ack, actionLabel(RTYPE));
+      for (const p of derivedPaths)
+        watch(col.set(a.id, `settings.${p}`, readSetting(next, p)).ack, actionLabel(RTYPE));
     });
     return;
   }
@@ -243,13 +255,10 @@ export function commitActionSetting(
     // Settings + fingerprint first, then the graph: on undo (reverse order)
     // the graph comes back before the settings, so the server sees the old
     // graph already in place and leaves it alone.
-    watch(
-      col.update(a.id, {
-        settings: next,
-        templateFingerprint: templateFingerprint(a.kind, next),
-      }).ack,
-      actionLabel(RTYPE)
-    );
+    // `settings` is replaced, not merged: a removed step (a key gone from
+    // the keyed map) must not survive the write.
+    watch(col.set(a.id, 'settings', next).ack, actionLabel(RTYPE));
+    watch(col.set(a.id, 'templateFingerprint', templateFingerprint(a.kind, next)).ack, actionLabel(RTYPE));
     writeGraph(a, next);
   });
 }

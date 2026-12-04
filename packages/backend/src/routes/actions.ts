@@ -15,7 +15,14 @@ import {
   createActionSchema,
   updateActionSchema,
 } from '@vspark/shared/schema';
-import { ACTION_KINDS, actionKind } from '@vspark/shared/actions';
+import {
+  ACTION_KINDS,
+  ACTION_PRESETS,
+  STEP_TYPES,
+  TRIGGER_TYPES,
+  actionKind,
+  settingsFromPreset,
+} from '@vspark/shared/actions';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { actionLifecycle, type ActionDoc } from '../actions/lifecycle.js';
@@ -77,20 +84,33 @@ function parseOr400<T>(
  * /api/action-kinds:
  *   get:
  *     tags: [actions]
- *     summary: List the Action kinds with their settings fields (value vs shape) and defaults
+ *     summary: The parts actions are built from — trigger types (with the data they provide), step types (with their inputs), presets — and the stored kinds
  *     responses:
- *       200: { description: Array of kind metadata }
+ *       200: { description: "{ kinds, triggers, steps, presets }" }
  */
 router.get('/action-kinds', (_req, res) => {
   res.json({
     ok: true,
-    data: ACTION_KINDS.map((k) => ({
-      kind: k.kind,
-      label: k.label,
-      icon: k.icon,
-      fields: k.fields,
-      defaults: k.defaults(),
-    })),
+    data: {
+      kinds: ACTION_KINDS.map((k) => ({ kind: k.kind, label: k.label, icon: k.icon, plugin: k.plugin ?? null })),
+      triggers: Object.values(TRIGGER_TYPES).map((t) => ({
+        type: t.type,
+        label: t.label,
+        icon: t.icon,
+        provides: t.provides,
+        defaults: t.defaults(),
+        plugin: t.plugin ?? null,
+      })),
+      steps: Object.values(STEP_TYPES).map((st) => ({
+        type: st.type,
+        label: st.label,
+        icon: st.icon,
+        inputs: st.inputs ?? [],
+        defaults: st.defaults(),
+        plugin: st.plugin ?? null,
+      })),
+      presets: ACTION_PRESETS.map((p) => ({ id: p.id, label: p.label, icon: p.icon, settings: settingsFromPreset(p), plugin: p.plugin ?? null })),
+    },
   });
 });
 

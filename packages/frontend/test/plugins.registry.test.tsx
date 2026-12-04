@@ -5,10 +5,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  ACTION_KIND,
   Tpl,
   actionGraphId,
   actionKind,
   buildActionGraph,
+  normalizeActionSettings,
   registerActionKind,
   registerResponseType,
   templateFingerprint,
@@ -71,6 +73,14 @@ function seed(id: string, kind: string, over: Record<string, unknown> = {}) {
   );
 }
 
+function seedStep(id: string, step: string) {
+  const settings = normalizeActionSettings({ trigger: { type: 'named_trigger', name: 'x' }, steps: [{ type: step }] });
+  actions().put(
+    { id, projectId: P, kind: ACTION_KIND, name: id, enabled: true, settings, templateFingerprint: templateFingerprint(ACTION_KIND, settings), createdAt: `2026-01-01-${id}` },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
+}
+
 const renderPanel = () =>
   renderWithProviders(
     <DialogProvider>
@@ -102,7 +112,8 @@ describe('plugin Action kind', () => {
     seed('g1', 'demo_greeter', { greeting: 'hi' });
     const user = userEvent.setup();
     const { container } = renderPanel();
-    expect(container.querySelector('.vs-action-group-demo_greeter')).not.toBeNull();
+    // A kind of the former plugin API keeps a group of its own.
+    expect(container.querySelector('.vs-action-group-kind-demo_greeter')).not.toBeNull();
     await user.click(container.querySelector('.vs-action-row')!);
     const form = container.querySelector('.vs-action-schema-form')!;
     expect(form.querySelector('.vs-action-schema-field-greeting')).not.toBeNull();
@@ -128,19 +139,24 @@ describe('plugin Action kind', () => {
 });
 
 describe('action drawer', () => {
-  it('gives each plugin its own tab, named after the plugin', async () => {
+  it('gives each plugin its own tab, named after the plugin (its response type is a step)', async () => {
     testPeer()
       .collection<Record<string, unknown>>('plugin')
       .put({ id: 'srv:demo', pluginId: 'demo', name: { en: 'Demo Plugin' } } as never, { v: { t: 1, c: 0, n: 'seed' } });
     const user = userEvent.setup();
-    const { container } = renderWithProviders(<ActionKindDrawer />);
+    const { container } = renderWithProviders(
+      <DialogProvider>
+        <ActionKindDrawer />
+      </DialogProvider>
+    );
+    await user.click(container.querySelector('.vs-action-drawer-mode-steps')!);
     const tab = container.querySelector('.vs-action-drawer-tab-plugin-demo')!;
     expect(tab.textContent).toBe('Demo Plugin');
     await user.click(tab);
-    const cards = [...container.querySelectorAll('.vs-action-add-kind')].map((c) => c.className);
-    expect(cards).toEqual([expect.stringContaining('vs-action-add-kind-demo_greeter')]);
+    const cards = [...container.querySelectorAll('.vs-action-card')].map((c) => c.className);
+    expect(cards).toEqual([expect.stringContaining('vs-action-card-steps-demo_beep')]);
     await user.click(container.querySelector('.vs-action-drawer-tab-builtin')!);
-    expect(container.querySelector('.vs-action-add-kind-demo_greeter')).toBeNull();
+    expect(container.querySelector('.vs-action-card-steps-demo_beep')).toBeNull();
   });
 });
 
@@ -151,16 +167,13 @@ describe('plugin response type', () => {
     ]);
   });
 
-  it('is offered by a built-in kind response picker', async () => {
-    seed('nt', 'named_trigger');
+  it('is a step with its declared form', async () => {
+    seedStep('nt', 'demo_beep');
     const user = userEvent.setup();
     const { container } = renderPanel();
     await user.click(container.querySelector('.vs-action-row')!);
-    const select = container.querySelector('.vs-action-response-type') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.value)).toContain('demo_beep');
-    await user.selectOptions(select, 'demo_beep');
-    expect(settingsOf('nt').response.type).toBe('demo_beep');
-    expect(container.querySelector('.vs-action-field-pitch')).not.toBeNull();
+    const step = container.querySelector('.vs-action-step-0')!;
+    expect(step.querySelector('.vs-action-schema-field-pitch')).not.toBeNull();
   });
 });
 

@@ -1770,8 +1770,9 @@ import {
 } from '../../mesh/hooks';
 import { useSceneNode, useSceneNodes, useScenes } from '../../mesh/nodes';
 import { commitActionPatch, useProjectActions } from '../../mesh/actions';
-import { ACTION_KINDS } from '@vspark/shared/actions';
+import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
+import { actionTitleKey } from './actions/modelKeys';
 
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
@@ -1866,15 +1867,11 @@ function LogicListPanel() {
         .filter((g) => g.ownerKind === 'action')
         .map((g) => [g.ownerId, g])
     );
-    const kindOrder = new Map(ACTION_KINDS.map((k, i) => [k.kind, i]));
+    // Trigger → steps actions first, in creation order; other kinds after.
     return projectActions
       .filter((a) => graphs.has(a.id))
       .map((a) => ({ action: a, graph: graphs.get(a.id)! }))
-      .sort(
-        (x, y) =>
-          (kindOrder.get(x.action.kind) ?? 99) -
-          (kindOrder.get(y.action.kind) ?? 99)
-      );
+      .sort((x, y) => Number(x.action.kind !== ACTION_KIND) - Number(y.action.kind !== ACTION_KIND));
   }, [storeLogic, projectActions]);
 
   const handleToggleScopedEnabled = (g: ScopedLogicRecord) => {
@@ -2280,7 +2277,7 @@ function LogicListPanel() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {tActions(kindKey(action.kind, 'label'))}
+                    {tActions(actionTitleKey(action) ?? kindKey(action.kind, 'label'))}
                     {on ? '' : ' ' + t('logic.disabled')}
                   </div>
                 </div>

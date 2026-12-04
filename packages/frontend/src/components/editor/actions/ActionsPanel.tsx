@@ -4,13 +4,28 @@
  * stored, editable Logic graph generated from its kind's template. See
  * dev-notes/modules/actions.md.
  *
- * Grouped by kind; each row previews its most important settings (the kind
- * declares the preview in @vspark/shared/actions), shows Modified / template
- * update badges and an enable toggle. Clicking a row opens its settings in the
- * main view (ActionEditor). All writes go through the mesh (mesh/actions.ts).
+ * Grouped by step or by trigger (decided: user, 2026-12-04; an action of a
+ * kind that is not the trigger → steps kind — a plugin's former kind, or one
+ * whose plugin is missing — gets a group of its own). Each row previews its
+ * most important settings (@vspark/shared/actions), shows Modified / template
+ * update / missing-plugin / needs-input badges and an enable toggle. Clicking a
+ * row opens it in the main view (ActionEditor). All writes go through the mesh
+ * (mesh/actions.ts).
  */
 import { useTranslation } from 'react-i18next';
-import { ACTION_KINDS, actionKind } from '@vspark/shared/actions';
+import {
+  ACTION_KIND,
+  STEP_TYPES,
+  TRIGGER_TYPES,
+  actionKind,
+  actionRunnable,
+  settingsFromStep,
+  settingsFromTrigger,
+  stepType,
+  triggerType,
+  unmetInputs,
+  type ActionSettings,
+} from '@vspark/shared/actions';
 import { useEditorStore } from '../../../store/editorStore';
 import {
   commitActionPatch,
@@ -20,7 +35,8 @@ import {
   type ActionRecord,
 } from '../../../mesh/actions';
 import { HelpButton } from '../../../help/HelpButton';
-import { hasActionsHelp, kindKey } from './kindKeys';
+import { kindKey } from './kindKeys';
+import { firstStepTypeOf, stepKey, triggerKey, triggerTypeOf } from './modelKeys';
 import { useAddAction } from './useAddAction';
 import { PreviewLine, RenderBoundary, StatusBadges } from './parts';
 import { buttonStyle } from './styles';
@@ -98,9 +114,30 @@ function ActionRow({
       ) : (
         <span style={{ flex: 1 }} />
       )}
+      {!actionRunnable(action.kind, action.settings) && (
+        <span className="vs-action-badge-missing" title={t('badge.missingTip')} style={{ fontSize: 10, color: '#e0a040' }}>
+          ⚠ {t('badge.missing')}
+        </span>
+      )}
+      {action.kind === ACTION_KIND && unmetInputs(action.settings).length > 0 && (
+        <span className="vs-action-badge-input" title={t('editor.inputMissing')} style={{ fontSize: 10, color: '#e0a040' }}>
+          ⚠ {t('badge.input')}
+        </span>
+      )}
       <StatusBadges status={status} compact />
     </div>
   );
+}
+
+interface Group {
+  key: string;
+  icon: string;
+  label: string;
+  description?: string;
+  /** Settings of another action for this group's "+", if it has one. */
+  add?: ActionSettings;
+  items: ActionRecord[];
+  order: number;
 }
 
 // ── panel ────────────────────────────────────────────────────────────────────
@@ -121,10 +158,39 @@ export function ActionsPanel({
   // kind's group header adds another of that kind.
   const onAdd = useAddAction(projectId);
 
-  const groups = ACTION_KINDS.map((k) => ({
-    def: k,
-    items: actions.filter((a) => a.kind === k.kind),
-  })).filter((g) => g.items.length > 0);
+  const grouping = useEditorStore((s) => s.actionGrouping);
+  const setGrouping = useEditorStore((s) => s.setActionGrouping);
+  const byKey = new Map<string, Group>();
+  const stepOrder = Object.keys(STEP_TYPES);
+  const triggerOrder = Object.keys(TRIGGER_TYPES);
+  for (const a of actions) {
+    let g: Omit<Group, 'items'>;
+    if (a.kind !== ACTION_KIND) {
+      const def = actionKind(a.kind);
+      g = {
+        key: `kind-${a.kind}`,
+        icon: def?.icon ?? '⚠',
+        label: def ? t(kindKey(a.kind, 'label')) : t('editor.missingType', { type: a.kind }),
+        order: 1000,
+      };
+    } else if (grouping === 'step') {
+      const type = firstStepTypeOf(a.settings);
+      const def = stepType(type);
+      g = def
+        ? { key: `step-${type}`, icon: def.icon, label: t(stepKey(type, 'label')), description: t(stepKey(type, 'description')), add: settingsFromStep(type), order: stepOrder.indexOf(type) }
+        : { key: type ? `step-${type}` : 'step-none', icon: type ? '⚠' : '…', label: type ? t('editor.missingType', { type }) : t('group.noStep'), order: 900 };
+    } else {
+      const type = triggerTypeOf(a.settings);
+      const def = triggerType(type);
+      g = def
+        ? { key: `trigger-${type}`, icon: def.icon, label: t(triggerKey(type, 'label')), description: t(triggerKey(type, 'description')), add: settingsFromTrigger(type), order: triggerOrder.indexOf(type) }
+        : { key: type ? `trigger-${type}` : 'trigger-none', icon: type ? '⚠' : '…', label: type ? t('editor.missingType', { type }) : t('group.noTrigger'), order: 900 };
+    }
+    const cur = byKey.get(g.key) ?? { ...g, items: [] };
+    cur.items.push(a);
+    byKey.set(g.key, cur);
+  }
+  const groups = [...byKey.values()].sort((x, y) => x.order - y.order || x.label.localeCompare(y.label));
 
   return (
     <div
@@ -156,6 +222,16 @@ export function ActionsPanel({
             size={12}
           />
         </div>
+        <select
+          className="vs-action-grouping"
+          value={grouping}
+          onChange={(e) => setGrouping(e.target.value === 'trigger' ? 'trigger' : 'step')}
+          title={t('group.by')}
+          style={{ ...buttonStyle, fontSize: 10 }}
+        >
+          <option value="step">{t('group.byStep')}</option>
+          <option value="trigger">{t('group.byTrigger')}</option>
+        </select>
       </div>
       <div
         style={{
@@ -179,11 +255,8 @@ export function ActionsPanel({
             {t('empty')}
           </div>
         )}
-        {groups.map(({ def, items }) => (
-          <section
-            key={def.kind}
-            className={`vs-action-group vs-action-group-${def.kind}`}
-          >
+        {groups.map(({ key, icon, label, description, add, items }) => (
+          <section key={key} className={`vs-action-group vs-action-group-${key}`}>
             <div
               style={{
                 display: 'flex',
@@ -196,34 +269,21 @@ export function ActionsPanel({
                 marginBottom: 6,
               }}
             >
-              <span>{def.icon}</span>
-              <span>{t(kindKey(def.kind, 'label'))}</span>
+              <span>{icon}</span>
+              <span title={description}>{label}</span>
               <span style={{ color: '#555' }}>({items.length})</span>
-              {hasActionsHelp(def.kind) && (
-                <HelpButton
-                  topic="actions"
-                  anchor={def.kind}
-                  tip={t(kindKey(def.kind, 'description'))}
-                  size={11}
-                />
-              )}
               <div style={{ flex: 1 }} />
-              <button
-                className="vs-action-group-add"
-                onClick={() => void onAdd(def.kind)}
-                title={t('addOfKind', { kind: t(kindKey(def.kind, 'label')) })}
-                aria-label={t('addOfKind', {
-                  kind: t(kindKey(def.kind, 'label')),
-                })}
-                style={{
-                  ...buttonStyle,
-                  color: '#8ac',
-                  padding: '0 6px',
-                  textTransform: 'none',
-                }}
-              >
-                +
-              </button>
+              {add && (
+                <button
+                  className="vs-action-group-add"
+                  onClick={() => void onAdd(add)}
+                  title={t('addOfKind', { kind: label })}
+                  aria-label={t('addOfKind', { kind: label })}
+                  style={{ ...buttonStyle, color: '#8ac', padding: '0 6px', textTransform: 'none' }}
+                >
+                  +
+                </button>
+              )}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               {items.map((a) => (

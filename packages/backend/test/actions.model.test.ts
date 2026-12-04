@@ -11,6 +11,7 @@ import {
   ACTION_KIND,
   TRIGGER_TYPES,
   actionGraphId,
+  graphFingerprint,
   normalizeActionSettings,
   registerActionKind,
   registerLegacyConverter,
@@ -18,7 +19,7 @@ import {
   unregisterActionContributions,
   unregisterModelContributions,
 } from '@vspark/shared/actions';
-import { toGraphDescriptor, type GraphDescriptorDoc } from '@vspark/shared/signal';
+import { toDescriptorDoc, toGraphDescriptor, type GraphDescriptorDoc } from '@vspark/shared/signal';
 
 /**
  * The trigger → steps model on the server: actions stored with a former kind
@@ -41,6 +42,30 @@ const create = async (body: Json) => {
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.data as Json;
 };
+/** Put a stored action of a former kind and a graph "generated" for it into
+ *  the replica, as hydration from the database would (the former kinds are
+ *  no longer registered, so nothing else can write one). `edited`: the graph
+ *  differs from what it was generated from. */
+function seedLegacy(id: string, kind: string, settings: Json, edited = false) {
+  const graph = {
+    id: actionGraphId(id),
+    label: id,
+    readonly: false,
+    nodes: [{ id: 'trigger', kind: 'on_trigger', position: { x: 0, y: 0 } }],
+    edges: [],
+  };
+  const fp = graphFingerprint(graph);
+  if (edited) graph.nodes.push({ id: 'extra', kind: 'log', position: { x: 0, y: 0 } });
+  actionsCol().put(
+    { id, projectId, kind, name: id, enabled: true, settings, templateFingerprint: fp, createdAt: '2026-01-01' },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
+  logicCol().put(
+    { id: actionGraphId(id), ownerKind: 'action', ownerId: id, name: id, enabled: true, descriptor: toDescriptorDoc(graph) },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
+}
+
 const statusOf = async (id: string) => (await request(app).get(`/api/actions/${id}`)).body.data as Json;
 
 beforeEach(async () => {
@@ -58,14 +83,10 @@ afterEach(() => {
 
 describe('boot conversion', () => {
   it('converts a former kind; its unmodified graph is regenerated', async () => {
-    await create({
-      id: 'toggle',
-      kind: 'hotkey',
-      settings: {
-        shortcut: { key: 'F8' },
-        mode: 'toggle',
-        responses: { '0': { type: 'play_clip', clipId: 'a' }, '1': { type: 'play_clip', clipId: 'b' } },
-      },
+    seedLegacy('toggle', 'hotkey', {
+      shortcut: { key: 'F8' },
+      mode: 'toggle',
+      responses: { '0': { type: 'play_clip', clipId: 'a' }, '1': { type: 'play_clip', clipId: 'b' } },
     });
     actionLifecycle.bootSync();
     const a = actionsCol().get('toggle') as Json;
@@ -88,8 +109,7 @@ describe('boot conversion', () => {
   });
 
   it('keeps a graph the user edited and flags it', async () => {
-    await create({ id: 'edited', kind: 'chat_command', settings: { command: 'hi', reply: 'hello' } });
-    await logicCol().set(actionGraphId('edited'), 'descriptor.nodes.extra', { id: 'extra', kind: 'log', position: { x: 0, y: 0 } }).ack;
+    seedLegacy('edited', 'chat_command', { command: 'hi', reply: 'hello' }, true);
     const before = JSON.stringify(logicCol().get(actionGraphId('edited'))?.descriptor);
     actionLifecycle.bootSync();
     expect((actionsCol().get('edited') as Json).kind).toBe(ACTION_KIND);

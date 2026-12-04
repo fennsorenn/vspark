@@ -122,11 +122,13 @@ function followShape(a: ActionDoc, prevFp: string | null | undefined): void {
 }
 
 /** Mesh `validate` for action documents: settings normalized for every
- *  writer; an unknown kind or (from a tab) a project that is not ours is
- *  refused. */
+ *  writer; from a tab, an unknown kind or a project that is not ours is
+ *  refused. The server's own writes may carry an unknown kind: hydration
+ *  loads actions of a former kind (converted at boot) or of a plugin that is
+ *  missing (listed as missing, not run) — rejecting them would hide them. */
 export function guardAction(d: Dto, fromClient: boolean): Dto {
   const kind = String(d.kind ?? '');
-  if (!actionKind(kind)) throw new Error(`unknown action kind "${kind}"`);
+  if (fromClient && !actionKind(kind)) throw new Error(`unknown action kind "${kind}"`);
   if (
     fromClient &&
     !getDb()

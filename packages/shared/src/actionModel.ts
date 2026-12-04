@@ -57,6 +57,7 @@ import {
   type ActionPreview,
   type ActionSettings,
   type ComboMode,
+  type ResponseTypeDef,
   type FormField,
   type HotkeyComboSettings,
   type Out,
@@ -191,6 +192,9 @@ interface PartDef {
    *  `actions:steps.<type>.label` (plugins: their namespace). */
   label: string;
   icon: string;
+  /** i18n key of the label when it is not `triggers|steps.<type>.label`
+   *  (response steps reuse `responses.<id>`). */
+  labelKey?: string;
   /** Settings paths (relative, dotted) that change the graph structure. */
   shapeFields?: readonly string[];
   defaults(): ActionSettings;
@@ -574,11 +578,13 @@ addTrigger({
 
 // ── built-in steps ───────────────────────────────────────────────────────────
 
-/** Every built-in response type is a step (same id, same flat settings). */
-for (const [type, def] of Object.entries(RESPONSE_TYPES)) {
-  addStep({
+/** A response type as a step (same id, same flat settings): a sink fired
+ *  by the action, its fields read from the step's settings. */
+export function responseStep(type: string, def: ResponseTypeDef): StepTypeDef {
+  return {
     type,
     label: type,
+    labelKey: def.label ?? `responses.${type}`,
     icon: '▶',
     defaults: () => ({}),
     normalize: (raw) => ({ ...(isObj(raw) ? raw : {}) }),
@@ -588,7 +594,18 @@ for (const [type, def] of Object.entries(RESPONSE_TYPES)) {
       def.fields.forEach((field, j) => b.setting(field, 'sink', field, 280, j * 70));
     },
     preview: (s) => responsePreview({ ...s, type }),
-  });
+    form: def.form,
+    plugin: def.plugin,
+  };
+}
+
+/** Every built-in response type is a step. */
+for (const [type, def] of Object.entries(RESPONSE_TYPES)) addStep(responseStep(type, def));
+
+/** A plugin response type of the former API (apiVersion 1) becomes a step
+ *  too, until plugins register steps themselves. */
+export function addResponseStep(type: string, def: ResponseTypeDef): void {
+  addStep(responseStep(type, def));
 }
 
 /** Placeholders a reply can use, by what the trigger provides. */
@@ -991,11 +1008,13 @@ export const composedActionKind: ActionKindDef = {
 
 // ── creating ─────────────────────────────────────────────────────────────────
 
-const triggerDefaults = (type: string, over: ActionSettings = {}): ActionSettings | null => {
+/** A fresh trigger of `type` (defaults, then `over`), or null for an unknown type. */
+export const triggerDefaults = (type: string, over: ActionSettings = {}): ActionSettings | null => {
   const def = triggerType(type);
   return def ? { ...def.defaults(), ...over, type } : null;
 };
-const stepDefaults = (type: string, over: ActionSettings = {}): ActionSettings | null => {
+/** A fresh step of `type` (defaults, then `over`), or null for an unknown type. */
+export const stepDefaults = (type: string, over: ActionSettings = {}): ActionSettings | null => {
   const def = stepType(type);
   return def ? { ...def.defaults(), ...over, type } : null;
 };

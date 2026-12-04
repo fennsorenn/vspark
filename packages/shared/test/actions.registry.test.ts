@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ACTION_KINDS,
+  ACTION_KIND,
   RESPONSE_TYPE_IDS,
   RegistrationError,
+  STEP_TYPES,
+  missingTypes,
+  normalizeActionSettings,
   Tpl,
   actionKind,
   buildActionGraph,
-  normalizeSettings,
   registerActionKind,
   registerResponseType,
   responseTypeIds,
@@ -43,8 +46,8 @@ afterEach(() => {
   unregisterCompositeContributions('demo');
 });
 
-describe('response type registration', () => {
-  it('adds a plugin type with qualified labels; visible to every response kind', () => {
+describe('response type registration (former plugin API)', () => {
+  it('adds a plugin type with qualified labels; it is a step too', () => {
     registerResponseType('demo', 'demo_ping', {
       nodeKind: 'demo_ping',
       entryPort: 'fire',
@@ -54,17 +57,12 @@ describe('response type registration', () => {
     });
     expect(responseTypeIds()).toContain('demo_ping');
     expect(RESPONSE_TYPE_IDS).not.toContain('demo_ping'); // built-in snapshot
-    const s = normalizeSettings('hotkey', {
-      responses: { 0: { type: 'demo_ping', volume: 3 } },
-    });
-    expect((s.responses as Record<string, { type?: string }>)[0]!.type).toBe('demo_ping');
-    const g = buildActionGraph('named_trigger', { name: 'x', response: { type: 'demo_ping', volume: 3 } }, 'g', 'L');
-    expect(g.nodes.find((n) => n.id === 'response')?.kind).toBe('demo_ping');
-    expect(g.edges.some((e) => e.toNodeId === 'response' && e.toPort === 'volume')).toBe(true);
-    const preview = actionKind('named_trigger')!.preview(
-      normalizeSettings('named_trigger', { response: { type: 'demo_ping' } })
-    );
-    expect(preview.lines[0]![0]).toEqual({ t: 'msg', key: 'plugin-demo:response.ping' });
+    expect(STEP_TYPES.demo_ping).toMatchObject({ plugin: 'demo', labelKey: 'plugin-demo:response.ping' });
+    const settings = normalizeActionSettings({ trigger: { type: 'named_trigger', name: 'x' }, steps: [{ type: 'demo_ping', volume: 3 }] });
+    const g = buildActionGraph(ACTION_KIND, settings, 'g', 'L');
+    expect(g.nodes.find((n) => n.id === 's0_sink')?.kind).toBe('demo_ping');
+    expect(g.edges.some((e) => e.toNodeId === 's0_sink' && e.toPort === 'volume')).toBe(true);
+    expect(actionKind(ACTION_KIND)!.preview(settings).lines[0]![0]).toEqual({ t: 'msg', key: 'plugin-demo:response.ping' });
   });
 
   it('refuses unprefixed, built-in and duplicate ids', () => {
@@ -76,12 +74,12 @@ describe('response type registration', () => {
     expect(() => registerResponseType('demo', 'demo_x', def)).toThrow(/already exists/);
   });
 
-  it('unregistering drops the type; stored slots of it normalize to no response', () => {
+  it('unregistering drops the type and its step; actions using it list it as missing', () => {
     registerResponseType('demo', 'demo_ping', { nodeKind: 'demo_ping', entryPort: 'fire', fields: [] });
     unregisterActionContributions('demo');
     expect(responseTypeIds()).not.toContain('demo_ping');
-    const s = normalizeSettings('named_trigger', { response: { type: 'demo_ping' } });
-    expect((s.response as { type?: string }).type).toBeUndefined();
+    expect(STEP_TYPES.demo_ping).toBeUndefined();
+    expect(missingTypes({ trigger: { type: 'hotkey' }, steps: { '0': { type: 'demo_ping' } } }).steps).toEqual(['demo_ping']);
   });
 });
 
@@ -101,7 +99,7 @@ describe('action kind registration', () => {
   });
 
   it('refuses unprefixed and duplicate kinds', () => {
-    expect(() => registerActionKind('demo', fakeKind('hotkey'))).toThrow(RegistrationError);
+    expect(() => registerActionKind('demo', fakeKind('action'))).toThrow(RegistrationError);
     registerActionKind('demo', fakeKind('demo_fake'));
     expect(() => registerActionKind('demo', fakeKind('demo_fake'))).toThrow(/already exists/);
   });
