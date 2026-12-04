@@ -11,7 +11,7 @@ import { seedProjectScene } from '../fixtures/seed';
  *   vs-plugins-registry-add, vs-plugins-registry-trusted,
  *   vs-plugins-registry-remove, vs-plugins-registry-reset, vs-plugins-close,
  *   vs-plugin-app-field, vs-plugin-account-connect, vs-plugin-account-setup,
- *   vs-action-schema-field, vs-action-response-type, vs-action-drawer-tab-*,
+ *   vs-action-schema-field, vs-action-drawer-mode-steps, vs-action-card-steps-*, vs-action-drawer-tab-*,
  *   vs-action-drawer-search.
  *
  * Installing from a registry needs an https registry and is covered by the
@@ -50,7 +50,7 @@ test('Plugins window lists the running dev plugin and edits registries', async (
   await expect(win).toHaveCount(0);
 });
 
-test('a plugin provider in the Accounts window; plugin Action kind and response in the editor', async ({ page, request }) => {
+test('a plugin provider in the Accounts window; plugin step in the action drawer and editor', async ({ page, request }) => {
   const { projectId } = await seedProjectScene(request);
   await page.goto(`/editor/${projectId}`);
   await page.locator('.vs-topbar-accounts').click();
@@ -64,27 +64,22 @@ test('a plugin provider in the Accounts window; plugin Action kind and response 
   await expect(block).toContainText('/api/plugin-auth/callback');
   await page.keyboard.press('Escape');
 
-  // The plugin's Action kind has a generated form.
+  // The plugin's response is a step, in its own tab of the action drawer,
+  // with its declared form.
   await page.locator('.vs-tab-actions').click();
-  // The plugin has its own tab in the action drawer.
+  await page.locator('.vs-action-drawer-mode-steps').click();
   await page.locator('.vs-action-drawer-tab-plugin-hello').click();
   await page.locator('.vs-action-drawer-tab-all').click();
-  await page.locator('.vs-action-drawer-search').fill('wave');
-  await page.locator('.vs-action-add-kind-hello_wave').click();
+  await page.locator('.vs-action-drawer-search').fill('greet');
+  await page.locator('.vs-action-card-steps-hello_greet').click();
   await page.locator('.vs-action-drawer-search').fill('');
-  const form = page.locator('.vs-action-editor .vs-action-schema-form');
-  const name = form.locator('.vs-action-schema-field-name');
+  const name = page.locator('.vs-action-editor .vs-action-step-0 .vs-action-schema-field-name');
   await name.fill('Ada');
   await name.press('Enter');
   await expect
     .poll(async () => {
       const res = await request.get(`/api/projects/${projectId}/actions`);
-      return (await res.json()).data.find((a: { kind: string }) => a.kind === 'hello_wave')?.settings?.name;
+      return (await res.json()).data.find((a: { settings: any }) => a.settings?.steps?.['0']?.type === 'hello_greet')?.settings.steps['0'].name;
     })
     .toBe('Ada');
-
-  // Its response type is offered by a built-in kind.
-  await page.locator('.vs-action-add-kind-named_trigger').click();
-  await page.locator('.vs-action-editor .vs-action-response-type').selectOption('hello_greet');
-  await expect(page.locator('.vs-action-editor .vs-action-field-name')).toBeVisible();
 });
