@@ -1,6 +1,6 @@
 # Plan: Actions as Trigger → Step
 
-> **Status:** in progress — decisions settled 2026-12-04 (see end).
+> **Status:** in progress — phases 1–3 shipped on the branch, phase 4 (plugin API v2) open. Decisions settled 2026-12-04 (see end).
 
 > Branch: `feature/action-triggers-steps`
 > This plan is the seed context for the remodel. It is a starting point, not an

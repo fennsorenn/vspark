@@ -31,7 +31,7 @@ Plugin strings are **not** in these files: each plugin ships its own `locales/<l
 
 The `composites` namespace covers composite settings, tags and the Dissolve menu items (`components/editor/composites/`); its help page is `help/content/{en,de}/composites.md` (anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` — with per-widget sub-anchors `{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`, targeted by the per-type `HelpButton` in each composite's Settings header (`TYPE_ANCHOR` in `CompositeSettings.tsx`) — `{#parts}` `{#dissolve}`, `'composites'` in `TOPIC_ORDER` after `presets`). See [composites.md](composites.md).
 
-The `actions` namespace covers the Actions panel (left-dock tab, `components/editor/actions/`); its help page is `help/content/{en,de}/actions.md` (anchors `{#overview}` `{#add}` `{#hotkey}` `{#chat_command}` `{#chat_pattern}` `{#chat_keyword}` `{#keyword_combo}` `{#redemption}` `{#named_trigger}` `{#placeholders}` `{#patterns}` `{#cooldown}` `{#counter}` `{#account}` `{#trigger}` `{#value-shape}` `{#modified}` `{#reset}` `{#graph}` — the kind anchors equal the kind ids because each group header's `HelpButton` targets `anchor={kind}`, `'actions'` in `TOPIC_ORDER` after `logic`). See [actions.md](actions.md).
+The `actions` namespace covers the Actions panel (left-dock tab, `components/editor/actions/`); its help page is `help/content/{en,de}/actions.md` (anchors `{#overview}` `{#add}` `{#steps}` `{#inputs}` `{#hotkey}` `{#chat_command}` `{#chat_message}` `{#chat_keyword}` `{#keyword_combo}` `{#redemption}` `{#named_trigger}` `{#reply}` `{#trigger}` `{#placeholders}` `{#patterns}` `{#cooldown}` `{#counter}` `{#account}` `{#media}` `{#value-shape}` `{#modified}` `{#reset}` `{#graph}` — the trigger anchors equal the built-in trigger type ids because the trigger card's `HelpButton` targets `anchor={type}`; `{#chat_message}` replaced `{#chat_pattern}`; `'actions'` in `TOPIC_ORDER` after `logic`). See [actions.md](actions.md).
 
 The `plugins` namespace covers the Plugins window (`components/editor/PluginsWindow.tsx`); the plugin block in the Accounts window uses `accounts:plugins.*`, the missing-kind note `signalGraph:missingKind.*`. Help page `help/content/{en,de}/plugins.md` (anchors `{#overview}` `{#manage}` `{#registries}` `{#accounts}` `{#missing}`, `'plugins'` in `TOPIC_ORDER` after `assistant`). See [plugins.md](plugins.md).
 
@@ -97,6 +97,7 @@ carried the original copy; this table is the durable source of truth.)
 | Logic | Logik |
 | Action (project-level workflow, Actions tab) | Aktion |
 | Response (what an Action does, e.g. play a clip) | Reaktion |
+| Step (one thing an Action does; trigger → steps) | Schritt |
 | Chat command (Action kind) | Chat-Befehl |
 | Chat pattern (Action kind) | Chat-Muster |
 | Keyword (chat) | Stichwort |
@@ -131,9 +132,11 @@ carried the original copy; this table is the durable source of truth.)
 | Notice / toast | Meldung |
 | Variable | Variable |
 | Cooldown | Abklingzeit |
-| Trigger (event source) | Auslöser |
+| Trigger (event source; also an Action's trigger) | Auslöser |
 | Modified (a graph that differs from its template) | Geändert |
 | Reset (rebuild a graph from its template) | Zurücksetzen |
+
+*Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user.
 
 When you introduce a new recurring domain term, add it here so future
 translations stay consistent.
@@ -205,7 +208,7 @@ Available anchors per topic:
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `api` |
 | `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers` |
-| `actions` | `overview`, `add`, `hotkey`, `value-shape`, `modified`, `reset`, `graph` |
+| `actions` | `overview`, `add`, `steps`, `inputs`, `hotkey`, `chat_command`, `chat_message`, `chat_keyword`, `keyword_combo`, `redemption`, `named_trigger`, `reply`, `trigger`, `placeholders`, `patterns`, `cooldown`, `counter`, `account`, `media`, `value-shape`, `modified`, `reset`, `graph` |
 
 ### docs.ts — `help/docs.ts`
 
