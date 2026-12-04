@@ -1771,6 +1771,7 @@ import {
 import { useSceneNode, useSceneNodes, useScenes } from '../../mesh/nodes';
 import { commitActionPatch, useProjectActions } from '../../mesh/actions';
 import { ACTION_KINDS } from '@vspark/shared/actions';
+import { kindKey } from './actions/kindKeys';
 
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
@@ -2279,7 +2280,7 @@ function LogicListPanel() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {tActions(`kinds.${action.kind}.label`)}
+                    {tActions(kindKey(action.kind, 'label'))}
                     {on ? '' : ' ' + t('logic.disabled')}
                   </div>
                 </div>

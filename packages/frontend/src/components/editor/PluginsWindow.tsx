@@ -403,6 +403,7 @@ const modal: React.CSSProperties = {
   overflow: 'auto',
   color: '#ddd',
   fontSize: 13,
+  fontFamily: 'system-ui, sans-serif',
 };
 const header: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 };
 const banner: React.CSSProperties = {
