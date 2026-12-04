@@ -23,7 +23,7 @@ import type { GraphDescriptor } from '../src/signal';
  * backend/test/actions.kinds.test.ts.
  */
 const CHAT_KINDS = ACTION_KINDS.map((k) => k.kind).filter(
-  (k) => k !== 'hotkey' && k !== 'named_trigger'
+  (k) => k !== 'hotkey' && k !== 'action' && k !== 'named_trigger'
 );
 const hasResponse = (kind: string) =>
   actionKind(kind)!.fields.some((f) => f.path === 'response.type');

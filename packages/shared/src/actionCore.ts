@@ -97,6 +97,10 @@ export interface ActionKindDef {
   /** Coerce stored/incoming settings into a well-formed object (defaults
    *  filled in, enums and ranges enforced). Idempotent. */
   normalize(raw: unknown): ActionSettings;
+  /** The shape projection of normalized settings, when it depends on the
+   *  settings themselves (the composed trigger → steps kind); otherwise the
+   *  `shape` fields are picked. */
+  shape?(normalized: ActionSettings): ActionSettings;
   /** The template. Receives ONLY the shape projection of the settings. */
   build(shape: ActionSettings): TemplateGraph;
   /** What the panel row shows. */
@@ -526,13 +530,20 @@ export class Tpl {
   /** Feed settings field `field` into `to.toPort`. The settings node is
    *  created at (`x`, `y`) on first use. */
   setting(field: string, to: string, toPort: string, x: number, y: number) {
+    const [id] = this.value(field, x, y);
+    this.edges.push(valueEdge(id, to, toPort));
+  }
+
+  /** The settings node reading `field` (created on first use), as an output
+   *  to wire later. */
+  value(field: string, x: number, y: number): Out {
     let id = this.cfg.get(field);
     if (!id) {
-      id = `cfg_${field.replace(/\./g, '_')}`;
+      id = `cfg_${field.replace(/[.*]/g, '_')}`;
       this.cfg.set(field, id);
       this.nodes.push(settingsNode(id, field, x, y));
     }
-    this.edges.push(valueEdge(id, to, toPort));
+    return [id, 'value'];
   }
 
   out(): TemplateGraph {

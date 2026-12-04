@@ -83,6 +83,8 @@ import {
 } from './actionCore.js';
 
 export * from './actionCore.js';
+export * from './actionModel.js';
+import { composedActionKind } from './actionModel.js';
 
 const hotkey: ActionKindDef = {
   kind: 'hotkey',
@@ -718,6 +720,7 @@ export const ACTION_KINDS: readonly ActionKindDef[] = [
   keywordCombo,
   redemption,
   namedTrigger,
+  composedActionKind,
 ];
 
 const BY_KIND = new Map(ACTION_KINDS.map((k) => [k.kind, k]));
@@ -824,6 +827,7 @@ export function shapeOf(kind: string, settings: unknown): ActionSettings {
   const def = actionKind(kind);
   if (!def) return {};
   const norm = def.normalize(settings);
+  if (def.shape) return def.shape(norm);
   const out: ActionSettings = {};
   for (const f of def.fields)
     if (f.class === 'shape') pick(norm, f.path.split('.'), out);

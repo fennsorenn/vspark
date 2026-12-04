@@ -35,6 +35,7 @@ describe('action kind registry', () => {
       'keyword_combo',
       'redemption',
       'named_trigger',
+      'action',
     ]);
     const def = actionKind('hotkey')!;
     expect(def.label).toBe('Hotkey');
