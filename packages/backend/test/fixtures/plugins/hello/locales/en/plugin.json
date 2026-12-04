@@ -1,1 +1,7 @@
-{ "composite": { "banner": { "name": "Hello banner", "description": "Shows the greeting" } }, "field": { "name": "Name" }, "response": { "greet": "Hello: greet" } }
+{
+  "composite": { "banner": { "name": "Hello banner", "description": "Shows the greeting" } },
+  "field": { "name": "Name" },
+  "triggers": { "hello_wave": { "label": "Wave", "description": "Someone waves" } },
+  "steps": { "hello_greet": { "label": "Hello: greet", "description": "Greets someone" } },
+  "presets": { "hello_wave_greet": { "label": "Wave back", "description": "Greets whoever waves" } }
+}

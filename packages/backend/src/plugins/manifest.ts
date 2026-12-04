@@ -2,7 +2,7 @@
  * `plugin.json` — what a plugin package declares about itself. Validated
  * before anything of the plugin is imported.
  */
-export const PLUGIN_API_VERSION = 1;
+export const PLUGIN_API_VERSION = 2;
 
 export interface PluginManifest {
   id: string;

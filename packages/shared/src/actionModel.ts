@@ -602,10 +602,40 @@ export function responseStep(type: string, def: ResponseTypeDef): StepTypeDef {
 /** Every built-in response type is a step. */
 for (const [type, def] of Object.entries(RESPONSE_TYPES)) addStep(responseStep(type, def));
 
-/** A plugin response type of the former API (apiVersion 1) becomes a step
- *  too, until plugins register steps themselves. */
-export function addResponseStep(type: string, def: ResponseTypeDef): void {
-  addStep(responseStep(type, def));
+/**
+ * A step that fires one sink node (plugin API 2): `fire` → `nodeKind.entryPort`,
+ * each of `fields` fed from the step's setting of the same name. The label is
+ * the plugin's `steps.<type>.label`.
+ */
+export function sinkStep(
+  type: string,
+  def: {
+    nodeKind: string;
+    entryPort?: string;
+    fields?: readonly string[];
+    form?: readonly FormField[];
+    icon?: string;
+    defaults?: () => ActionSettings;
+    preview?: (settings: ActionSettings) => PreviewToken[];
+    defaultTrigger?: string;
+  }
+): StepTypeDef {
+  const fields = def.fields ?? [];
+  return {
+    type,
+    label: type,
+    icon: def.icon ?? '▶',
+    defaultTrigger: def.defaultTrigger,
+    defaults: def.defaults ?? (() => ({})),
+    normalize: (raw) => ({ ...(def.defaults?.() ?? {}), ...(isObj(raw) ? raw : {}) }),
+    build(b, _shape, ctx) {
+      b.node('sink', def.nodeKind, 560, 0);
+      for (const f of ctx.fire) b.wire(f[0], f[1], 'sink', def.entryPort ?? 'fire');
+      fields.forEach((field, j) => b.setting(field, 'sink', field, 280, j * 70));
+    },
+    preview: def.preview ?? (() => []),
+    form: def.form,
+  };
 }
 
 /** Placeholders a reply can use, by what the trigger provides. */

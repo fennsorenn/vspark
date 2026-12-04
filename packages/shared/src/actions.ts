@@ -25,36 +25,26 @@ import {
   type GraphDescriptorDoc,
 } from './signal.js';
 import {
-  RESPONSE_TYPES,
-  Tpl,
-  addCooldown,
-  addRankGate,
-  checkContributionId,
   commandNames,
   commandPattern,
   isObj,
   normalizeCooldown,
-  pluginKey,
-  qualifyForm,
   rankOf,
   rewardPattern,
-  RegistrationError,
   escapeRegExp,
   type ActionKindDef,
   type ActionSettings,
-  type PreviewToken,
-  type ResponseTypeDef,
-  type SettingClass,
 } from './actionCore.js';
 
 export * from './actionCore.js';
 export * from './actionModel.js';
-import { ACTION_KIND, addResponseStep, composedActionKind, missingTypes, unregisterModelContributions } from './actionModel.js';
+import { ACTION_KIND, composedActionKind, missingTypes, sinkStep, unregisterModelContributions } from './actionModel.js';
 
 // ── registry ─────────────────────────────────────────────────────────────────
 
-/** Every kind, built-ins first, then plugin kinds in registration order. The
- *  array is extended in place by {@link registerActionKind}. */
+/** Every kind. Since the trigger → steps model (plugin API 2) the composed
+ *  `action` kind is the only one; actions stored with a former kind convert
+ *  at boot ({@link convertLegacyAction}) or stay as unknown kinds. */
 export const ACTION_KINDS: readonly ActionKindDef[] = [composedActionKind];
 
 const BY_KIND = new Map(ACTION_KINDS.map((k) => [k.kind, k]));
@@ -63,111 +53,16 @@ export function actionKind(kind: string): ActionKindDef | undefined {
   return BY_KIND.get(kind);
 }
 
-/** Add a plugin's response type. It becomes available to every kind with a
- *  response (Hotkey, Chat keyword, Keyword combo, Redemption, Named trigger). */
-export function registerResponseType(
-  pluginId: string,
-  id: string,
-  def: ResponseTypeDef
-): void {
-  checkContributionId(pluginId, id, 'response type');
-  if (RESPONSE_TYPES[id])
-    throw new RegistrationError(`response type "${id}" already exists`);
-  (RESPONSE_TYPES as Record<string, ResponseTypeDef>)[id] = {
-    ...def,
-    label: pluginKey(pluginId, def.label ?? `response.${id}`),
-    form: qualifyForm(pluginId, def.form) ?? [],
-    plugin: pluginId,
-  };
-  addResponseStep(id, (RESPONSE_TYPES as Record<string, ResponseTypeDef>)[id]!);
-}
-
-/** Add a plugin's Action kind. Preview `msg` keys and the kind's label /
- *  description (`kinds.<kind>.label`) are looked up in the plugin's namespace. */
-export function registerActionKind(pluginId: string, def: ActionKindDef): void {
-  checkContributionId(pluginId, def.kind, 'action kind');
-  if (BY_KIND.has(def.kind))
-    throw new RegistrationError(`action kind "${def.kind}" already exists`);
-  const qualify = (line: PreviewToken[]): PreviewToken[] =>
-    line.map((t) => (t.t === 'msg' ? { ...t, key: pluginKey(pluginId, t.key) } : t));
-  const reg: ActionKindDef = {
-    ...def,
-    form: qualifyForm(pluginId, def.form),
-    preview: (s) => {
-      const p = def.preview(s);
-      return { headline: qualify(p.headline), lines: p.lines.map(qualify) };
-    },
-    plugin: pluginId,
-  };
-  (ACTION_KINDS as ActionKindDef[]).push(reg);
-  BY_KIND.set(reg.kind, reg);
-}
-
-/** Remove everything a plugin registered here (a failed activation, tests).
- *  Stored actions of a removed kind stay; they show as unknown kinds. */
+/** Remove everything a plugin registered here (a failed activation, tests). */
 export function unregisterActionContributions(pluginId: string): void {
-  const kinds = ACTION_KINDS as ActionKindDef[];
-  for (let i = kinds.length - 1; i >= 0; i--) {
-    if (kinds[i]!.plugin === pluginId) {
-      BY_KIND.delete(kinds[i]!.kind);
-      kinds.splice(i, 1);
-    }
-  }
-  const types = RESPONSE_TYPES as Record<string, ResponseTypeDef>;
-  for (const [id, def] of Object.entries(types))
-    if (def.plugin === pluginId) delete types[id];
   unregisterModelContributions(pluginId);
 }
 
-/** Is `path` (concrete, dotted) a shape setting of `kind`? */
-export function settingClassOf(kind: string, path: string): SettingClass {
-  const def = actionKind(kind);
-  if (!def) return 'value';
-  const segs = path.split('.');
-  for (const f of def.fields) {
-    if (f.class !== 'shape') continue;
-    const pat = f.path.split('.');
-    if (pat.length !== segs.length) continue;
-    if (pat.every((p, i) => p === '*' || p === segs[i])) return 'shape';
-  }
-  return 'value';
-}
-
-/** Copy the parts of `src` addressed by `pat` (dotted, `*` = every key). */
-function pick(
-  src: unknown,
-  pat: string[],
-  out: Record<string, unknown>
-): void {
-  if (!isObj(src) || pat.length === 0) return;
-  const [head, ...rest] = pat;
-  const keys = head === '*' ? Object.keys(src) : [head];
-  for (const k of keys) {
-    if (!(k in src)) continue;
-    const v = src[k];
-    if (rest.length === 0) {
-      out[k] = v;
-    } else if (isObj(v)) {
-      const child = (isObj(out[k]) ? out[k] : (out[k] = {})) as Record<
-        string,
-        unknown
-      >;
-      pick(v, rest, child);
-    }
-  }
-}
-
-/** The shape projection of `settings`: only the fields `kind` marks as shape,
- *  after normalization. What `build` receives. */
+/** The shape projection of `settings` after normalization: what `build`
+ *  receives, and what the template fingerprint covers. */
 export function shapeOf(kind: string, settings: unknown): ActionSettings {
   const def = actionKind(kind);
-  if (!def) return {};
-  const norm = def.normalize(settings);
-  if (def.shape) return def.shape(norm);
-  const out: ActionSettings = {};
-  for (const f of def.fields)
-    if (f.class === 'shape') pick(norm, f.path.split('.'), out);
-  return out;
+  return def?.shape ? def.shape(def.normalize(settings)) : {};
 }
 
 /** Can an action of `kind` with these settings run? Not when its kind, or
@@ -309,12 +204,11 @@ export function actionGraphStatus(
 // ── plugin SDK surface ───────────────────────────────────────────────────────
 
 /** The `sdk.actions` object handed to plugin factories (backend and editor
- *  alike), so plugin Action kinds build graphs with the same helpers as the
- *  built-in kinds. Part of the plugin API (`apiVersion` 1). */
+ *  alike): helpers for plugin trigger and step types. Part of the plugin API
+ *  (`apiVersion` 2; the whole-graph helpers of API 1 — `Tpl`, `addRankGate`,
+ *  `addCooldown` — are gone with the Action kinds). */
 export const PLUGIN_ACTIONS_SDK = {
-  Tpl,
-  addRankGate,
-  addCooldown,
+  sinkStep,
   commandNames,
   commandPattern,
   escapeRegExp,

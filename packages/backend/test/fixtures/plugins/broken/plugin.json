@@ -1,7 +1,7 @@
 {
   "id": "broken",
   "version": "0.1.0",
-  "apiVersion": 1,
+  "apiVersion": 2,
   "vspark": "*",
   "name": { "en": "Broken" },
   "description": { "en": "Activation throws after registering" },

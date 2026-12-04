@@ -3,7 +3,7 @@ import request from 'supertest';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { actionKind, responseTypeIds } from '@vspark/shared/actions';
+import { ACTION_PRESETS, STEP_TYPES, TRIGGER_TYPES, convertLegacyAction } from '@vspark/shared/actions';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import { NODE_REGISTRY } from '../src/signal/registry.js';
 import { getBuiltinPreset } from '../src/presets/builtins.js';
@@ -45,20 +45,26 @@ afterEach(async () => {
 });
 
 describe('loading a plugin', () => {
-  it('registers its nodes, response types, Action kinds and composites; rolls back on close', async () => {
+  it('registers its nodes, trigger / step types, presets, converters and composites; rolls back on close', async () => {
     const dir = await buildFixturePlugin('hello');
     const p = (await host.load(dir, 'dev'))!;
     expect(p.status).toBe('active');
     expect(p.summary).toEqual({
       nodes: ['hello_greet'],
-      actionKinds: ['hello_wave'],
-      responseTypes: ['hello_greet'],
+      triggers: ['hello_wave'],
+      steps: ['hello_greet'],
+      presets: ['hello_wave_greet'],
       composites: ['hello_banner'],
     });
     expect(NODE_REGISTRY.has('hello_greet')).toBe(true);
     expect(pullValue('hello_greet', 'text', { name: 'Ada' })).toBe('Hello, Ada!');
-    expect(responseTypeIds()).toContain('hello_greet');
-    expect(actionKind('hello_wave')?.form?.[0]?.label).toBe('plugin-hello:field.name');
+    expect(TRIGGER_TYPES.hello_wave?.form?.[0]?.label).toBe('plugin-hello:field.name');
+    expect(STEP_TYPES.hello_greet?.plugin).toBe('hello');
+    expect(ACTION_PRESETS.find((p) => p.id === 'hello_wave_greet')?.label).toBe('plugin-hello:presets.hello_wave_greet.label');
+    expect(convertLegacyAction('hello_wave', { name: 'Ada' })).toMatchObject({
+      trigger: { type: 'hello_wave', name: 'Ada' },
+      steps: { '0': { type: 'hello_greet', name: 'Ada' } },
+    });
     expect(COMPOSITE_TYPES.hello_banner?.plugin).toBe('hello');
     // The preset's name is resolved from the plugin's English strings.
     expect(getBuiltinPreset('plugin:hello:hello_banner')?.name).toBe('Hello banner');
@@ -68,8 +74,10 @@ describe('loading a plugin', () => {
 
     await host.closeAll();
     expect(NODE_REGISTRY.has('hello_greet')).toBe(false);
-    expect(responseTypeIds()).not.toContain('hello_greet');
-    expect(actionKind('hello_wave')).toBeUndefined();
+    expect(TRIGGER_TYPES.hello_wave).toBeUndefined();
+    expect(STEP_TYPES.hello_greet).toBeUndefined();
+    expect(ACTION_PRESETS.some((p) => p.plugin === 'hello')).toBe(false);
+    expect(convertLegacyAction('hello_wave', {})).toBeUndefined();
     expect(COMPOSITE_TYPES.hello_banner).toBeUndefined();
     expect(getBuiltinPreset('plugin:hello:hello_banner')).toBeUndefined();
     expect(PROVIDERS.has('hello:svc')).toBe(false);
@@ -82,7 +90,7 @@ describe('loading a plugin', () => {
     expect(p.status).toBe('failed');
     expect(p.error).toBe('boom');
     expect(NODE_REGISTRY.has('broken_x')).toBe(false);
-    expect(responseTypeIds()).not.toContain('broken_x');
+    expect(STEP_TYPES.broken_x).toBeUndefined();
     expect((globalThis as Record<string, unknown>).__brokenDisposed).toBe(true);
   });
 
@@ -154,7 +162,7 @@ describe('manifest', () => {
   it('validates plugin.json', () => {
     expect(() => parseManifest({})).toThrow(/id must be/);
     expect(() =>
-      parseManifest({ id: 'x', version: '1.0.0', apiVersion: 1, vspark: '*', name: { en: 'X' }, description: {}, author: 'a', entries: { backend: '../evil.js' } })
+      parseManifest({ id: 'x', version: '1.0.0', apiVersion: 2, vspark: '*', name: { en: 'X' }, description: {}, author: 'a', entries: { backend: '../evil.js' } })
     ).toThrow(/entries.backend/);
   });
 

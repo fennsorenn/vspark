@@ -29,7 +29,7 @@ test('Plugins window lists the running dev plugin and edits registries', async (
   const win = page.locator('.vs-plugins-window');
   await expect(win.locator('.vs-plugin-row-hello')).toContainText('Running');
   await win.locator('.vs-plugin-row-hello .vs-plugin-details').click();
-  await expect(win.locator('.vs-plugin-detail')).toContainText('1 nodes');
+  await expect(win.locator('.vs-plugin-detail')).toContainText('1 nodes, 1 triggers, 1 steps, 1 ready-made actions');
   await win.locator('.vs-plugins-tab-browse').click();
   await win.locator('.vs-plugins-tab-installed').click();
   await win.locator('.vs-plugins-refresh').click();
@@ -64,8 +64,8 @@ test('a plugin provider in the Accounts window; plugin step in the action drawer
   await expect(block).toContainText('/api/plugin-auth/callback');
   await page.keyboard.press('Escape');
 
-  // The plugin's response is a step, in its own tab of the action drawer,
-  // with its declared form.
+  // The plugin's step type, in its own tab of the action drawer, with its
+  // declared form (plugin API 2).
   await page.locator('.vs-tab-actions').click();
   await page.locator('.vs-action-drawer-mode-steps').click();
   await page.locator('.vs-action-drawer-tab-plugin-hello').click();

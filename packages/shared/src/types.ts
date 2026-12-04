@@ -818,6 +818,15 @@ export type APIResponse<T> =
   | { ok: true; data: T }
   | { ok: false; error: APIError };
 
+/** What a plugin registered (plugin API 2), by id. */
+export interface PluginContributes {
+  nodes: string[];
+  triggers: string[];
+  steps: string[];
+  presets: string[];
+  composites: string[];
+}
+
 /** A `plugin` mesh document: one plugin as one server loaded it. Its own tabs
  *  see every field; remote peers only `name` (the id carries server + plugin). */
 export interface PluginDoc {
@@ -835,7 +844,7 @@ export interface PluginDoc {
   source: 'installed' | 'dev';
   status: 'active' | 'failed' | 'incompatible';
   error: string | null;
-  contributes: { nodes: string[]; actionKinds: string[]; responseTypes: string[]; composites: string[] };
+  contributes: PluginContributes;
   /** Browser entries, served as static files under `baseUrl` (decided: user,
    *  2026-11-27 — plugin code travels like the app bundle, not over the mesh). */
   baseUrl: string;

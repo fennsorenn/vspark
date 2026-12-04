@@ -169,8 +169,8 @@ export interface ResponseTypeDef {
 
 /** The response set, by id. The editor's field controls for each built-in type
  *  are in the frontend's `actions/responseFields.ts` (same ids and fields).
- *  Plugins add types with {@link registerResponseType}; read the ids through
- *  {@link responseTypeIds} so registrations are seen. */
+ *  Each is a built-in step of the same id; plugins contribute steps instead
+ *  (`registerStepType`, plugin API 2). */
 export const RESPONSE_TYPES: Readonly<Record<string, ResponseTypeDef>> = {
   play_clip: { nodeKind: 'start_clip', entryPort: 'fire', fields: ['clipId'] },
   spawn_clip: { nodeKind: 'spawn_clip', entryPort: 'fire', fields: ['clipId'] },
@@ -486,27 +486,6 @@ export class Tpl {
 }
 
 export type Out = [nodeId: string, port: string];
-
-/** Chat trigger → `chat_rank` gate (isSub / isMod / isBroadcaster of the
- *  trigger, `minRank` setting). */
-export function addRankGate(b: Tpl, source: string, entry: Out, x: number): Out {
-  b.node('rank', 'chat_rank', x, 420);
-  for (const p of ['isSub', 'isMod', 'isBroadcaster']) b.wire(source, p, 'rank', p);
-  b.setting('minRank', 'rank', 'minRank', x - 280, 560);
-  b.node('rank_gate', 'if_else', x + 280, 200);
-  b.wire(entry[0], entry[1], 'rank_gate', 'in');
-  b.wire('rank', 'allowed', 'rank_gate', 'condition');
-  return ['rank_gate', 'then'];
-}
-
-/** `cooldown` fed by every entry (seconds + optional shared group). */
-export function addCooldown(b: Tpl, entries: Out[], x: number): Out {
-  b.node('cooldown', 'cooldown', x, 200);
-  for (const [n, p] of entries) b.wire(n, p, 'cooldown', 'in');
-  b.setting('cooldown.seconds', 'cooldown', 'seconds', x - 280, 640);
-  b.setting('cooldown.group', 'cooldown', 'group', x - 280, 710);
-  return ['cooldown', 'out'];
-}
 
 /** Regex (flags `i`) matching a reward title exactly (surrounding spaces
  *  ignored), or '' for none. */

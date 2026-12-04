@@ -13,10 +13,8 @@ import {
   actionGraphId,
   graphFingerprint,
   normalizeActionSettings,
-  registerActionKind,
   registerLegacyConverter,
   registerTriggerType,
-  unregisterActionContributions,
   unregisterModelContributions,
 } from '@vspark/shared/actions';
 import { toDescriptorDoc, toGraphDescriptor, type GraphDescriptorDoc } from '@vspark/shared/signal';
@@ -76,7 +74,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   logicManager.close();
-  unregisterActionContributions('demo');
   unregisterModelContributions('demo');
   vi.restoreAllMocks();
 });
@@ -118,18 +115,7 @@ describe('boot conversion', () => {
   });
 
   it('a plugin converter may drop an action; the graph goes with it', async () => {
-    registerActionKind('demo', {
-      kind: 'demo_old',
-      label: 'Old',
-      icon: 'x',
-      fields: [],
-      defaults: () => ({}),
-      normalize: (r) => ({ ...(r as object) }),
-      build: () => ({ nodes: [{ id: 'trigger', kind: 'on_trigger', position: { x: 0, y: 0 } }], edges: [] }),
-      preview: () => ({ headline: [], lines: [] }),
-    });
-    await create({ id: 'old', kind: 'demo_old', settings: {} });
-    unregisterActionContributions('demo');
+    seedLegacy('old', 'demo_old', {});
     registerLegacyConverter('demo', 'demo_old', () => null);
     actionLifecycle.bootSync();
     expect(actionsCol().get('old')).toBeUndefined();
@@ -137,18 +123,7 @@ describe('boot conversion', () => {
   });
 
   it('leaves a kind nobody converts alone (its plugin may come back)', async () => {
-    registerActionKind('demo', {
-      kind: 'demo_later',
-      label: 'Later',
-      icon: 'x',
-      fields: [],
-      defaults: () => ({}),
-      normalize: (r) => ({ ...(r as object) }),
-      build: () => ({ nodes: [], edges: [] }),
-      preview: () => ({ headline: [], lines: [] }),
-    });
-    await create({ id: 'later', kind: 'demo_later', settings: {} });
-    unregisterActionContributions('demo');
+    seedLegacy('later', 'demo_later', {});
     actionLifecycle.bootSync();
     expect((actionsCol().get('later') as Json).kind).toBe('demo_later');
   });

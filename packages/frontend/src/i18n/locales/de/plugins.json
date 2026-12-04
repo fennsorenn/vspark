@@ -63,7 +63,7 @@
     "network": "Erreicht:",
     "registry": "Aus:",
     "notes": "Neu:",
-    "contributes": "Bringt {{nodes}} Knoten, {{actions}} Aktionsarten, {{responses}} Reaktionen, {{layers}} Widgets.",
+    "contributes": "Bringt {{nodes}} Knoten, {{triggers}} Auslöser, {{steps}} Schritte, {{presets}} fertige Aktionen, {{layers}} Widgets.",
     "versions": "Versionen:",
     "incompatible": "nicht kompatibel"
   },

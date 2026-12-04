@@ -1,21 +1,19 @@
 /**
- * Plugin-system phase 1 in the editor: a registered plugin Action kind gets a
- * generated form, a plugin response type shows up in every response picker
- * with its declared fields, and a plugin composite joins the palette defs.
+ * Plugins in the editor (plugin API 2): a plugin step type gets a generated
+ * form inside the step, a plugin gets its own drawer tab, and a plugin
+ * composite joins the palette defs.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ACTION_KIND,
-  Tpl,
+  PLUGIN_ACTIONS_SDK,
   actionGraphId,
-  actionKind,
   buildActionGraph,
   normalizeActionSettings,
-  registerActionKind,
-  registerResponseType,
+  registerStepType,
   templateFingerprint,
   unregisterActionContributions,
-  type ActionKindDef,
+  type StepTypeDef,
 } from '@vspark/shared/actions';
 import { toDescriptorDoc } from '@vspark/shared/signal';
 import { renderWithProviders, userEvent } from './helpers/render';
@@ -24,7 +22,6 @@ import { DialogProvider } from '../src/components/DialogProvider';
 import { ActionsPanel } from '../src/components/editor/actions/ActionsPanel';
 import { ActionKindDrawer } from '../src/components/editor/actions/ActionKindDrawer';
 import { ActionEditor } from '../src/components/editor/actions/ActionEditor';
-import { effectiveFields } from '../src/components/editor/actions/responseFields';
 import {
   COMPOSITE_DEFS,
   compositeLabelKey,
@@ -39,11 +36,11 @@ const actions = () => testPeer().collection<ActionRecord>('action');
 const logic = () => testPeer().collection<Record<string, unknown>>('logic');
 const settingsOf = (id: string) => actions().get(id)!.settings as Record<string, any>;
 
-const demoKind: ActionKindDef = {
-  kind: 'demo_greeter',
+const greeter: StepTypeDef = {
+  type: 'demo_greeter',
   label: 'Greeter',
   icon: '👋',
-  fields: [{ path: 'mode', class: 'shape' }],
+  shapeFields: ['mode'],
   form: [
     { path: 'mode', control: 'select', label: 'field.mode', options: ['a', 'b'] },
     { path: 'greeting', control: 'text', label: 'field.greeting', placeholders: ['user'] },
@@ -52,29 +49,19 @@ const demoKind: ActionKindDef = {
   ],
   defaults: () => ({ mode: 'a', greeting: '', loud: false, repeat: 1 }),
   normalize: (raw) => ({ mode: 'a', greeting: '', loud: false, repeat: 1, ...(raw as object) }),
-  build: (shape) => {
-    const b = new Tpl();
-    b.node(shape.mode === 'b' ? 'tb' : 'ta', 'on_trigger', 0, 0);
-    return b.out();
+  build: (b, shape, ctx) => {
+    const id = b.node(shape.mode === 'b' ? 'tb' : 'ta', 'log', 280, 0);
+    for (const f of ctx.fire) b.wire(f[0], f[1], id, 'in');
   },
-  preview: (s) => ({ headline: [{ t: 'text', text: String(s.greeting || '—') }], lines: [[{ t: 'msg', key: 'preview.loud' }]] }),
+  preview: (s) => [{ t: 'text', text: String(s.greeting || '—') }],
 };
-
-function seed(id: string, kind: string, over: Record<string, unknown> = {}) {
-  const def = actionKind(kind)!;
-  const settings = def.normalize({ ...def.defaults(), ...over });
-  actions().put(
-    { id, projectId: P, kind, name: id, enabled: true, settings, templateFingerprint: templateFingerprint(kind, settings), createdAt: `2026-01-01-${id}` },
-    { v: { t: 1, c: 0, n: 'seed' } }
-  );
-  logic().put(
-    { id: actionGraphId(id), ownerKind: 'action', ownerId: id, name: id, enabled: true, descriptor: toDescriptorDoc(buildActionGraph(kind, settings, actionGraphId(id), id)) },
-    { v: { t: 1, c: 0, n: 'seed' } }
-  );
-}
 
 function seedStep(id: string, step: string) {
   const settings = normalizeActionSettings({ trigger: { type: 'named_trigger', name: 'x' }, steps: [{ type: step }] });
+  logic().put(
+    { id: actionGraphId(id), ownerKind: 'action', ownerId: id, name: id, enabled: true, descriptor: toDescriptorDoc(buildActionGraph(ACTION_KIND, settings, actionGraphId(id), id)) },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
   actions().put(
     { id, projectId: P, kind: ACTION_KIND, name: id, enabled: true, settings, templateFingerprint: templateFingerprint(ACTION_KIND, settings), createdAt: `2026-01-01-${id}` },
     { v: { t: 1, c: 0, n: 'seed' } }
@@ -90,14 +77,15 @@ const renderPanel = () =>
   );
 
 beforeEach(() => {
-  registerActionKind('demo', demoKind);
-  registerResponseType('demo', 'demo_beep', {
-    nodeKind: 'demo_beep',
-    entryPort: 'fire',
-    fields: ['pitch'],
-    label: 'response.beep',
-    form: [{ path: 'pitch', control: 'slider', label: 'field.pitch', min: 0, max: 10 }],
-  });
+  registerStepType('demo', greeter);
+  registerStepType(
+    'demo',
+    PLUGIN_ACTIONS_SDK.sinkStep('demo_beep', {
+      nodeKind: 'demo_beep',
+      fields: ['pitch'],
+      form: [{ path: 'pitch', control: 'slider', label: 'field.pitch', min: 0, max: 10 }],
+    })
+  );
   useEditorStore.setState({ activeActionId: null });
   seedEditor({ projectId: P, nodes: [] });
 });
@@ -107,39 +95,51 @@ afterEach(() => {
   unregisterCompositeDefs('demo');
 });
 
-describe('plugin Action kind', () => {
-  it('lists the kind as a group and renders its generated form', async () => {
-    seed('g1', 'demo_greeter', { greeting: 'hi' });
+describe('plugin step type', () => {
+  const stepOf = (id: string) => settingsOf(id).steps['0'] as Record<string, unknown>;
+
+  it('groups by the plugin step and renders its generated form in the step', async () => {
+    seedStep('g1', 'demo_greeter');
     const user = userEvent.setup();
     const { container } = renderPanel();
-    // A kind of the former plugin API keeps a group of its own.
-    expect(container.querySelector('.vs-action-group-kind-demo_greeter')).not.toBeNull();
+    expect(container.querySelector('.vs-action-group-step-demo_greeter')).not.toBeNull();
     await user.click(container.querySelector('.vs-action-row')!);
-    const form = container.querySelector('.vs-action-schema-form')!;
+    const form = container.querySelector('.vs-action-step-0 .vs-action-schema-form')!;
     expect(form.querySelector('.vs-action-schema-field-greeting')).not.toBeNull();
     // `repeat` is hidden until `loud` is on.
     expect(form.querySelector('.vs-action-schema-field-repeat')).toBeNull();
     await user.click(form.querySelector('.vs-action-schema-field-loud')!);
-    expect(settingsOf('g1').loud).toBe(true);
+    expect(stepOf('g1').loud).toBe(true);
     expect(container.querySelector('.vs-action-schema-field-repeat')).not.toBeNull();
   });
 
   it('a text field is a value write; a shape select rebuilds the graph', async () => {
-    seed('g2', 'demo_greeter');
+    seedStep('g2', 'demo_greeter');
     const user = userEvent.setup();
     const { container } = renderPanel();
     await user.click(container.querySelector('.vs-action-row')!);
+    const fp = actions().get('g2')!.templateFingerprint;
     const text = container.querySelector('.vs-action-schema-field-greeting') as HTMLInputElement;
     await user.type(text, 'hello{Enter}');
-    expect(settingsOf('g2').greeting).toBe('hello');
+    expect(stepOf('g2').greeting).toBe('hello');
+    expect(actions().get('g2')!.templateFingerprint).toBe(fp);
     await user.selectOptions(container.querySelector('.vs-action-schema-field-mode') as HTMLSelectElement, 'b');
     const desc = logic().get(actionGraphId('g2'))!.descriptor as { nodes: Record<string, unknown> };
-    expect(Object.keys(desc.nodes)).toContain('tb');
+    expect(Object.keys(desc.nodes)).toContain('s0_tb');
+  });
+
+  it('a sink step (SDK helper) renders its declared form', async () => {
+    seedStep('nt', 'demo_beep');
+    const user = userEvent.setup();
+    const { container } = renderPanel();
+    await user.click(container.querySelector('.vs-action-row')!);
+    const step = container.querySelector('.vs-action-step-0')!;
+    expect(step.querySelector('.vs-action-schema-field-pitch')).not.toBeNull();
   });
 });
 
 describe('action drawer', () => {
-  it('gives each plugin its own tab, named after the plugin (its response type is a step)', async () => {
+  it('gives each plugin its own tab, named after the plugin', async () => {
     testPeer()
       .collection<Record<string, unknown>>('plugin')
       .put({ id: 'srv:demo', pluginId: 'demo', name: { en: 'Demo Plugin' } } as never, { v: { t: 1, c: 0, n: 'seed' } });
@@ -154,26 +154,9 @@ describe('action drawer', () => {
     expect(tab.textContent).toBe('Demo Plugin');
     await user.click(tab);
     const cards = [...container.querySelectorAll('.vs-action-card')].map((c) => c.className);
-    expect(cards).toEqual([expect.stringContaining('vs-action-card-steps-demo_beep')]);
+    expect(cards).toEqual([expect.stringContaining('vs-action-card-steps-demo_greeter'), expect.stringContaining('vs-action-card-steps-demo_beep')]);
     await user.click(container.querySelector('.vs-action-drawer-tab-builtin')!);
     expect(container.querySelector('.vs-action-card-steps-demo_beep')).toBeNull();
-  });
-});
-
-describe('plugin response type', () => {
-  it('maps the declared form to response fields', () => {
-    expect(effectiveFields('demo_beep', {})).toEqual([
-      expect.objectContaining({ key: 'pitch', labelKey: 'plugin-demo:field.pitch', control: 'slider', min: 0, max: 10 }),
-    ]);
-  });
-
-  it('is a step with its declared form', async () => {
-    seedStep('nt', 'demo_beep');
-    const user = userEvent.setup();
-    const { container } = renderPanel();
-    await user.click(container.querySelector('.vs-action-row')!);
-    const step = container.querySelector('.vs-action-step-0')!;
-    expect(step.querySelector('.vs-action-schema-field-pitch')).not.toBeNull();
   });
 });
 

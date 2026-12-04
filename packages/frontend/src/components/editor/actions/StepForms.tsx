@@ -87,7 +87,7 @@ export function StepForm(props: StepFormProps) {
   const def = stepType(type);
   if (def?.form)
     return <SchemaForm form={def.form} action={{ ...props.action, settings: props.settings }} onSetting={props.onSetting} />;
-  if (RESPONSE_TYPES[type] && !RESPONSE_TYPES[type]!.plugin) return <ResponseStep {...props} />;
+  if (RESPONSE_TYPES[type]) return <ResponseStep {...props} />;
   return null;
 }
 
