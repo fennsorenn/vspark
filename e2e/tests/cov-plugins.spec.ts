@@ -11,7 +11,8 @@ import { seedProjectScene } from '../fixtures/seed';
  *   vs-plugins-registry-add, vs-plugins-registry-trusted,
  *   vs-plugins-registry-remove, vs-plugins-registry-reset, vs-plugins-close,
  *   vs-plugin-app-field, vs-plugin-account-connect, vs-plugin-account-setup,
- *   vs-action-schema-field, vs-action-response-type.
+ *   vs-action-schema-field, vs-action-response-type, vs-action-drawer-tab-*,
+ *   vs-action-drawer-search.
  *
  * Installing from a registry needs an https registry and is covered by the
  * backend tests (plugins.manager.test.ts); accounts are created only by a
@@ -65,8 +66,12 @@ test('a plugin provider in the Accounts window; plugin Action kind and response 
 
   // The plugin's Action kind has a generated form.
   await page.locator('.vs-tab-actions').click();
-  await page.locator('.vs-action-add').click();
+  // The plugin has its own tab in the action drawer.
+  await page.locator('.vs-action-drawer-tab-plugin-hello').click();
+  await page.locator('.vs-action-drawer-tab-all').click();
+  await page.locator('.vs-action-drawer-search').fill('wave');
   await page.locator('.vs-action-add-kind-hello_wave').click();
+  await page.locator('.vs-action-drawer-search').fill('');
   const form = page.locator('.vs-action-editor .vs-action-schema-form');
   const name = form.locator('.vs-action-schema-field-name');
   await name.fill('Ada');
@@ -79,7 +84,6 @@ test('a plugin provider in the Accounts window; plugin Action kind and response 
     .toBe('Ada');
 
   // Its response type is offered by a built-in kind.
-  await page.locator('.vs-action-add').click();
   await page.locator('.vs-action-add-kind-named_trigger').click();
   await page.locator('.vs-action-editor .vs-action-response-type').selectOption('hello_greet');
   await expect(page.locator('.vs-action-editor .vs-action-field-name')).toBeVisible();

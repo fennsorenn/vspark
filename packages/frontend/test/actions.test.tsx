@@ -21,6 +21,7 @@ import {
 import { seedEditor, testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
 import { ActionsPanel } from '../src/components/editor/actions/ActionsPanel';
+import { ActionKindDrawer } from '../src/components/editor/actions/ActionKindDrawer';
 import { useEditorStore } from '../src/store/editorStore';
 import { ActionEditor } from '../src/components/editor/actions/ActionEditor';
 import {
@@ -80,6 +81,7 @@ const renderPanel = () =>
     <DialogProvider>
       <ActionsPanel projectId={P} />
       <ActionEditor projectId={P} />
+      <ActionKindDrawer />
     </DialogProvider>
   );
 
@@ -191,7 +193,6 @@ describe('Actions panel', () => {
   it('adds an action of a picked kind with its graph', async () => {
     const user = userEvent.setup();
     const { container } = renderPanel();
-    await user.click(container.querySelector('.vs-action-add')!);
     await user.click(container.querySelector('.vs-action-add-kind-hotkey')!);
     await waitFor(() => expect(actions().all()).toHaveLength(1));
     const a = actions().all()[0];
@@ -204,6 +205,19 @@ describe('Actions panel', () => {
     await waitFor(() =>
       expect(container.querySelector('.vs-action-form')).toBeTruthy()
     );
+  });
+
+  it('the drawer groups kinds into All / Built-in tabs and searches across them', async () => {
+    const user = userEvent.setup();
+    const { container } = renderPanel();
+    const cards = () => [...container.querySelectorAll('.vs-action-add-kind')].length;
+    const all = cards();
+    expect(all).toBeGreaterThan(3);
+    await user.click(container.querySelector('.vs-action-drawer-tab-builtin')!);
+    expect(cards()).toBe(all); // no plugin kinds registered in this test
+    await user.type(container.querySelector('.vs-action-drawer-search')!, 'hotkey');
+    expect(container.querySelector('.vs-action-add-kind-hotkey')).toBeTruthy();
+    expect(container.querySelector('.vs-action-add-kind-redemption')).toBeNull();
   });
 
   it('the row toggle does not select; delete in the editor clears it', async () => {

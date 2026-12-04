@@ -12,8 +12,14 @@ ihn aber jederzeit öffnen und ändern.
 
 ## Eine Aktion hinzufügen {#add}
 
-Klicke auf **+ Hinzufügen** und wähle eine Art. Die neue Aktion erscheint in der
-Liste, gruppiert mit den anderen Aktionen derselben Art. Jede Zeile zeigt ihre
+Solange der Tab Aktionen offen ist, listet der Bereich unten alle Arten von
+Aktionen. **Alle** zeigt alles, **Eingebaut** die Arten, die vspark mitbringt,
+und jedes installierte Plugin hat einen eigenen Tab. Über das Suchfeld findest du
+eine Art nach Namen. Klicke auf eine Art, um eine Aktion davon hinzuzufügen; das
+**+** neben einer Gruppe in der Liste fügt eine weitere Aktion dieser Art hinzu.
+
+Die neue Aktion erscheint in der Liste, gruppiert mit den anderen Aktionen
+derselben Art. Jede Zeile zeigt ihre
 wichtigsten Einstellungen auf einen Blick — bei einem Tastenkürzel die
 Tastenkombination und was sie auslöst.
 

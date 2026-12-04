@@ -1,8 +1,7 @@
 {
   "title": "Aktionen",
-  "add": "Hinzufügen",
   "addOfKind": "Weitere Aktion „{{kind}}“ hinzufügen",
-  "empty": "Noch keine Aktionen. Füge eine hinzu, um ein Tastenkürzel, einen Chat-Befehl und mehr einzurichten, ohne einen Graphen zu bauen.",
+  "empty": "Noch keine Aktionen. Wähle unten im Bereich eine Art, um ein Tastenkürzel, einen Chat-Befehl und mehr einzurichten, ohne einen Graphen zu bauen.",
   "rowError": "Diese Aktion konnte hier nicht angezeigt werden — öffne stattdessen ihren Graphen.",
   "help": {
     "overview": "Was Aktionen sind und wie sie mit Logik zusammenhängen",
@@ -15,7 +14,8 @@
     "trigger": "Einen benannten Auslöser senden, auf den andere Logik reagieren kann",
     "combo": "Wie eine Combo gezählt wird",
     "media": "Sounds und Videos aus deiner Sammlung abspielen",
-    "namedTrigger": "Welcher Auslöser diese Aktion startet"
+    "namedTrigger": "Welcher Auslöser diese Aktion startet",
+    "add": "Wie du eine Aktion hinzufügst"
   },
   "kinds": {
     "hotkey": {
@@ -201,5 +201,15 @@
     "video": "Video",
     "videoTarget": "Auf",
     "choose": "Auswählen…"
+  },
+  "drawer": {
+    "header": "Aktionen",
+    "tabs": {
+      "all": "Alle",
+      "builtin": "Eingebaut"
+    },
+    "search": "Aktionen suchen…",
+    "noMatch": "Keine Aktion passt zu „{{query}}“.",
+    "empty": "Hier gibt es keine Aktionsarten."
   }
 }

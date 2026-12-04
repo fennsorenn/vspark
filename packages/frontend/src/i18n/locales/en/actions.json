@@ -1,8 +1,7 @@
 {
   "title": "Actions",
-  "add": "Add",
   "addOfKind": "Add another {{kind}}",
-  "empty": "No actions yet. Add one to set up a hotkey, a chat command and more without building a graph.",
+  "empty": "No actions yet. Pick a kind in the drawer below to set up a hotkey, a chat command and more without building a graph.",
   "rowError": "This action couldn't be shown here — open its graph instead.",
   "help": {
     "overview": "What actions are and how they relate to Logic",
@@ -15,7 +14,8 @@
     "trigger": "Send a named trigger that other Logic can react to",
     "combo": "How a combo is counted",
     "media": "Playing sounds and videos from your collection",
-    "namedTrigger": "Which trigger starts this action"
+    "namedTrigger": "Which trigger starts this action",
+    "add": "How to add an action"
   },
   "kinds": {
     "hotkey": {
@@ -201,5 +201,15 @@
     "video": "Video",
     "videoTarget": "On",
     "choose": "Choose…"
+  },
+  "drawer": {
+    "header": "Actions",
+    "tabs": {
+      "all": "All",
+      "builtin": "Built-in"
+    },
+    "search": "Search actions…",
+    "noMatch": "No action matches “{{query}}”.",
+    "empty": "No action kinds here."
   }
 }

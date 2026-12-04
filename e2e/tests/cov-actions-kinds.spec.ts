@@ -93,7 +93,6 @@ async function addKind(
   projectId: string,
   kind: string
 ) {
-  await page.locator('.vs-action-add').click();
   await page.locator(`.vs-action-add-kind-${kind}`).click();
   await expect
     .poll(async () => (await byKind(request, projectId, kind)).length)
@@ -291,7 +290,6 @@ test('Actions: Hotkey — shortcut in the editor, per-group quick add', async ({
 }) => {
   const { projectId } = await seedProjectScene(request);
   await openActionsTab(page, projectId);
-  await page.locator('.vs-action-add').click();
   await page.locator('.vs-action-add-kind-hotkey').click();
   await expect
     .poll(async () => (await byKind(request, projectId, 'hotkey')).length)
