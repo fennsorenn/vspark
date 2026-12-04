@@ -84,7 +84,7 @@ import {
 
 export * from './actionCore.js';
 export * from './actionModel.js';
-import { composedActionKind } from './actionModel.js';
+import { ACTION_KIND, composedActionKind, missingTypes } from './actionModel.js';
 
 const hotkey: ActionKindDef = {
   kind: 'hotkey',
@@ -832,6 +832,16 @@ export function shapeOf(kind: string, settings: unknown): ActionSettings {
   for (const f of def.fields)
     if (f.class === 'shape') pick(norm, f.path.split('.'), out);
   return out;
+}
+
+/** Can an action of `kind` with these settings run? Not when its kind, or
+ *  (for the trigger → steps kind) its trigger or a step type, is not
+ *  registered — the plugin providing it is missing. */
+export function actionRunnable(kind: string, settings: unknown): boolean {
+  if (!actionKind(kind)) return false;
+  if (kind !== ACTION_KIND) return true;
+  const m = missingTypes(settings);
+  return !m.trigger && m.steps.length === 0;
 }
 
 /** Normalize settings for `kind` (unknown kinds pass through as an object). */

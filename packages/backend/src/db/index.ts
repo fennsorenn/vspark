@@ -412,13 +412,19 @@ export function closeDb(): void {
 const MAX_BACKUPS = 5;
 
 function backupBeforeMigration(pendingNames: string[]): void {
+  backupDb(pendingNames[0].replace(/\.sql$/, ''));
+}
+
+/** Copy the database file to `backups/vspark-pre-<label>-<time>.db` (keeps
+ *  the newest few). Used before migrations and before data conversions that
+ *  run at boot outside a migration (action conversion). No-op in memory. */
+export function backupDb(label: string): void {
   if (!existsSync(DB_PATH)) return;
 
   const backupDir = join(dirname(DB_PATH), 'backups');
   mkdirSync(backupDir, { recursive: true });
 
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  const label = pendingNames[0].replace(/\.sql$/, '');
   const backupPath = join(backupDir, `vspark-pre-${label}-${ts}.db`);
   copyFileSync(DB_PATH, backupPath);
   console.log(`[db] Backup created: ${backupPath}`);
