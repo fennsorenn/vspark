@@ -99,9 +99,15 @@ the behavior's `LearnedRuntime` on first sight and passes it the current options
 - `screenRefine` — `config.screenRefine === true` (default off; panel row **Screen fit**, added
   2026-12-05, commit 1aa4001d): after the tracker's pose, the runtime turns the arms and hands onto
   MediaPipe's on-screen landmarks (motiontracker `mtcore.screen_refine`; fixes crossed or
-  overlapping hands in contact poses; for the trackers `mg3`, `s2h`, `nz2b`; about 3 ms per frame).
+  overlapping hands in contact poses; for the trackers `mg3`, `s2h`, `nz2b` and `m1`, not the
+  deterministic tracker, which fits the screen itself; about 3 ms per frame).
   Always sent as the stdin `refine` command (at start only when on, and on change), never as a CLI
   flag, so an older runtime without it reports an unknown command instead of failing to start.
+- `refineFx` — `config.refineFx` (number, commit 4cfbd9cf): the camera's focal length for the screen
+  fit, in image widths. Valid 0.2..10; anything else becomes `null` = the runtime's default (1.0).
+  Sent as `fx` in the same `refine` command, at start when the screen fit is on and whenever
+  `screenRefine` or `refineFx` changes. **Decided** (owner, 2026-12-05): the focal length is a plain
+  input for now, no calibration step.
   **Not in the pinned runtime yet** (see [Screen fit](#screen-fit)).
 - `fps` — `config.fps` (10/15/20/30 in the panel, clamped 1–60, default 10) and `historyShift` —
   `config.historyShift` (`none` default / `every` / `alternate`; motiontracker's experiment for 20 FPS:
@@ -154,7 +160,8 @@ Protocol summary (authoritative: motiontracker `service/README.md` and `service/
 - **Commands** (vspark → stdin): `{"cmd":"camera","index":N}`,
   `{"cmd":"avatar","vrm_path":…}` or `{"cmd":"avatar","rest_positions":null}` (default rest pose),
   `{"cmd":"retarget","enabled":bool}` (sent at start only when on),
-  `{"cmd":"refine","enabled":bool}` (screen fit; sent at start only when on),
+  `{"cmd":"refine","enabled":bool,"fx":number|null}` (screen fit and its focal length, null = the
+  runtime's default; sent at start only when on),
   `{"cmd":"preview","image":bool,"landmarks":bool}` ([camera preview](#preview)), `{"cmd":"fps","value":n}`,
   `{"cmd":"history_shift","mode":…}` (answered by a `settings` event), `{"cmd":"stop"}`. The runtime also has `cameras`, unused by vspark (the camera list goes through
   `--list-cameras`, below).
@@ -163,11 +170,11 @@ Protocol summary (authoritative: motiontracker `service/README.md` and `service/
   (`enabled`, `active`, `reason`; after start, each avatar change and each `retarget` command;
   kept as `RuntimeStatus.retarget`, the properties panel shows the reason when it is requested
   but not applied), `refine` (`enabled`, `active`, `fx`, `reason`; kept as `RuntimeStatus.refine`
-  with `enabled`, `active`, `reason`; see [Screen fit](#screen-fit)), `error` (`message`), `stopped`. Non-JSON lines are ignored.
+  with `enabled`, `active`, `fx`, `reason`; see [Screen fit](#screen-fit)), `error` (`message`), `stopped`. Non-JSON lines are ignored.
 - stderr: lines starting `[mtservice]` are forwarded to vspark's log; the last 20 lines are kept
   for the crash message (MediaPipe's native `W0000`/`I0000` lines are filtered out of it).
 
-Option changes (`apply`): `camera`, `vrmPath`, `retarget`, `screenRefine`, `fps` and `historyShift` go to the running process over stdin; a new `port`
+Option changes (`apply`): `camera`, `vrmPath`, `retarget`, `screenRefine`, `refineFx`, `fps` and `historyShift` go to the running process over stdin; a new `port`
 or `runtimeDir` restarts it. Stopping sends `stop`, closes stdin (the runtime exits on stdin EOF,
 so it never outlives vspark), then SIGTERM after 3 s and SIGKILL 3 s after that if it hangs.
 
@@ -199,8 +206,15 @@ the runtime runs a different tracker than configured (an older runtime answers "
 checkbox `vs-learned-refine`, label "Match arms and hands to the camera image". While it is on and the runtime is
 running but not applying it, the state line `vs-learned-refine-state` shows the runtime's reason ("Not applied: ...",
 from `RuntimeStatus.refine.reason`), or "Not available in this runtime version" when the runtime sent no `refine`
-event. Locale keys `learned.refine` / `refineLabel` / `refineInactive` / `refineUnsupported` (en, de).
-`e2e/controls-manifest.json` was re-blessed for the control; no e2e test exercises it. **Status:** the pinned runtime
+event. The runtime applies it for the trackers `mg3`, `s2h`, `nz2b` and `m1`; for the deterministic tracker it
+reports "not used by this tracker". While the checkbox is on, a number input `vs-learned-refine-fx` ("Focal length",
+step 0.05; config `refineFx`) is shown, with a tooltip explaining the unit: image widths, 0.5 / tan(half the
+horizontal field of view); 1.0 is about 53 deg. The input shows 1 while nothing is saved and clamps what is typed to 0.2..10; a saved value outside that range is
+sent as null (the runtime's default 1.0). The value
+the runtime reports is in `RuntimeStatus.refine.fx`. Owner decision 2026-12-05: the focal length is a plain input
+for now, no calibration step. Locale keys `learned.refine` / `refineLabel` / `refineInactive` / `refineUnsupported` /
+`refineFx` / `refineFxHint` (en, de).
+`e2e/controls-manifest.json` was re-blessed for the controls; no e2e test exercises them. **Status:** the pinned runtime
 (`MOTIONTRACKER_RUNTIME` v0.5.0) does not have the `refine` command, so with the downloaded runtime the toggle shows
 "Not available in this runtime version". It works with a local motiontracker checkout of `feature/screen-refine`
 (not released; `VSPARK_MOTIONTRACKER_PATH` or `learnedTracker.runtimePath`, see
