@@ -480,6 +480,8 @@
     "refineLabel": "Arme und Hände an das Kamerabild anpassen",
     "refineInactive": "Nicht aktiv: {{reason}}",
     "refineUnsupported": "In dieser Runtime-Version nicht verfügbar",
+    "refineFx": "Brennweite",
+    "refineFxHint": "Brennweite der Kamera in Bildbreiten: 0,5 / tan(halber horizontaler Bildwinkel). 1,0 entspricht etwa 53°, eine weitwinklige Webcam (78°) etwa 0,62. Das Ergebnis hängt nur wenig davon ab.",
     "tracker": "Tracker",
     "trackerOptions": {
       "mg3": "Merger mg3 (Standard)",

@@ -2427,6 +2427,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     port?: number;
     retarget?: boolean;
     screenRefine?: boolean;
+    refineFx?: number;
     fps?: number;
     historyShift?: 'none' | 'every' | 'alternate';
     tracker?: string;
@@ -2442,6 +2443,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   );
   const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
   const [port, setPort] = useState(cfg.port ?? LEARNED_TRACKER_PORT);
+  const [refineFx, setRefineFx] = useState(cfg.refineFx ?? 1);
   const [cameras, setCameras] = useState<
     Array<{ index: number; name: string }>
   >([]);
@@ -2685,6 +2687,36 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
                   : t('learned.refineUnsupported')}
               </div>
             )}
+          {screenRefine && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 4,
+              }}
+              title={t('learned.refineFxHint')}
+            >
+              <span style={{ fontSize: 11, color: '#999' }}>
+                {t('learned.refineFx')}
+              </span>
+              <NumInput
+                className="vs-learned-refine-fx"
+                value={refineFx}
+                step={0.05}
+                min={0.2}
+                max={10}
+                precision={2}
+                style={{ flex: 1 }}
+                onChange={(v) => setRefineFx(v)}
+                onCommit={(v) => {
+                  const fx = Math.min(10, Math.max(0.2, v));
+                  setRefineFx(fx);
+                  save({ refineFx: fx });
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 

@@ -46,7 +46,13 @@ export interface RuntimeStatus {
    *  runtime's `refine` event: requested, applied, and why it is requested but
    *  not applied. Absent: a runtime without it (before motiontracker's
    *  screen refinement). */
-  refine?: { enabled: boolean; active: boolean; reason: string | null };
+  refine?: {
+    enabled: boolean;
+    active: boolean;
+    reason: string | null;
+    /** Focal length in effect, image widths. */
+    fx?: number;
+  };
   /** Frame rate and history shift in effect, from the runtime's `settings`
    *  event (historyShift null: the runtime has no merger model). */
   settings?: { fps: number; historyShift: HistoryShift | null };
@@ -86,6 +92,9 @@ export interface RuntimeOptions {
   /** Fit the arms and hands onto the camera image after the tracker
    *  (motiontracker `mtcore.screen_refine`). Sent over stdin like `retarget`. */
   screenRefine: boolean;
+  /** The camera's focal length for it, in image widths (null: the runtime's
+   *  default, 1.0). An input for now; no calibration step. */
+  refineFx: number | null;
   /** Frames the runtime processes per second (its default: 10). */
   fps: number;
   historyShift: HistoryShift;
@@ -231,8 +240,15 @@ export class LearnedRuntime {
       );
     if (prev.retarget !== opts.retarget)
       this.send({ cmd: 'retarget', enabled: opts.retarget });
-    if (prev.screenRefine !== opts.screenRefine)
-      this.send({ cmd: 'refine', enabled: opts.screenRefine });
+    if (
+      prev.screenRefine !== opts.screenRefine ||
+      prev.refineFx !== opts.refineFx
+    )
+      this.send({
+        cmd: 'refine',
+        enabled: opts.screenRefine,
+        fx: opts.refineFx,
+      });
     if (prev.fps !== opts.fps) this.send({ cmd: 'fps', value: opts.fps });
     if (prev.historyShift !== opts.historyShift)
       this.send({ cmd: 'history_shift', mode: opts.historyShift });
@@ -335,7 +351,8 @@ export class LearnedRuntime {
     this.child = child;
     // Read once the runtime is up (stdin is queued until then); off is its default.
     if (opts.retarget) this.send({ cmd: 'retarget', enabled: true });
-    if (opts.screenRefine) this.send({ cmd: 'refine', enabled: true });
+    if (opts.screenRefine)
+      this.send({ cmd: 'refine', enabled: true, fx: opts.refineFx });
     // The runtime's defaults are 10 FPS and no shift; anything else goes over
     // stdin too, so an older runtime only reports an unknown command.
     if (opts.fps !== 10) this.send({ cmd: 'fps', value: opts.fps });
@@ -451,6 +468,7 @@ export class LearnedRuntime {
             enabled: !!ev.enabled,
             active: !!ev.active,
             reason: (ev.reason as string | null) ?? null,
+            fx: typeof ev.fx === 'number' ? ev.fx : undefined,
           },
         });
         break;

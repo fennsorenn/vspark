@@ -763,6 +763,12 @@ export class VmcManager {
       vrmPath: this._avatarFilePath(sceneNodeId),
       retarget: config.retarget === true,
       screenRefine: config.screenRefine === true,
+      refineFx:
+        typeof config.refineFx === 'number' &&
+        config.refineFx >= 0.2 &&
+        config.refineFx <= 10
+          ? config.refineFx
+          : null,
       fps: Math.min(60, Math.max(1, Number(config.fps) || 10)),
       historyShift: (['every', 'alternate'] as const).includes(
         config.historyShift as 'every' | 'alternate'
