@@ -1,6 +1,6 @@
 # Plan: Actions as Trigger → Step
 
-> **Status:** in progress — phases 1–4 implemented on the branch (not released); phase 5 (e2e + controls bless) open. Decisions settled 2026-12-04 (see end).
+> **Status:** in progress — phases 1–4 implemented on the branch (not released); step inputs as templates (phase 4b) implemented (commit `5354f9a6`, decided 2026-12-05, see below); phase 5 (e2e + controls bless) open. Decisions settled 2026-12-04 and 2026-12-05 (see end).
 
 > Branch: `feature/action-triggers-steps`
 > This plan is the seed context for the remodel. It is a starting point, not an
@@ -32,6 +32,11 @@ combinations stay one click away as **presets**.
   or by trigger.
 - **[decided]** (user, 2026-12-04) Existing "Spotify chat command" actions are dropped,
   not converted.
+- **[decided]** (user, 2026-12-05) **Step inputs as templates** replace the
+  `from` / `value` binding model — see phase 4b and the decisions at the end.
+  The payload contract and binding text in "The model" below describe the
+  phase 1–4 design that 4b replaced; the current model is in
+  [modules/actions.md](../modules/actions.md#trigger-fields-and-step-inputs).
 - **[decided]** (user, 2026-11-26) Plugins contribute through the injected shared SDK;
   contributed ids are prefixed `<pluginId>_`.
 - **[decided]** (user) Mesh is the only client↔server channel; actions stay the
@@ -238,8 +243,25 @@ Spotify 0.2.0 (queue rework, not yet released) ships with it.
    `vspark_plugin_template` (ported on their `feature/plugin-api-2` branches,
    still depending on `^0.1.0`). Answer to the open question above: no thin
    response-type adapter was kept — API 1 plugins load as incompatible.
-   Open (not decided): `number` step inputs bound to `text` drop the edge on
-   a `Float` port; see [modules/actions.md](../modules/actions.md#known-gaps-observed-not-decided).
+   At the time: `number` step inputs bound to `text` dropped the edge on a
+   `Float` port — closed by phase 4b.
+4b. **Step inputs as templates** — **implemented, not released** (commit
+   `5354f9a6`; Spotify port `d7e80a6` and template port `17b464a` on their
+   `feature/plugin-api-2` branches). Triggers declare named `fields` (+ a
+   `rank` flag, optional `recordKeys`); each step input is stored as
+   `steps.<i>.inputs.<name>` = a template string (a value setting) and
+   rendered by a per-input formatter (`text_format` / new `format_number` /
+   new `format_record`). Stored bindings and reply templates migrate in
+   `normalizeActionSettings`. Details: [modules/actions.md](../modules/actions.md#trigger-fields-and-step-inputs).
+   This closed the `number`-from-`text` edge gap (`!srremove 3` delivers
+   position 3 in the real host). Implementation choices made without a user
+   decision: the reply message became a required input `inputs.text`; bare
+   named-group placeholders migrate to `${groups.x}`; `forward` defaults to
+   true; the per-user cooldown keys on the `username` field; the Spotify
+   Song request keeps the trigger's payload wired as a fallback.
+   Still open (not decided): "needs input" is only a badge; REST `PUT`
+   deep-merges (no step removal); a hot-installed plugin's legacy actions
+   convert only after restart; the shared branch-coverage gate (89.34% vs 90%).
 5. **e2e** + controls bless; doc-updater.
 
 ## Acceptance / verification
@@ -257,3 +279,36 @@ Spotify 0.2.0 (queue rework, not yet released) ships with it.
 1. Several outcomes → **steps list from day one** with list mode *all* / *cycle*.
 2. Plugin API → **hard switch to apiVersion 2**.
 3. Built-in actions → **converted automatically**.
+
+## Decisions (settled 2026-12-05, user) — step inputs as templates
+
+Replaces the binding model of decisions above ("Payload contract": `from` /
+fixed `value` per input).
+
+1. **Text step inputs are string templates** with `${…}` placeholders — the
+   same syntax as reply fields. Example: Song defaults to `${message}`; a
+   fixed song is plain text.
+2. **Number inputs are expressions** using the same placeholders (e.g.
+   `${message} - 1`), evaluated by a small safe evaluator.
+3. **Triggers declare named fields** instead of the fixed slots
+   user / text / groups / payload / rank. Examples: `message`, `user`
+   (display name), `username` (login), `reward`, `count`, `payload` (a record,
+   read through dot paths like `${payload.song}`), and pattern named groups as
+   `${groups.<name>}`.
+4. The editor **highlights placeholders the current trigger doesn't provide**.
+   "Needs input" is derived from the templates.
+5. The **`user` and `record` input types are removed**. *Send named trigger*
+   builds its payload from key → template rows, with an option to forward the
+   received payload.
+6. **Stored bindings are migrated.**
+7. **Plugin API 2 SDK typings change accordingly, before SDK 0.2.0 is
+   published.**
+8. The **Spotify plugin and the plugin template are ported**.
+9. Records are read through **dot paths** (`${payload.song}`), not unwrapped
+   to the top level.
+10. **`${user}` and `${username}` are exposed separately** (display name /
+    login).
+
+Observed in the implementation: the action counter is the `count`
+placeholder every action has; the Keyword combo's own count is the field
+`combo`.

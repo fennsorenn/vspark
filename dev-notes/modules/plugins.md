@@ -6,7 +6,13 @@
 CI, the npm publish of the SDK) lives outside this repo. **Plugin API 2** (Actions
 remodel phase 4, [plans/action-triggers-steps.md](../plans/action-triggers-steps.md)):
 implemented on branch `feature/action-triggers-steps`, not yet released;
-`@vspark/plugin-sdk` 0.2.0 is not yet published to npm.
+`@vspark/plugin-sdk` 0.2.0 is not yet published to npm. **Step inputs as
+templates** (phase 4b, commit `5354f9a6`): implemented on the same branch —
+**Decided** (user, 2026-12-05): the API 2 SDK typings change before 0.2.0 is
+published (done: `TriggerField`, trigger `fields` / `rank` / `recordKeys`,
+`StepContext.format`, `SinkStepDef.inputs`), and the Spotify plugin and the
+plugin template are ported. See
+[actions.md](actions.md#trigger-fields-and-step-inputs).
 
 A plugin extends vspark without a release: signal-graph nodes, Action trigger
 types, step types and presets, composites (layer widgets), account providers, i18n strings and help
@@ -78,7 +84,7 @@ plugin namespace (`plugin-<id>:<key>`; qualified at registration by `pluginKey`)
 | Contribution | Registry | Labels |
 |---|---|---|
 | Node kind | `registerNodeKinds` (backend `signal/registry.ts`) | `@SignalNode` label (English; node labels are not translated in vspark) |
-| Trigger type | `registerTriggerType` (`@vspark/shared/actions`), from `triggerTypes` | `triggers.<type>.label/description`, preview `msg` keys, `form[]` |
+| Trigger type | `registerTriggerType` (`@vspark/shared/actions`), from `triggerTypes` (a type without `fields` registers with `[]`) | `triggers.<type>.label/description`, preview `msg` keys, `form[]` |
 | Step type | `registerStepType`, from `stepTypes` (`sdk.actions.sinkStep` builds the one-sink-node case) | `steps.<type>.label/description`, preview `msg` keys, `form[]`, `inputs[].label` (as given) |
 | Action preset | `registerActionPreset`, from `actionPresets` | `presets.<id>.label/description` |
 | Legacy converter | `registerLegacyConverter` (backend only), from `legacyConverters` (`{ <former kind>: settings => settings \| null }`) | — |
@@ -104,7 +110,17 @@ the manager does not call `convertLegacy`.
 them to API 2 (Spotify: song request, five queue commands and the playback controls
 as steps, 7 presets, legacy converters; `spotify_chat_command` dropped). Their
 `package.json` still depends on `@vspark/plugin-sdk` `^0.1.0` until 0.2.0 is
-published.
+published. Both are ported to step-input templates (Spotify `d7e80a6`, template
+`17b464a`, same branches):
+
+- Spotify: Song request inputs Song `${message}` and Viewer `${user}`; the
+  trigger's `payload` field is still wired into the node as a fallback (an
+  implementation choice, not a user decision). Remove request: position is a
+  number input `${message}` (verified in the real host: `!srremove 3` delivers
+  position 3). Legacy named-trigger song requests convert to
+  `${payload.message}` / `${payload.displayName}`.
+- Template: the greet step's name is a template input `${user}`; the hotkey
+  preset sets a fixed name.
 
 ## Backend host (`packages/backend/src/plugins/`)
 
