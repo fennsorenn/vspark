@@ -95,6 +95,12 @@ plugin namespace (`plugin-<id>:<key>`; qualified at registration by `pluginKey`)
 Generated forms (`SchemaForm.tsx`) render `FormField`s: text, textarea, number,
 slider, select (option labels `option.<path>.<value>`), toggle, color, duration,
 account (`overlive` or a plugin provider), rank, cooldown, list; `when` hides a field.
+A text field (not a `list` control) that declares `placeholders` renders as
+`TemplateInput` with `listVocab` (see [actions.md](actions.md#forms-and-i18n)):
+buttons insert the declared placeholders, any other `${…}` is flagged as not
+available. Before, the declared list was only a hint. The SDK doc comment on
+`FormField.placeholders` says the plugin's own node fills them, and the field is
+checked against that list, not the trigger (user decision 2026-12-05).
 
 How the actions model uses these parts: [actions.md](actions.md#plugin-contributions).
 
@@ -119,6 +125,10 @@ published. Both are ported to step-input templates (Spotify `d7e80a6`, template
   number input `${message}` (verified in the real host: `!srremove 3` delivers
   position 3). Legacy named-trigger song requests convert to
   `${payload.message}` / `${payload.displayName}`.
+- Spotify (`60b6f90`): each queue command declares its own reply
+  placeholders; the remove node now fills `${requestedBy}` (the default
+  "Removed … (requested by ${requestedBy})" rendered an empty name before); a
+  test keeps every default text within its field's declared list.
 - Template: the greet step's name is a template input `${user}`; the hotkey
   preset sets a fixed name.
 

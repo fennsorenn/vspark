@@ -506,13 +506,24 @@ that step (and its default trigger). With a slot, it fills the slot.
 - `TriggerForms.tsx`: the built-in trigger forms; every field is a value
   setting except the keyword combo's mode.
 - `StepForms.tsx`: `StepForm` (response fields, Send named trigger rows +
-  forward checkbox, plugin `SchemaForm`), `StepInputs` and `TemplateInput`:
-  a draft text field (commits on blur / Enter) with placeholder chips for
-  what the trigger provides (`availablePlaceholders`; click inserts; a record
-  without known keys inserts `${name.` to complete). Placeholders the
-  trigger does not provide are listed in red
-  (`vs-action-placeholder-missing`, red border); unknown record keys are
-  listed as "maybe".
+  forward checkbox, plugin `SchemaForm`) and `StepInputs` (one
+  `TemplateInput` per step input).
+- `TemplateInput.tsx`: a draft text field (commits on blur / Enter) with
+  placeholder chips from a `PlaceholderVocab` (click inserts). Two vocabularies:
+  - `triggerVocab(trigger)` (step inputs): what the trigger provides
+    (`availablePlaceholders`; a record without known keys inserts `${name.` to
+    complete). Placeholders the trigger does not provide are listed in red
+    (`vs-action-placeholder-missing`, red border); unknown record keys are
+    listed as "maybe".
+  - `listVocab(names)` (plugin form fields): a text field's declared
+    `placeholders`; any other `${…}` is flagged "Not available in this text: …"
+    (`editor.placeholderUnknown`). See [plugins.md](plugins.md) (form fields).
+- **Decided (user, 2026-12-05, option 1 of 3):** a plugin text field with
+  declared `placeholders` (e.g. a reply text) is checked against its own
+  declared list, not against the trigger — the plugin's node fills it, not the
+  trigger. Left open, not done: option 2 (a declared placeholder following a
+  step input's state) and option 3 (trigger placeholders inside plugin reply
+  texts, rendered by the host first).
 - `modelKeys.ts`: `triggers.<type>.*`, `steps.<type>.*` (response steps:
   `responses.<id>` via `labelKey`), `presets.<id>.*`; plugin parts in the
   plugin's namespace (`pluginKey`). `actionTitleKey` names a new action after
