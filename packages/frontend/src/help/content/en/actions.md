@@ -64,17 +64,27 @@ as **missing**, and the action does not run until the plugin is back.
 
 ## Step inputs {#inputs}
 
-Some steps use what the trigger provides — a song request needs the song name,
-*Wrong song* needs to know who asked. For each such input, choose where it
-comes from:
+Some steps need a value to work with — a song request needs the song,
+*Wrong song* needs to know who asked, a reply needs its message. Each such
+**input** is a text you write, with [placeholders](#placeholders) for what the
+trigger provides:
 
-- **from the trigger**: for example the text after a chat command, the text a
-  viewer entered with a reward, or the viewer's name;
-- **fixed value**: typed in here — for example the song to request when a
-  hotkey is pressed.
+- `${message}` — the text after a chat command, or the text a viewer entered
+  with a reward;
+- `Never Gonna Give You Up` — a fixed song, for example on a hotkey;
+- `${message} (requested by ${user})` — both mixed.
 
-When the trigger can't provide an input and no fixed value is set, the action
-shows **needs input**.
+Below each input, the placeholders the action's trigger provides are listed;
+click one to add it. A placeholder the trigger does **not** provide is flagged
+in red — for example `${user}` after you switched the trigger to a hotkey. It
+stays empty when the action runs.
+
+An input that takes a **number** (a position in the queue, say) can also be a
+calculation: `${message} - 1`, `${count} * 2`. When the result is not a number,
+the step gets no value.
+
+A required input that is empty, or uses a placeholder the trigger does not
+provide, shows **needs input** on the action.
 
 ## Hotkey {#hotkey}
 
@@ -165,34 +175,46 @@ by another action's [Send named trigger](#trigger) step, a
 
 ## Reply in chat {#reply}
 
-The **Reply in chat** step sends a chat message, with
-[placeholders](#placeholders) for what the trigger provides — the field shows
-which ones. Leave it empty to send nothing. **Account** picks who sends it (see
-[Account](#account)).
+The **Reply in chat** step sends a chat message. The **Message** is an
+[input](#inputs) — write it with [placeholders](#placeholders) for what the
+trigger provides. Leave it empty to send nothing. **Account** picks who sends
+it (see [Account](#account)).
 
 ## Send named trigger {#trigger}
 
 The **Send named trigger** step sends a named *trigger* each time the action
-runs, together with what the trigger provided (the chat message, the
-redemption, …). Any [Logic](topic:logic) graph in the project can react to it
-with an **On Trigger** node of the same name, and any action with a
+runs. Any [Logic](topic:logic) graph in the project can react to it with an
+**On Trigger** node of the same name, and any action with a
 [Named trigger](#named_trigger) of that name runs. Leave the name empty to send
 nothing. The box suggests the trigger names already used in the project;
 cooldown group names are suggested the same way.
 
+The trigger carries **data**:
+
+- **Add field** adds a name and a value, written like an [input](#inputs) — for
+  example `song` = `${message}`. The receiving action reads it as
+  `${payload.song}`.
+- **Pass on the data this action received** (on by default) sends along
+  everything the trigger provided (the chat message, the redemption, the data
+  of a named trigger); your fields are added on top.
+
 ## Placeholders {#placeholders}
 
-Replies and messages can contain placeholders in the form `${name}`, which are
-replaced when the message is sent:
+Replies, messages and step [inputs](#inputs) can contain placeholders in the
+form `${name}`, which are replaced when the action runs. Which ones there are
+depends on the trigger:
 
 | Placeholder | Meaning |
 |---|---|
 | `${user}` | The display name of the chatter or viewer |
-| `${args}`, `${message}` | The trigger's text: everything after the command, the chat message, or the text entered with a redemption |
+| `${username}` | Their login name (lower case, never changes with the display name) |
+| `${message}` | The trigger's text: everything after the command, the chat message, or the text entered with a redemption |
+| `${args}` | Everything after the command (chat command) |
 | `${reward}` | The reward's title (redemption) |
 | `${combo}` | The count of a keyword combo |
-| `${count}` | The counter's value after counting (see [Counter](#counter)) |
-| `${…}` | Every *named group* of a pattern, e.g. `${quote}` for `(?<quote>…)` |
+| `${count}` | The counter's value after counting (see [Counter](#counter)) — every action has it |
+| `${groups.…}` | A *named group* of a pattern, e.g. `${groups.quote}` for `(?<quote>…)` |
+| `${payload.…}` | A field of the trigger's data, e.g. `${payload.song}` for a named trigger sent with a `song` field |
 
 A placeholder with no value is left empty.
 

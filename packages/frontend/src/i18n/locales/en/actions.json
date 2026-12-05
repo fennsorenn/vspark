@@ -44,10 +44,12 @@
     "pickTrigger": "Pick a trigger in the drawer below.",
     "pickStep": "Pick a step in the drawer below.",
     "cancel": "Cancel",
-    "inputMissing": "Needs a value: the trigger doesn't provide it — enter a fixed value.",
-    "fromTrigger": "from the trigger: {{field}}",
-    "fixedValue": "fixed value",
-    "untitled": "Action"
+    "inputMissing": "Needs a value: type one, or use a placeholder the trigger provides.",
+    "untitled": "Action",
+    "placeholderMissing": "Not provided by this trigger: {{list}}",
+    "placeholderMaybe": "Read from the trigger's data if it holds them: {{list}}",
+    "placeholderRecord": "Data of the trigger — add the field name after the dot, e.g. ${{{name}}.song}",
+    "expressionHint": "A number or a calculation, e.g. ${message} - 1"
   },
   "badge": {
     "modified": "Modified",
@@ -111,7 +113,11 @@
     "onEnded": "When it ends",
     "triggerName": "Trigger name",
     "triggerNameHint": "Runs when a trigger with exactly this name is sent. Empty: never runs.",
-    "userCooldown": "Per viewer"
+    "userCooldown": "Per viewer",
+    "payload": "Data",
+    "payloadKey": "name",
+    "payloadAdd": "Add field",
+    "payloadForward": "Pass on the data this action received"
   },
   "mode": {
     "single": "Single",
@@ -317,17 +323,8 @@
     "all": "Run all, in order",
     "cycle": "One per run, in turn"
   },
-  "payload": {
-    "user": "user",
-    "rank": "rank",
-    "text": "text",
-    "groups": "pattern groups",
-    "reward": "reward",
-    "count": "count",
-    "payload": "everything"
-  },
   "input": {
-    "payload": "Payload"
+    "reply": "Message"
   },
   "group": {
     "by": "Group the list",

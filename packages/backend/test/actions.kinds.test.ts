@@ -210,7 +210,7 @@ describe('Chat command', () => {
     await edit('chat_command', (s) => {
       s.options.minRank = 'mod';
       s.trigger.argsPattern = '^@?(?<target>\\w+)$';
-      s.steps[0].template = 'hug → ${target}';
+      s.steps[0].inputs.text = 'hug → ${groups.target}';
     });
     const after = (await request(app).get('/api/actions/chat_command')).body
       .data;
@@ -482,7 +482,7 @@ describe('Redemption', () => {
       s.trigger.markComplete = false;
       for (const st of Object.values<any>(s.steps)) {
         if (st.type === 'send_trigger') st.name = '';
-        if (st.type === 'reply') st.template = '';
+        if (st.type === 'reply') st.inputs.text = '';
       }
     });
     route(projectId, redemptionEvent('Hydrate'));
@@ -490,5 +490,35 @@ describe('Redemption', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(sent).toHaveBeenCalledTimes(1); // empty reply: nothing sent
     expect(readVariable({ projectId, scope: '', name: 'hydrate' })).toBe(2);
+  });
+});
+
+describe('Step inputs as templates', () => {
+  it('send named trigger: payload rows rendered from the trigger fields; edits are value changes', async () => {
+    const send = vi.spyOn(triggerRouter, 'send');
+    await create(ACTION_KIND, {
+      trigger: { type: 'chat_command', command: 'sr', account: ACC },
+      steps: [{ type: 'send_trigger', name: 'song', forward: false, payload: [{ key: 'song', value: '${message}' }, { key: 'who', value: '${user} (${username})' }] }],
+    }, 'sr');
+    route(projectId, commandEvent('sr', ['never', 'gonna']));
+    expect(send).toHaveBeenLastCalledWith(projectId, 'song', { song: 'never gonna', who: 'Alice (alice)' });
+
+    const before = (await request(app).get('/api/actions/sr')).body.data;
+    await edit('sr', (s) => {
+      s.steps[0].payload = [{ key: 'n', value: '#${count}' }];
+    });
+    const after = (await request(app).get('/api/actions/sr')).body.data;
+    expect(after.templateFingerprint).toBe(before.templateFingerprint);
+    route(projectId, commandEvent('sr', ['x']));
+    expect(send).toHaveBeenLastCalledWith(projectId, 'song', { n: '#' });
+  });
+
+  it('reply: a group path renders; a placeholder the trigger lacks renders empty', async () => {
+    await create(ACTION_KIND, {
+      trigger: { type: 'chat_command', command: 'hi', account: ACC, argsPattern: '^(?<who>\\w+)$' },
+      steps: [{ type: 'reply', inputs: { text: 'hi ${groups.who}, from ${user}${reward}' } }],
+    }, 'hi');
+    route(projectId, commandEvent('hi', ['Bob']));
+    expect(replies()).toEqual(['hi Bob, from Alice']);
   });
 });

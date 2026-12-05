@@ -177,14 +177,19 @@ export type PreviewToken =
 
 export type Out = [nodeId: string, port: string];
 
-/** What a trigger can hand to the steps. */
-export type PayloadField = 'user' | 'rank' | 'text' | 'groups' | 'reward' | 'count' | 'payload';
+/** What a trigger field holds. */
+export type TriggerFieldType = 'text' | 'number' | 'record';
 
-export interface UserOuts {
-  /** Login / unique name (per-viewer cooldowns key on it). */
-  name: Out;
-  /** Display name. */
-  display: Out;
+/**
+ * A named field a trigger provides: a placeholder steps use as `${name}`
+ * (a record's keys as `${name.key}`). Every action also has `${count}` (its
+ * counter). Built-in triggers use `user` (display name), `username` (login
+ * name — also enables the per-viewer cooldown), `message`, `args`, `reward`,
+ * `combo`, `groups` (a pattern's named groups) and `payload` (a record).
+ */
+export interface TriggerField {
+  name: string;
+  type: TriggerFieldType;
 }
 
 export interface RankOuts {
@@ -193,41 +198,32 @@ export interface RankOuts {
   isBroadcaster: Out;
 }
 
-/** Outputs of the trigger part, per payload field it `provides`. */
-export interface TriggerData {
-  user?: UserOuts;
-  rank?: RankOuts;
-  text?: Out;
-  groups?: Out;
-  reward?: Out;
-  count?: Out;
-  payload?: Out;
-}
+/** What a step input produces: text (a template) or a number (an expression). */
+export type StepInputType = 'text' | 'number';
 
-export type StepInputType = 'text' | 'number' | 'user' | 'record';
-
-/** An input a step needs from the trigger. The user picks where it comes from
- *  (a payload field matching the type, or a fixed value). */
+/**
+ * An input of a step. The user writes it as a template over the trigger's
+ * placeholders (`${message}`, `Song: ${payload.song}`, plain text) — or, for
+ * a number, as an expression (`${message} - 1`). The editor flags
+ * placeholders the action's trigger does not provide.
+ */
 export interface StepInput {
-  /** Key in `ctx.inputs` and in the step's `inputs.<name>` binding. */
+  /** Key in `ctx.inputs` and in the step's `inputs.<name>` setting. */
   name: string;
   type: StepInputType;
-  /** Shows "needs input" when neither the trigger nor a fixed value provides it. */
+  /** Shows "needs input" when it is empty or uses a placeholder the trigger lacks. */
   required?: boolean;
   /** i18n key (plugin namespace). */
   label: string;
-  /** Default source when the trigger provides it. */
-  from?: PayloadField;
+  /** The template a new step starts with, e.g. `${message}`. */
+  default?: string;
 }
-
-/** A `user` input with a fixed value carries that value as name and display. */
-export type InputOut = Out | UserOuts;
 
 /**
  * The builder a trigger or step part gets. Node ids are local to the part
  * (vspark prefixes them); settings fields are relative to the part's own
- * settings. Outputs handed in from elsewhere (trigger data, the fire signal,
- * inputs) are absolute and start with `@` — `wire` accepts both.
+ * settings. Outputs handed in from elsewhere (trigger fields, the fire
+ * signal, inputs) are absolute and start with `@` — `wire` accepts both.
  */
 export interface TemplateBuilder {
   node(id: string, kind: string, x: number, y: number, defaultConfig?: Record<string, unknown>): string;
@@ -257,15 +253,23 @@ interface PartDef {
 export interface TriggerParts {
   /** Fires when the trigger matched (several outputs = any of them). */
   fire: Out | Out[];
-  data: TriggerData;
+  /** The output of each declared field, by name. */
+  fields: Record<string, Out>;
+  /** The chatter's rank, when the trigger declares `rank: true`. */
+  rank?: RankOuts;
   /** Work done once the action runs (after the option gates). */
   afterRun?(b: TemplateBuilder, fired: Out[]): void;
 }
 
 export interface TriggerTypeDef extends PartDef {
-  /** Payload fields `build` returns in `data`. `rank` enables the rank
-   *  option, `user` the per-viewer cooldown. */
-  provides: readonly PayloadField[];
+  /** The placeholders `build` returns outputs for in `fields`. */
+  fields: readonly TriggerField[];
+  /** `build` returns the chatter's `rank`: enables the minimum-rank option. */
+  rank?: boolean;
+  /** The keys a record field is known to hold with these settings (the
+   *  editor checks `${record.key}` against them); without an entry any key
+   *  may be present. */
+  recordKeys?(settings: ActionSettings): Record<string, readonly string[]>;
   /** Cooldown (seconds) a new action with this trigger starts with. */
   defaultCooldown?: number;
   /** Gets the shape projection of the trigger's settings. */
@@ -275,11 +279,19 @@ export interface TriggerTypeDef extends PartDef {
 export interface StepContext {
   /** Fire signals (absolute): wire each into the step's entry. */
   fire: Out[];
-  data: TriggerData;
-  /** Resolved inputs by name. */
-  inputs: Record<string, InputOut | undefined>;
+  /** Each declared input, rendered from its template (text) or evaluated
+   *  (number: no value when the result is not a number). */
+  inputs: Record<string, Out>;
+  /** The trigger's field outputs, by name (the ones it provides). */
+  fields: Record<string, Out>;
   /** The action counter's value after this run's increment. */
   counter: Out;
+  /**
+   * A formatter over every placeholder, its template read live from the
+   * step's setting `field`: `text` renders a template, `number` evaluates an
+   * expression, `record` renders rows of `{ key, value }` templates.
+   */
+  format(field: string, as: 'text' | 'number' | 'record', x: number, y: number): Out;
 }
 
 export interface StepTypeDef extends PartDef {
@@ -322,6 +334,8 @@ export interface SinkStepDef {
   entryPort?: string;
   /** Value inputs of the sink, each fed from the step setting of the same name. */
   fields?: readonly string[];
+  /** Template inputs, each fed into the sink's port of the same name. */
+  inputs?: readonly StepInput[];
   form?: readonly FormField[];
   icon?: string;
   defaults?: () => ActionSettings;

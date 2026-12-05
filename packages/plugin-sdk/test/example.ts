@@ -8,7 +8,7 @@ export const shared: SharedFactory = (sdk) => ({
       type: 'example_wave',
       label: 'Wave',
       icon: '👋',
-      provides: ['text', 'payload'],
+      fields: [{ name: 'payload', type: 'record' }],
       shapeFields: ['mode'],
       form: [{ path: 'mode', control: 'select', label: 'field.mode', options: ['a', 'b'] }],
       defaults: () => ({ mode: 'a', name: '' }),
@@ -16,25 +16,33 @@ export const shared: SharedFactory = (sdk) => ({
       build: (b) => {
         b.node('trigger', sdk.actions.sources.namedTrigger, 0, 0);
         b.setting('name', 'trigger', 'name', -280, 0);
-        return { fire: ['trigger', 'event'], data: { text: ['trigger', 'payload'], payload: ['trigger', 'payload'] } };
+        return { fire: ['trigger', 'event'], fields: { payload: ['trigger', 'payload'] } };
       },
       preview: (s) => [{ t: 'text', text: String(s.name || '—') }],
     },
   ],
   stepTypes: [
-    sdk.actions.sinkStep('example_ping', { nodeKind: 'example_ping' }),
+    sdk.actions.sinkStep('example_ping', {
+      nodeKind: 'example_ping',
+      inputs: [{ name: 'who', type: 'text', label: 'input.who', default: '${user}' }],
+    }),
     {
       type: 'example_say',
       label: 'Say',
       icon: '💬',
-      inputs: [{ name: 'who', type: 'user', required: true, label: 'input.who', from: 'user' }],
+      inputs: [
+        { name: 'who', type: 'text', required: true, label: 'input.who', default: '${user}' },
+        { name: 'times', type: 'number', label: 'input.times', default: '1' },
+      ],
       defaults: () => ({}),
       normalize: (raw) => ({ ...(raw as object) }),
       build: (b, _shape, ctx) => {
         b.node('say', 'example_ping', 280, 0);
         for (const f of ctx.fire) b.wire(f[0], f[1], 'say', 'fire');
-        const who = ctx.inputs.who;
-        if (who && !Array.isArray(who)) b.wire(who.display[0], who.display[1], 'say', 'who');
+        b.wire(ctx.inputs.who![0], ctx.inputs.who![1], 'say', 'who');
+        b.wire(ctx.inputs.times![0], ctx.inputs.times![1], 'say', 'times');
+        const extra = ctx.format('suffix', 'text', 280, 200);
+        b.wire(extra[0], extra[1], 'say', 'suffix');
       },
       preview: () => [{ t: 'msg', key: 'preview.say' }],
     },

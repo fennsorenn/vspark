@@ -24,3 +24,10 @@ API 2 replaced Action kinds and response types with **trigger types**, **step
 types** and **action presets** (`triggerTypes`, `stepTypes`, `actionPresets`
 in the shared module's output), plus `legacyConverters` that turn actions
 stored with a plugin's API 1 kinds into the new form.
+
+A trigger type declares the **fields** it provides (`fields: [{ name, type }]`,
+`type` one of `text`, `number`, `record`). They are the placeholders users
+write step inputs with. A step type declares **inputs** (`text` or `number`).
+The user fills each one in as a template (`${message}`, `Song: ${payload.song}`,
+plain text) or, for a number, as an expression (`${message} - 1`). The step's
+`build` gets each input already rendered in `ctx.inputs`.

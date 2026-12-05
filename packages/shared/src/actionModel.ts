@@ -6,20 +6,21 @@
  * settings hold the trigger, the steps, the step mode and the options:
  *
  *   { trigger: { type, …trigger settings } | null,
- *     steps:   { "0": { type, …step settings, inputs: { <name>: { from, value } } }, "1": … },
+ *     steps:   { "0": { type, …step settings, inputs: { <name>: template } }, "1": … },
  *     stepMode: 'all' | 'cycle',
  *     options: { minRank, cooldown, userCooldown, counter },
  *     derived: { … } }
  *
  * The graph is assembled from parts: the trigger part fires and exposes the
- * data it provides ({@link TriggerData}); option gates follow (rank and the
- * per-user cooldown only when the trigger provides a rank / a user); the
- * counter; then each step, fed with the inputs it declares — wired from the
- * trigger's data or, when the trigger has nothing to give, from a fixed value.
+ * named fields it declares ({@link TriggerField}); option gates follow (rank
+ * when the trigger declares one, the per-user cooldown when it provides
+ * `username`); the counter; then each step, with one formatter per input it
+ * declares — fed by every trigger field and `count`, rendering the input's
+ * template (text) or evaluating its expression (number).
  *
- * Shape vs. value keeps its meaning: the trigger / step types, the step mode,
- * each input's source and the shape fields a type declares rebuild the graph;
- * everything else is read live through `settings` nodes.
+ * Shape vs. value keeps its meaning: the trigger / step types, the step mode
+ * and the shape fields a type declares rebuild the graph; everything else,
+ * input templates included, is read live through `settings` nodes.
  *
  * Steps are a keyed map ("0", "1", … in order), not an array: mesh paths treat
  * arrays as single values, and a value edit addresses `steps.<i>.<field>`.
@@ -68,57 +69,64 @@ import {
 /** The kind every action of the trigger → step model is stored with. */
 export const ACTION_KIND = 'action';
 
-// ── payload contract ─────────────────────────────────────────────────────────
+// ── placeholders ─────────────────────────────────────────────────────────────
+//
+// Decided (user, 2026-12-05): step inputs are templates. A trigger declares
+// the named fields it provides; a step input is a `${…}` template over those
+// fields (text) or an arithmetic expression over them (number). A record
+// field is read through dot paths (`${payload.song}`, `${groups.name}`).
 
-/** What a trigger can provide to steps and option gates. */
-export type PayloadField = 'user' | 'rank' | 'text' | 'groups' | 'reward' | 'count' | 'payload';
-export const PAYLOAD_FIELDS: readonly PayloadField[] = ['user', 'rank', 'text', 'groups', 'reward', 'count', 'payload'];
+/** What a trigger field holds. */
+export type TriggerFieldType = 'text' | 'number' | 'record';
 
-/** A user: login name (stable key) and display name. */
-export interface UserOuts {
-  name: Out;
-  display: Out;
+/** A named field a trigger provides — a placeholder steps can use. */
+export interface TriggerField {
+  name: string;
+  type: TriggerFieldType;
 }
+
+/** The action counter: a placeholder every action provides. */
+export const COUNT_FIELD: TriggerField = { name: 'count', type: 'number' };
+
 export interface RankOuts {
   isSub: Out;
   isMod: Out;
   isBroadcaster: Out;
 }
-/** The trigger part's data outputs, by payload field. */
-export interface TriggerData {
-  user?: UserOuts;
-  rank?: RankOuts;
-  text?: Out;
-  groups?: Out;
-  reward?: Out;
-  count?: Out;
-  payload?: Out;
-}
 
-/** What a step input accepts. */
-export type StepInputType = 'text' | 'number' | 'user' | 'record';
-
-/** Which payload fields can feed an input of a type. */
-export const INPUT_SOURCES: Readonly<Record<StepInputType, readonly PayloadField[]>> = {
-  text: ['text', 'reward', 'user', 'count', 'payload'],
-  number: ['text', 'count'],
-  user: ['user'],
-  record: ['payload', 'groups'],
-};
+/** What a step input produces: text (a template) or a number (an expression). */
+export type StepInputType = 'text' | 'number';
+export const STEP_INPUT_TYPES: readonly StepInputType[] = ['text', 'number'];
 
 export interface StepInput {
   name: string;
   type: StepInputType;
-  /** The step cannot do its job without it (the editor flags a missing source). */
+  /** The step cannot do its job without it (the editor flags "needs input"). */
   required?: boolean;
   /** i18n key (plugin steps: in the plugin's namespace). */
   label: string;
-  /** Preferred source when the trigger provides it. */
-  from?: PayloadField;
+  /** The template / expression a new step starts with, e.g. `${message}`. */
+  default?: string;
 }
 
-/** A user input wired from a fixed value uses that value as name and display. */
-export type InputOut = Out | UserOuts;
+/** `${name}` / `${record.key.sub}` — the same syntax the renderer resolves. */
+const PLACEHOLDER_RE = /\$\{(\w+(?:\.\w+)*)\}/g;
+
+/** The placeholder names a template uses, in order, without duplicates. */
+export function templatePlaceholders(template: unknown): string[] {
+  if (typeof template !== 'string') return [];
+  return [...new Set([...template.matchAll(PLACEHOLDER_RE)].map((m) => m[1]!))];
+}
+
+/** Named groups (`(?<name>…)`) of a regex pattern. */
+export function patternGroupNames(pattern: unknown): string[] {
+  if (typeof pattern !== 'string') return [];
+  return [...new Set([...pattern.matchAll(/\(\?<([A-Za-z_]\w*)>/g)].map((m) => m[1]!))];
+}
+
+/** Is a placeholder filled by the trigger: yes, maybe (an unknown key of a
+ *  record) or no. */
+export type PlaceholderStatus = 'ok' | 'maybe' | 'missing';
 
 // ── builders ─────────────────────────────────────────────────────────────────
 
@@ -180,7 +188,10 @@ const abs = (o: Out): Out => [o[0].startsWith('@') ? o[0].slice(1) : o[0], o[1]]
 export interface TriggerParts {
   /** Fires when the trigger matched (several outputs = any of them). */
   fire: Out | Out[];
-  data: TriggerData;
+  /** The output of each declared field, by name. */
+  fields: Record<string, Out>;
+  /** The chatter's rank, when the trigger declares `rank`. */
+  rank?: RankOuts;
   /** Called with the gated fire (after options), for work the trigger does
    *  once the action runs (marking a redemption complete). */
   afterRun?(b: TemplateBuilder, fired: Out[]): void;
@@ -208,7 +219,14 @@ interface PartDef {
 }
 
 export interface TriggerTypeDef extends PartDef {
-  provides: readonly PayloadField[];
+  /** The placeholders it provides. `username` (the chatter's login name)
+   *  also enables the per-user cooldown option. */
+  fields: readonly TriggerField[];
+  /** Provides the chatter's rank: enables the minimum-rank option. */
+  rank?: boolean;
+  /** The keys a record field is known to hold for these settings (e.g. the
+   *  named groups of a pattern); a record without an entry may hold any key. */
+  recordKeys?(settings: ActionSettings): Record<string, readonly string[]>;
   /** Cooldown (seconds) a new action with this trigger starts with. */
   defaultCooldown?: number;
   build(b: TemplateBuilder, shape: ActionSettings): TriggerParts;
@@ -216,10 +234,19 @@ export interface TriggerTypeDef extends PartDef {
 
 export interface StepContext {
   fire: Out[];
-  data: TriggerData;
-  inputs: Record<string, InputOut | undefined>;
+  /** Each declared input, rendered from its template / expression. */
+  inputs: Record<string, Out>;
+  /** The trigger's field outputs, by name (only the ones it provides). */
+  fields: Record<string, Out>;
   /** The action counter's current value (after this run's increment). */
   counter: Out;
+  /**
+   * A formatter fed by every placeholder, reading its template from the
+   * step's setting `field`: `text` renders a template, `number` evaluates
+   * an expression, `record` renders rows of `{ key, value }` templates (its
+   * `base` / `forward` ports merge the rows over a record).
+   */
+  format(field: string, as: FormatAs, x: number, y: number): Out;
 }
 
 export interface StepTypeDef extends PartDef {
@@ -270,7 +297,17 @@ function chatSource(b: TemplateBuilder, kind: string) {
   b.node('trigger', kind, 0, 200);
   b.setting('account', 'trigger', 'account', -280, 200);
 }
-const chatUser = (): UserOuts => ({ name: ['trigger', 'username'], display: ['trigger', 'displayName'] });
+/** Fields every chat-based trigger provides. */
+const CHAT_FIELDS: readonly TriggerField[] = [
+  { name: 'user', type: 'text' },
+  { name: 'username', type: 'text' },
+  { name: 'message', type: 'text' },
+];
+const chatFields = (message: Out): Record<string, Out> => ({
+  user: ['trigger', 'displayName'],
+  username: ['trigger', 'username'],
+  message,
+});
 const chatRank = (): RankOuts => ({
   isSub: ['trigger', 'isSub'],
   isMod: ['trigger', 'isMod'],
@@ -292,7 +329,7 @@ addTrigger({
   type: 'hotkey',
   label: 'Hotkey',
   icon: '⌨',
-  provides: [],
+  fields: [],
   defaults: () => ({ shortcut: { key: '', ctrl: false, shift: false, alt: false, meta: false } }),
   normalize(raw) {
     const src = isObj(raw) ? raw : {};
@@ -309,7 +346,7 @@ addTrigger({
   build(b) {
     b.node('hotkey', 'system_hotkey', 0, 140);
     HOTKEY_COMBO_KEYS.forEach((k, j) => b.setting(`shortcut.${k}`, 'hotkey', k, -300, j * 70));
-    return { fire: ['hotkey', 'event'], data: {} };
+    return { fire: ['hotkey', 'event'], fields: {} };
   },
   preview(s) {
     const combo = formatHotkeyCombo((isObj(s.shortcut) ? s.shortcut : {}) as Partial<HotkeyComboSettings>);
@@ -321,7 +358,9 @@ addTrigger({
   type: 'chat_command',
   label: 'Chat command',
   icon: '❗',
-  provides: ['user', 'rank', 'text', 'groups'],
+  fields: [...CHAT_FIELDS, { name: 'args', type: 'text' }, { name: 'groups', type: 'record' }],
+  rank: true,
+  recordKeys: (s) => ({ groups: patternGroupNames(s.argsPattern) }),
   defaultCooldown: DEFAULT_CHAT_COOLDOWN,
   defaults: () => ({ account: '', command: '', aliases: '', argsPattern: '' }),
   normalize(raw) {
@@ -357,7 +396,8 @@ addTrigger({
         ['args_skip', 'then'],
         ['args_gate', 'then'],
       ],
-      data: { user: chatUser(), rank: chatRank(), text: ['trigger', 'args'], groups: ['args_match', 'groups'] },
+      fields: { ...chatFields(['trigger', 'args']), args: ['trigger', 'args'], groups: ['args_match', 'groups'] },
+      rank: chatRank(),
     };
   },
   preview(s) {
@@ -370,7 +410,9 @@ addTrigger({
   type: 'chat_message',
   label: 'Chat message',
   icon: '✱',
-  provides: ['user', 'rank', 'text', 'groups', 'payload'],
+  fields: [...CHAT_FIELDS, { name: 'groups', type: 'record' }, { name: 'payload', type: 'record' }],
+  rank: true,
+  recordKeys: (s) => ({ groups: patternGroupNames(s.pattern) }),
   defaultCooldown: DEFAULT_CHAT_COOLDOWN,
   defaults: () => ({ account: '', pattern: '' }),
   normalize(raw) {
@@ -383,13 +425,8 @@ addTrigger({
     const matched = matchGate(b, 'pattern', ['trigger', 'text'], 'derived.fullPattern', 'i', 280);
     return {
       fire: matched,
-      data: {
-        user: chatUser(),
-        rank: chatRank(),
-        text: ['trigger', 'text'],
-        groups: ['pattern_match', 'groups'],
-        payload: ['trigger', 'data'],
-      },
+      fields: { ...chatFields(['trigger', 'text']), groups: ['pattern_match', 'groups'], payload: ['trigger', 'data'] },
+      rank: chatRank(),
     };
   },
   preview(s) {
@@ -407,7 +444,8 @@ addTrigger({
   type: 'chat_keyword',
   label: 'Chat keyword',
   icon: '💬',
-  provides: ['user', 'rank', 'text', 'payload'],
+  fields: [...CHAT_FIELDS, { name: 'payload', type: 'record' }],
+  rank: true,
   defaultCooldown: DEFAULT_CHAT_COOLDOWN,
   defaults: () => ({ account: '', keywords: '' }),
   normalize(raw) {
@@ -420,7 +458,8 @@ addTrigger({
     const matched = matchGate(b, 'keyword', ['trigger', 'text'], 'derived.keywordPattern', KEYWORD_FLAGS, 280);
     return {
       fire: matched,
-      data: { user: chatUser(), rank: chatRank(), text: ['trigger', 'text'], payload: ['trigger', 'data'] },
+      fields: { ...chatFields(['trigger', 'text']), payload: ['trigger', 'data'] },
+      rank: chatRank(),
     };
   },
   preview: keywordsPreview,
@@ -430,7 +469,7 @@ addTrigger({
   type: 'keyword_combo',
   label: 'Keyword combo',
   icon: '🔥',
-  provides: ['count'],
+  fields: [{ name: 'combo', type: 'number' }],
   shapeFields: ['mode'],
   defaults: () => ({ mode: 'threshold', account: '', keywords: '', threshold: 5, window: 10, uniqueChatters: true, endMessage: '' }),
   normalize(raw) {
@@ -491,7 +530,7 @@ addTrigger({
     const timeout = shape.mode === 'timeout';
     return {
       fire: timeout ? ['end_gate', 'then'] : ['threshold', 'reached'],
-      data: { count: timeout ? ['timeout', 'count'] : ['threshold', 'count'] },
+      fields: { combo: timeout ? ['timeout', 'count'] : ['threshold', 'count'] },
     };
   },
   preview(s) {
@@ -510,7 +549,7 @@ addTrigger({
   type: 'redemption',
   label: 'Redemption',
   icon: '🎁',
-  provides: ['user', 'text', 'reward', 'payload'],
+  fields: [...CHAT_FIELDS, { name: 'reward', type: 'text' }, { name: 'payload', type: 'record' }],
   defaults: () => ({ account: '', reward: '', markComplete: false }),
   normalize(raw) {
     const src = isObj(raw) ? raw : {};
@@ -528,12 +567,7 @@ addTrigger({
     const matched = matchGate(b, 'reward', ['trigger', 'rewardTitle'], 'derived.rewardPattern', 'i', 280);
     return {
       fire: matched,
-      data: {
-        user: chatUser(),
-        text: ['trigger', 'message'],
-        reward: ['trigger', 'rewardTitle'],
-        payload: ['trigger', 'data'],
-      },
+      fields: { ...chatFields(['trigger', 'message']), reward: ['trigger', 'rewardTitle'], payload: ['trigger', 'data'] },
       afterRun(tb, fired) {
         // Optional: mark the channel-point redemption complete when the action runs.
         tb.node('complete_gate', 'if_else', 1120, 1300);
@@ -559,7 +593,7 @@ addTrigger({
   type: 'named_trigger',
   label: 'Named trigger',
   icon: '⚡',
-  provides: ['text', 'payload'],
+  fields: [{ name: 'payload', type: 'record' }],
   defaults: () => ({ name: '' }),
   normalize(raw) {
     const src = isObj(raw) ? raw : {};
@@ -568,7 +602,7 @@ addTrigger({
   build(b) {
     b.node('trigger', 'on_trigger', 0, 200);
     b.setting('name', 'trigger', 'name', -280, 200);
-    return { fire: ['trigger', 'event'], data: { text: ['trigger', 'payload'], payload: ['trigger', 'payload'] } };
+    return { fire: ['trigger', 'event'], fields: { payload: ['trigger', 'payload'] } };
   },
   preview(s) {
     const name = strOf(s.name).trim();
@@ -604,8 +638,9 @@ for (const [type, def] of Object.entries(RESPONSE_TYPES)) addStep(responseStep(t
 
 /**
  * A step that fires one sink node (plugin API 2): `fire` → `nodeKind.entryPort`,
- * each of `fields` fed from the step's setting of the same name. The label is
- * the plugin's `steps.<type>.label`.
+ * each of `fields` fed from the step's setting of the same name, each of
+ * `inputs` (templates over the trigger's placeholders) into the port of its
+ * name. The label is the plugin's `steps.<type>.label`.
  */
 export function sinkStep(
   type: string,
@@ -613,6 +648,8 @@ export function sinkStep(
     nodeKind: string;
     entryPort?: string;
     fields?: readonly string[];
+    /** Template inputs, each fed into the sink's port of the same name. */
+    inputs?: readonly StepInput[];
     form?: readonly FormField[];
     icon?: string;
     defaults?: () => ActionSettings;
@@ -625,6 +662,7 @@ export function sinkStep(
     type,
     label: type,
     icon: def.icon ?? '▶',
+    inputs: def.inputs,
     defaultTrigger: def.defaultTrigger,
     defaults: def.defaults ?? (() => ({})),
     normalize: (raw) => ({ ...(def.defaults?.() ?? {}), ...(isObj(raw) ? raw : {}) }),
@@ -632,75 +670,65 @@ export function sinkStep(
       b.node('sink', def.nodeKind, 560, 0);
       for (const f of ctx.fire) b.wire(f[0], f[1], 'sink', def.entryPort ?? 'fire');
       fields.forEach((field, j) => b.setting(field, 'sink', field, 280, j * 70));
+      for (const [name, o] of Object.entries(ctx.inputs)) b.wire(o[0], o[1], 'sink', name);
     },
     preview: def.preview ?? (() => []),
     form: def.form,
   };
 }
 
-/** Placeholders a reply can use, by what the trigger provides. */
-export function replyPlaceholders(provides: readonly PayloadField[]): string[] {
-  const out: string[] = [];
-  if (provides.includes('user')) out.push('user');
-  if (provides.includes('text')) out.push('message', 'args');
-  if (provides.includes('reward')) out.push('reward');
-  if (provides.includes('count')) out.push('combo');
-  out.push('count');
-  return out;
-}
-
 addStep({
   type: 'reply',
   label: 'Reply in chat',
   icon: '💬',
-  defaults: () => ({ template: '', account: '' }),
+  inputs: [{ name: 'text', type: 'text', required: true, label: 'input.reply', default: '' }],
+  defaults: () => ({ account: '' }),
   normalize(raw) {
     const src = isObj(raw) ? raw : {};
-    return { ...src, template: strOf(src.template), account: strOf(src.account) };
+    return { ...src, account: strOf(src.account) };
   },
   build(b, _shape, ctx) {
-    const fields: Record<string, Out | undefined> = {
-      user: ctx.data.user?.display,
-      message: ctx.data.text,
-      args: ctx.data.text,
-      reward: ctx.data.reward,
-      combo: ctx.data.count,
-      count: ctx.counter,
-    };
-    const present = Object.entries(fields).filter((e): e is [string, Out] => !!e[1]);
-    b.node('reply', 'text_format', 280, 140, { fields: present.map(([k]) => k) });
-    b.setting('template', 'reply', 'template', 0, 280);
-    for (const [k, o] of present) b.wire(o[0], o[1], 'reply', k);
-    if (ctx.data.groups) b.wire(ctx.data.groups[0], ctx.data.groups[1], 'reply', 'values');
     // An empty reply sends nothing.
     b.node('send', 'overlive_send_chat', 560, 0);
     for (const f of ctx.fire) b.wire(f[0], f[1], 'send', 'fire');
-    b.wire('reply', 'text', 'send', 'template');
+    b.wire(ctx.inputs.text![0], ctx.inputs.text![1], 'send', 'template');
     b.setting('account', 'send', 'account', 280, 360);
   },
   preview(s) {
-    const r = strOf(s.template).trim();
+    const r = strOf(isObj(s.inputs) ? s.inputs.text : '').trim();
     return r ? [{ t: 'text', text: `“${r}”` }] : [noun('preview.noReply')];
   },
 });
+
+/** One payload row of "Send named trigger": a key and its template. */
+export interface PayloadRow {
+  key: string;
+  value: string;
+}
+function normalizeRows(raw: unknown): PayloadRow[] {
+  return (Array.isArray(raw) ? raw : []).filter(isObj).map((r) => ({ key: strOf(r.key).trim(), value: strOf(r.value) }));
+}
 
 addStep({
   type: 'send_trigger',
   label: 'Send named trigger',
   icon: '⚡',
-  inputs: [{ name: 'payload', type: 'record', label: 'input.payload', from: 'payload' }],
-  defaults: () => ({ name: '' }),
+  defaults: () => ({ name: '', forward: true, payload: [] }),
   normalize(raw) {
     const src = isObj(raw) ? raw : {};
-    return { ...src, name: strOf(src.name).trim() };
+    return { ...src, name: strOf(src.name).trim(), forward: boolOf(src.forward, true), payload: normalizeRows(src.payload) };
   },
   build(b, _shape, ctx) {
-    // An empty name sends nothing.
-    b.node('emit', 'send_trigger', 280, 0);
+    // An empty name sends nothing. The payload: the rows (key → template),
+    // over the received payload when `forward` is on.
+    b.node('emit', 'send_trigger', 560, 0);
     for (const f of ctx.fire) b.wire(f[0], f[1], 'emit', 'fire');
-    b.setting('name', 'emit', 'name', 0, 80);
-    const p = ctx.inputs.payload;
-    if (p && Array.isArray(p)) b.wire(p[0], p[1], 'emit', 'payload');
+    b.setting('name', 'emit', 'name', 280, 80);
+    const record = ctx.format('payload', 'record', 280, 220);
+    b.wire(record[0], record[1], 'emit', 'payload');
+    const base = ctx.fields.payload;
+    if (base) b.wire(base[0], base[1], record[0], 'base');
+    b.setting('forward', record[0], 'forward', 0, 300);
   },
   preview(s) {
     const name = strOf(s.name).trim();
@@ -723,25 +751,62 @@ for (const p of [
 
 // ── normalize / shape ────────────────────────────────────────────────────────
 
-function normalizeInputs(def: StepTypeDef, raw: unknown): Record<string, { from: string; value: unknown }> {
+/** A binding of the former source / fixed-value form, as a template. */
+const LEGACY_SOURCES: Record<string, string> = { text: '${message}', user: '${user}', reward: '${reward}', count: '${combo}' };
+
+function normalizeInputs(def: StepTypeDef, raw: unknown): Record<string, string> {
   const src = isObj(raw) ? raw : {};
-  const out: Record<string, { from: string; value: unknown }> = {};
+  const out: Record<string, string> = {};
   for (const input of def.inputs ?? []) {
-    const b = isObj(src[input.name]) ? (src[input.name] as Record<string, unknown>) : {};
-    const from = typeof b.from === 'string' ? b.from : (input.from ?? '');
-    out[input.name] = {
-      from: from === '' || INPUT_SOURCES[input.type].includes(from as PayloadField) ? from : '',
-      value: b.value ?? '',
-    };
+    const v = src[input.name];
+    if (typeof v === 'string') out[input.name] = v;
+    else if (typeof v === 'number' && Number.isFinite(v)) out[input.name] = String(v);
+    else if (isObj(v)) {
+      // Former `{ from, value }` binding (phase 1–4 drafts).
+      const from = LEGACY_SOURCES[strOf(v.from)];
+      out[input.name] = from ?? (v.value === undefined || v.value === null ? '' : String(v.value));
+    } else out[input.name] = input.default ?? '';
   }
   return out;
 }
 
-function normalizeStep(raw: unknown): ActionSettings {
-  const src = isObj(raw) ? raw : {};
+/** Names a template can use with this trigger: its fields and `count`. */
+function knownNames(tdef: TriggerTypeDef | undefined): Set<string> {
+  return new Set([...(tdef?.fields ?? []).map((f) => f.name), COUNT_FIELD.name]);
+}
+
+/** The former reply placeholders: a named group was a bare `${name}`; it is
+ *  `${groups.name}` now. Names the trigger provides stay as they are. */
+function qualifyGroups(template: string, tdef: TriggerTypeDef | undefined): string {
+  if (!tdef?.fields.some((f) => f.name === 'groups')) return template;
+  const known = knownNames(tdef);
+  return template.replace(PLACEHOLDER_RE, (m, name: string) => (name.includes('.') || known.has(name) ? m : '${groups.' + name + '}'));
+}
+
+/** Former stored forms of built-in steps, brought to the current one. */
+function migrateStep(src: ActionSettings, tdef: TriggerTypeDef | undefined): ActionSettings {
+  if (src.type === 'reply' && typeof src.template === 'string') {
+    const { template, ...rest } = src;
+    const inputs = isObj(rest.inputs) ? rest.inputs : {};
+    return { ...rest, inputs: { ...inputs, text: inputs.text ?? qualifyGroups(template, tdef) } };
+  }
+  if (src.type === 'send_trigger' && isObj(src.inputs) && isObj(src.inputs.payload) && src.forward === undefined) {
+    const { inputs, ...rest } = src;
+    return { ...rest, forward: (inputs.payload as Record<string, unknown>).from === 'payload' };
+  }
+  return src;
+}
+
+function normalizeStep(raw: unknown, tdef: TriggerTypeDef | undefined): ActionSettings {
+  const src = migrateStep(isObj(raw) ? raw : {}, tdef);
   const def = stepType(src.type);
   if (!def) return { ...src };
-  return { ...def.normalize(src), type: def.type, inputs: normalizeInputs(def, src.inputs) };
+  const norm = def.normalize(src);
+  if (!def.inputs?.length) {
+    const { inputs: _drop, ...rest } = norm;
+    return { ...rest, type: def.type };
+  }
+  return { ...norm, type: def.type, inputs: normalizeInputs(def, norm.inputs) };
 }
 
 function normalizeTrigger(raw: unknown): ActionSettings | null {
@@ -765,7 +830,8 @@ export function stepsOf(raw: unknown): unknown[] {
 export function normalizeActionSettings(raw: unknown): ActionSettings {
   const src = isObj(raw) ? raw : {};
   const trigger = normalizeTrigger(src.trigger);
-  const steps = Object.fromEntries(stepsOf(src.steps).map((st, i) => [String(i), normalizeStep(st)]));
+  const tdef = triggerType(trigger?.type);
+  const steps = Object.fromEntries(stepsOf(src.steps).map((st, i) => [String(i), normalizeStep(st, tdef)]));
   const o = isObj(src.options) ? src.options : {};
   const counter = normalizeCounter(o.counter);
   const uc = isObj(o.userCooldown) ? o.userCooldown : {};
@@ -811,9 +877,7 @@ export function actionShape(norm: ActionSettings): ActionSettings {
     const s = isObj(raw) ? raw : {};
     const def = stepType(s.type);
     if (!def) return { type: s.type ?? '' };
-    const inputs: Record<string, { from: unknown }> = {};
-    for (const [k, v] of Object.entries(isObj(s.inputs) ? s.inputs : {})) inputs[k] = { from: isObj(v) ? v.from : '' };
-    return { ...pickPaths(s, def.shapeFields), type: def.type, inputs };
+    return { ...pickPaths(s, def.shapeFields), type: def.type };
   });
   return {
     trigger: trigger ? { ...pickPaths(trigger, tdef?.shapeFields), type: trigger.type ?? '' } : null,
@@ -824,34 +888,9 @@ export function actionShape(norm: ActionSettings): ActionSettings {
 
 // ── assembly ─────────────────────────────────────────────────────────────────
 
-function exportData(pb: PartBuilder, d: TriggerData): TriggerData {
-  const out: TriggerData = {};
-  if (d.user) out.user = { name: pb.export(d.user.name), display: pb.export(d.user.display) };
-  if (d.rank) out.rank = { isSub: pb.export(d.rank.isSub), isMod: pb.export(d.rank.isMod), isBroadcaster: pb.export(d.rank.isBroadcaster) };
-  for (const k of ['text', 'groups', 'reward', 'count', 'payload'] as const) {
-    const o = d[k];
-    if (o) out[k] = pb.export(o);
-  }
-  return out;
-}
-
-function resolveInput(
-  pb: PartBuilder,
-  input: StepInput,
-  binding: unknown,
-  data: TriggerData,
-  provides: readonly PayloadField[],
-  y: number
-): InputOut {
-  const from = isObj(binding) ? strOf(binding.from) : '';
-  if (from && provides.includes(from as PayloadField)) {
-    if (from === 'user') return input.type === 'user' ? data.user! : data.user!.display;
-    const o = data[from as Exclude<PayloadField, 'user' | 'rank'>];
-    if (o) return o;
-  }
-  const fixed = pb.value(`inputs.${input.name}.value`, 0, y);
-  return input.type === 'user' ? { name: fixed, display: fixed } : fixed;
-}
+/** The formatter node kind of each input type (and of payload rows). */
+const FORMAT_KINDS = { text: 'text_format', number: 'format_number', record: 'format_record' } as const;
+export type FormatAs = keyof typeof FORMAT_KINDS;
 
 /** Assemble the graph of a trigger → steps action from its shape projection. */
 export function assembleAction(shape: ActionSettings): TemplateGraph {
@@ -862,15 +901,23 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
   if (!tdef || !trigger) return b.out();
   const tb = new PartBuilder(b, '', 'trigger.', 0, 0);
   const parts = tdef.build(tb, trigger);
-  const data = exportData(tb, parts.data);
+  const fields: Record<string, Out> = {};
+  for (const f of tdef.fields) {
+    const o = parts.fields[f.name];
+    if (o) fields[f.name] = tb.export(o);
+  }
+  const rank = tdef.rank && parts.rank ? parts.rank : undefined;
   let fire: Out[] = (Array.isArray(parts.fire[0]) ? (parts.fire as Out[]) : [parts.fire as Out]).map((o) => tb.export(o));
   const X = 2200;
 
   // Option gates, in a fixed structure switched by value settings.
   const ob = new PartBuilder(b, 'opt_', 'options.', X, 0);
-  if (data.rank) {
+  if (rank) {
     ob.node('rank', 'chat_rank', 0, 420);
-    for (const p of ['isSub', 'isMod', 'isBroadcaster'] as const) ob.wire(data.rank[p][0], data.rank[p][1], 'rank', p);
+    for (const p of ['isSub', 'isMod', 'isBroadcaster'] as const) {
+      const o = tb.export(rank[p]);
+      ob.wire(o[0], o[1], 'rank', p);
+    }
     ob.setting('minRank', 'rank', 'minRank', -280, 560);
     ob.node('rank_gate', 'if_else', 280, 200);
     for (const f of fire) ob.wire(f[0], f[1], 'rank_gate', 'in');
@@ -883,10 +930,10 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
   ob.setting('cooldown.group', 'cooldown', 'group', 280, 710);
   fire = [ob.export(['cooldown', 'out'])];
   ob.node('this_logic', 'logic_id', 560, 860);
-  if (data.user) {
+  if (fields.username) {
     ob.node('user_cd_group', 'text_format', 840, 600, { fields: ['id', 'user'] });
     ob.wire('this_logic', 'id', 'user_cd_group', 'id');
-    ob.wire(data.user.name[0], data.user.name[1], 'user_cd_group', 'user');
+    ob.wire(fields.username[0], fields.username[1], 'user_cd_group', 'user');
     b.setting('derived.userCooldownGroup', 'opt_user_cd_group', 'template', X + 560, 760);
     ob.node('user_cd', 'cooldown', 1120, 200);
     for (const f of fire) ob.wire(f[0], f[1], 'user_cd', 'in');
@@ -929,22 +976,39 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
     const def = stepType(s.type);
     if (!def) return; // unset / unknown step: its output stays unconnected
     const sb = new PartBuilder(b, `s${i}_`, `steps.${i}.`, SX, i * 700);
-    const inputs: Record<string, InputOut> = {};
+    // A formatter fed by every placeholder, its template read live from the
+    // step's setting — editing a template never rebuilds the graph.
+    const names = [...Object.keys(fields), COUNT_FIELD.name];
+    let n = 0;
+    const format = (field: string, as: FormatAs, x: number, y: number): Out => {
+      const id = sb.node(`fmt${n++}`, FORMAT_KINDS[as], x, y, { fields: names });
+      for (const [k, o] of Object.entries(fields)) sb.wire(o[0], o[1], id, k);
+      sb.wire(counter[0], counter[1], id, COUNT_FIELD.name);
+      sb.setting(field, id, as === 'record' ? 'templates' : 'template', x - 280, y);
+      return [id, as === 'number' ? 'value' : as === 'record' ? 'record' : 'text'];
+    };
+    const inputs: Record<string, Out> = {};
     (def.inputs ?? []).forEach((input, j) => {
-      inputs[input.name] = resolveInput(sb, input, isObj(s.inputs) ? s.inputs[input.name] : undefined, data, tdef.provides, 400 + j * 70);
+      inputs[input.name] = sb.export(format(`inputs.${input.name}`, input.type, 280, 400 + j * 140));
     });
-    def.build(sb, s, { fire: fires(i), data, inputs, counter });
+    def.build(sb, s, {
+      fire: fires(i),
+      inputs,
+      fields,
+      counter,
+      format: (field, as, x, y) => sb.export(format(field, as, x, y)),
+    });
   });
   return b.out();
 }
 
 // ── preview ──────────────────────────────────────────────────────────────────
 
-function optionsPreview(norm: ActionSettings, provides: readonly PayloadField[]): PreviewToken[] {
+function optionsPreview(norm: ActionSettings, tdef: TriggerTypeDef | undefined): PreviewToken[] {
   const o = isObj(norm.options) ? norm.options : {};
   const out: PreviewToken[] = [];
   const rank = rankOf(o.minRank);
-  if (provides.includes('rank') && rank !== 'everyone') out.push({ t: 'msg', key: `preview.rank.${rank}` });
+  if (tdef?.rank && rank !== 'everyone') out.push({ t: 'msg', key: `preview.rank.${rank}` });
   const cd = normalizeCooldown(o.cooldown, 0);
   if (cd.seconds > 0)
     out.push(
@@ -953,7 +1017,7 @@ function optionsPreview(norm: ActionSettings, provides: readonly PayloadField[])
         : { t: 'msg', key: 'preview.cooldown', params: { s: cd.seconds } }
     );
   const uc = isObj(o.userCooldown) ? numOf(o.userCooldown.seconds, 0) : 0;
-  if (provides.includes('user') && uc > 0) out.push({ t: 'msg', key: 'preview.userCooldown', params: { s: uc } });
+  if (hasUserCooldown(tdef) && uc > 0) out.push({ t: 'msg', key: 'preview.userCooldown', params: { s: uc } });
   const c = normalizeCounter(o.counter);
   if (c.enabled) out.push(c.name ? { t: 'msg', key: 'preview.counter', params: { name: c.name } } : noun('preview.counterOwn'));
   return out;
@@ -968,7 +1032,7 @@ export function previewAction(settings: ActionSettings): ActionPreview {
     : tdef
       ? tdef.preview(trigger)
       : [{ t: 'msg', key: 'preview.missingTrigger', params: { type: String(trigger.type ?? '') } }];
-  headline.push(...optionsPreview(norm, tdef?.provides ?? []));
+  headline.push(...optionsPreview(norm, tdef));
   const steps = stepsOf(norm.steps);
   const cycle = norm.stepMode === 'cycle' && steps.length > 1;
   if (cycle) headline.push({ t: 'msg', key: 'preview.cycle', params: { n: steps.length } });
@@ -998,20 +1062,55 @@ export function missingTypes(settings: unknown): { trigger?: string; steps: stri
   return out;
 }
 
-/** Required step inputs the current trigger cannot feed and no fixed value fills. */
+/** The per-user cooldown option applies: the trigger provides `username`. */
+export const hasUserCooldown = (tdef: TriggerTypeDef | undefined): boolean =>
+  !!tdef?.fields.some((f) => f.name === 'username');
+
+/** The placeholders a trigger offers with its settings, for the editor's
+ *  chips: each field, a record's known keys as `record.key`, and `count`. */
+export function availablePlaceholders(trigger: unknown): { name: string; type: TriggerFieldType; known: boolean }[] {
+  const t = isObj(trigger) ? trigger : {};
+  const tdef = triggerType(t.type);
+  const keys = tdef?.recordKeys?.(t) ?? {};
+  const out: { name: string; type: TriggerFieldType; known: boolean }[] = [];
+  for (const f of [...(tdef?.fields ?? []), COUNT_FIELD]) {
+    if (f.type !== 'record') out.push({ name: f.name, type: f.type, known: true });
+    else if (keys[f.name]) for (const k of keys[f.name]!) out.push({ name: `${f.name}.${k}`, type: 'text', known: true });
+    else out.push({ name: f.name, type: f.type, known: false });
+  }
+  return out;
+}
+
+/** Whether a trigger (its settings) fills a placeholder of a template. */
+export function placeholderStatus(trigger: unknown, name: string): PlaceholderStatus {
+  const t = isObj(trigger) ? trigger : {};
+  const tdef = triggerType(t.type);
+  const [head, ...rest] = name.split('.');
+  const field = [...(tdef?.fields ?? []), COUNT_FIELD].find((f) => f.name === head);
+  if (!field) return 'missing';
+  if (!rest.length) return 'ok';
+  if (field.type !== 'record') return 'missing';
+  const keys = tdef?.recordKeys?.(t)[field.name];
+  if (!keys) return 'maybe';
+  return keys.includes(rest[0]!) ? 'ok' : 'missing';
+}
+
+/** The placeholders of a template the trigger does not provide. */
+export const missingPlaceholders = (trigger: unknown, template: unknown): string[] =>
+  templatePlaceholders(template).filter((p) => placeholderStatus(trigger, p) === 'missing');
+
+/** Required step inputs that are empty or use a placeholder the trigger does
+ *  not provide. */
 export function unmetInputs(settings: unknown): { step: number; input: string }[] {
   const norm = normalizeActionSettings(settings);
-  const provides = triggerType(isObj(norm.trigger) ? norm.trigger.type : undefined)?.provides ?? [];
   const out: { step: number; input: string }[] = [];
   stepsOf(norm.steps).forEach((raw, i) => {
     const s = isObj(raw) ? raw : {};
     const def = stepType(s.type);
     for (const input of def?.inputs ?? []) {
       if (!input.required) continue;
-      const b = isObj(s.inputs) && isObj(s.inputs[input.name]) ? (s.inputs[input.name] as Record<string, unknown>) : {};
-      const fromOk = !!b.from && provides.includes(b.from as PayloadField);
-      const fixed = b.value !== undefined && b.value !== null && String(b.value).trim() !== '';
-      if (!fromOk && !fixed) out.push({ step: i, input: input.name });
+      const tpl = isObj(s.inputs) ? strOf(s.inputs[input.name]) : '';
+      if (tpl.trim() === '' || missingPlaceholders(norm.trigger, tpl).length) out.push({ step: i, input: input.name });
     }
   });
   return out;
@@ -1027,7 +1126,6 @@ export const composedActionKind: ActionKindDef = {
     { path: 'trigger.type', class: 'shape' },
     { path: 'stepMode', class: 'shape' },
     { path: 'steps.*.type', class: 'shape' },
-    { path: 'steps.*.inputs.*.from', class: 'shape' },
   ],
   defaults: () => normalizeActionSettings({ trigger: null, steps: [] }),
   normalize: normalizeActionSettings,
@@ -1186,7 +1284,7 @@ function qualifyPart<T extends PartDef>(pluginId: string, def: T): T {
 export function registerTriggerType(pluginId: string, def: TriggerTypeDef): void {
   checkContributionId(pluginId, def.type, 'trigger type');
   if (TRIGGER_TYPES[def.type]) throw new RegistrationError(`trigger type "${def.type}" already exists`);
-  addTrigger(qualifyPart(pluginId, def));
+  addTrigger({ ...qualifyPart(pluginId, def), fields: Array.isArray(def.fields) ? def.fields : [] });
 }
 
 export function registerStepType(pluginId: string, def: StepTypeDef): void {

@@ -16,9 +16,9 @@ import {
   stepType,
   stepsOf,
   triggerType,
+  hasUserCooldown,
   unmetInputs,
   type ActionSettings,
-  type PayloadField,
 } from '@vspark/shared/actions';
 import { useEditorStore, type ActionSlot } from '../../../store/editorStore';
 import {
@@ -36,7 +36,7 @@ import { HelpButton } from '../../../help/HelpButton';
 import { useConfirm } from '../../DialogProvider';
 import { SchemaForm } from './SchemaForm';
 import { TRIGGER_FORMS } from './TriggerForms';
-import { InputBindings, StepForm } from './StepForms';
+import { StepInputs, StepForm } from './StepForms';
 import { CooldownField, CounterField, Field, RankField, isObj, type OnSetting } from './fields';
 import { DraftNumber } from './draftInputs';
 import { NameField, RenderBoundary, StatusBadges } from './parts';
@@ -136,7 +136,6 @@ function ComposedForm({ action, onSetting }: { action: ActionRecord; onSetting: 
   const trigger = isObj(s.trigger) ? s.trigger : null;
   const tType = trigger ? String(trigger.type ?? '') : '';
   const tdef = triggerType(tType);
-  const provides: readonly PayloadField[] = tdef?.provides ?? [];
   const options = isObj(s.options) ? s.options : {};
   const steps = stepsOf(s.steps).map((x) => (isObj(x) ? x : {}));
   const missing = missingTypes(s);
@@ -190,9 +189,9 @@ function ComposedForm({ action, onSetting }: { action: ActionRecord; onSetting: 
 
       {tdef && (
         <Section className="vs-action-options" title={<span>{t('editor.options')}</span>}>
-          {provides.includes('rank') && <RankField value={options.minRank} onSetting={scoped(onSetting, 'options')} />}
+          {tdef.rank && <RankField value={options.minRank} onSetting={scoped(onSetting, 'options')} />}
           <CooldownField value={options.cooldown} onSetting={scoped(onSetting, 'options')} />
-          {provides.includes('user') && (
+          {hasUserCooldown(tdef) && (
             <Field label={t('form.userCooldown')} help={{ anchor: 'cooldown', tip: t('help.cooldown') }}>
               <DraftNumber
                 className="vs-action-user-cooldown"
@@ -267,10 +266,10 @@ function ComposedForm({ action, onSetting }: { action: ActionRecord; onSetting: 
               </div>
               {isSlot && mySlot && <SlotHint slot={mySlot} />}
               {missing.steps.includes(type) && <div style={warnStyle}>{t('editor.missingPlugin')}</div>}
-              {def && <StepForm action={action} settings={st} provides={provides} onSetting={scoped(onSetting, `steps.${i}`)} />}
               {def?.inputs?.length ? (
-                <InputBindings inputs={def.inputs} settings={st} provides={provides} onSetting={scoped(onSetting, `steps.${i}`)} />
+                <StepInputs inputs={def.inputs} settings={st} trigger={trigger} onSetting={scoped(onSetting, `steps.${i}`)} />
               ) : null}
+              {def && <StepForm action={action} settings={st} trigger={trigger} onSetting={scoped(onSetting, `steps.${i}`)} />}
               {unmet.some((u) => u.step === i) && <div style={warnStyle}>{t('editor.inputMissing')}</div>}
             </div>
           );

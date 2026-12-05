@@ -44,10 +44,12 @@
     "pickTrigger": "Wähle unten im Bereich einen Auslöser.",
     "pickStep": "Wähle unten im Bereich einen Schritt.",
     "cancel": "Abbrechen",
-    "inputMissing": "Braucht einen Wert: Der Auslöser liefert ihn nicht – gib einen festen Wert ein.",
-    "fromTrigger": "vom Auslöser: {{field}}",
-    "fixedValue": "fester Wert",
-    "untitled": "Aktion"
+    "inputMissing": "Braucht einen Wert: Gib einen ein oder nutze einen Platzhalter, den der Auslöser liefert.",
+    "untitled": "Aktion",
+    "placeholderMissing": "Liefert dieser Auslöser nicht: {{list}}",
+    "placeholderMaybe": "Aus den Daten des Auslösers, falls sie das enthalten: {{list}}",
+    "placeholderRecord": "Daten des Auslösers – Feldname nach dem Punkt ergänzen, z. B. ${{{name}}.song}",
+    "expressionHint": "Eine Zahl oder eine Rechnung, z. B. ${message} - 1"
   },
   "badge": {
     "modified": "Geändert",
@@ -111,7 +113,11 @@
     "onEnded": "Bei Ende",
     "triggerName": "Name des Auslösers",
     "triggerNameHint": "Läuft, wenn ein Auslöser mit genau diesem Namen gesendet wird. Leer: läuft nie.",
-    "userCooldown": "Pro Zuschauer"
+    "userCooldown": "Pro Zuschauer",
+    "payload": "Daten",
+    "payloadKey": "Name",
+    "payloadAdd": "Feld hinzufügen",
+    "payloadForward": "Empfangene Daten der Aktion weitergeben"
   },
   "mode": {
     "single": "Einfach",
@@ -317,17 +323,8 @@
     "all": "Alle der Reihe nach",
     "cycle": "Einer pro Lauf, abwechselnd"
   },
-  "payload": {
-    "user": "Nutzer",
-    "rank": "Rang",
-    "text": "Text",
-    "groups": "Mustergruppen",
-    "reward": "Belohnung",
-    "count": "Anzahl",
-    "payload": "alles"
-  },
   "input": {
-    "payload": "Nutzdaten"
+    "reply": "Nachricht"
   },
   "group": {
     "by": "Liste gruppieren",

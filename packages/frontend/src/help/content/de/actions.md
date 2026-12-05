@@ -71,17 +71,27 @@ ist.
 
 ## Eingaben von Schritten {#inputs}
 
-Manche Schritte verwenden, was der Auslöser liefert — ein Songwunsch braucht den
-Songnamen, *Falscher Song* muss wissen, wer gefragt hat. Wähle für jede solche
-Eingabe, woher sie kommt:
+Manche Schritte brauchen einen Wert, mit dem sie arbeiten — ein Songwunsch
+braucht den Song, *Falscher Song* muss wissen, wer gefragt hat, eine Antwort
+braucht ihre Nachricht. Jede solche **Eingabe** ist ein Text, den du schreibst,
+mit [Platzhaltern](#placeholders) für das, was der Auslöser liefert:
 
-- **vom Auslöser**: etwa der Text nach einem Chat-Befehl, der Text, den ein
-  Zuschauer bei einer Belohnung eingibt, oder der Name des Zuschauers;
-- **fester Wert**: hier eingetragen — etwa der Song, der bei einem Tastenkürzel
-  gewünscht werden soll.
+- `${message}` — der Text nach einem Chat-Befehl oder der Text, den ein
+  Zuschauer beim Einlösen einer Belohnung eingegeben hat;
+- `Never Gonna Give You Up` — ein fester Song, zum Beispiel bei einem Hotkey;
+- `${message} (gewünscht von ${user})` — beides gemischt.
 
-Kann der Auslöser eine Eingabe nicht liefern und ist kein fester Wert
-eingetragen, zeigt die Aktion **braucht Eingabe**.
+Unter jeder Eingabe stehen die Platzhalter, die der Auslöser der Aktion
+liefert; ein Klick fügt einen ein. Ein Platzhalter, den der Auslöser **nicht**
+liefert, wird rot markiert — zum Beispiel `${user}`, nachdem du den Auslöser auf
+einen Hotkey umgestellt hast. Er bleibt beim Ausführen leer.
+
+Eine Eingabe, die eine **Zahl** erwartet (etwa eine Position in der
+Warteschlange), kann auch eine Rechnung sein: `${message} - 1`, `${count} * 2`.
+Ist das Ergebnis keine Zahl, bekommt der Schritt keinen Wert.
+
+Eine nötige Eingabe, die leer ist oder einen Platzhalter nutzt, den der Auslöser
+nicht liefert, zeigt an der Aktion **braucht Eingabe**.
 
 ## Tastenkürzel {#hotkey}
 
@@ -179,34 +189,46 @@ senden](#trigger) einer anderen Aktion, vom **Send Trigger**-Knoten eines
 
 ## Im Chat antworten {#reply}
 
-Der Schritt **Im Chat antworten** sendet eine Chat-Nachricht mit
-[Platzhaltern](#placeholders) für das, was der Auslöser liefert — das Feld zeigt,
-welche. Leer gelassen wird nichts gesendet. **Konto** wählt, wer sie sendet
-(siehe [Konto](#account)).
+Der Schritt **Im Chat antworten** sendet eine Chat-Nachricht. Die **Nachricht**
+ist eine [Eingabe](#inputs) — schreib sie mit [Platzhaltern](#placeholders) für
+das, was der Auslöser liefert. Leer gelassen wird nichts gesendet. **Konto**
+legt fest, wer sie sendet (siehe [Konto](#account)).
 
 ## Benannten Auslöser senden {#trigger}
 
 Der Schritt **Benannten Auslöser senden** sendet bei jedem Lauf der Aktion einen
-benannten *Auslöser*, zusammen mit dem, was der Auslöser geliefert hat (die
-Chat-Nachricht, die Einlösung, …). Jeder [Logik](topic:logic)-Graph im Projekt
-kann mit einem **On Trigger**-Knoten desselben Namens darauf reagieren, und jede
-Aktion mit einem [Benannten Auslöser](#named_trigger) dieses Namens läuft. Leer
-gelassen wird nichts gesendet. Das Feld schlägt die im Projekt schon verwendeten
-Namen vor; Namen von Abklingzeit-Gruppen werden genauso vorgeschlagen.
+benannten *Auslöser*. Jeder [Logik](topic:logic)-Graph im Projekt kann mit einem
+**On Trigger**-Knoten gleichen Namens darauf reagieren, und jede Aktion mit
+einem [Benannten Auslöser](#named_trigger) dieses Namens läuft. Leer gelassen
+wird nichts gesendet. Das Feld schlägt die im Projekt schon verwendeten
+Auslösernamen vor; Namen von Cooldown-Gruppen werden genauso vorgeschlagen.
+
+Der Auslöser trägt **Daten**:
+
+- **Feld hinzufügen** fügt einen Namen und einen Wert hinzu, geschrieben wie eine
+  [Eingabe](#inputs) — zum Beispiel `song` = `${message}`. Die empfangende
+  Aktion liest ihn als `${payload.song}`.
+- **Empfangene Daten der Aktion weitergeben** (standardmäßig an) schickt alles
+  mit, was der Auslöser geliefert hat (die Chat-Nachricht, die Einlösung, die
+  Daten eines benannten Auslösers); deine Felder kommen obendrauf.
 
 ## Platzhalter {#placeholders}
 
-Antworten und Nachrichten können Platzhalter der Form `${name}` enthalten, die
-beim Senden ersetzt werden:
+Antworten, Nachrichten und [Eingaben](#inputs) von Schritten können Platzhalter
+der Form `${name}` enthalten, die beim Ausführen der Aktion ersetzt werden.
+Welche es gibt, hängt vom Auslöser ab:
 
 | Platzhalter | Bedeutung |
 |---|---|
 | `${user}` | Der Anzeigename des Chatters oder Zuschauers |
-| `${args}`, `${message}` | Der Text des Auslösers: alles nach dem Befehl, die Chat-Nachricht oder der bei einer Einlösung eingegebene Text |
+| `${username}` | Sein Login-Name (kleingeschrieben, ändert sich nicht mit dem Anzeigenamen) |
+| `${message}` | Der Text des Auslösers: alles nach dem Befehl, die Chat-Nachricht oder der beim Einlösen eingegebene Text |
+| `${args}` | Alles nach dem Befehl (Chat-Befehl) |
 | `${reward}` | Der Titel der Belohnung (Einlösung) |
-| `${combo}` | Die Anzahl einer Stichwort-Combo |
-| `${count}` | Der Stand des Zählers nach dem Zählen (siehe [Zähler](#counter)) |
-| `${…}` | Jede *benannte Gruppe* eines Musters, z. B. `${quote}` für `(?<quote>…)` |
+| `${combo}` | Die Zählung einer Stichwort-Combo |
+| `${count}` | Der Wert des Zählers nach dem Zählen (siehe [Zähler](#counter)) — jede Aktion hat ihn |
+| `${groups.…}` | Eine *benannte Gruppe* eines Musters, z. B. `${groups.quote}` für `(?<quote>…)` |
+| `${payload.…}` | Ein Feld der Daten des Auslösers, z. B. `${payload.song}` für einen benannten Auslöser, der mit einem Feld `song` gesendet wurde |
 
 Ein Platzhalter ohne Wert bleibt leer.
 

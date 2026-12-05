@@ -204,26 +204,43 @@ describe('other triggers', () => {
 });
 
 describe('steps', () => {
-  it('reply: template and account; placeholders follow the trigger', async () => {
+  it('reply: message template and account; the chips are what the trigger provides', async () => {
     seed('r1', { type: 'redemption' }, [{ type: 'reply' }]);
     const user = userEvent.setup();
     const { container } = renderPanel();
     await open(user, container);
     const step = q(container, '.vs-action-step-0') as HTMLElement;
-    expect(step.textContent).toContain('${reward}');
-    expect(step.textContent).toContain('${user}');
-    await commitText(user, q(step, '.vs-action-reply'), 'Thanks ${user}');
+    const chips = [...step.querySelectorAll('.vs-action-placeholder')].map((c) => c.textContent);
+    expect(chips).toEqual(['${user}', '${username}', '${message}', '${reward}', '${payload.…}', '${count}']);
+    await commitText(user, q(step, '.vs-action-input-text'), 'Thanks ${user}');
     await user.selectOptions(q(step, '.vs-action-account') as HTMLSelectElement, 'acc-2');
-    expect(settingsOf('r1').steps['0']).toMatchObject({ template: 'Thanks ${user}', account: 'acc-2' });
+    expect(settingsOf('r1').steps['0']).toMatchObject({ inputs: { text: 'Thanks ${user}' }, account: 'acc-2' });
+    // A chip appends its placeholder.
+    await user.click([...step.querySelectorAll('.vs-action-placeholder')].find((c) => c.textContent === '${reward}')!);
+    expect(settingsOf('r1').steps['0'].inputs.text).toBe('Thanks ${user}${reward}');
+    // A placeholder the trigger does not provide is flagged.
+    expect(step.querySelector('.vs-action-placeholder-missing')).toBeNull();
+    await commitText(user, q(step, '.vs-action-input-text'), 'x ${combo}');
+    expect(step.querySelector('.vs-action-placeholder-missing')?.textContent).toContain('${combo}');
   });
 
-  it('send named trigger: the name', async () => {
+  it('send named trigger: the name, payload rows and forwarding', async () => {
     seed('a1', { type: 'chat_keyword' }, [{ type: 'send_trigger' }]);
     const user = userEvent.setup();
     const { container } = renderPanel();
     await open(user, container);
     await commitText(user, q(container, '.vs-action-step-0 .vs-action-trigger'), 'hyped');
     expect(settingsOf('a1').steps['0'].name).toBe('hyped');
+    await user.click(q(container, '.vs-action-payload-add'));
+    expect(settingsOf('a1').steps['0'].payload).toEqual([{ key: '', value: '' }]);
+    await commitText(user, q(container, '.vs-action-payload-key'), 'song');
+    await commitText(user, q(container, '.vs-action-payload-value'), '${message}');
+    expect(settingsOf('a1').steps['0'].payload).toEqual([{ key: 'song', value: '${message}' }]);
+    expect(settingsOf('a1').steps['0'].forward).toBe(true);
+    await user.click(q(container, '.vs-action-payload-forward'));
+    expect(settingsOf('a1').steps['0'].forward).toBe(false);
+    await user.click(q(container, '.vs-action-payload-remove'));
+    expect(settingsOf('a1').steps['0'].payload).toEqual([]);
   });
 
   it('a response step edits its typed fields as values', async () => {

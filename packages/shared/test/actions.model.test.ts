@@ -46,18 +46,16 @@ const queueStep: StepTypeDef = {
   label: 'Queue',
   icon: '🎵',
   inputs: [
-    { name: 'query', type: 'text', required: true, label: 'input.query', from: 'text' },
-    { name: 'user', type: 'user', label: 'input.user', from: 'user' },
+    { name: 'query', type: 'text', required: true, label: 'input.query', default: '${message}' },
+    { name: 'user', type: 'text', label: 'input.user', default: '${username}' },
   ],
   defaults: () => ({}),
   normalize: (raw) => ({ ...(raw as object) }),
   build(b, _shape, ctx) {
     b.node('add', 'demo_add', 280, 0);
     for (const f of ctx.fire) b.wire(f[0], f[1], 'add', 'fire');
-    const q = ctx.inputs.query as [string, string];
-    b.wire(q[0], q[1], 'add', 'query');
-    const u = ctx.inputs.user as { name: [string, string] };
-    b.wire(u.name[0], u.name[1], 'add', 'user');
+    b.wire(ctx.inputs.query![0], ctx.inputs.query![1], 'add', 'query');
+    b.wire(ctx.inputs.user![0], ctx.inputs.user![1], 'add', 'user');
   },
   preview: () => [{ t: 'msg', key: 'preview.queue' }],
 };
@@ -127,7 +125,7 @@ describe('shape vs value', () => {
     const fields = graph(base())
       .nodes.filter((n) => n.kind === 'settings')
       .map((n) => (n.defaultConfig as { field: string }).field);
-    expect(fields).toEqual(expect.arrayContaining(['trigger.account', 'trigger.derived.commandPattern', 'steps.0.template', 'options.minRank', 'options.cooldown.seconds']));
+    expect(fields).toEqual(expect.arrayContaining(['trigger.account', 'trigger.derived.commandPattern', 'steps.0.inputs.text', 'options.minRank', 'options.cooldown.seconds']));
   });
 });
 
@@ -147,22 +145,34 @@ describe('steps', () => {
     expect(edgesInto(cycle, 's1_sink').filter((e) => e.toPort === 'fire')).toEqual([expect.objectContaining({ fromNodeId: 'cycle', fromPort: 'out1' })]);
   });
 
-  it('feeds a step input from the trigger, or from a fixed value', () => {
+  it('renders each step input from its template, fed by every trigger field', () => {
     registerStepType('demo', queueStep);
     const chat = normalizeActionSettings({ trigger: { type: 'chat_command' }, steps: [{ type: 'demo_queue' }] });
+    expect((chat.steps as Record<string, { inputs: unknown }>)['0']!.inputs).toEqual({ query: '${message}', user: '${username}' });
     expect(edgesInto(chat, 's0_add')).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'args', toPort: 'query' }),
-        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'username', toPort: 'user' }),
+        expect.objectContaining({ fromNodeId: 's0_fmt0', fromPort: 'text', toPort: 'query' }),
+        expect.objectContaining({ fromNodeId: 's0_fmt1', fromPort: 'text', toPort: 'user' }),
+      ])
+    );
+    expect(node(chat, 's0_fmt0')).toMatchObject({ kind: 'text_format' });
+    expect(edgesInto(chat, 's0_fmt0')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'args', toPort: 'message' }),
+        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'displayName', toPort: 'user' }),
+        expect.objectContaining({ fromNodeId: 'args_match', fromPort: 'groups', toPort: 'groups' }),
+        expect.objectContaining({ fromNodeId: 'opt_count', fromPort: 'value', toPort: 'count' }),
+        expect.objectContaining({ fromNodeId: 'cfg_steps_0_inputs_query', toPort: 'template' }),
       ])
     );
     expect(unmetInputs(chat)).toEqual([]);
+    // A hotkey provides no message: the template's placeholder is missing.
     const hotkey = normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'demo_queue' }] });
-    expect(edgesInto(hotkey, 's0_add')).toEqual(
-      expect.arrayContaining([expect.objectContaining({ fromNodeId: 'cfg_steps_0_inputs_query_value', toPort: 'query' })])
-    );
     expect(unmetInputs(hotkey)).toEqual([{ step: 0, input: 'query' }]);
-    expect(unmetInputs({ ...hotkey, steps: { '0': { type: 'demo_queue', inputs: { query: { value: 'never gonna' } } } } })).toEqual([]);
+    expect(unmetInputs({ ...hotkey, steps: { '0': { type: 'demo_queue', inputs: { query: 'never gonna' } } } })).toEqual([]);
+    expect(unmetInputs({ ...hotkey, steps: { '0': { type: 'demo_queue', inputs: { query: '  ' } } } })).toEqual([{ step: 0, input: 'query' }]);
+    // Editing a template is a value change: same graph.
+    expect(changesShape(ACTION_KIND, chat, { ...chat, steps: { '0': { type: 'demo_queue', inputs: { query: 'x' } } } })).toBe(false);
   });
 
   it('keeps an unknown step in place (cycle count) but builds nothing for it', () => {
@@ -198,7 +208,7 @@ describe('converting the former kinds', () => {
       counter: { enabled: true, name: '', step: 1, persistent: true },
     })!;
     expect(s.trigger).toMatchObject({ type: 'chat_command', command: '!hi', aliases: 'hey', account: 'acc' });
-    expect(s.steps).toEqual({ '0': expect.objectContaining({ type: 'reply', template: 'Hi ${user}', account: 'acc' }) });
+    expect(s.steps).toEqual({ '0': { type: 'reply', inputs: { text: 'Hi ${user}' }, account: 'acc' } });
     expect(s.options).toMatchObject({ minRank: 'mod', cooldown: { seconds: 5, group: 'g' }, counter: { enabled: true } });
     expectValid(s);
   });

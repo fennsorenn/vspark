@@ -162,7 +162,10 @@ describe('actions', () => {
     expect(list.map((a) => a.id)).toEqual(['a1', 'a2']);
     const parts = (await request(app).get('/api/action-kinds')).body.data as Json;
     expect(parts.kinds[0]).toMatchObject({ kind: ACTION_KIND });
-    expect(parts.triggers.find((t: Json) => t.type === 'chat_command')).toMatchObject({ provides: ['user', 'rank', 'text', 'groups'] });
+    expect(parts.triggers.find((t: Json) => t.type === 'chat_command')).toMatchObject({
+      rank: true,
+      fields: expect.arrayContaining([{ name: 'username', type: 'text' }, { name: 'groups', type: 'record' }]),
+    });
     expect(parts.steps.map((st: Json) => st.type)).toEqual(expect.arrayContaining(['play_clip', 'reply', 'send_trigger']));
     expect(parts.presets[0].settings.trigger.type).toBeTruthy();
   });

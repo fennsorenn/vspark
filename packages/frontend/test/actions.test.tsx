@@ -277,12 +277,12 @@ describe('Action editor', () => {
     expect(useEditorStore.getState().actionSlot).toBeNull();
   });
 
-  it('a step input comes from the trigger, or a fixed value', async () => {
+  it('a step input is a template; placeholders the trigger lacks are flagged', async () => {
     registerStepType('demo', {
       type: 'demo_say',
       label: 'Say',
       icon: '🗣',
-      inputs: [{ name: 'text', type: 'text', required: true, label: 'input.text', from: 'text' }],
+      inputs: [{ name: 'text', type: 'text', required: true, label: 'input.text', default: '${message}' }],
       defaults: () => ({}),
       normalize: (r) => ({ ...(r as object) }),
       build: () => {},
@@ -293,15 +293,16 @@ describe('Action editor', () => {
     const user = userEvent.setup();
     const { container } = renderPanel();
     await user.click(rowOf(container, 'cmd'));
-    const from = container.querySelector('.vs-action-input-from-text') as HTMLSelectElement;
-    expect(from.value).toBe('text');
-    expect(container.querySelector('.vs-action-input-value-text')).toBeNull();
+    expect((container.querySelector('.vs-action-input-text') as HTMLInputElement).value).toBe('${message}');
+    expect(container.querySelector('.vs-action-placeholder-missing')).toBeNull();
     await user.click(rowOf(container, 'key'));
-    // A hotkey provides no text: a fixed value is asked for.
-    expect((container.querySelector('.vs-action-input-from-text') as HTMLSelectElement).value).toBe('');
-    const value = container.querySelector('.vs-action-input-value-text') as HTMLInputElement;
+    // A hotkey provides no message: the same template is flagged.
+    expect(container.querySelector('.vs-action-placeholder-missing')?.textContent).toContain('${message}');
+    const value = container.querySelector('.vs-action-input-text') as HTMLInputElement;
+    await user.clear(value);
     await user.type(value, 'hello{Enter}');
-    expect(settingsOf('key').steps['0'].inputs.text.value).toBe('hello');
+    expect(settingsOf('key').steps['0'].inputs.text).toBe('hello');
+    expect(container.querySelector('.vs-action-placeholder-missing')).toBeNull();
   });
 
   it('asks before a shape edit rebuilds a modified graph', async () => {

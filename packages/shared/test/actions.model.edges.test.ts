@@ -24,7 +24,11 @@ import {
   triggerDefaults,
   unregisterModelContributions,
   type StepTypeDef,
-  replyPlaceholders,
+  availablePlaceholders,
+  missingPlaceholders,
+  patternGroupNames,
+  placeholderStatus,
+  templatePlaceholders,
   settingsFromStep,
   settingsFromTrigger,
   shapeOf,
@@ -52,6 +56,28 @@ function expectWired(settings: unknown) {
   }
   return g;
 }
+
+afterEach(() => unregisterModelContributions('demo'));
+
+/** A plugin step with nested shape fields and one input of each type. */
+const probe: StepTypeDef = {
+  type: 'demo_probe',
+  label: 'Probe',
+  icon: '?',
+  shapeFields: ['deep.mode', 'missing.path'],
+  inputs: [
+    { name: 'who', type: 'text', label: 'input.who', default: '${user}' },
+    { name: 'n', type: 'number', label: 'input.n', required: true },
+  ],
+  defaults: () => ({ deep: { mode: 'a' } }),
+  normalize: (raw) => ({ deep: { mode: 'a' }, ...(raw as object) }),
+  build: (b, shape, ctx) => {
+    b.node('sink', 'log', 280, 0, { mode: (shape.deep as { mode?: string } | undefined)?.mode });
+    for (const f of ctx.fire) b.wire(f[0], f[1], 'sink', 'in');
+    for (const [k, o] of Object.entries(ctx.inputs)) b.wire(o[0], o[1], 'sink', k);
+  },
+  preview: () => [{ t: 'text', text: 'probe' }, { t: 'msg', key: 'preview.probe' }],
+};
 
 const FILLED_TRIGGERS: Record<string, Record<string, unknown>> = {
   hotkey: { shortcut: { key: 'F8', ctrl: true, shift: true, alt: true, meta: true } },
@@ -166,12 +192,51 @@ describe('normalization corners', () => {
     expect((n.steps as Record<string, unknown>)['0']).toEqual({ type: 'gone_y', b: 2 });
   });
 
-  it('drops an input binding from a source the input type cannot take', () => {
+  it('migrates the former source / fixed-value bindings to templates', () => {
     const n = normalizeActionSettings({
       trigger: { type: 'chat_command' },
-      steps: [{ type: 'send_trigger', inputs: { payload: { from: 'user', value: 'v' } } }],
+      steps: [
+        { type: 'reply', template: 'hi ${user} ${t} ${groups.t} ${count}' },
+        { type: 'reply', template: 'old', inputs: { text: 'new' } },
+        { type: 'send_trigger', name: 'x', inputs: { payload: { from: 'payload', value: '' } } },
+        { type: 'send_trigger', name: 'y', inputs: { payload: { from: '', value: 'v' } } },
+      ],
     });
-    expect((n.steps as Record<string, Record<string, unknown>>)['0']!.inputs).toEqual({ payload: { from: '', value: 'v' } });
+    const st = stepsOf(n.steps) as Record<string, unknown>[];
+    // A bare named group of a former reply is qualified; known names stay.
+    expect(st[0]).toEqual({ type: 'reply', account: '', inputs: { text: 'hi ${user} ${groups.t} ${groups.t} ${count}' } });
+    expect(st[1]!.inputs).toEqual({ text: 'new' });
+    expect(st[2]).toMatchObject({ forward: true, payload: [] });
+    expect(st[2]).not.toHaveProperty('inputs');
+    expect(st[3]).toMatchObject({ forward: false });
+    // Without a groups field, a bare name stays as written.
+    const hk = normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'reply', template: '${t}' }] });
+    expect((stepsOf(hk.steps)[0] as { inputs: unknown }).inputs).toEqual({ text: '${t}' });
+  });
+
+  it('migrates each former binding source', () => {
+    registerStepType('demo', {
+      ...probe,
+      inputs: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ name, type: 'text' as const, label: name })),
+    });
+    const n = normalizeActionSettings({
+      trigger: { type: 'redemption' },
+      steps: [
+        {
+          type: 'demo_probe',
+          inputs: { a: { from: 'text' }, b: { from: 'user' }, c: { from: 'reward' }, d: { from: 'count' }, e: { from: 'payload', value: 'v' }, f: 3, g: null },
+        },
+      ],
+    });
+    expect((stepsOf(n.steps)[0] as { inputs: unknown }).inputs).toEqual({
+      a: '${message}',
+      b: '${user}',
+      c: '${reward}',
+      d: '${combo}',
+      e: 'v',
+      f: '3',
+      g: '',
+    });
   });
 
   it('shape and normalization of unknown kinds', () => {
@@ -186,16 +251,55 @@ describe('normalization corners', () => {
 });
 
 describe('inputs', () => {
-  it('a fixed value feeds an input the trigger cannot', () => {
-    const s = { trigger: { type: 'hotkey' }, steps: [{ type: 'send_trigger', name: 'x', inputs: { payload: { from: '', value: 'fixed' } } }] };
-    const g = expectWired(normalizeActionSettings(s));
-    expect(g.edges.some((e) => e.toNodeId === 's0_emit' && e.toPort === 'payload')).toBe(true);
-    expect(unmetInputs(s)).toEqual([]);
+  it('send named trigger builds its payload from rows, over the received one when forwarding', () => {
+    const s = normalizeActionSettings({
+      trigger: { type: 'chat_message' },
+      steps: [{ type: 'send_trigger', name: 'x', payload: [{ key: ' song ', value: '${message}' }, 'junk'] }],
+    });
+    expect(stepsOf(s.steps)[0]).toMatchObject({ forward: true, payload: [{ key: 'song', value: '${message}' }] });
+    const g = expectWired(s);
+    const into = (id: string, port: string) => g.edges.find((e) => e.toNodeId === id && e.toPort === port);
+    expect(into('s0_emit', 'payload')).toMatchObject({ fromNodeId: 's0_fmt0', fromPort: 'record' });
+    expect(g.nodes.find((n) => n.id === 's0_fmt0')?.kind).toBe('format_record');
+    expect(into('s0_fmt0', 'base')).toMatchObject({ fromNodeId: 'trigger', fromPort: 'data' });
+    expect(into('s0_fmt0', 'templates')).toMatchObject({ fromNodeId: 'cfg_steps_0_payload' });
+    expect(into('s0_fmt0', 'forward')).toMatchObject({ fromNodeId: 'cfg_steps_0_forward' });
+    // A hotkey has no payload to forward.
+    const hk = expectWired(normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'send_trigger' }] }));
+    expect(hk.edges.some((e) => e.toNodeId === 's0_fmt0' && e.toPort === 'base')).toBe(false);
   });
 
-  it('reply placeholders follow what the trigger provides', () => {
-    expect(replyPlaceholders([])).toEqual(['count']);
-    expect(replyPlaceholders(['user', 'text', 'reward', 'count'])).toEqual(['user', 'message', 'args', 'reward', 'combo', 'count']);
+  it('a number input is an expression (format_number)', () => {
+    registerStepType('demo', { ...probe, inputs: [{ name: 'n', type: 'number', label: 'n', default: '${message} - 1' }] });
+    const g = expectWired(normalizeActionSettings({ trigger: { type: 'chat_command' }, steps: [{ type: 'demo_probe' }] }));
+    expect(g.nodes.find((n) => n.id === 's0_fmt0')?.kind).toBe('format_number');
+    expect(g.edges.find((e) => e.toNodeId === 's0_sink' && e.toPort === 'n')).toMatchObject({ fromNodeId: 's0_fmt0', fromPort: 'value' });
+  });
+
+  it('placeholders: parsing, pattern groups, status per trigger', () => {
+    expect(templatePlaceholders('${a} ${b.c.d} ${a} $x ${ e} ${f.}')).toEqual(['a', 'b.c.d']);
+    expect(templatePlaceholders(3)).toEqual([]);
+    expect(patternGroupNames('(?<song>.+) by (?<artist>\\w+)(?<song>x)(?:y)')).toEqual(['song', 'artist']);
+    expect(patternGroupNames(undefined)).toEqual([]);
+    const cmd = { type: 'chat_command', argsPattern: '(?<song>.+)' };
+    expect(placeholderStatus(cmd, 'user')).toBe('ok');
+    expect(placeholderStatus(cmd, 'count')).toBe('ok');
+    expect(placeholderStatus(cmd, 'groups.song')).toBe('ok');
+    expect(placeholderStatus(cmd, 'groups.nope')).toBe('missing');
+    expect(placeholderStatus(cmd, 'user.x')).toBe('missing');
+    expect(placeholderStatus(cmd, 'reward')).toBe('missing');
+    expect(placeholderStatus({ type: 'named_trigger' }, 'payload.anything')).toBe('maybe');
+    expect(placeholderStatus(null, 'count')).toBe('ok');
+    expect(placeholderStatus(null, 'user')).toBe('missing');
+    expect(missingPlaceholders({ type: 'hotkey' }, '${message} at ${count}')).toEqual(['message']);
+    expect(availablePlaceholders(cmd).map((p) => p.name)).toEqual(['user', 'username', 'message', 'args', 'groups.song', 'count']);
+    expect(availablePlaceholders({ type: 'named_trigger' })).toEqual([
+      { name: 'payload', type: 'record', known: false },
+      { name: 'count', type: 'number', known: true },
+    ]);
+    // A record placeholder is not "needs input".
+    expect(unmetInputs({ trigger: { type: 'named_trigger' }, steps: [{ type: 'reply', inputs: { text: '${payload.song}' } }] })).toEqual([]);
+    expect(unmetInputs({ trigger: { type: 'hotkey' }, steps: [{ type: 'reply', inputs: { text: '${user}' } }] })).toEqual([{ step: 0, input: 'text' }]);
   });
 });
 
@@ -237,45 +341,19 @@ describe('converting every former kind', () => {
 });
 
 describe('plugin parts', () => {
-  afterEach(() => unregisterModelContributions('demo'));
 
   /** A step with an input of every type and nested shape fields. */
-  const probe: StepTypeDef = {
-    type: 'demo_probe',
-    label: 'Probe',
-    icon: '?',
-    shapeFields: ['deep.mode', 'missing.path'],
-    inputs: [
-      { name: 'who', type: 'user', label: 'input.who', from: 'user' },
-      { name: 'name', type: 'text', label: 'input.name', from: 'user' },
-      { name: 'rec', type: 'record', label: 'input.rec', from: 'groups' },
-      { name: 'n', type: 'number', label: 'input.n', required: true },
-    ],
-    defaults: () => ({ deep: { mode: 'a' } }),
-    normalize: (raw) => ({ deep: { mode: 'a' }, ...(raw as object) }),
-    build: (b, shape, ctx) => {
-      b.node('sink', 'log', 280, 0, { mode: (shape.deep as { mode?: string } | undefined)?.mode });
-      for (const f of ctx.fire) b.wire(f[0], f[1], 'sink', 'in');
-      for (const [k, v] of Object.entries(ctx.inputs)) {
-        const o = v && !Array.isArray(v) ? v.display : v;
-        if (o) b.wire(o[0], o[1], 'sink', k);
-      }
-    },
-    preview: () => [{ t: 'text', text: 'probe' }, { t: 'msg', key: 'preview.probe' }],
-  };
 
-  it('resolves inputs of every type from the trigger or a fixed value', () => {
+  it('resolves every input through a formatter; input labels are qualified', () => {
     registerStepType('demo', probe);
     const chat = normalizeActionSettings({ trigger: { type: 'chat_command' }, steps: [{ type: 'demo_probe' }] });
     const g = expectWired(chat);
     const into = (port: string) => g.edges.find((e) => e.toNodeId === 's0_sink' && e.toPort === port);
-    expect(into('who')?.fromPort).toBe('displayName');
-    expect(into('name')?.fromPort).toBe('displayName');
-    expect(into('rec')).toBeDefined();
-    expect(into('n')?.fromNodeId).toMatch(/inputs_n_value/); // fixed value
+    expect(into('who')).toMatchObject({ fromNodeId: 's0_fmt0', fromPort: 'text' });
+    expect(into('n')).toMatchObject({ fromNodeId: 's0_fmt1', fromPort: 'value' });
     expect(unmetInputs(chat)).toEqual([{ step: 0, input: 'n' }]);
-    // A hotkey provides nothing: every input falls back to its fixed value.
-    expectWired(normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'demo_probe', inputs: { who: { from: 'user', value: 'x' } } }] }));
+    expect(STEP_TYPES.demo_probe!.inputs![0]!.label).toBe('plugin-demo:input.who');
+    expectWired(normalizeActionSettings({ trigger: { type: 'hotkey' }, steps: [{ type: 'demo_probe', inputs: { who: 'x' } }] }));
     // A preview's text tokens stay; msg keys are qualified.
     expect(STEP_TYPES.demo_probe!.preview({})).toEqual([{ t: 'text', text: 'probe' }, { t: 'msg', key: 'plugin-demo:preview.probe' }]);
   });

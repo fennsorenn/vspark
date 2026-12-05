@@ -12,8 +12,10 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
  *   vs-action-args-pattern, vs-action-min-rank, vs-action-cooldown-seconds,
  *   vs-action-cooldown-group, vs-action-user-cooldown, vs-action-counter-enabled,
  *   vs-action-counter-name, vs-action-counter-step, vs-action-counter-persistent,
- *   vs-action-reply, vs-action-account, vs-action-pattern, vs-action-keywords,
- *   vs-action-trigger, vs-action-input-from, vs-action-threshold,
+ *   vs-action-input, vs-action-placeholder, vs-action-account, vs-action-pattern,
+ *   vs-action-keywords, vs-action-trigger, vs-action-payload-add,
+ *   vs-action-payload-key, vs-action-payload-value, vs-action-payload-forward,
+ *   vs-action-payload-remove, vs-action-threshold,
  *   vs-action-window, vs-action-unique, vs-action-combo-mode,
  *   vs-action-end-message, vs-action-reward, vs-action-mark-complete,
  *   vs-action-trigger-name, vs-action-group-add.
@@ -128,9 +130,12 @@ test('Actions: chat command trigger, options, reply step (REST-verified)', async
 
   // Reply step (values).
   const reply = editor.locator('.vs-action-step-0');
-  await commit(reply.locator('.vs-action-reply'), '${user} hugs ${target} (${count})');
+  await commit(reply.locator('.vs-action-input-text'), '${user} hugs ${groups.target}');
+  await reply.locator('.vs-action-placeholder', { hasText: '${count}' }).click();
   await reply.locator('.vs-action-account').selectOption('acc-bot');
-  await expect.poll(async () => (await read())?.settings.steps['0']).toMatchObject({ template: '${user} hugs ${target} (${count})', account: 'acc-bot' });
+  await expect
+    .poll(async () => (await read())?.settings.steps['0'])
+    .toMatchObject({ inputs: { text: '${user} hugs ${groups.target}${count}' }, account: 'acc-bot' });
   // None of it changed the graph's structure.
   expect((await read())?.templateFingerprint).toBe(fp);
   expect(await graphKinds(request, graphId)).toEqual(expect.arrayContaining(['overlive_chat_command', 'chat_rank', 'cooldown', 'overlive_send_chat']));
@@ -147,19 +152,27 @@ test('Actions: chat message / keyword / combo / redemption / named trigger forms
     await expect.poll(async () => (await read())?.settings.trigger.pattern).toBe('"(?<quote>.+)"');
   }
 
-  // Chat keyword → Send named trigger: its payload input comes from the trigger.
+  // Chat keyword → Send named trigger: payload rows (templates) and forwarding.
   {
     const { editor, read } = await addWith(page, request, projectId, 'chat_keyword', 'send_trigger');
     await commit(editor.locator('.vs-action-keywords'), 'LUL, KEKW');
     await commit(editor.locator('.vs-action-step-0 .vs-action-trigger'), 'laughs');
-    const from = editor.locator('.vs-action-input-from-payload');
-    await expect(from).toHaveValue('payload');
-    await from.selectOption('');
-    await expect.poll(async () => (await read())?.settings.steps['0'].inputs.payload.from).toBe('');
-    await from.selectOption('payload');
+    // Each row edit writes the whole list: wait for one to land before the next.
+    const rows = async () => (await read())?.settings.steps['0'].payload;
+    await editor.locator('.vs-action-payload-add').click();
+    await expect.poll(rows).toHaveLength(1);
+    await editor.locator('.vs-action-payload-add').click();
+    await expect.poll(rows).toHaveLength(2);
+    await commit(editor.locator('.vs-action-payload-key').first(), 'who');
+    await expect.poll(async () => (await rows())?.[0]?.key).toBe('who');
+    await commit(editor.locator('.vs-action-payload-value').first(), '${user}');
+    await expect.poll(async () => (await rows())?.[0]?.value).toBe('${user}');
+    await editor.locator('.vs-action-payload-remove').last().click();
+    await expect.poll(rows).toHaveLength(1);
+    await editor.locator('.vs-action-payload-forward').click();
     await expect.poll(async () => (await read())?.settings).toMatchObject({
       trigger: { keywords: 'LUL, KEKW' },
-      steps: { '0': { name: 'laughs', inputs: { payload: { from: 'payload' } } } },
+      steps: { '0': { name: 'laughs', forward: false, payload: [{ key: 'who', value: '${user}' }] } },
     });
   }
 

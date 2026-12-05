@@ -410,25 +410,45 @@ interface TextFormatConfig {
   fields?: string[];
 }
 
-export const inferTextFormat: InferPortsFn = (ctx: InferCtx): InferResult => {
-  const cfg = (ctx.config ?? {}) as TextFormatConfig;
-  const fields = (cfg.fields ?? []).filter((f) => f.length > 0);
-
-  const inputPorts: ResolvedPort[] = [
-    { name: 'template', type: RT.primitive('String') },
-    // Any record (width subtyping: `{}` accepts every record), or a wildcard.
-    { name: 'values', type: RT.record({}) },
-  ];
-  for (const name of fields) {
-    inputPorts.push({ name, type: ctx.resolvedInputs[name] ?? RT.unknown() });
-  }
-  inputPorts.push({ name: TRAILING_SLOT, type: RT.unknown() });
-
-  return {
-    inputPorts,
-    outputPorts: [{ name: 'text', type: RT.primitive('String') }],
+/** The ports of a formatter: its static inputs, `values`, the labeled
+ *  `config.fields` inputs and a trailing slot; one output. */
+const formatterPorts =
+  (head: ResolvedPort[], out: ResolvedPort): InferPortsFn =>
+  (ctx: InferCtx): InferResult => {
+    const cfg = (ctx.config ?? {}) as TextFormatConfig;
+    const fields = (cfg.fields ?? []).filter((f) => f.length > 0);
+    const inputPorts: ResolvedPort[] = [
+      ...head,
+      // Any record (width subtyping: `{}` accepts every record), or a wildcard.
+      { name: 'values', type: RT.record({}) },
+    ];
+    for (const name of fields) {
+      inputPorts.push({ name, type: ctx.resolvedInputs[name] ?? RT.unknown() });
+    }
+    inputPorts.push({ name: TRAILING_SLOT, type: RT.unknown() });
+    return { inputPorts, outputPorts: [out] };
   };
-};
+
+export const inferTextFormat: InferPortsFn = formatterPorts(
+  [{ name: 'template', type: RT.primitive('String') }],
+  { name: 'text', type: RT.primitive('String') }
+);
+
+/** format_number — an arithmetic expression over the same placeholders. */
+export const inferFormatNumber: InferPortsFn = formatterPorts(
+  [{ name: 'template', type: RT.primitive('String') }],
+  { name: 'value', type: RT.primitive('Float') }
+);
+
+/** format_record — rows of key → template, optionally over a base record. */
+export const inferFormatRecord: InferPortsFn = formatterPorts(
+  [
+    { name: 'templates', type: RT.unknown() },
+    { name: 'base', type: RT.unknown() },
+    { name: 'forward', type: RT.primitive('Bool') },
+  ],
+  { name: 'record', type: RT.unknown() }
+);
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Registry — kind → inferPorts. Imported by both engine and editor.
@@ -446,6 +466,8 @@ export const INFER_BY_KIND: Record<string, InferPortsFn> = {
   cooldown: inferCooldown,
   regex: inferRegex,
   text_format: inferTextFormat,
+  format_number: inferFormatNumber,
+  format_record: inferFormatRecord,
 };
 
 export function inferForKind(kind: string): InferPortsFn | undefined {

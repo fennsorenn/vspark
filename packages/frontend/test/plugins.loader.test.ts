@@ -46,12 +46,12 @@ const sharedFactory = (sdk: { apiVersion: number; actions: { sinkStep(type: stri
       type: 'hello_wave',
       label: 'Wave',
       icon: '👋',
-      provides: [],
+      fields: [],
       defaults: () => ({}),
       normalize: () => ({}),
       build: (b: { node(id: string, kind: string, x: number, y: number): string }) => {
         b.node('trigger', 'on_trigger', 0, 0);
-        return { fire: ['trigger', 'event'], data: {} };
+        return { fire: ['trigger', 'event'], fields: {} };
       },
       preview: () => [],
     },

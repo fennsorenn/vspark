@@ -5,14 +5,14 @@ export default function shared(sdk: any) {
     type: 'hello_wave',
     label: 'Wave',
     icon: '👋',
-    provides: ['text', 'payload'],
+    fields: [{ name: 'payload', type: 'record' }],
     form: [{ path: 'name', control: 'text', label: 'field.name' }],
     defaults: () => ({ name: '' }),
     normalize: (raw: any) => ({ name: typeof raw?.name === 'string' ? raw.name : '' }),
     build: (b: any) => {
       b.node('trigger', sdk.actions.sources.namedTrigger, 0, 0);
       b.setting('name', 'trigger', 'name', -280, 0);
-      return { fire: ['trigger', 'event'], data: { text: ['trigger', 'payload'], payload: ['trigger', 'payload'] } };
+      return { fire: ['trigger', 'event'], fields: { payload: ['trigger', 'payload'] } };
     },
     preview: (s: any) => [{ t: 'text', text: s.name || '—' }],
   };

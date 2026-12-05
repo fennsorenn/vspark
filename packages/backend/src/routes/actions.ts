@@ -84,7 +84,7 @@ function parseOr400<T>(
  * /api/action-kinds:
  *   get:
  *     tags: [actions]
- *     summary: The parts actions are built from — trigger types (with the data they provide), step types (with their inputs), presets — and the stored kinds
+ *     summary: The parts actions are built from — trigger types (with the fields they provide), step types (with their inputs), presets — and the stored kinds
  *     responses:
  *       200: { description: "{ kinds, triggers, steps, presets }" }
  */
@@ -97,7 +97,8 @@ router.get('/action-kinds', (_req, res) => {
         type: t.type,
         label: t.label,
         icon: t.icon,
-        provides: t.provides,
+        fields: t.fields,
+        rank: t.rank === true,
         defaults: t.defaults(),
         plugin: t.plugin ?? null,
       })),
