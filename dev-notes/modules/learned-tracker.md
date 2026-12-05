@@ -72,7 +72,8 @@ Everything below describes the current implementation.
   `{#learned}` (covers the download, legs and fingers).
 - Tests: `packages/backend/test/learned_tracker.runtime.test.ts` (a fake runtime script speaking
   the protocol: start/ready/status, live camera/avatar changes, restart on port change, crash +
-  restart, stop, missing runtime, missing executable, env override) and the
+  restart, stop, missing runtime, missing executable, env override, "switches the screen refinement over stdin, at
+  start and live") and the
   `VmcManager /MT/Present` block and the `/VMC/Ext/Blend/Val` test in `managers.test.ts`; `learned_tracker.download.test.ts`
   (8 tests: download, checksum, unpack, marker, state). No Playwright spec: the learned controls had
   none before, and a seeded behavior would start the real runtime.
@@ -95,6 +96,13 @@ the behavior's `LearnedRuntime` on first sight and passes it the current options
   proportions instead of copying rotations (motiontracker `mtcore.relretarget`, needs a VRM).
   Always sent as the stdin `retarget` command, also at start (never as `--retarget`), so an older
   runtime without it reports an unknown command instead of failing to start.
+- `screenRefine` — `config.screenRefine === true` (default off; panel row **Screen fit**, added
+  2026-12-05, commit 1aa4001d): after the tracker's pose, the runtime turns the arms and hands onto
+  MediaPipe's on-screen landmarks (motiontracker `mtcore.screen_refine`; fixes crossed or
+  overlapping hands in contact poses; for the trackers `mg3`, `s2h`, `nz2b`; about 3 ms per frame).
+  Always sent as the stdin `refine` command (at start only when on, and on change), never as a CLI
+  flag, so an older runtime without it reports an unknown command instead of failing to start.
+  **Not in the pinned runtime yet** (see [Screen fit](#screen-fit)).
 - `fps` — `config.fps` (10/15/20/30 in the panel, clamped 1–60, default 10) and `historyShift` —
   `config.historyShift` (`none` default / `every` / `alternate`; motiontracker's experiment for 20 FPS:
   history steps half a step older so neighbouring outputs mix both sets of frames). Sent as the stdin
@@ -146,6 +154,7 @@ Protocol summary (authoritative: motiontracker `service/README.md` and `service/
 - **Commands** (vspark → stdin): `{"cmd":"camera","index":N}`,
   `{"cmd":"avatar","vrm_path":…}` or `{"cmd":"avatar","rest_positions":null}` (default rest pose),
   `{"cmd":"retarget","enabled":bool}` (sent at start only when on),
+  `{"cmd":"refine","enabled":bool}` (screen fit; sent at start only when on),
   `{"cmd":"preview","image":bool,"landmarks":bool}` ([camera preview](#preview)), `{"cmd":"fps","value":n}`,
   `{"cmd":"history_shift","mode":…}` (answered by a `settings` event), `{"cmd":"stop"}`. The runtime also has `cameras`, unused by vspark (the camera list goes through
   `--list-cameras`, below).
@@ -153,11 +162,12 @@ Protocol summary (authoritative: motiontracker `service/README.md` and `service/
   once a second: `fps`, `latency_ms`, `detect_ms`, `model_ms`, `present`), `retarget`
   (`enabled`, `active`, `reason`; after start, each avatar change and each `retarget` command;
   kept as `RuntimeStatus.retarget`, the properties panel shows the reason when it is requested
-  but not applied), `error` (`message`), `stopped`. Non-JSON lines are ignored.
+  but not applied), `refine` (`enabled`, `active`, `fx`, `reason`; kept as `RuntimeStatus.refine`
+  with `enabled`, `active`, `reason`; see [Screen fit](#screen-fit)), `error` (`message`), `stopped`. Non-JSON lines are ignored.
 - stderr: lines starting `[mtservice]` are forwarded to vspark's log; the last 20 lines are kept
   for the crash message (MediaPipe's native `W0000`/`I0000` lines are filtered out of it).
 
-Option changes (`apply`): `camera`, `vrmPath`, `retarget`, `fps` and `historyShift` go to the running process over stdin; a new `port`
+Option changes (`apply`): `camera`, `vrmPath`, `retarget`, `screenRefine`, `fps` and `historyShift` go to the running process over stdin; a new `port`
 or `runtimeDir` restarts it. Stopping sends `stop`, closes stdin (the runtime exits on stdin EOF,
 so it never outlives vspark), then SIGTERM after 3 s and SIGKILL 3 s after that if it hangs.
 
@@ -184,6 +194,17 @@ command (motiontracker after v0.2.0); an older one answers "unknown command".
 running and answers with a `tracker` event. `RuntimeStatus.tracker` / `trackers` come from the `ready` and `tracker`
 events; the properties dropdown lists `trackers` (labels translated by name, `learned.trackerOptions`) and warns when
 the runtime runs a different tracker than configured (an older runtime answers "unknown command" and stays on mg3).
+
+<a id="screen-fit"></a>**Screen fit** (config `screenRefine`, default off): row "Screen fit" in `LearnedTrackerProps`,
+checkbox `vs-learned-refine`, label "Match arms and hands to the camera image". While it is on and the runtime is
+running but not applying it, the state line `vs-learned-refine-state` shows the runtime's reason ("Not applied: ...",
+from `RuntimeStatus.refine.reason`), or "Not available in this runtime version" when the runtime sent no `refine`
+event. Locale keys `learned.refine` / `refineLabel` / `refineInactive` / `refineUnsupported` (en, de).
+`e2e/controls-manifest.json` was re-blessed for the control; no e2e test exercises it. **Status:** the pinned runtime
+(`MOTIONTRACKER_RUNTIME` v0.5.0) does not have the `refine` command, so with the downloaded runtime the toggle shows
+"Not available in this runtime version". It works with a local motiontracker checkout of `feature/screen-refine`
+(not released; `VSPARK_MOTIONTRACKER_PATH` or `learnedTracker.runtimePath`, see
+[Runtime location](#runtime-location)). The pin is bumped when motiontracker releases it.
 
 Unexpected exit: restart with backoff 2 s / 5 s (the last repeats; capped at 5 s, owner 2026-11-23: someone is
 usually waiting for it); a run longer than
@@ -299,6 +320,8 @@ vspark detects or prevents the conflict today.
 ## Open points
 
 - Not merged to `dev` yet.
+- Screen fit (`screenRefine`) needs a motiontracker release with the `refine` command and the pin bump; until then
+  it only works with a local checkout of motiontracker `feature/screen-refine`.
 - `/MT/Conf` confidences are not consumed.
 - Whether vspark should also interpolate face values itself is open (the runtime already glides
   them at 60 Hz).
