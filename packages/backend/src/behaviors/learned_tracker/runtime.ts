@@ -13,7 +13,7 @@ import { PREVIEW_OFF, type PreviewWanted } from './preview.js';
  * so `uv` installs its Python environment on first use.
  *
  * Control runs over the child's stdin/stdout as JSON lines (motiontracker
- * `service/src/mtservice/cli.py`): commands `avatar` / `camera` / `retarget` /
+ * `service/src/mtservice/cli.py`): commands `avatar` / `camera` / `retarget` / `refine` /
  * `preview` / `fps` / `history_shift` / `tracker` / `stop` in, events `ready` /
  * `status` / `retarget` / `settings` / `tracker` / `preview` / `error` /
  * `stopped` out. Closing stdin stops it,
@@ -42,6 +42,11 @@ export interface RuntimeStatus {
   /** Retargeting to the avatar's proportions, from the runtime's `retarget`
    *  event: requested, applied, and why it is requested but not applied. */
   retarget?: { enabled: boolean; active: boolean; reason: string | null };
+  /** Screen refinement (arms and hands fitted onto the camera image), from the
+   *  runtime's `refine` event: requested, applied, and why it is requested but
+   *  not applied. Absent: a runtime without it (before motiontracker's
+   *  screen refinement). */
+  refine?: { enabled: boolean; active: boolean; reason: string | null };
   /** Frame rate and history shift in effect, from the runtime's `settings`
    *  event (historyShift null: the runtime has no merger model). */
   settings?: { fps: number; historyShift: HistoryShift | null };
@@ -78,6 +83,9 @@ export interface RuntimeOptions {
    *  VRM). Sent over stdin, at start too, so a runtime without the command only
    *  reports it as unknown instead of failing to start. */
   retarget: boolean;
+  /** Fit the arms and hands onto the camera image after the tracker
+   *  (motiontracker `mtcore.screen_refine`). Sent over stdin like `retarget`. */
+  screenRefine: boolean;
   /** Frames the runtime processes per second (its default: 10). */
   fps: number;
   historyShift: HistoryShift;
@@ -223,6 +231,8 @@ export class LearnedRuntime {
       );
     if (prev.retarget !== opts.retarget)
       this.send({ cmd: 'retarget', enabled: opts.retarget });
+    if (prev.screenRefine !== opts.screenRefine)
+      this.send({ cmd: 'refine', enabled: opts.screenRefine });
     if (prev.fps !== opts.fps) this.send({ cmd: 'fps', value: opts.fps });
     if (prev.historyShift !== opts.historyShift)
       this.send({ cmd: 'history_shift', mode: opts.historyShift });
@@ -325,6 +335,7 @@ export class LearnedRuntime {
     this.child = child;
     // Read once the runtime is up (stdin is queued until then); off is its default.
     if (opts.retarget) this.send({ cmd: 'retarget', enabled: true });
+    if (opts.screenRefine) this.send({ cmd: 'refine', enabled: true });
     // The runtime's defaults are 10 FPS and no shift; anything else goes over
     // stdin too, so an older runtime only reports an unknown command.
     if (opts.fps !== 10) this.send({ cmd: 'fps', value: opts.fps });
@@ -427,6 +438,16 @@ export class LearnedRuntime {
         this.setStatus({
           ...this.status,
           retarget: {
+            enabled: !!ev.enabled,
+            active: !!ev.active,
+            reason: (ev.reason as string | null) ?? null,
+          },
+        });
+        break;
+      case 'refine':
+        this.setStatus({
+          ...this.status,
+          refine: {
             enabled: !!ev.enabled,
             active: !!ev.active,
             reason: (ev.reason as string | null) ?? null,

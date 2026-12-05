@@ -2426,12 +2426,14 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     camera?: number;
     port?: number;
     retarget?: boolean;
+    screenRefine?: boolean;
     fps?: number;
     historyShift?: 'none' | 'every' | 'alternate';
     tracker?: string;
   };
   const camera = cfg.camera ?? 0;
   const retarget = cfg.retarget ?? false;
+  const screenRefine = cfg.screenRefine ?? false;
   const fps = cfg.fps ?? 10;
   const historyShift = cfg.historyShift ?? 'none';
   const tracker = cfg.tracker ?? 'mg3';
@@ -2642,6 +2644,45 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
                 {t('learned.retargetInactive', {
                   reason: status.retarget.reason ?? '',
                 })}
+              </div>
+            )}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+        <span style={labelStyle}>{t('learned.refine')}</span>
+        <div style={{ flex: 1 }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              fontSize: 12,
+              color: '#ccc',
+            }}
+          >
+            <input
+              type="checkbox"
+              className="vs-learned-refine"
+              checked={screenRefine}
+              onChange={(e) => save({ screenRefine: e.target.checked })}
+              style={{ cursor: 'pointer' }}
+            />
+            {t('learned.refineLabel')}
+          </label>
+          {screenRefine &&
+            status?.state === 'running' &&
+            !status.refine?.active && (
+              <div
+                className="vs-learned-refine-state"
+                style={{ fontSize: 10, color: '#facc15' }}
+              >
+                {status.refine
+                  ? t('learned.refineInactive', {
+                      reason: status.refine.reason ?? '',
+                    })
+                  : t('learned.refineUnsupported')}
               </div>
             )}
         </div>

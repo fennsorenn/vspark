@@ -32,7 +32,7 @@
   "components/editor/PluginAccountsSection.tsx": "30b7c22bbc57",
   "components/editor/PluginsWindow.tsx": "a6ea8b77c57d",
   "components/editor/PresetLibrary.tsx": "5e213dcc738a",
-  "components/editor/PropertiesPanel.tsx": "96aa097c722b",
+  "components/editor/PropertiesPanel.tsx": "96a65699dfba",
   "components/editor/SceneGraph.tsx": "2aca143057c7",
   "components/editor/signal/NodePalette.tsx": "758b37aa1035",
   "components/editor/signal/SignalNodeCard.tsx": "365355ea3176",

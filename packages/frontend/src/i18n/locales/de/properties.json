@@ -476,6 +476,10 @@
     "retarget": "Retarget",
     "retargetLabel": "An die Proportionen des Avatars anpassen",
     "retargetInactive": "Nicht aktiv: {{reason}}",
+    "refine": "Bildabgleich",
+    "refineLabel": "Arme und Hände an das Kamerabild anpassen",
+    "refineInactive": "Nicht aktiv: {{reason}}",
+    "refineUnsupported": "In dieser Runtime-Version nicht verfügbar",
     "tracker": "Tracker",
     "trackerOptions": {
       "mg3": "Merger mg3 (Standard)",
