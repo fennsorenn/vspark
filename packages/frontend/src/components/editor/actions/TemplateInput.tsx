@@ -23,18 +23,22 @@ export interface PlaceholderVocab {
   /** `known: false` — a record: any `name.key` may be filled. */
   available: { name: string; known: boolean }[];
   status(name: string): PlaceholderStatus;
+  /** i18n key of the "not filled" line (`{{list}}`). */
+  missingKey: string;
 }
 
 /** What the action's trigger provides (step inputs). */
 export const triggerVocab = (trigger: ActionSettings | null): PlaceholderVocab => ({
   available: availablePlaceholders(trigger),
   status: (name) => placeholderStatus(trigger, name),
+  missingKey: 'editor.placeholderMissing',
 });
 
 /** A declared list (a plugin form field's `placeholders`). */
 export const listVocab = (names: readonly string[]): PlaceholderVocab => ({
   available: names.map((name) => ({ name, known: true })),
   status: (name) => (names.includes(name) ? 'ok' : 'missing'),
+  missingKey: 'editor.placeholderUnknown',
 });
 
 export function TemplateInput({
@@ -94,7 +98,7 @@ export function TemplateInput({
       </div>
       {missing.length > 0 && (
         <div className="vs-action-placeholder-missing" style={{ fontSize: 10, color: '#e88' }}>
-          {t('editor.placeholderMissing', { list: missing.map((p) => '${' + p + '}').join(' ') })}
+          {t(vocab.missingKey, { list: missing.map((p) => '${' + p + '}').join(' ') })}
         </div>
       )}
       {maybe.length > 0 && (

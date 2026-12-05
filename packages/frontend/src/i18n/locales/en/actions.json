@@ -49,7 +49,8 @@
     "placeholderMissing": "Not provided by this trigger: {{list}}",
     "placeholderMaybe": "Read from the trigger's data if it holds them: {{list}}",
     "placeholderRecord": "Data of the trigger — add the field name after the dot, e.g. ${{{name}}.song}",
-    "expressionHint": "A number or a calculation, e.g. ${message} - 1"
+    "expressionHint": "A number or a calculation, e.g. ${message} - 1",
+    "placeholderUnknown": "Not available in this text: {{list}}"
   },
   "badge": {
     "modified": "Modified",

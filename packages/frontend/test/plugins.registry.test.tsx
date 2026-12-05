@@ -132,7 +132,7 @@ describe('plugin step type', () => {
     await user.clear(text);
     await user.type(text, 'hi ${{titel}{Enter}');
     expect(stepOf('g2').greeting).toBe('hi ${titel}');
-    expect(form.querySelector('.vs-action-placeholder-missing')?.textContent).toContain('${titel}');
+    expect(form.querySelector('.vs-action-placeholder-missing')?.textContent).toBe('Not available in this text: ${titel}');
     await user.selectOptions(container.querySelector('.vs-action-schema-field-mode') as HTMLSelectElement, 'b');
     const desc = logic().get(actionGraphId('g2'))!.descriptor as { nodes: Record<string, unknown> };
     expect(Object.keys(desc.nodes)).toContain('s0_tb');
