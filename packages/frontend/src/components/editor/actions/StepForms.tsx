@@ -5,14 +5,10 @@
  * `${…}` templates over what the trigger provides). `onSetting` paths are
  * relative to the step (the editor prefixes `steps.<i>.`).
  */
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   RESPONSE_TYPES,
-  availablePlaceholders,
-  placeholderStatus,
   stepType,
-  templatePlaceholders,
   type ActionSettings,
   type PayloadRow,
   type StepInput,
@@ -25,11 +21,11 @@ import { FieldEditor } from './FieldEditor';
 import { AccountField, Field, isObj, type OnSetting } from './fields';
 import { effectiveFields, type ResponseFieldValue } from './responseFields';
 import { SchemaForm } from './SchemaForm';
-import { buttonStyle, inputStyle } from './styles';
+import { TemplateInput, triggerVocab } from './TemplateInput';
+import { buttonStyle } from './styles';
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const column = { display: 'flex', flexDirection: 'column', gap: 6 } as const;
-const chip = { fontSize: 10, padding: '0 4px', borderRadius: 3, border: '1px solid #335', background: '#181828', cursor: 'pointer' } as const;
 
 export interface StepFormProps {
   action: ActionRecord;
@@ -37,78 +33,6 @@ export interface StepFormProps {
   /** The action's trigger settings (placeholders). */
   trigger: ActionSettings | null;
   onSetting: OnSetting;
-}
-
-/**
- * A template (or expression) field: commits on blur / Enter like the other
- * draft inputs; below it, the placeholders the trigger provides (click to
- * insert) and the ones the template uses that it does not provide.
- */
-export function TemplateInput({
-  className,
-  value,
-  trigger,
-  onCommit,
-  placeholder,
-}: {
-  className: string;
-  value: string;
-  trigger: ActionSettings | null;
-  onCommit: (v: string) => void;
-  placeholder?: string;
-}) {
-  const { t } = useTranslation('actions');
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const commit = (v = draft) => {
-    if (v !== value) onCommit(v);
-  };
-  const used = templatePlaceholders(draft);
-  const missing = used.filter((p) => placeholderStatus(trigger, p) === 'missing');
-  const maybe = used.filter((p) => placeholderStatus(trigger, p) === 'maybe');
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
-      <input
-        type="text"
-        className={className}
-        value={draft}
-        placeholder={placeholder}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => commit()}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          if (e.key === 'Escape') setDraft(value);
-        }}
-        style={{ ...inputStyle, borderColor: missing.length ? '#c66' : undefined }}
-      />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' }}>
-        {availablePlaceholders(trigger).map((p) => (
-          <button
-            key={p.name}
-            type="button"
-            className="vs-action-placeholder"
-            title={p.known ? undefined : t('editor.placeholderRecord', { name: p.name })}
-            style={{ ...chip, color: p.known ? '#8ab4e8' : '#9a9ab0' }}
-            onClick={() => {
-              const next = `${draft}\${${p.known ? p.name : `${p.name}.`}}`;
-              setDraft(next);
-              if (p.known) commit(next);
-            }}
-          >
-            {'${' + p.name + (p.known ? '' : '.…') + '}'}
-          </button>
-        ))}
-      </div>
-      {missing.length > 0 && (
-        <div className="vs-action-placeholder-missing" style={{ fontSize: 10, color: '#e88' }}>
-          {t('editor.placeholderMissing', { list: missing.map((p) => '${' + p + '}').join(' ') })}
-        </div>
-      )}
-      {maybe.length > 0 && (
-        <div style={{ fontSize: 10, color: '#9a9ab0' }}>{t('editor.placeholderMaybe', { list: maybe.map((p) => '${' + p + '}').join(' ') })}</div>
-      )}
-    </div>
-  );
 }
 
 /** The inputs a step declares, each a template (text) or expression (number). */
@@ -140,7 +64,7 @@ export function StepInputs({
             <TemplateInput
               className={`vs-action-input vs-action-input-${input.name}`}
               value={v}
-              trigger={trigger}
+              vocab={triggerVocab(trigger)}
               onCommit={(nv) => onSetting(`inputs.${input.name}`, nv)}
             />
           </Field>
@@ -200,7 +124,7 @@ function SendTriggerStep({ settings, trigger, onSetting }: StepFormProps) {
           <TemplateInput
             className="vs-action-payload-value"
             value={r.value}
-            trigger={trigger}
+            vocab={triggerVocab(trigger)}
             onCommit={(v) => setRows(rows.map((x, k) => (k === j ? { ...x, value: v } : x)))}
           />
           <button

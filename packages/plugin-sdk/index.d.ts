@@ -149,7 +149,8 @@ export interface FormField {
    *  when there is no translation). `account`: provider id
    *  (`'overlive'` or `'<pluginId>:<provider>'`). */
   provider?: string;
-  /** Placeholders the field accepts (shown as chips under a template field). */
+  /** Placeholders a text field accepts (filled by your node): shown as
+   *  buttons under it; any other `${…}` it uses is flagged in the editor. */
   placeholders?: readonly string[];
   when?: (read: (path: string) => unknown) => boolean;
 }

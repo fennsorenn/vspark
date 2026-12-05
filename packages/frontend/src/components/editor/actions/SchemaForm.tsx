@@ -18,6 +18,7 @@ import {
   type OnSetting,
 } from './fields';
 import { inputStyle } from './styles';
+import { TemplateInput, listVocab } from './TemplateInput';
 
 /** Read a dotted path from the settings. */
 export function readPath(obj: unknown, path: string): unknown {
@@ -92,14 +93,7 @@ function SchemaRow({
 }) {
   const { t } = useTranslation('actions');
   const label = t(field.label);
-  const hint = [
-    field.hint ? t(field.hint) : '',
-    field.placeholders?.length
-      ? field.placeholders.map((p) => '${' + p + '}').join(' ')
-      : '',
-  ]
-    .filter(Boolean)
-    .join(' — ');
+  const hint = field.hint ? t(field.hint) : '';
   const set = (v: unknown) => onSetting(field.path, v);
   const str = typeof value === 'string' ? value : '';
   const num = typeof value === 'number' ? value : (field.min ?? 0);
@@ -170,6 +164,14 @@ function SchemaRow({
       // text / textarea / list: a list is kept as text (comma / newline
       // separated) and split by the kind's normalize.
       const text = Array.isArray(value) ? value.join(', ') : str;
+      // A text with declared placeholders: buttons to insert them, and the
+      // ones it uses that the field does not offer flagged.
+      if (field.placeholders?.length && field.control !== 'list')
+        return (
+          <Field label={label} hint={hint || undefined}>
+            <TemplateInput className={handle(field.path)} value={text} vocab={listVocab(field.placeholders)} onCommit={set} />
+          </Field>
+        );
       return (
         <Field label={label} hint={hint || undefined}>
           <DraftText className={handle(field.path)} value={text} onCommit={set} />

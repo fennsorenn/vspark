@@ -123,6 +123,16 @@ describe('plugin step type', () => {
     await user.type(text, 'hello{Enter}');
     expect(stepOf('g2').greeting).toBe('hello');
     expect(actions().get('g2')!.templateFingerprint).toBe(fp);
+    // Declared placeholders: a button inserts one; others are flagged.
+    const form = container.querySelector('.vs-action-schema-form')!;
+    expect([...form.querySelectorAll('.vs-action-placeholder')].map((c) => c.textContent)).toEqual(['${user}']);
+    await user.click(form.querySelector('.vs-action-placeholder')!);
+    expect(stepOf('g2').greeting).toBe('hello${user}');
+    expect(form.querySelector('.vs-action-placeholder-missing')).toBeNull();
+    await user.clear(text);
+    await user.type(text, 'hi ${{titel}{Enter}');
+    expect(stepOf('g2').greeting).toBe('hi ${titel}');
+    expect(form.querySelector('.vs-action-placeholder-missing')?.textContent).toContain('${titel}');
     await user.selectOptions(container.querySelector('.vs-action-schema-field-mode') as HTMLSelectElement, 'b');
     const desc = logic().get(actionGraphId('g2'))!.descriptor as { nodes: Record<string, unknown> };
     expect(Object.keys(desc.nodes)).toContain('s0_tb');
