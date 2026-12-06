@@ -876,7 +876,9 @@ export function splitPluginDocId(id: string): {
     : { server: id.slice(0, i), pluginId: id.slice(i + 1) };
 }
 
-/** A `plugin_account` mesh document. Tokens are not part of it. */
+/** A `plugin_account` mesh document. Tokens are not part of it. For an
+ *  `api_key` account, `identity` is `{ fields, hasSecret }`: the non-secret
+ *  values and which secret ones are set (`PluginApiKeyIdentity`). */
 export interface PluginAccountDoc {
   id: string;
   projectId: string;
@@ -886,6 +888,12 @@ export interface PluginAccountDoc {
   identity: Record<string, unknown>;
   isDefault: boolean;
   createdAt?: string;
+}
+
+/** `identity` of an `api_key` plugin account. */
+export interface PluginApiKeyIdentity {
+  fields: Record<string, string>;
+  hasSecret: Record<string, true>;
 }
 
 /** A `plugin_app` mesh document: a provider's app credentials in a project,
@@ -906,7 +914,19 @@ export interface PluginProviderInfo {
   id: string;
   /** i18n key in the plugin namespace. */
   label: string;
+  /** Absent: `oauth_pkce` (sign in with Connect). `api_key`: accounts are
+   *  typed in (`accountFields`), saved with `save_api_key_account`. */
+  kind?: 'api_key';
   appFields: { path: string; label: string; hint?: string; secret?: boolean }[];
+  /** `api_key` only: the fields of one account. */
+  accountFields?: {
+    path: string;
+    label: string;
+    hint?: string;
+    placeholder?: string;
+    secret?: boolean;
+    required?: boolean;
+  }[];
   /** i18n key of a markdown walkthrough; `{{redirectUri}}` is filled in. */
   setupHelp?: string;
   /** The redirect URI to register with the provider. */
@@ -999,4 +1019,16 @@ export type PluginCommand =
       field: string;
       value: string;
     }
+  /** Create (no `accountId`) or update an `api_key` account. Secret values
+   *  stay on the server; an empty or missing secret keeps the stored one. */
+  | {
+      action: 'save_api_key_account';
+      projectId: string;
+      provider: string;
+      accountId?: string;
+      label?: string;
+      values: Record<string, string>;
+    }
+  /** Run an `api_key` provider's check again for one account. */
+  | { action: 'check_api_key_account'; accountId: string }
   | { action: 'restart' };

@@ -17,6 +17,7 @@ import type { PluginDoc } from '@vspark/shared/types';
 import type { LoadedPlugin } from '../plugins/loader.js';
 import { PROVIDERS } from '../plugins/accounts/store.js';
 import { oauthRedirectUri } from '../plugins/accounts/oauth.js';
+import { isRequired } from '../plugins/accounts/apiKey.js';
 
 export const PLUGIN_RTYPE = 'plugin';
 
@@ -99,12 +100,27 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
       .map((pr) => ({
         id: pr.fullId,
         label: pr.label,
-        appFields: pr.auth.appFields.map((f) => ({
-          path: f.path,
-          label: f.label,
-          ...(f.hint ? { hint: f.hint } : {}),
-          ...(f.secret ? { secret: true } : {}),
-        })),
+        ...(pr.auth.kind === 'api_key'
+          ? {
+              kind: 'api_key' as const,
+              appFields: [],
+              accountFields: pr.auth.fields.map((f) => ({
+                path: f.path,
+                label: f.label,
+                ...(f.hint ? { hint: f.hint } : {}),
+                ...(f.placeholder ? { placeholder: f.placeholder } : {}),
+                ...(f.secret ? { secret: true } : {}),
+                ...(isRequired(f) ? { required: true } : {}),
+              })),
+            }
+          : {
+              appFields: pr.auth.appFields.map((f) => ({
+                path: f.path,
+                label: f.label,
+                ...(f.hint ? { hint: f.hint } : {}),
+                ...(f.secret ? { secret: true } : {}),
+              })),
+            }),
         ...(pr.setupHelp ? { setupHelp: pr.setupHelp } : {}),
         redirectUri: oauthRedirectUri(),
       })),

@@ -228,6 +228,9 @@ export interface CompositeSetting {
   /** Slider shown as 0–100 %. */
   percent?: boolean;
   links?: SettingLink[];
+  /** `account`: whose accounts to list — `overlive` (default) or a plugin
+   *  provider `<pluginId>:<provider>`. */
+  provider?: string;
   get?: (v: CompositeView) => unknown;
   set?: (v: CompositeView, value: unknown) => FieldWrite[];
   /** Shown only when this holds (e.g. the account only for platform

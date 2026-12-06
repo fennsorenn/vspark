@@ -261,3 +261,177 @@ describe('secret app fields (stop-gap)', () => {
     PROVIDERS.delete('hello:conf');
   });
 });
+
+describe('api_key accounts', () => {
+  let verifyCalls: Record<string, string>[];
+  let verifyResult: () => Promise<{ label?: string } | void>;
+  const api = () => createAccountsApi('hello', () => {});
+  const defineKeyed = (withVerify = true) =>
+    api().defineProvider({
+      id: 'keyed',
+      label: 'account.provider',
+      auth: {
+        kind: 'api_key',
+        fields: [
+          { path: 'baseUrl', control: 'text', label: 'url', placeholder: 'https://api.example.test' },
+          { path: 'apiKey', control: 'text', label: 'key', secret: true },
+          { path: 'org', control: 'text', label: 'org' },
+        ],
+      },
+      ...(withVerify
+        ? {
+            verify: (values: Record<string, string>) => {
+              verifyCalls.push(values);
+              return verifyResult();
+            },
+          }
+        : {}),
+    });
+  const save = async (cmd: Record<string, unknown>) => {
+    const { saveApiKeyAccount } = await import('../src/plugins/accounts/apiKey.js');
+    return saveApiKeyAccount({ projectId, provider: 'hello:keyed', values: {}, ...cmd } as never);
+  };
+  const row = (id: string) =>
+    JSON.parse(
+      (getDb().prepare('SELECT credentials FROM plugin_accounts WHERE id = ?').get(id) as { credentials: string })
+        .credentials
+    );
+
+  beforeEach(() => {
+    verifyCalls = [];
+    verifyResult = async () => ({ label: 'Acme org' });
+  });
+  afterEach(async () => {
+    const { PROVIDERS } = await import('../src/plugins/accounts/store.js');
+    PROVIDERS.delete('hello:keyed');
+  });
+
+  it('the plugin document describes the account fields', () => {
+    defineKeyed();
+    publishPlugins(host.list());
+    const doc = pluginCollection()!.get(`${getMeshPeer()!.id}:hello`)!;
+    expect(doc.providers.find((p) => p.id === 'hello:keyed')).toEqual({
+      id: 'hello:keyed',
+      label: 'account.provider',
+      kind: 'api_key',
+      appFields: [],
+      accountFields: [
+        { path: 'baseUrl', label: 'url', placeholder: 'https://api.example.test' },
+        { path: 'apiKey', label: 'key', secret: true, required: true },
+        { path: 'org', label: 'org' },
+      ],
+      redirectUri: oauthRedirectUri(),
+    });
+  });
+
+  it('creates an account: secrets only server-side, label from verify, connected, default', async () => {
+    defineKeyed();
+    const changed: string[] = [];
+    api().onChanged((p) => changed.push(p));
+    const out = await save({ values: { baseUrl: ' https://x.test ', apiKey: 'sk-123', junk: 'dropped' } });
+    expect(out).toMatchObject({ ok: true });
+    const id = out.accountId!;
+    const doc = accounts().get(id) as Record<string, unknown>;
+    expect(doc).toMatchObject({
+      provider: 'hello:keyed',
+      label: 'Acme org',
+      isDefault: true,
+      identity: { fields: { baseUrl: 'https://x.test' }, hasSecret: { apiKey: true } },
+    });
+    expect(JSON.stringify(doc)).not.toContain('sk-123');
+    expect(row(id)).toEqual({ apiKey: { baseUrl: 'https://x.test', apiKey: 'sk-123' } });
+    expect(verifyCalls).toEqual([{ baseUrl: 'https://x.test', apiKey: 'sk-123' }]);
+    expect(status(id)?.status).toBe('connected');
+    expect(api().credentials(id)).toEqual({ baseUrl: 'https://x.test', apiKey: 'sk-123' });
+    // Another plugin cannot read them.
+    expect(createAccountsApi('other', () => {}).credentials(id)).toBeUndefined();
+    expect(changed).toContain(projectId);
+  });
+
+  it('refuses a missing required secret, unknown providers, projects and accounts', async () => {
+    defineKeyed();
+    expect(await save({ values: { baseUrl: 'u' } })).toEqual({ ok: false, error: 'missing_field:apiKey' });
+    expect(await save({ provider: 'hello:svc', values: { apiKey: 'k' } })).toEqual({
+      ok: false,
+      error: 'unknown_provider',
+    });
+    expect(await save({ projectId: 'nope', values: { apiKey: 'k' } })).toEqual({ ok: false, error: 'unknown_project' });
+    expect(await save({ accountId: 'nope', values: { apiKey: 'k' } })).toEqual({ ok: false, error: 'unknown_account' });
+  });
+
+  it('updates in place: an empty secret keeps the stored one, an empty field clears; user label wins', async () => {
+    defineKeyed();
+    const id = (await save({ label: 'Mine', values: { apiKey: 'k1', org: 'o' } })).accountId!;
+    expect((accounts().get(id) as { label: string }).label).toBe('Mine');
+    const out = await save({ accountId: id, values: { apiKey: '', org: '', baseUrl: 'b' } });
+    expect(out).toEqual({ ok: true, accountId: id });
+    expect(row(id)).toEqual({ apiKey: { apiKey: 'k1', baseUrl: 'b' } });
+    expect((accounts().get(id) as { label: string }).label).toBe('Mine');
+    // A second account is not the default.
+    const id2 = (await save({ values: { apiKey: 'k2' } })).accountId!;
+    expect((accounts().get(id2) as { isDefault: boolean }).isDefault).toBe(false);
+    expect(api().defaultFor(projectId, 'hello:keyed')?.id).toBe(id);
+  });
+
+  it('a failing check saves the account with an error status; check again recovers', async () => {
+    defineKeyed();
+    verifyResult = async () => {
+      throw new Error('401 Unauthorized');
+    };
+    const id = (await save({ values: { apiKey: 'bad' } })).accountId!;
+    expect(accounts().get(id)).toBeTruthy();
+    expect(statusCollection()!.get(`plugin_account:${id}`)).toMatchObject({
+      status: 'error',
+      message: '401 Unauthorized',
+    });
+    verifyResult = async () => undefined;
+    const { checkApiKeyAccount } = await import('../src/plugins/accounts/apiKey.js');
+    expect(await checkApiKeyAccount(id)).toEqual({ ok: true, accountId: id });
+    expect(status(id)?.status).toBe('connected');
+    expect(await checkApiKeyAccount('nope')).toEqual({ ok: false, error: 'unknown_account' });
+  });
+
+  it('without verify, a saved account counts as connected', async () => {
+    defineKeyed(false);
+    const id = (await save({ values: { apiKey: 'k' } })).accountId!;
+    expect(status(id)?.status).toBe('connected');
+  });
+
+  it('api_key providers have no sign-in, tokens or app secrets', async () => {
+    defineKeyed();
+    const start = await request(app).get('/api/plugin-auth/start').query({ provider: 'hello:keyed', projectId });
+    expect(start.status).toBe(400);
+    const { setAppSecret } = await import('../src/plugins/accounts/store.js');
+    expect(await setAppSecret(projectId, 'hello:keyed', 'apiKey', 'x')).toEqual({ ok: false, error: 'not_a_secret' });
+    const id = (await save({ values: { apiKey: 'k' } })).accountId!;
+    await expect(api().withToken(id, async (t) => t)).rejects.toBeInstanceOf(ReauthRequired);
+    // An OAuth account has no api_key values.
+    expect(api().credentials('nope')).toBeUndefined();
+  });
+
+  it('defineProvider validates the auth kind and fields', () => {
+    const def = (auth: unknown, extra: Record<string, unknown> = {}) => () =>
+      api().defineProvider({ id: 'bad', label: 'l', auth, ...extra } as never);
+    expect(def({ kind: 'api_key', fields: [] })).toThrow(/needs fields/);
+    expect(def({ kind: 'api_key', fields: [{ path: 'a b' }] })).toThrow(/invalid or duplicate/);
+    expect(def({ kind: 'api_key', fields: [{ path: 'a' }, { path: 'a' }] })).toThrow(/invalid or duplicate/);
+    expect(def({ kind: 'magic' })).toThrow(/unknown auth kind/);
+    expect(
+      def({ kind: 'oauth_pkce', authorizeUrl: 'u', tokenUrl: 't', scopes: [], appFields: [] })
+    ).toThrow(/needs fetchIdentity/);
+  });
+
+  it('the plugin command routes save and check', async () => {
+    defineKeyed();
+    const { PluginManager } = await import('../src/plugins/manager.js');
+    const m = Object.create(PluginManager.prototype) as InstanceType<typeof PluginManager>;
+    const out = (await m.handle({
+      action: 'save_api_key_account',
+      projectId,
+      provider: 'hello:keyed',
+      values: { apiKey: 'k' },
+    })) as { ok: boolean; accountId?: string };
+    expect(out.ok).toBe(true);
+    expect(await m.handle({ action: 'check_api_key_account', accountId: out.accountId! })).toMatchObject({ ok: true });
+  });
+});

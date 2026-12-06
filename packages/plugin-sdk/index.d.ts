@@ -538,35 +538,67 @@ export interface AccountRow<Identity = Record<string, unknown>> {
   isDefault: boolean;
 }
 
+/** A field of an `api_key` account, typed in per account in the Accounts
+ *  window. Since SDK 0.2.2. */
+export interface AccountField {
+  path: string;
+  control: 'text';
+  /** i18n key. */
+  label: string;
+  hint?: string;
+  /** Literal placeholder text (e.g. a default URL). */
+  placeholder?: string;
+  /** Kept server-side only; the editor shows whether it is set, never the value. */
+  secret?: boolean;
+  /** Must be filled to save. Default: true for secret fields, false otherwise. */
+  required?: boolean;
+}
+
+export interface OAuthPkceAuth {
+  kind: 'oauth_pkce';
+  authorizeUrl: string;
+  tokenUrl: string;
+  scopes: readonly string[];
+  /** App credentials the user enters once per project (e.g. `clientId`). */
+  /** `secret: true` (e.g. `clientSecret`): kept server-side only and sent to
+   *  the token endpoint as `client_secret`; the editor shows only whether it
+   *  is set. */
+  appFields: readonly {
+    path: string;
+    control: 'text';
+    label: string;
+    hint?: string;
+    secret?: boolean;
+  }[];
+  /** Extra authorize params. */
+  extraParams?: Record<string, string>;
+}
+
+/** Accounts made of values the user types in (base URL, API key, …) — no
+ *  sign-in. Read them with `ctx.accounts.credentials(accountId)`. Since SDK
+ *  0.2.2. */
+export interface ApiKeyAuth {
+  kind: 'api_key';
+  fields: readonly AccountField[];
+}
+
 export interface AccountProviderDef<Identity = Record<string, unknown>> {
   /** Unique within the plugin. Full id: `<pluginId>:<id>`. */
   id: string;
   /** i18n key. */
   label: string;
   icon?: string;
-  auth: {
-    kind: 'oauth_pkce';
-    authorizeUrl: string;
-    tokenUrl: string;
-    scopes: readonly string[];
-    /** App credentials the user enters once per project (e.g. `clientId`). */
-    /** `secret: true` (e.g. `clientSecret`): kept server-side only and sent to
-     *  the token endpoint as `client_secret`; the editor shows only whether it
-     *  is set. */
-    appFields: readonly {
-      path: string;
-      control: 'text';
-      label: string;
-      hint?: string;
-      secret?: boolean;
-    }[];
-    /** Extra authorize params. */
-    extraParams?: Record<string, string>;
-  };
-  /** Called after a token exchange; returns the identity shown in the list. */
-  fetchIdentity(
+  auth: OAuthPkceAuth | ApiKeyAuth;
+  /** `oauth_pkce` (required): called after a token exchange; returns the
+   *  identity shown in the list. */
+  fetchIdentity?(
     tokens: OAuthTokens
   ): Promise<{ label: string; identity: Identity & Record<string, unknown> }>;
+  /** `api_key` (optional): check the values when an account is saved or
+   *  checked again. Resolve to mark it connected (optionally with a label for
+   *  an account the user did not name); reject to mark it `error` with the
+   *  message. Runs at most 15 s. */
+  verify?(values: Record<string, string>): Promise<{ label?: string } | void>;
   /** i18n key of a setup walkthrough shown in the add dialog (markdown). */
   setupHelp?: string;
 }
@@ -583,6 +615,9 @@ export interface AccountsApi {
     accountId: string,
     fn: (accessToken: string) => Promise<T>
   ): Promise<T>;
+  /** `api_key` accounts: the account's values, secret ones included
+   *  (undefined for an unknown account or another kind). Since SDK 0.2.2. */
+  credentials(accountId: string): Record<string, string> | undefined;
   /** Forces a refresh on the next `withToken` (e.g. after a 401). */
   invalidate(accountId: string): void;
   setStatus(accountId: string, status: AccountStatus, message?: string): void;

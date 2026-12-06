@@ -6,6 +6,7 @@
  */
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { useCollection, useMeshDoc, useMeshSubtree } from '@vspark/mesh-react';
 import {
   readSetting,
@@ -280,6 +281,7 @@ function SettingControl({
       ? triggerBases(names as string[])
       : names;
   const accounts = useEditorStore((st) => st.overliveAccounts);
+  const projectId = useEditorStore((st) => st.projectId);
   const str = typeof value === 'string' ? value : '';
 
   switch (s.control) {
@@ -417,6 +419,17 @@ function SettingControl({
       );
     }
     case 'account': {
+      if (s.provider && s.provider !== 'overlive')
+        return (
+          <PluginAccountSelect
+            className={`vs-composite-setting ${keyClass}`}
+            provider={s.provider}
+            projectId={projectId ?? ''}
+            value={str}
+            onChange={onChange}
+            style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+          />
+        );
       const known = !str || accounts.some((a) => a.id === str);
       return (
         <select
