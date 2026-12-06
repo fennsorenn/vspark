@@ -26,13 +26,26 @@ While the Actions tab is open, the drawer at the bottom has three modes:
 - **Steps**: start an action from a step; it comes with a fitting trigger,
   which you can change.
 
-**All** shows everything, **Built-in** what vspark comes with, and each
-installed plugin has a tab of its own. Type in the search box to find something
-by name. Click a card to add a new action.
+The tabs sort the cards by category: **All** shows everything, the others
+*Chat*, *Stream events*, *Input*, *Automation*, *Animation*, *Avatar*, *Media*
+and *Scene*. A plugin's triggers and steps either join one of these or get a
+tab of their own, named after the plugin. Type in the search box to find
+something by name.
+
+Each card has buttons that say what they do:
+
+- **New action** adds a new action from the card.
+- **Use as trigger** (trigger cards) makes it the trigger of the action that is
+  open — it replaces the old one. The current trigger's button is greyed out.
+- **Add step** (step cards) adds it as the last step of the open action.
+
+The drawer shows which action is open; with none open, cards only create new
+actions.
 
 The new action opens in the main area right away. In the list on the left,
-actions are grouped **by step** or — with the selector at the top — **by
-trigger**.
+actions are grouped **by trigger category** — or, with the selector at the top,
+by step category, by trigger or by step. The step groupings go by the first
+step. Each row shows the action's name, its trigger, and one line per step.
 
 - Click a row to edit that action.
 - The checkbox at the start of a row turns the action on or off without deleting
@@ -47,13 +60,16 @@ An action's settings have three parts:
 
 - **Trigger**: what starts the action, with its own settings (the shortcut, the
   command, the reward, …). **Change trigger** switches the drawer to
-  *Triggers*; click the new one (`Esc` cancels). The steps and options stay.
+  *Triggers*; click **Use as trigger** on the new one. The steps and options
+  stay.
 - **Options**: how often the action may run — [who may use it](#chat_command),
   a [cooldown](#cooldown), a cooldown **per viewer**, and a [counter](#counter).
   Only the options the trigger supports are shown: a hotkey has no viewer, so
   it has no rank or per-viewer cooldown.
-- **Steps**: what the action does. **Add step** and **Change** pick a step in
-  the drawer; **Remove** deletes one. With more than one step you choose how
+- **Steps**: what the action does. **Add step** switches the drawer to
+  *Steps*; click **Add step** on a card to add it at the end. **Remove** deletes
+  one — to swap a step, add the new one and remove the old. With more than one
+  step you choose how
   they run:
   - *Run all, in order* — every run does every step.
   - *One per run, in turn* — each run does the next step, then starts over.

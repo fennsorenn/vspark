@@ -5,7 +5,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 /**
  * Control-coverage spec: the built-in triggers' and steps' forms and the
  * options (trigger → steps model). Sibling of cov-actions.spec.ts (lifecycle,
- * drawer, slots).
+ * drawer, card buttons).
  *
  * Targeted `vs-` handles:
  *   vs-action-card-triggers-<type>, vs-action-command, vs-action-aliases,
@@ -75,13 +75,13 @@ async function openActionsTab(page: Page, projectId: string): Promise<void> {
  *  Returns the editor and the action's REST read-back getter. */
 async function addWith(page: Page, request: APIRequestContext, projectId: string, trigger: string, step?: string) {
   await page.locator('.vs-action-drawer-mode-triggers').click();
-  await page.locator(`.vs-action-card-triggers-${trigger}`).click();
+  await page.locator(`.vs-action-card-triggers-${trigger} .vs-action-card-new`).click();
   await expect.poll(async () => (await byTrigger(request, projectId, trigger)).length).toBe(1);
   const editor = page.locator('.vs-action-editor');
   await expect(editor.locator('.vs-action-trigger-card')).toBeVisible();
   if (step) {
     await editor.locator('.vs-action-add-step').click();
-    await page.locator(`.vs-action-card-steps-${step}`).click();
+    await page.locator(`.vs-action-card-steps-${step} .vs-action-card-add`).click();
     await expect.poll(async () => Object.keys((await byTrigger(request, projectId, trigger))[0]?.settings.steps ?? {}).length).toBe(1);
   }
   const read = async () => (await byTrigger(request, projectId, trigger))[0];
@@ -207,6 +207,7 @@ test('Actions: chat message / keyword / combo / redemption / named trigger forms
     const { editor, read } = await addWith(page, request, projectId, 'named_trigger', 'spawn_clip');
     await commit(editor.locator('.vs-action-trigger-name'), 'raid');
     await expect.poll(async () => (await read())?.settings.trigger.name).toBe('raid');
+    await page.locator('.vs-action-grouping').selectOption('step');
     await page.locator('.vs-action-group-step-spawn_clip .vs-action-group-add').click();
     await expect
       .poll(async () => (await actionsOf(request, projectId)).filter((a) => a.settings?.steps?.['0']?.type === 'spawn_clip').length)

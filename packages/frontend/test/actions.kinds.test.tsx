@@ -75,7 +75,7 @@ const open = async (user: ReturnType<typeof userEvent.setup>, c: HTMLElement) =>
 const q = (c: HTMLElement, sel: string) => c.querySelector(sel)!;
 
 beforeEach(() => {
-  useEditorStore.setState({ activeActionId: null, actionSlot: null, actionGrouping: 'step' });
+  useEditorStore.setState({ activeActionId: null, actionDrawerMode: 'actions', actionGrouping: 'step' });
   seedEditor({ projectId: P, nodes: [] });
   useEditorStore.setState({ overliveAccounts: [{ id: 'acc-2', label: 'Bot' }] as never });
 });

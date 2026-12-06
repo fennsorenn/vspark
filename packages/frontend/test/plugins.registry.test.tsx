@@ -34,7 +34,8 @@ import { useEditorStore } from '../src/store/editorStore';
 const P = 'proj-plugins';
 const actions = () => testPeer().collection<ActionRecord>('action');
 const logic = () => testPeer().collection<Record<string, unknown>>('logic');
-const settingsOf = (id: string) => actions().get(id)!.settings as Record<string, any>;
+const settingsOf = (id: string) =>
+  actions().get(id)!.settings as Record<string, any>;
 
 const greeter: StepTypeDef = {
   type: 'demo_greeter',
@@ -42,13 +43,35 @@ const greeter: StepTypeDef = {
   icon: '👋',
   shapeFields: ['mode'],
   form: [
-    { path: 'mode', control: 'select', label: 'field.mode', options: ['a', 'b'] },
-    { path: 'greeting', control: 'text', label: 'field.greeting', placeholders: ['user'] },
+    {
+      path: 'mode',
+      control: 'select',
+      label: 'field.mode',
+      options: ['a', 'b'],
+    },
+    {
+      path: 'greeting',
+      control: 'text',
+      label: 'field.greeting',
+      placeholders: ['user'],
+    },
     { path: 'loud', control: 'toggle', label: 'field.loud' },
-    { path: 'repeat', control: 'number', label: 'field.repeat', min: 1, when: (r) => r('loud') === true },
+    {
+      path: 'repeat',
+      control: 'number',
+      label: 'field.repeat',
+      min: 1,
+      when: (r) => r('loud') === true,
+    },
   ],
   defaults: () => ({ mode: 'a', greeting: '', loud: false, repeat: 1 }),
-  normalize: (raw) => ({ mode: 'a', greeting: '', loud: false, repeat: 1, ...(raw as object) }),
+  normalize: (raw) => ({
+    mode: 'a',
+    greeting: '',
+    loud: false,
+    repeat: 1,
+    ...(raw as object),
+  }),
   build: (b, shape, ctx) => {
     const id = b.node(shape.mode === 'b' ? 'tb' : 'ta', 'log', 280, 0);
     for (const f of ctx.fire) b.wire(f[0], f[1], id, 'in');
@@ -57,13 +80,34 @@ const greeter: StepTypeDef = {
 };
 
 function seedStep(id: string, step: string) {
-  const settings = normalizeActionSettings({ trigger: { type: 'named_trigger', name: 'x' }, steps: [{ type: step }] });
+  const settings = normalizeActionSettings({
+    trigger: { type: 'named_trigger', name: 'x' },
+    steps: [{ type: step }],
+  });
   logic().put(
-    { id: actionGraphId(id), ownerKind: 'action', ownerId: id, name: id, enabled: true, descriptor: toDescriptorDoc(buildActionGraph(ACTION_KIND, settings, actionGraphId(id), id)) },
+    {
+      id: actionGraphId(id),
+      ownerKind: 'action',
+      ownerId: id,
+      name: id,
+      enabled: true,
+      descriptor: toDescriptorDoc(
+        buildActionGraph(ACTION_KIND, settings, actionGraphId(id), id)
+      ),
+    },
     { v: { t: 1, c: 0, n: 'seed' } }
   );
   actions().put(
-    { id, projectId: P, kind: ACTION_KIND, name: id, enabled: true, settings, templateFingerprint: templateFingerprint(ACTION_KIND, settings), createdAt: `2026-01-01-${id}` },
+    {
+      id,
+      projectId: P,
+      kind: ACTION_KIND,
+      name: id,
+      enabled: true,
+      settings,
+      templateFingerprint: templateFingerprint(ACTION_KIND, settings),
+      createdAt: `2026-01-01-${id}`,
+    },
     { v: { t: 1, c: 0, n: 'seed' } }
   );
 }
@@ -83,10 +127,19 @@ beforeEach(() => {
     PLUGIN_ACTIONS_SDK.sinkStep('demo_beep', {
       nodeKind: 'demo_beep',
       fields: ['pitch'],
-      form: [{ path: 'pitch', control: 'slider', label: 'field.pitch', min: 0, max: 10 }],
+      form: [
+        {
+          path: 'pitch',
+          control: 'slider',
+          label: 'field.pitch',
+          min: 0,
+          max: 10,
+        },
+      ],
+      category: 'media', // joins the built-in category
     })
   );
-  useEditorStore.setState({ activeActionId: null });
+  useEditorStore.setState({ activeActionId: null, actionGrouping: 'step' });
   seedEditor({ projectId: P, nodes: [] });
 });
 
@@ -96,21 +149,30 @@ afterEach(() => {
 });
 
 describe('plugin step type', () => {
-  const stepOf = (id: string) => settingsOf(id).steps['0'] as Record<string, unknown>;
+  const stepOf = (id: string) =>
+    settingsOf(id).steps['0'] as Record<string, unknown>;
 
   it('groups by the plugin step and renders its generated form in the step', async () => {
     seedStep('g1', 'demo_greeter');
     const user = userEvent.setup();
     const { container } = renderPanel();
-    expect(container.querySelector('.vs-action-group-step-demo_greeter')).not.toBeNull();
+    expect(
+      container.querySelector('.vs-action-group-step-demo_greeter')
+    ).not.toBeNull();
     await user.click(container.querySelector('.vs-action-row')!);
-    const form = container.querySelector('.vs-action-step-0 .vs-action-schema-form')!;
-    expect(form.querySelector('.vs-action-schema-field-greeting')).not.toBeNull();
+    const form = container.querySelector(
+      '.vs-action-step-0 .vs-action-schema-form'
+    )!;
+    expect(
+      form.querySelector('.vs-action-schema-field-greeting')
+    ).not.toBeNull();
     // `repeat` is hidden until `loud` is on.
     expect(form.querySelector('.vs-action-schema-field-repeat')).toBeNull();
     await user.click(form.querySelector('.vs-action-schema-field-loud')!);
     expect(stepOf('g1').loud).toBe(true);
-    expect(container.querySelector('.vs-action-schema-field-repeat')).not.toBeNull();
+    expect(
+      container.querySelector('.vs-action-schema-field-repeat')
+    ).not.toBeNull();
   });
 
   it('a text field is a value write; a shape select rebuilds the graph', async () => {
@@ -119,22 +181,37 @@ describe('plugin step type', () => {
     const { container } = renderPanel();
     await user.click(container.querySelector('.vs-action-row')!);
     const fp = actions().get('g2')!.templateFingerprint;
-    const text = container.querySelector('.vs-action-schema-field-greeting') as HTMLInputElement;
+    const text = container.querySelector(
+      '.vs-action-schema-field-greeting'
+    ) as HTMLInputElement;
     await user.type(text, 'hello{Enter}');
     expect(stepOf('g2').greeting).toBe('hello');
     expect(actions().get('g2')!.templateFingerprint).toBe(fp);
     // Declared placeholders: a button inserts one; others are flagged.
     const form = container.querySelector('.vs-action-schema-form')!;
-    expect([...form.querySelectorAll('.vs-action-placeholder')].map((c) => c.textContent)).toEqual(['${user}']);
+    expect(
+      [...form.querySelectorAll('.vs-action-placeholder')].map(
+        (c) => c.textContent
+      )
+    ).toEqual(['${user}']);
     await user.click(form.querySelector('.vs-action-placeholder')!);
     expect(stepOf('g2').greeting).toBe('hello${user}');
     expect(form.querySelector('.vs-action-placeholder-missing')).toBeNull();
     await user.clear(text);
     await user.type(text, 'hi ${{titel}{Enter}');
     expect(stepOf('g2').greeting).toBe('hi ${titel}');
-    expect(form.querySelector('.vs-action-placeholder-missing')?.textContent).toBe('Not available in this text: ${titel}');
-    await user.selectOptions(container.querySelector('.vs-action-schema-field-mode') as HTMLSelectElement, 'b');
-    const desc = logic().get(actionGraphId('g2'))!.descriptor as { nodes: Record<string, unknown> };
+    expect(
+      form.querySelector('.vs-action-placeholder-missing')?.textContent
+    ).toBe('Not available in this text: ${titel}');
+    await user.selectOptions(
+      container.querySelector(
+        '.vs-action-schema-field-mode'
+      ) as HTMLSelectElement,
+      'b'
+    );
+    const desc = logic().get(actionGraphId('g2'))!.descriptor as {
+      nodes: Record<string, unknown>;
+    };
     expect(Object.keys(desc.nodes)).toContain('s0_tb');
   });
 
@@ -149,10 +226,17 @@ describe('plugin step type', () => {
 });
 
 describe('action drawer', () => {
-  it('gives each plugin its own tab, named after the plugin', async () => {
+  it('a plugin type without a category gets a tab named after the plugin; one naming a built-in category joins it', async () => {
     testPeer()
       .collection<Record<string, unknown>>('plugin')
-      .put({ id: 'srv:demo', pluginId: 'demo', name: { en: 'Demo Plugin' } } as never, { v: { t: 1, c: 0, n: 'seed' } });
+      .put(
+        {
+          id: 'srv:demo',
+          pluginId: 'demo',
+          name: { en: 'Demo Plugin' },
+        } as never,
+        { v: { t: 1, c: 0, n: 'seed' } }
+      );
     const user = userEvent.setup();
     const { container } = renderWithProviders(
       <DialogProvider>
@@ -163,19 +247,43 @@ describe('action drawer', () => {
     const tab = container.querySelector('.vs-action-drawer-tab-plugin-demo')!;
     expect(tab.textContent).toBe('Demo Plugin');
     await user.click(tab);
-    const cards = [...container.querySelectorAll('.vs-action-card')].map((c) => c.className);
-    expect(cards).toEqual([expect.stringContaining('vs-action-card-steps-demo_greeter'), expect.stringContaining('vs-action-card-steps-demo_beep')]);
-    await user.click(container.querySelector('.vs-action-drawer-tab-builtin')!);
-    expect(container.querySelector('.vs-action-card-steps-demo_beep')).toBeNull();
+    const cards = [...container.querySelectorAll('.vs-action-card')].map(
+      (c) => c.className
+    );
+    expect(cards).toEqual([
+      expect.stringContaining('vs-action-card-steps-demo_greeter'),
+    ]);
+    await user.click(container.querySelector('.vs-action-drawer-tab-media')!);
+    expect(
+      container.querySelector('.vs-action-card-steps-demo_beep')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('.vs-action-card-steps-play_sound')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('.vs-action-card-steps-demo_greeter')
+    ).toBeNull();
   });
 });
 
 describe('plugin composite', () => {
   it('joins the palette defs with a default icon and a plugin label key', () => {
-    registerCompositeDef('demo', { type: 'demo_banner', presetId: 'plugin:demo:banner', rootRtype: 'compose_layer', label: 'Banner' });
+    registerCompositeDef('demo', {
+      type: 'demo_banner',
+      presetId: 'plugin:demo:banner',
+      rootRtype: 'compose_layer',
+      label: 'Banner',
+    });
     const def = COMPOSITE_DEFS.find((d) => d.type === 'demo_banner')!;
     expect(def.icon).toBeDefined();
     expect(compositeLabelKey(def)).toBe('plugin-demo:type.demo_banner');
-    expect(() => registerCompositeDef('demo', { type: 'alert', presetId: 'x', rootRtype: 'compose_layer', label: 'x' })).toThrow();
+    expect(() =>
+      registerCompositeDef('demo', {
+        type: 'alert',
+        presetId: 'x',
+        rootRtype: 'compose_layer',
+        label: 'x',
+      })
+    ).toThrow();
   });
 });

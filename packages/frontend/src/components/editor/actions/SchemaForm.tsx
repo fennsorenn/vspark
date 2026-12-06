@@ -63,12 +63,17 @@ function PluginAccountSelect({
   onChange: (v: string) => void;
 }) {
   const { t } = useTranslation('actions');
-  const accounts = useMeshAll(useCollection<PluginAccountDoc>('plugin_account')).filter(
-    (a) => a.projectId === projectId && a.provider === provider
-  );
+  const accounts = useMeshAll(
+    useCollection<PluginAccountDoc>('plugin_account')
+  ).filter((a) => a.projectId === projectId && a.provider === provider);
   const known = !value || accounts.some((a) => a.id === value);
   return (
-    <select className={className} value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
+    <select
+      className={className}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      style={inputStyle}
+    >
       <option value="">{t('form.defaultAccount')}</option>
       {accounts.map((a) => (
         <option key={a.id} value={a.id}>
@@ -100,12 +105,27 @@ function SchemaRow({
 
   switch (field.control) {
     case 'rank':
-      return <RankField value={value} onSetting={retarget(onSetting, 'minRank', field.path)} />;
+      return (
+        <RankField
+          value={value}
+          onSetting={retarget(onSetting, 'minRank', field.path)}
+        />
+      );
     case 'cooldown':
-      return <CooldownField value={value} onSetting={retarget(onSetting, 'cooldown', field.path)} />;
+      return (
+        <CooldownField
+          value={value}
+          onSetting={retarget(onSetting, 'cooldown', field.path)}
+        />
+      );
     case 'account':
       if (!field.provider || field.provider === 'overlive')
-        return <AccountField value={value} onSetting={retarget(onSetting, 'account', field.path)} />;
+        return (
+          <AccountField
+            value={value}
+            onSetting={retarget(onSetting, 'account', field.path)}
+          />
+        );
       return (
         <Field label={label} hint={hint || undefined}>
           <PluginAccountSelect
@@ -120,7 +140,12 @@ function SchemaRow({
     case 'toggle':
       return (
         <Field label="" hint={hint || undefined}>
-          <SettingCheck className={handle(field.path)} checked={value === true} label={label} onChange={set} />
+          <SettingCheck
+            className={handle(field.path)}
+            checked={value === true}
+            label={label}
+            onChange={set}
+          />
         </Field>
       );
     case 'number':
@@ -128,7 +153,13 @@ function SchemaRow({
     case 'duration':
       return (
         <Field label={label} hint={hint || undefined}>
-          <DraftNumber className={handle(field.path)} value={num} min={field.min} step={field.step} onCommit={set} />
+          <DraftNumber
+            className={handle(field.path)}
+            value={num}
+            min={field.min}
+            step={field.step}
+            onCommit={set}
+          />
           {field.control === 'duration' && <span>{t('form.seconds')}</span>}
         </Field>
       );
@@ -169,12 +200,21 @@ function SchemaRow({
       if (field.placeholders?.length && field.control !== 'list')
         return (
           <Field label={label} hint={hint || undefined}>
-            <TemplateInput className={handle(field.path)} value={text} vocab={listVocab(field.placeholders)} onCommit={set} />
+            <TemplateInput
+              className={handle(field.path)}
+              value={text}
+              vocab={listVocab(field.placeholders)}
+              onCommit={set}
+            />
           </Field>
         );
       return (
         <Field label={label} hint={hint || undefined}>
-          <DraftText className={handle(field.path)} value={text} onCommit={set} />
+          <DraftText
+            className={handle(field.path)}
+            value={text}
+            onCommit={set}
+          />
         </Field>
       );
     }
@@ -194,11 +234,20 @@ export function SchemaForm({
   const s = action.settings;
   const read = (path: string) => readPath(s, path);
   return (
-    <div className="vs-action-schema-form" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div
+      className="vs-action-schema-form"
+      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+    >
       {form
         .filter((f) => !f.when || f.when(read))
         .map((f) => (
-          <SchemaRow key={f.path} field={f} value={read(f.path)} onSetting={onSetting} projectId={projectId} />
+          <SchemaRow
+            key={f.path}
+            field={f}
+            value={read(f.path)}
+            onSetting={onSetting}
+            projectId={projectId}
+          />
         ))}
     </div>
   );

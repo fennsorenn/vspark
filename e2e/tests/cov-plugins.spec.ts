@@ -71,7 +71,7 @@ test('a plugin provider in the Accounts window; plugin step in the action drawer
   await page.locator('.vs-action-drawer-tab-plugin-hello').click();
   await page.locator('.vs-action-drawer-tab-all').click();
   await page.locator('.vs-action-drawer-search').fill('greet');
-  await page.locator('.vs-action-card-steps-hello_greet').click();
+  await page.locator('.vs-action-card-steps-hello_greet .vs-action-card-new').click();
   await page.locator('.vs-action-drawer-search').fill('');
   const name = page.locator('.vs-action-editor .vs-action-step-0 .vs-action-schema-field-name');
   await name.fill('Ada');

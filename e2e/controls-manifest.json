@@ -1,8 +1,8 @@
 {
   "components/ConnectionsWindow.tsx": "3555ee8b8a73",
   "components/DialogProvider.tsx": "896fa9df2a91",
-  "components/editor/actions/ActionEditor.tsx": "e4ac3a5a1a3c",
-  "components/editor/actions/ActionKindDrawer.tsx": "c9017b856f42",
+  "components/editor/actions/ActionEditor.tsx": "63e3bb9822fe",
+  "components/editor/actions/ActionKindDrawer.tsx": "16e9397d1397",
   "components/editor/actions/ActionsPanel.tsx": "4c6dacce96cb",
   "components/editor/actions/FieldEditor.tsx": "a90f48f35be8",
   "components/editor/actions/fields.tsx": "053d143bfba5",

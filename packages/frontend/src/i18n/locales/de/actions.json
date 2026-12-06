@@ -36,21 +36,19 @@
     "noTrigger": "Noch kein Auslöser – diese Aktion läuft nie.",
     "missingType": "Fehlt: {{type}}",
     "missingPlugin": "Das Plugin, das diesen Schritt liefert, ist nicht installiert oder läuft nicht.",
-    "changeStep": "Ändern",
     "removeStep": "Entfernen",
     "addStep": "Schritt hinzufügen",
     "noStep": "Noch kein Schritt – diese Aktion tut nichts.",
     "noStepType": "Kein Schritt gewählt",
-    "pickTrigger": "Wähle unten im Bereich einen Auslöser.",
-    "pickStep": "Wähle unten im Bereich einen Schritt.",
-    "cancel": "Abbrechen",
     "inputMissing": "Braucht einen Wert: Gib einen ein oder nutze einen Platzhalter, den der Auslöser liefert.",
     "untitled": "Aktion",
     "placeholderMissing": "Liefert dieser Auslöser nicht: {{list}}",
     "placeholderMaybe": "Aus den Daten des Auslösers, falls sie das enthalten: {{list}}",
     "placeholderRecord": "Daten des Auslösers – Feldname nach dem Punkt ergänzen, z. B. ${{{name}}.song}",
     "expressionHint": "Eine Zahl oder eine Rechnung, z. B. ${message} - 1",
-    "placeholderUnknown": "In diesem Text nicht verfügbar: {{list}}"
+    "placeholderUnknown": "In diesem Text nicht verfügbar: {{list}}",
+    "changeTriggerTip": "Zeigt die Auslöser im Bereich unten – „Als Auslöser“ ersetzt diesen",
+    "addStepTip": "Zeigt die Schritte im Bereich unten – „Schritt hinzufügen“ fügt dieser Aktion einen hinzu"
   },
   "badge": {
     "modified": "Geändert",
@@ -212,8 +210,7 @@
   "drawer": {
     "header": "Aktionen",
     "tabs": {
-      "all": "Alle",
-      "builtin": "Eingebaut"
+      "all": "Alle"
     },
     "search": "Aktionen suchen…",
     "noMatch": "Keine Aktion passt zu „{{query}}“.",
@@ -223,8 +220,15 @@
       "triggers": "Auslöser",
       "steps": "Schritte"
     },
-    "fillTrigger": "Wähle den neuen Auslöser für „{{name}}“",
-    "fillStep": "Wähle einen Schritt für „{{name}}“"
+    "newAction": "Neue Aktion",
+    "newActionTip": "Daraus eine neue Aktion erstellen",
+    "useTrigger": "Als Auslöser",
+    "useTriggerTip": "Zum Auslöser von „{{name}}“ machen",
+    "currentTrigger": "Aktueller Auslöser",
+    "addStep": "Schritt hinzufügen",
+    "addStepTip": "Als Schritt zu „{{name}}“ hinzufügen",
+    "target": "Bearbeitet: „{{name}}“",
+    "noTarget": "Öffne eine Aktion, um ihr Auslöser und Schritte hinzuzufügen"
   },
   "triggers": {
     "hotkey": {
@@ -332,6 +336,19 @@
     "byStep": "nach Schritt",
     "byTrigger": "nach Auslöser",
     "noStep": "Kein Schritt",
-    "noTrigger": "Kein Auslöser"
+    "noTrigger": "Kein Auslöser",
+    "byTriggerCategory": "nach Auslöser-Kategorie",
+    "byStepCategory": "nach Schritt-Kategorie"
+  },
+  "categories": {
+    "chat": "Chat",
+    "stream": "Stream-Ereignisse",
+    "input": "Eingabe",
+    "automation": "Automatisierung",
+    "animation": "Animation",
+    "avatar": "Avatar",
+    "media": "Medien",
+    "scene": "Szene",
+    "other": "Sonstiges"
   }
 }

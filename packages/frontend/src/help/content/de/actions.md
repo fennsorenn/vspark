@@ -29,13 +29,29 @@ Solange der Tab Aktionen offen ist, hat der Bereich unten drei Modi:
 - **Schritte**: eine Aktion mit einem Schritt beginnen; sie bekommt einen
   passenden Auslöser, den du ändern kannst.
 
-**Alle** zeigt alles, **Eingebaut** das, was vspark mitbringt, und jedes
-installierte Plugin hat einen eigenen Tab. Über das Suchfeld findest du etwas
-nach Namen. Ein Klick auf eine Karte legt eine neue Aktion an.
+Die Tabs ordnen die Karten nach Kategorie: **Alle** zeigt alles, die anderen
+*Chat*, *Stream-Ereignisse*, *Eingabe*, *Automatisierung*, *Animation*,
+*Avatar*, *Medien* und *Szene*. Auslöser und Schritte eines Plugins landen
+entweder in einer davon oder in einem eigenen Tab mit dem Namen des Plugins.
+Über das Suchfeld findest du etwas nach Namen.
+
+Jede Karte hat Knöpfe, die sagen, was sie tun:
+
+- **Neue Aktion** legt aus der Karte eine neue Aktion an.
+- **Als Auslöser** (Auslöser-Karten) macht sie zum Auslöser der geöffneten
+  Aktion — der alte wird ersetzt. Beim aktuellen Auslöser ist der Knopf
+  ausgegraut.
+- **Schritt hinzufügen** (Schritt-Karten) hängt sie als letzten Schritt an die
+  geöffnete Aktion an.
+
+Der Bereich zeigt, welche Aktion geöffnet ist; ist keine offen, legen die Karten
+nur neue Aktionen an.
 
 Die neue Aktion öffnet sich sofort im Hauptbereich. In der Liste links sind die
-Aktionen **nach Schritt** oder — mit der Auswahl oben — **nach Auslöser**
-gruppiert.
+Aktionen **nach Auslöser-Kategorie** gruppiert — oder, mit der Auswahl oben,
+nach Schritt-Kategorie, nach Auslöser oder nach Schritt. Die Gruppierungen nach
+Schritt richten sich nach dem ersten Schritt. Jede Zeile zeigt den Namen der
+Aktion, ihren Auslöser und je Schritt eine Zeile.
 
 - Klicke auf eine Zeile, um die Aktion zu bearbeiten.
 - Das Kästchen am Anfang einer Zeile schaltet die Aktion ein oder aus, ohne sie
@@ -51,15 +67,17 @@ Die Einstellungen einer Aktion haben drei Teile:
 
 - **Auslöser**: was die Aktion startet, mit seinen eigenen Einstellungen (das
   Tastenkürzel, der Befehl, die Belohnung, …). **Auslöser ändern** schaltet den
-  Bereich unten auf *Auslöser*; klicke den neuen an (`Esc` bricht ab). Schritte
-  und Optionen bleiben erhalten.
+  Bereich unten auf *Auslöser*; klicke beim neuen auf **Als Auslöser**.
+  Schritte und Optionen bleiben erhalten.
 - **Optionen**: wie oft die Aktion laufen darf — [wer sie nutzen
   darf](#chat_command), eine [Abklingzeit](#cooldown), eine Abklingzeit **pro
   Zuschauer** und ein [Zähler](#counter). Es erscheinen nur die Optionen, die
   der Auslöser unterstützt: Ein Tastenkürzel kennt keinen Zuschauer, also gibt es
   dort weder Rang noch Abklingzeit pro Zuschauer.
-- **Schritte**: was die Aktion tut. **Schritt hinzufügen** und **Ändern** wählen
-  einen Schritt im Bereich unten; **Entfernen** löscht einen. Bei mehreren
+- **Schritte**: was die Aktion tut. **Schritt hinzufügen** schaltet den Bereich
+  unten auf *Schritte*; **Schritt hinzufügen** auf einer Karte hängt ihn am Ende
+  an. **Entfernen** löscht einen — um einen Schritt zu tauschen, füge den neuen
+  hinzu und entferne den alten. Bei mehreren
   Schritten wählst du, wie sie laufen:
   - *Alle der Reihe nach* — jeder Lauf führt jeden Schritt aus.
   - *Einer pro Lauf, abwechselnd* — jeder Lauf führt den nächsten Schritt aus,

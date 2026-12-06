@@ -16,7 +16,14 @@ import {
 } from '@vspark/shared/actions';
 import { inputStyle } from './styles';
 
-const chip = { fontSize: 10, padding: '0 4px', borderRadius: 3, border: '1px solid #335', background: '#181828', cursor: 'pointer' } as const;
+const chip = {
+  fontSize: 10,
+  padding: '0 4px',
+  borderRadius: 3,
+  border: '1px solid #335',
+  background: '#181828',
+  cursor: 'pointer',
+} as const;
 
 /** The placeholders a template may use, and whether a name is filled. */
 export interface PlaceholderVocab {
@@ -28,7 +35,9 @@ export interface PlaceholderVocab {
 }
 
 /** What the action's trigger provides (step inputs). */
-export const triggerVocab = (trigger: ActionSettings | null): PlaceholderVocab => ({
+export const triggerVocab = (
+  trigger: ActionSettings | null
+): PlaceholderVocab => ({
   available: availablePlaceholders(trigger),
   status: (name) => placeholderStatus(trigger, name),
   missingKey: 'editor.placeholderMissing',
@@ -64,7 +73,15 @@ export function TemplateInput({
   const missing = used.filter((p) => vocab.status(p) === 'missing');
   const maybe = used.filter((p) => vocab.status(p) === 'maybe');
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1, minWidth: 0 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3,
+        flex: 1,
+        minWidth: 0,
+      }}
+    >
       <input
         type="text"
         className={className}
@@ -76,15 +93,29 @@ export function TemplateInput({
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
           if (e.key === 'Escape') setDraft(value);
         }}
-        style={{ ...inputStyle, borderColor: missing.length ? '#c66' : undefined }}
+        style={{
+          ...inputStyle,
+          borderColor: missing.length ? '#c66' : undefined,
+        }}
       />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 3,
+          alignItems: 'center',
+        }}
+      >
         {vocab.available.map((p) => (
           <button
             key={p.name}
             type="button"
             className="vs-action-placeholder"
-            title={p.known ? undefined : t('editor.placeholderRecord', { name: p.name })}
+            title={
+              p.known
+                ? undefined
+                : t('editor.placeholderRecord', { name: p.name })
+            }
             style={{ ...chip, color: p.known ? '#8ab4e8' : '#9a9ab0' }}
             onClick={() => {
               const next = `${draft}\${${p.known ? p.name : `${p.name}.`}}`;
@@ -97,12 +128,21 @@ export function TemplateInput({
         ))}
       </div>
       {missing.length > 0 && (
-        <div className="vs-action-placeholder-missing" style={{ fontSize: 10, color: '#e88' }}>
-          {t(vocab.missingKey, { list: missing.map((p) => '${' + p + '}').join(' ') })}
+        <div
+          className="vs-action-placeholder-missing"
+          style={{ fontSize: 10, color: '#e88' }}
+        >
+          {t(vocab.missingKey, {
+            list: missing.map((p) => '${' + p + '}').join(' '),
+          })}
         </div>
       )}
       {maybe.length > 0 && (
-        <div style={{ fontSize: 10, color: '#9a9ab0' }}>{t('editor.placeholderMaybe', { list: maybe.map((p) => '${' + p + '}').join(' ') })}</div>
+        <div style={{ fontSize: 10, color: '#9a9ab0' }}>
+          {t('editor.placeholderMaybe', {
+            list: maybe.map((p) => '${' + p + '}').join(' '),
+          })}
+        </div>
       )}
     </div>
   );

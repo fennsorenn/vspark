@@ -58,7 +58,13 @@ export function StepInputs({
           <Field
             key={input.name}
             label={t(input.label)}
-            hint={empty ? t('editor.inputMissing') : input.type === 'number' ? t('editor.expressionHint') : undefined}
+            hint={
+              empty
+                ? t('editor.inputMissing')
+                : input.type === 'number'
+                  ? t('editor.expressionHint')
+                  : undefined
+            }
             help={{ anchor: 'placeholders', tip: t('help.placeholders') }}
           >
             <TemplateInput
@@ -79,8 +85,22 @@ function ResponseStep({ settings, onSetting }: StepFormProps) {
   const type = str(settings.type);
   const values = settings as Record<string, ResponseFieldValue>;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-      {(type === 'play_sound' || type === 'play_video') && <HelpButton topic="actions" anchor="media" tip={t('help.media')} size={11} />}
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 6,
+        alignItems: 'center',
+      }}
+    >
+      {(type === 'play_sound' || type === 'play_video') && (
+        <HelpButton
+          topic="actions"
+          anchor="media"
+          tip={t('help.media')}
+          size={11}
+        />
+      )}
       {effectiveFields(type, values).map((f) => (
         <FieldEditor
           key={f.key}
@@ -102,30 +122,51 @@ function ReplyStep({ settings, onSetting }: StepFormProps) {
 function SendTriggerStep({ settings, trigger, onSetting }: StepFormProps) {
   const { t } = useTranslation('actions');
   const triggers = useTriggerNames();
-  const rows: PayloadRow[] = Array.isArray(settings.payload) ? (settings.payload as PayloadRow[]) : [];
+  const rows: PayloadRow[] = Array.isArray(settings.payload)
+    ? (settings.payload as PayloadRow[])
+    : [];
   const setRows = (next: PayloadRow[]) => onSetting('payload', next);
   return (
     <div style={column}>
-      <Field label={t('form.trigger')} hint={t('form.triggerHint')} help={{ anchor: 'trigger', tip: t('help.trigger') }}>
-        <DraftText className="vs-action-trigger" value={str(settings.name)} suggestions={triggers} onCommit={(v) => onSetting('name', v)} />
+      <Field
+        label={t('form.trigger')}
+        hint={t('form.triggerHint')}
+        help={{ anchor: 'trigger', tip: t('help.trigger') }}
+      >
+        <DraftText
+          className="vs-action-trigger"
+          value={str(settings.name)}
+          suggestions={triggers}
+          onCommit={(v) => onSetting('name', v)}
+        />
       </Field>
-      <Field label={t('form.payload')} help={{ anchor: 'trigger', tip: t('help.trigger') }}>
+      <Field
+        label={t('form.payload')}
+        help={{ anchor: 'trigger', tip: t('help.trigger') }}
+      >
         <span />
       </Field>
       {rows.map((r, j) => (
-        <div key={j} style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+        <div
+          key={j}
+          style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}
+        >
           <DraftText
             className="vs-action-payload-key"
             value={r.key}
             width={90}
             placeholder={t('form.payloadKey')}
-            onCommit={(v) => setRows(rows.map((x, k) => (k === j ? { ...x, key: v } : x)))}
+            onCommit={(v) =>
+              setRows(rows.map((x, k) => (k === j ? { ...x, key: v } : x)))
+            }
           />
           <TemplateInput
             className="vs-action-payload-value"
             value={r.value}
             vocab={triggerVocab(trigger)}
-            onCommit={(v) => setRows(rows.map((x, k) => (k === j ? { ...x, value: v } : x)))}
+            onCommit={(v) =>
+              setRows(rows.map((x, k) => (k === j ? { ...x, value: v } : x)))
+            }
           />
           <button
             type="button"
@@ -138,10 +179,23 @@ function SendTriggerStep({ settings, trigger, onSetting }: StepFormProps) {
         </div>
       ))}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <button type="button" className="vs-action-payload-add" style={buttonStyle} onClick={() => setRows([...rows, { key: '', value: '' }])}>
+        <button
+          type="button"
+          className="vs-action-payload-add"
+          style={buttonStyle}
+          onClick={() => setRows([...rows, { key: '', value: '' }])}
+        >
           + {t('form.payloadAdd')}
         </button>
-        <label style={{ fontSize: 11, color: '#aaa', display: 'flex', gap: 4, alignItems: 'center' }}>
+        <label
+          style={{
+            fontSize: 11,
+            color: '#aaa',
+            display: 'flex',
+            gap: 4,
+            alignItems: 'center',
+          }}
+        >
           <input
             type="checkbox"
             className="vs-action-payload-forward"
@@ -162,7 +216,13 @@ export function StepForm(props: StepFormProps) {
   if (type === 'send_trigger') return <SendTriggerStep {...props} />;
   const def = stepType(type);
   if (def?.form)
-    return <SchemaForm form={def.form} action={{ ...props.action, settings: props.settings }} onSetting={props.onSetting} />;
+    return (
+      <SchemaForm
+        form={def.form}
+        action={{ ...props.action, settings: props.settings }}
+        onSetting={props.onSetting}
+      />
+    );
   if (RESPONSE_TYPES[type]) return <ResponseStep {...props} />;
   return null;
 }

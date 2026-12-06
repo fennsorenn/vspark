@@ -8,11 +8,12 @@ import type { APIRequestContext, Page } from '@playwright/test';
  *
  * Targeted `vs-` handles:
  *   vs-tab-actions, vs-action-drawer-mode-<mode>, vs-action-card-<mode>-<id>,
- *   vs-action-drawer-tab-*, vs-action-drawer-search, vs-action-drawer-slot-cancel,
+ *   vs-action-card-new / -use / -add (the card buttons),
+ *   vs-action-drawer-tab-*, vs-action-drawer-search,
  *   vs-action-enable, vs-action-row, vs-action-editor-enable, vs-action-name,
- *   vs-action-grouping, vs-action-change-trigger, vs-action-change-step,
+ *   vs-action-grouping, vs-action-change-trigger,
  *   vs-action-add-step, vs-action-remove-step, vs-action-step-mode,
- *   vs-action-slot-cancel, vs-action-shortcut, vs-action-field (-paramPath,
+ *   vs-action-shortcut, vs-action-field (-paramPath,
  *   -value, -volume, -assetId, -target), vs-logic-action-row,
  *   vs-logic-action-enable, vs-action-reset, vs-action-open-graph,
  *   vs-action-delete; badges vs-action-badge-modified / -template / -missing;
@@ -58,19 +59,23 @@ test('Actions: add from a preset, configure, badges, reset, open graph, delete (
 
   // ── add (a preset from the drawer) ────────────────────────────────────────
   await page.locator('.vs-action-drawer-mode-actions').click();
-  await page.locator('.vs-action-drawer-tab-builtin').click();
+  await page.locator('.vs-action-drawer-tab-animation').click();
   await page.locator('.vs-action-drawer-search').fill('hotkey');
-  await page.locator('.vs-action-card-actions-hotkey_clip').click();
+  await page.locator('.vs-action-card-actions-hotkey_clip .vs-action-card-new').click();
   await page.locator('.vs-action-drawer-search').fill('');
   await expect.poll(async () => (await first(request, projectId))?.settings.trigger.type).toBe('hotkey');
   const id = (await first(request, projectId))!.id as string;
   await expect.poll(async () => (await first(request, projectId))?.graphId).toBeTruthy();
   const graphId = (await first(request, projectId))!.graphId as string;
   expect(await graphKinds(request, graphId)).toEqual(expect.arrayContaining(['system_hotkey', 'start_clip']));
-  await expect(page.locator('.vs-action-group-step-play_clip .vs-action-row')).toHaveCount(1);
+  // Grouped by trigger category by default.
+  await expect(page.locator('.vs-action-group-category-input .vs-action-row')).toHaveCount(1);
+  await page.locator('.vs-action-grouping').selectOption('stepCategory');
+  await expect(page.locator('.vs-action-group-category-animation .vs-action-row')).toHaveCount(1);
   await page.locator('.vs-action-grouping').selectOption('trigger');
   await expect(page.locator('.vs-action-group-trigger-hotkey .vs-action-row')).toHaveCount(1);
   await page.locator('.vs-action-grouping').selectOption('step');
+  await expect(page.locator('.vs-action-group-step-play_clip .vs-action-row')).toHaveCount(1);
 
   // ── enable toggle (controlled: click + poll) ───────────────────────────────
   await page.locator('.vs-action-enable').click();
@@ -98,9 +103,16 @@ test('Actions: add from a preset, configure, badges, reset, open graph, delete (
   await expect(page.locator('.vs-action-preview').first()).toContainText('Ctrl + F8');
   expect(JSON.stringify((await (await request.get(`/api/logic/${graphId}`)).json()).data.descriptor)).toBe(before);
 
-  // Change the step (shape): pick it in the drawer; the unmodified graph rebuilds.
-  await page.locator('.vs-action-change-step').click();
-  await page.locator('.vs-action-card-steps-set_property').click();
+  // Swap the step (shape): add the new one from the drawer, remove the old;
+  // the unmodified graph rebuilds.
+  const swapStep = async (type: string) => {
+    await page.locator('.vs-action-add-step').click();
+    await page.locator(`.vs-action-card-steps-${type} .vs-action-card-add`).click();
+    await expect.poll(async () => steps(await first(request, projectId)).length).toBe(2);
+    await page.locator('.vs-action-remove-step').first().click();
+    await expect.poll(async () => steps(await first(request, projectId)).map((s) => s.type)).toEqual([type]);
+  };
+  await swapStep('set_property');
   await expect.poll(() => graphKinds(request, graphId)).toContain('set_scene_node_param');
   await page.locator('.vs-action-field-paramPath').first().selectOption('visible');
   await expect.poll(async () => steps(await first(request, projectId))[0]?.paramPath).toBe('visible');
@@ -109,8 +121,7 @@ test('Actions: add from a preset, configure, badges, reset, open graph, delete (
   await expect.poll(async () => steps(await first(request, projectId))[0]?.value).toBe(true);
 
   // Play sound / play video: collection media without placing an entity.
-  await page.locator('.vs-action-change-step').click();
-  await page.locator('.vs-action-card-steps-play_sound').click();
+  await swapStep('play_sound');
   await expect.poll(() => graphKinds(request, graphId)).toContain('play_sound');
   const volume = page.locator('.vs-action-field-volume').first();
   await expect(volume).toHaveValue('1');
@@ -118,20 +129,17 @@ test('Actions: add from a preset, configure, badges, reset, open graph, delete (
   await page.keyboard.press('Home');
   await expect.poll(async () => steps(await first(request, projectId))[0]?.volume).toBe(0);
   await expect(page.locator('.vs-action-field-assetId').first()).toBeVisible();
-  await page.locator('.vs-action-change-step').click();
-  await page.locator('.vs-action-card-steps-play_video').click();
+  await swapStep('play_video');
   await expect.poll(() => graphKinds(request, graphId)).toContain('media_control');
   await expect(page.locator('.vs-action-field-target').first()).toBeVisible();
 
-  // A pending slot choice can be cancelled from the editor or the drawer.
+  // "Change trigger" switches the drawer to triggers; the current one's button is off.
   await page.locator('.vs-action-change-trigger').click();
-  await page.locator('.vs-action-slot-cancel').click();
-  await page.locator('.vs-action-add-step').click();
-  await page.locator('.vs-action-drawer-slot-cancel').click();
+  await expect(page.locator('.vs-action-card-triggers-hotkey .vs-action-card-use')).toBeDisabled();
 
   // Add a second step; two steps offer the step mode (shape).
   await page.locator('.vs-action-add-step').click();
-  await page.locator('.vs-action-card-steps-play_clip').click();
+  await page.locator('.vs-action-card-steps-play_clip .vs-action-card-add').click();
   await expect.poll(async () => steps(await first(request, projectId)).map((s) => s.type)).toEqual(['play_video', 'play_clip']);
   await page.locator('.vs-action-step-mode').selectOption('cycle');
   await expect.poll(() => graphKinds(request, graphId)).toContain('cycle');
