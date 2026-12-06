@@ -31,3 +31,11 @@ write step inputs with. A step type declares **inputs** (`text` or `number`).
 The user fills each one in as a template (`${message}`, `Song: ${payload.song}`,
 plain text) or, for a number, as an expression (`${message} - 1`). The step's
 `build` gets each input already rendered in `ctx.inputs`.
+
+Trigger types, step types and presets may set a **category** (0.2.1). The
+action drawer has a tab for each category, and the action list can be grouped
+by category. Use one of vspark's ids (`chat`, `stream`, `input`, `automation`,
+`animation`, `avatar`, `media`, `scene`) to join that category, or your own id
+for a category of your plugin, labelled by the `categories.<id>` key in your
+locales. Without a category, a type goes into one category named after the
+plugin.

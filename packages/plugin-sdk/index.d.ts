@@ -70,7 +70,10 @@ export interface SignalNodeClass {
   new (): SignalNodeBase;
 }
 
-type FieldDecorator = (value: undefined, ctx: ClassFieldDecoratorContext) => void;
+type FieldDecorator = (
+  value: undefined,
+  ctx: ClassFieldDecoratorContext
+) => void;
 type MethodDecorator = (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   value: (...args: any[]) => any,
@@ -227,10 +230,27 @@ export interface StepInput {
  * signal, inputs) are absolute and start with `@` — `wire` accepts both.
  */
 export interface TemplateBuilder {
-  node(id: string, kind: string, x: number, y: number, defaultConfig?: Record<string, unknown>): string;
-  wire(fromNodeId: string, fromPort: string, toNodeId: string, toPort: string): void;
+  node(
+    id: string,
+    kind: string,
+    x: number,
+    y: number,
+    defaultConfig?: Record<string, unknown>
+  ): string;
+  wire(
+    fromNodeId: string,
+    fromPort: string,
+    toNodeId: string,
+    toPort: string
+  ): void;
   /** Feed a settings field of this part into `to.toPort` (a `settings` node). */
-  setting(field: string, to: string, toPort: string, x: number, y: number): void;
+  setting(
+    field: string,
+    to: string,
+    toPort: string,
+    x: number,
+    y: number
+  ): void;
   /** A settings field of this part as an output. */
   value(field: string, x: number, y: number): Out;
 }
@@ -249,6 +269,12 @@ interface PartDef {
   preview(settings: ActionSettings): PreviewToken[];
   /** The generated form (host `SchemaForm`). */
   form?: readonly FormField[];
+  /** Where the drawer and the action list file it. One of vspark's
+   *  categories (`chat`, `stream`, `input`, `automation`, `animation`,
+   *  `avatar`, `media`, `scene`) joins that one; any other id is the
+   *  plugin's own, labelled by its `categories.<id>` key. Default: one
+   *  category named after the plugin. */
+  category?: string;
 }
 
 export interface TriggerParts {
@@ -292,7 +318,12 @@ export interface StepContext {
    * step's setting `field`: `text` renders a template, `number` evaluates an
    * expression, `record` renders rows of `{ key, value }` templates.
    */
-  format(field: string, as: 'text' | 'number' | 'record', x: number, y: number): Out;
+  format(
+    field: string,
+    as: 'text' | 'number' | 'record',
+    x: number,
+    y: number
+  ): Out;
 }
 
 export interface StepTypeDef extends PartDef {
@@ -317,12 +348,16 @@ export interface ActionPresetDef {
   stepMode?: StepMode;
   /** `{ minRank?, cooldown?: { seconds, group }, userCooldown?: { seconds }, counter? }`. */
   options?: ActionSettings;
+  /** As a trigger's / step's; default: its first step's category. */
+  category?: string;
 }
 
 /** Turns a stored action of a former (API 1) kind into trigger → steps
  *  settings (`{ trigger, steps: [...], stepMode?, options? }`). Return `null`
  *  to delete the action. Runs once when vspark starts. */
-export type LegacyConverter = (settings: ActionSettings) => ActionSettings | null;
+export type LegacyConverter = (
+  settings: ActionSettings
+) => ActionSettings | null;
 
 export interface CooldownSettings {
   seconds: number;
@@ -339,6 +374,8 @@ export interface SinkStepDef {
   inputs?: readonly StepInput[];
   form?: readonly FormField[];
   icon?: string;
+  /** As a step's (see `StepTypeDef.category`). */
+  category?: string;
   defaults?: () => ActionSettings;
   preview?: (settings: ActionSettings) => PreviewToken[];
   defaultTrigger?: string;
@@ -378,7 +415,16 @@ export interface SettingLink {
 
 export interface CompositeSetting {
   key: string;
-  control: 'text' | 'number' | 'slider' | 'select' | 'color' | 'asset' | 'account' | 'toggle' | 'duration';
+  control:
+    | 'text'
+    | 'number'
+    | 'slider'
+    | 'select'
+    | 'color'
+    | 'asset'
+    | 'account'
+    | 'toggle'
+    | 'duration';
   group: string;
   options?: string[];
   min?: number;
@@ -484,12 +530,20 @@ export interface AccountProviderDef<Identity = Record<string, unknown>> {
     /** `secret: true` (e.g. `clientSecret`): kept server-side only and sent to
      *  the token endpoint as `client_secret`; the editor shows only whether it
      *  is set. */
-    appFields: readonly { path: string; control: 'text'; label: string; hint?: string; secret?: boolean }[];
+    appFields: readonly {
+      path: string;
+      control: 'text';
+      label: string;
+      hint?: string;
+      secret?: boolean;
+    }[];
     /** Extra authorize params. */
     extraParams?: Record<string, string>;
   };
   /** Called after a token exchange; returns the identity shown in the list. */
-  fetchIdentity(tokens: OAuthTokens): Promise<{ label: string; identity: Identity & Record<string, unknown> }>;
+  fetchIdentity(
+    tokens: OAuthTokens
+  ): Promise<{ label: string; identity: Identity & Record<string, unknown> }>;
   /** i18n key of a setup walkthrough shown in the add dialog (markdown). */
   setupHelp?: string;
 }
@@ -502,7 +556,10 @@ export interface AccountsApi {
   defaultFor(projectId: string, provider: string): AccountRow | undefined;
   /** Runs `fn` with a valid access token, refreshing (and persisting) when expired.
    *  On a revoked refresh token the account goes to `needs_reauth` and this rejects. */
-  withToken<T>(accountId: string, fn: (accessToken: string) => Promise<T>): Promise<T>;
+  withToken<T>(
+    accountId: string,
+    fn: (accessToken: string) => Promise<T>
+  ): Promise<T>;
   /** Forces a refresh on the next `withToken` (e.g. after a 401). */
   invalidate(accountId: string): void;
   setStatus(accountId: string, status: AccountStatus, message?: string): void;
@@ -513,7 +570,13 @@ export interface AccountsApi {
 export interface LogicApi {
   /** Fire `payload` into the `port` event input of every running node of `kind`
    *  in the project whose `account` input resolves to `accountId` (empty = default). */
-  routeEvent(projectId: string, kind: string, port: string, payload: unknown, accountId?: string): void;
+  routeEvent(
+    projectId: string,
+    kind: string,
+    port: string,
+    payload: unknown,
+    accountId?: string
+  ): void;
   /** Whether a running graph in the project contains a node of one of `kinds`. */
   hasConsumers(projectId: string, kinds: readonly string[]): boolean;
 }
@@ -585,7 +648,9 @@ export type BackendFactory = (sdk: BackendSdk) => BackendPlugin;
 export interface UiSdk extends SharedSdk {
   // Typed loosely so the preview does not depend on @types/react.
   React: unknown;
-  useTranslation: (ns?: string) => { t: (key: string, opts?: Record<string, unknown>) => string };
+  useTranslation: (ns?: string) => {
+    t: (key: string, opts?: Record<string, unknown>) => string;
+  };
   components: Record<string, unknown>;
 }
 

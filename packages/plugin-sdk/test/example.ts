@@ -24,12 +24,14 @@ export const shared: SharedFactory = (sdk) => ({
   stepTypes: [
     sdk.actions.sinkStep('example_ping', {
       nodeKind: 'example_ping',
+      category: 'media',
       inputs: [{ name: 'who', type: 'text', label: 'input.who', default: '${user}' }],
     }),
     {
       type: 'example_say',
       label: 'Say',
       icon: '💬',
+      category: 'chatter',
       inputs: [
         { name: 'who', type: 'text', required: true, label: 'input.who', default: '${user}' },
         { name: 'times', type: 'number', label: 'input.times', default: '1' },
