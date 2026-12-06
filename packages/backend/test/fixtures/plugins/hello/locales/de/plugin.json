@@ -1,1 +1,7 @@
-{ "composite": { "banner": { "name": "Hallo-Banner", "description": "Zeigt den Gruß" } }, "field": { "name": "Name" }, "response": { "greet": "Hallo: grüßen" } }
+{
+  "composite": { "banner": { "name": "Hallo-Banner", "description": "Zeigt den Gruß" } },
+  "field": { "name": "Name" },
+  "triggers": { "hello_wave": { "label": "Winken", "description": "Jemand winkt" } },
+  "steps": { "hello_greet": { "label": "Hallo: grüßen", "description": "Grüßt jemanden" } },
+  "presets": { "hello_wave_greet": { "label": "Zurückwinken", "description": "Grüßt alle, die winken" } }
+}

@@ -11,11 +11,17 @@
 import { Router, type Response } from 'express';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
+import { createActionSchema, updateActionSchema } from '@vspark/shared/schema';
 import {
-  createActionSchema,
-  updateActionSchema,
-} from '@vspark/shared/schema';
-import { ACTION_KINDS, actionKind } from '@vspark/shared/actions';
+  ACTION_KINDS,
+  ACTION_PRESETS,
+  STEP_TYPES,
+  TRIGGER_TYPES,
+  actionKind,
+  categoryOf,
+  presetCategory,
+  settingsFromPreset,
+} from '@vspark/shared/actions';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { actionLifecycle, type ActionDoc } from '../actions/lifecycle.js';
@@ -77,20 +83,48 @@ function parseOr400<T>(
  * /api/action-kinds:
  *   get:
  *     tags: [actions]
- *     summary: List the Action kinds with their settings fields (value vs shape) and defaults
+ *     summary: The parts actions are built from — trigger types (with the fields they provide), step types (with their inputs), presets — and the stored kinds
  *     responses:
- *       200: { description: Array of kind metadata }
+ *       200: { description: "{ kinds, triggers, steps, presets }" }
  */
 router.get('/action-kinds', (_req, res) => {
   res.json({
     ok: true,
-    data: ACTION_KINDS.map((k) => ({
-      kind: k.kind,
-      label: k.label,
-      icon: k.icon,
-      fields: k.fields,
-      defaults: k.defaults(),
-    })),
+    data: {
+      kinds: ACTION_KINDS.map((k) => ({
+        kind: k.kind,
+        label: k.label,
+        icon: k.icon,
+        plugin: k.plugin ?? null,
+      })),
+      triggers: Object.values(TRIGGER_TYPES).map((t) => ({
+        type: t.type,
+        label: t.label,
+        icon: t.icon,
+        fields: t.fields,
+        rank: t.rank === true,
+        category: categoryOf(t),
+        defaults: t.defaults(),
+        plugin: t.plugin ?? null,
+      })),
+      steps: Object.values(STEP_TYPES).map((st) => ({
+        type: st.type,
+        label: st.label,
+        icon: st.icon,
+        inputs: st.inputs ?? [],
+        category: categoryOf(st),
+        defaults: st.defaults(),
+        plugin: st.plugin ?? null,
+      })),
+      presets: ACTION_PRESETS.map((p) => ({
+        id: p.id,
+        label: p.label,
+        icon: p.icon,
+        category: presetCategory(p),
+        settings: settingsFromPreset(p),
+        plugin: p.plugin ?? null,
+      })),
+    },
   });
 });
 
@@ -211,7 +245,8 @@ router.put('/actions/:id', async (req, res) => {
       : {}),
   };
   const out = await col.set(req.params.id, '', doc).ack;
-  if (out.status === 'rejected') return fail(res, 400, out.reason ?? 'rejected');
+  if (out.status === 'rejected')
+    return fail(res, 400, out.reason ?? 'rejected');
   const row = rowOf(req.params.id);
   if (!row) return fail(res, 404, 'action not found');
   res.json({ ok: true, data: readModel(row) });
@@ -257,7 +292,8 @@ router.delete('/actions/:id', async (req, res) => {
   // The graph is a child document: removing the action removes it too (the
   // tap's removeTree), each with its tombstone.
   const out = await col.remove(req.params.id).ack;
-  if (out.status === 'rejected') return fail(res, 400, out.reason ?? 'rejected');
+  if (out.status === 'rejected')
+    return fail(res, 400, out.reason ?? 'rejected');
   res.json({ ok: true, data: {} });
 });
 

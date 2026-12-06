@@ -20,6 +20,41 @@ Einstellung zeigt die Änderung.
 Jede Änderung ist ein Rückgängig-Schritt. Zeigt eine Einstellung auf etwas, das
 du aus der Logik des Widgets entfernt hast, steht dort _nicht verfügbar_.
 
+## Demodaten {#demo}
+
+Widgets, die Events anzeigen (Chat, Ziele, Timer, letzte Ereignisse,
+Top-Unterstützer, Werbepausen und Plugin-Overlays, die es unterstützen), haben
+oben in ihren Einstellungen einen Schalter **Demodaten**. Schalte ihn ein, um
+das Widget mit Beispielinhalt zu füllen – Nachrichten, ein halb erreichtes Ziel,
+ein laufender Timer –, damit du ein Design wählen und Farben und Größen
+einstellen kannst, ohne auf echte Events zu warten. Deine eigenen Texte (die
+Beschriftung eines Ziels, ein Titel) bleiben, wie du sie eingestellt hast.
+
+Demodaten erscheinen nur im Editor. Deine Stream-Ausgabe (die Viewer-Seite, die
+du in OBS einbindest) zeigt immer die echten Daten – es schadet also nicht, wenn
+du vergisst, sie auszuschalten.
+
+## Design {#template}
+
+Manche Overlays haben eine Einstellung **Design**: eine Auswahl fertiger
+Darstellungen für denselben Inhalt (zum Beispiel eine Karte mit Cover oder eine
+schmale einzeilige Leiste). Wähle eins aus, und das Overlay wechselt sofort.
+Deine Farben, Schrift und Größen bleiben, wie du sie eingestellt hast.
+
+Die Chat-Overlays, das Ziel, der Countdown, der Subathon-Timer, die letzten
+Ereignisse, die Top-Unterstützer und die Werbepause haben alle eins – zum Beispiel
+den Chat als Sprechblasen, Karten oder reinen Text, ein Ziel als Balken oder
+Ring, die Top-Unterstützer als Liste, Siegertreppchen oder Laufband.
+
+**Code bearbeiten** öffnet Template und CSS des Overlays. Ändere, was du
+möchtest. Die Änderungen gelten, sobald du aus dem Feld klickst. Passt der Code
+zu keinem der Designs mehr, zeigt die Einstellung **Eigenes**. Wählst du wieder
+ein Design, ersetzt es deinen Code (Rückgängig holt ihn zurück).
+
+Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen (die
+Zeilen mit `--…:`). Behalte diese Zeilen in deinem eigenen Code, wenn die
+Einstellungen weiter wirken sollen.
+
 ## Alert {#alert}
 
 Ein Alert zeigt bei einem Ereignis ein Bild, eine Nachricht und einen Ton und

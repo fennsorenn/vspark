@@ -1,39 +1,54 @@
 /**
- * Settings forms of the chat and redemption Action kinds (chat command, chat
- * pattern, chat keyword, keyword combo, redemption). Every field is a value
- * setting except a response's type and the combo mode (see
- * @vspark/shared/actions), so editing the others never rebuilds the graph.
+ * Settings forms of the built-in triggers (trigger → steps model). Each form
+ * edits the trigger's own settings; `onSetting` paths are relative to the
+ * trigger (the editor prefixes `trigger.`). Every field is a value setting
+ * except the keyword combo's mode (shape).
  */
-import { useTriggerNames } from '../../../mesh/names';
 import { useTranslation } from 'react-i18next';
-import { COMBO_MODES } from '@vspark/shared/actions';
-import type { ActionRecord } from '../../../mesh/actions';
+import { COMBO_MODES, type ActionSettings } from '@vspark/shared/actions';
+import { useTriggerNames } from '../../../mesh/names';
 import { SettingCheck, DraftNumber, DraftText } from './draftInputs';
 import {
   AccountField,
-  CooldownField,
-  CounterField,
   Field,
-  RankField,
-  ResponseEditor,
   TemplateField,
+  isObj,
   type OnSetting,
 } from './fields';
-import { inputStyle } from './styles';
+import { ShortcutRecorder } from './ShortcutRecorder';
+import { EMPTY_COMBO, type HotkeyCombo } from './keymap';
+import { inputStyle, labelStyle } from './styles';
 
-export interface KindFormProps {
-  action: ActionRecord;
+export interface PartFormProps {
+  settings: ActionSettings;
   onSetting: OnSetting;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown, d: number) => (typeof v === 'number' ? v : d);
-
 const column = { display: 'flex', flexDirection: 'column', gap: 6 } as const;
 
-export function ChatCommandForm({ action, onSetting }: KindFormProps) {
+function HotkeyTrigger({ settings, onSetting }: PartFormProps) {
   const { t } = useTranslation('actions');
-  const s = action.settings;
+  const combo = (
+    isObj(settings.shortcut)
+      ? { ...EMPTY_COMBO, ...settings.shortcut }
+      : EMPTY_COMBO
+  ) as HotkeyCombo;
+  return (
+    <label style={labelStyle}>
+      <span style={{ minWidth: 52 }}>{t('form.shortcut')}</span>
+      <ShortcutRecorder
+        className="vs-action-shortcut"
+        combo={combo}
+        onChange={(c) => onSetting('shortcut', c)}
+      />
+    </label>
+  );
+}
+
+function ChatCommandTrigger({ settings: s, onSetting }: PartFormProps) {
+  const { t } = useTranslation('actions');
   return (
     <div style={column}>
       <Field label={t('form.command')}>
@@ -52,8 +67,6 @@ export function ChatCommandForm({ action, onSetting }: KindFormProps) {
           onCommit={(v) => onSetting('aliases', v)}
         />
       </Field>
-      <RankField value={s.minRank} onSetting={onSetting} />
-      <CooldownField value={s.cooldown} onSetting={onSetting} />
       <Field
         label={t('form.argsPattern')}
         hint={t('form.argsPatternHint')}
@@ -66,25 +79,13 @@ export function ChatCommandForm({ action, onSetting }: KindFormProps) {
           onCommit={(v) => onSetting('argsPattern', v)}
         />
       </Field>
-      <CounterField value={s.counter} onSetting={onSetting} />
-      <TemplateField
-        label={t('form.reply')}
-        placeholders="${user} ${args} ${count}"
-      >
-        <DraftText
-          className="vs-action-reply"
-          value={str(s.reply)}
-          onCommit={(v) => onSetting('reply', v)}
-        />
-      </TemplateField>
       <AccountField value={s.account} onSetting={onSetting} />
     </div>
   );
 }
 
-export function ChatPatternForm({ action, onSetting }: KindFormProps) {
+function ChatMessageTrigger({ settings: s, onSetting }: PartFormProps) {
   const { t } = useTranslation('actions');
-  const s = action.settings;
   return (
     <div style={column}>
       <Field
@@ -99,31 +100,18 @@ export function ChatPatternForm({ action, onSetting }: KindFormProps) {
           onCommit={(v) => onSetting('pattern', v)}
         />
       </Field>
-      <RankField value={s.minRank} onSetting={onSetting} />
-      <CooldownField value={s.cooldown} onSetting={onSetting} />
-      <CounterField value={s.counter} onSetting={onSetting} />
-      <TemplateField
-        label={t('form.reply')}
-        placeholders="${user} ${message} ${count}"
-      >
-        <DraftText
-          className="vs-action-reply"
-          value={str(s.reply)}
-          onCommit={(v) => onSetting('reply', v)}
-        />
-      </TemplateField>
       <AccountField value={s.account} onSetting={onSetting} />
     </div>
   );
 }
 
-function KeywordsField({ action, onSetting }: KindFormProps) {
+function KeywordsField({ settings, onSetting }: PartFormProps) {
   const { t } = useTranslation('actions');
   return (
     <Field label={t('form.keywords')} hint={t('form.keywordsHint')}>
       <DraftText
         className="vs-action-keywords"
-        value={str(action.settings.keywords)}
+        value={str(settings.keywords)}
         placeholder="LUL, KEKW"
         onCommit={(v) => onSetting('keywords', v)}
       />
@@ -131,50 +119,21 @@ function KeywordsField({ action, onSetting }: KindFormProps) {
   );
 }
 
-function TriggerField({ action, onSetting }: KindFormProps) {
-  const { t } = useTranslation('actions');
-  const triggers = useTriggerNames();
-  return (
-    <Field
-      label={t('form.trigger')}
-      hint={t('form.triggerHint')}
-      help={{ anchor: 'trigger', tip: t('help.trigger') }}
-    >
-      <DraftText
-        className="vs-action-trigger"
-        value={str(action.settings.trigger)}
-        suggestions={triggers}
-        onCommit={(v) => onSetting('trigger', v)}
-      />
-    </Field>
-  );
-}
-
-export function ChatKeywordForm(props: KindFormProps) {
-  const { t } = useTranslation('actions');
-  const { action, onSetting } = props;
-  const s = action.settings;
+function ChatKeywordTrigger(props: PartFormProps) {
   return (
     <div style={column}>
       <KeywordsField {...props} />
-      <CooldownField value={s.cooldown} onSetting={onSetting} />
-      <ResponseEditor
-        label={t('form.response')}
-        path="response"
-        slot={s.response}
-        allowNone
-        onSetting={onSetting}
+      <AccountField
+        value={props.settings.account}
+        onSetting={props.onSetting}
       />
-      <TriggerField {...props} />
-      <AccountField value={s.account} onSetting={onSetting} />
     </div>
   );
 }
 
-export function KeywordComboForm(props: KindFormProps) {
+function KeywordComboTrigger(props: PartFormProps) {
   const { t } = useTranslation('actions');
-  const { action, onSetting } = props;
-  const s = action.settings;
+  const { settings: s, onSetting } = props;
   const mode = s.mode === 'timeout' ? 'timeout' : 'threshold';
   return (
     <div style={column}>
@@ -225,13 +184,6 @@ export function KeywordComboForm(props: KindFormProps) {
           onChange={(v) => onSetting('uniqueChatters', v)}
         />
       </Field>
-      <ResponseEditor
-        label={t(mode === 'timeout' ? 'form.onEnded' : 'form.onReached')}
-        path="response"
-        slot={s.response}
-        allowNone
-        onSetting={onSetting}
-      />
       <TemplateField label={t('form.endMessage')} placeholders="${count}">
         <DraftText
           className="vs-action-end-message"
@@ -244,10 +196,8 @@ export function KeywordComboForm(props: KindFormProps) {
   );
 }
 
-export function RedemptionForm(props: KindFormProps) {
+function RedemptionTrigger({ settings: s, onSetting }: PartFormProps) {
   const { t } = useTranslation('actions');
-  const { action, onSetting } = props;
-  const s = action.settings;
   return (
     <div style={column}>
       <Field label={t('form.reward')} hint={t('form.rewardHint')}>
@@ -257,25 +207,6 @@ export function RedemptionForm(props: KindFormProps) {
           onCommit={(v) => onSetting('reward', v)}
         />
       </Field>
-      <ResponseEditor
-        label={t('form.response')}
-        path="response"
-        slot={s.response}
-        allowNone
-        onSetting={onSetting}
-      />
-      <CounterField value={s.counter} onSetting={onSetting} />
-      <TemplateField
-        label={t('form.reply')}
-        placeholders="${user} ${message} ${reward} ${count}"
-      >
-        <DraftText
-          className="vs-action-reply"
-          value={str(s.reply)}
-          onCommit={(v) => onSetting('reply', v)}
-        />
-      </TemplateField>
-      <TriggerField {...props} />
       <Field label="">
         <SettingCheck
           className="vs-action-mark-complete"
@@ -289,43 +220,33 @@ export function RedemptionForm(props: KindFormProps) {
   );
 }
 
-/** Named trigger: the trigger to listen for, a cooldown and one response. */
-export function NamedTriggerForm({ action, onSetting }: KindFormProps) {
+function NamedTriggerTrigger({ settings: s, onSetting }: PartFormProps) {
   const { t } = useTranslation('actions');
   const triggers = useTriggerNames();
-  const s = action.settings;
   return (
-    <div style={column}>
-      <Field
-        label={t('form.triggerName')}
-        hint={t('form.triggerNameHint')}
-        help={{ anchor: 'named_trigger', tip: t('help.namedTrigger') }}
-      >
-        <DraftText
-          className="vs-action-trigger-name"
-          value={str(s.name)}
-          suggestions={triggers}
-          onCommit={(v) => onSetting('name', v)}
-        />
-      </Field>
-      <CooldownField value={s.cooldown} onSetting={onSetting} />
-      <ResponseEditor
-        label={t('form.response')}
-        path="response"
-        slot={s.response}
-        allowNone
-        onSetting={onSetting}
+    <Field
+      label={t('form.triggerName')}
+      hint={t('form.triggerNameHint')}
+      help={{ anchor: 'named_trigger', tip: t('help.namedTrigger') }}
+    >
+      <DraftText
+        className="vs-action-trigger-name"
+        value={str(s.name)}
+        suggestions={triggers}
+        onCommit={(v) => onSetting('name', v)}
       />
-    </div>
+    </Field>
   );
 }
 
-/** The settings form per kind (Hotkey's lives in HotkeyForm.tsx). */
-export const CHAT_FORMS: Record<string, (p: KindFormProps) => JSX.Element> = {
-  chat_command: ChatCommandForm,
-  chat_pattern: ChatPatternForm,
-  chat_keyword: ChatKeywordForm,
-  keyword_combo: KeywordComboForm,
-  redemption: RedemptionForm,
-  named_trigger: NamedTriggerForm,
-};
+/** Hand-written forms of the built-in triggers; plugin triggers declare a form. */
+export const TRIGGER_FORMS: Record<string, (p: PartFormProps) => JSX.Element> =
+  {
+    hotkey: HotkeyTrigger,
+    chat_command: ChatCommandTrigger,
+    chat_message: ChatMessageTrigger,
+    chat_keyword: ChatKeywordTrigger,
+    keyword_combo: KeywordComboTrigger,
+    redemption: RedemptionTrigger,
+    named_trigger: NamedTriggerTrigger,
+  };

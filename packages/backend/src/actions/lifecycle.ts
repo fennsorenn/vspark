@@ -26,9 +26,11 @@
  */
 import type { WriteHandle } from '@vspark/mesh';
 import {
+  ACTION_KIND,
   actionGraphId,
   actionGraphStatus,
   actionKind,
+  convertLegacyAction,
   buildActionGraph,
   graphFingerprint,
   normalizeSettings,
@@ -36,7 +38,7 @@ import {
   type ActionGraphStatus,
 } from '@vspark/shared/actions';
 import { toDescriptorDoc, type GraphDescriptorDoc } from '@vspark/shared/signal';
-import { getDb } from '../db/index.js';
+import { backupDb, getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { logicManager } from '../logic/manager.js';
 
@@ -120,11 +122,13 @@ function followShape(a: ActionDoc, prevFp: string | null | undefined): void {
 }
 
 /** Mesh `validate` for action documents: settings normalized for every
- *  writer; an unknown kind or (from a tab) a project that is not ours is
- *  refused. */
+ *  writer; from a tab, an unknown kind or a project that is not ours is
+ *  refused. The server's own writes may carry an unknown kind: hydration
+ *  loads actions of a former kind (converted at boot) or of a plugin that is
+ *  missing (listed as missing, not run) — rejecting them would hide them. */
 export function guardAction(d: Dto, fromClient: boolean): Dto {
   const kind = String(d.kind ?? '');
-  if (!actionKind(kind)) throw new Error(`unknown action kind "${kind}"`);
+  if (fromClient && !actionKind(kind)) throw new Error(`unknown action kind "${kind}"`);
   if (
     fromClient &&
     !getDb()
@@ -189,12 +193,15 @@ export const actionLifecycle = {
     return null;
   },
 
-  /** Boot: create missing graphs; regenerate UNMODIFIED graphs whose template
+  /** Boot: convert actions stored with a former kind to the trigger → steps
+   *  model; create missing graphs; regenerate UNMODIFIED graphs whose template
    *  output changed; leave modified ones alone. Runs after the mesh hydrated
-   *  and before LogicManager starts the graphs. */
+   *  and the plugins loaded (their converters), before LogicManager starts
+   *  the graphs. */
   bootSync(): void {
     const col = actionsCol();
     if (!col) return;
+    this.convertLegacy();
     let regenerated = 0;
     for (const raw of col.all()) {
       const a = raw as unknown as ActionDoc;
@@ -224,6 +231,54 @@ export const actionLifecycle = {
     }
     if (regenerated)
       console.log(`[Actions] regenerated ${regenerated} action graph(s)`);
+  },
+
+  /**
+   * Convert every action stored with a former kind (hotkey, chat_command, …,
+   * or a plugin's apiVersion-1 kind with a registered converter) to the
+   * trigger → steps model (decided: user, 2026-12-04). The stored
+   * `templateFingerprint` is kept, so the boot pass below regenerates an
+   * unmodified graph and leaves a modified one flagged. A converter may drop
+   * an action (its graph goes with it). Kinds nobody converts are left as
+   * they are: their plugin may be missing.
+   */
+  convertLegacy(): void {
+    const col = actionsCol();
+    if (!col) return;
+    // Early converted actions stored `steps` as an array; mesh paths treat an
+    // array as one value, so per-step field writes need the keyed form.
+    for (const raw of col.all()) {
+      const st = (raw.settings as Dto | undefined)?.steps;
+      if (raw.kind === ACTION_KIND && Array.isArray(st))
+        col.set(String(raw.id), 'settings', normalizeSettings(ACTION_KIND, raw.settings));
+    }
+    const legacy = col
+      .all()
+      .filter((d) => d.kind !== ACTION_KIND && convertLegacyAction(String(d.kind), d.settings) !== undefined);
+    if (!legacy.length) return;
+    // Not a migration, so no automatic backup: take one before rewriting.
+    backupDb('action-trigger-steps');
+    let converted = 0;
+    let dropped = 0;
+    for (const raw of legacy) {
+      const a = raw as unknown as ActionDoc;
+      if (a.kind === ACTION_KIND) continue;
+      try {
+        const settings = convertLegacyAction(a.kind, a.settings);
+        if (settings === undefined) continue;
+        if (settings === null) {
+          col.remove(a.id);
+          dropped++;
+          continue;
+        }
+        col.set(a.id, '', { ...(raw as Dto), kind: ACTION_KIND, settings });
+        converted++;
+      } catch (e) {
+        console.error(`[Actions] converting ${a.id} (${a.kind}) failed:`, e);
+      }
+    }
+    if (converted || dropped)
+      console.log(`[Actions] converted ${converted} action(s) to trigger → steps, dropped ${dropped}`);
   },
 
   /** Derived graph state for an action (REST read model). */

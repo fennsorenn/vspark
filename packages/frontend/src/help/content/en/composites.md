@@ -19,6 +19,40 @@ another font on it), and the setting shows the change.
 Every change is one undo step. If a setting points at something you removed
 from the composite's logic, it shows as _not available_.
 
+## Demo data {#demo}
+
+Widgets that show events (chat, goals, timers, recent events, top supporters,
+ad breaks, and plugin overlays that support it) have a **Demo data** switch at
+the top of their settings. Turn it on to fill the widget with sample content —
+messages, a goal halfway there, a running timer — so you can pick a look and
+set colours and sizes without waiting for real events. Your own texts (a goal
+label, a title) stay as you set them.
+
+Demo data only shows in the editor. Your stream output (the viewer page you
+add to OBS) always shows the real data, so it does no harm if you forget to
+switch it off.
+
+## Template {#template}
+
+Some overlays have a **Template** setting: a choice of ready-made looks for the
+same content (for example a card with the cover, or a slim one-line bar). Pick
+one and the overlay switches at once. Your colours, font and sizes stay as you
+set them.
+
+The chat overlays, goal, countdown, subathon timer, recent events, top
+supporters and ad break all have one — for example chat as bubbles, cards or
+plain text, a goal as a bar or a ring, top supporters as a list, a podium or a
+ticker.
+
+**Edit code** opens the overlay's template and CSS. Change anything you like.
+The changes apply when you click out of the field. Once the code no longer
+matches one of the looks, the setting shows **Custom**. Picking a look again
+replaces your code with that look (undo brings yours back).
+
+The look settings (font, colours, …) change the CSS variables (the `--…:`
+lines). Keep those lines in your own code if you want the settings to keep
+working.
+
 ## Alert {#alert}
 
 An alert shows a badge, a message and a sound when something happens, then fades

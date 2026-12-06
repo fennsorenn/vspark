@@ -15,37 +15,8 @@
     "combo": "Wie eine Combo gezählt wird",
     "media": "Sounds und Videos aus deiner Sammlung abspielen",
     "namedTrigger": "Welcher Auslöser diese Aktion startet",
-    "add": "Wie du eine Aktion hinzufügst"
-  },
-  "kinds": {
-    "hotkey": {
-      "label": "Tastenkürzel",
-      "description": "Eine Tastenkombination drücken, um einen Clip abzuspielen, eine Eigenschaft zu setzen, Medien zu steuern …"
-    },
-    "chat_command": {
-      "label": "Chat-Befehl",
-      "description": "Auf einen Chat-Befehl wie !hug antworten, mit Abklingzeit, Mindestrang und optionalem Zähler"
-    },
-    "chat_pattern": {
-      "label": "Chat-Muster",
-      "description": "Auf Chat-Nachrichten antworten, die zu einem Muster passen, mit den erfassten Teilen"
-    },
-    "chat_keyword": {
-      "label": "Chat-Stichwort",
-      "description": "Reagieren, wenn ein Stichwort oder Emote im Chat auftaucht: Sound oder Clip abspielen, Auslöser senden …"
-    },
-    "keyword_combo": {
-      "label": "Stichwort-Combo",
-      "description": "Reagieren, wenn genug Chatter ein Stichwort oder Emote kurz hintereinander schreiben"
-    },
-    "redemption": {
-      "label": "Einlösung",
-      "description": "Auf eine Kanalpunkte-Belohnung reagieren: Clip abspielen, im Chat antworten, zählen, als erledigt markieren …"
-    },
-    "named_trigger": {
-      "label": "Benannter Auslöser",
-      "description": "Reagieren, wenn ein benannter Auslöser gesendet wird – von einer anderen Aktion, einer Logik, einem Widget oder einem Plugin"
-    }
+    "add": "Wie du eine Aktion hinzufügst",
+    "steps": "Schritte: was die Aktion tut, der Reihe nach oder abwechselnd"
   },
   "row": {
     "enabled": "Diese Aktion aktivieren / deaktivieren",
@@ -56,7 +27,28 @@
   },
   "editor": {
     "empty": "Wähle links eine Aktion aus, um ihre Einstellungen zu bearbeiten.",
-    "enabled": "Aktiv"
+    "enabled": "Aktiv",
+    "trigger": "Auslöser",
+    "options": "Optionen",
+    "steps": "Schritte",
+    "changeTrigger": "Auslöser ändern",
+    "chooseTrigger": "Auslöser wählen",
+    "noTrigger": "Noch kein Auslöser – diese Aktion läuft nie.",
+    "missingType": "Fehlt: {{type}}",
+    "missingPlugin": "Das Plugin, das diesen Schritt liefert, ist nicht installiert oder läuft nicht.",
+    "removeStep": "Entfernen",
+    "addStep": "Schritt hinzufügen",
+    "noStep": "Noch kein Schritt – diese Aktion tut nichts.",
+    "noStepType": "Kein Schritt gewählt",
+    "inputMissing": "Braucht einen Wert: Gib einen ein oder nutze einen Platzhalter, den der Auslöser liefert.",
+    "untitled": "Aktion",
+    "placeholderMissing": "Liefert dieser Auslöser nicht: {{list}}",
+    "placeholderMaybe": "Aus den Daten des Auslösers, falls sie das enthalten: {{list}}",
+    "placeholderRecord": "Daten des Auslösers – Feldname nach dem Punkt ergänzen, z. B. ${{{name}}.song}",
+    "expressionHint": "Eine Zahl oder eine Rechnung, z. B. ${message} - 1",
+    "placeholderUnknown": "In diesem Text nicht verfügbar: {{list}}",
+    "changeTriggerTip": "Zeigt die Auslöser im Bereich unten – „Als Auslöser“ ersetzt diesen",
+    "addStepTip": "Zeigt die Schritte im Bereich unten – „Schritt hinzufügen“ fügt dieser Aktion einen hinzu"
   },
   "badge": {
     "modified": "Geändert",
@@ -64,7 +56,10 @@
     "templateUpdate": "Vorlagen-Update",
     "templateUpdateTip": "Die Vorlage erzeugt inzwischen einen anderen Graphen. Zurücksetzen, um ihn zu übernehmen (verwirft deine Änderungen am Graphen).",
     "missingGraph": "Kein Graph",
-    "missingGraphTip": "Diese Aktion hat keinen Graphen. Zurücksetzen erzeugt ihn aus der Vorlage."
+    "missingGraphTip": "Diese Aktion hat keinen Graphen. Zurücksetzen erzeugt ihn aus der Vorlage.",
+    "missing": "fehlt",
+    "missingTip": "Ihr Auslöser oder ein Schritt kommt von einem Plugin, das nicht installiert ist oder nicht läuft; die Aktion läuft nicht.",
+    "input": "braucht Eingabe"
   },
   "confirm": {
     "reset": "Den Graphen von „{{name}}“ aus der Vorlage neu aufbauen? Deine Änderungen am Graphen gehen verloren.",
@@ -116,7 +111,12 @@
     "markComplete": "Einlösung als erledigt markieren",
     "onEnded": "Bei Ende",
     "triggerName": "Name des Auslösers",
-    "triggerNameHint": "Läuft, wenn ein Auslöser mit genau diesem Namen gesendet wird. Leer: läuft nie."
+    "triggerNameHint": "Läuft, wenn ein Auslöser mit genau diesem Namen gesendet wird. Leer: läuft nie.",
+    "userCooldown": "Pro Zuschauer",
+    "payload": "Daten",
+    "payloadKey": "Name",
+    "payloadAdd": "Feld hinzufügen",
+    "payloadForward": "Empfangene Daten der Aktion weitergeben"
   },
   "mode": {
     "single": "Einfach",
@@ -156,7 +156,12 @@
     "endMessage": "am Ende:",
     "markComplete": "✓ markiert als erledigt",
     "comboTimeout": "≥ {{n}}×, {{s}} s nach der letzten",
-    "noTriggerName": "Kein Auslöser-Name"
+    "noTriggerName": "Kein Auslöser-Name",
+    "noTrigger": "Kein Auslöser",
+    "missingTrigger": "Fehlt: {{type}}",
+    "missingStep": "Fehlt: {{type}}",
+    "noStep": "Kein Schritt",
+    "userCooldown": "⏱ {{s}} s pro Zuschauer"
   },
   "responses": {
     "play_clip": "Clip abspielen",
@@ -205,11 +210,145 @@
   "drawer": {
     "header": "Aktionen",
     "tabs": {
-      "all": "Alle",
-      "builtin": "Eingebaut"
+      "all": "Alle"
     },
     "search": "Aktionen suchen…",
     "noMatch": "Keine Aktion passt zu „{{query}}“.",
-    "empty": "Hier gibt es keine Aktionsarten."
+    "empty": "Hier gibt es keine Aktionsarten.",
+    "modes": {
+      "actions": "Aktionen",
+      "triggers": "Auslöser",
+      "steps": "Schritte"
+    },
+    "newAction": "Neue Aktion",
+    "newActionTip": "Daraus eine neue Aktion erstellen",
+    "useTrigger": "Als Auslöser",
+    "useTriggerTip": "Zum Auslöser von „{{name}}“ machen",
+    "currentTrigger": "Aktueller Auslöser",
+    "addStep": "Schritt hinzufügen",
+    "addStepTip": "Als Schritt zu „{{name}}“ hinzufügen",
+    "target": "Bearbeitet: „{{name}}“",
+    "noTarget": "Öffne eine Aktion, um ihr Auslöser und Schritte hinzuzufügen"
+  },
+  "triggers": {
+    "hotkey": {
+      "label": "Tastenkürzel",
+      "description": "Eine Tastenkombination, auch während vspark im Hintergrund ist."
+    },
+    "chat_command": {
+      "label": "Chat-Befehl",
+      "description": "Ein Chat-Befehl wie !hug, mit Aliassen, optionalem Argumentmuster und wer ihn nutzen darf."
+    },
+    "chat_message": {
+      "label": "Chat-Nachricht",
+      "description": "Eine Chat-Nachricht, die als Ganzes zu einem Muster (regulärer Ausdruck) passt."
+    },
+    "chat_keyword": {
+      "label": "Chat-Stichwort",
+      "description": "Ein Stichwort oder Emote irgendwo in einer Chat-Nachricht."
+    },
+    "keyword_combo": {
+      "label": "Stichwort-Combo",
+      "description": "Viele Chat-Nachrichten mit einem Stichwort in kurzer Zeit – ein Hype-Moment."
+    },
+    "redemption": {
+      "label": "Einlösung",
+      "description": "Eine Kanalpunkte-Belohnung, nach ihrem Titel. Kann die Einlösung als erledigt markieren."
+    },
+    "named_trigger": {
+      "label": "Benannter Auslöser",
+      "description": "Ein benannter Auslöser von einer anderen Aktion, einem Logik-Graphen, einem Widget oder einem Plugin."
+    }
+  },
+  "steps": {
+    "play_clip": {
+      "description": "Einen Animationsclip abspielen."
+    },
+    "spawn_clip": {
+      "description": "Einen Clip als neue Instanz erzeugen."
+    },
+    "play_sound": {
+      "description": "Einen Sound aus deiner Sammlung abspielen."
+    },
+    "play_video": {
+      "description": "Ein Video aus deiner Sammlung auf einem Video-Knoten oder einer Ebene abspielen."
+    },
+    "set_expression": {
+      "description": "Den Gesichtsausdruck eines Avatars setzen."
+    },
+    "set_property": {
+      "description": "Eine Eigenschaft eines Szenenknotens setzen."
+    },
+    "set_layer_property": {
+      "description": "Eine Eigenschaft einer Compose-Ebene setzen."
+    },
+    "control_media": {
+      "description": "Ein Video oder Audio abspielen, pausieren oder stoppen."
+    },
+    "reply": {
+      "label": "Im Chat antworten",
+      "description": "Eine Chat-Nachricht senden; Platzhalter setzen ein, wer sie ausgelöst hat und mehr."
+    },
+    "send_trigger": {
+      "label": "Benannten Auslöser senden",
+      "description": "Einen benannten Auslöser senden, auf den andere Aktionen und Logik-Graphen reagieren können."
+    }
+  },
+  "presets": {
+    "chat_reply": {
+      "label": "Chat-Befehl mit Antwort",
+      "description": "Ein Chat-Befehl, der im Chat antwortet."
+    },
+    "hotkey_clip": {
+      "label": "Tastenkürzel-Clip",
+      "description": "Ein Tastenkürzel, das einen Clip abspielt."
+    },
+    "redemption_sound": {
+      "label": "Einlösungs-Sound",
+      "description": "Eine Kanalpunkte-Belohnung, die einen Sound abspielt."
+    },
+    "keyword_clip": {
+      "label": "Stichwort-Clip",
+      "description": "Ein Stichwort im Chat, das einen Clip abspielt."
+    },
+    "combo_clip": {
+      "label": "Stichwort-Combo-Clip",
+      "description": "Ein Hype-Moment im Chat, der einen Clip abspielt."
+    },
+    "pattern_reply": {
+      "label": "Chat-Muster mit Antwort",
+      "description": "Eine Chat-Nachricht nach einem Muster, im Chat beantwortet."
+    },
+    "trigger_clip": {
+      "label": "Auslöser-Clip",
+      "description": "Ein benannter Auslöser, der einen Clip abspielt."
+    }
+  },
+  "stepMode": {
+    "all": "Alle der Reihe nach",
+    "cycle": "Einer pro Lauf, abwechselnd"
+  },
+  "input": {
+    "reply": "Nachricht"
+  },
+  "group": {
+    "by": "Liste gruppieren",
+    "byStep": "nach Schritt",
+    "byTrigger": "nach Auslöser",
+    "noStep": "Kein Schritt",
+    "noTrigger": "Kein Auslöser",
+    "byTriggerCategory": "nach Auslöser-Kategorie",
+    "byStepCategory": "nach Schritt-Kategorie"
+  },
+  "categories": {
+    "chat": "Chat",
+    "stream": "Stream-Ereignisse",
+    "input": "Eingabe",
+    "automation": "Automatisierung",
+    "animation": "Animation",
+    "avatar": "Avatar",
+    "media": "Medien",
+    "scene": "Szene",
+    "other": "Sonstiges"
   }
 }

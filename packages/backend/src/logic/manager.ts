@@ -30,6 +30,7 @@ import { NODE_REGISTRY } from '../signal/registry.js';
 import { Clock } from '../signal/nodes/clock.js';
 import { getDb } from '../db/index.js';
 import { toGraphDescriptor } from '@vspark/shared/signal';
+import { actionRunnable } from '@vspark/shared/actions';
 import type {
   GraphDescriptor,
   GraphDescriptorDoc,
@@ -75,6 +76,7 @@ interface RunningGraph {
 }
 
 interface ActionOwnerRow {
+  kind: string;
   enabled: number;
   settings: string;
   project_id: string;
@@ -82,7 +84,7 @@ interface ActionOwnerRow {
 
 const actionRow = (id: string): ActionOwnerRow | undefined =>
   getDb()
-    .prepare('SELECT enabled, settings, project_id FROM actions WHERE id = ?')
+    .prepare('SELECT kind, enabled, settings, project_id FROM actions WHERE id = ?')
     .get(id) as unknown as ActionOwnerRow | undefined;
 
 function parseSettings(raw: string | undefined): Record<string, unknown> {
@@ -194,6 +196,9 @@ export class LogicManager {
       const a = actionRow(row.owner_id);
       if (!a || a.enabled !== 1) return;
       owner.settings = parseSettings(a.settings);
+      // A kind, trigger or step whose plugin is missing: the action is listed
+      // as missing in the editor and does not run.
+      if (!actionRunnable(a.kind, owner.settings)) return;
     }
     try {
       // The row stores the DOCUMENT form (nodes/edges keyed by id, so each is

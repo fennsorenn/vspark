@@ -77,6 +77,7 @@ import {
   previewNodeTransform,
 } from '../../mesh/writes';
 import { commitEffectPatch } from '../../mesh/effectWrites';
+import { compositeOf } from '../../mesh/composites';
 
 /** Small "Pick…" button that routes the user to a bottom-dock asset tab and
  *  flashes it as a hint. The asset tab's existing "Apply to <node>" buttons do
@@ -9711,26 +9712,33 @@ export function PropertiesPanel() {
                     min={0.01}
                     onSave={saveFc}
                   />
-                  <span style={{ fontSize: 12, color: '#888' }}>
-                    {t('feed.template')}
-                  </span>
-                  <textarea
-                    style={{ ...area, minHeight: 120 }}
-                    defaultValue={(fc.template as string) ?? ''}
-                    key={node.id + '-feed-template'}
-                    spellCheck={false}
-                    onBlur={(e) => saveFc({ template: e.target.value })}
-                  />
-                  <span style={{ fontSize: 12, color: '#888' }}>
-                    {t('feed.css')}
-                  </span>
-                  <textarea
-                    style={{ ...area, minHeight: 100 }}
-                    defaultValue={(fc.css as string) ?? ''}
-                    key={node.id + '-feed-css'}
-                    spellCheck={false}
-                    onBlur={(e) => saveFc({ css: e.target.value })}
-                  />
+                  {/* A composite with a Template setting edits the code there. */}
+                  {!compositeOf('scene_node', node)?.def.settings.some(
+                    (s) => s.control === 'template'
+                  ) && (
+                    <>
+                      <span style={{ fontSize: 12, color: '#888' }}>
+                        {t('feed.template')}
+                      </span>
+                      <textarea
+                        style={{ ...area, minHeight: 120 }}
+                        defaultValue={(fc.template as string) ?? ''}
+                        key={node.id + '-feed-template'}
+                        spellCheck={false}
+                        onBlur={(e) => saveFc({ template: e.target.value })}
+                      />
+                      <span style={{ fontSize: 12, color: '#888' }}>
+                        {t('feed.css')}
+                      </span>
+                      <textarea
+                        style={{ ...area, minHeight: 100 }}
+                        defaultValue={(fc.css as string) ?? ''}
+                        key={node.id + '-feed-css'}
+                        spellCheck={false}
+                        onBlur={(e) => saveFc({ css: e.target.value })}
+                      />
+                    </>
+                  )}
                 </div>
               </>
             );

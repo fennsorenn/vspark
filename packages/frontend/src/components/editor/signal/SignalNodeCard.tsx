@@ -493,6 +493,8 @@ const FIELDS_EDITOR_KINDS = new Set([
   'set_data',
   'overlive_send_chat',
   'text_format',
+  'format_number',
+  'format_record',
 ]);
 
 export function SignalNodeCard({

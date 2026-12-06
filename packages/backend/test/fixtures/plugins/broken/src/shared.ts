@@ -1,3 +1,3 @@
-export default function shared() {
-  return { responseTypes: { broken_x: { nodeKind: 'broken_x', entryPort: 'fire', fields: [] } } };
+export default function shared(sdk: any) {
+  return { stepTypes: [sdk.actions.sinkStep('broken_x', { nodeKind: 'broken_x' })] };
 }

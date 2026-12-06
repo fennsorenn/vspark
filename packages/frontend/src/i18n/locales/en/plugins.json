@@ -63,7 +63,7 @@
     "network": "Contacts:",
     "registry": "From:",
     "notes": "What's new:",
-    "contributes": "Adds {{nodes}} nodes, {{actions}} action kinds, {{responses}} responses, {{layers}} widgets.",
+    "contributes": "Adds {{nodes}} nodes, {{triggers}} triggers, {{steps}} steps, {{presets}} ready-made actions, {{layers}} widgets.",
     "versions": "Versions:",
     "incompatible": "not compatible"
   },

@@ -1,12 +1,16 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ACTION_KIND, type ActionSettings } from '@vspark/shared/actions';
 import { commitActionCreate, useProjectActions } from '../../../mesh/actions';
 import { useEditorStore } from '../../../store/editorStore';
-import { kindKey } from './kindKeys';
+import { actionTitleKey } from './modelKeys';
 
-/** Create an action of a kind (named "<kind label> <n>") and open it in the
- *  main view. Used by the action drawer and the per-kind "+" in the panel. */
-export function useAddAction(projectIdOverride?: string): (kind: string) => Promise<void> {
+/** Create a trigger → steps action from initial settings (a preset, a lone
+ *  trigger or step) — named "<label> <n>" — and open it in the main view.
+ *  Used by the action drawer and the "+" of a group in the Actions list. */
+export function useAddAction(
+  projectIdOverride?: string
+): (initial: ActionSettings, label?: string) => Promise<void> {
   const { t } = useTranslation('actions');
   const storeProjectId = useEditorStore((s) => s.projectId);
   const projectId = projectIdOverride ?? storeProjectId ?? undefined;
@@ -14,12 +18,25 @@ export function useAddAction(projectIdOverride?: string): (kind: string) => Prom
   const setActiveAction = useEditorStore((s) => s.setActiveAction);
   const busy = useRef(false);
 
-  return async (kind: string) => {
+  return async (initial: ActionSettings, label?: string) => {
     if (!projectId || busy.current) return;
     busy.current = true;
     try {
-      const sameKind = actions.filter((a) => a.kind === kind).length;
-      const created = await commitActionCreate(projectId, kind, `${t(kindKey(kind, 'label'))} ${sameKind + 1}`);
+      const base =
+        label ??
+        t(
+          actionTitleKey({ kind: ACTION_KIND, settings: initial }) ??
+            'editor.untitled'
+        );
+      const taken = new Set(actions.map((a) => a.name));
+      let n = 1;
+      while (taken.has(`${base} ${n}`)) n++;
+      const created = await commitActionCreate(
+        projectId,
+        ACTION_KIND,
+        `${base} ${n}`,
+        initial
+      );
       if (created) setActiveAction(created.id);
     } finally {
       busy.current = false;

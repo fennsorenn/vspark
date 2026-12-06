@@ -9,18 +9,26 @@
 // The matching plain presets in alerts.ts / chat.ts stay until the composites
 // are confirmed to replace them (decided, user 2026-11-08).
 import {
+  AD_LOOKS,
   ALERT_TRIGGER_SPECS,
+  chatLooks,
+  GOAL_LOOKS,
+  RECENT_LOOKS,
+  timerLooks,
+  TOP_LOOKS,
   alertTriggerEdges,
   EVENT_SOURCE_SPECS,
   GOAL_RESET_EDGES,
   goalCountEdges,
   NO_CAP,
+  RECENT_LABELS,
   RECENT_RESET_EDGES,
   RECENT_SOURCES,
   recentIds,
   topEdges,
   type AlertTrigger,
   type EventSource,
+  type TemplatePreset,
 } from '@vspark/shared/composites';
 import type { GraphEdgeDescriptor } from '@vspark/shared/signal';
 import {
@@ -28,7 +36,6 @@ import {
   composeLayer,
   composeLayerPreset,
   edge,
-  FEED_CHAT_TEMPLATE,
   gnode,
   graph,
   kf,
@@ -204,12 +211,8 @@ const alert: BuiltinComposite = {
 // The chat presets' feed + graph, with the look declared as CSS custom
 // properties on `.chat` so the composite's settings can address them.
 
-const chatCss = (size: string) =>
-  `.chat { --chat-font: system-ui, sans-serif; --chat-size: ${size}; --chat-color: #ffffff; --chat-bubble: #0000008c; display:flex; flex-direction:column; justify-content:flex-end; height:100%; gap:6px; padding:12px; box-sizing:border-box; overflow:hidden; font-family:var(--chat-font); font-size:var(--chat-size); }
-.msg { background:var(--chat-bubble); border-radius:8px; padding:6px 10px; color:var(--chat-color); line-height:1.35; animation:pop .25s ease-out; }
-.msg .name { font-weight:700; }
-.msg img { height:1.3em; vertical-align:-.25em; }
-@keyframes pop { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }`;
+/** The first look (`chatLooks`) — what a placed chat overlay starts with. */
+const chatLook = (size: string) => chatLooks(size)[0];
 
 const chatFeedGraph = (
   ownerKind: 'compose_layer' | 'scene_node',
@@ -239,8 +242,8 @@ const chatOverlay: BuiltinComposite = {
     [
       composeLayer('l1', null, 'Chat Overlay', 'feed', {
         config: {
-          template: FEED_CHAT_TEMPLATE,
-          css: chatCss('16px'),
+          template: chatLook('16px').template,
+          css: chatLook('16px').css,
           composite: marker('chat_overlay', { panel: 'l1', feed: 'g1' }),
         },
         x: 24,
@@ -270,8 +273,8 @@ const chatOverlay3d: BuiltinComposite = {
         {
           transform: transform(0, 1.5, 0),
           feed: {
-            template: FEED_CHAT_TEMPLATE,
-            css: chatCss('28px'),
+            template: chatLook('28px').template,
+            css: chatLook('28px').css,
             width: 2,
             height: 2.4,
             padding: 16,
@@ -396,48 +399,30 @@ const scrollingChat: BuiltinComposite = {
 // ── Stream widgets (dev-notes/plans/stream-widgets.md) ────────────────────
 // Each is one feed layer — the root, playing `panel` — with a graph that
 // publishes its data via `set_data`. The look is CSS custom properties
-// (--w-*) the shared settings address.
+// (--w-*) the shared settings address; the looks (Template setting) live in
+// @vspark/shared compositeLooks.ts, the first placed.
 
 const E = (e: GraphEdgeDescriptor) =>
   edge(e.fromNodeId, e.fromPort, e.toNodeId, e.toPort, e.kind!);
-
-const widgetCss = (root: string, size: string, rest: string) =>
-  `.${root} { --w-font: system-ui, sans-serif; --w-size: ${size}; --w-color: #ffffff; --w-accent: #9146ff; --w-track: #00000099; height:100%; box-sizing:border-box; padding:8px; font-family:var(--w-font); font-size:var(--w-size); color:var(--w-color); }
-${rest}`;
 
 /** A widget's root feed layer. */
 const widgetLayer = (
   name: string,
   type: string,
   graphRole: string,
-  template: string,
-  css: string,
+  look: TemplatePreset,
   box: { x: number; y: number; width: number; height: number }
 ) =>
   composeLayer('l1', null, name, 'feed', {
     config: {
-      template,
-      css,
+      template: look.template,
+      css: look.css,
       composite: marker(type, { panel: 'l1', [graphRole]: 'g1' }),
     },
     ...box,
     anchorH: 'left',
     anchorV: 'top',
   });
-
-const TIMER_TEMPLATE = (cls: string) => `<div className="${cls}">
-  \${title ? html\`<div className="title">\${title}</div>\` : null}
-  <\${Countdown} state=\${timer} className="clock" />
-</div>`;
-
-const timerCss = (cls: string) =>
-  widgetCss(
-    cls,
-    '48px',
-    `.${cls} { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
-.${cls} .title { font-size:.45em; font-weight:700; opacity:.85; }
-.${cls} .clock { font-weight:800; font-variant-numeric:tabular-nums; }`
-  );
 
 /** Start / pause / resume / reset by named triggers `<base> start` etc. */
 const timerTriggers = (base: string, col: number) => [
@@ -460,12 +445,6 @@ const srcNode = (id: string, src: EventSource, col: number, row: number) =>
 
 // ── Goal ──
 
-const GOAL_TEMPLATE = `<div className="goal">
-  <div className="label">\${label}</div>
-  <div className="track"><div className="bar" style=\${{ width: Math.min(100, Math.max(0, target > 0 ? ((current || 0) / target) * 100 : 0)) + '%' }}></div></div>
-  <div className="count">\${current || 0} / \${target || 0}</div>
-</div>`;
-
 const goal: BuiltinComposite = {
   ...composeLayerPreset(
     'builtin:composite-goal',
@@ -476,16 +455,7 @@ const goal: BuiltinComposite = {
         'Goal',
         'goal',
         'flow',
-        GOAL_TEMPLATE,
-        widgetCss(
-          'goal',
-          '22px',
-          `.goal { display:flex; flex-direction:column; gap:6px; }
-.goal .label { font-weight:700; }
-.goal .track { flex:1; min-height:20px; background:var(--w-track); border-radius:999px; overflow:hidden; }
-.goal .bar { height:100%; background:var(--w-accent); transition:width .6s ease; }
-.goal .count { text-align:right; font-variant-numeric:tabular-nums; }`
-        ),
+        GOAL_LOOKS[0],
         { x: 24, y: 24, width: 420, height: 110 }
       ),
     ],
@@ -542,8 +512,7 @@ const countdown: BuiltinComposite = {
         'Countdown',
         'countdown',
         'timer',
-        TIMER_TEMPLATE('countdown'),
-        timerCss('countdown'),
+        timerLooks('countdown')[0],
         { x: 24, y: 24, width: 360, height: 150 }
       ),
     ],
@@ -604,8 +573,7 @@ const subathon: BuiltinComposite = {
         'Subathon',
         'subathon',
         'flow',
-        TIMER_TEMPLATE('subathon'),
-        timerCss('subathon'),
+        timerLooks('subathon')[0],
         { x: 24, y: 24, width: 380, height: 150 }
       ),
     ],
@@ -682,29 +650,6 @@ const subathon: BuiltinComposite = {
 
 // ── Recent events ──
 
-const RECENT_LABELS: Record<string, string> = {
-  follow: 'followed',
-  sub: 'subscribed',
-  gift: 'gifted subs:',
-  bits: 'cheered',
-  tip: 'tipped',
-  raid: 'raided with',
-};
-
-const RECENT_TEMPLATE = `<div className="events">
-  \${(recent || []).map((e) => html\`<div className="row" key=\${e.at + ':' + e.name}><span className="name">\${e.name}</span> <span className="what">\${e.label}\${e.amount !== 1 ? ' ' + Math.round(e.amount * 100) / 100 : ''}</span></div>\`)}
-</div>`;
-
-const listCss = (cls: string, rest = '') =>
-  widgetCss(
-    cls,
-    '20px',
-    `.${cls} { display:flex; flex-direction:column; gap:6px; overflow:hidden; }
-.${cls} .title { font-weight:800; }
-.${cls} .row { background:#0000008c; border-radius:8px; padding:6px 10px; animation:pop .25s ease-out; }
-.${cls} .name { font-weight:700; color:var(--w-accent); }
-${rest}@keyframes pop { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }`
-  );
 
 const recentEvents: BuiltinComposite = {
   ...composeLayerPreset(
@@ -716,8 +661,7 @@ const recentEvents: BuiltinComposite = {
         'Recent Events',
         'recent_events',
         'flow',
-        RECENT_TEMPLATE,
-        listCss('events'),
+        RECENT_LOOKS[0],
         { x: 24, y: 24, width: 360, height: 280 }
       ),
     ],
@@ -782,11 +726,6 @@ const recentEvents: BuiltinComposite = {
 
 // ── Top supporters ──
 
-const TOP_TEMPLATE = `<div className="top">
-  \${title ? html\`<div className="title">\${title}</div>\` : null}
-  \${(top || []).map((e, i) => html\`<div className="row" key=\${e.name}><span className="rank">\${i + 1}.</span> <span className="name">\${e.name}</span> <span className="amount">\${Math.round(e.total * 100) / 100}</span></div>\`)}
-</div>`;
-
 const topSupporters: BuiltinComposite = {
   ...composeLayerPreset(
     'builtin:composite-top-supporters',
@@ -797,10 +736,7 @@ const topSupporters: BuiltinComposite = {
         'Top Supporters',
         'top_supporters',
         'flow',
-        TOP_TEMPLATE,
-        listCss('top', `.top .row { display:flex; gap:8px; }
-.top .amount { margin-left:auto; font-variant-numeric:tabular-nums; }
-`),
+        TOP_LOOKS[0],
         { x: 24, y: 24, width: 320, height: 280 }
       ),
     ],
@@ -842,11 +778,6 @@ const topSupporters: BuiltinComposite = {
 
 // ── Ad break ──
 
-const AD_TEMPLATE = `\${timer && timer.running ? html\`<div className="ad">
-  <div className="message">\${message}</div>
-  <\${Countdown} state=\${timer} className="clock" />
-</div>\` : null}`;
-
 const adBreak: BuiltinComposite = {
   ...composeLayerPreset(
     'builtin:composite-ad-break',
@@ -857,13 +788,7 @@ const adBreak: BuiltinComposite = {
         'Ad Break',
         'ad_break',
         'flow',
-        AD_TEMPLATE,
-        widgetCss(
-          'ad',
-          '32px',
-          `.ad { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:#000000b3; border-radius:12px; border:2px solid var(--w-accent); }
-.ad .clock { font-weight:800; font-variant-numeric:tabular-nums; }`
-        ),
+        AD_LOOKS[0],
         { x: 660, y: 40, width: 600, height: 140 }
       ),
     ],

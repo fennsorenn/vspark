@@ -15,11 +15,15 @@ import { pathToFileURL } from 'node:url';
 import type { Router } from 'express';
 import {
   PLUGIN_ACTIONS_SDK,
-  registerActionKind,
-  registerResponseType,
+  registerActionPreset,
+  registerLegacyConverter,
+  registerStepType,
+  registerTriggerType,
   unregisterActionContributions,
-  type ActionKindDef,
-  type ResponseTypeDef,
+  type ActionPresetDef,
+  type ActionSettings,
+  type StepTypeDef,
+  type TriggerTypeDef,
 } from '@vspark/shared/actions';
 import {
   registerCompositeType,
@@ -47,6 +51,7 @@ import {
 import { feedCompositePayload, type FeedCompositePreset } from './compositePreset.js';
 import { createContext, type Contributions } from './context.js';
 import { createAccountsApi } from './accounts/store.js';
+import type { PluginContributes } from '@vspark/shared/types';
 import { PLUGIN_API_VERSION, parseManifest, satisfies, type PluginManifest } from './manifest.js';
 import { pluginVersionDir } from './paths.js';
 import { getInstallDir } from '../routes/update.js';
@@ -62,15 +67,20 @@ export interface LoadedPlugin {
   error?: string;
   contributions: Contributions;
   /** What the plugin registered, for the Plugins window. */
-  summary: { nodes: string[]; actionKinds: string[]; responseTypes: string[]; composites: string[] };
+  summary: PluginContributes;
   /** Locale files (`locales/<lng>/<ns>.json`) and help pages (`help/<lng>/<page>.md`). */
   locales: Record<string, string[]>;
   help: Record<string, string[]>;
 }
 
+/** What a plugin's shared factory returns (plugin API 2). */
 interface SharedOutput {
-  responseTypes?: Record<string, ResponseTypeDef>;
-  actionKinds?: ActionKindDef[];
+  triggerTypes?: TriggerTypeDef[];
+  stepTypes?: StepTypeDef[];
+  actionPresets?: ActionPresetDef[];
+  /** Converters for actions stored with the plugin's former (API 1) kinds;
+   *  `null` drops such an action. Run once at boot. */
+  legacyConverters?: Record<string, (settings: ActionSettings) => ActionSettings | null>;
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: FeedCompositePreset[];
 }
@@ -179,7 +189,7 @@ export class PluginHost {
       source,
       status: 'failed',
       contributions: { disposers: [] },
-      summary: { nodes: [], actionKinds: [], responseTypes: [], composites: [] },
+      summary: { nodes: [], triggers: [], steps: [], presets: [], composites: [] },
       locales: listDir(join(dir, 'locales'), '.json'),
       help: listDir(join(dir, 'help'), '.md'),
     };
@@ -233,14 +243,20 @@ export class PluginHost {
 
   private registerShared(plugin: LoadedPlugin, shared: SharedOutput): void {
     const id = plugin.manifest.id;
-    for (const [typeId, def] of Object.entries(shared.responseTypes ?? {})) {
-      registerResponseType(id, typeId, def);
-      plugin.summary.responseTypes.push(typeId);
+    for (const def of shared.triggerTypes ?? []) {
+      registerTriggerType(id, def);
+      plugin.summary.triggers.push(def.type);
     }
-    for (const def of shared.actionKinds ?? []) {
-      registerActionKind(id, def);
-      plugin.summary.actionKinds.push(def.kind);
+    for (const def of shared.stepTypes ?? []) {
+      registerStepType(id, def);
+      plugin.summary.steps.push(def.type);
     }
+    for (const def of shared.actionPresets ?? []) {
+      registerActionPreset(id, def);
+      plugin.summary.presets.push(def.id);
+    }
+    for (const [kind, convert] of Object.entries(shared.legacyConverters ?? {}))
+      registerLegacyConverter(id, kind, convert);
     for (const def of shared.compositeTypes ?? []) {
       registerCompositeType(id, def);
       plugin.summary.composites.push(def.type);

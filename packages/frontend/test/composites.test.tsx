@@ -6,9 +6,20 @@
  * Dissolve drops the marker. See @vspark/shared/composites.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import { MeshProvider } from '@vspark/mesh-react';
-import { compositeMarkerOf } from '@vspark/shared/composites';
+import {
+  COMPOSITE_TYPES,
+  compositeMarkerOf,
+  registerCompositeType,
+  unregisterCompositeContributions,
+} from '@vspark/shared/composites';
 import { testPeer, seedEditor, seedClip } from './helpers/mesh';
 import {
   commitLayerDelete,
@@ -18,6 +29,7 @@ import {
 } from '../src/mesh/layerWrites';
 import { commitNodeDelete, commitNodePatch } from '../src/mesh/writes';
 import { useToastStore } from '../src/store/toastStore';
+import { useFeedDemo } from '../src/mesh/composites';
 import {
   CompositePartNote,
   CompositeSettings,
@@ -31,7 +43,7 @@ import {
   persistentVariableId,
   type DeadlineState,
 } from '@vspark/shared/variables';
-import '../src/i18n';
+import i18n from '../src/i18n';
 
 type Doc = Record<string, unknown>;
 const layers = () =>
@@ -296,8 +308,176 @@ describe('composite settings section', () => {
   });
 });
 
-// ── Stream widgets ──────────────────────────────────────────────────────────
+describe('template setting', () => {
+  const CARD = {
+    id: 'card',
+    template: '<div className="c">card</div>',
+    css: '.c { --t-color: #fff; color: var(--t-color); }',
+  };
+  const BAR = {
+    id: 'bar',
+    template: '<div className="b">bar</div>',
+    css: '.b { --t-color: #000; display: flex; color: var(--t-color); }',
+  };
+  beforeEach(() => {
+    registerCompositeType('tpltest', {
+      type: 'tpltest_box',
+      rootRtype: 'compose_layer',
+      parts: { panel: 'compose_layer' },
+      settings: [
+        {
+          key: 'template',
+          control: 'template',
+          group: 'look',
+          presets: [CARD, BAR],
+          links: [
+            { part: 'panel', path: 'config.template' },
+            { part: 'panel', path: 'config.css' },
+          ],
+        },
+      ],
+    });
+    seedEditor({
+      projectId: 'p1',
+      composeLayers: [
+        layer('cs', null, { kind: 'compose_scene', rootComposeSceneId: 'cs' }),
+        layer('box', 'cs', {
+          kind: 'feed',
+          config: {
+            composite: { type: 'tpltest_box', parts: { panel: 'box' } },
+            template: CARD.template,
+            css: CARD.css.replace('#fff', '#ff0000'),
+          },
+        }),
+      ],
+    });
+  });
+  afterEach(() => unregisterCompositeContributions('tpltest'));
 
+  const renderBox = () =>
+    render(
+      <MeshProvider peer={testPeer()}>
+        <CompositeSettings rtype="compose_layer" rootId="box" />
+      </MeshProvider>
+    );
+  const select = () =>
+    document.querySelector(
+      '.vs-composite-setting-template'
+    ) as HTMLSelectElement;
+  const cfg = () => layers().get('box')?.config as Doc;
+
+  it('shows the matching preset; switching keeps the CSS variables', () => {
+    renderBox();
+    expect(select().value).toBe('card');
+    act(() => {
+      fireEvent.change(select(), { target: { value: 'bar' } });
+    });
+    expect(cfg().template).toBe(BAR.template);
+    expect(cfg().css).toBe(BAR.css.replace('#000', '#ff0000'));
+    expect(select().value).toBe('bar');
+    act(() => {
+      testPeer().undo();
+    });
+    expect(cfg().template).toBe(CARD.template);
+  });
+
+  it('edited code reads as Custom', () => {
+    renderBox();
+    act(() => {
+      fireEvent.click(document.querySelector('.vs-composite-template-code')!);
+    });
+    const css = document.querySelector(
+      '.vs-composite-template-css'
+    ) as HTMLTextAreaElement;
+    expect(css.value).toContain('#ff0000');
+    act(() => {
+      fireEvent.change(css, { target: { value: '.c { color: red; }' } });
+      fireEvent.blur(css);
+    });
+    expect(cfg().css).toBe('.c { color: red; }');
+    expect(select().value).toBe('');
+    expect(select().selectedOptions[0].textContent).toBe('Custom');
+  });
+});
+
+describe('demo data', () => {
+  beforeEach(() => {
+    registerCompositeType('demotest', {
+      type: 'demotest_box',
+      rootRtype: 'compose_layer',
+      parts: { panel: 'compose_layer' },
+      settings: [],
+      demo: (live) => ({ items: ['a', 'b'], title: live.title ?? 'Demo' }),
+    });
+    seedEditor({
+      projectId: 'p1',
+      composeLayers: [
+        layer('cs', null, { kind: 'compose_scene', rootComposeSceneId: 'cs' }),
+        layer('box', 'cs', {
+          kind: 'feed',
+          config: {
+            composite: { type: 'demotest_box', parts: { panel: 'box' } },
+          },
+        }),
+      ],
+    });
+  });
+  afterEach(() => unregisterCompositeContributions('demotest'));
+  const marker = () => (layers().get('box')?.config as Doc).composite as Doc;
+
+  it('the switch at the top stores the flag on the marker', () => {
+    render(
+      <MeshProvider peer={testPeer()}>
+        <CompositeSettings rtype="compose_layer" rootId="box" />
+      </MeshProvider>
+    );
+    const box = document.querySelector(
+      '.vs-composite-demo'
+    ) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    act(() => {
+      fireEvent.click(box);
+    });
+    expect(marker().demo).toBe(true);
+    expect(box.checked).toBe(true);
+    act(() => {
+      fireEvent.click(box);
+    });
+    expect(marker().demo ?? null).toBeNull();
+  });
+
+  it('the editor shows the demo fields over the live ones; the viewer never', () => {
+    const doc = {
+      config: {
+        composite: {
+          type: 'demotest_box',
+          parts: { panel: 'box' },
+          demo: true,
+        },
+      },
+    };
+    const live = { title: 'Mine', items: [] as string[] };
+    const editor = renderHook(() =>
+      useFeedDemo('compose_layer', doc, live, true)
+    );
+    expect(editor.result.current).toEqual({ title: 'Mine', items: ['a', 'b'] });
+    const viewer = renderHook(() =>
+      useFeedDemo('compose_layer', doc, live, false)
+    );
+    expect(viewer.result.current).toBe(live);
+    const off = renderHook(() =>
+      useFeedDemo(
+        'compose_layer',
+        { config: { composite: { type: 'demotest_box', parts: {} } } },
+        live,
+        true
+      )
+    );
+    expect(off.result.current).toBe(live);
+  });
+});
+
+// ── Stream widgets ──────────────────────────────────────────────────────────
 
 describe('durations and countdowns', () => {
   it('parses typed durations and shows seconds as H:MM:SS', () => {
@@ -336,7 +516,9 @@ describe('durations and countdowns', () => {
     });
     expect(container.textContent).toBe('1:00');
     rerender(
-      <Countdown state={{ ...running, running: false, endsAt: null, remaining: 42 }} />
+      <Countdown
+        state={{ ...running, running: false, endsAt: null, remaining: 42 }}
+      />
     );
     expect(container.textContent).toBe('0:42');
   });
@@ -353,7 +535,10 @@ describe('widget controls', () => {
           kind: 'feed',
           config: {
             css: '.c { --w-font: a; --w-size: 48px; --w-color: #fff; }',
-            composite: { type: 'countdown', parts: { panel: 'cd', timer: 'tg' } },
+            composite: {
+              type: 'countdown',
+              parts: { panel: 'cd', timer: 'tg' },
+            },
           },
         }),
       ],
@@ -377,7 +562,11 @@ describe('widget controls', () => {
                 id: 'dl',
                 kind: 'deadline',
                 position: { x: 0, y: 0 },
-                defaultConfig: { name: 'countdown', persistent: true, duration: 300 },
+                defaultConfig: {
+                  name: 'countdown',
+                  persistent: true,
+                  duration: 300,
+                },
               },
               dt: {
                 id: 'dt',
@@ -404,7 +593,13 @@ describe('widget controls', () => {
   const timerDoc = () =>
     testPeer()
       .collection<{ id: string; value: DeadlineState }>('variable')
-      .get(persistentVariableId({ projectId: 'p1', scope: 'tg', name: 'countdown' }));
+      .get(
+        persistentVariableId({
+          projectId: 'p1',
+          scope: 'tg',
+          name: 'countdown',
+        })
+      );
 
   it('Start / Pause / Resume / Reset write the timer state into its variable', () => {
     render(
@@ -445,8 +640,10 @@ describe('widget controls', () => {
     expect(length.value).toBe('0:05:00');
     fireEvent.change(length, { target: { value: '10:00' } });
     fireEvent.blur(length);
-    const g = () => (graphs().get('tg')?.descriptor as Doc);
-    expect(((g().nodes as Record<string, Doc>).dl.defaultConfig as Doc).duration).toBe(600);
+    const g = () => graphs().get('tg')?.descriptor as Doc;
+    expect(
+      ((g().nodes as Record<string, Doc>).dl.defaultConfig as Doc).duration
+    ).toBe(600);
     act(() => {
       fireEvent.change(document.querySelector('.vs-composite-setting-mode')!, {
         target: { value: 'until' },
@@ -454,5 +651,24 @@ describe('widget controls', () => {
     });
     expect(Object.keys(g().edges as Doc)).toContain('dt:fromNow:dl:duration');
     expect(document.querySelector('.vs-composite-setting-until')).toBeTruthy();
+  });
+});
+
+describe('built-in widget looks', () => {
+  it('every look has a label in en + de', () => {
+    const builtins = Object.values(COMPOSITE_TYPES).filter((d) => !d.plugin);
+    const ids = builtins.flatMap(
+      (d) =>
+        d.settings
+          .find((s) => s.control === 'template')
+          ?.presets?.map((p) => p.id) ?? []
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    for (const lng of ['en', 'de'])
+      for (const id of ids)
+        expect(
+          i18n.exists(`composites:option.template.${id}`, { lng }),
+          `${lng}: option.template.${id}`
+        ).toBe(true);
   });
 });

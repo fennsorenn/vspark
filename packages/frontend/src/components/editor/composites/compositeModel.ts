@@ -35,6 +35,7 @@ export {
   compositeOf,
   compositeView,
   dissolveComposite,
+  setCompositeDemo,
   owningCompositeId,
 } from '../../../mesh/composites';
 

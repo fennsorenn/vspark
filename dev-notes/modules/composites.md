@@ -269,7 +269,7 @@ Shared helpers in `composites.ts` for these definitions:
 Namespace `composites` (EN / DE). Help page `help/content/{en,de}/composites.md`,
 anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` (sub-anchors
 `{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`) `{#parts}`
-`{#dissolve}`;
+`{#dissolve}` `{#template}` `{#demo}`;
 topic registered in `help/docs.ts` after `presets`. The German terms are in the [i18n-help.md](i18n-help.md)
 vocabulary table: **Decided (user):** a composite is a *Widget*; Teil, Auflösen
 and Benannter Auslöser were chosen by Claude and are not yet confirmed.
@@ -297,6 +297,147 @@ icon `Puzzle`). Each has an `unregister…` counterpart. A plugin type's labels
 live in its namespace under the same keys as built-ins: `type.<type>`,
 `group.<group>`, `setting.<key>`, `option.<key>.<option>`
 (`CompositeSettings.tsx` `labelKey`, `compositeLabelKey`).
+
+## Template presets
+
+**Status:** implemented on `feature/action-triggers-steps` — host (commit 3f38bf8c)
+and built-in feed widget looks (commit 3c6a5193).
+
+**Decided (user, 2026-12-06):** "Preset select + editable code".
+
+### Model (`@vspark/shared/composites`)
+
+- `SettingControl` includes `'template'`. A template setting declares
+  `CompositeSetting.presets?: TemplatePreset[]`, each `{ id, template, css }`.
+- Value type `TemplateValue { template, css }`. `links[0]` is the template field,
+  `links[1]` the CSS field; `readSetting` / `writeSetting` handle the pair (the value
+  is `undefined` when either part is gone).
+- `matchTemplatePreset(presets, value)` finds the preset matching the current value,
+  comparing with whitespace collapsed and CSS custom-property values stripped
+  (`--x:` kept, its value ignored), so look settings that write CSS variables don't
+  flip the select to Custom.
+- `applyTemplatePreset(preset, currentCss)` returns the preset's code, with every
+  custom property declared by both the preset and the current CSS keeping its
+  current value.
+
+### Editor
+
+- `TemplateControl` in `CompositeControls.tsx`: a select of the presets plus
+  "Custom" (value `''`), an "Edit code" toggle (`vs-composite-template-code`) that
+  shows draft textareas `vs-composite-template-markup` / `vs-composite-template-css`
+  (committed on blur), and a `HelpButton` to `composites#template`.
+- Preset labels: `composites:option.<key>.<id>` (the plugin's namespace for plugin
+  types), with the id as `defaultValue`. Host strings: `composites:template.*`,
+  `composites:setting.template`, `composites:help.template`.
+- `ComposeLayerProperties` hides the generic feed Template / Styles sections when the
+  layer's composite has a template setting, so the code is edited in one place only
+  (Claude's call, not a user decision). `PropertiesPanel` does the same for a 3D feed
+  node's raw Template / CSS textareas.
+- Help: `{#template}` section in `help/content/{en,de}/composites.md`. German label
+  "Design" for the setting (Claude's choice, since "Vorlage" already means Preset;
+  listed in the [i18n-help.md](i18n-help.md) vocabulary).
+
+### Built-in widget looks (`packages/shared/src/compositeLooks.ts`)
+
+Re-exported from `@vspark/shared/composites`. The presets ("looks") of the built-in
+feed widgets:
+
+| List | Looks | Used by |
+|---|---|---|
+| `chatLooks(size)` | bubbles, cards, plain | `chat_overlay` (2D, `config.template` / `config.css`) and `chat_overlay_3d` (scene node, `components.feed.template` / `.css`) |
+| `GOAL_LOOKS` | bar, slim, ring | `goal` |
+| `timerLooks(cls)` | big, pill, box | `countdown`, `subathon` |
+| `RECENT_LOOKS` | list, ticker, latest | `recent_events` |
+| `TOP_LOOKS` | list, podium, ticker | `top_supporters` |
+| `AD_LOOKS` | banner, pill, minimal | `ad_break` |
+
+The `widgetCss` / `chatVars` helpers moved here from the backend.
+
+- `templateSetting(presets, prefix = 'config')` in `composites.ts` builds the setting
+  (key `template`, control `template`, group `look`, links `<prefix>.template` +
+  `<prefix>.css` on part `panel`). All 8 feed widget types have one; the alert and
+  scrolling chat have no feed template, so no Template setting.
+- The backend payloads (`presets/builtin_presets/composites.ts`) place each widget's
+  `looks[0]`; the inline templates / CSS were removed from the backend. The generated
+  code is byte-identical to the previous inline code, so widgets placed before this
+  change match their first look rather than showing Custom.
+- Every look of a widget declares the same CSS custom properties (`--chat-*` or
+  `--w-*`), so the look settings keep working and `applyTemplatePreset` carries the
+  values over.
+- Labels: `composites:option.template.<id>` (en + de). They are shared across widgets,
+  so one id has to mean the same thing everywhere (e.g. `list`, `ticker`, `pill`).
+- Tests: a shared test enforces the same-CSS-vars rule, at least 3 looks per widget,
+  and that each look matches itself; a frontend test checks en + de labels exist for
+  every id.
+- Help: the `{#template}` section of `help/content/{en,de}/composites.md` lists which
+  widgets have looks.
+
+**Adding a look:** append a `TemplatePreset` to the widget's list in
+`compositeLooks.ts`, declaring all of that widget's CSS variables, and add en / de
+labels under `option.template.<id>`. Changing `looks[0]` of a shipped widget makes
+already-placed instances show Custom (an observed consequence, not a user decision).
+
+### Plugin SDK and first user
+
+- Plugin SDK 0.2.1 (published 2026-12-07) adds `'template'` to the control union, `presets?`
+  and `TemplatePreset`, plus a README paragraph.
+- First user: the Spotify plugin (separate repo `vspark_spotify`, commit 5185bfc on
+  `feature/plugin-api-2`, pushed) — three looks each for now playing
+  (card / bar / minimal), cover (square / framed / record), title
+  (inline / stacked / pill) and requests (list / cards / upnext).
+
+## Demo data
+
+**Status:** implemented on `feature/action-triggers-steps` (commit 256a72a6).
+
+**Decided (user, 2026-12-06):** composites get a "Demo data" switch at the top of their
+settings. It is saved on the widget but shown only in the editor; the viewer / stream
+output always shows live data, so a forgotten switch cannot leak onto stream. Plugins
+get it too (the user chose to include the Spotify plugin).
+
+### Model (`@vspark/shared/composites`)
+
+- `CompositeMarker.demo?: boolean` — parsed only when `=== true`.
+- `demoWrite(rtype, rootId, on)` writes `<MARKER_PATH>.demo` = `true` or `null`.
+- `CompositeTypeDef.demo?: (live) => Record<string, unknown>` — the feed fields laid
+  over the live ones. It receives the live fields so it can keep the user's own texts
+  (goal label / target, top supporters title, ad message) and fill only event-driven
+  fields.
+- `feedFieldsWithDemo(def, marker, live)` does the merge.
+- All 8 built-in feed widgets have demo data: chat 2D / 3D (`DEMO_CHAT`), goal (74 % of
+  the target), countdown / subathon / ad break (a running timer with ~20 min left, via
+  `demoTimer()`), recent events, top supporters.
+- `RECENT_LABELS` (default per-source texts) moved from the backend presets into shared
+  and is used by both.
+
+### Editor / rendering
+
+- `mesh/composites.ts`: `setCompositeDemo(rtype, rootId, on)` and the hook
+  `useFeedDemo(rtype, doc, live, editor)`, memoised on the switch so a demo timer keeps
+  its end time.
+- Demo data is applied only in the editor: `ComposeLayerStack`'s `FeedLayer` receives
+  `mode` and applies it only when `mode === 'editor'`; `Viewport`'s `FeedCanvasNode`
+  applies it when `!viewerMode`.
+- `CompositeSettings`: checkbox `vs-composite-demo` at the top when `def.demo` exists,
+  with a `HelpButton` to `composites#demo`. i18n `composites:demo`, `demoTip`,
+  `help.demo` (de "Demodaten"). Help section `## Demo data {#demo}` /
+  `## Demodaten {#demo}` in `help/content/{en,de}/composites.md`.
+
+### Plugin SDK
+
+SDK 0.2.1 (published 2026-12-07) adds `CompositeTypeDef.demo` to `index.d.ts`, with a README
+paragraph and example. The Spotify plugin (separate repo `vspark_spotify`, commit
+7545f96) adds demo data; pushed on `feature/plugin-api-2` with the bump to `^0.2.1` (c2c309d).
+
+### Tests
+
+shared (marker flag, `demoWrite`, every template widget has `demo`, merge keeps own
+texts); frontend (switch writes the marker; hook editor vs viewer); e2e
+`cov-composites` (switch on recent events → REST `marker.demo` and demo entry visible;
+template select → ticker; code editor shows `--w-accent`).
+
+**Adding demo data to a type:** give its `CompositeTypeDef` a `demo(live)` returning
+only the event-driven feed fields (spread `live` fields you want to keep).
 
 ## Adding a composite type
 
