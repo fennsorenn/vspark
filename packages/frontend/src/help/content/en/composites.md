@@ -19,6 +19,19 @@ another font on it), and the setting shows the change.
 Every change is one undo step. If a setting points at something you removed
 from the composite's logic, it shows as _not available_.
 
+## Demo data {#demo}
+
+Widgets that show events (chat, goals, timers, recent events, top supporters,
+ad breaks, and plugin overlays that support it) have a **Demo data** switch at
+the top of their settings. Turn it on to fill the widget with sample content —
+messages, a goal halfway there, a running timer — so you can pick a look and
+set colours and sizes without waiting for real events. Your own texts (a goal
+label, a title) stay as you set them.
+
+Demo data only shows in the editor. Your stream output (the viewer page you
+add to OBS) always shows the real data, so it does no harm if you forget to
+switch it off.
+
 ## Template {#template}
 
 Some overlays have a **Template** setting: a choice of ready-made looks for the

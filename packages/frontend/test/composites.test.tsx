@@ -6,7 +6,13 @@
  * Dissolve drops the marker. See @vspark/shared/composites.
  */
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import { MeshProvider } from '@vspark/mesh-react';
 import {
   COMPOSITE_TYPES,
@@ -23,6 +29,7 @@ import {
 } from '../src/mesh/layerWrites';
 import { commitNodeDelete, commitNodePatch } from '../src/mesh/writes';
 import { useToastStore } from '../src/store/toastStore';
+import { useFeedDemo } from '../src/mesh/composites';
 import {
   CompositePartNote,
   CompositeSettings,
@@ -390,6 +397,83 @@ describe('template setting', () => {
     expect(cfg().css).toBe('.c { color: red; }');
     expect(select().value).toBe('');
     expect(select().selectedOptions[0].textContent).toBe('Custom');
+  });
+});
+
+describe('demo data', () => {
+  beforeEach(() => {
+    registerCompositeType('demotest', {
+      type: 'demotest_box',
+      rootRtype: 'compose_layer',
+      parts: { panel: 'compose_layer' },
+      settings: [],
+      demo: (live) => ({ items: ['a', 'b'], title: live.title ?? 'Demo' }),
+    });
+    seedEditor({
+      projectId: 'p1',
+      composeLayers: [
+        layer('cs', null, { kind: 'compose_scene', rootComposeSceneId: 'cs' }),
+        layer('box', 'cs', {
+          kind: 'feed',
+          config: {
+            composite: { type: 'demotest_box', parts: { panel: 'box' } },
+          },
+        }),
+      ],
+    });
+  });
+  afterEach(() => unregisterCompositeContributions('demotest'));
+  const marker = () => (layers().get('box')?.config as Doc).composite as Doc;
+
+  it('the switch at the top stores the flag on the marker', () => {
+    render(
+      <MeshProvider peer={testPeer()}>
+        <CompositeSettings rtype="compose_layer" rootId="box" />
+      </MeshProvider>
+    );
+    const box = document.querySelector(
+      '.vs-composite-demo'
+    ) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    act(() => {
+      fireEvent.click(box);
+    });
+    expect(marker().demo).toBe(true);
+    expect(box.checked).toBe(true);
+    act(() => {
+      fireEvent.click(box);
+    });
+    expect(marker().demo ?? null).toBeNull();
+  });
+
+  it('the editor shows the demo fields over the live ones; the viewer never', () => {
+    const doc = {
+      config: {
+        composite: {
+          type: 'demotest_box',
+          parts: { panel: 'box' },
+          demo: true,
+        },
+      },
+    };
+    const live = { title: 'Mine', items: [] as string[] };
+    const editor = renderHook(() =>
+      useFeedDemo('compose_layer', doc, live, true)
+    );
+    expect(editor.result.current).toEqual({ title: 'Mine', items: ['a', 'b'] });
+    const viewer = renderHook(() =>
+      useFeedDemo('compose_layer', doc, live, false)
+    );
+    expect(viewer.result.current).toBe(live);
+    const off = renderHook(() =>
+      useFeedDemo(
+        'compose_layer',
+        { config: { composite: { type: 'demotest_box', parts: {} } } },
+        live,
+        true
+      )
+    );
+    expect(off.result.current).toBe(live);
   });
 });
 

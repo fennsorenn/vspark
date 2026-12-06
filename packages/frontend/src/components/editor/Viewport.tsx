@@ -165,6 +165,7 @@ import {
   useRuntimeOverrides,
   useSceneNodeVisibleOverrides,
 } from '../../mesh/runtime';
+import { useFeedDemo } from '../../mesh/composites';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
 
@@ -5195,8 +5196,14 @@ function FeedCanvasNode({
   const compiled = useMemo(() => compileTemplate(template), [template]);
 
   // Fields visible to this node: GLOBAL ∪ its project's ∪ its own id (later
-  // wins), mirroring the 2D feed layer's consumer-by-identity model.
-  const channels = useFeedFields(node.projectId, node.id);
+  // wins), mirroring the 2D feed layer's consumer-by-identity model; in the
+  // editor, a composite's demo data over them when it is on.
+  const channels = useFeedDemo(
+    'scene_node',
+    node,
+    useFeedFields(node.projectId, node.id),
+    !viewerMode
+  );
   const scopeId = useMemo(
     () => `feed3d-${node.id.replace(/[^a-zA-Z0-9_-]/g, '')}`,
     [node.id]

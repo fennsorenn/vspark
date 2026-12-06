@@ -461,6 +461,12 @@ export interface CompositeTypeDef {
   rootRtype: 'compose_layer' | 'scene_node';
   parts: Record<string, PartRtype>;
   settings: CompositeSetting[];
+  /** Sample data (0.2.1): with it, the settings get a "Demo data" switch that
+   *  fills the editor preview with these feed fields, laid over the live ones
+   *  (`live`), so users can set the overlay up without real events. The
+   *  viewer / stream output never shows it. Called when switched on (and when
+   *  the live fields change). */
+  demo?: (live: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /** A placeable composite: one feed layer (plus optional logic). */

@@ -21,6 +21,7 @@ import {
   GOAL_RESET_EDGES,
   goalCountEdges,
   NO_CAP,
+  RECENT_LABELS,
   RECENT_RESET_EDGES,
   RECENT_SOURCES,
   recentIds,
@@ -649,14 +650,6 @@ const subathon: BuiltinComposite = {
 
 // ── Recent events ──
 
-const RECENT_LABELS: Record<string, string> = {
-  follow: 'followed',
-  sub: 'subscribed',
-  gift: 'gifted subs:',
-  bits: 'cheered',
-  tip: 'tipped',
-  raid: 'raided with',
-};
 
 const recentEvents: BuiltinComposite = {
   ...composeLayerPreset(

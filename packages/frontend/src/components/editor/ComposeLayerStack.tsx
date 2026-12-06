@@ -31,6 +31,7 @@ import {
 } from '../../lib/feedTemplate';
 import { useComposeLayers } from '../../mesh/compose';
 import { useFeedFields, useRuntimeOverrides } from '../../mesh/runtime';
+import { useFeedDemo } from '../../mesh/composites';
 
 interface ComposeLayerStackProps {
   layers: ComposeLayerRecord[];
@@ -508,7 +509,7 @@ function LayerContent({
     return <TextLayer layer={layer} />;
   }
   if (layer.kind === 'feed') {
-    return <FeedLayer layer={layer} />;
+    return <FeedLayer layer={layer} mode={mode} />;
   }
   const url = (layer.config.url as string | undefined) ?? '';
   if (!url) return <Placeholder text={t('stack.noUrl')} mode={mode} />;
@@ -591,11 +592,23 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
  * per-item enter animation. Static styles live in `config.css`, injected scoped
  * to this layer via `@scope`. See dev-notes/modules/data-channels.md.
  */
-function FeedLayer({ layer }: { layer: ComposeLayerRecord }) {
+function FeedLayer({
+  layer,
+  mode,
+}: {
+  layer: ComposeLayerRecord;
+  mode: 'editor' | 'viewer';
+}) {
   const { t } = useTranslation('compose');
   const cfg = layer.config as { template?: string; css?: string };
-  // GLOBAL ∪ this project's fields ∪ the layer's own (later wins).
-  const channels = useFeedFields(layer.projectId, layer.id);
+  // GLOBAL ∪ this project's fields ∪ the layer's own (later wins); in the
+  // editor, a composite's demo data over them when it is on.
+  const channels = useFeedDemo(
+    'compose_layer',
+    layer,
+    useFeedFields(layer.projectId, layer.id),
+    mode === 'editor'
+  );
   const template = typeof cfg.template === 'string' ? cfg.template : '';
   const compiled = useMemo(() => compileTemplate(template), [template]);
   const rawScopeId = useId();

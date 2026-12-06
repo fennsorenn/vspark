@@ -34,6 +34,7 @@ import {
   compositeOf,
   compositeView,
   dissolveComposite,
+  setCompositeDemo,
   owningCompositeId,
 } from './compositeModel';
 
@@ -136,6 +137,28 @@ export function CompositeSettings({
           />
         )}
       </div>
+      {def.demo && (
+        <label
+          style={{ ...rowStyle, margin: '2px 0 6px', cursor: 'pointer' }}
+          title={t('demoTip')}
+        >
+          <input
+            type="checkbox"
+            className="vs-composite-demo"
+            checked={marker.demo === true}
+            onChange={(e) => setCompositeDemo(rtype, rootId, e.target.checked)}
+          />
+          <span style={{ fontSize: 12, color: '#ccc', flex: 1 }}>
+            {t('demo')}
+          </span>
+          <HelpButton
+            topic="composites"
+            anchor="demo"
+            tip={t('help.demo')}
+            size={11}
+          />
+        </label>
+      )}
       {groups.map(({ group, settings }) => (
         <div key={group}>
           <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>

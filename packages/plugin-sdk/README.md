@@ -47,3 +47,8 @@ pick one of several looks or edit the code. Its `presets` list
 whose code matches (CSS custom-property values are ignored, so the other look
 settings don't turn it into "Custom"), and switching presets keeps those
 values. Label each preset with `option.<key>.<id>` in your locales.
+
+A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
+settings then get a "Demo data" switch that shows them in the editor preview
+(never in the stream output), laid over the live fields — return only the
+fields events would bring, and keep the user's own ones from `live`.

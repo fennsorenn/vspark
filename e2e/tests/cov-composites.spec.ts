@@ -26,7 +26,7 @@ async function layersOf(request: APIRequestContext, composeSceneId: string) {
 function marker(
   d: Doc | undefined,
   bag: 'config' | 'properties'
-): { type: string; parts: Record<string, string> } | null {
+): { type: string; parts: Record<string, string>; demo?: boolean } | null {
   const raw = d?.[bag];
   const obj = (typeof raw === 'string' ? JSON.parse(raw) : raw) as
     | Doc
@@ -337,4 +337,29 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
       );
     })
     .toBe(false);
+
+  // Demo data: fills the preview without events; stored on the marker.
+  const recentRoot = async () =>
+    (await layersOf(request, composeSceneId)).find(
+      (l) => l.id === recent.panel
+    );
+  await page.locator('.vs-composite-demo').click();
+  await expect
+    .poll(async () => marker(await recentRoot(), 'config')?.demo)
+    .toBe(true);
+  await expect(page.getByText('PixelPanda').first()).toBeVisible();
+
+  // Template: another look, then the code editor.
+  await page
+    .locator('select.vs-composite-setting-template')
+    .selectOption('ticker');
+  await expect
+    .poll(async () =>
+      String(((await recentRoot())?.config as Doc | undefined)?.template)
+    )
+    .toContain('className="item"');
+  await page.locator('.vs-composite-template-code').click();
+  await expect(page.locator('.vs-composite-template-css')).toHaveValue(
+    /--w-accent/
+  );
 });

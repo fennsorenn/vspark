@@ -17,6 +17,8 @@ import {
   alertTriggerEdges,
   applyTemplatePreset,
   compositeMarkerOf,
+  demoWrite,
+  feedFieldsWithDemo,
   matchTemplatePreset,
   compositeTypeOf,
   dissolveWrite,
@@ -1120,4 +1122,48 @@ describe('built-in widget looks', () => {
       });
     });
   }
+});
+
+describe('demo data', () => {
+  it('the marker keeps the demo flag; demoWrite sets / clears it', () => {
+    const doc = {
+      config: {
+        composite: { type: 'goal', parts: { panel: 'l1' }, demo: true },
+      },
+    };
+    expect(compositeMarkerOf('compose_layer', doc)?.demo).toBe(true);
+    expect(
+      compositeMarkerOf('compose_layer', {
+        config: { composite: { type: 'goal', parts: {} } },
+      })
+    ).not.toHaveProperty('demo');
+    expect(demoWrite('scene_node', 'n1', true)).toEqual({
+      rtype: 'scene_node',
+      id: 'n1',
+      path: 'properties.composite.demo',
+      value: true,
+    });
+    expect(demoWrite('compose_layer', 'l1', false).value).toBeNull();
+  });
+
+  it('every feed widget has demo data that fills its template fields', () => {
+    for (const def of Object.values(COMPOSITE_TYPES)) {
+      if (!def.settings.some((s) => s.control === 'template')) continue;
+      expect(def.demo, def.type).toBeTypeOf('function');
+      const fields = def.demo!({});
+      expect(Object.keys(fields).length, def.type).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the user’s own texts and is off without the flag', () => {
+    const goal = COMPOSITE_TYPES.goal;
+    const on = { type: 'goal', parts: {}, demo: true };
+    expect(
+      feedFieldsWithDemo(goal, on, { label: 'Subs', target: 10, current: 2 })
+    ).toEqual({ label: 'Subs', target: 10, current: 7 });
+    const live = { label: 'Subs' };
+    expect(feedFieldsWithDemo(goal, { type: 'goal', parts: {} }, live)).toBe(
+      live
+    );
+  });
 });

@@ -20,6 +20,20 @@ Einstellung zeigt die Änderung.
 Jede Änderung ist ein Rückgängig-Schritt. Zeigt eine Einstellung auf etwas, das
 du aus der Logik des Widgets entfernt hast, steht dort _nicht verfügbar_.
 
+## Demodaten {#demo}
+
+Widgets, die Events anzeigen (Chat, Ziele, Timer, letzte Ereignisse,
+Top-Unterstützer, Werbepausen und Plugin-Overlays, die es unterstützen), haben
+oben in ihren Einstellungen einen Schalter **Demodaten**. Schalte ihn ein, um
+das Widget mit Beispielinhalt zu füllen – Nachrichten, ein halb erreichtes Ziel,
+ein laufender Timer –, damit du ein Design wählen und Farben und Größen
+einstellen kannst, ohne auf echte Events zu warten. Deine eigenen Texte (die
+Beschriftung eines Ziels, ein Titel) bleiben, wie du sie eingestellt hast.
+
+Demodaten erscheinen nur im Editor. Deine Stream-Ausgabe (die Viewer-Seite, die
+du in OBS einbindest) zeigt immer die echten Daten – es schadet also nicht, wenn
+du vergisst, sie auszuschalten.
+
 ## Design {#template}
 
 Manche Overlays haben eine Einstellung **Design**: eine Auswahl fertiger

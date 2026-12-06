@@ -205,7 +205,8 @@
     "dissolve": "Was das Auflösen bewirkt.",
     "parts": "Warum die Teile eines Widgets an ihrem Platz bleiben.",
     "widgets": "Was dieses Widget macht und wie du es einrichtest.",
-    "template": "Ein Design wählen und den Code bearbeiten."
+    "template": "Ein Design wählen und den Code bearbeiten.",
+    "demo": "Demodaten: Beispielinhalt zum Einrichten."
   },
   "timer": {
     "start": "Starten",
@@ -234,5 +235,7 @@
     "markup": "Template",
     "css": "CSS",
     "hint": "Änderungen gelten, sobald das Feld den Fokus verliert. Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen – behalte die --…-Deklarationen bei, die ein eigenes Design nutzt."
-  }
+  },
+  "demo": "Demodaten",
+  "demoTip": "Füllt die Vorschau mit Beispieldaten, damit du das ohne echte Events einrichten kannst. Nur der Editor zeigt sie – deine Stream-Ausgabe zeigt immer die echten Daten."
 }

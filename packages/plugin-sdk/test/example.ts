@@ -56,6 +56,7 @@ export const shared: SharedFactory = (sdk) => ({
       type: 'example_badge',
       rootRtype: 'compose_layer',
       parts: { panel: 'compose_layer' },
+      demo: (live) => ({ message: live.message ?? 'Hello from the demo' }),
       settings: [
         {
           key: 'template',

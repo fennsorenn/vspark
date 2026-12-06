@@ -44,6 +44,9 @@ export interface CompositeMarker {
   type: string;
   /** role → id of the entity playing it. */
   parts: Record<string, string>;
+  /** Demo data on: the editor preview fills the feed with the type's `demo`
+   *  data (the viewer / stream output never shows it). */
+  demo?: boolean;
 }
 
 /** Where the marker lives on a root: a layer's free-form `config`, a node's
@@ -78,7 +81,35 @@ export function compositeMarkerOf(
   const parts: Record<string, string> = {};
   for (const [role, id] of Object.entries(m.parts))
     if (typeof id === 'string' && id !== '') parts[role] = id;
-  return { type: m.type, parts };
+  return m.demo === true
+    ? { type: m.type, parts, demo: true }
+    : { type: m.type, parts };
+}
+
+/** The write switching a composite's demo data on or off. */
+export function demoWrite(
+  rtype: CompositeRootRtype,
+  rootId: string,
+  on: boolean
+): { rtype: CompositeRootRtype; id: string; path: string; value: true | null } {
+  return {
+    rtype,
+    id: rootId,
+    path: `${MARKER_PATH[rtype]}.demo`,
+    value: on ? true : null,
+  };
+}
+
+/** The data fields a feed shows: the live ones, with the type's demo fields
+ *  over them when demo data is on (`demo` gets the live fields, so it can keep
+ *  the user's own texts and fill only what events would bring). */
+export function feedFieldsWithDemo(
+  def: CompositeTypeDef | undefined,
+  marker: CompositeMarker | null,
+  live: Record<string, unknown>
+): Record<string, unknown> {
+  if (!def?.demo || !marker?.demo) return live;
+  return { ...live, ...def.demo(live) };
 }
 
 // ── Part protection ─────────────────────────────────────────────────────────
@@ -224,6 +255,10 @@ export interface CompositeTypeDef {
   /** role → document type of the part. */
   parts: Record<string, PartRtype>;
   settings: CompositeSetting[];
+  /** Sample data for setting the composite up without real events: the feed
+   *  fields to show over the live ones (`live`) while demo data is on. Only
+   *  the editor preview uses it. */
+  demo?: (live: Record<string, unknown>) => Record<string, unknown>;
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;
@@ -935,6 +970,43 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
   ],
 };
 
+// ── Demo data (the `demo` of the widget types) ────────────────────────────────
+
+/** A running timer for demo data (about 20 minutes left). */
+const demoTimer = () => {
+  const now = Date.now() / 1000;
+  return {
+    endsAt: now + 1234,
+    remaining: 1234,
+    total: 3600,
+    running: true,
+    finished: false,
+  };
+};
+const has = (v: unknown) => v !== undefined && v !== null && v !== '';
+
+export const DEMO_CHAT = [
+  {
+    id: 'demo-1',
+    displayName: 'PixelPanda',
+    color: '#ff7f50',
+    html: 'hello everyone! 👋',
+  },
+  {
+    id: 'demo-2',
+    displayName: 'nightowl_88',
+    color: '#7fd4ff',
+    html: 'that was a great play, can we see it again?',
+  },
+  { id: 'demo-3', displayName: 'Moonbeam', color: '#b388ff', html: 'GG' },
+  {
+    id: 'demo-4',
+    displayName: 'captain_cozy',
+    color: '#8bd17c',
+    html: 'just got here, what did I miss?',
+  },
+];
+
 /** A feed's Template setting: its preset looks (`compositeLooks.ts`) or
  *  custom code, on the template + CSS fields under `prefix`. */
 const templateSetting = (
@@ -1011,6 +1083,7 @@ export const CHAT_OVERLAY_COMPOSITE: CompositeTypeDef = {
   type: 'chat_overlay',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', feed: 'logic' },
+  demo: () => ({ chat: DEMO_CHAT }),
   settings: [
     ...chatFeedSettings,
     templateSetting(chatLooks('16px')),
@@ -1022,6 +1095,7 @@ export const CHAT_OVERLAY_3D_COMPOSITE: CompositeTypeDef = {
   type: 'chat_overlay_3d',
   rootRtype: 'scene_node',
   parts: { panel: 'scene_node', feed: 'logic' },
+  demo: () => ({ chat: DEMO_CHAT }),
   settings: [
     ...chatFeedSettings,
     templateSetting(chatLooks('28px'), 'components.feed'),
@@ -1461,6 +1535,15 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
   type: 'goal',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // Keeps your own label / target; fills what the goal's events bring.
+  demo: (live) => {
+    const target = Number(live.target) > 0 ? Number(live.target) : 50;
+    return {
+      label: has(live.label) ? live.label : 'Follower goal',
+      target,
+      current: Math.round(target * 0.74),
+    };
+  },
   settings: [
     {
       key: 'source',
@@ -1597,6 +1680,7 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
   type: 'countdown',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', timer: 'logic' },
+  demo: () => ({ timer: demoTimer() }),
   settings: [
     {
       key: 'controls',
@@ -1667,6 +1751,7 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
   type: 'subathon',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: () => ({ timer: demoTimer() }),
   settings: [
     {
       key: 'controls',
@@ -1787,6 +1872,15 @@ export const recentIds = (src: RecentSource) => ({
   node: `s${cap1(src)}`,
   pack: `p${cap1(src)}`,
 });
+/** Default text after the name of each source's entry. */
+export const RECENT_LABELS: Record<RecentSource, string> = {
+  follow: 'followed',
+  sub: 'subscribed',
+  gift: 'gifted subs:',
+  bits: 'cheered',
+  tip: 'tipped',
+  raid: 'raided with',
+};
 export const RECENT_RESET_EDGES = [
   gEdge('online', 'event', 'tl', 'reset', 'event'),
 ];
@@ -1795,6 +1889,15 @@ export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
   type: 'recent_events',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: () => ({
+    recent: [
+      { at: 6, name: 'PixelPanda', label: RECENT_LABELS.bits, amount: 500 },
+      { at: 5, name: 'nightowl_88', label: RECENT_LABELS.sub, amount: 1 },
+      { at: 4, name: 'Moonbeam', label: RECENT_LABELS.gift, amount: 5 },
+      { at: 3, name: 'captain_cozy', label: RECENT_LABELS.follow, amount: 1 },
+      { at: 2, name: 'StreamerFriend', label: RECENT_LABELS.raid, amount: 42 },
+    ],
+  }),
   settings: [
     accountSetting(
       () => RECENT_EVENTS_COMPOSITE,
@@ -1859,6 +1962,16 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
   type: 'top_supporters',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: (live) => ({
+    title: has(live.title) ? live.title : 'Top supporters',
+    top: [
+      { name: 'PixelPanda', total: 2500 },
+      { name: 'nightowl_88', total: 1200 },
+      { name: 'Moonbeam', total: 800 },
+      { name: 'captain_cozy', total: 300 },
+      { name: 'StreamerFriend', total: 100 },
+    ],
+  }),
   settings: [
     {
       key: 'metric',
@@ -1923,6 +2036,10 @@ export const AD_BREAK_COMPOSITE: CompositeTypeDef = {
   type: 'ad_break',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: (live) => ({
+    message: has(live.message) ? live.message : 'Ad break — back in',
+    timer: demoTimer(),
+  }),
   settings: [
     accountSetting(() => AD_BREAK_COMPOSITE, 'flow', ['ad', 'end'], 'ad'),
     {

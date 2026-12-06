@@ -205,7 +205,8 @@
     "dissolve": "What dissolving does.",
     "parts": "Why a composite's parts stay in place.",
     "widgets": "What this composite does and how to set it up.",
-    "template": "Choosing a look, and editing the code."
+    "template": "Choosing a look, and editing the code.",
+    "demo": "Demo data: sample content for setting things up."
   },
   "timer": {
     "start": "Start",
@@ -234,5 +235,7 @@
     "markup": "Template",
     "css": "CSS",
     "hint": "Changes apply when the field loses focus. The look settings (font, colours, …) change the CSS variables, so keep the --… declarations a custom template uses."
-  }
+  },
+  "demo": "Demo data",
+  "demoTip": "Fill the preview with sample data so you can set this up without real events. Only the editor shows it — your stream output always shows the real data."
 }
