@@ -172,6 +172,23 @@
       "gift": "Verschenkte Abos",
       "sub": "Abos",
       "raid": "Raid-Zuschauer"
+    },
+    "template": {
+      "bubbles": "Sprechblasen",
+      "cards": "Karten",
+      "plain": "Nur Text",
+      "bar": "Balken",
+      "slim": "Schmaler Balken",
+      "ring": "Ring",
+      "big": "Groß",
+      "pill": "Kapsel",
+      "box": "Kasten",
+      "list": "Liste",
+      "ticker": "Laufband",
+      "latest": "Nur das Neueste",
+      "podium": "Siegertreppchen",
+      "banner": "Banner",
+      "minimal": "Minimal"
     }
   },
   "unavailable": "nicht verfügbar (Teil entfernt)",

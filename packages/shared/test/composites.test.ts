@@ -1074,3 +1074,50 @@ describe('every composite type', () => {
     }
   });
 });
+
+describe('built-in widget looks', () => {
+  const withTemplate = Object.values(COMPOSITE_TYPES).filter((d) =>
+    d.settings.some((s) => s.control === 'template')
+  );
+  const vars = (css: string) =>
+    [...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]).sort();
+
+  it('every feed widget has a Template setting', () => {
+    expect(withTemplate.map((d) => d.type).sort()).toEqual([
+      'ad_break',
+      'chat_overlay',
+      'chat_overlay_3d',
+      'countdown',
+      'goal',
+      'recent_events',
+      'subathon',
+      'top_supporters',
+    ]);
+  });
+
+  for (const def of withTemplate) {
+    const s = def.settings.find((x) => x.control === 'template')!;
+    const presets = s.presets ?? [];
+    describe(def.type, () => {
+      it('has several looks with unique ids', () => {
+        expect(presets.length).toBeGreaterThanOrEqual(3);
+        expect(new Set(presets.map((p) => p.id)).size).toBe(presets.length);
+      });
+      it('every look declares the CSS variables the look settings write', () => {
+        const linked = def.settings
+          .flatMap((x) => x.links ?? [])
+          .map((l) => l.cssVar)
+          .filter((v): v is string => !!v);
+        for (const p of presets)
+          for (const v of linked) expect(vars(p.css)).toContain(v);
+        // …and all the same ones, so a switch keeps every value.
+        for (const p of presets)
+          expect(vars(p.css)).toEqual(vars(presets[0].css));
+      });
+      it('every look is recognised as itself', () => {
+        for (const p of presets)
+          expect(matchTemplatePreset(presets, p)?.id).toBe(p.id);
+      });
+    });
+  }
+});

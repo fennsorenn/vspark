@@ -27,6 +27,11 @@ Darstellungen für denselben Inhalt (zum Beispiel eine Karte mit Cover oder eine
 schmale einzeilige Leiste). Wähle eins aus, und das Overlay wechselt sofort.
 Deine Farben, Schrift und Größen bleiben, wie du sie eingestellt hast.
 
+Die Chat-Overlays, das Ziel, der Countdown, der Subathon-Timer, die letzten
+Ereignisse, die Top-Unterstützer und die Werbepause haben alle eins – zum Beispiel
+den Chat als Sprechblasen, Karten oder reinen Text, ein Ziel als Balken oder
+Ring, die Top-Unterstützer als Liste, Siegertreppchen oder Laufband.
+
 **Code bearbeiten** öffnet Template und CSS des Overlays. Ändere, was du
 möchtest. Die Änderungen gelten, sobald du aus dem Feld klickst. Passt der Code
 zu keinem der Designs mehr, zeigt die Einstellung **Eigenes**. Wählst du wieder

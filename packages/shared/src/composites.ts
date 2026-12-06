@@ -22,6 +22,16 @@
 import { edgeKey, toGraphDescriptor } from './signal.js';
 import type { GraphEdgeDescriptor, GraphNodeDescriptor } from './signal.js';
 import { itemsOf, type IdMap } from './idMap.js';
+import {
+  AD_LOOKS,
+  GOAL_LOOKS,
+  RECENT_LOOKS,
+  TOP_LOOKS,
+  chatLooks,
+  timerLooks,
+} from './compositeLooks.js';
+
+export * from './compositeLooks.js';
 
 /** Entities that can be a composite's root. */
 export type CompositeRootRtype = 'compose_layer' | 'scene_node';
@@ -925,6 +935,22 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
   ],
 };
 
+/** A feed's Template setting: its preset looks (`compositeLooks.ts`) or
+ *  custom code, on the template + CSS fields under `prefix`. */
+const templateSetting = (
+  presets: TemplatePreset[],
+  prefix = 'config'
+): CompositeSetting => ({
+  key: 'template',
+  control: 'template',
+  group: 'look',
+  presets,
+  links: [
+    { part: 'panel', path: `${prefix}.template` },
+    { part: 'panel', path: `${prefix}.css` },
+  ],
+});
+
 // ── Chat overlays ───────────────────────────────────────────────────────────
 //
 // The look lives in the feed's CSS, which the composite version declares as
@@ -985,7 +1011,11 @@ export const CHAT_OVERLAY_COMPOSITE: CompositeTypeDef = {
   type: 'chat_overlay',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', feed: 'logic' },
-  settings: [...chatFeedSettings, ...chatLookSettings('panel', 'config.css')],
+  settings: [
+    ...chatFeedSettings,
+    templateSetting(chatLooks('16px')),
+    ...chatLookSettings('panel', 'config.css'),
+  ],
 };
 
 export const CHAT_OVERLAY_3D_COMPOSITE: CompositeTypeDef = {
@@ -994,6 +1024,7 @@ export const CHAT_OVERLAY_3D_COMPOSITE: CompositeTypeDef = {
   parts: { panel: 'scene_node', feed: 'logic' },
   settings: [
     ...chatFeedSettings,
+    templateSetting(chatLooks('28px'), 'components.feed'),
     ...chatLookSettings('panel', 'components.feed.css'),
   ],
 };
@@ -1553,6 +1584,7 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
         when: isManual,
       }
     ),
+    templateSetting(GOAL_LOOKS),
     ...widgetLook(true, true),
   ],
 };
@@ -1609,6 +1641,7 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
       links: [{ part: 'timer', path: cfgPath('done', 'name') }],
     },
     controlNameSetting(() => COUNTDOWN_COMPOSITE, 'timer'),
+    templateSetting(timerLooks('countdown')),
     ...widgetLook(false),
   ],
 };
@@ -1732,6 +1765,7 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
       plan: { initial: 'initial', start: 'plannedStart' },
     },
     controlNameSetting(() => SUBATHON_COMPOSITE, 'flow'),
+    templateSetting(timerLooks('subathon')),
     ...widgetLook(false),
   ],
 };
@@ -1805,6 +1839,7 @@ export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
       RECENT_RESET_EDGES,
       ['stream', 'always']
     ),
+    templateSetting(RECENT_LOOKS),
     ...widgetLook(true),
   ],
 };
@@ -1877,6 +1912,7 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
       RECENT_RESET_EDGES,
       ['stream', 'always']
     ),
+    templateSetting(TOP_LOOKS),
     ...widgetLook(true),
   ],
 };
@@ -1895,6 +1931,7 @@ export const AD_BREAK_COMPOSITE: CompositeTypeDef = {
       group: 'ad',
       links: [{ part: 'flow', path: cfgPath('sd', 'message') }],
     },
+    templateSetting(AD_LOOKS),
     ...widgetLook(true),
   ],
 };

@@ -9,6 +9,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MeshProvider } from '@vspark/mesh-react';
 import {
+  COMPOSITE_TYPES,
   compositeMarkerOf,
   registerCompositeType,
   unregisterCompositeContributions,
@@ -35,7 +36,7 @@ import {
   persistentVariableId,
   type DeadlineState,
 } from '@vspark/shared/variables';
-import '../src/i18n';
+import i18n from '../src/i18n';
 
 type Doc = Record<string, unknown>;
 const layers = () =>
@@ -566,5 +567,24 @@ describe('widget controls', () => {
     });
     expect(Object.keys(g().edges as Doc)).toContain('dt:fromNow:dl:duration');
     expect(document.querySelector('.vs-composite-setting-until')).toBeTruthy();
+  });
+});
+
+describe('built-in widget looks', () => {
+  it('every look has a label in en + de', () => {
+    const builtins = Object.values(COMPOSITE_TYPES).filter((d) => !d.plugin);
+    const ids = builtins.flatMap(
+      (d) =>
+        d.settings
+          .find((s) => s.control === 'template')
+          ?.presets?.map((p) => p.id) ?? []
+    );
+    expect(ids.length).toBeGreaterThan(0);
+    for (const lng of ['en', 'de'])
+      for (const id of ids)
+        expect(
+          i18n.exists(`composites:option.template.${id}`, { lng }),
+          `${lng}: option.template.${id}`
+        ).toBe(true);
   });
 });

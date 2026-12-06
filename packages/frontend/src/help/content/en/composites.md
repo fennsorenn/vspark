@@ -26,6 +26,11 @@ same content (for example a card with the cover, or a slim one-line bar). Pick
 one and the overlay switches at once. Your colours, font and sizes stay as you
 set them.
 
+The chat overlays, goal, countdown, subathon timer, recent events, top
+supporters and ad break all have one — for example chat as bubbles, cards or
+plain text, a goal as a bar or a ring, top supporters as a list, a podium or a
+ticker.
+
 **Edit code** opens the overlay's template and CSS. Change anything you like.
 The changes apply when you click out of the field. Once the code no longer
 matches one of the looks, the setting shows **Custom**. Picking a look again

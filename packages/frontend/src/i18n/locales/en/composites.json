@@ -172,6 +172,23 @@
       "gift": "Gifted subs",
       "sub": "Subs",
       "raid": "Raid viewers"
+    },
+    "template": {
+      "bubbles": "Bubbles",
+      "cards": "Cards",
+      "plain": "Plain text",
+      "bar": "Bar",
+      "slim": "Slim bar",
+      "ring": "Ring",
+      "big": "Big",
+      "pill": "Pill",
+      "box": "Box",
+      "list": "List",
+      "ticker": "Ticker",
+      "latest": "Latest only",
+      "podium": "Podium",
+      "banner": "Banner",
+      "minimal": "Minimal"
     }
   },
   "unavailable": "not available (part removed)",
