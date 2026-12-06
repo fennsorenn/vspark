@@ -15,6 +15,7 @@ import {
   type CompositeSetting,
   type CompositeTypeDef,
   type CompositeView,
+  type TemplateValue,
 } from '@vspark/shared/composites';
 import { useEditorStore } from '../../../store/editorStore';
 import { HelpButton } from '../../../help/HelpButton';
@@ -24,6 +25,7 @@ import { triggerBases, useNameSuggestions } from '../../../mesh/names';
 import {
   DurationInput,
   StagesControl,
+  TemplateControl,
   TimerControl,
   VariableControl,
 } from './CompositeControls';
@@ -201,7 +203,13 @@ function SettingRow({
 }) {
   const { t } = useTranslation('composites');
   return (
-    <div style={rowStyle}>
+    <div
+      style={
+        s.control === 'template'
+          ? { ...rowStyle, alignItems: 'flex-start' }
+          : rowStyle
+      }
+    >
       <span style={labelCol}>{t(labelKey(ctx.def, `setting.${s.key}`))}</span>
       {value === undefined ? (
         <span style={{ color: '#666', fontStyle: 'italic' }}>
@@ -287,6 +295,18 @@ function SettingControl({
           onValue={onChange}
           readOther={ctx.readOther}
           setting={s}
+        />
+      );
+    case 'template':
+      return (
+        <TemplateControl
+          setting={s}
+          value={value as TemplateValue}
+          onValue={onChange}
+          keyClass={keyClass}
+          optionLabel={(id) =>
+            t(labelKey(ctx.def, `option.${s.key}.${id}`), { defaultValue: id })
+          }
         />
       );
     case 'text':

@@ -6,15 +6,19 @@
  *    written straight into its variable (the node follows the change);
  *  - `variable`: a number kept in a project variable (a goal set by hand);
  *  - `stages`: the subathon's soft-limit stages, with the end time each one
- *    corresponds to given the planned start.
+ *    corresponds to given the planned start;
+ *  - `template`: a feed's look — a preset or custom template / CSS code.
  * Variable writes stay off the undo stack (runtime state, not an edit).
  */
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toGraphDescriptor } from '@vspark/shared/signal';
 import {
+  applyTemplatePreset,
+  matchTemplatePreset,
   partDoc,
   type CompositeSetting,
+  type TemplateValue,
   type CompositeTypeDef,
   type CompositeView,
 } from '@vspark/shared/composites';
@@ -32,6 +36,7 @@ import { useVariable, writeVariable } from '../../../mesh/variables';
 import { collectionOf } from '../../../mesh/docs';
 import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
+import { HelpButton } from '../../../help/HelpButton';
 
 type Doc = Record<string, unknown>;
 
@@ -392,6 +397,146 @@ export function StagesControl({
       >
         {t('stages.add')}
       </button>
+    </div>
+  );
+}
+
+// ── Template ────────────────────────────────────────────────────────────────
+
+const CUSTOM = '';
+
+const codeStyle: CSSProperties = {
+  ...inputStyle,
+  width: '100%',
+  boxSizing: 'border-box',
+  resize: 'vertical',
+  fontFamily: 'monospace',
+  fontSize: 11,
+  whiteSpace: 'pre',
+};
+
+/** A code field kept as a local draft while typing, committed on blur (a
+ *  half-typed template would fail to compile in every tab). */
+function DraftCode({
+  className,
+  value,
+  rows,
+  onCommit,
+}: {
+  className: string;
+  value: string;
+  rows: number;
+  onCommit: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <textarea
+      className={className}
+      value={draft ?? value}
+      rows={rows}
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null && draft !== value) onCommit(draft);
+        setDraft(null);
+      }}
+      style={codeStyle}
+    />
+  );
+}
+
+/**
+ * The `template` control: which of the type's presets the layer shows
+ * ("Custom" once its code no longer matches one) and, behind "Edit code", the
+ * template and CSS. Switching presets keeps the look settings' values.
+ */
+export function TemplateControl({
+  setting: s,
+  value,
+  onValue,
+  keyClass,
+  optionLabel,
+}: {
+  setting: CompositeSetting;
+  value: TemplateValue;
+  onValue: (v: TemplateValue) => void;
+  keyClass: string;
+  optionLabel: (id: string) => string;
+}) {
+  const { t } = useTranslation('composites');
+  const [open, setOpen] = useState(false);
+  const presets = s.presets ?? [];
+  const current = matchTemplatePreset(presets, value);
+  return (
+    <div
+      style={{
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+      }}
+    >
+      <div style={{ display: 'flex', gap: 4 }}>
+        <select
+          className={`vs-composite-setting ${keyClass}`}
+          value={current?.id ?? CUSTOM}
+          onChange={(e) => {
+            const p = presets.find((x) => x.id === e.target.value);
+            if (p) onValue(applyTemplatePreset(p, value.css));
+            else setOpen(true);
+          }}
+          style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+        >
+          {presets.map((p) => (
+            <option key={p.id} value={p.id}>
+              {optionLabel(p.id)}
+            </option>
+          ))}
+          <option value={CUSTOM}>{t('template.custom')}</option>
+        </select>
+        <button
+          type="button"
+          className="vs-composite-template-code"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          title={t('template.codeTip')}
+          style={{ ...inputStyle, cursor: 'pointer', padding: '2px 8px' }}
+        >
+          {open ? t('template.hideCode') : t('template.editCode')}
+        </button>
+        <HelpButton
+          topic="composites"
+          anchor="template"
+          tip={t('help.template')}
+          size={11}
+        />
+      </div>
+      {open && (
+        <>
+          <span style={{ fontSize: 10, color: '#777' }}>
+            {t('template.markup')}
+          </span>
+          <DraftCode
+            className="vs-composite-template-markup"
+            value={value.template}
+            rows={8}
+            onCommit={(template) => onValue({ ...value, template })}
+          />
+          <span style={{ fontSize: 10, color: '#777' }}>
+            {t('template.css')}
+          </span>
+          <DraftCode
+            className="vs-composite-template-css"
+            value={value.css}
+            rows={8}
+            onCommit={(css) => onValue({ ...value, css })}
+          />
+          <span style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
+            {t('template.hint')}
+          </span>
+        </>
+      )}
     </div>
   );
 }

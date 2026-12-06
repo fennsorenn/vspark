@@ -15,7 +15,9 @@ import {
   swapNodeWrites,
   SCROLLING_CHAT_COMPOSITE,
   alertTriggerEdges,
+  applyTemplatePreset,
   compositeMarkerOf,
+  matchTemplatePreset,
   compositeTypeOf,
   dissolveWrite,
   getPath,
@@ -380,6 +382,119 @@ describe('alert settings', () => {
     w.write(ALERT_COMPOSITE, 'badgeType', 'image');
     expect(events().map((e) => e.targetId)).toEqual(['snd']);
     expect(w.docs.img.visible).toBe(true);
+  });
+});
+
+describe('template setting', () => {
+  const PRESETS = [
+    {
+      id: 'card',
+      template: '<div className="c">${x}</div>',
+      css: '.c { --w-color: #fff; --w-size: 20px; color: var(--w-color); }',
+    },
+    {
+      id: 'bar',
+      template: '<span className="b">${x}</span>',
+      css: '.b { --w-color: #eee; display: flex; color: var(--w-color); }',
+    },
+  ];
+  const DEF: CompositeTypeDef = {
+    type: 'tpl_test',
+    rootRtype: 'compose_layer',
+    parts: { panel: 'compose_layer' },
+    settings: [
+      {
+        key: 'template',
+        control: 'template',
+        group: 'look',
+        presets: PRESETS,
+        links: [
+          { part: 'panel', path: 'config.template' },
+          { part: 'panel', path: 'config.css' },
+        ],
+      },
+      {
+        key: 'color',
+        control: 'color',
+        group: 'look',
+        links: [{ part: 'panel', path: 'config.css', cssVar: '--w-color' }],
+      },
+    ],
+  };
+  const placed = () =>
+    world(
+      {
+        root: {
+          id: 'root',
+          config: {
+            composite: { type: 'tpl_test', parts: { panel: 'root' } },
+            template: PRESETS[0].template,
+            css: PRESETS[0].css,
+          },
+        },
+      },
+      'root',
+      'compose_layer'
+    );
+
+  it('reads the template and CSS; matches the preset', () => {
+    const w = placed();
+    const v = w.read(DEF, 'template') as { template: string; css: string };
+    expect(v).toEqual({ template: PRESETS[0].template, css: PRESETS[0].css });
+    expect(matchTemplatePreset(PRESETS, v)?.id).toBe('card');
+  });
+
+  it('still matches after a look setting changed a CSS variable', () => {
+    const w = placed();
+    w.write(DEF, 'color', '#ff0000');
+    const v = w.read(DEF, 'template') as { template: string; css: string };
+    expect(v.css).toContain('--w-color: #ff0000');
+    expect(matchTemplatePreset(PRESETS, v)?.id).toBe('card');
+  });
+
+  it('ignores whitespace differences; edited code is custom', () => {
+    expect(
+      matchTemplatePreset(PRESETS, {
+        template: '  <div className="c">${x}</div>\n',
+        css: PRESETS[0].css.replace(/ /g, '  '),
+      })?.id
+    ).toBe('card');
+    expect(
+      matchTemplatePreset(PRESETS, {
+        template: PRESETS[0].template,
+        css: PRESETS[0].css.replace('color: var', 'background: var'),
+      })
+    ).toBeNull();
+  });
+
+  it('switching keeps the variables both presets declare', () => {
+    const w = placed();
+    w.write(DEF, 'color', '#123456');
+    const cur = w.read(DEF, 'template') as { template: string; css: string };
+    const next = applyTemplatePreset(PRESETS[1], cur.css);
+    expect(next.template).toBe(PRESETS[1].template);
+    expect(next.css).toContain('--w-color: #123456');
+    w.write(DEF, 'template', next);
+    expect(getPath(w.docs.root, 'config.template')).toBe(PRESETS[1].template);
+    expect(w.read(DEF, 'color')).toBe('#123456');
+    expect(
+      matchTemplatePreset(
+        PRESETS,
+        w.read(DEF, 'template') as { template: string; css: string }
+      )?.id
+    ).toBe('bar');
+  });
+
+  it('reads as unavailable when the panel is gone', () => {
+    const w = placed();
+    (w.docs.root.config as Doc).composite = {
+      type: 'tpl_test',
+      parts: { panel: 'gone' },
+    };
+    expect(w.read(DEF, 'template')).toBeUndefined();
+    expect(
+      writeSetting(w.view(), DEF, DEF.settings[0], { template: '', css: '' })
+    ).toEqual([]);
   });
 });
 

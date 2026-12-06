@@ -39,3 +39,11 @@ by category. Use one of vspark's ids (`chat`, `stream`, `input`, `automation`,
 for a category of your plugin, labelled by the `categories.<id>` key in your
 locales. Without a category, a type goes into one category named after the
 plugin.
+
+A composite (overlay) setting with `control: 'template'` (0.2.1) lets the user
+pick one of several looks or edit the code. Its `presets` list
+`{ id, template, css }`, `links` name the template field, then the CSS field
+(`config.template`, `config.css` on a feed layer). The select shows the preset
+whose code matches (CSS custom-property values are ignored, so the other look
+settings don't turn it into "Custom"), and switching presets keeps those
+values. Label each preset with `option.<key>.<id>` in your locales.

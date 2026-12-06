@@ -122,6 +122,7 @@ carried the original copy; this table is the durable source of truth.)
 | Part (of a composite) | Teil |
 | Dissolve (a composite) | Auflösen |
 | Named trigger | Benannter Auslöser |
+| Template (a widget's look: preset or custom code) | Design (*Eigenes* when custom) |
 
 **Decided (user):** a composite is a *Widget* in German (neuter: *das Widget*, *eines Widgets*) — the term German streamers know from alert/chat widgets, chosen over the literal *Baugruppe*. The other three composite rows (Teil, Auflösen, Benannter Auslöser) were chosen by Claude on `feature/composites` and are not yet confirmed by the user.
 
@@ -136,7 +137,7 @@ carried the original copy; this table is the durable source of truth.)
 | Modified (a graph that differs from its template) | Geändert |
 | Reset (rebuild a graph from its template) | Zurücksetzen |
 
-*Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user.
+*Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user. So was *Design* for a widget's Template setting (chosen by Claude, 2026-12-06): *Vorlage* already means Preset, so it is not used here.
 
 When you introduce a new recurring domain term, add it here so future
 translations stay consistent.

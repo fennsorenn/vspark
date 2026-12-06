@@ -298,6 +298,19 @@ live in its namespace under the same keys as built-ins: `type.<type>`,
 `group.<group>`, `setting.<key>`, `option.<key>.<option>`
 (`CompositeSettings.tsx` `labelKey`, `compositeLabelKey`).
 
+## Template presets — WIP
+
+In progress on `feature/action-triggers-steps`. A new composite setting control
+`template`: a preset select (plus "Custom") with an inline template/CSS code editor.
+Presets are declared on the setting as `presets: {id, template, css}[]`. The select
+shows the preset matching the layer's current template and CSS, compared with CSS
+custom-property values ignored; switching to a preset keeps the current values of the
+CSS variables. The plugin SDK gets the control (SDK 0.2.1, still unpublished). First
+user: the Spotify plugin's four overlays (separate repo `vspark_spotify`); built-in
+feed widgets get presets in a second pass.
+
+**Decided (user, 2026-12-06):** "Preset select + editable code".
+
 ## Adding a composite type
 
 1. Add a `CompositeTypeDef` to `packages/shared/src/composites.ts` and register it in

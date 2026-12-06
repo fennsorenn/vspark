@@ -51,6 +51,25 @@ export const shared: SharedFactory = (sdk) => ({
   ],
   actionPresets: [{ id: 'example_wave_ping', label: 'presets.example_wave_ping.label', icon: '👋', trigger: { type: 'example_wave' }, steps: [{ type: 'example_ping' }] }],
   legacyConverters: { example_old: () => null },
+  compositeTypes: [
+    {
+      type: 'example_badge',
+      rootRtype: 'compose_layer',
+      parts: { panel: 'compose_layer' },
+      settings: [
+        {
+          key: 'template',
+          control: 'template',
+          group: 'look',
+          links: [
+            { part: 'panel', path: 'config.template' },
+            { part: 'panel', path: 'config.css' },
+          ],
+          presets: [{ id: 'plain', template: '<div className="b">hi</div>', css: '.b { --c: red; color: var(--c); }' }],
+        },
+      ],
+    },
+  ],
 });
 
 export const backend: BackendFactory = (sdk) => {

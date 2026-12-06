@@ -125,7 +125,11 @@ export type SettingControl =
   | 'timer'
   /** A number kept in a project variable (see `variable`), e.g. a goal's
    *  current count set by hand. */
-  | 'variable';
+  | 'variable'
+  /** A feed's look as code: a select of `presets` (+ Custom) and the
+   *  template / CSS. `links[0]` is the template field, `links[1]` the CSS;
+   *  the value is a `TemplateValue`. */
+  | 'template';
 
 /** A field of a part document (dotted path), e.g. the caption's
  *  `config.content` or `descriptor.nodes.ev.defaultConfig.account` on the
@@ -152,6 +156,21 @@ export interface CompositeView {
   rootId: string;
   marker: CompositeMarker;
   get(rtype: PartRtype, id: string): Doc | undefined;
+}
+
+/** One look a `template` setting offers (label:
+ *  `composites:option.<key>.<id>`). Its CSS declares the custom properties
+ *  the type's other settings link, so they keep working after a switch. */
+export interface TemplatePreset {
+  id: string;
+  template: string;
+  css: string;
+}
+
+/** A `template` setting's value. */
+export interface TemplateValue {
+  template: string;
+  css: string;
 }
 
 export interface CompositeSetting {
@@ -185,6 +204,8 @@ export interface CompositeSetting {
    *  is a name in the shared scope; `triggerBase` the common start of a set of
    *  triggers (`<base> start`, `<base> pause`, …). */
   suggest?: 'trigger' | 'triggerBase' | 'variable';
+  /** `template`: the looks to choose from; the first is the placed one. */
+  presets?: TemplatePreset[];
 }
 
 export interface CompositeTypeDef {
@@ -247,6 +268,16 @@ export function readSetting(
   s: CompositeSetting
 ): unknown {
   if (s.get) return s.get(v);
+  if (s.control === 'template') {
+    const [tl, cl] = s.links ?? [];
+    const template = tl ? readLink(v, def, tl) : undefined;
+    const css = cl ? readLink(v, def, cl) : undefined;
+    if (template === undefined || css === undefined) return undefined;
+    return {
+      template: typeof template === 'string' ? template : '',
+      css: typeof css === 'string' ? css : '',
+    } satisfies TemplateValue;
+  }
   const first = s.links?.[0];
   return first ? readLink(v, def, first) : undefined;
 }
@@ -259,6 +290,21 @@ export function writeSetting(
   value: unknown
 ): FieldWrite[] {
   if (s.set) return s.set(v, value);
+  if (s.control === 'template') {
+    const val = value as TemplateValue;
+    const out: FieldWrite[] = [];
+    (s.links ?? []).slice(0, 2).forEach((l, i) => {
+      const p = partDoc(v, def, l.part);
+      if (p)
+        out.push({
+          rtype: p.rtype,
+          id: p.id,
+          path: l.path,
+          value: i === 0 ? val.template : val.css,
+        });
+    });
+    return out;
+  }
   const out: FieldWrite[] = [];
   for (const l of s.links ?? []) {
     const p = partDoc(v, def, l.part);
@@ -276,6 +322,44 @@ export function writeSetting(
     } else out.push({ rtype: p.rtype, id: p.id, path: l.path, value });
   }
   return out;
+}
+
+// ── Template presets ────────────────────────────────────────────────────────
+
+const CSS_VAR_DECL = /(--[\w-]+\s*:)[^;}]*/g;
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** The preset a template value is (compared with whitespace collapsed and
+ *  the CSS custom properties' values ignored — those are the other look
+ *  settings), or null: custom code. */
+export function matchTemplatePreset(
+  presets: readonly TemplatePreset[],
+  value: TemplateValue
+): TemplatePreset | null {
+  const tpl = squash(value.template);
+  const css = squash(value.css.replace(CSS_VAR_DECL, '$1'));
+  return (
+    presets.find(
+      (p) =>
+        squash(p.template) === tpl &&
+        squash(p.css.replace(CSS_VAR_DECL, '$1')) === css
+    ) ?? null
+  );
+}
+
+/** Switching to `preset`: its code, with every custom property it declares
+ *  that `currentCss` also declares keeping the current value (the colours,
+ *  fonts, … set through the other settings). */
+export function applyTemplatePreset(
+  preset: TemplatePreset,
+  currentCss: string
+): TemplateValue {
+  let css = preset.css;
+  for (const m of preset.css.matchAll(/(--[\w-]+)\s*:/g)) {
+    const cur = readCssVar(currentCss, m[1]);
+    if (cur !== undefined) css = writeCssVar(css, m[1], cur);
+  }
+  return { template: preset.template, css };
 }
 
 /** Whether a setting is shown, given the others' current values. */

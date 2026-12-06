@@ -424,7 +424,14 @@ export interface CompositeSetting {
     | 'asset'
     | 'account'
     | 'toggle'
-    | 'duration';
+    | 'duration'
+    /** A feed's look as code (host >= SDK 0.2.1): a select of `presets`
+     *  plus Custom, and a template / CSS editor. `links[0]` is the template
+     *  field (`config.template`), `links[1]` the CSS (`config.css`). The
+     *  select shows the preset whose code matches, CSS custom-property values
+     *  ignored; switching keeps those values. Preset labels:
+     *  `option.<key>.<presetId>`. */
+    | 'template';
   group: string;
   options?: string[];
   min?: number;
@@ -434,6 +441,16 @@ export interface CompositeSetting {
   links?: SettingLink[];
   provider?: string;
   when?: (read: (key: string) => unknown) => boolean;
+  /** `template`: the looks to choose from. Each one's CSS should declare
+   *  the custom properties the type's other settings link. */
+  presets?: TemplatePreset[];
+}
+
+/** One look of a `template` setting. */
+export interface TemplatePreset {
+  id: string;
+  template: string;
+  css: string;
 }
 
 /** Labels live in the plugin's namespace under the host's composite keys:

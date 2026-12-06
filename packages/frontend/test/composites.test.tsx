@@ -8,7 +8,11 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MeshProvider } from '@vspark/mesh-react';
-import { compositeMarkerOf } from '@vspark/shared/composites';
+import {
+  compositeMarkerOf,
+  registerCompositeType,
+  unregisterCompositeContributions,
+} from '@vspark/shared/composites';
 import { testPeer, seedEditor, seedClip } from './helpers/mesh';
 import {
   commitLayerDelete,
@@ -293,6 +297,98 @@ describe('composite settings section', () => {
   it('renders nothing for a plain layer', () => {
     renderSettings('other');
     expect(document.querySelector('.vs-composite-settings')).toBeNull();
+  });
+});
+
+describe('template setting', () => {
+  const CARD = {
+    id: 'card',
+    template: '<div className="c">card</div>',
+    css: '.c { --t-color: #fff; color: var(--t-color); }',
+  };
+  const BAR = {
+    id: 'bar',
+    template: '<div className="b">bar</div>',
+    css: '.b { --t-color: #000; display: flex; color: var(--t-color); }',
+  };
+  beforeEach(() => {
+    registerCompositeType('tpltest', {
+      type: 'tpltest_box',
+      rootRtype: 'compose_layer',
+      parts: { panel: 'compose_layer' },
+      settings: [
+        {
+          key: 'template',
+          control: 'template',
+          group: 'look',
+          presets: [CARD, BAR],
+          links: [
+            { part: 'panel', path: 'config.template' },
+            { part: 'panel', path: 'config.css' },
+          ],
+        },
+      ],
+    });
+    seedEditor({
+      projectId: 'p1',
+      composeLayers: [
+        layer('cs', null, { kind: 'compose_scene', rootComposeSceneId: 'cs' }),
+        layer('box', 'cs', {
+          kind: 'feed',
+          config: {
+            composite: { type: 'tpltest_box', parts: { panel: 'box' } },
+            template: CARD.template,
+            css: CARD.css.replace('#fff', '#ff0000'),
+          },
+        }),
+      ],
+    });
+  });
+  afterEach(() => unregisterCompositeContributions('tpltest'));
+
+  const renderBox = () =>
+    render(
+      <MeshProvider peer={testPeer()}>
+        <CompositeSettings rtype="compose_layer" rootId="box" />
+      </MeshProvider>
+    );
+  const select = () =>
+    document.querySelector(
+      '.vs-composite-setting-template'
+    ) as HTMLSelectElement;
+  const cfg = () => layers().get('box')?.config as Doc;
+
+  it('shows the matching preset; switching keeps the CSS variables', () => {
+    renderBox();
+    expect(select().value).toBe('card');
+    act(() => {
+      fireEvent.change(select(), { target: { value: 'bar' } });
+    });
+    expect(cfg().template).toBe(BAR.template);
+    expect(cfg().css).toBe(BAR.css.replace('#000', '#ff0000'));
+    expect(select().value).toBe('bar');
+    act(() => {
+      testPeer().undo();
+    });
+    expect(cfg().template).toBe(CARD.template);
+  });
+
+  it('edited code reads as Custom', () => {
+    renderBox();
+    act(() => {
+      fireEvent.click(document.querySelector('.vs-composite-template-code')!);
+    });
+    const css = document.querySelector(
+      '.vs-composite-template-css'
+    ) as HTMLTextAreaElement;
+    expect(css.value).toContain('#ff0000');
+    act(() => {
+      fireEvent.change(css, { target: { value: '.c { color: red; }' } });
+      fireEvent.blur(css);
+    });
+    expect(cfg().css).toBe('.c { color: red; }');
+    expect(select().value).toBe('');
+    expect(select().selectedOptions[0].textContent).toBe('Custom');
   });
 });
 
