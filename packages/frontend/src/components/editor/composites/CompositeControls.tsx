@@ -95,7 +95,12 @@ interface NodeVar {
   cfg: Doc;
   /** The graph's other nodes, for settings that depend on them. */
   nodes: { id: string; kind: string; defaultConfig?: unknown }[];
-  edges: { fromNodeId: string; fromPort: string; toNodeId: string; toPort: string }[];
+  edges: {
+    fromNodeId: string;
+    fromPort: string;
+    toNodeId: string;
+    toPort: string;
+  }[];
 }
 
 /** The project variable a `deadline` / `variable` node addresses: its
@@ -154,7 +159,8 @@ export function TimerControl({
   const { t } = useTranslation('composites');
   const nv = useNodeVariable(view, def, setting);
   const raw = useVariable(nv?.ref ?? null);
-  if (!nv?.ref) return <span style={{ color: '#666' }}>{t('unavailable')}</span>;
+  if (!nv?.ref)
+    return <span style={{ color: '#666' }}>{t('unavailable')}</span>;
   const ref = nv.ref;
   const state = deadlineStateOf(raw);
   const persistent = nv.cfg.persistent === true;
@@ -168,9 +174,7 @@ export function TimerControl({
     );
     const src = into && nv.nodes.find((n) => n.id === into.fromNodeId);
     if (src?.kind === 'date_time') {
-      const at = parseDateTime(
-        ((src.defaultConfig ?? {}) as Doc).text
-      );
+      const at = parseDateTime(((src.defaultConfig ?? {}) as Doc).text);
       return at === null ? null : at - Date.now() / 1000;
     }
     const d = Number(nv.cfg.duration);
@@ -258,7 +262,8 @@ export function VariableControl({
   const { t } = useTranslation('composites');
   const nv = useNodeVariable(view, def, setting);
   const raw = useVariable(nv?.ref ?? null);
-  if (!nv?.ref) return <span style={{ color: '#666' }}>{t('unavailable')}</span>;
+  if (!nv?.ref)
+    return <span style={{ color: '#666' }}>{t('unavailable')}</span>;
   const ref = nv.ref;
   const value = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
   return (

@@ -575,7 +575,6 @@ describe('settings edge cases', () => {
 
 // ── Stream widgets ──────────────────────────────────────────────────────────
 
-
 const gnode = (id: string, kind: string, defaultConfig: Doc = {}) => ({
   id,
   kind,
@@ -587,7 +586,12 @@ const keyed = (list: { id: string }[]) =>
 const edges = (list: Parameters<typeof edgeKey>[0][]) =>
   Object.fromEntries(list.map((e) => [edgeKey(e), e]));
 
-function widget(type: string, role: string, nodes: ReturnType<typeof gnode>[], es: Parameters<typeof edgeKey>[0][]) {
+function widget(
+  type: string,
+  role: string,
+  nodes: ReturnType<typeof gnode>[],
+  es: Parameters<typeof edgeKey>[0][]
+) {
   const docs: Record<string, Doc> = {
     root: {
       id: 'root',
@@ -621,9 +625,27 @@ describe('goal widget', () => {
         gnode('sd', 'set_data', { fields: ['current', 'target', 'label'] }),
       ],
       [
-        { fromNodeId: 'get', fromPort: 'changed', toNodeId: 'sd', toPort: 'fire', kind: 'event' },
-        { fromNodeId: 'get', fromPort: 'value', toNodeId: 'sd', toPort: 'current', kind: 'value' },
-        { fromNodeId: 'src', fromPort: 'event', toNodeId: 'inc', toPort: 'fire', kind: 'event' },
+        {
+          fromNodeId: 'get',
+          fromPort: 'changed',
+          toNodeId: 'sd',
+          toPort: 'fire',
+          kind: 'event',
+        },
+        {
+          fromNodeId: 'get',
+          fromPort: 'value',
+          toNodeId: 'sd',
+          toPort: 'current',
+          kind: 'value',
+        },
+        {
+          fromNodeId: 'src',
+          fromPort: 'event',
+          toNodeId: 'inc',
+          toPort: 'fire',
+          kind: 'event',
+        },
       ]
     );
 
@@ -632,9 +654,15 @@ describe('goal widget', () => {
     expect(w.read(GOAL_COMPOSITE, 'source')).toBe('manual');
     w.write(GOAL_COMPOSITE, 'source', 'twitch');
     expect(w.read(GOAL_COMPOSITE, 'source')).toBe('twitch');
-    expect(graphEdges(w.docs).some((k) => k.startsWith('get:changed'))).toBe(false);
+    expect(graphEdges(w.docs).some((k) => k.startsWith('get:changed'))).toBe(
+      false
+    );
     expect(
-      settingVisible(w.view(), GOAL_COMPOSITE, GOAL_COMPOSITE.settings.find((s) => s.key === 'target')!)
+      settingVisible(
+        w.view(),
+        GOAL_COMPOSITE,
+        GOAL_COMPOSITE.settings.find((s) => s.key === 'target')!
+      )
     ).toBe(false);
   });
 
@@ -690,7 +718,9 @@ describe('timer widgets', () => {
     const w = make();
     expect(w.read(SUBATHON_COMPOSITE, 'controlName')).toBe('subathon');
     w.write(SUBATHON_COMPOSITE, 'controlName', 'marathon');
-    expect((graphNodes(w.docs).tPause.defaultConfig as Doc).name).toBe('marathon pause');
+    expect((graphNodes(w.docs).tPause.defaultConfig as Doc).name).toBe(
+      'marathon pause'
+    );
     expect(w.read(SUBATHON_COMPOSITE, 'controlName')).toBe('marathon');
   });
 
@@ -729,15 +759,30 @@ describe('recent events widget', () => {
     const w = widget(
       'recent_events',
       'flow',
-      [gnode('sFollow', 'overlive_follow'), gnode('pFollow', 'pack_event', { label: 'followed' })],
-      [{ fromNodeId: 'sFollow', fromPort: 'event', toNodeId: 'pFollow', toPort: 'fire', kind: 'event' }]
+      [
+        gnode('sFollow', 'overlive_follow'),
+        gnode('pFollow', 'pack_event', { label: 'followed' }),
+      ],
+      [
+        {
+          fromNodeId: 'sFollow',
+          fromPort: 'event',
+          toNodeId: 'pFollow',
+          toPort: 'fire',
+          kind: 'event',
+        },
+      ]
     );
-    const label = RECENT_EVENTS_COMPOSITE.settings.find((s) => s.key === 'labelFollow')!;
+    const label = RECENT_EVENTS_COMPOSITE.settings.find(
+      (s) => s.key === 'labelFollow'
+    )!;
     expect(w.read(RECENT_EVENTS_COMPOSITE, 'showFollow')).toBe(true);
     expect(settingVisible(w.view(), RECENT_EVENTS_COMPOSITE, label)).toBe(true);
     w.write(RECENT_EVENTS_COMPOSITE, 'showFollow', false);
     expect(w.read(RECENT_EVENTS_COMPOSITE, 'showFollow')).toBe(false);
-    expect(settingVisible(w.view(), RECENT_EVENTS_COMPOSITE, label)).toBe(false);
+    expect(settingVisible(w.view(), RECENT_EVENTS_COMPOSITE, label)).toBe(
+      false
+    );
     // A source whose nodes are gone reads as off, not as broken.
     expect(w.read(RECENT_EVENTS_COMPOSITE, 'showRaid')).toBe(false);
   });
@@ -746,16 +791,28 @@ describe('recent events widget', () => {
 describe('event sources', () => {
   it('reads a node as its source, money nodes by currency', () => {
     for (const [k, spec] of Object.entries(EVENT_SOURCE_SPECS))
-      expect(readSource(gnode('x', spec.kind, spec.defaultConfig) as never)).toBe(k);
+      expect(
+        readSource(gnode('x', spec.kind, spec.defaultConfig) as never)
+      ).toBe(k);
     expect(
-      readSource(gnode('x', 'overlive_redemption', { currencyKind: 'channel_points' }) as never)
+      readSource(
+        gnode('x', 'overlive_redemption', {
+          currencyKind: 'channel_points',
+        }) as never
+      )
     ).toBeUndefined();
     expect(readSource(undefined)).toBeUndefined();
   });
 
   it('swapping in a node with nothing before puts it and its edges', () => {
     const docs = { g: { descriptor: { nodes: {}, edges: {} } } as Doc };
-    const writes = swapNodeWrites('g', docs.g, 'src', EVENT_SOURCE_SPECS.raid, []);
+    const writes = swapNodeWrites(
+      'g',
+      docs.g,
+      'src',
+      EVENT_SOURCE_SPECS.raid,
+      []
+    );
     expect(writes).toHaveLength(1);
     expect(writes[0].path).toBe('descriptor.nodes.src');
     expect(swapNodeWrites('g', docs.g, 'src', null, [])).toEqual([]);
@@ -768,7 +825,10 @@ describe('more widget settings', () => {
       'top_supporters',
       'flow',
       [
-        gnode('src', 'overlive_redemption', { account: 'a1', currencyKind: 'bits' }),
+        gnode('src', 'overlive_redemption', {
+          account: 'a1',
+          currencyKind: 'bits',
+        }),
         gnode('online', 'overlive_stream_online', { account: 'a1' }),
         gnode('tl', 'tally', { topCount: 5 }),
         gnode('sd', 'set_data', { title: 'Top' }),
@@ -796,7 +856,11 @@ describe('more widget settings', () => {
     const w = widget(
       'ad_break',
       'flow',
-      [gnode('ad', 'overlive_ad_start', { account: '' }), gnode('end', 'overlive_ad_end', { account: '' }), gnode('sd', 'set_data', { message: 'Ads' })],
+      [
+        gnode('ad', 'overlive_ad_start', { account: '' }),
+        gnode('end', 'overlive_ad_end', { account: '' }),
+        gnode('sd', 'set_data', { message: 'Ads' }),
+      ],
       []
     );
     expect(w.read(AD_BREAK_COMPOSITE, 'account')).toBe('');
@@ -807,7 +871,13 @@ describe('more widget settings', () => {
   it('a widget whose graph is gone reads every graph setting as unavailable', () => {
     const w = widget('subathon', 'flow', [], []);
     delete w.docs.g;
-    for (const key of ['controls', 'account', 'per100Bits', 'hardCap', 'controlName'])
+    for (const key of [
+      'controls',
+      'account',
+      'per100Bits',
+      'hardCap',
+      'controlName',
+    ])
       expect(w.read(SUBATHON_COMPOSITE, key), key).toBeUndefined();
     expect(w.write(SUBATHON_COMPOSITE, 'per100Bits', 10)).toEqual([]);
     expect(w.write(SUBATHON_COMPOSITE, 'hardCap', 10)).toEqual([]);
@@ -880,7 +950,10 @@ describe('every composite type', () => {
       };
       const w = world(docs, 'root', def.rootRtype);
       for (const s of def.settings) {
-        expect(() => readSetting(w.view(), def, s), `${def.type}.${s.key}`).not.toThrow();
+        expect(
+          () => readSetting(w.view(), def, s),
+          `${def.type}.${s.key}`
+        ).not.toThrow();
         expect(typeof settingVisible(w.view(), def, s)).toBe('boolean');
       }
     }

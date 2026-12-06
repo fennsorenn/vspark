@@ -298,7 +298,6 @@ describe('composite settings section', () => {
 
 // ── Stream widgets ──────────────────────────────────────────────────────────
 
-
 describe('durations and countdowns', () => {
   it('parses typed durations and shows seconds as H:MM:SS', () => {
     expect(parseDuration('1:30:00')).toBe(5400);
@@ -336,7 +335,9 @@ describe('durations and countdowns', () => {
     });
     expect(container.textContent).toBe('1:00');
     rerender(
-      <Countdown state={{ ...running, running: false, endsAt: null, remaining: 42 }} />
+      <Countdown
+        state={{ ...running, running: false, endsAt: null, remaining: 42 }}
+      />
     );
     expect(container.textContent).toBe('0:42');
   });
@@ -353,7 +354,10 @@ describe('widget controls', () => {
           kind: 'feed',
           config: {
             css: '.c { --w-font: a; --w-size: 48px; --w-color: #fff; }',
-            composite: { type: 'countdown', parts: { panel: 'cd', timer: 'tg' } },
+            composite: {
+              type: 'countdown',
+              parts: { panel: 'cd', timer: 'tg' },
+            },
           },
         }),
       ],
@@ -377,7 +381,11 @@ describe('widget controls', () => {
                 id: 'dl',
                 kind: 'deadline',
                 position: { x: 0, y: 0 },
-                defaultConfig: { name: 'countdown', persistent: true, duration: 300 },
+                defaultConfig: {
+                  name: 'countdown',
+                  persistent: true,
+                  duration: 300,
+                },
               },
               dt: {
                 id: 'dt',
@@ -404,7 +412,13 @@ describe('widget controls', () => {
   const timerDoc = () =>
     testPeer()
       .collection<{ id: string; value: DeadlineState }>('variable')
-      .get(persistentVariableId({ projectId: 'p1', scope: 'tg', name: 'countdown' }));
+      .get(
+        persistentVariableId({
+          projectId: 'p1',
+          scope: 'tg',
+          name: 'countdown',
+        })
+      );
 
   it('Start / Pause / Resume / Reset write the timer state into its variable', () => {
     render(
@@ -445,8 +459,10 @@ describe('widget controls', () => {
     expect(length.value).toBe('0:05:00');
     fireEvent.change(length, { target: { value: '10:00' } });
     fireEvent.blur(length);
-    const g = () => (graphs().get('tg')?.descriptor as Doc);
-    expect(((g().nodes as Record<string, Doc>).dl.defaultConfig as Doc).duration).toBe(600);
+    const g = () => graphs().get('tg')?.descriptor as Doc;
+    expect(
+      ((g().nodes as Record<string, Doc>).dl.defaultConfig as Doc).duration
+    ).toBe(600);
     act(() => {
       fireEvent.change(document.querySelector('.vs-composite-setting-mode')!, {
         target: { value: 'until' },

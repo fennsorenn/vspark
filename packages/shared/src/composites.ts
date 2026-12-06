@@ -401,9 +401,19 @@ export function edgeToggleWrites(
   for (const e of edges) {
     const k = edgeKey(e);
     if (on && !have.has(k))
-      out.push({ rtype: 'logic', id: graphId, path: `descriptor.edges.${k}`, value: e });
+      out.push({
+        rtype: 'logic',
+        id: graphId,
+        path: `descriptor.edges.${k}`,
+        value: e,
+      });
     if (!on && have.has(k))
-      out.push({ rtype: 'logic', id: graphId, path: `descriptor.edges.${k}`, value: null });
+      out.push({
+        rtype: 'logic',
+        id: graphId,
+        path: `descriptor.edges.${k}`,
+        value: null,
+      });
   }
   return out;
 }
@@ -1088,12 +1098,17 @@ export function readSource(
 function sourceEdges(
   srcId: string,
   src: EventSource,
-  to: { fire: [string, string]; user?: [string, string]; amount?: [string, string] }
+  to: {
+    fire: [string, string];
+    user?: [string, string];
+    amount?: [string, string];
+  }
 ): GraphEdgeDescriptor[] {
   const spec = EVENT_SOURCE_SPECS[src];
   const out = [gEdge(srcId, 'event', to.fire[0], to.fire[1], 'event')];
   if (to.user && spec.user) out.push(gEdge(srcId, spec.user, ...to.user));
-  if (to.amount && spec.amount) out.push(gEdge(srcId, spec.amount, ...to.amount));
+  if (to.amount && spec.amount)
+    out.push(gEdge(srcId, spec.amount, ...to.amount));
   return out;
 }
 
@@ -1126,7 +1141,9 @@ function accountSetting(
       const def = getDef();
       const [first] = existingNodes(v, def, role, nodeIds);
       if (!first) return undefined;
-      const cfg = graphNode(v, def, role, first)?.defaultConfig as Doc | undefined;
+      const cfg = graphNode(v, def, role, first)?.defaultConfig as
+        | Doc
+        | undefined;
       return typeof cfg?.account === 'string' ? cfg.account : '';
     },
     set(v, value) {
@@ -1174,7 +1191,10 @@ function edgeSetting(
 }
 
 /** Feed-layer look: custom properties every widget's CSS declares. */
-const widgetLook = (withAccent: boolean, withTrack = false): CompositeSetting[] => [
+const widgetLook = (
+  withAccent: boolean,
+  withTrack = false
+): CompositeSetting[] => [
   {
     key: 'fontFamily',
     control: 'text',
@@ -1226,7 +1246,10 @@ const TIMER_TRIGGERS = [
   ['tReset', 'reset'],
 ] as const;
 
-function controlNameSetting(getDef: () => CompositeTypeDef, role: string): CompositeSetting {
+function controlNameSetting(
+  getDef: () => CompositeTypeDef,
+  role: string
+): CompositeSetting {
   return {
     key: 'controlName',
     control: 'text',
@@ -1242,19 +1265,23 @@ function controlNameSetting(getDef: () => CompositeTypeDef, role: string): Compo
       const p = partDoc(v, getDef(), role);
       if (!p) return [];
       const base = String(value ?? '').trim();
-      return existingNodes(v, getDef(), role, TIMER_TRIGGERS.map(([id]) => id)).map(
-        (id) => ({
-          rtype: 'logic' as const,
-          id: p.id,
-          path: cfgPath(id, 'name'),
-          value: `${base} ${TIMER_TRIGGERS.find(([t]) => t === id)![1]}`,
-        })
-      );
+      return existingNodes(
+        v,
+        getDef(),
+        role,
+        TIMER_TRIGGERS.map(([id]) => id)
+      ).map((id) => ({
+        rtype: 'logic' as const,
+        id: p.id,
+        path: cfgPath(id, 'name'),
+        value: `${base} ${TIMER_TRIGGERS.find(([t]) => t === id)![1]}`,
+      }));
     },
   };
 }
 
-const nodeExists = (getDef: () => CompositeTypeDef, role: string, id: string) =>
+const nodeExists =
+  (getDef: () => CompositeTypeDef, role: string, id: string) =>
   (v: CompositeView) => (graphNode(v, getDef(), role, id) ? true : undefined);
 
 /** Seconds settings stored elsewhere in another unit (e.g. per 100 bits). */
@@ -1280,7 +1307,14 @@ function scaledSetting(
       const p = partDoc(v, getDef(), role);
       const x = Number(value);
       if (!p || !Number.isFinite(x)) return [];
-      return [{ rtype: 'logic', id: p.id, path: cfgPath(node, port), value: x / factor }];
+      return [
+        {
+          rtype: 'logic',
+          id: p.id,
+          path: cfgPath(node, port),
+          value: x / factor,
+        },
+      ];
     },
   };
 }
@@ -1300,7 +1334,9 @@ const GOAL_MANUAL_EDGES = [
   gEdge('get', 'changed', 'sd', 'fire', 'event'),
   gEdge('get', 'value', 'sd', 'current'),
 ];
-export const GOAL_RESET_EDGES = [gEdge('online', 'event', 'zero', 'fire', 'event')];
+export const GOAL_RESET_EDGES = [
+  gEdge('online', 'event', 'zero', 'fire', 'event'),
+];
 export const goalCountEdges = (src: EventSource) =>
   sourceEdges('src', src, { fire: ['inc', 'fire'], amount: ['inc', 'by'] });
 
@@ -1331,7 +1367,12 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
         ];
       },
     },
-    accountSetting(() => GOAL_COMPOSITE, 'flow', ['goal', 'src', 'online'], 'goal'),
+    accountSetting(
+      () => GOAL_COMPOSITE,
+      'flow',
+      ['goal', 'src', 'online'],
+      'goal'
+    ),
     {
       key: 'goalKind',
       control: 'select',
@@ -1380,7 +1421,9 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
       options: ['none', ...EVENT_SOURCES],
       get(v) {
         if (!partDoc(v, GOAL_COMPOSITE, 'flow')) return undefined;
-        return readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) ?? 'none';
+        return (
+          readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) ?? 'none'
+        );
       },
       set(v, value) {
         const p = partDoc(v, GOAL_COMPOSITE, 'flow');
@@ -1389,7 +1432,8 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
         if (src === 'none') return swapNodeWrites(p.id, p.doc, 'src', null, []);
         const spec = EVENT_SOURCE_SPECS[src];
         if (!spec) return [];
-        if (readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) === src) return [];
+        if (readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) === src)
+          return [];
         return swapNodeWrites(p.id, p.doc, 'src', spec, goalCountEdges(src));
       },
       when: isManual,
@@ -1414,9 +1458,17 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
       ],
       when: isManual,
     },
-    edgeSetting(() => GOAL_COMPOSITE, 'flow', 'period', 'goal', GOAL_RESET_EDGES, ['stream', 'always'], {
-      when: isManual,
-    }),
+    edgeSetting(
+      () => GOAL_COMPOSITE,
+      'flow',
+      'period',
+      'goal',
+      GOAL_RESET_EDGES,
+      ['stream', 'always'],
+      {
+        when: isManual,
+      }
+    ),
     ...widgetLook(true, true),
   ],
 };
@@ -1486,7 +1538,13 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
 /** Stored hard cap meaning "none" (≈ 31 years). */
 export const NO_CAP = 1e9;
 
-export const SUBATHON_SOURCES = ['sub', 'gift', 'bits', 'tip', 'follow'] as const;
+export const SUBATHON_SOURCES = [
+  'sub',
+  'gift',
+  'bits',
+  'tip',
+  'follow',
+] as const;
 
 export const SUBATHON_COMPOSITE: CompositeTypeDef = {
   type: 'subathon',
@@ -1530,7 +1588,15 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
       group: 'rates',
       links: [{ part: 'flow', path: cfgPath('mGift', 'b') }],
     },
-    scaledSetting(() => SUBATHON_COMPOSITE, 'per100Bits', 'rates', 'flow', 'mBits', 'b', 100),
+    scaledSetting(
+      () => SUBATHON_COMPOSITE,
+      'per100Bits',
+      'rates',
+      'flow',
+      'mBits',
+      'b',
+      100
+    ),
     {
       key: 'perTip',
       control: 'duration',
@@ -1558,7 +1624,14 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
         const p = partDoc(v, SUBATHON_COMPOSITE, 'flow');
         const x = Number(value);
         if (!p || !Number.isFinite(x) || x < 0) return [];
-        return [{ rtype: 'logic', id: p.id, path: cfgPath('cap', 'a'), value: x === 0 ? NO_CAP : x }];
+        return [
+          {
+            rtype: 'logic',
+            id: p.id,
+            path: cfgPath('cap', 'a'),
+            value: x === 0 ? NO_CAP : x,
+          },
+        ];
       },
     },
     {
@@ -1581,7 +1654,14 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
 
 // ── Recent events ──
 
-export const RECENT_SOURCES = ['follow', 'sub', 'gift', 'bits', 'tip', 'raid'] as const;
+export const RECENT_SOURCES = [
+  'follow',
+  'sub',
+  'gift',
+  'bits',
+  'tip',
+  'raid',
+] as const;
 export type RecentSource = (typeof RECENT_SOURCES)[number];
 const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** Graph node ids of one source of the recent-events list. */
@@ -1589,7 +1669,9 @@ export const recentIds = (src: RecentSource) => ({
   node: `s${cap1(src)}`,
   pack: `p${cap1(src)}`,
 });
-export const RECENT_RESET_EDGES = [gEdge('online', 'event', 'tl', 'reset', 'event')];
+export const RECENT_RESET_EDGES = [
+  gEdge('online', 'event', 'tl', 'reset', 'event'),
+];
 
 export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
   type: 'recent_events',
@@ -1666,19 +1748,29 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
       options: [...TOP_METRICS],
       get(v) {
         if (!partDoc(v, TOP_SUPPORTERS_COMPOSITE, 'flow')) return undefined;
-        return readSource(graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src'));
+        return readSource(
+          graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src')
+        );
       },
       set(v, value) {
         const p = partDoc(v, TOP_SUPPORTERS_COMPOSITE, 'flow');
         const src = value as TopMetric;
         const spec = EVENT_SOURCE_SPECS[src];
         if (!p || !spec) return [];
-        if (readSource(graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src')) === src)
+        if (
+          readSource(graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src')) ===
+          src
+        )
           return [];
         return swapNodeWrites(p.id, p.doc, 'src', spec, topEdges(src));
       },
     },
-    accountSetting(() => TOP_SUPPORTERS_COMPOSITE, 'flow', ['src', 'online'], 'list'),
+    accountSetting(
+      () => TOP_SUPPORTERS_COMPOSITE,
+      'flow',
+      ['src', 'online'],
+      'list'
+    ),
     {
       key: 'title',
       control: 'text',
@@ -1744,10 +1836,14 @@ export function registerCompositeType(
   pluginId: string,
   def: CompositeTypeDef
 ): void {
-  if (!PLUGIN_ID_RE.test(pluginId)) throw new Error(`invalid plugin id "${pluginId}"`);
+  if (!PLUGIN_ID_RE.test(pluginId))
+    throw new Error(`invalid plugin id "${pluginId}"`);
   if (!def.type.startsWith(`${pluginId}_`))
-    throw new Error(`composite type "${def.type}" of plugin "${pluginId}" must start with "${pluginId}_"`);
-  if (COMPOSITE_TYPES[def.type]) throw new Error(`composite type "${def.type}" already exists`);
+    throw new Error(
+      `composite type "${def.type}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
+  if (COMPOSITE_TYPES[def.type])
+    throw new Error(`composite type "${def.type}" already exists`);
   COMPOSITE_TYPES[def.type] = { ...def, plugin: pluginId };
 }
 
