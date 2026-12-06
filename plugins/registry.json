@@ -26,6 +26,14 @@
           "channel": "stable",
           "url": "https://github.com/fennsorenn/vspark_spotify/releases/download/v0.1.0/spotify-0.1.0.zip",
           "sha256": "b6004b998cd99ff5ca94c0f1984d629b60efa5e3dffe3d78c35cc32d42ab91e1"
+        },
+        {
+          "version": "0.2.0",
+          "apiVersion": 2,
+          "vspark": ">=0.16.0",
+          "channel": "stable",
+          "url": "https://github.com/fennsorenn/vspark_spotify/releases/download/v0.2.0/spotify-0.2.0.zip",
+          "sha256": "a5c89a6f0e6253b2f130b33ecaf076c54e478adb81f41921d6dff840a82b61c6"
         }
       ]
     }

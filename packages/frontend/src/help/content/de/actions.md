@@ -1,9 +1,17 @@
 # Aktionen {#overview}
 
 **Aktionen** sind fertige Automatisierungen für typische Stream-Momente — du
-richtest sie über ein Formular ein, statt Knoten zu verbinden. Ein Tastenkürzel,
-das einen Clip abspielt, ein Chat-Befehl, der mit einem Zähler antwortet, oder
-eine Emote-Combo, die eine Animation startet, ist jeweils eine Aktion.
+richtest sie ein, indem du ein Formular ausfüllst, statt Knoten zu verbinden.
+Ein Tastenkürzel, das einen Clip abspielt, ein Chat-Befehl, der mit einem Zähler
+antwortet, oder eine Emote-Combo, die eine Animation auslöst, ist jeweils eine
+Aktion.
+
+Jede Aktion besteht aus einem **Auslöser** — was sie startet (ein Tastenkürzel,
+ein Chat-Befehl, eine Kanalpunkte-Belohnung, …) — und einem oder mehreren
+**Schritten** — was sie tut (einen Clip abspielen, im Chat antworten, einen Song
+überspringen, …). Den Auslöser kannst du jederzeit austauschen: Eine Aktion, die
+bei `!skip` einen Song überspringt, lässt sich auf ein Tastenkürzel umstellen,
+ohne sonst etwas zu ändern.
 
 Aktionen gehören zum ganzen Projekt und liegen im Tab **Aktionen**. Hinter jeder
 Aktion steht ein normaler [Logik](topic:logic)-Graph, den vspark aus den
@@ -12,191 +20,272 @@ ihn aber jederzeit öffnen und ändern.
 
 ## Eine Aktion hinzufügen {#add}
 
-Klicke auf **+ Hinzufügen** und wähle eine Art. Die neue Aktion erscheint in der
-Liste, gruppiert mit den anderen Aktionen derselben Art. Jede Zeile zeigt ihre
-wichtigsten Einstellungen auf einen Blick — bei einem Tastenkürzel die
-Tastenkombination und was sie auslöst.
+Solange der Tab Aktionen offen ist, hat der Bereich unten drei Modi:
 
-- Klicke auf eine Zeile, um die Aktion zu bearbeiten: Ihre Einstellungen öffnen
-  sich im Hauptbereich neben der Liste (eine neue Aktion öffnet sich dort
-  sofort).
+- **Aktionen**: fertige Kombinationen aus Auslöser und Schritt, etwa
+  *Chat-Befehl mit Antwort* oder *Tastenkürzel-Clip*.
+- **Auslöser**: eine Aktion mit einem Auslöser beginnen und die Schritte danach
+  hinzufügen.
+- **Schritte**: eine Aktion mit einem Schritt beginnen; sie bekommt einen
+  passenden Auslöser, den du ändern kannst.
+
+Die Tabs ordnen die Karten nach Kategorie: **Alle** zeigt alles, die anderen
+*Chat*, *Stream-Ereignisse*, *Eingabe*, *Automatisierung*, *Animation*,
+*Avatar*, *Medien* und *Szene*. Auslöser und Schritte eines Plugins landen
+entweder in einer davon oder in einem eigenen Tab mit dem Namen des Plugins.
+Über das Suchfeld findest du etwas nach Namen.
+
+Jede Karte hat Knöpfe, die sagen, was sie tun:
+
+- **Neue Aktion** legt aus der Karte eine neue Aktion an.
+- **Als Auslöser** (Auslöser-Karten) macht sie zum Auslöser der geöffneten
+  Aktion — der alte wird ersetzt. Beim aktuellen Auslöser ist der Knopf
+  ausgegraut.
+- **Schritt hinzufügen** (Schritt-Karten) hängt sie als letzten Schritt an die
+  geöffnete Aktion an.
+
+Der Bereich zeigt, welche Aktion geöffnet ist; ist keine offen, legen die Karten
+nur neue Aktionen an.
+
+Die neue Aktion öffnet sich sofort im Hauptbereich. In der Liste links sind die
+Aktionen **nach Auslöser-Kategorie** gruppiert — oder, mit der Auswahl oben,
+nach Schritt-Kategorie, nach Auslöser oder nach Schritt. Die Gruppierungen nach
+Schritt richten sich nach dem ersten Schritt. Jede Zeile zeigt den Namen der
+Aktion, ihren Auslöser und je Schritt eine Zeile.
+
+- Klicke auf eine Zeile, um die Aktion zu bearbeiten.
 - Das Kästchen am Anfang einer Zeile schaltet die Aktion ein oder aus, ohne sie
   zu löschen.
-- Das **+** neben dem Namen einer Gruppe fügt mit einem Klick eine weitere
-  Aktion dieser Art hinzu.
+- Das **+** neben dem Namen einer Gruppe legt mit einem Klick eine weitere
+  Aktion dieser Art an.
 - **Aktion löschen** (unten in den Einstellungen) löscht die Aktion samt Graph
   (**Rückgängig** holt beides zurück).
 
+## Auslöser, Optionen und Schritte {#steps}
+
+Die Einstellungen einer Aktion haben drei Teile:
+
+- **Auslöser**: was die Aktion startet, mit seinen eigenen Einstellungen (das
+  Tastenkürzel, der Befehl, die Belohnung, …). **Auslöser ändern** schaltet den
+  Bereich unten auf *Auslöser*; klicke beim neuen auf **Als Auslöser**.
+  Schritte und Optionen bleiben erhalten.
+- **Optionen**: wie oft die Aktion laufen darf — [wer sie nutzen
+  darf](#chat_command), eine [Abklingzeit](#cooldown), eine Abklingzeit **pro
+  Zuschauer** und ein [Zähler](#counter). Es erscheinen nur die Optionen, die
+  der Auslöser unterstützt: Ein Tastenkürzel kennt keinen Zuschauer, also gibt es
+  dort weder Rang noch Abklingzeit pro Zuschauer.
+- **Schritte**: was die Aktion tut. **Schritt hinzufügen** schaltet den Bereich
+  unten auf *Schritte*; **Schritt hinzufügen** auf einer Karte hängt ihn am Ende
+  an. **Entfernen** löscht einen — um einen Schritt zu tauschen, füge den neuen
+  hinzu und entferne den alten. Bei mehreren
+  Schritten wählst du, wie sie laufen:
+  - *Alle der Reihe nach* — jeder Lauf führt jeden Schritt aus.
+  - *Einer pro Lauf, abwechselnd* — jeder Lauf führt den nächsten Schritt aus,
+    danach geht es von vorne los. Zwei Schritte ergeben einen Ein/Aus-Schalter.
+
+Ein Schritt aus einem Plugin, das nicht installiert ist oder nicht läuft, wird
+als **fehlt** angezeigt, und die Aktion läuft nicht, bis das Plugin wieder da
+ist.
+
+## Eingaben von Schritten {#inputs}
+
+Manche Schritte brauchen einen Wert, mit dem sie arbeiten — ein Songwunsch
+braucht den Song, *Falscher Song* muss wissen, wer gefragt hat, eine Antwort
+braucht ihre Nachricht. Jede solche **Eingabe** ist ein Text, den du schreibst,
+mit [Platzhaltern](#placeholders) für das, was der Auslöser liefert:
+
+- `${message}` — der Text nach einem Chat-Befehl oder der Text, den ein
+  Zuschauer beim Einlösen einer Belohnung eingegeben hat;
+- `Never Gonna Give You Up` — ein fester Song, zum Beispiel bei einem Hotkey;
+- `${message} (gewünscht von ${user})` — beides gemischt.
+
+Unter jeder Eingabe stehen die Platzhalter, die der Auslöser der Aktion
+liefert; ein Klick fügt einen ein. Ein Platzhalter, den der Auslöser **nicht**
+liefert, wird rot markiert — zum Beispiel `${user}`, nachdem du den Auslöser auf
+einen Hotkey umgestellt hast. Er bleibt beim Ausführen leer.
+
+Eine Eingabe, die eine **Zahl** erwartet (etwa eine Position in der
+Warteschlange), kann auch eine Rechnung sein: `${message} - 1`, `${count} * 2`.
+Ist das Ergebnis keine Zahl, bekommt der Schritt keinen Wert.
+
+Eine nötige Eingabe, die leer ist oder einen Platzhalter nutzt, den der Auslöser
+nicht liefert, zeigt an der Aktion **braucht Eingabe**.
+
 ## Tastenkürzel {#hotkey}
 
-Eine **Tastenkürzel**-Aktion reagiert auf eine Tastenkombination, die irgendwo
-auf dem Rechner gedrückt wird, auf dem vspark läuft — auch wenn vspark nicht im
-Vordergrund ist.
+Ein **Tastenkürzel** reagiert auf eine Tastenkombination, die irgendwo auf dem
+Computer mit vspark gedrückt wird — auch wenn vspark nicht das aktive Fenster
+ist.
 
-- **Kürzel**: Klicke auf die Schaltfläche und drücke die gewünschten Tasten (zum
-  Beispiel `Strg + Umschalt + 1`). Mit `Esc` brichst du ab.
-- **Modus**:
-  - *Einfach* — jeder Druck löst dieselbe Reaktion aus.
-  - *Umschalten* — Drücke wechseln zwischen zwei Reaktionen (an / aus).
-  - *Durchschalten* — Drücke gehen der Reihe nach mehrere Reaktionen durch;
-    **Positionen** legt fest, wie viele.
-- **Reaktion** (eine pro Position): einen Clip abspielen, einen Clip erzeugen,
-  einen Sound abspielen, ein Video abspielen, einen Ausdruck setzen, eine
-  Eigenschaft eines Objekts oder einer Ebene setzen oder ein Video bzw. eine
-  Audiodatei steuern (siehe [Sounds und Videos](#media)). Wähle die Reaktion und fülle dann
-  ihre Details aus.
+- **Kürzel**: Klicke auf die Schaltfläche und drücke dann die gewünschten
+  Tasten (zum Beispiel `Strg + Umschalt + 1`). `Esc` bricht ab.
+
+Um auf derselben Taste zwischen mehreren Reaktionen zu wechseln, gib der Aktion
+mehrere Schritte und wähle *Einer pro Lauf, abwechselnd*.
 
 ## Chat-Befehl {#chat_command}
 
-Ein **Chat-Befehl** antwortet, wenn jemand einen Befehl wie `!hug` in deinen
-Chat (Twitch) schreibt.
+Ein **Chat-Befehl** reagiert, wenn jemand einen Befehl wie `!hug` in deinen Chat
+(Twitch) schreibt.
 
-- **Befehl** und **Aliase**: der Name des Befehls (mit oder ohne `!`) und
-  weitere Namen, die dasselbe tun, durch Leerzeichen oder Kommas getrennt —
-  `!hug` mit den Aliasen `cuddle snuggle` reagiert auch auf `!cuddle` und
-  `!snuggle`. Groß- und Kleinschreibung spielen keine Rolle.
-- **Wer darf ihn nutzen**: alle oder nur Abonnenten, Moderatoren oder der
-  Kanalinhaber (jeder Rang schließt die höheren ein).
-- **Abklingzeit**: siehe [Abklingzeit](#cooldown).
+- **Befehl** und **Aliase**: der Befehlsname (mit oder ohne `!`) und weitere
+  Namen mit derselben Wirkung, getrennt durch Leerzeichen oder Kommas — `!hug`
+  mit den Aliasen `cuddle snuggle` reagiert auch auf `!cuddle` und `!snuggle`.
+  Groß- und Kleinschreibung spielen keine Rolle.
 - **Argumente müssen passen** (optional): ein [Muster](#patterns), zu dem der
   Text nach dem Befehl passen muss, zum Beispiel `^@?(?<target>\w+)$` für „genau
   ein Name“. Passt er nicht, passiert nichts. Benannte Gruppen werden zu
-  [Platzhaltern](#placeholders) für die Antwort.
-- **Zähler** (optional): siehe [Zähler](#counter).
-- **Antwort**: die Chat-Nachricht, die zurückgeschickt wird, mit den
-  [Platzhaltern](#placeholders) `${user}`, `${args}` und `${count}`. Leer lassen,
-  um nichts zu senden.
+  [Platzhaltern](#placeholders).
+- **Wer darf ihn nutzen** (eine Option): alle oder nur Abonnenten, Moderatoren
+  oder der Broadcaster (jeder Rang schließt die höheren ein).
 
-Beispiel: Befehl `!hug`, Antwort `${user} umarmt ${args}! (schon ${count} Umarmungen)`.
+Beispiel: Befehl `!hug`, Schritt *Im Chat antworten* mit
+`${user} umarmt ${args}! (${count} Umarmungen bisher)` und eingeschaltetem
+Zähler.
 
-## Chat-Muster {#chat_pattern}
+## Chat-Nachricht {#chat_message}
 
-Ein **Chat-Muster** funktioniert wie ein Chat-Befehl, reagiert aber auf jede
-Chat-Nachricht, deren *gesamter* Text zu einem [Muster](#patterns) passt.
-Benannte Gruppen im Muster werden zu [Platzhaltern](#placeholders) für die
-Antwort, neben `${user}`, `${message}` und `${count}`.
+Eine **Chat-Nachricht** reagiert auf jede Chat-Nachricht, deren *gesamter* Text
+zu einem [Muster](#patterns) passt. Benannte Gruppen im Muster werden zu
+[Platzhaltern](#placeholders).
 
-Beispiel: Das Muster `"(?<quote>.+)" - (?<who>[^.]+)\. (?<year>\d{4})` passt zu
-`"I'll be back" - Terminator. 1984`, und die Antwort kann `${quote}`, `${who}`
+Beispiel: Das Muster `"(?<quote>.+)" - (?<who>[^.]+)\. (?<year>\d{4})` passt auf
+`"I'll be back" - Terminator. 1984`, und eine Antwort kann `${quote}`, `${who}`
 und `${year}` verwenden.
 
 ## Chat-Stichwort {#chat_keyword}
 
-Ein **Chat-Stichwort** reagiert, wenn eines seiner Stichwörter oder Emote-Namen
-irgendwo in einer Chat-Nachricht vorkommt — als ganzes Wort, ohne auf Groß- und
-Kleinschreibung zu achten (`LUL` passt zu „haha lul!“, aber nicht zu „LULZ“).
+Ein **Chat-Stichwort** reagiert, wenn eines seiner Stichwörter oder Emotes
+irgendwo in einer Chat-Nachricht vorkommt — als ganzes Wort, ohne Rücksicht auf
+Groß- und Kleinschreibung (`LUL` passt auf „haha lul!“, aber nicht auf „LULZ“).
 
 - **Stichwörter**: Wörter, Wortgruppen oder Emote-Namen, durch Kommas getrennt.
-- **Abklingzeit**: siehe [Abklingzeit](#cooldown).
-- **Reaktion**: was passiert — einen Clip abspielen, einen Sound oder ein Video
-  abspielen (siehe [Sounds und Videos](#media)), einen Ausdruck oder eine
-  Eigenschaft setzen, ein Video oder eine Audiodatei steuern oder *Keine
-  Reaktion*.
-- **Auslöser senden** (optional): siehe [Auslöser](#trigger).
 
 ## Stichwort-Combo {#keyword_combo}
 
 Eine **Stichwort-Combo** reagiert, wenn ein Stichwort oder Emote gespammt wird:
 Sie zählt die Chat-Nachrichten, die es enthalten, solange jede neue Nachricht
-**innerhalb** der angegebenen Sekunden nach der vorigen kommt. Kommt so lange
-keine Nachricht, endet die Combo, und das Zählen beginnt von vorn.
+**innerhalb** der angegebenen Sekunden nach der vorherigen kommt. Kommt so lange
+keine Nachricht, endet die Combo und die Zählung beginnt von vorn.
 
-- Der **Modus** bestimmt, wann die Reaktion läuft:
-  - **Bei Schwelle**: sobald die Zahl die **Schwelle** erreicht.
-  - **Nach Ablauf**: wenn die Combo endet, sofern die Zahl bis dahin die
-    **Schwelle** erreicht hat — die Reaktion kommt also, nachdem der Spam
-    abgeklungen ist, und die Abschlussnachricht kann die Endzahl nennen.
+- **Modus** entscheidet, wann die Schritte laufen:
+  - **Bei Schwelle**: sobald die Anzahl die **Schwelle** erreicht.
+  - **Nach Ablauf**: wenn die Combo endet, falls die Anzahl die **Schwelle** bis
+    dahin erreicht hat — sie laufen also, nachdem der Spam abgeklungen ist.
 
-  Ein Wechsel des Modus baut den Graphen der Aktion neu auf (siehe
-  [Einstellungen, die den Graphen neu aufbauen](#value-shape)).
+  Den Modus zu ändern baut den Graphen der Aktion neu (siehe [Einstellungen, die
+  den Graphen neu bauen](#value-shape)).
 - **Jeden Chatter nur einmal zählen**: Wer das Stichwort wiederholt, zählt weder
-  erneut, noch hält er die Combo am Leben. Ausschalten, um jede Nachricht zu
+  erneut noch hält er die Combo am Leben. Schalte es aus, um jede Nachricht zu
   zählen.
-- **Bei Erreichen** / **Bei Ende**: die Reaktion, die einmal pro Combo
-  ausgeführt wird.
-- **Abschlussnachricht** (optional): eine Chat-Nachricht, die gesendet wird,
-  wenn eine Combo endet, die die Schwelle erreicht hat, mit `${count}` für die
-  Endzahl.
+- **Abschlussnachricht** (optional): eine Chat-Nachricht, die gesendet wird, wenn
+  eine Combo endet, die die Schwelle erreicht hat, mit `${count}` für die
+  Endanzahl.
 
 ## Einlösung {#redemption}
 
 Eine **Einlösung** reagiert, wenn ein Zuschauer eine deiner
 Kanalpunkte-Belohnungen einlöst.
 
-- **Belohnung**: der Titel der Belohnung, genau wie auf Twitch (Groß- und
+- **Belohnung**: der Titel der Belohnung, genau wie auf Twitch benannt (Groß- und
   Kleinschreibung spielen keine Rolle).
-- **Reaktion**: was beim Einlösen passiert.
-- **Zähler** (optional): siehe [Zähler](#counter).
-- **Antwort** (optional): eine Chat-Nachricht mit `${user}`, `${message}` (dem
-  Text, den der Zuschauer eingegeben hat), `${reward}` und `${count}`.
-- **Auslöser senden** (optional): sendet einen Auslöser mit den Details der
-  Einlösung (Zuschauer, Belohnung, Nachricht, …) — siehe [Auslöser](#trigger).
-- **Einlösung als erledigt markieren**: markiert sie auf Twitch als erfüllt,
-  sodass sie aus deiner Belohnungs-Warteschlange verschwindet. Dafür braucht das
-  Konto die Berechtigung, Einlösungen zu verwalten, und es klappt nur bei
-  Belohnungen, die mit derselben App erstellt wurden.
+- **Einlösung als erledigt markieren**: markiert sie auf Twitch als erfüllt, wenn
+  die Aktion läuft, sodass sie aus deiner Warteschlange verschwindet. Das braucht
+  die Berechtigung des Kontos, Einlösungen zu verwalten, und funktioniert nur für
+  Belohnungen, die von derselben App angelegt wurden.
 
 ## Benannter Auslöser {#named_trigger}
 
-Ein **Benannter Auslöser** führt seine Reaktion aus, wenn ein Auslöser mit einem
-bestimmten Namen gesendet wird — von **Auslöser senden** einer anderen Aktion,
-einem **Auslöser senden**-Knoten in einem [Logik](topic:logic)-Graphen, einem
-Widget oder einem Plugin. Er ist das Gegenstück zu [Auslöser](#trigger).
+Ein **Benannter Auslöser** startet die Aktion, wenn ein Auslöser mit einem
+bestimmten Namen gesendet wird — vom Schritt [Benannten Auslöser
+senden](#trigger) einer anderen Aktion, vom **Send Trigger**-Knoten eines
+[Logik](topic:logic)-Graphen, von einem Widget oder einem Plugin.
 
-- **Name des Auslösers**: der Name, auf den gewartet wird, genau so, wie er
-  gesendet wird. Das Feld schlägt die im Projekt schon verwendeten Namen vor.
-  Leer: Die Aktion läuft nie.
-- **Abklingzeit**: siehe [Abklingzeit](#cooldown).
-- **Reaktion**: was passiert, wenn der Auslöser ankommt.
+- **Name des Auslösers**: der Name, auf den gehört wird, genau wie er gesendet
+  wird. Das Feld schlägt die im Projekt schon verwendeten Namen vor. Leer: Die
+  Aktion läuft nie.
+
+## Im Chat antworten {#reply}
+
+Der Schritt **Im Chat antworten** sendet eine Chat-Nachricht. Die **Nachricht**
+ist eine [Eingabe](#inputs) — schreib sie mit [Platzhaltern](#placeholders) für
+das, was der Auslöser liefert. Leer gelassen wird nichts gesendet. **Konto**
+legt fest, wer sie sendet (siehe [Konto](#account)).
+
+## Benannten Auslöser senden {#trigger}
+
+Der Schritt **Benannten Auslöser senden** sendet bei jedem Lauf der Aktion einen
+benannten *Auslöser*. Jeder [Logik](topic:logic)-Graph im Projekt kann mit einem
+**On Trigger**-Knoten gleichen Namens darauf reagieren, und jede Aktion mit
+einem [Benannten Auslöser](#named_trigger) dieses Namens läuft. Leer gelassen
+wird nichts gesendet. Das Feld schlägt die im Projekt schon verwendeten
+Auslösernamen vor; Namen von Cooldown-Gruppen werden genauso vorgeschlagen.
+
+Der Auslöser trägt **Daten**:
+
+- **Feld hinzufügen** fügt einen Namen und einen Wert hinzu, geschrieben wie eine
+  [Eingabe](#inputs) — zum Beispiel `song` = `${message}`. Die empfangende
+  Aktion liest ihn als `${payload.song}`.
+- **Empfangene Daten der Aktion weitergeben** (standardmäßig an) schickt alles
+  mit, was der Auslöser geliefert hat (die Chat-Nachricht, die Einlösung, die
+  Daten eines benannten Auslösers); deine Felder kommen obendrauf.
 
 ## Platzhalter {#placeholders}
 
-Antworten und Nachrichten können Platzhalter der Form `${name}` enthalten, die
-beim Senden ersetzt werden:
+Antworten, Nachrichten und [Eingaben](#inputs) von Schritten können Platzhalter
+der Form `${name}` enthalten, die beim Ausführen der Aktion ersetzt werden.
+Welche es gibt, hängt vom Auslöser ab:
 
 | Platzhalter | Bedeutung |
 |---|---|
-| `${user}` | Der Anzeigename des Chatters bzw. Zuschauers |
+| `${user}` | Der Anzeigename des Chatters oder Zuschauers |
+| `${username}` | Sein Login-Name (kleingeschrieben, ändert sich nicht mit dem Anzeigenamen) |
+| `${message}` | Der Text des Auslösers: alles nach dem Befehl, die Chat-Nachricht oder der beim Einlösen eingegebene Text |
 | `${args}` | Alles nach dem Befehl (Chat-Befehl) |
-| `${message}` | Die Chat-Nachricht bzw. der bei einer Einlösung eingegebene Text |
 | `${reward}` | Der Titel der Belohnung (Einlösung) |
-| `${count}` | Der Stand des Zählers nach dem Zählen (siehe [Zähler](#counter)) bzw. die Endzahl einer Combo |
-| `${…}` | Jede *benannte Gruppe* eines Musters, z. B. `${quote}` für `(?<quote>…)` |
+| `${combo}` | Die Zählung einer Stichwort-Combo |
+| `${count}` | Der Wert des Zählers nach dem Zählen (siehe [Zähler](#counter)) — jede Aktion hat ihn |
+| `${groups.…}` | Eine *benannte Gruppe* eines Musters, z. B. `${groups.quote}` für `(?<quote>…)` |
+| `${payload.…}` | Ein Feld der Daten des Auslösers, z. B. `${payload.song}` für einen benannten Auslöser, der mit einem Feld `song` gesendet wurde |
 
 Ein Platzhalter ohne Wert bleibt leer.
 
 ## Muster {#patterns}
 
-Muster sind *reguläre Ausdrücke* — eine kompakte Art, Text zu beschreiben. Mit
-ein paar Bausteinen kommt man weit:
+Muster sind *reguläre Ausdrücke* — eine kompakte Art, Text zu beschreiben. Ein
+paar Bausteine reichen weit:
 
 - `.` ein beliebiges Zeichen, `\d` eine Ziffer, `\w` ein Buchstabe, eine Ziffer
   oder ein Unterstrich, `\s` ein Leerzeichen;
-- `+` „ein oder mehr“, `*` „beliebig viele“, `?` „optional“;
+- `+` „ein oder mehrere“, `*` „beliebig viele“, `?` „optional“;
 - `^` der Anfang und `$` das Ende des Texts;
-- `(?<name>…)` eine *benannte Gruppe*: Was sie erfasst, wird zum Platzhalter
+- `(?<name>…)` eine *benannte Gruppe*: Was sie trifft, wird zum Platzhalter
   `${name}`.
 
 Groß- und Kleinschreibung werden ignoriert. Ein ungültiges Muster passt nie.
 
 ## Abklingzeit {#cooldown}
 
-Die **Abklingzeit** ist die Anzahl Sekunden, die die Aktion nach dem Auslösen
-wartet, bevor sie wieder reagiert; `0` schaltet sie ab. Nutzungen während der
+Die **Abklingzeit** ist die Anzahl Sekunden, die die Aktion nach einem Lauf
+wartet, bevor sie wieder reagiert; `0` schaltet sie aus. Aufrufe während der
 Abklingzeit werden ignoriert.
 
 Gib mehreren Aktionen denselben Namen als **geteilte Gruppe**, dann teilen sie
-sich eine Abklingzeit: Nachdem eine von ihnen ausgelöst hat, warten alle. Ohne
+sich eine Abklingzeit: Nachdem eine von ihnen gelaufen ist, warten alle. Ohne
 Gruppe hat jede Aktion ihre eigene Abklingzeit.
+
+**Pro Zuschauer** (bei Auslösern, die den Zuschauer kennen) ist eine zweite
+Abklingzeit, die nur den Zuschauer sperrt, der die Aktion gerade benutzt hat —
+andere können sie weiter nutzen.
 
 ## Zähler {#counter}
 
-Mit **Jede Nutzung zählen** zählt die Aktion, wie oft sie ausgelöst hat, und
-`${count}` in der Antwort zeigt die Zahl. **Schrittweite** ist, wie viel jede
-Nutzung hinzufügt.
+Mit **Jede Nutzung zählen** zählt die Aktion, wie oft sie lief, und `${count}`
+in einer Antwort zeigt die Zahl. **Schrittweite** ist, wie viel jede Nutzung
+hinzufügt.
 
 - Ohne Namen gehört der Zähler nur dieser Aktion.
-- Mit Namen ist er ein geteilter Zähler: Aktionen mit demselben Namen zählen
+- Mit Namen ist es ein geteilter Zähler: Aktionen mit demselben Namen zählen
   gemeinsam, und jede Logik kann ihn mit einem **Get Variable**-Knoten lesen.
   Das Namensfeld schlägt die schon verwendeten geteilten Namen vor.
 - **Nach Neustart behalten** speichert den Zähler, sodass er einen Neustart von
@@ -204,69 +293,61 @@ Nutzung hinzufügt.
 
 ## Konto {#account}
 
-Chat- und Einlösungs-Aktionen lesen mit — und antworten — über ein
-Streaming-**Konto** aus den Konten des Projekts (**Konten** in der
-Werkzeugleiste). *Standardkonto* ist das Standardkonto des Projekts; wähle ein
+Chat- und Einlösungs-Auslöser hören auf einem Streaming-**Konto** aus den Konten
+des Projekts (**Konten** in der Werkzeugleiste), und *Im Chat antworten* sendet
+mit einem. *Standardkonto* ist das Standardkonto des Projekts; wähle ein
 anderes, wenn du mehrere hast.
-
-## Auslöser {#trigger}
-
-**Auslöser senden** sendet bei jedem Auslösen der Aktion einen benannten
-*Auslöser*. Jeder [Logik](topic:logic)-Graph im Projekt kann mit einem
-**On Trigger**-Knoten desselben Namens darauf reagieren — zum Beispiel, um einen
-Alert anzuzeigen. Leer lassen, um nichts zu senden. Das Feld schlägt die
-Auslösernamen vor, die im Projekt schon verwendet werden; Namen von
-Cooldown-Gruppen werden genauso vorgeschlagen.
 
 ## Sounds und Videos {#media}
 
-- **Sound abspielen** spielt einen Sound aus deiner Sammlung einmal ab, mit der
-  gewählten **Lautstärke** (0–1). Dafür musst du kein Audio-Objekt platzieren.
-  Zu hören ist er im Viewer, im Editor nur bei eingeschalteter Audio-Vorschau.
+- **Sound abspielen** spielt einen Sound aus deiner Sammlung einmal mit der
+  gewählten **Lautstärke** (0–1) ab. Dafür musst du kein Audio-Objekt
+  platzieren. Er ist im Viewer zu hören und im Editor nur, solange die
+  Audio-Vorschau an ist.
 - **Video abspielen** spielt ein Video aus deiner Sammlung auf einem bereits
-  platzierten Video-Objekt oder einer Video-Ebene ab (**Auf**), ohne dieses zu
-  verändern: Es läuft einmal, danach gilt die Einstellung *Bei Ende* des
-  Objekts, und beim nächsten Laden der Szene zeigt es wieder sein eigenes
-  Video. *Stopp* (mit *Medien steuern*) holt das eigene Video ebenfalls zurück.
-  So kann ein Video-Objekt beliebig viele verschiedene Clips zeigen.
+  platzierten Video-Objekt oder einer Video-Ebene (**Auf**) ab, ohne dieses
+  Objekt zu ändern: Es läuft einmal, danach gilt die Einstellung *Am Ende* des
+  Objekts, und beim nächsten Laden der Szene zeigt es wieder sein eigenes Video.
+  *Stopp* (mit *Medien steuern*) holt sein eigenes Video ebenfalls zurück. Ein
+  Video-Objekt kann so beliebig viele verschiedene Clips zeigen.
 
-In einem Logik-Graphen geht dasselbe mit dem Knoten **Play Sound** und dem
-Eingang **asset** des Knotens **Media Control**.
+In einem Logik-Graphen erledigen das der Knoten **Play Sound** und der Eingang
+**asset** des Knotens **Media Control**.
 
-## Einstellungen, die den Graphen neu aufbauen {#value-shape}
+## Einstellungen, die den Graphen neu bauen {#value-shape}
 
-Die meisten Einstellungen — das Kürzel, welcher Clip abgespielt wird, ein zu
-setzender Wert — liest der Graph, während er läuft. Änderungen wirken sofort und
-verändern den Graphen selbst nie.
+Die meisten Einstellungen — das Tastenkürzel, welcher Clip abgespielt wird, ein
+zu setzender Wert — liest der Graph, während er läuft. Änderungen wirken sofort
+und fassen den Graphen selbst nie an.
 
-Einige Einstellungen bestimmen, wie der Graph *aufgebaut* ist: der **Modus** und
-die Anzahl der **Positionen** eines Tastenkürzels, der **Modus** einer
-Stichwort-Combo sowie die **Art** jeder
-Reaktion (bei jeder Art von Aktion, die eine hat). Änderst du eine davon,
-wird der Graph neu aufgebaut. Hast du den Graphen selbst bearbeitet, fragt
-vspark vorher nach, denn der Neuaufbau verwirft diese Änderungen.
+Ein paar Einstellungen bestimmen, wie der Graph *aussieht*: der **Auslöser**,
+einen **Schritt** hinzufügen, entfernen oder ändern, wie mehrere Schritte
+**laufen**, woher eine **Eingabe** eines Schritts kommt, und der **Modus** einer
+Stichwort-Combo. Eine Änderung daran baut den Graphen neu. Hast du den Graphen
+selbst bearbeitet, fragt vspark vorher, weil der Neubau diese Änderungen
+verwirft.
 
 ## Geändert und Vorlagen-Updates {#modified}
 
-- **Geändert** bedeutet, dass der Graph der Aktion von Hand verändert wurde und
+- **Geändert** bedeutet, dass der Graph der Aktion von Hand geändert wurde und
   nicht mehr dem entspricht, was ihre Einstellungen erzeugen würden. Knoten auf
-  der Arbeitsfläche zu verschieben zählt nicht als Änderung.
-- **Vorlagen-Update** bedeutet, dass eine neuere vspark-Version diese Art von
-  Aktion anders erzeugt. Unveränderte Aktionen werden beim Start von vspark
-  automatisch aktualisiert; geänderte behalten deine Änderungen und zeigen
-  stattdessen dieses Abzeichen.
+  der Fläche zu verschieben zählt nicht als Änderung.
+- **Vorlagen-Update** bedeutet, dass eine neuere Version von vspark diese Aktion
+  anders erzeugt. Unveränderte Aktionen werden beim Start von vspark automatisch
+  aktualisiert; geänderte behalten deine Änderungen und zeigen stattdessen dieses
+  Abzeichen.
 
 ## Zurücksetzen {#reset}
 
 **Zurücksetzen** verwirft deine Änderungen am Graphen und baut ihn aus den
-aktuellen Einstellungen der Aktion neu auf. vspark fragt vorher nach.
+aktuellen Einstellungen der Aktion neu. vspark fragt vorher nach.
 **Rückgängig** holt den bearbeiteten Graphen zurück.
 
 ## Den Graphen öffnen {#graph}
 
-**Graph öffnen** zeigt den Graphen der Aktion auf der Logik-Arbeitsfläche, wo du
-ihn wie jede andere Logik ändern kannst — Knoten hinzufügen, neu verbinden, Werte
+**Graph öffnen** zeigt den Graphen der Aktion auf der Logik-Fläche, wo du ihn
+wie jede andere Logik ändern kannst — Knoten hinzufügen, neu verbinden, Werte
 anpassen. Der Graph liest die Einstellungen der Aktion über
-**Einstellungen**-Knoten, daher funktioniert das Formular auch weiter, nachdem
-du den Graphen bearbeitet hast. Der Tab Logik listet die Graphen aller Aktionen
-in einem eigenen Abschnitt **Aktionslogik**.
+**Settings**-Knoten, sodass das Formular auch nach deinen Änderungen am Graphen
+funktioniert. Der Logik-Tab listet den Graphen jeder Aktion in einem eigenen
+Bereich **Aktions-Logik**.

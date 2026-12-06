@@ -15,6 +15,7 @@ import {
   type CompositeSetting,
   type CompositeTypeDef,
   type CompositeView,
+  type TemplateValue,
 } from '@vspark/shared/composites';
 import { useEditorStore } from '../../../store/editorStore';
 import { HelpButton } from '../../../help/HelpButton';
@@ -24,6 +25,7 @@ import { triggerBases, useNameSuggestions } from '../../../mesh/names';
 import {
   DurationInput,
   StagesControl,
+  TemplateControl,
   TimerControl,
   VariableControl,
 } from './CompositeControls';
@@ -32,6 +34,7 @@ import {
   compositeOf,
   compositeView,
   dissolveComposite,
+  setCompositeDemo,
   owningCompositeId,
 } from './compositeModel';
 
@@ -134,6 +137,28 @@ export function CompositeSettings({
           />
         )}
       </div>
+      {def.demo && (
+        <label
+          style={{ ...rowStyle, margin: '2px 0 6px', cursor: 'pointer' }}
+          title={t('demoTip')}
+        >
+          <input
+            type="checkbox"
+            className="vs-composite-demo"
+            checked={marker.demo === true}
+            onChange={(e) => setCompositeDemo(rtype, rootId, e.target.checked)}
+          />
+          <span style={{ fontSize: 12, color: '#ccc', flex: 1 }}>
+            {t('demo')}
+          </span>
+          <HelpButton
+            topic="composites"
+            anchor="demo"
+            tip={t('help.demo')}
+            size={11}
+          />
+        </label>
+      )}
       {groups.map(({ group, settings }) => (
         <div key={group}>
           <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>
@@ -201,7 +226,13 @@ function SettingRow({
 }) {
   const { t } = useTranslation('composites');
   return (
-    <div style={rowStyle}>
+    <div
+      style={
+        s.control === 'template'
+          ? { ...rowStyle, alignItems: 'flex-start' }
+          : rowStyle
+      }
+    >
       <span style={labelCol}>{t(labelKey(ctx.def, `setting.${s.key}`))}</span>
       {value === undefined ? (
         <span style={{ color: '#666', fontStyle: 'italic' }}>
@@ -287,6 +318,18 @@ function SettingControl({
           onValue={onChange}
           readOther={ctx.readOther}
           setting={s}
+        />
+      );
+    case 'template':
+      return (
+        <TemplateControl
+          setting={s}
+          value={value as TemplateValue}
+          onValue={onChange}
+          keyClass={keyClass}
+          optionLabel={(id) =>
+            t(labelKey(ctx.def, `option.${s.key}.${id}`), { defaultValue: id })
+          }
         />
       );
     case 'text':

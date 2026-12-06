@@ -1,20 +1,33 @@
 # Actions
 
-**Status: Implemented (core + seven kinds: Hotkey, Chat command, Chat
-pattern, Chat keyword, Keyword combo, Redemption, Named trigger).** Plugins can
-register kinds and response types (see [Plugin contributions](#plugin-contributions)). See
-[plans/actions.md](../plans/actions.md). The Hotkey kind replaced the Macros
-panel, which was removed on 2026-11-09. Behaviors getting the same stored-graph treatment
-(Phase 4) is implemented — see
+**Status: in progress — the trigger → steps model is implemented (plan phases
+1–3) and plugin API 2 is implemented in this repo (phase 4), on branch
+`feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk`
+0.2.0 / 0.2.1 are published to npm; the Spotify / template ports are unreleased branches.
+Step inputs as templates (phase 4b, commit `5354f9a6`) is implemented on the
+same branch, unreleased. Phase 5 (e2e, controls bless) remains.**
+
+**Actions UI rework implemented** (2026-12-06, commits `aa28865a`,
+`3a9bbb0e`, same branch, unreleased): trigger / step / preset
+[categories](#categories), category tabs in the drawer, drawer-card buttons
+replacing the editor's slot mode, list grouping by category or type, visual
+polish. `@vspark/plugin-sdk` 0.2.1 (adds `category`) is published (2026-12-07).
+See
+[plans/action-triggers-steps.md](../plans/action-triggers-steps.md) (the
+remodel) and [plans/actions.md](../plans/actions.md) (the original Actions
+plan). Behaviors getting the same stored-graph treatment is implemented — see
 [component-managers.md](component-managers.md#stored-editable-graphs).
 
 An **Action** is a project-level, preauthored workflow configured by a settings
 form. It is to the project what a [Behavior](component-managers.md) is to an
-object: each kind ships a graph template, the form edits settings, and the
-graph reads those settings through `settings` nodes. The graph is a normal,
-stored, editable [Logic](project-graphs.md) graph owned by the action.
+object. An action is **one Trigger → a list of Steps**: the trigger decides
+when it runs and which named fields it provides (`user`, `message`, …), the steps decide what
+it does. The graph is assembled from those parts, stored as a normal, editable
+[Logic](project-graphs.md) graph owned by the action, and reads the action's
+settings through `settings` nodes.
 
-Decisions recorded in the plan (user, 2026-11-06) that this module follows:
+Decisions this module follows (Actions plan, user, 2026-11-06, unless dated
+otherwise):
 
 - **Decided:** the name is *Actions* (DE *Aktionen*); an Action belongs to the
   project, a Behavior to an object.
@@ -32,34 +45,73 @@ Decisions recorded in the plan (user, 2026-11-06) that this module follows:
 - **Decided:** the graph is stored, not generated on load.
 - **Decided:** one shared settings node for Behaviors and Actions (the former
   `behavior_config`, now kind `settings`, palette label "Settings").
-- **Decided:** the list is grouped by kind by default and each row previews its
-  most important settings, declared per kind.
-- **Decided:** the Macros panel is retired once the Actions panel reaches
-  parity for hotkeys (plan Phase 3). The user confirmed parity and it was
-  removed on 2026-11-09; existing Macros graphs stay as plain Logic.
+- **Decided:** each list row previews its most important settings; the
+  settings live in the main view, a row keeps only the enable toggle; one line
+  per action.
 - **Decided (user, 2026-11-08):** the Keyword combo has two modes. *Threshold*:
-  the response runs as soon as the count reaches the threshold; the count
-  resets once the window passes after the last hit. *Timeout*: the response
-  runs once the window passes after the last hit, if the count reached the
-  threshold. The mode is a shape setting (like a Hotkey's mode), and the end
-  message is sent in both modes.
+  the action runs as soon as the count reaches the threshold; the count resets
+  once the window passes after the last hit. *Timeout*: it runs once the
+  window passes after the last hit, if the count reached the threshold. The
+  mode is a shape setting, and the end message is sent in both modes.
+- **Decided (user, 2026-12-04):** one trigger + a list of steps from day one,
+  with step mode *all* / *cycle* (cycle covers the former hotkey
+  toggle/cycle).
+- **Decided (user, 2026-12-04):** the drawer has three modes — Actions
+  (presets), Triggers, Steps — each grouped by source (All / Built-in / per
+  plugin). (The source tabs were replaced by category tabs — see the
+  2026-12-06 decisions below.)
+- **Decided (user, 2026-12-04):** the action list can be grouped by step or by
+  trigger. (Supersedes the earlier "grouped by kind"; extended by the
+  2026-12-06 grouping decision below.)
+- **Decided (user, 2026-12-04):** built-in actions of the former kinds are
+  converted automatically; existing `spotify_chat_command` actions are
+  dropped, not converted.
+- **Decided (user, 2026-12-04):** the plugin API switches hard to
+  `apiVersion` 2 (trigger types, step types, presets) — implemented (phase
+  4); see [Plugin contributions](#plugin-contributions).
+- **Decided (user, 2026-12-05):** step inputs are templates — text inputs
+  are `${…}` templates, number inputs arithmetic expressions over the same
+  placeholders; triggers declare named fields; records are read through dot
+  paths (`${payload.song}`), not unwrapped to the top level; `${user}`
+  (display name) and `${username}` (login) are separate fields; the `user`
+  and `record` input types are removed; *Send named trigger* builds its
+  payload from key → template rows with an option to forward the received
+  payload; stored bindings are migrated. See
+  [Trigger fields and step inputs](#trigger-fields-and-step-inputs).
+- **Decided (user, 2026-12-06):** drawer cards get buttons *use as trigger* /
+  *add to action* (acting on the current action) and *new action*, replacing
+  the editor's slot mode (*Change trigger* / *Change step* / *Add step* arming
+  the drawer).
+- **Decided (user, 2026-12-06):** the action list can be grouped by trigger
+  category (default), step category, trigger type or step type.
+- **Decided (user, 2026-12-06):** categories are declared on the trigger /
+  step / preset defs; the drawer tabs use the same categories; a plugin may
+  declare any category, and a plugin type without one is in a category named
+  after the plugin (Spotify declares none → "Spotify").
+- **Decided (user, 2026-12-06):** slot mode is removed; the editor's *Change
+  trigger* / *Add step* only switch the drawer mode; the per-step *Change*
+  button is removed — swapping a step is add + remove.
 
-The fingerprint-based boot regeneration was *proposed, not decided* in the plan;
-it is implemented as proposed (below).
+The fingerprint-based boot regeneration was *proposed, not decided* in the
+original plan; it is implemented as proposed (below).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `packages/shared/src/actions.ts` (`@vspark/shared/actions`) | Kind registry, settings classes, templates (`build`), previews, fingerprints, graph status. Shared so backend and editor run the same template code. |
+| `packages/shared/src/actionCore.ts` | Building blocks: `ActionKindDef`, `Tpl` (incl. `value(field)`), `settingsNode` / `valueEdge`, the response sink table `RESPONSE_TYPES` + `responsePreview`, matchers (`commandNames`/`commandPattern`, `keywordList`/`keywordPattern`, `fullTextPattern`, `rewardPattern`, `escapeRegExp`), cooldown / counter / rank normalizers, plugin id checks (`checkContributionId`, `pluginKey`, `qualifyForm`, `RegistrationError`). |
+| `packages/shared/src/actionModel.ts` | The trigger → steps model: trigger fields / step inputs, placeholder helpers, `TRIGGER_TYPES` / `STEP_TYPES` / `ACTION_PRESETS`, the built-in triggers, steps and presets, normalize / shape / `assembleAction` / preview, `composedActionKind`, `missingTypes` / `unmetInputs`, creation helpers, `convertLegacyAction`, `sinkStep`, plugin registration functions (API 2). |
+| `packages/shared/src/actions.ts` (`@vspark/shared/actions`) | Re-exports `actionCore` + `actionModel`; the kind registry `ACTION_KINDS` (only `composedActionKind`), `shapeOf`, `buildActionGraph`, fingerprints, `actionGraphStatus`, `actionRunnable`, `unregisterActionContributions`, `PLUGIN_ACTIONS_SDK`. Shared so backend and editor run the same template code. |
 | `packages/backend/src/db/migrations/045_actions.sql` | `actions` table. |
 | `packages/backend/src/sync/resources.ts` (`action` resource) | Row ⇄ DTO. |
 | `packages/backend/src/mesh/index.ts` (`action` binding) | Tab rights, `guardAction` validation, `withPrev` tap → lifecycle. |
-| `packages/backend/src/actions/lifecycle.ts` | What a committed action write does to its graph; create / reset / boot sync / status. |
-| `packages/backend/src/routes/actions.ts` | REST CRUD + reset + kinds. |
-| `packages/backend/src/logic/manager.ts` | Runs action-owned graphs; injects the action's settings into `settings` nodes. |
+| `packages/backend/src/actions/lifecycle.ts` | What a committed action write does to its graph; create / reset / boot sync (incl. conversion of former kinds) / status. |
+| `packages/backend/src/db/index.ts` (`backupDb`) | DB file backup, shared by pre-migration backups and the boot conversion. |
+| `packages/backend/src/routes/actions.ts` | REST CRUD + reset + `/action-kinds`. |
+| `packages/backend/src/signal/nodes/text_format.ts`, `signal/textTemplate.ts` | The formatter nodes step inputs are rendered with (`text_format`, `format_number`, `format_record`); the shared renderer (dot paths via `pathLookup`, `evalArithmetic`). |
+| `packages/backend/src/logic/manager.ts` | Runs action-owned graphs (skips non-runnable actions); injects the action's settings into `settings` nodes. |
 | `packages/frontend/src/mesh/actions.ts` | Read hooks + tab-authored writes. |
-| `packages/frontend/src/components/editor/actions/` | `ActionsPanel` (left-dock tab), the per-kind forms (`HotkeyForm`, `ChatForms` for the chat / redemption kinds) their shared fields (`fields.tsx`: account / rank / cooldown / counter / template fields, `ResponseEditor`) and input primitives (`draftInputs.tsx`: `DraftText` / `DraftNumber` commit on blur / Enter, `SettingCheck`). |
+| `packages/frontend/src/components/editor/actions/` | `ActionsPanel` (list), `ActionEditor` (main view), `ActionKindDrawer` (bottom drawer), `TriggerForms` / `StepForms` (part forms, `StepInputs` / `TemplateInput`), `modelKeys.ts` (i18n keys), `useCategoryLabel.ts` (category labels), `actions.css` (styling), `useAddAction`, shared fields / inputs (`fields.tsx`, `draftInputs.tsx`, `FieldEditor.tsx`, `responseFields.ts`, `SchemaForm.tsx`, `ShortcutRecorder.tsx`, `keymap.ts`, `parts.tsx`, `kindKeys.ts`). |
 | `packages/frontend/src/help/content/{en,de}/actions.md` | Help page. |
 
 ## Data
@@ -68,15 +120,21 @@ it is implemented as proposed (below).
 
 `id`, `project_id` (FK → projects, cascade), `kind`, `name`, `enabled`,
 `settings` (JSON), `template_fingerprint` (nullable), `created_at`, `updated_at`.
+No migration was added for the remodel: the stored rows are converted at boot
+(see [Converting former kinds](#converting-former-kinds)).
 
 ### Mesh model `action`
 
 DTO `{ id, projectId, kind, name, enabled, settings, templateFingerprint,
 createdAt }`. No parent (there is no `project` rtype, same as project Logic).
 In `TAB_MODELS`; tabs have full rights (`TAB_AUTHORED`). The backend
-`validate` (`guardAction`) refuses unknown kinds, a missing name and — for tab
-writes — a project that is not this server's; it normalizes `settings` for
-every writer (a correction when they were not normalized).
+`validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
+and a project that is not this server's; it refuses a missing name for every
+writer and normalizes `settings` for every writer. Server writes — hydration
+included — may carry an unknown kind (an action of a former kind awaiting
+conversion, or of a missing plugin). Before the remodel hydration silently
+dropped such rows, which is why actions of a removed plugin's kind were
+"hidden" in the editor.
 
 ### The graph
 
@@ -91,30 +149,223 @@ The derived id exists so two writers that both create the graph (the editor
 and the boot repair) converge on one document. (Inferred design choice, not a
 user decision.)
 
-## Settings, templates, fingerprints (`@vspark/shared/actions`)
+## The trigger → steps model (`actionModel.ts`)
 
-Each kind (`ActionKindDef`) declares: `label`, `icon`, `fields` (dotted paths,
-`*` = every key of a keyed map, each `value` or `shape`), `defaults()`,
-`normalize(raw)`, `build(shape) → { nodes, edges }`, `preview(settings)`.
+Every action of the model is stored with kind `ACTION_KIND = 'action'`:
+
+```ts
+settings: {
+  trigger: { type, …triggerSettings } | null,
+  steps:   { "0": { type, …stepSettings, inputs: { <name>: "<template>" } }, "1": … },
+  stepMode: 'all' | 'cycle',
+  options: { minRank, cooldown: { seconds, group }, userCooldown: { seconds }, counter },
+  derived: { counterName, counterScope, userCooldownGroup, … },
+}
+```
+
+- **Steps are a keyed map** (`"0"`, `"1"`, … in order), not an array: mesh
+  paths treat an array as one value, and a value edit addresses
+  `steps.<i>.<field>`. `stepsOf()` reads the steps in order (accepting an
+  array too). Adding, removing or reordering steps is a shape change that
+  rewrites the whole `settings` (and renumbers the keys).
+- Settings prefixes: trigger settings under `trigger.`, step settings under
+  `steps.<i>.`, options under `options.` — so the parts' `settings` nodes
+  (`cfg_<path>`) never collide.
+- A trigger's own computed values (a command's regex) live under
+  `trigger.derived`; the action-wide ones (counter scope, per-user cooldown
+  group) under `derived`. Both are value settings written by `normalize`.
+
+### Trigger fields and step inputs
+
+(Phase 4b, replacing the phase 1–4 `from` / `value` bindings, `PayloadField`,
+`INPUT_SOURCES` and the `user` / `record` input types.)
+
+- A trigger declares the **fields** it provides: `fields: TriggerField[]`
+  (`{ name, type: 'text' | 'number' | 'record' }`), `rank?: true` when it
+  provides the chatter's rank, and optionally `recordKeys(settings)` — the
+  known keys of a record field for these settings (e.g. `groups` →
+  `patternGroupNames(pattern)`). A record without an entry may hold any key.
+  `build` returns `fields: Record<name, Out>` and `rank?: RankOuts`.
+- `count` (`COUNT_FIELD`, the action counter after this run's increment) is
+  available to every action.
+- A step declares typed **inputs**: `StepInput { name, type: 'text' |
+  'number', required?, label, default? }`. Each is stored as
+  `steps.<i>.inputs.<name>` = a template string. A text input is a `${…}`
+  template; a number input is an arithmetic expression over the same
+  placeholders (numbers, `+ - * / %`, parentheses — `evalArithmetic`; not a
+  number → no value).
+- Placeholders are `${name}` or dot paths into a record (`${payload.song}`,
+  `${groups.name}`); the renderer's regex and `pathLookup` resolve both.
+  Helpers (`actionModel.ts`): `templatePlaceholders(template)`,
+  `placeholderStatus(trigger, name)` → `ok` / `maybe` (a key of a record
+  without known keys) / `missing`, `availablePlaceholders(trigger)` (the
+  editor's chips: each field, a record's known keys as `record.key`, and
+  `count`), `missingPlaceholders(trigger, template)`.
+- `unmetInputs()` reports a required input that is empty or uses a
+  `missing` placeholder (editor badge "needs input"; the action is still
+  started — `actionRunnable` checks only missing types).
+- Templates are **value** settings (read by a `settings` node): editing one
+  never rebuilds the graph. Inputs are not part of the shape.
+
+Options gate on the trigger: the **rank** gate is assembled only when the
+trigger declares `rank`, the **per-user cooldown** only when it provides a
+`username` field (`hasUserCooldown`; the cooldown group is rendered from
+`username`). Their form rows are hidden otherwise (the stored values stay).
+Keying the per-user cooldown on `username` was an implementation choice, not
+a user decision.
+
+**Migration** of stored phase 1–4 steps happens in `normalizeActionSettings`
+(no DB migration):
+
+- a former `{ from, value }` binding → `text` → `${message}`, `user` →
+  `${user}`, `reward` → `${reward}`, `count` → `${combo}`; otherwise the
+  fixed `value` as text;
+- Reply's former `template` setting → `inputs.text`; when the trigger has a
+  `groups` field, a bare placeholder that is not a trigger field (a former
+  named group) becomes `${groups.<name>}` (implementation choice);
+- Send named trigger's `inputs.payload.from === 'payload'` → `forward: true`
+  (otherwise `false`).
+
+### Registries
+
+- `TriggerTypeDef { type, label, icon, labelKey?, category?, fields, rank?,
+  recordKeys?, defaultCooldown?, shapeFields?, defaults, normalize,
+  build(b, shape) → { fire, fields, rank?, afterRun? }, preview, form?,
+  plugin? }`
+- `StepTypeDef { type, label, icon, labelKey?, category?, inputs?, defaultTrigger?,
+  shapeFields?, defaults, normalize, build(b, shape, ctx), preview, form?,
+  plugin? }` with `StepContext { fire, inputs, fields, counter,
+  format(field, 'text' | 'number' | 'record', x, y) }` — `inputs` are the
+  rendered inputs by name, `fields` the trigger's field outputs, `format`
+  adds another formatter fed by every placeholder whose template is the
+  step setting `field`.
+- `ActionPresetDef { id, label, icon, category?, trigger | null, steps[],
+  stepMode?, options?, plugin? }`
+
+(`category?` is on the shared `PartDef` base of trigger and step types; see
+[Categories](#categories).)
+
+`build` gets a `TemplateBuilder` (`PartBuilder`): node ids are local to the
+part and prefixed in the graph (`''` trigger, `opt_` options, `s<i>_` step
+*i*); settings fields are relative to the part's prefix; outputs handed in
+from another part are absolute and start with `@`.
+
+### Built-in triggers
+
+| Trigger | Settings (value unless marked) | Fields (+ rank) | Graph |
+|---|---|---|---|
+| `hotkey` | `shortcut {key, ctrl, shift, alt, meta}` | — | `system_hotkey` |
+| `chat_command` | `account`, `command`, `aliases`, `argsPattern`; derived `commandPattern` | `user` (display name), `username` (login), `message`, `args`, `groups` (args-pattern named groups); rank | `overlive_chat_command` → command regex gate → optional args-pattern gate (empty = skip) |
+| `chat_message` | `account`, `pattern`; derived `fullPattern` | `user`, `username`, `message`, `groups` (pattern named groups), `payload`; rank | `overlive_chat_message` → whole-message regex gate |
+| `chat_keyword` | `account`, `keywords`; derived `keywordPattern` | `user`, `username`, `message`, `payload`; rank | `overlive_chat_message` → keyword gate |
+| `keyword_combo` | `mode` (**shape**: `threshold`/`timeout`), `account`, `keywords`, `threshold`, `window`, `uniqueChatters`, `endMessage`; derived `keywordPattern`, `comboKey` | `combo` (the combo count) | keyword gate → `combo_threshold` + `combo_timeout`; graph-local `comboReached` variable; end message via `overlive_send_chat`; fires from `threshold.reached` or the end gate |
+| `redemption` | `account`, `reward` (title), `markComplete`; derived `rewardPattern` | `user`, `username`, `message` (the viewer's input), `reward`, `payload` | `overlive_redemption` → reward gate; `afterRun`: `if_else(markComplete)` → `overlive_redemption_status(FULFILLED)` on the gated fire |
+| `named_trigger` | `name` | `payload` | `on_trigger` |
+
+Chat triggers default to a 10 s cooldown for new actions (`defaultCooldown`).
+Matching details (in `actionCore.ts`): command names drop a leading `!` and
+duplicates; keywords match as whole words (`(?<![\p{L}\p{N}_])` …
+`(?![\p{L}\p{N}_])`, flags `iu`); a reward matches its title exactly,
+case-insensitive, surrounding spaces ignored; an empty command / keyword
+list / pattern / reward never matches. The chat message pattern is anchored
+to the whole message.
+
+The `account` setting (empty = the project's default overlive account) is
+wired into the trigger node's `account` port. `OverliveManager` resolves a
+trigger node's `account` / `channel` with `logicManager.pullInput`;
+`overlive_send_chat` and `overlive_redemption_status` fall back to the default
+account when theirs is empty (see [overlive.md](overlive.md)). `HotkeyManager`
+resolves a hotkey's combo the same way, so a combo wired from a `settings`
+node matches.
+
+### Built-in steps
+
+- **Every response type is a step** (`responseStep()`, same id and flat
+  settings): `play_clip` → `start_clip`, `spawn_clip`, `set_expression`,
+  `set_property` → `set_scene_node_param`, `set_layer_property` →
+  `set_compose_layer_param`, `control_media` → `media_control`, `play_sound`
+  → `play_sound`, `play_video` → `media_control` (see
+  [media.md](media.md#media-one-shots)). The step is a sink fired by the
+  action, its fields read from the step's settings. Its label reuses
+  `responses.<id>` (`labelKey`). The editor's field controls per response
+  come from `actions/responseFields.ts` / `FieldEditor.tsx` (asset pickers,
+  `videoEntity`, `slider`), kept in step by `test/responseFields.test.ts`.
+- **`reply`** (Reply in chat) — required text input `inputs.text` (the
+  message; making it an input was an implementation choice), setting
+  `account`. The rendered input feeds `overlive_send_chat`'s `template`; an
+  empty message sends nothing.
+- **`send_trigger`** (Send named trigger) — `name`, `payload: [{ key, value
+  }]` rows (each value a template), `forward` (bool, default `true` — an
+  implementation choice; a value setting). A `format_record` renders the
+  rows (`ctx.format('payload', 'record', …)`); with `forward` on, they are
+  merged over the trigger's `payload` field when it has one. An empty name
+  sends nothing.
+
+### Presets
+
+`ACTION_PRESETS` (built-in, 7): `chat_reply` (Chat command → Reply),
+`hotkey_clip`, `redemption_sound`, `keyword_clip`, `combo_clip`,
+`pattern_reply` (Chat message → Reply), `trigger_clip`.
+`settingsFromPreset` / `settingsFromTrigger` / `settingsFromStep` build a new
+action's settings (the latter uses the step's `defaultTrigger`, if any);
+`triggerDefaults` / `stepDefaults` build one part.
+
+### Assembly (`assembleAction`)
+
+1. **Trigger part** (`trigger.` settings). No trigger, or an unknown one → an
+   empty graph.
+2. **Option gates** (`opt_` ids, `options.` settings), a fixed structure
+   switched by value settings: rank gate (`chat_rank` → `if_else`, only if the
+   trigger declares `rank`) → `cooldown` (seconds + group; empty group =
+   private to the node, a named one is shared across graphs) → per-user
+   `cooldown` (only if it provides `username`; group rendered from
+   `derived.userCooldownGroup` = `${id}:${user}`, its `user` port fed from
+   the `username` field).
+3. The trigger's `afterRun` (e.g. marking a redemption complete) on the gated
+   fire.
+4. **Counter**: `if_else(counter.enabled)` → `increment_variable` (name
+   `derived.counterName`, scope rendered from `derived.counterScope` —
+   graph-local when unnamed, shared when named), a `variable` read exposes the
+   value to the steps. Incremented before the steps run.
+5. **Steps** (`s<i>_` ids, `steps.<i>.` settings): all fire from the same
+   signal (mode `all`), or a `cycle` node (count = number of steps) fires one
+   per run in rotation (mode `cycle`, only with > 1 step). Each input gets
+   its own formatter (`text` → `text_format`, `number` → `format_number`),
+   fed by every trigger field plus `count`, its template read by a
+   `settings` node on `steps.<i>.inputs.<name>`. An unset or unknown step
+   type leaves its output unconnected.
+
+**Shape** = trigger type + its `shapeFields`, step types + their
+`shapeFields`, the step mode, and the step list itself (`actionShape`).
+Inputs are not shape. `composedActionKind` declares the shape paths
+(`trigger.type`, `stepMode`, `steps.*.type`) and supplies its own `shape()`
+projection.
+
+## Settings, templates, fingerprints (`actions.ts`)
+
+`ActionKindDef` (in `actionCore.ts`) declares `label`, `icon`, `fields`
+(dotted paths, `*` = every key, each `value` or `shape`), `defaults()`,
+`normalize(raw)`, optional `shape(normalized)`, `build(shape) → { nodes,
+edges }`, `preview(settings)`, optional `form`.
 
 - **Value vs shape is enforced by projection:** `build` receives only
-  `shapeOf(kind, settings)` — the normalized settings restricted to the shape
-  fields — so a template has no access to value settings and cannot bake them
-  into the graph. Value settings reach the graph only through `settings` nodes.
-- A path not matched by any shape field is a value (`settingClassOf`).
+  `shapeOf(kind, settings)` = `def.shape(def.normalize(settings))` (`{}` for
+  an unknown kind or one without `shape`), so a template cannot bake value
+  settings into the graph. The field-pick path (shape fields picked by
+  `fields`) and `settingClassOf` were removed with the API 1 kinds.
 - `graphFingerprint(descriptor)` (also used for Behaviors' stored graphs —
-  [component-managers.md](component-managers.md#stored-editable-graphs)) hashes node ids, kinds and `defaultConfig`
-  plus the edges; node **positions**, the graph's id/label/readonly and edge
-  transport hints are excluded (tidying the canvas is not a modification). A
-  53-bit non-cryptographic hash (cyrb53) over canonical JSON.
-- `templateFingerprint(kind, settings)` = fingerprint of the template output.
-- `changesShape(kind, prev, next)` compares template fingerprints, so an edit
-  to a shape field that does not change the output (e.g. `positions` while in
-  single mode) is not a rebuild.
-- `actionGraphStatus(action, graph)`:
-  `modified = graphFingerprint(graph) ≠ action.templateFingerprint`;
-  `templateUpdateAvailable = templateFingerprint(kind, settings) ≠ action.templateFingerprint`;
-  `missingGraph` when there is no graph.
+  [component-managers.md](component-managers.md#stored-editable-graphs))
+  hashes node ids, kinds and `defaultConfig` plus the edges; positions, the
+  graph's id/label/readonly and edge transport hints are excluded. cyrb53 over
+  canonical JSON.
+- `templateFingerprint(kind, settings)` = fingerprint of the template output;
+  `changesShape(kind, prev, next)` compares them, so a shape-field edit that
+  does not change the output is not a rebuild.
+- `actionGraphStatus(action, graph)`: `modified`, `templateUpdateAvailable`,
+  `missingGraph` (as before the remodel).
+- `actionRunnable(kind, settings)`: false when the kind is not registered or,
+  for `ACTION_KIND`, when `missingTypes()` reports a trigger or step type that
+  is not registered (its plugin is missing).
 
 ## Lifecycle (`backend/src/actions/lifecycle.ts`)
 
@@ -125,9 +376,9 @@ previous row back from SQLite before the save and hands it to `onSaved`.
 | Committed change | Effect |
 |---|---|
 | create (no previous row) | Nothing structural — the creator writes the graph next to the action (REST `create`, the editor in one batch). The graph's own tap starts it. |
-| value setting | `logicManager.setActionSettings` swaps the running graph's settings in place; `settings` nodes resolve config live, so the next pull sees the new value. The graph is not written. |
-| shape setting, graph **unmodified** (its fingerprint equals the previous `templateFingerprint`) | Graph rebuilt from the template; `templateFingerprint` follows. |
-| shape setting, graph **modified** | Graph kept; the action then reads "template update available". The backend never discards user edits on its own — only a writer that confirmed it does (the editor writes the rebuilt graph itself; REST callers use reset). |
+| value setting | `logicManager.setActionSettings` swaps the running graph's settings in place; `settings` nodes resolve config live. The graph is not written. |
+| shape setting, graph **unmodified** | Graph rebuilt from the template; `templateFingerprint` follows. |
+| shape setting, graph **modified** | Graph kept; the action then reads "template update available". The backend never discards user edits on its own. |
 | shape setting, graph already equals the new template (the writer rebuilt it) | Only the fingerprint is made consistent. |
 | `enabled` toggled | `logicManager.reconcileOwnedBy('action', id)` starts / stops the graph. |
 | remove | The tap's `removeTree` removes the graph; its own tap stops it. |
@@ -135,317 +386,354 @@ previous row back from SQLite before the save and hands it to `onSaved`.
 `reset(id)` rewrites the graph from the template for the current settings
 (creating it if missing) and sets the fingerprint.
 
-`bootSync()` (called in `index.ts` after the mesh hydrated, before
-`logicManager.startAllEnabled()`): for each action, a missing graph is
+`bootSync()` (called in `index.ts` after the mesh hydrated and the plugins
+loaded, before `logicManager.startAllEnabled()`): first `convertLegacy()`
+(below); then for each action of a registered kind, a missing graph is
 created; an unmodified graph whose template output changed is regenerated; a
 graph that already equals the current template only gets its fingerprint
 aligned; a modified graph is left alone.
 
+### Converting former kinds
+
+`convertLegacy()`:
+
+1. Rewrites `ACTION_KIND` actions whose `steps` were stored as an array
+   (early converted rows) into the keyed form.
+2. If any action has a former kind that `convertLegacyAction` knows, takes a
+   DB backup (`backupDb('action-trigger-steps')`, the same helper as the
+   pre-migration backup; no-op in memory), then for each: replaces the row
+   with `kind: 'action'` and the converted settings, **keeping
+   `templateFingerprint`** — so the boot pass regenerates an unmodified graph
+   and leaves a modified one flagged "template update available". A converter
+   returning `null` drops the action (its graph goes with it). Kinds nobody
+   converts are left as they are (their plugin may be missing).
+
+`convertLegacyAction(kind, settings)` maps:
+
+| Former kind | Trigger → steps |
+|---|---|
+| `hotkey` single | Hotkey → response step |
+| `hotkey` toggle / cycle | Hotkey → one step per position (2, or 2–8), step mode *cycle* |
+| `chat_command` | Chat command → Reply (rank / cooldown / counter as options) |
+| `chat_pattern` | Chat message → Reply |
+| `chat_keyword` | Chat keyword → response step + Send named trigger (if a name was set) |
+| `keyword_combo` | Keyword combo (mode, end message as trigger settings) → response step |
+| `redemption` | Redemption (mark complete as trigger setting) → response + Reply (if set) + Send named trigger (if set); counter as option |
+| `named_trigger` | Named trigger → response step |
+
+Other former kinds go through a converter registered with
+`registerLegacyConverter(pluginId, kind, fn)` — plugins declare them as
+`legacyConverters` in their shared module (backend only; see
+[plugins.md](plugins.md#contribution-ids-and-labels)). Plugins load before
+`bootSync`, so their converters take part in the boot conversion. Inferred from
+the code: a plugin installed or enabled live gets its legacy actions converted
+only at the next restart. The Spotify port (unreleased branch) registers
+converters and drops `spotify_chat_command` (decided); until it is installed,
+such actions stay as former plugin kinds.
+
 ## Running (`logic/manager.ts`)
 
 - `startAllEnabled` includes `owner_kind = 'action'`; `start` skips an action
-  graph whose action is missing or disabled.
+  graph whose action is missing, disabled, or not `actionRunnable` (missing
+  kind / trigger / step type).
 - `_resolveProjectId` resolves an action graph's project through
-  `actions.project_id`, so `iterateNodes` routing (overlive, hotkeys, OBS,
-  Phase-1 trigger nodes) and `_projectId` injection work in action graphs.
+  `actions.project_id`, so routing (overlive, hotkeys, OBS, trigger nodes) and
+  `_projectId` injection work in action graphs.
 - `settings` nodes in an action graph get `_settings` = the action's current
-  settings (held per running graph, replaced in place by `setActionSettings`).
+  settings (replaced in place by `setActionSettings`).
 - `validateDescriptor`: `settings` is allowed only when `ownerKind` is
-  `action` (Behaviors run their graphs in their managers, not here);
-  `behavior_id` stays forbidden in all Logic; `scene_entity` is not allowed in
-  action graphs (no owner entity).
-
-## Kinds
-
-### Derived settings (`settings.derived`)
-
-Some values a graph needs are functions of what the form edits: a regex built
-from a command and its aliases, a counter's scope that depends on whether it is
-named. A kind's `normalize` computes them into `settings.derived`, where
-`settings` nodes read them like any other value setting (they are value
-settings — `derived` is declared `value`). Because the backend normalizes every
-action write (`guardAction`), they are always consistent with the edited
-fields; the editor's `commitActionSetting` also writes `settings.derived` next
-to a value edit when it changes (same batch, one undo step), so the running
-graph does not wait for the server's correction. The form never edits them.
-(Implementation choice of Phase 3, not a user decision: it keeps every typical
-edit a value edit without adding node kinds.)
-
-Two derived values are *templates* rendered by a `text_format` node, which is
-how a fixed graph picks between two values without a select node:
-`derived.counterScope` (`''` = shared, `'${id}'` with `logic_id` wired into the
-`id` field = graph-local) and `derived.comboKey` (`'${user}'` with the
-chatter's username = unique chatters, `''` = every message).
-
-### Account
-
-The chat / redemption kinds have an `account` value setting (empty = the
-project's default overlive account), wired into the trigger node's `account`
-port and the outbound nodes' `account` ports. Two supporting changes make that
-work through ports (see [overlive.md](overlive.md)):
-
-- `OverliveManager` resolves a trigger node's `account` / `channel` with
-  `logicManager.pullInput` (wired port, else inline config), like the
-  HotkeyManager does for combos.
-- `overlive_send_chat` and `overlive_redemption_status` fall back to the
-  project's default account when their account is empty (`acctOrDefault`).
-  The other outbound overlive nodes are unchanged.
-
-### Hotkey kind
-
-Settings: `shortcut {key, ctrl, shift, alt, meta}` (value), `mode`
-`single | toggle | cycle` (shape), `positions` 2–8 (shape; used in cycle mode),
-`responses.<i>` per position with `type` (shape) and the type's fields (value).
-Responses (`RESPONSE_TYPES` in `@vspark/shared/actions`; the editor's
-controls per field in `actions/responseFields.ts`, kept in step by
-`test/responseFields.test.ts`): `play_clip` → `start_clip`, `spawn_clip`,
-`set_expression`, `set_property` → `set_scene_node_param`,
-`set_layer_property` → `set_compose_layer_param`, `control_media` →
-`media_control`, `play_sound` → `play_sound` (fields `assetId`, `volume`) and `play_video` →
-`media_control` (fields `target`, `assetId`; the node's action defaults to
-`play`). These two use the `FieldEditor` controls: `asset`
-(collection assets, filtered by the field's `assetKind` `audio` / `video`) and
-`videoEntity` (video scene nodes + video compose layers). `play_sound`'s
-volume uses the `slider` control (range input with `min` / `max` / `step`, an
-unset `defaultValue` and optional `percent` display), which commits once when
-the drag or key press ends rather than on every step. Their preview uses
-the `asset` ref kind (`ResponseRefKind`), resolved to the asset name. A
-`HelpButton` next to the response-type select, shown for these two, points at
-help anchor `actions#media`. See [media.md](media.md#media-one-shots).
-
-Template:
-
-```
-settings(shortcut.key|ctrl|shift|alt|meta) ──value──▶ system_hotkey (id hotkey)
-system_hotkey.event ─▶ [cycle (count = 2 | positions), out<i>] ─▶ response_<i>.fire
-settings(responses.<i>.<field>) ──value──▶ response_<i>.<field>
-```
-
-A position without a response type leaves that output unconnected.
-
-Two supporting changes make the template work through ports only:
-
-- `HotkeyManager` resolves a hotkey node's combo with
-  `logicManager.pullInput` (wired port, else inline config — the engine's
-  ordinary value-input resolution; `SignalGraph.pullInput`), so a combo wired
-  from a `settings` node matches. Before, it read only `defaultConfig`.
-- `media_control` has an `action` value input (falls back to `config.action`,
-  so existing graphs are unchanged).
-
-
-### Shared pieces of the chat / redemption kinds
-
-Every optional part sits in a **fixed** structure switched by a value setting,
-so no typical edit rebuilds the graph; the only shape setting in these kinds is
-a response's `type`.
-
-- **Rank gate** (`addRankGate`): `chat_rank(isSub, isMod, isBroadcaster ←
-  trigger; minRank ← settings)` → `if_else`.
-- **Cooldown** (`addCooldown`): `cooldown(seconds, group ← settings
-  cooldown.*)`. An empty group is private to the node; a named group is
-  shared across graphs (the cooldown node's `__cooldown/<group>` variable).
-- **Counter + reply** (`addCounterReply`):
-  `if_else(counter.enabled)` → then `increment_variable` → `done` → send;
-  else → send. The counter variable is `derived.counterName` (`name` or
-  `count`) in the scope rendered from `derived.counterScope` — an unnamed
-  counter is graph-local (scope = graph id, cleaned up with the graph), a
-  named one shared (scope `''`). The reply is a `text_format` (template ←
-  `reply`; fields per kind + `count` ← a `variable` read of the counter;
-  `values` ← the regex `groups` record, so named groups are placeholders)
-  feeding `overlive_send_chat.template`; an empty reply sends nothing.
-  Placeholders use the existing `${name}` syntax of `text_format` /
-  `overlive_send_chat` (the plan wrote `{user}`; inferred to mean the
-  placeholder names).
-- **Single response** (`addSingleResponse`): the Hotkey response set at
-  `response.<field>` (`response.type` = shape), sink id `response`.
-- **Trigger**: `send_trigger(name ← settings trigger)`; an empty name sends
-  nothing.
-
-Settings normalization: `minRank` ∈ `everyone|sub|mod|broadcaster`;
-`cooldown {seconds ≥ 0, group}` (default 10 s for the chat kinds);
-`counter {enabled=false, name='', step=1, persistent=true}`.
-
-| Kind | Settings (all value unless marked) | Template | Preview |
-|---|---|---|---|
-| `chat_command` | `account`, `command`, `aliases` (space/comma list), `minRank`, `cooldown`, `argsPattern`, `counter`, `reply`; derived `commandPattern`, `counterName`, `counterScope` | `overlive_chat_command` (command filter empty) → `regex(command, derived.commandPattern, i)` gate → rank gate → args: `equals(argsPattern, '')` skips, else `regex(args, argsPattern, i)` gate → cooldown → counter + reply (fields `user` ← displayName, `args`; `values` ← args groups) | headline `!hug !cuddle` + rank / cooldown / counter tokens; lines: quoted reply, args pattern |
-| `chat_pattern` | `account`, `pattern`, `minRank`, `cooldown`, `counter`, `reply`; derived `fullPattern` (`^(?:pattern)$`), counter values | `overlive_chat_message` → `regex(text, fullPattern, i)` gate → rank gate → cooldown → counter + reply (fields `user`, `message`; `values` ← groups) | `/pattern/` + meta; reply |
-| `chat_keyword` | `account`, `keywords` (comma list), `cooldown`, `response` (**`response.type` shape**), `trigger`; derived `keywordPattern` | `overlive_chat_message` → `regex(text, keywordPattern, iu)` gate → cooldown → response + `send_trigger` (payload ← the message's `data` record) | keywords + cooldown; response line, trigger line |
-| `keyword_combo` | `mode` (**shape**: `threshold` \| `timeout`, default `threshold`), `account`, `keywords`, `threshold` (≥ 1), `window` (s), `uniqueChatters`, `response` (**type shape**), `endMessage`; derived `keywordPattern`, `comboKey` | keyword gate → `combo_threshold` + `combo_timeout` from the same hit (same `window`, key ← `text_format(derived.comboKey, user ← username)`); `reached` → `set_variable(comboReached = true)` (graph-local, short-lived); `ended` → `if_else(variable comboReached)` → clear + `overlive_send_chat(text_format(endMessage, count ← final count))`. The response fires from `threshold.reached` (threshold mode) or from that end gate's `then` (timeout mode) | keywords + `N× within S s` (threshold) or `≥ N×, S s after the last` (timeout) + unique; response, end message |
-| `redemption` | `account`, `reward` (title), `response` (**type shape**), `counter`, `reply`, `trigger`, `markComplete`; derived `rewardPattern`, counter values | `overlive_redemption` → `regex(rewardTitle, rewardPattern, i)` gate → response; counter + reply (fields `user`, `message`, `reward`); `send_trigger` (payload ← the redemption's `data` record); `if_else(markComplete)` → `overlive_redemption_status(rewardId, redemptionId, status FULFILLED)` | reward + counter + complete; response, reply, trigger |
-
-Matching details (in `@vspark/shared/actions`): command names drop a leading
-`!` and duplicates; keywords match as whole words (`(?<![\p{L}\p{N}_])` …
-`(?![\p{L}\p{N}_])`, flags `iu`, so emotes such as `:)` work and phrases match
-across any whitespace); a reward matches its title exactly, case-insensitive,
-surrounding spaces ignored; an empty command / keyword list / pattern / reward
-never matches (the regex node treats `''` as no match). The Chat pattern
-anchors the user's pattern to the whole message.
+  `action`; `behavior_id` stays forbidden in all Logic; `scene_entity` is not
+  allowed in action graphs.
 
 ## REST (`routes/actions.ts`)
 
 | Method + path | Purpose |
 |---|---|
-| `GET /api/action-kinds` | Kinds with fields (value/shape) and defaults. |
+| `GET /api/action-kinds` | `{ kinds, triggers, steps, presets }` — stored kinds; trigger types with `fields`, `rank` and defaults; step types with `inputs` and defaults; presets with their resulting settings. Each with `plugin` and `category`. |
 | `GET /api/projects/:projectId/actions` | List, with `graphId`, `modified`, `templateUpdateAvailable`, `missingGraph`. |
-| `POST /api/projects/:projectId/actions` | Create (`CreateAction`: `id?`, `kind`, `name?`, `enabled?`, `settings?` merged over the defaults); writes the graph. |
+| `POST /api/projects/:projectId/actions` | Create (`CreateAction`: `id?`, `kind`, `name?`, `enabled?`, `settings?`); writes the graph. |
 | `GET /api/actions/:id` | One action (same read model). |
-| `PUT /api/actions/:id` | `UpdateAction`: `name?`, `enabled?`, `settings?` (deep-merged). Follows the lifecycle table — a modified graph is kept. |
+| `PUT /api/actions/:id` | `UpdateAction`: `name?`, `enabled?`, `settings?` (deep-merged). Follows the lifecycle table. |
 | `POST /api/actions/:id/reset` | Regenerate the graph. |
 | `DELETE /api/actions/:id` | Delete the action and its graph. |
 
 All writes go through the mesh collections (mesh.md principle 5). MCP tools for
 Actions do not exist yet.
 
+## Categories
+
+(Implemented 2026-12-06, commit `aa28865a`.) Trigger types, step types,
+presets and `sinkStep`'s def carry an optional `category?: string`
+(`actionModel.ts`). Categories are declared on the defs (**decided**, user,
+2026-12-06); the drawer tabs and the list's category groupings use them.
+
+- `BUILTIN_CATEGORIES`, in display order: `chat`, `stream`, `input`,
+  `automation`, `animation`, `avatar`, `media`, `scene`.
+- `categoryOf(def)`: a built-in id → itself; a plugin def with another id →
+  `plugin:<pluginId>:<id>`; a plugin def without one → `plugin:<pluginId>`;
+  otherwise `other`.
+- `presetCategory(p)`: the preset's own category, else its first step's.
+- `compareCategories`: built-ins in display order, then plugin categories by
+  id, `other` last.
+- Built-in assignments: `hotkey` → input; `chat_command` / `chat_message` /
+  `chat_keyword` / `keyword_combo` → chat; `redemption` → stream;
+  `named_trigger` → automation; `reply` → chat; `send_trigger` → automation;
+  response steps via `RESPONSE_CATEGORIES` (`play_clip` / `spawn_clip` →
+  animation, `play_sound` / `play_video` / `control_media` → media,
+  `set_expression` → avatar, `set_property` / `set_layer_property` → scene).
+- Labels (`frontend/.../actions/useCategoryLabel.ts`): a built-in →
+  `actions:categories.<id>`; `plugin:<p>` → the plugin's display name from
+  the plugin mesh doc; `plugin:<p>:<id>` → `categories.<id>` in the plugin's
+  namespace, falling back to the id.
+- `GET /api/action-kinds` reports `category` on triggers, steps and presets.
+- Plugins: `category?` on `PartDef`, `ActionPresetDef`, `SinkStepDef` in
+  `@vspark/plugin-sdk` 0.2.1 (README paragraph). A plugin may declare any
+  category (**decided**); Spotify declares none, so its types appear under
+  "Spotify".
+
 ## Editor
 
 ### Writes (`frontend/src/mesh/actions.ts`)
 
-- `commitActionCreate(projectId, kind, name)`: action + graph in one batch
-  (one undo step), action first so the graph's owner exists when it lands.
-- `commitActionSetting(action, path, value)`: a value edit is one field write
-  (plus `settings.derived` when the edit changes it, in the same batch).
-  A shape edit writes `settings` + `templateFingerprint` and then the rebuilt
-  graph, in one batch. Undo replays in reverse (graph first), so the server
-  sees the restored graph before the restored settings and — the graph not
-  matching the then-previous fingerprint — leaves it alone: one undo restores
-  the settings and a hand-edited graph.
-- `commitActionReset(action)`: graph (+ fingerprint if it changed), one batch.
-- `commitActionDelete(id)`: `removeDoc`, i.e. `removeTree` (action + graph).
-- `commitActionPatch(id, {name, enabled})`.
+- `commitActionCreate(projectId, kind, name, initial?)`: action + graph in one
+  batch (one undo step), action first so the graph's owner exists.
+- `commitActionSetting(action, path, value)`: a **value** edit is one field
+  write, plus `settings.derived` and `settings.trigger.derived` when the edit
+  changes them (same batch). A **shape** edit replaces `settings` wholesale
+  (`col.set(id, 'settings', next)` — so a removed step key does not survive a
+  merge), writes `templateFingerprint`, then the rebuilt graph, in one batch.
+  Undo replays in reverse (graph first), so the server sees the restored graph
+  before the restored settings and leaves it alone.
+- `commitActionReset`, `commitActionDelete` (`removeTree`, action + graph),
+  `commitActionPatch(id, {name, enabled})`.
 
-### Panel (`components/editor/actions/ActionsPanel.tsx`)
+### Panel (`ActionsPanel.tsx`)
 
-Left-dock tab `actions` (`LeftDockTab`), after Logic. The tab is split like
-Logic: the list in the left dock (`ActionsPanel.tsx`), the selected action's
-settings in the main view (`ActionEditor.tsx`, rendered by `Editor.tsx` when
-`leftTab === 'actions'`). **Decided** (the user): the list is a list with a
-preview of the most important settings, and the settings live in the main
-view; a row keeps only the enable toggle as a control.
+Left-dock tab `actions`, after Logic; the selected action's settings show in
+the main view (`ActionEditor.tsx`, rendered by `Editor.tsx` when
+`leftTab === 'actions'`). Grouping (`editorStore.actionGrouping`, type
+`ActionGrouping`, control `vs-action-grouping`; in memory, not persisted):
+`triggerCategory` (default), `stepCategory`, `trigger` (type) or `step`
+(type); the step groupings use the **first** step. Category groups sort by
+`compareCategories` and are labelled via `useCategoryLabel`; type groups by
+registry order. Actions without a trigger / step get a "no trigger" / "no
+step" group; a missing type gets a "missing" group. An action whose kind is
+not `ACTION_KIND` (a plugin's former kind, or one whose plugin is missing) is
+grouped by its kind. A **type** group header's `+` (`vs-action-group-add`)
+adds another action from that group's step / trigger (`settingsFromStep` /
+`settingsFromTrigger`); category groups have no `+`.
 
-The list groups by kind in `ACTION_KINDS` order with a count and a
-`HelpButton`. **Decided** (the user): one line per action. A row has the
-enable checkbox, the name, the kind's preview on the same line (headline, then
-each line after `→`; ids resolved to node / layer / clip names; cut off with an
-ellipsis, the full text as tooltip) and the status (Modified / Template update
-/ No graph) as coloured dots with tooltips. There is no small-screen layout;
-the user mentioned a two-line row on small devices as a possible exception. Clicking a row sets `activeActionId` in the editor store
-(in memory, not persisted). The editor shows the kind, name and badges, an
-enabled toggle, the name field and the kind's form, then Open graph
-(`setActiveLogic`, which switches to the Logic tab), Reset (enabled only when
-there is something to reset; confirmed via `useConfirm`) and delete (which
-clears the selection). Without a selection, or when the selected action is
-gone, it shows an empty state. A shape edit on a modified graph asks for
-confirmation first. Shared pieces (preview, badges, name field, render
-boundary) are in `actions/parts.tsx`. The Hotkey form's
-shortcut recorder is `actions/ShortcutRecorder.tsx` (browser key codes →
-the OS hook's key names in `actions/keymap.ts`); response fields are edited by
-`actions/FieldEditor.tsx`, with `effectiveFields` (`actions/responseFields.ts`)
-typing a property's value by the chosen property. Both take a required
-`className` `vs-` handle; their labels are in the `actions` namespace
-(`shortcut.*`, `field.*`).
+A row spans several lines: line 1 has the enable checkbox, the trigger's
+icon, the name and the badges — Modified / Template update / No graph,
+**missing** (plugin gone, `actionRunnable` false) and **needs input**
+(`unmetInputs`). Below it `PreviewLine` (`parts.tsx`) renders the preview
+(`previewAction`) as a column: the trigger headline (+ option tokens), then
+one "→ step" line per step (`#n` prefixes in cycle mode), each ellipsized
+with its own tooltip. The selected row has an accent border.
 
 The Logic panel lists action graphs in their own *Action Logic* section
-(between Scoped Logic and Behavior Logic; **decided** by the user), one row per
-action with a graph, in the Actions list's order (kind, then creation), labelled
-with the action's name and kind, so a graph opened from the Actions panel shows
-as selected. The row's dot switches the action itself (`enabled` on the
-action, re-enabling the graph document too if it was off).
+(**decided** by the user), labelled with the action's name; the row's dot
+switches the action itself.
 
-Other panel behaviour (added for Hotkey parity with the former Macros panel): each group header
-has a `+` that adds another action of that kind in one click; a newly added
-action is selected, so its settings open in the main view. (An inline
-shortcut recorder in Hotkey rows existed briefly; it went with the move of the
-settings to the main view.)
+### Action editor (`ActionEditor.tsx`)
 
-The chat / redemption forms (`ChatForms.tsx`) commit text and number fields on
-blur / Enter (`DraftText` / `DraftNumber`), so typing a reply is one write and
-one undo step. The primitives take the caller's `vs-` handle as `className`;
-like the numeric inputs they are registered in `COMPONENTS` of
-`e2e/scripts/controls.mjs` (their call sites count as controls) and their file
-is excluded in `e2e/coverage-ignore.json`. The account select lists the editor store's `overliveAccounts`
-with "Default account" (empty) first.
+Header: the trigger's icon tile, the name (`vs-action-name`), the badges
+and the Enabled toggle (`vs-action-editor-enable`). Sections with uppercase
+kickers: Trigger card (the trigger's form — `TRIGGER_FORMS` from
+`TriggerForms.tsx`, or a plugin trigger's `SchemaForm`; *Change trigger* /
+*Choose trigger*; a `HelpButton` to the trigger's help anchor) → Options
+(rank and per-user cooldown only when the trigger declares `rank` / provides
+`username`; cooldown; counter) → Steps (step mode select; per step block:
+*Remove step*, `StepInputs` (one `TemplateInput` per input, above the step's
+form), `StepForm`; *Add step*). Then Open graph, Reset (confirmed), delete.
+`useSetSetting` (exported) confirms a shape edit on a modified graph before
+committing.
 
-The trigger, counter name and cooldown group fields suggest names in use
-(`DraftText` `suggestions` → `<datalist>`) while accepting new ones — see
-[variables.md](variables.md#name-suggestions-editor).
+*Change trigger* / *Choose trigger* / *Add step* only switch the drawer mode
+(`setActionDrawerMode('triggers' | 'steps')`); the part is then chosen with a
+drawer card's button (below). There is no per-step *Change*: swapping a step
+is add + remove (**decided**, user, 2026-12-06). The former slot mode
+(`editorStore.actionSlot` / `ActionSlot`) is removed. Observed: replacing the
+trigger does not ask separately when step inputs would lose their
+placeholders; the inputs then show the missing placeholders in red. Only the
+modified-graph confirmation applies.
 
-`vs-` handles: `vs-tab-actions`, `vs-action-add`, `vs-action-add-kind`
-(`-<kind>`), `vs-action-group-add`, `vs-action-enable`, `vs-action-row` (select),
-`vs-action-editor-enable`, `vs-action-name`, `vs-action-shortcut`,
-`vs-action-mode`, `vs-action-positions`, `vs-action-response-type`,
-`vs-action-field` (+ `-<field>`), `vs-action-account`, `vs-action-command`,
-`vs-action-aliases`, `vs-action-min-rank`, `vs-action-cooldown-seconds`,
-`vs-action-cooldown-group`, `vs-action-args-pattern`,
-`vs-action-counter-enabled`, `vs-action-counter-name`,
-`vs-action-counter-step`, `vs-action-counter-persistent`, `vs-action-reply`,
-`vs-action-pattern`, `vs-action-keywords`, `vs-action-trigger`,
-`vs-action-threshold`, `vs-action-window`, `vs-action-unique`,
-`vs-action-end-message`, `vs-action-reward`, `vs-action-mark-complete`,
-`vs-action-reset`, `vs-action-open-graph`, `vs-action-delete`; non-interactive
-markers `vs-action-row`, `vs-action-group-<kind>`, `vs-action-preview`,
-`vs-action-form`, `vs-action-response`,
-`vs-action-badge-{modified,template,missing}`. e2e:
-`e2e/tests/cov-actions.spec.ts` (core + Hotkey) and
-`e2e/tests/cov-actions-kinds.spec.ts` (the other kinds + parity additions).
+### Drawer (`ActionKindDrawer.tsx`)
 
-## Extending: a new kind
+Bottom dock while the Actions tab is open. Modes **Actions** (presets) /
+**Triggers** / **Steps** (`vs-action-drawer-mode-<mode>`), held in the store
+(`editorStore.actionDrawerMode`, `setActionDrawerMode`). Tabs: **All + one
+per category present** in the mode (`categoryOf` / `presetCategory`, sorted
+by `compareCategories`, labelled via `useCategoryLabel`;
+`vs-action-drawer-tab-<category>` with `:` → `-`), search across tabs. A
+header label (`vs-action-drawer-target`) shows *Editing “<name>”* for the
+open action, or a hint when none is open.
 
-1. Add an `ActionKindDef` to `ACTION_KINDS` in `@vspark/shared/actions`:
-   fields (mark every structure-changing field `shape`), defaults, normalize,
-   `build` (read value settings ONLY through `settings` nodes; use stable node
-   ids — they are part of the fingerprint), and `preview` (i18n keys under the
-   `actions` namespace).
-   Values the graph needs that are computed from edited fields go into
-   `settings.derived` from `normalize`; optional parts are gated with
-   `if_else` on a value setting rather than made shape settings. The `Tpl`
-   builder and the `add*` helpers cover the chat / redemption pieces.
-2. Add `kinds.<kind>.label` / `.description` and any preview keys to
-   `i18n/locales/{en,de}/actions.json`, a `{#<kind>}` section to
-   `help/content/{en,de}/actions.md` (the group header's `HelpButton` points at
-   it), and a form component (register chat-like forms in `CHAT_FORMS`).
-3. Tests: shared build/preview tests (`shared/test/actions*.test.ts`), a run
-   through the engine with simulated events (`backend/test/actions.kinds.test.ts`
-   delivers overlive events through `OverliveManager`'s routing), panel coverage
-   in `frontend/test/actions*.test.tsx`, handles in `cov-actions*.spec.ts`.
+Cards are divs with buttons:
+
+- `vs-action-card-new` (*New action*, always): creates an action
+  (`useAddAction`, named "<label> <n>", selected) from the preset, with only
+  that trigger, or with that step (and its default trigger).
+- `vs-action-card-use` (trigger cards, when a trigger → steps action is
+  open): replaces its trigger (`trigger` ← `triggerDefaults`) through
+  `useSetSetting`, so it confirms when the graph is modified; disabled
+  "Current trigger" when the action already has that type.
+- `vs-action-card-add` (step cards, when an action is open): appends
+  `steps.<n>` (`stepDefaults`).
+
+Styling lives in `actions.css` (classes prefixed `ac-` / `is-`, styling
+only — `vs-` stays reserved for control handles): cards, rows (selected
+accent border), editor step blocks, header and section kickers.
+
+### Forms and i18n
+
+- `TriggerForms.tsx`: the built-in trigger forms; every field is a value
+  setting except the keyword combo's mode.
+- `StepForms.tsx`: `StepForm` (response fields, Send named trigger rows +
+  forward checkbox, plugin `SchemaForm`) and `StepInputs` (one
+  `TemplateInput` per step input).
+- `TemplateInput.tsx`: a draft text field (commits on blur / Enter) with
+  placeholder chips from a `PlaceholderVocab` (click inserts). Two vocabularies:
+  - `triggerVocab(trigger)` (step inputs): what the trigger provides
+    (`availablePlaceholders`; a record without known keys inserts `${name.` to
+    complete). Placeholders the trigger does not provide are listed in red
+    (`vs-action-placeholder-missing`, red border); unknown record keys are
+    listed as "maybe".
+  - `listVocab(names)` (plugin form fields): a text field's declared
+    `placeholders`; any other `${…}` is flagged "Not available in this text: …"
+    (`editor.placeholderUnknown`). See [plugins.md](plugins.md) (form fields).
+- **Decided (user, 2026-12-05, option 1 of 3):** a plugin text field with
+  declared `placeholders` (e.g. a reply text) is checked against its own
+  declared list, not against the trigger — the plugin's node fills it, not the
+  trigger. Left open, not done: option 2 (a declared placeholder following a
+  step input's state) and option 3 (trigger placeholders inside plugin reply
+  texts, rendered by the host first).
+- `modelKeys.ts`: `triggers.<type>.*`, `steps.<type>.*` (response steps:
+  `responses.<id>` via `labelKey`), `presets.<id>.*`; plugin parts in the
+  plugin's namespace (`pluginKey`). `actionTitleKey` names a new action after
+  its first step, else its trigger.
+- Text and number fields commit on blur / Enter (`DraftText` / `DraftNumber`;
+  registered in `COMPONENTS` of `e2e/scripts/controls.mjs`, file excluded in
+  `e2e/coverage-ignore.json`). Trigger name, counter name and cooldown group
+  fields suggest names in use — see
+  [variables.md](variables.md#name-suggestions-editor).
+- `actions` namespace: `triggers`, `steps`, `presets`, `stepMode`, `payload`,
+  `input`, `group`, `drawer.modes`, `categories.<id>`, plus editor / badge / preview keys; the
+  former `kinds` block is gone. Help anchors: see
+  [i18n-help.md](i18n-help.md).
+
+`vs-` handles (blessed): `vs-tab-actions`, `vs-action-drawer`,
+`vs-action-drawer-mode-<mode>`, `vs-action-drawer-tab-<tab>`,
+`vs-action-drawer-search`, `vs-action-drawer-target`,
+`vs-action-card-<mode>-<id>`, `vs-action-card-{new,use,add}`,
+`vs-action-grouping`, `vs-action-group-<key>`, `vs-action-group-add`,
+`vs-action-row`, `vs-action-enable`, `vs-action-editor`,
+`vs-action-editor-empty`, `vs-action-editor-enable`, `vs-action-name`,
+`vs-action-trigger-card`, `vs-action-change-trigger`, `vs-action-options`,
+`vs-action-steps`, `vs-action-step-<i>`, `vs-action-step-mode`,
+`vs-action-add-step`, `vs-action-remove-step`, `vs-action-inputs`,
+`vs-action-input-<name>`, `vs-action-placeholder`,
+`vs-action-placeholder-missing`, `vs-action-payload-{add,key,value,remove,forward}`,
+the field
+handles (`vs-action-shortcut`, `-account`, `-command`, `-aliases`,
+`-args-pattern`, `-pattern`, `-keywords`, `-combo-mode`, `-threshold`,
+`-window`, `-unique`, `-end-message`, `-reward`, `-mark-complete`,
+`-trigger-name`, `-trigger`, `-min-rank`, `-cooldown-seconds`,
+`-cooldown-group`, `-user-cooldown`, `-counter-*`, `-field-<field>`,
+`-schema-field-<path>`), `vs-action-reset`, `vs-action-open-graph`,
+`vs-action-delete`; badges `vs-action-badge-{modified,template,missing,input}`.
+
+### Tests
+
+Shared `actions.model` / `actions.model.edges` / `actions` / `actions.kinds` / `actions.registry`;
+backend `actions.model`, `actions.kinds` (scenarios run on converted actions,
+overlive events delivered through `OverliveManager`'s routing),
+`api.actions`, `nodes.formatters`, `plugins.loader` (fixture `hello`: trigger, `sinkStep` step,
+preset, legacy converter); frontend `actions`, `actions.kinds`,
+`plugins.registry`, `plugins.loader`; e2e
+`cov-actions.spec.ts`, `cov-actions-kinds.spec.ts`, `cov-plugins.spec.ts`.
+Categories: shared `actions.model.edges`, backend `api.actions` (category in
+`/action-kinds`), frontend `actions` / `plugins.registry` (card buttons,
+category tabs, grouping default).
+
+## Extending
+
+### A new trigger type
+
+1. `addTrigger({...})` in `actionModel.ts` (plugins: `registerTriggerType`):
+   `fields` (+ `rank`, `recordKeys` where they apply), `defaults`,
+   `normalize` (computed values → `derived`), `build(b, shape)` returning
+   `fire`, an output per declared field in `fields` and `rank` (read value settings only
+   through `b.setting` / `b.value`; stable local node ids — they are part of
+   the fingerprint), `preview`, `shapeFields` for anything structural.
+   Optional parts are switched by value settings (`if_else`, empty strings)
+   rather than made shape. Set `category` (a `BUILTIN_CATEGORIES` id, or
+   for plugins any id — label `categories.<id>` in the plugin namespace).
+2. A form in `TRIGGER_FORMS` (built-ins) or a declarative `form` (plugins).
+3. i18n `triggers.<type>.label|description` in en + de, a `{#<type>}` section
+   in `help/content/{en,de}/actions.md` (the trigger card's `HelpButton`
+   targets `anchor={type}` for built-ins).
+4. Tests as above; a converter if it replaces a former kind.
+
+### A new step type
+
+`addStep({...})` (plugins: `registerStepType`) with a `category` (response
+steps: `RESPONSE_CATEGORIES`) and `inputs` (text / number
+templates, `default` e.g. `${message}`) for anything that should come from
+the trigger; `build(b, shape, ctx)` wires `ctx.fire` into its entry and reads
+`ctx.inputs.<name>` (already rendered); `ctx.format` adds a formatter for
+another template-valued setting (e.g. payload rows). A plain
+built-in sink can be a response type (`RESPONSE_TYPES` → `responseStep`); a
+plugin's plain sink uses `sinkStep(type, { nodeKind, entryPort?, fields?,
+inputs?, form?, icon?, defaults?, preview?, defaultTrigger? })`
+(`sdk.actions.sinkStep`): one sink node fired by the action, each of `fields`
+fed from the step's setting of the same name, each of `inputs` (templates)
+into the sink's port of the same name; its label is the plugin's `steps.<type>.label` (no
+`labelKey`). Add
+`steps.<type>.*` i18n keys, a form branch in `StepForms.tsx` if needed, help.
+
+### A preset
+
+Push an `ActionPresetDef` (plugins: `registerActionPreset`) and add
+`presets.<id>.label|description`. `category` is optional (defaults to the
+first step's).
 
 Changing a template is safe: unmodified graphs are regenerated at the next
 boot; modified ones show "Template update".
 
-### Named trigger kind
-
-`named_trigger` — the receiving end of named triggers in the Actions panel
-(added in plugin-system phase 1; the user asked for a way for Actions to be
-started by `send_trigger` and future trigger sources). Settings: `name` (value,
-trimmed), `cooldown` (value, default 0 s), `response` (**type shape**).
-Template: `on_trigger(name ← settings)` → `cooldown` → single response. Preview:
-the name (or `preview.noTriggerName`) + cooldown; response line. Form:
-`NamedTriggerForm` in `ChatForms.tsx` (`vs-action-trigger-name`, with trigger
-name suggestions). Not in the chat kinds' shared tests (no account).
-
 ## Plugin contributions
 
-Plugin-system phase 1 ([plans/plugin-system.md](../plans/plugin-system.md)).
-The registries in `@vspark/shared/actions` are extended in place:
+**Plugin API 2** (`PLUGIN_API_VERSION = 2`; API 1 plugins load as
+`incompatible`). A plugin's shared module returns `triggerTypes`,
+`stepTypes`, `actionPresets` and `legacyConverters`; the backend and editor
+loaders register them (the editor skips converters) — see
+[plugins.md](plugins.md#contribution-ids-and-labels).
 
-- `registerResponseType(pluginId, id, def)` — the type is offered by every kind
-  with a response. `def.form` (declarative `FormField`s) describes its editor
-  fields (`responseFields.ts` `pluginResponseFields` maps them onto the
-  response-field controls); `def.label` is its i18n key. Read ids through
-  `responseTypeIds()`; `RESPONSE_TYPE_IDS` is the built-in snapshot.
-- `registerActionKind(pluginId, def)` — appended to `ACTION_KINDS`. A kind with
-  `form` gets the generated `SchemaForm` (`components/editor/actions/SchemaForm.tsx`;
-  `vs-action-schema-field-<path>` handles; `when` hides fields). Its label /
-  description are `plugin-<id>:kinds.<kind>.label|description`
-  (`actions/kindKeys.ts`); its preview `msg` keys and form labels are
-  qualified with the plugin namespace at registration (`pluginKey`). Plugin
-  kinds have no section on the Actions help page, so their group header has no
-  help button (their help comes with the plugin, phase 2).
-- Ids must start with `<pluginId>_` (`checkContributionId`); duplicates and
-  built-in ids are refused (`RegistrationError`).
-  `unregisterActionContributions(pluginId)` removes both; stored actions of a
-  removed kind remain and show as unknown kinds.
-- Exported for plugin templates: `Tpl`, `Out`, `addRankGate`, `addCooldown`,
-  `normalizeCooldown`, `rankOf` (plus the already exported matchers).
+- `registerTriggerType`, `registerStepType`, `registerActionPreset`,
+  `registerLegacyConverter` (`actionModel.ts`) check the `<pluginId>_`
+  prefix and qualify preview `msg` keys, form labels, step input labels and
+  preset labels with the plugin namespace. A plugin trigger without `fields`
+  registers with `[]`.
+- Labels the editor reads in the plugin namespace (`modelKeys.ts`):
+  `triggers.<type>.label|description`, `steps.<type>.label|description`,
+  `presets.<id>.label|description`.
+- `unregisterActionContributions(pluginId)` →
+  `unregisterModelContributions`: removes the plugin's trigger / step types,
+  presets and converters.
+- `registerActionKind`, `registerResponseType`, `addResponseStep` and the
+  plugin response-field code in the editor (`pluginResponseFields`) were
+  removed; `StepForms` renders `ResponseStep` for every `RESPONSE_TYPES` id
+  (all built-in now).
+- `PLUGIN_ACTIONS_SDK` (`sdk.actions`): `sinkStep`, `commandNames`,
+  `commandPattern`, `escapeRegExp`, `rewardPattern`, `normalizeRank`,
+  `normalizeCooldown`, `sources`. Typings: `packages/plugin-sdk` 0.2.1 (0.2.0 + `category?` on
+  `PartDef` / `ActionPresetDef` / `SinkStepDef`)
+  (`TriggerTypeDef` with `fields` / `rank` / `recordKeys`, `TriggerField`,
+  `TriggerParts`, `StepTypeDef`, `StepInput`, `RankOuts`, `StepContext` incl.
+  `format`, `ActionPresetDef`, `LegacyConverter`, `SinkStepDef` incl.
+  `inputs`, `TemplateBuilder` incl. `value()`); not yet published to npm
+  (publishing needs the user's go-ahead; tag `plugin-sdk-v0.2.1` → GitHub
+  workflow).
 
 ## Known gaps (observed, not decided)
 
@@ -454,12 +742,21 @@ The registries in `@vspark/shared/actions` are extended in place:
 - The Redemption reward is matched by title only (not by reward id) and the
   form has no reward picker; "mark complete" only works for rewards created by
   the same Twitch app (a Twitch API rule).
-- A Chat keyword / Redemption trigger payload is the trigger node's `data`
-  record; the Keyword combo emits no trigger.
+- The `payload` field is the trigger node's `data` record (chat message,
+  keyword, redemption) or the named trigger's payload; the Keyword combo and
+  Chat command triggers provide no `payload`.
 - `overlive_send_chat` renders `${name}` placeholders again in the already
-  formatted reply, so a `${word}` typed by a chatter (e.g. in `${args}`) is
-  blanked.
-
+  formatted reply, so a `${word}` typed by a chatter is blanked.
+- `PUT /api/actions/:id` deep-merges `settings`, so a step cannot be removed
+  through REST (a key missing from the keyed map is kept by the merge).
+- "Needs input" is only a badge: an action with an unmet required input still
+  runs (`actionRunnable` checks only missing types).
+- Swapping a trigger gives no confirmation when step inputs lose their
+  placeholders (they are flagged in red afterwards).
+- Shared coverage gate: branch coverage is 89.34% against the 90% threshold
+  after phase 4b (89.17% after phase 4; `dev` was already failing at
+  88.85%) — a pre-existing gap, not fixed. `actions.model.edges.test.ts` (table-driven edge cases) recovered
+  part of it.
 - Presets and project export do not include Actions.
 - Deleting a project (`DELETE /api/projects/:id`, a raw SQL delete) removes
   its `actions` rows through the FK cascade, but not the action graphs'
@@ -473,4 +770,5 @@ The registries in `@vspark/shared/actions` are extended in place:
 - [component-managers.md](component-managers.md) — Behaviors (same settings
   node, injected by their managers).
 - [mesh.md](mesh.md) — models, tab writes, undo.
+- [plugins.md](plugins.md) — plugin host, registries.
 - [i18n-help.md](i18n-help.md) — `actions` namespace, help page, vocabulary.

@@ -30,6 +30,7 @@ import { AssetManager } from '../components/editor/AssetManager';
 import { SignalGraphCanvas } from '../components/editor/signal/SignalGraphCanvas';
 import { ActionEditor } from '../components/editor/actions/ActionEditor';
 import { NodePalette } from '../components/editor/signal/NodePalette';
+import { ActionKindDrawer } from '../components/editor/actions/ActionKindDrawer';
 import { ComposeView } from '../components/editor/ComposeView';
 import { HelpWindow } from '../help/HelpWindow';
 import { AssistantWindow } from '../components/editor/AssistantWindow';
@@ -333,6 +334,8 @@ export function Editor() {
       </div>
       {leftTab === 'graphs' ? (
         <NodePalette kindMeta={kindMeta} graphReadonly={!activeLogicWritable} />
+      ) : leftTab === 'actions' ? (
+        <ActionKindDrawer />
       ) : (
         <AssetManager />
       )}

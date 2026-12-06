@@ -4,17 +4,37 @@
  * stored, editable Logic graph generated from its kind's template. See
  * dev-notes/modules/actions.md.
  *
- * Grouped by kind; each row previews its most important settings (the kind
- * declares the preview in @vspark/shared/actions), shows Modified / template
- * update badges and an enable toggle. Clicking a row opens its settings in the
- * main view (ActionEditor). All writes go through the mesh (mesh/actions.ts).
+ * Grouped by trigger category (the default), step category, trigger type or
+ * step type (decided: user, 2026-12-04 / 2026-12-06; an action of a kind that
+ * is not the trigger → steps kind — a plugin's former kind, or one whose
+ * plugin is missing — gets a group of its own). The step groupings go by the
+ * first step. Each row shows its name and badges, then its trigger and one
+ * line per step (@vspark/shared/actions preview), Modified / template update /
+ * missing-plugin / needs-input badges and an enable toggle. Clicking a row
+ * opens it in the main view (ActionEditor). All writes go through the mesh
+ * (mesh/actions.ts).
  */
-import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ACTION_KINDS, actionKind } from '@vspark/shared/actions';
-import { useEditorStore } from '../../../store/editorStore';
 import {
-  commitActionCreate,
+  ACTION_KIND,
+  STEP_TYPES,
+  TRIGGER_TYPES,
+  actionKind,
+  actionRunnable,
+  categoryOf,
+  compareCategories,
+  settingsFromStep,
+  settingsFromTrigger,
+  stepType,
+  triggerType,
+  unmetInputs,
+  type ActionSettings,
+} from '@vspark/shared/actions';
+import {
+  useEditorStore,
+  type ActionGrouping,
+} from '../../../store/editorStore';
+import {
   commitActionPatch,
   statusOf,
   useActionGraphs,
@@ -22,9 +42,37 @@ import {
   type ActionRecord,
 } from '../../../mesh/actions';
 import { HelpButton } from '../../../help/HelpButton';
-import { hasActionsHelp, kindKey } from './kindKeys';
+import { kindKey } from './kindKeys';
+import {
+  firstStepTypeOf,
+  stepKey,
+  triggerKey,
+  triggerTypeOf,
+} from './modelKeys';
+import { useAddAction } from './useAddAction';
+import { useCategoryLabel } from './useCategoryLabel';
 import { PreviewLine, RenderBoundary, StatusBadges } from './parts';
 import { buttonStyle } from './styles';
+import './actions.css';
+
+const GROUPINGS: ActionGrouping[] = [
+  'triggerCategory',
+  'stepCategory',
+  'trigger',
+  'step',
+];
+const GROUPING_LABEL: Record<ActionGrouping, string> = {
+  triggerCategory: 'group.byTriggerCategory',
+  stepCategory: 'group.byStepCategory',
+  trigger: 'group.byTrigger',
+  step: 'group.byStep',
+};
+
+const warnBadge: React.CSSProperties = {
+  fontSize: 10,
+  color: '#e0a040',
+  flexShrink: 0,
+};
 
 // ── row ──────────────────────────────────────────────────────────────────────
 
@@ -42,9 +90,13 @@ function ActionRow({
   const { t } = useTranslation('actions');
   const def = actionKind(action.kind);
   const status = statusOf(action, graph);
+  const composed = action.kind === ACTION_KIND;
+  const icon = composed
+    ? (triggerType(triggerTypeOf(action.settings))?.icon ?? '…')
+    : (def?.icon ?? '⚠');
   return (
     <div
-      className="vs-action-row"
+      className={`ac-row vs-action-row${action.enabled ? '' : ' is-disabled'}`}
       role="button"
       tabIndex={0}
       aria-pressed={selected}
@@ -56,53 +108,164 @@ function ActionRow({
           onSelect();
         }
       }}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '4px 6px',
-        borderRadius: 4,
-        cursor: 'pointer',
-        background: selected ? '#1c2233' : '#141420',
-        border: `1px solid ${selected ? '#3a5a8a' : '#262636'}`,
-        opacity: action.enabled ? 1 : 0.55,
-      }}
     >
-      <input
-        type="checkbox"
-        className="vs-action-enable"
-        checked={action.enabled}
-        title={t('row.enabled')}
-        aria-label={t('row.enabled')}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) =>
-          commitActionPatch(action.id, { enabled: e.target.checked })
-        }
-        style={{ margin: 0, flexShrink: 0 }}
-      />
-      <span
-        title={action.name}
-        style={{
-          flex: '0 1 auto',
-          maxWidth: '45%',
-          fontSize: 12,
-          color: '#ccc',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
+      <div
+        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
       >
-        {action.name}
-      </span>
-      {def ? (
-        <PreviewLine preview={def.preview(action.settings)} />
-      ) : (
-        <span style={{ flex: 1 }} />
+        <input
+          type="checkbox"
+          className="vs-action-enable"
+          checked={action.enabled}
+          title={t('row.enabled')}
+          aria-label={t('row.enabled')}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) =>
+            commitActionPatch(action.id, { enabled: e.target.checked })
+          }
+          style={{ margin: 0, flexShrink: 0 }}
+        />
+        <span
+          style={{
+            fontSize: 12,
+            flexShrink: 0,
+            width: 16,
+            textAlign: 'center',
+          }}
+        >
+          {icon}
+        </span>
+        <span
+          title={action.name}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: 12,
+            fontWeight: 600,
+            color: selected ? '#e8eefc' : '#d0d0d8',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {action.name}
+        </span>
+        {!actionRunnable(action.kind, action.settings) && (
+          <span
+            className="vs-action-badge-missing"
+            title={t('badge.missingTip')}
+            style={warnBadge}
+          >
+            ⚠ {t('badge.missing')}
+          </span>
+        )}
+        {composed && unmetInputs(action.settings).length > 0 && (
+          <span
+            className="vs-action-badge-input"
+            title={t('editor.inputMissing')}
+            style={warnBadge}
+          >
+            ⚠ {t('badge.input')}
+          </span>
+        )}
+        <StatusBadges status={status} compact />
+      </div>
+      {def && (
+        <div style={{ paddingLeft: 41, minWidth: 0 }}>
+          <PreviewLine preview={def.preview(action.settings)} />
+        </div>
       )}
-      <StatusBadges status={status} compact />
     </div>
   );
 }
+
+// ── grouping ─────────────────────────────────────────────────────────────────
+
+interface Group {
+  key: string;
+  icon?: string;
+  label: string;
+  description?: string;
+  /** Settings of another action for this group's "+", if it has one. */
+  add?: ActionSettings;
+  items: ActionRecord[];
+  /** Type groups sort by registry order, category groups by `compareCategories`. */
+  order: number;
+  category?: string;
+}
+
+function useGroupOf(grouping: ActionGrouping) {
+  const { t } = useTranslation('actions');
+  const categoryLabel = useCategoryLabel();
+  const stepOrder = Object.keys(STEP_TYPES);
+  const triggerOrder = Object.keys(TRIGGER_TYPES);
+
+  return (a: ActionRecord): Omit<Group, 'items'> => {
+    if (a.kind !== ACTION_KIND) {
+      const def = actionKind(a.kind);
+      return {
+        key: `kind-${a.kind}`,
+        icon: def?.icon ?? '⚠',
+        label: def
+          ? t(kindKey(a.kind, 'label'))
+          : t('editor.missingType', { type: a.kind }),
+        order: 1000,
+      };
+    }
+    const byStep = grouping === 'step' || grouping === 'stepCategory';
+    const type = byStep
+      ? firstStepTypeOf(a.settings)
+      : triggerTypeOf(a.settings);
+    const none = byStep ? 'group.noStep' : 'group.noTrigger';
+    if (!type)
+      return {
+        key: byStep ? 'step-none' : 'trigger-none',
+        icon: '…',
+        label: t(none),
+        order: 900,
+      };
+    const def = byStep ? stepType(type) : triggerType(type);
+    if (grouping === 'triggerCategory' || grouping === 'stepCategory') {
+      const category = categoryOf(def);
+      return {
+        key: `category-${category.replace(/:/g, '-')}`,
+        label: categoryLabel(category),
+        category,
+        order: 0,
+      };
+    }
+    if (!def)
+      return {
+        key: `${byStep ? 'step' : 'trigger'}-${type}`,
+        icon: '⚠',
+        label: t('editor.missingType', { type }),
+        order: 900,
+      };
+    return byStep
+      ? {
+          key: `step-${type}`,
+          icon: def.icon,
+          label: t(stepKey(type, 'label')),
+          description: t(stepKey(type, 'description')),
+          add: settingsFromStep(type),
+          order: stepOrder.indexOf(type),
+        }
+      : {
+          key: `trigger-${type}`,
+          icon: def.icon,
+          label: t(triggerKey(type, 'label')),
+          description: t(triggerKey(type, 'description')),
+          add: settingsFromTrigger(type),
+          order: triggerOrder.indexOf(type),
+        };
+  };
+}
+
+const compareGroups = (x: Omit<Group, 'items'>, y: Omit<Group, 'items'>) =>
+  x.order - y.order ||
+  (x.category !== undefined && y.category !== undefined
+    ? compareCategories(x.category, y.category)
+    : 0) ||
+  x.label.localeCompare(y.label);
 
 // ── panel ────────────────────────────────────────────────────────────────────
 
@@ -116,33 +279,23 @@ export function ActionsPanel({
   const projectId = propProjectId ?? storeProjectId ?? undefined;
   const actions = useProjectActions(projectId);
   const graphs = useActionGraphs();
-  const [adding, setAdding] = useState(false);
   const activeId = useEditorStore((s) => s.activeActionId);
   const setActiveAction = useEditorStore((s) => s.setActiveAction);
-  const busy = useRef(false);
+  // New actions are added from the action drawer at the bottom; the "+" on a
+  // type's group header adds another with that trigger / step.
+  const onAdd = useAddAction(projectId);
 
-  const onAdd = async (kind: string) => {
-    if (!projectId || busy.current) return;
-    busy.current = true;
-    setAdding(false);
-    try {
-      const sameKind = actions.filter((a) => a.kind === kind).length;
-      const created = await commitActionCreate(
-        projectId,
-        kind,
-        `${t(kindKey(kind, 'label'))} ${sameKind + 1}`
-      );
-      // The new action opens in the main view right away.
-      if (created) setActiveAction(created.id);
-    } finally {
-      busy.current = false;
-    }
-  };
-
-  const groups = ACTION_KINDS.map((k) => ({
-    def: k,
-    items: actions.filter((a) => a.kind === k.kind),
-  })).filter((g) => g.items.length > 0);
+  const grouping = useEditorStore((s) => s.actionGrouping);
+  const setGrouping = useEditorStore((s) => s.setActionGrouping);
+  const groupOf = useGroupOf(grouping);
+  const byKey = new Map<string, Group>();
+  for (const a of actions) {
+    const g = groupOf(a);
+    const cur = byKey.get(g.key) ?? { ...g, items: [] };
+    cur.items.push(a);
+    byKey.set(g.key, cur);
+  }
+  const groups = [...byKey.values()].sort(compareGroups);
 
   return (
     <div
@@ -158,6 +311,7 @@ export function ActionsPanel({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 6,
           padding: '8px 10px',
           borderBottom: '1px solid #222',
           position: 'relative',
@@ -174,49 +328,19 @@ export function ActionsPanel({
             size={12}
           />
         </div>
-        <button
-          className="vs-action-add"
-          onClick={() => setAdding((a) => !a)}
-          aria-expanded={adding}
-          style={{ ...buttonStyle, color: '#8ac' }}
+        <select
+          className="vs-action-grouping"
+          value={grouping}
+          onChange={(e) => setGrouping(e.target.value as ActionGrouping)}
+          title={t('group.by')}
+          style={{ ...buttonStyle, fontSize: 10, minWidth: 0 }}
         >
-          + {t('add')}
-        </button>
-        {adding && (
-          <div
-            className="vs-action-add-menu"
-            role="menu"
-            style={{
-              position: 'absolute',
-              right: 10,
-              top: 34,
-              zIndex: 10,
-              background: '#1a1a26',
-              border: '1px solid #333',
-              borderRadius: 4,
-              padding: 4,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
-              minWidth: 160,
-            }}
-          >
-            {ACTION_KINDS.map((k) => (
-              <button
-                key={k.kind}
-                role="menuitem"
-                className={`vs-action-add-kind vs-action-add-kind-${k.kind}`}
-                onClick={() => void onAdd(k.kind)}
-                style={{ ...buttonStyle, textAlign: 'left', border: 'none' }}
-              >
-                {k.icon} {t(kindKey(k.kind, 'label'))}
-                <div style={{ fontSize: 9, color: '#777' }}>
-                  {t(kindKey(k.kind, 'description'))}
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+          {GROUPINGS.map((g) => (
+            <option key={g} value={g}>
+              {t(GROUPING_LABEL[g])}
+            </option>
+          ))}
+        </select>
       </div>
       <div
         style={{
@@ -225,7 +349,7 @@ export function ActionsPanel({
           padding: 8,
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
+          gap: 14,
         }}
       >
         {actions.length === 0 && (
@@ -240,10 +364,10 @@ export function ActionsPanel({
             {t('empty')}
           </div>
         )}
-        {groups.map(({ def, items }) => (
+        {groups.map(({ key, icon, label, description, add, items }) => (
           <section
-            key={def.kind}
-            className={`vs-action-group vs-action-group-${def.kind}`}
+            key={key}
+            className={`ac-group vs-action-group vs-action-group-${key}`}
           >
             <div
               style={{
@@ -251,42 +375,39 @@ export function ActionsPanel({
                 alignItems: 'center',
                 gap: 6,
                 fontSize: 10,
+                fontWeight: 600,
                 textTransform: 'uppercase',
-                letterSpacing: 0.5,
-                color: '#888',
+                letterSpacing: 0.6,
+                color: '#8a8aa0',
                 marginBottom: 6,
+                paddingBottom: 4,
+                borderBottom: '1px solid #1e1e2a',
               }}
             >
-              <span>{def.icon}</span>
-              <span>{t(kindKey(def.kind, 'label'))}</span>
-              <span style={{ color: '#555' }}>({items.length})</span>
-              {hasActionsHelp(def.kind) && (
-                <HelpButton
-                  topic="actions"
-                  anchor={def.kind}
-                  tip={t(kindKey(def.kind, 'description'))}
-                  size={11}
-                />
-              )}
+              {icon && <span>{icon}</span>}
+              <span title={description}>{label}</span>
+              <span style={{ color: '#555', fontWeight: 400 }}>
+                {items.length}
+              </span>
               <div style={{ flex: 1 }} />
-              <button
-                className="vs-action-group-add"
-                onClick={() => void onAdd(def.kind)}
-                title={t('addOfKind', { kind: t(kindKey(def.kind, 'label')) })}
-                aria-label={t('addOfKind', {
-                  kind: t(kindKey(def.kind, 'label')),
-                })}
-                style={{
-                  ...buttonStyle,
-                  color: '#8ac',
-                  padding: '0 6px',
-                  textTransform: 'none',
-                }}
-              >
-                +
-              </button>
+              {add && (
+                <button
+                  className="ac-group-add vs-action-group-add"
+                  onClick={() => void onAdd(add)}
+                  title={t('addOfKind', { kind: label })}
+                  aria-label={t('addOfKind', { kind: label })}
+                  style={{
+                    ...buttonStyle,
+                    color: '#8ac',
+                    padding: '0 6px',
+                    textTransform: 'none',
+                  }}
+                >
+                  +
+                </button>
+              )}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {items.map((a) => (
                 <RenderBoundary
                   key={a.id}

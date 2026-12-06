@@ -51,29 +51,42 @@ function useTokenText(): (tok: PreviewToken) => string {
 /** The most important settings of an action, as its kind declares them, on
  *  one line: the headline, then each line after an arrow. Cut off with an
  *  ellipsis when it doesn't fit; the full text is the tooltip. */
+const previewLineStyle = {
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
+/** An action's preview over several lines: the trigger (with its options),
+ *  then one line per step. Each line is cut off on its own. */
 export function PreviewLine({ preview }: { preview: ActionPreview }) {
   const text = useTokenText();
   const head = preview.headline.map(text).join(' ');
   const lines = preview.lines.map((line) => line.map(text).join(' '));
   return (
-    <span
+    <div
       className="vs-action-preview"
-      title={[head, ...lines].join(' → ')}
       style={{
-        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1,
         minWidth: 0,
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
         fontSize: 11,
         color: '#888',
       }}
     >
-      <span style={{ fontFamily: 'monospace', color: '#ccc' }}>{head}</span>
+      <div
+        title={head}
+        style={{ ...previewLineStyle, fontFamily: 'monospace', color: '#ccc' }}
+      >
+        {head}
+      </div>
       {lines.map((line, i) => (
-        <span key={i}> → {line}</span>
+        <div key={i} title={line} style={previewLineStyle}>
+          → {line}
+        </div>
       ))}
-    </span>
+    </div>
   );
 }
 

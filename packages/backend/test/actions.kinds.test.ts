@@ -8,9 +8,12 @@ import { initOverliveManager } from '../src/overlive/manager.js';
 import { triggerRouter } from '../src/triggers/router.js';
 import { readVariable } from '../src/variables/store.js';
 import {
-  ACTION_KINDS,
-  RESPONSE_TYPE_IDS,
+  ACTION_KIND,
+  STEP_TYPES,
+  TRIGGER_TYPES,
   actionGraphId,
+  convertLegacyAction,
+  normalizeActionSettings,
 } from '@vspark/shared/actions';
 
 /**
@@ -108,12 +111,24 @@ let sent: ReturnType<typeof vi.spyOn>;
 let status: ReturnType<typeof vi.spyOn>;
 let warn: ReturnType<typeof vi.spyOn>;
 
+/** Create an action described in a former kind's settings: converted to the
+ *  trigger → steps model first, so every scenario below runs the new model
+ *  (and the conversion keeps the behaviour). */
 const create = async (kind: string, settings: Json, id = kind) => {
+  const converted = kind === ACTION_KIND ? settings : convertLegacyAction(kind, settings);
   const res = await request(app)
     .post(`/api/projects/${projectId}/actions`)
-    .send({ id, kind, settings });
+    .send({ id, kind: ACTION_KIND, settings: converted });
   expect(res.status).toBe(201);
   return res.body.data as Json;
+};
+/** Read-modify-write an action's (trigger → steps) settings over REST. */
+const edit = async (id: string, change: (s: any) => void) => {
+  const cur = (await request(app).get(`/api/actions/${id}`)).body.data;
+  const settings = structuredClone(cur.settings);
+  change(settings);
+  const res = await request(app).put(`/api/actions/${id}`).send({ settings });
+  expect(res.status).toBe(200);
 };
 const replies = () => sent.mock.calls.map((c: unknown[]) => c[2]);
 const nodeIn = (actionId: string, nodeId: string, port: string) =>
@@ -146,28 +161,20 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('every kind', () => {
-  it('every template starts with no dropped edge, for every response type', async () => {
+describe('every trigger × step', () => {
+  it('every assembled graph starts with no dropped edge', async () => {
     let n = 0;
-    for (const def of ACTION_KINDS) {
-      const types = def.fields.some((f) => f.path === 'response.type')
-        ? RESPONSE_TYPE_IDS
-        : [undefined];
-      for (const type of types) {
+    for (const trigger of Object.keys(TRIGGER_TYPES))
+      for (const step of Object.keys(STEP_TYPES)) {
         const a = await create(
-          def.kind,
-          type ? { response: { type } } : {},
-          `${def.kind}-${n++}`
+          ACTION_KIND,
+          normalizeActionSettings({ trigger: { type: trigger }, steps: [{ type: step }] }),
+          `a-${n++}`
         );
         expect(a.modified).toBe(false);
-        expect(logicManager.getRunningDescriptors().map((r) => r.id)).toContain(
-          a.graphId
-        );
+        expect(logicManager.getRunningDescriptors().map((r) => r.id)).toContain(a.graphId);
       }
-    }
-    const dropped = warn.mock.calls.filter((c: unknown[]) =>
-      String(c[0]).includes('dropped edge')
-    );
+    const dropped = warn.mock.calls.filter((c: unknown[]) => String(c[0]).includes('dropped edge'));
     expect(dropped).toEqual([]);
   });
 });
@@ -200,15 +207,11 @@ describe('Chat command', () => {
     // Rank and args pattern are value settings: no rebuild, applied live.
     const before = (await request(app).get('/api/actions/chat_command')).body
       .data;
-    await request(app)
-      .put('/api/actions/chat_command')
-      .send({
-        settings: {
-          minRank: 'mod',
-          argsPattern: '^@?(?<target>\\w+)$',
-          reply: 'hug → ${target}',
-        },
-      });
+    await edit('chat_command', (s) => {
+      s.options.minRank = 'mod';
+      s.trigger.argsPattern = '^@?(?<target>\\w+)$';
+      s.steps[0].inputs.text = 'hug → ${groups.target}';
+    });
     const after = (await request(app).get('/api/actions/chat_command')).body
       .data;
     expect(after.templateFingerprint).toBe(before.templateFingerprint);
@@ -240,9 +243,7 @@ describe('Chat command', () => {
       readVariable({ projectId, scope: '', name: 'count' })
     ).toBeUndefined();
 
-    await request(app)
-      .put('/api/actions/chat_command')
-      .send({ settings: { counter: { enabled: false } } });
+    await edit('chat_command', (s) => (s.options.counter.enabled = false));
     route(projectId, commandEvent('lurk'));
     expect(replies()[2]).toBe('lurk #2');
   });
@@ -287,9 +288,10 @@ describe('Chat command', () => {
     route(projectId, commandEvent('hi', [], {}, ACC2));
     expect(sent.mock.calls[0][0]).toBe(ACC2);
     // Value edit → live: switching to the default account.
-    await request(app)
-      .put('/api/actions/bot')
-      .send({ settings: { account: '' } });
+    await edit('bot', (s) => {
+      s.trigger.account = '';
+      s.steps[0].account = '';
+    });
     route(projectId, commandEvent('hi'));
     expect(sent.mock.calls[1][0]).toBe(ACC);
   });
@@ -326,9 +328,9 @@ describe('Chat keyword', () => {
       trigger: 'laugh',
     });
     route(projectId, chatEvent('that was LULZ'));
-    expect(nodeIn('chat_keyword', 'response', 'fire')).toBeUndefined();
+    expect(nodeIn('chat_keyword', 's0_sink', 'fire')).toBeUndefined();
     route(projectId, chatEvent('haha lul!'));
-    expect(nodeIn('chat_keyword', 'response', 'fire')).toBeDefined();
+    expect(nodeIn('chat_keyword', 's0_sink', 'fire')).toBeDefined();
     expect(send).toHaveBeenCalledWith(
       projectId,
       'laugh',
@@ -352,12 +354,12 @@ describe('Named trigger', () => {
       response: { type: 'play_clip', clipId: 'clip-1' },
     });
     const fired = () =>
-      logicManager.getStates(actionGraphId('named_trigger'))?.nodes['cooldown']?.portValues['in:in'];
+      logicManager.getStates(actionGraphId('named_trigger'))?.nodes['opt_cooldown']?.portValues['in:in'];
     triggerRouter.send(projectId, 'other', null);
-    expect(nodeIn('named_trigger', 'response', 'fire')).toBeUndefined();
+    expect(nodeIn('named_trigger', 's0_sink', 'fire')).toBeUndefined();
     triggerRouter.send(projectId, 'raid alert', { user: 'bob' });
-    expect(nodeIn('named_trigger', 'response', 'fire')).toBeDefined();
-    expect(nodeIn('named_trigger', 'response', 'clipId')).toBe('clip-1');
+    expect(nodeIn('named_trigger', 's0_sink', 'fire')).toBeDefined();
+    expect(nodeIn('named_trigger', 's0_sink', 'clipId')).toBe('clip-1');
     expect(fired()).toBeDefined();
   });
 });
@@ -376,9 +378,9 @@ describe('Keyword combo', () => {
     hit('a');
     hit('a'); // same chatter: not counted
     hit('b');
-    expect(nodeIn('keyword_combo', 'response', 'fire')).toBeUndefined();
+    expect(nodeIn('keyword_combo', 's0_sink', 'fire')).toBeUndefined();
     hit('c');
-    expect(nodeIn('keyword_combo', 'response', 'fire')).toBeDefined();
+    expect(nodeIn('keyword_combo', 's0_sink', 'fire')).toBeDefined();
     hit('d');
     vi.advanceTimersByTime(5_100);
     expect(replies()).toEqual(['Combo over: 4×']);
@@ -417,7 +419,7 @@ describe('Keyword combo', () => {
     // Below the threshold: the combo ends without a response.
     hit('a');
     vi.advanceTimersByTime(5_100);
-    expect(nodeIn('keyword_combo', 'response', 'fire')).toBeUndefined();
+    expect(nodeIn('keyword_combo', 's0_sink', 'fire')).toBeUndefined();
     expect(replies()).toEqual([]);
 
     // Reaching the threshold does not respond yet; the end does.
@@ -425,12 +427,12 @@ describe('Keyword combo', () => {
     hit('b');
     hit('c');
     vi.advanceTimersByTime(4_000);
-    expect(nodeIn('keyword_combo', 'response', 'fire')).toBeUndefined();
+    expect(nodeIn('keyword_combo', 's0_sink', 'fire')).toBeUndefined();
     hit('d'); // keeps the combo alive
     vi.advanceTimersByTime(4_000);
-    expect(nodeIn('keyword_combo', 'response', 'fire')).toBeUndefined();
+    expect(nodeIn('keyword_combo', 's0_sink', 'fire')).toBeUndefined();
     vi.advanceTimersByTime(1_100);
-    expect(nodeIn('keyword_combo', 'response', 'fire')).toBeDefined();
+    expect(nodeIn('keyword_combo', 's0_sink', 'fire')).toBeDefined();
     expect(replies()).toEqual(['4×']);
   });
 
@@ -438,12 +440,10 @@ describe('Keyword combo', () => {
     await create('keyword_combo', { keywords: 'hype' });
     const before = (await request(app).get('/api/actions/keyword_combo')).body
       .data;
-    await request(app)
-      .put('/api/actions/keyword_combo')
-      .send({ settings: { mode: 'timeout' } });
+    await edit('keyword_combo', (s) => (s.trigger.mode = 'timeout'));
     const after = (await request(app).get('/api/actions/keyword_combo')).body
       .data;
-    expect(after.settings.mode).toBe('timeout');
+    expect(after.settings.trigger.mode).toBe('timeout');
     expect(after.templateFingerprint).not.toBe(before.templateFingerprint);
     expect(after.modified).toBe(false);
   });
@@ -463,7 +463,7 @@ describe('Redemption', () => {
     route(projectId, redemptionEvent('Something else'));
     expect(sent).not.toHaveBeenCalled();
     route(projectId, redemptionEvent(' hydrate ', 'drink up'));
-    expect(nodeIn('redemption', 'response', 'fire')).toBeDefined();
+    expect(nodeIn('redemption', 's0_sink', 'fire')).toBeDefined();
     expect(replies()).toEqual(['Bob redeemed  hydrate : drink up (#1)']);
     expect(readVariable({ projectId, scope: '', name: 'hydrate' })).toBe(1);
     expect(send).toHaveBeenCalledWith(
@@ -478,13 +478,47 @@ describe('Redemption', () => {
     );
     expect(status).toHaveBeenCalledWith(ACC, 'rw-1', 'red-1', 'FULFILLED');
 
-    await request(app)
-      .put('/api/actions/redemption')
-      .send({ settings: { markComplete: false, trigger: '', reply: '' } });
+    await edit('redemption', (s) => {
+      s.trigger.markComplete = false;
+      for (const st of Object.values<any>(s.steps)) {
+        if (st.type === 'send_trigger') st.name = '';
+        if (st.type === 'reply') st.inputs.text = '';
+      }
+    });
     route(projectId, redemptionEvent('Hydrate'));
     expect(status).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
     expect(sent).toHaveBeenCalledTimes(1); // empty reply: nothing sent
     expect(readVariable({ projectId, scope: '', name: 'hydrate' })).toBe(2);
+  });
+});
+
+describe('Step inputs as templates', () => {
+  it('send named trigger: payload rows rendered from the trigger fields; edits are value changes', async () => {
+    const send = vi.spyOn(triggerRouter, 'send');
+    await create(ACTION_KIND, {
+      trigger: { type: 'chat_command', command: 'sr', account: ACC },
+      steps: [{ type: 'send_trigger', name: 'song', forward: false, payload: [{ key: 'song', value: '${message}' }, { key: 'who', value: '${user} (${username})' }] }],
+    }, 'sr');
+    route(projectId, commandEvent('sr', ['never', 'gonna']));
+    expect(send).toHaveBeenLastCalledWith(projectId, 'song', { song: 'never gonna', who: 'Alice (alice)' });
+
+    const before = (await request(app).get('/api/actions/sr')).body.data;
+    await edit('sr', (s) => {
+      s.steps[0].payload = [{ key: 'n', value: '#${count}' }];
+    });
+    const after = (await request(app).get('/api/actions/sr')).body.data;
+    expect(after.templateFingerprint).toBe(before.templateFingerprint);
+    route(projectId, commandEvent('sr', ['x']));
+    expect(send).toHaveBeenLastCalledWith(projectId, 'song', { n: '#' });
+  });
+
+  it('reply: a group path renders; a placeholder the trigger lacks renders empty', async () => {
+    await create(ACTION_KIND, {
+      trigger: { type: 'chat_command', command: 'hi', account: ACC, argsPattern: '^(?<who>\\w+)$' },
+      steps: [{ type: 'reply', inputs: { text: 'hi ${groups.who}, from ${user}${reward}' } }],
+    }, 'hi');
+    route(projectId, commandEvent('hi', ['Bob']));
+    expect(replies()).toEqual(['hi Bob, from Alice']);
   });
 });

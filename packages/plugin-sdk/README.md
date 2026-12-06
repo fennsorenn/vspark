@@ -1,7 +1,7 @@
 # @vspark/plugin-sdk
 
 TypeScript typings of the [vspark](https://github.com/fennsorenn/vspark) plugin
-API (`apiVersion` 1). **Types only:** vspark injects the SDK into each entry
+API (`apiVersion` 2). **Types only:** vspark injects the SDK into each entry
 module's default-exported factory at runtime, so plugin code imports nothing
 but types from here:
 
@@ -17,4 +17,38 @@ export default plugin;
 ```
 
 Start a plugin from the `vspark_plugin_template` repository. The package
-major version follows `apiVersion`.
+version is `0.<apiVersion>.x` (0.1.x: API 1, 0.2.x: API 2): a plugin built
+against one API version needs the matching range, e.g. `^0.2.0`.
+
+API 2 replaced Action kinds and response types with **trigger types**, **step
+types** and **action presets** (`triggerTypes`, `stepTypes`, `actionPresets`
+in the shared module's output), plus `legacyConverters` that turn actions
+stored with a plugin's API 1 kinds into the new form.
+
+A trigger type declares the **fields** it provides (`fields: [{ name, type }]`,
+`type` one of `text`, `number`, `record`). They are the placeholders users
+write step inputs with. A step type declares **inputs** (`text` or `number`).
+The user fills each one in as a template (`${message}`, `Song: ${payload.song}`,
+plain text) or, for a number, as an expression (`${message} - 1`). The step's
+`build` gets each input already rendered in `ctx.inputs`.
+
+Trigger types, step types and presets may set a **category** (0.2.1). The
+action drawer has a tab for each category, and the action list can be grouped
+by category. Use one of vspark's ids (`chat`, `stream`, `input`, `automation`,
+`animation`, `avatar`, `media`, `scene`) to join that category, or your own id
+for a category of your plugin, labelled by the `categories.<id>` key in your
+locales. Without a category, a type goes into one category named after the
+plugin.
+
+A composite (overlay) setting with `control: 'template'` (0.2.1) lets the user
+pick one of several looks or edit the code. Its `presets` list
+`{ id, template, css }`, `links` name the template field, then the CSS field
+(`config.template`, `config.css` on a feed layer). The select shows the preset
+whose code matches (CSS custom-property values are ignored, so the other look
+settings don't turn it into "Custom"), and switching presets keeps those
+values. Label each preset with `option.<key>.<id>` in your locales.
+
+A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
+settings then get a "Demo data" switch that shows them in the editor preview
+(never in the stream output), laid over the live fields — return only the
+fields events would bring, and keep the user's own ones from `live`.

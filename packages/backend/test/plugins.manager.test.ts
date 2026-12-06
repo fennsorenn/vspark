@@ -43,7 +43,7 @@ async function helloRelease(version = '1.0.0') {
   const { zip, sha256 } = await zipPlugin(dir);
   const url = `https://example.test/hello-${version}.zip`;
   files[url] = { status: 200, body: zip };
-  return { version, apiVersion: 1, vspark: '>=0.1.0', channel: 'stable', url, sha256 };
+  return { version, apiVersion: 2, vspark: '>=0.1.0', channel: 'stable', url, sha256 };
 }
 
 function manager() {
@@ -105,10 +105,10 @@ describe('registries', () => {
         {
           id: 'x',
           versions: [
-            { version: '2.0.0', apiVersion: 2, vspark: '*', url: 'https://a', sha256: 'a'.repeat(64) },
-            { version: '1.5.0', apiVersion: 1, vspark: '*', channel: 'experimental', url: 'https://a', sha256: 'a'.repeat(64) },
-            { version: '1.4.0', apiVersion: 1, vspark: '>=0.13.0', url: 'https://a', sha256: 'a'.repeat(64) },
-            { version: '1.3.0', apiVersion: 1, vspark: '*', url: 'http://insecure', sha256: 'a'.repeat(64) },
+            { version: '2.0.0', apiVersion: 3, vspark: '*', url: 'https://a', sha256: 'a'.repeat(64) },
+            { version: '1.5.0', apiVersion: 2, vspark: '*', channel: 'experimental', url: 'https://a', sha256: 'a'.repeat(64) },
+            { version: '1.4.0', apiVersion: 2, vspark: '>=0.13.0', url: 'https://a', sha256: 'a'.repeat(64) },
+            { version: '1.3.0', apiVersion: 2, vspark: '*', url: 'http://insecure', sha256: 'a'.repeat(64) },
           ],
         },
         { id: 'Bad Id' },

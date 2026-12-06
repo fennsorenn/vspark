@@ -28,6 +28,7 @@ import {
   CompositePartNote,
   CompositeSettings,
 } from './composites/CompositeSettings';
+import { compositeOf } from '../../mesh/composites';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
@@ -1082,61 +1083,65 @@ export function ComposeLayerProperties({
         </>
       )}
 
-      {layer.kind === 'feed' && (
-        <>
-          <div style={sectionHeader}>{t('properties.sectionTemplate')}</div>
-          <textarea
-            {...templateField.bind()}
-            placeholder={
-              '<div className="chat">\n  ${(chat || []).map((m) => html`\n    <div key=${m.id}>${m.displayName}: <${Emote} html=${m.html} /></div>\n  `)}\n</div>'
-            }
-            rows={8}
-            spellCheck={false}
-            style={{
-              ...textInput,
-              resize: 'vertical',
-              fontFamily: 'monospace',
-              fontSize: 12,
-              whiteSpace: 'pre',
-            }}
-          />
-          <div
-            style={{
-              fontSize: 10,
-              color: '#555',
-              lineHeight: 1.4,
-              marginTop: 4,
-            }}
-          >
-            {t('properties.feedHint')}
-          </div>
+      {/* A composite with a Template setting edits the code there. */}
+      {layer.kind === 'feed' &&
+        !compositeOf('compose_layer', layer)?.def.settings.some(
+          (s) => s.control === 'template'
+        ) && (
+          <>
+            <div style={sectionHeader}>{t('properties.sectionTemplate')}</div>
+            <textarea
+              {...templateField.bind()}
+              placeholder={
+                '<div className="chat">\n  ${(chat || []).map((m) => html`\n    <div key=${m.id}>${m.displayName}: <${Emote} html=${m.html} /></div>\n  `)}\n</div>'
+              }
+              rows={8}
+              spellCheck={false}
+              style={{
+                ...textInput,
+                resize: 'vertical',
+                fontFamily: 'monospace',
+                fontSize: 12,
+                whiteSpace: 'pre',
+              }}
+            />
+            <div
+              style={{
+                fontSize: 10,
+                color: '#555',
+                lineHeight: 1.4,
+                marginTop: 4,
+              }}
+            >
+              {t('properties.feedHint')}
+            </div>
 
-          <div style={sectionHeader}>{t('properties.sectionStyles')}</div>
-          <textarea
-            {...cssField.bind()}
-            placeholder={'.chat { display:flex; flex-direction:column; }'}
-            rows={6}
-            spellCheck={false}
-            style={{
-              ...textInput,
-              resize: 'vertical',
-              fontFamily: 'monospace',
-              fontSize: 12,
-              whiteSpace: 'pre',
-            }}
-          />
-          <div
-            style={{
-              fontSize: 10,
-              color: '#555',
-              lineHeight: 1.4,
-              marginTop: 4,
-            }}
-          >
-            {t('properties.stylesHint')}
-          </div>
-        </>
-      )}
+            <div style={sectionHeader}>{t('properties.sectionStyles')}</div>
+            <textarea
+              {...cssField.bind()}
+              placeholder={'.chat { display:flex; flex-direction:column; }'}
+              rows={6}
+              spellCheck={false}
+              style={{
+                ...textInput,
+                resize: 'vertical',
+                fontFamily: 'monospace',
+                fontSize: 12,
+                whiteSpace: 'pre',
+              }}
+            />
+            <div
+              style={{
+                fontSize: 10,
+                color: '#555',
+                lineHeight: 1.4,
+                marginTop: 4,
+              }}
+            >
+              {t('properties.stylesHint')}
+            </div>
+          </>
+        )}
 
       <div style={sectionHeader}>{t('properties.sectionStackOrder')}</div>
       <div style={row}>

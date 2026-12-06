@@ -22,6 +22,16 @@
 import { edgeKey, toGraphDescriptor } from './signal.js';
 import type { GraphEdgeDescriptor, GraphNodeDescriptor } from './signal.js';
 import { itemsOf, type IdMap } from './idMap.js';
+import {
+  AD_LOOKS,
+  GOAL_LOOKS,
+  RECENT_LOOKS,
+  TOP_LOOKS,
+  chatLooks,
+  timerLooks,
+} from './compositeLooks.js';
+
+export * from './compositeLooks.js';
 
 /** Entities that can be a composite's root. */
 export type CompositeRootRtype = 'compose_layer' | 'scene_node';
@@ -34,6 +44,9 @@ export interface CompositeMarker {
   type: string;
   /** role → id of the entity playing it. */
   parts: Record<string, string>;
+  /** Demo data on: the editor preview fills the feed with the type's `demo`
+   *  data (the viewer / stream output never shows it). */
+  demo?: boolean;
 }
 
 /** Where the marker lives on a root: a layer's free-form `config`, a node's
@@ -68,7 +81,35 @@ export function compositeMarkerOf(
   const parts: Record<string, string> = {};
   for (const [role, id] of Object.entries(m.parts))
     if (typeof id === 'string' && id !== '') parts[role] = id;
-  return { type: m.type, parts };
+  return m.demo === true
+    ? { type: m.type, parts, demo: true }
+    : { type: m.type, parts };
+}
+
+/** The write switching a composite's demo data on or off. */
+export function demoWrite(
+  rtype: CompositeRootRtype,
+  rootId: string,
+  on: boolean
+): { rtype: CompositeRootRtype; id: string; path: string; value: true | null } {
+  return {
+    rtype,
+    id: rootId,
+    path: `${MARKER_PATH[rtype]}.demo`,
+    value: on ? true : null,
+  };
+}
+
+/** The data fields a feed shows: the live ones, with the type's demo fields
+ *  over them when demo data is on (`demo` gets the live fields, so it can keep
+ *  the user's own texts and fill only what events would bring). */
+export function feedFieldsWithDemo(
+  def: CompositeTypeDef | undefined,
+  marker: CompositeMarker | null,
+  live: Record<string, unknown>
+): Record<string, unknown> {
+  if (!def?.demo || !marker?.demo) return live;
+  return { ...live, ...def.demo(live) };
 }
 
 // ── Part protection ─────────────────────────────────────────────────────────
@@ -125,7 +166,11 @@ export type SettingControl =
   | 'timer'
   /** A number kept in a project variable (see `variable`), e.g. a goal's
    *  current count set by hand. */
-  | 'variable';
+  | 'variable'
+  /** A feed's look as code: a select of `presets` (+ Custom) and the
+   *  template / CSS. `links[0]` is the template field, `links[1]` the CSS;
+   *  the value is a `TemplateValue`. */
+  | 'template';
 
 /** A field of a part document (dotted path), e.g. the caption's
  *  `config.content` or `descriptor.nodes.ev.defaultConfig.account` on the
@@ -152,6 +197,21 @@ export interface CompositeView {
   rootId: string;
   marker: CompositeMarker;
   get(rtype: PartRtype, id: string): Doc | undefined;
+}
+
+/** One look a `template` setting offers (label:
+ *  `composites:option.<key>.<id>`). Its CSS declares the custom properties
+ *  the type's other settings link, so they keep working after a switch. */
+export interface TemplatePreset {
+  id: string;
+  template: string;
+  css: string;
+}
+
+/** A `template` setting's value. */
+export interface TemplateValue {
+  template: string;
+  css: string;
 }
 
 export interface CompositeSetting {
@@ -185,6 +245,8 @@ export interface CompositeSetting {
    *  is a name in the shared scope; `triggerBase` the common start of a set of
    *  triggers (`<base> start`, `<base> pause`, …). */
   suggest?: 'trigger' | 'triggerBase' | 'variable';
+  /** `template`: the looks to choose from; the first is the placed one. */
+  presets?: TemplatePreset[];
 }
 
 export interface CompositeTypeDef {
@@ -193,6 +255,10 @@ export interface CompositeTypeDef {
   /** role → document type of the part. */
   parts: Record<string, PartRtype>;
   settings: CompositeSetting[];
+  /** Sample data for setting the composite up without real events: the feed
+   *  fields to show over the live ones (`live`) while demo data is on. Only
+   *  the editor preview uses it. */
+  demo?: (live: Record<string, unknown>) => Record<string, unknown>;
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;
@@ -247,6 +313,16 @@ export function readSetting(
   s: CompositeSetting
 ): unknown {
   if (s.get) return s.get(v);
+  if (s.control === 'template') {
+    const [tl, cl] = s.links ?? [];
+    const template = tl ? readLink(v, def, tl) : undefined;
+    const css = cl ? readLink(v, def, cl) : undefined;
+    if (template === undefined || css === undefined) return undefined;
+    return {
+      template: typeof template === 'string' ? template : '',
+      css: typeof css === 'string' ? css : '',
+    } satisfies TemplateValue;
+  }
   const first = s.links?.[0];
   return first ? readLink(v, def, first) : undefined;
 }
@@ -259,6 +335,21 @@ export function writeSetting(
   value: unknown
 ): FieldWrite[] {
   if (s.set) return s.set(v, value);
+  if (s.control === 'template') {
+    const val = value as TemplateValue;
+    const out: FieldWrite[] = [];
+    (s.links ?? []).slice(0, 2).forEach((l, i) => {
+      const p = partDoc(v, def, l.part);
+      if (p)
+        out.push({
+          rtype: p.rtype,
+          id: p.id,
+          path: l.path,
+          value: i === 0 ? val.template : val.css,
+        });
+    });
+    return out;
+  }
   const out: FieldWrite[] = [];
   for (const l of s.links ?? []) {
     const p = partDoc(v, def, l.part);
@@ -276,6 +367,44 @@ export function writeSetting(
     } else out.push({ rtype: p.rtype, id: p.id, path: l.path, value });
   }
   return out;
+}
+
+// ── Template presets ────────────────────────────────────────────────────────
+
+const CSS_VAR_DECL = /(--[\w-]+\s*:)[^;}]*/g;
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** The preset a template value is (compared with whitespace collapsed and
+ *  the CSS custom properties' values ignored — those are the other look
+ *  settings), or null: custom code. */
+export function matchTemplatePreset(
+  presets: readonly TemplatePreset[],
+  value: TemplateValue
+): TemplatePreset | null {
+  const tpl = squash(value.template);
+  const css = squash(value.css.replace(CSS_VAR_DECL, '$1'));
+  return (
+    presets.find(
+      (p) =>
+        squash(p.template) === tpl &&
+        squash(p.css.replace(CSS_VAR_DECL, '$1')) === css
+    ) ?? null
+  );
+}
+
+/** Switching to `preset`: its code, with every custom property it declares
+ *  that `currentCss` also declares keeping the current value (the colours,
+ *  fonts, … set through the other settings). */
+export function applyTemplatePreset(
+  preset: TemplatePreset,
+  currentCss: string
+): TemplateValue {
+  let css = preset.css;
+  for (const m of preset.css.matchAll(/(--[\w-]+)\s*:/g)) {
+    const cur = readCssVar(currentCss, m[1]);
+    if (cur !== undefined) css = writeCssVar(css, m[1], cur);
+  }
+  return { template: preset.template, css };
 }
 
 /** Whether a setting is shown, given the others' current values. */
@@ -401,9 +530,19 @@ export function edgeToggleWrites(
   for (const e of edges) {
     const k = edgeKey(e);
     if (on && !have.has(k))
-      out.push({ rtype: 'logic', id: graphId, path: `descriptor.edges.${k}`, value: e });
+      out.push({
+        rtype: 'logic',
+        id: graphId,
+        path: `descriptor.edges.${k}`,
+        value: e,
+      });
     if (!on && have.has(k))
-      out.push({ rtype: 'logic', id: graphId, path: `descriptor.edges.${k}`, value: null });
+      out.push({
+        rtype: 'logic',
+        id: graphId,
+        path: `descriptor.edges.${k}`,
+        value: null,
+      });
   }
   return out;
 }
@@ -831,6 +970,59 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
   ],
 };
 
+// ── Demo data (the `demo` of the widget types) ────────────────────────────────
+
+/** A running timer for demo data (about 20 minutes left). */
+const demoTimer = () => {
+  const now = Date.now() / 1000;
+  return {
+    endsAt: now + 1234,
+    remaining: 1234,
+    total: 3600,
+    running: true,
+    finished: false,
+  };
+};
+const has = (v: unknown) => v !== undefined && v !== null && v !== '';
+
+export const DEMO_CHAT = [
+  {
+    id: 'demo-1',
+    displayName: 'PixelPanda',
+    color: '#ff7f50',
+    html: 'hello everyone! 👋',
+  },
+  {
+    id: 'demo-2',
+    displayName: 'nightowl_88',
+    color: '#7fd4ff',
+    html: 'that was a great play, can we see it again?',
+  },
+  { id: 'demo-3', displayName: 'Moonbeam', color: '#b388ff', html: 'GG' },
+  {
+    id: 'demo-4',
+    displayName: 'captain_cozy',
+    color: '#8bd17c',
+    html: 'just got here, what did I miss?',
+  },
+];
+
+/** A feed's Template setting: its preset looks (`compositeLooks.ts`) or
+ *  custom code, on the template + CSS fields under `prefix`. */
+const templateSetting = (
+  presets: TemplatePreset[],
+  prefix = 'config'
+): CompositeSetting => ({
+  key: 'template',
+  control: 'template',
+  group: 'look',
+  presets,
+  links: [
+    { part: 'panel', path: `${prefix}.template` },
+    { part: 'panel', path: `${prefix}.css` },
+  ],
+});
+
 // ── Chat overlays ───────────────────────────────────────────────────────────
 //
 // The look lives in the feed's CSS, which the composite version declares as
@@ -891,15 +1083,22 @@ export const CHAT_OVERLAY_COMPOSITE: CompositeTypeDef = {
   type: 'chat_overlay',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', feed: 'logic' },
-  settings: [...chatFeedSettings, ...chatLookSettings('panel', 'config.css')],
+  demo: () => ({ chat: DEMO_CHAT }),
+  settings: [
+    ...chatFeedSettings,
+    templateSetting(chatLooks('16px')),
+    ...chatLookSettings('panel', 'config.css'),
+  ],
 };
 
 export const CHAT_OVERLAY_3D_COMPOSITE: CompositeTypeDef = {
   type: 'chat_overlay_3d',
   rootRtype: 'scene_node',
   parts: { panel: 'scene_node', feed: 'logic' },
+  demo: () => ({ chat: DEMO_CHAT }),
   settings: [
     ...chatFeedSettings,
+    templateSetting(chatLooks('28px'), 'components.feed'),
     ...chatLookSettings('panel', 'components.feed.css'),
   ],
 };
@@ -1088,12 +1287,17 @@ export function readSource(
 function sourceEdges(
   srcId: string,
   src: EventSource,
-  to: { fire: [string, string]; user?: [string, string]; amount?: [string, string] }
+  to: {
+    fire: [string, string];
+    user?: [string, string];
+    amount?: [string, string];
+  }
 ): GraphEdgeDescriptor[] {
   const spec = EVENT_SOURCE_SPECS[src];
   const out = [gEdge(srcId, 'event', to.fire[0], to.fire[1], 'event')];
   if (to.user && spec.user) out.push(gEdge(srcId, spec.user, ...to.user));
-  if (to.amount && spec.amount) out.push(gEdge(srcId, spec.amount, ...to.amount));
+  if (to.amount && spec.amount)
+    out.push(gEdge(srcId, spec.amount, ...to.amount));
   return out;
 }
 
@@ -1126,7 +1330,9 @@ function accountSetting(
       const def = getDef();
       const [first] = existingNodes(v, def, role, nodeIds);
       if (!first) return undefined;
-      const cfg = graphNode(v, def, role, first)?.defaultConfig as Doc | undefined;
+      const cfg = graphNode(v, def, role, first)?.defaultConfig as
+        | Doc
+        | undefined;
       return typeof cfg?.account === 'string' ? cfg.account : '';
     },
     set(v, value) {
@@ -1174,7 +1380,10 @@ function edgeSetting(
 }
 
 /** Feed-layer look: custom properties every widget's CSS declares. */
-const widgetLook = (withAccent: boolean, withTrack = false): CompositeSetting[] => [
+const widgetLook = (
+  withAccent: boolean,
+  withTrack = false
+): CompositeSetting[] => [
   {
     key: 'fontFamily',
     control: 'text',
@@ -1226,7 +1435,10 @@ const TIMER_TRIGGERS = [
   ['tReset', 'reset'],
 ] as const;
 
-function controlNameSetting(getDef: () => CompositeTypeDef, role: string): CompositeSetting {
+function controlNameSetting(
+  getDef: () => CompositeTypeDef,
+  role: string
+): CompositeSetting {
   return {
     key: 'controlName',
     control: 'text',
@@ -1242,19 +1454,23 @@ function controlNameSetting(getDef: () => CompositeTypeDef, role: string): Compo
       const p = partDoc(v, getDef(), role);
       if (!p) return [];
       const base = String(value ?? '').trim();
-      return existingNodes(v, getDef(), role, TIMER_TRIGGERS.map(([id]) => id)).map(
-        (id) => ({
-          rtype: 'logic' as const,
-          id: p.id,
-          path: cfgPath(id, 'name'),
-          value: `${base} ${TIMER_TRIGGERS.find(([t]) => t === id)![1]}`,
-        })
-      );
+      return existingNodes(
+        v,
+        getDef(),
+        role,
+        TIMER_TRIGGERS.map(([id]) => id)
+      ).map((id) => ({
+        rtype: 'logic' as const,
+        id: p.id,
+        path: cfgPath(id, 'name'),
+        value: `${base} ${TIMER_TRIGGERS.find(([t]) => t === id)![1]}`,
+      }));
     },
   };
 }
 
-const nodeExists = (getDef: () => CompositeTypeDef, role: string, id: string) =>
+const nodeExists =
+  (getDef: () => CompositeTypeDef, role: string, id: string) =>
   (v: CompositeView) => (graphNode(v, getDef(), role, id) ? true : undefined);
 
 /** Seconds settings stored elsewhere in another unit (e.g. per 100 bits). */
@@ -1280,7 +1496,14 @@ function scaledSetting(
       const p = partDoc(v, getDef(), role);
       const x = Number(value);
       if (!p || !Number.isFinite(x)) return [];
-      return [{ rtype: 'logic', id: p.id, path: cfgPath(node, port), value: x / factor }];
+      return [
+        {
+          rtype: 'logic',
+          id: p.id,
+          path: cfgPath(node, port),
+          value: x / factor,
+        },
+      ];
     },
   };
 }
@@ -1300,7 +1523,9 @@ const GOAL_MANUAL_EDGES = [
   gEdge('get', 'changed', 'sd', 'fire', 'event'),
   gEdge('get', 'value', 'sd', 'current'),
 ];
-export const GOAL_RESET_EDGES = [gEdge('online', 'event', 'zero', 'fire', 'event')];
+export const GOAL_RESET_EDGES = [
+  gEdge('online', 'event', 'zero', 'fire', 'event'),
+];
 export const goalCountEdges = (src: EventSource) =>
   sourceEdges('src', src, { fire: ['inc', 'fire'], amount: ['inc', 'by'] });
 
@@ -1310,6 +1535,15 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
   type: 'goal',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // Keeps your own label / target; fills what the goal's events bring.
+  demo: (live) => {
+    const target = Number(live.target) > 0 ? Number(live.target) : 50;
+    return {
+      label: has(live.label) ? live.label : 'Follower goal',
+      target,
+      current: Math.round(target * 0.74),
+    };
+  },
   settings: [
     {
       key: 'source',
@@ -1331,7 +1565,12 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
         ];
       },
     },
-    accountSetting(() => GOAL_COMPOSITE, 'flow', ['goal', 'src', 'online'], 'goal'),
+    accountSetting(
+      () => GOAL_COMPOSITE,
+      'flow',
+      ['goal', 'src', 'online'],
+      'goal'
+    ),
     {
       key: 'goalKind',
       control: 'select',
@@ -1380,7 +1619,9 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
       options: ['none', ...EVENT_SOURCES],
       get(v) {
         if (!partDoc(v, GOAL_COMPOSITE, 'flow')) return undefined;
-        return readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) ?? 'none';
+        return (
+          readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) ?? 'none'
+        );
       },
       set(v, value) {
         const p = partDoc(v, GOAL_COMPOSITE, 'flow');
@@ -1389,7 +1630,8 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
         if (src === 'none') return swapNodeWrites(p.id, p.doc, 'src', null, []);
         const spec = EVENT_SOURCE_SPECS[src];
         if (!spec) return [];
-        if (readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) === src) return [];
+        if (readSource(graphNode(v, GOAL_COMPOSITE, 'flow', 'src')) === src)
+          return [];
         return swapNodeWrites(p.id, p.doc, 'src', spec, goalCountEdges(src));
       },
       when: isManual,
@@ -1414,9 +1656,18 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
       ],
       when: isManual,
     },
-    edgeSetting(() => GOAL_COMPOSITE, 'flow', 'period', 'goal', GOAL_RESET_EDGES, ['stream', 'always'], {
-      when: isManual,
-    }),
+    edgeSetting(
+      () => GOAL_COMPOSITE,
+      'flow',
+      'period',
+      'goal',
+      GOAL_RESET_EDGES,
+      ['stream', 'always'],
+      {
+        when: isManual,
+      }
+    ),
+    templateSetting(GOAL_LOOKS),
     ...widgetLook(true, true),
   ],
 };
@@ -1429,6 +1680,7 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
   type: 'countdown',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', timer: 'logic' },
+  demo: () => ({ timer: demoTimer() }),
   settings: [
     {
       key: 'controls',
@@ -1473,6 +1725,7 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
       links: [{ part: 'timer', path: cfgPath('done', 'name') }],
     },
     controlNameSetting(() => COUNTDOWN_COMPOSITE, 'timer'),
+    templateSetting(timerLooks('countdown')),
     ...widgetLook(false),
   ],
 };
@@ -1486,12 +1739,19 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
 /** Stored hard cap meaning "none" (≈ 31 years). */
 export const NO_CAP = 1e9;
 
-export const SUBATHON_SOURCES = ['sub', 'gift', 'bits', 'tip', 'follow'] as const;
+export const SUBATHON_SOURCES = [
+  'sub',
+  'gift',
+  'bits',
+  'tip',
+  'follow',
+] as const;
 
 export const SUBATHON_COMPOSITE: CompositeTypeDef = {
   type: 'subathon',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: () => ({ timer: demoTimer() }),
   settings: [
     {
       key: 'controls',
@@ -1530,7 +1790,15 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
       group: 'rates',
       links: [{ part: 'flow', path: cfgPath('mGift', 'b') }],
     },
-    scaledSetting(() => SUBATHON_COMPOSITE, 'per100Bits', 'rates', 'flow', 'mBits', 'b', 100),
+    scaledSetting(
+      () => SUBATHON_COMPOSITE,
+      'per100Bits',
+      'rates',
+      'flow',
+      'mBits',
+      'b',
+      100
+    ),
     {
       key: 'perTip',
       control: 'duration',
@@ -1558,7 +1826,14 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
         const p = partDoc(v, SUBATHON_COMPOSITE, 'flow');
         const x = Number(value);
         if (!p || !Number.isFinite(x) || x < 0) return [];
-        return [{ rtype: 'logic', id: p.id, path: cfgPath('cap', 'a'), value: x === 0 ? NO_CAP : x }];
+        return [
+          {
+            rtype: 'logic',
+            id: p.id,
+            path: cfgPath('cap', 'a'),
+            value: x === 0 ? NO_CAP : x,
+          },
+        ];
       },
     },
     {
@@ -1575,13 +1850,21 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
       plan: { initial: 'initial', start: 'plannedStart' },
     },
     controlNameSetting(() => SUBATHON_COMPOSITE, 'flow'),
+    templateSetting(timerLooks('subathon')),
     ...widgetLook(false),
   ],
 };
 
 // ── Recent events ──
 
-export const RECENT_SOURCES = ['follow', 'sub', 'gift', 'bits', 'tip', 'raid'] as const;
+export const RECENT_SOURCES = [
+  'follow',
+  'sub',
+  'gift',
+  'bits',
+  'tip',
+  'raid',
+] as const;
 export type RecentSource = (typeof RECENT_SOURCES)[number];
 const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** Graph node ids of one source of the recent-events list. */
@@ -1589,12 +1872,32 @@ export const recentIds = (src: RecentSource) => ({
   node: `s${cap1(src)}`,
   pack: `p${cap1(src)}`,
 });
-export const RECENT_RESET_EDGES = [gEdge('online', 'event', 'tl', 'reset', 'event')];
+/** Default text after the name of each source's entry. */
+export const RECENT_LABELS: Record<RecentSource, string> = {
+  follow: 'followed',
+  sub: 'subscribed',
+  gift: 'gifted subs:',
+  bits: 'cheered',
+  tip: 'tipped',
+  raid: 'raided with',
+};
+export const RECENT_RESET_EDGES = [
+  gEdge('online', 'event', 'tl', 'reset', 'event'),
+];
 
 export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
   type: 'recent_events',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: () => ({
+    recent: [
+      { at: 6, name: 'PixelPanda', label: RECENT_LABELS.bits, amount: 500 },
+      { at: 5, name: 'nightowl_88', label: RECENT_LABELS.sub, amount: 1 },
+      { at: 4, name: 'Moonbeam', label: RECENT_LABELS.gift, amount: 5 },
+      { at: 3, name: 'captain_cozy', label: RECENT_LABELS.follow, amount: 1 },
+      { at: 2, name: 'StreamerFriend', label: RECENT_LABELS.raid, amount: 42 },
+    ],
+  }),
   settings: [
     accountSetting(
       () => RECENT_EVENTS_COMPOSITE,
@@ -1639,6 +1942,7 @@ export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
       RECENT_RESET_EDGES,
       ['stream', 'always']
     ),
+    templateSetting(RECENT_LOOKS),
     ...widgetLook(true),
   ],
 };
@@ -1658,6 +1962,16 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
   type: 'top_supporters',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: (live) => ({
+    title: has(live.title) ? live.title : 'Top supporters',
+    top: [
+      { name: 'PixelPanda', total: 2500 },
+      { name: 'nightowl_88', total: 1200 },
+      { name: 'Moonbeam', total: 800 },
+      { name: 'captain_cozy', total: 300 },
+      { name: 'StreamerFriend', total: 100 },
+    ],
+  }),
   settings: [
     {
       key: 'metric',
@@ -1666,19 +1980,29 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
       options: [...TOP_METRICS],
       get(v) {
         if (!partDoc(v, TOP_SUPPORTERS_COMPOSITE, 'flow')) return undefined;
-        return readSource(graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src'));
+        return readSource(
+          graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src')
+        );
       },
       set(v, value) {
         const p = partDoc(v, TOP_SUPPORTERS_COMPOSITE, 'flow');
         const src = value as TopMetric;
         const spec = EVENT_SOURCE_SPECS[src];
         if (!p || !spec) return [];
-        if (readSource(graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src')) === src)
+        if (
+          readSource(graphNode(v, TOP_SUPPORTERS_COMPOSITE, 'flow', 'src')) ===
+          src
+        )
           return [];
         return swapNodeWrites(p.id, p.doc, 'src', spec, topEdges(src));
       },
     },
-    accountSetting(() => TOP_SUPPORTERS_COMPOSITE, 'flow', ['src', 'online'], 'list'),
+    accountSetting(
+      () => TOP_SUPPORTERS_COMPOSITE,
+      'flow',
+      ['src', 'online'],
+      'list'
+    ),
     {
       key: 'title',
       control: 'text',
@@ -1701,6 +2025,7 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
       RECENT_RESET_EDGES,
       ['stream', 'always']
     ),
+    templateSetting(TOP_LOOKS),
     ...widgetLook(true),
   ],
 };
@@ -1711,6 +2036,10 @@ export const AD_BREAK_COMPOSITE: CompositeTypeDef = {
   type: 'ad_break',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: (live) => ({
+    message: has(live.message) ? live.message : 'Ad break — back in',
+    timer: demoTimer(),
+  }),
   settings: [
     accountSetting(() => AD_BREAK_COMPOSITE, 'flow', ['ad', 'end'], 'ad'),
     {
@@ -1719,6 +2048,7 @@ export const AD_BREAK_COMPOSITE: CompositeTypeDef = {
       group: 'ad',
       links: [{ part: 'flow', path: cfgPath('sd', 'message') }],
     },
+    templateSetting(AD_LOOKS),
     ...widgetLook(true),
   ],
 };
@@ -1744,10 +2074,14 @@ export function registerCompositeType(
   pluginId: string,
   def: CompositeTypeDef
 ): void {
-  if (!PLUGIN_ID_RE.test(pluginId)) throw new Error(`invalid plugin id "${pluginId}"`);
+  if (!PLUGIN_ID_RE.test(pluginId))
+    throw new Error(`invalid plugin id "${pluginId}"`);
   if (!def.type.startsWith(`${pluginId}_`))
-    throw new Error(`composite type "${def.type}" of plugin "${pluginId}" must start with "${pluginId}_"`);
-  if (COMPOSITE_TYPES[def.type]) throw new Error(`composite type "${def.type}" already exists`);
+    throw new Error(
+      `composite type "${def.type}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
+  if (COMPOSITE_TYPES[def.type])
+    throw new Error(`composite type "${def.type}" already exists`);
   COMPOSITE_TYPES[def.type] = { ...def, plugin: pluginId };
 }
 

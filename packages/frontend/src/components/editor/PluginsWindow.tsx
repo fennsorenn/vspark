@@ -274,10 +274,11 @@ function Details({ d, loaded, lng }: { d: PluginCatalogDoc; loaded?: PluginDoc; 
       {c && (
         <div style={rowSubStyle}>
           {t('detail.contributes', {
-            nodes: c.nodes.length,
-            actions: c.actionKinds.length,
-            responses: c.responseTypes.length,
-            layers: c.composites.length,
+            nodes: c.nodes?.length ?? 0,
+            triggers: c.triggers?.length ?? 0,
+            steps: c.steps?.length ?? 0,
+            presets: c.presets?.length ?? 0,
+            layers: c.composites?.length ?? 0,
           })}
         </div>
       )}

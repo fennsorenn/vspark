@@ -3,22 +3,22 @@ import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 /**
- * Control-coverage spec: the Actions panel's chat / redemption kinds (chat
- * command, chat pattern, chat keyword, keyword combo, redemption), the Named
- * trigger kind and the
- * Hotkey parity additions (per-group quick add).
- * Sibling of cov-actions.spec.ts (core + Hotkey).
+ * Control-coverage spec: the built-in triggers' and steps' forms and the
+ * options (trigger → steps model). Sibling of cov-actions.spec.ts (lifecycle,
+ * drawer, card buttons).
  *
  * Targeted `vs-` handles:
- *   vs-action-add-kind-<kind>, vs-action-command, vs-action-aliases,
- *   vs-action-min-rank, vs-action-cooldown-seconds, vs-action-cooldown-group,
- *   vs-action-args-pattern, vs-action-counter-enabled, vs-action-counter-name,
- *   vs-action-counter-step, vs-action-counter-persistent, vs-action-reply,
- *   vs-action-account, vs-action-pattern, vs-action-keywords,
- *   vs-action-trigger, vs-action-response-type, vs-action-field,
- *   vs-action-threshold, vs-action-window, vs-action-unique,
+ *   vs-action-card-triggers-<type>, vs-action-command, vs-action-aliases,
+ *   vs-action-args-pattern, vs-action-min-rank, vs-action-cooldown-seconds,
+ *   vs-action-cooldown-group, vs-action-user-cooldown, vs-action-counter-enabled,
+ *   vs-action-counter-name, vs-action-counter-step, vs-action-counter-persistent,
+ *   vs-action-input, vs-action-placeholder, vs-action-account, vs-action-pattern,
+ *   vs-action-keywords, vs-action-trigger, vs-action-payload-add,
+ *   vs-action-payload-key, vs-action-payload-value, vs-action-payload-forward,
+ *   vs-action-payload-remove, vs-action-threshold,
+ *   vs-action-window, vs-action-unique, vs-action-combo-mode,
  *   vs-action-end-message, vs-action-reward, vs-action-mark-complete,
- *   vs-action-group-add, vs-action-trigger-name.
+ *   vs-action-trigger-name, vs-action-group-add.
  *
  * Every mutation is asserted by REST read-back. The account list is served by
  * a route stub (no real Twitch / StreamElements account can be created here).
@@ -26,30 +26,18 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 type Json = Record<string, any>;
 
-async function actionsOf(
-  request: APIRequestContext,
-  projectId: string
-): Promise<Json[]> {
+async function actionsOf(request: APIRequestContext, projectId: string): Promise<Json[]> {
   const res = await request.get(`/api/projects/${projectId}/actions`);
   return ((await res.json()).data as Json[]) ?? [];
 }
+const byTrigger = async (request: APIRequestContext, projectId: string, type: string) =>
+  (await actionsOf(request, projectId)).filter((a) => a.settings?.trigger?.type === type);
 
-const byKind = async (
-  request: APIRequestContext,
-  projectId: string,
-  kind: string
-) => (await actionsOf(request, projectId)).filter((a) => a.kind === kind);
-
-async function graphKinds(
-  request: APIRequestContext,
-  graphId: string
-): Promise<string[]> {
+async function graphKinds(request: APIRequestContext, graphId: string): Promise<string[]> {
   const res = await request.get(`/api/logic/${graphId}`);
   if (!res.ok()) return [];
   const nodes = (await res.json()).data.descriptor.nodes;
-  return (Array.isArray(nodes) ? nodes : Object.values(nodes)).map(
-    (n: Json) => n.kind
-  );
+  return (Array.isArray(nodes) ? nodes : Object.values(nodes)).map((n: Json) => n.kind);
 }
 
 async function openActionsTab(page: Page, projectId: string): Promise<void> {
@@ -79,30 +67,25 @@ async function openActionsTab(page: Page, projectId: string): Promise<void> {
       : route.continue()
   );
   await page.goto(`/editor/${projectId}`);
-  await expect(page.getByText('Scene', { exact: true }).first()).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(page.getByText('Scene', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await page.locator('.vs-tab-actions').click();
 }
 
-/** Add an action of `kind` from the menu; its form opens by itself. Returns
- *  the form and the action's REST read-back getter. */
-async function addKind(
-  page: Page,
-  request: APIRequestContext,
-  projectId: string,
-  kind: string
-) {
-  await page.locator('.vs-action-add').click();
-  await page.locator(`.vs-action-add-kind-${kind}`).click();
-  await expect
-    .poll(async () => (await byKind(request, projectId, kind)).length)
-    .toBe(1);
-  // A new action opens in the main view (ActionEditor).
-  const form = page.locator('.vs-action-editor .vs-action-form');
-  await expect(form).toBeVisible();
-  const read = async () => (await byKind(request, projectId, kind))[0];
-  return { form, read };
+/** Add an action from a trigger card, then a step; its form opens by itself.
+ *  Returns the editor and the action's REST read-back getter. */
+async function addWith(page: Page, request: APIRequestContext, projectId: string, trigger: string, step?: string) {
+  await page.locator('.vs-action-drawer-mode-triggers').click();
+  await page.locator(`.vs-action-card-triggers-${trigger} .vs-action-card-new`).click();
+  await expect.poll(async () => (await byTrigger(request, projectId, trigger)).length).toBe(1);
+  const editor = page.locator('.vs-action-editor');
+  await expect(editor.locator('.vs-action-trigger-card')).toBeVisible();
+  if (step) {
+    await editor.locator('.vs-action-add-step').click();
+    await page.locator(`.vs-action-card-steps-${step} .vs-action-card-add`).click();
+    await expect.poll(async () => Object.keys((await byTrigger(request, projectId, trigger))[0]?.settings.steps ?? {}).length).toBe(1);
+  }
+  const read = async () => (await byTrigger(request, projectId, trigger))[0];
+  return { editor, read };
 }
 
 /** Fill a draft text / number field and commit it with Enter. */
@@ -111,212 +94,123 @@ async function commit(field: Locator, value: string): Promise<void> {
   await field.press('Enter');
 }
 
-test('Actions kinds: chat command / pattern forms (REST-verified)', async ({
-  page,
-  request,
-}) => {
+test('Actions: chat command trigger, options, reply step (REST-verified)', async ({ page, request }) => {
   const { projectId } = await seedProjectScene(request);
   await openActionsTab(page, projectId);
+  const { editor, read } = await addWith(page, request, projectId, 'chat_command', 'reply');
+  const graphId = (await read())!.graphId as string;
+  const fp = (await read())!.templateFingerprint;
 
-  // ── Chat command ───────────────────────────────────────────────────────────
-  const { form, read } = await addKind(
-    page,
-    request,
-    projectId,
-    'chat_command'
-  );
-  const fp = (await read()).templateFingerprint;
-  await commit(form.locator('.vs-action-command'), '!hug');
-  await commit(form.locator('.vs-action-aliases'), 'cuddle snuggle');
+  await commit(editor.locator('.vs-action-command'), '!hug');
+  await commit(editor.locator('.vs-action-aliases'), 'cuddle snuggle');
+  await commit(editor.locator('.vs-action-args-pattern'), '^@?(?<target>\\w+)$');
+  await editor.locator('.vs-action-trigger-card .vs-action-account').selectOption('acc-bot');
   await expect
-    .poll(async () => (await read()).settings.derived.commandPattern)
-    .toBe('^(?:hug|cuddle|snuggle)$');
-  await form.locator('.vs-action-min-rank').selectOption('sub');
-  await expect.poll(async () => (await read()).settings.minRank).toBe('sub');
-  await commit(form.locator('.vs-action-cooldown-seconds'), '30');
-  await commit(form.locator('.vs-action-cooldown-group'), 'fun');
-  await expect
-    .poll(async () => (await read()).settings.cooldown)
-    .toEqual({ seconds: 30, group: 'fun' });
-  await commit(form.locator('.vs-action-args-pattern'), '^@?(?<target>\\w+)$');
-  await expect
-    .poll(async () => (await read()).settings.argsPattern)
-    .toBe('^@?(?<target>\\w+)$');
+    .poll(async () => (await read())?.settings.trigger)
+    .toMatchObject({ command: '!hug', aliases: 'cuddle snuggle', argsPattern: '^@?(?<target>\\w+)$', account: 'acc-bot' });
 
-  await form.locator('.vs-action-counter-enabled').click();
+  // Options (values).
+  await editor.locator('.vs-action-min-rank').selectOption('mod');
+  await commit(editor.locator('.vs-action-cooldown-seconds'), '30');
+  await commit(editor.locator('.vs-action-cooldown-group'), 'fun');
+  await commit(editor.locator('.vs-action-user-cooldown'), '60');
+  await editor.locator('.vs-action-counter-enabled').click();
+  await expect(editor.locator('.vs-action-counter-name')).toBeVisible();
+  await commit(editor.locator('.vs-action-counter-name'), 'hugs');
+  await commit(editor.locator('.vs-action-counter-step'), '2');
+  await editor.locator('.vs-action-counter-persistent').click();
   await expect
-    .poll(async () => (await read()).settings.counter.enabled)
-    .toBe(true);
-  await commit(form.locator('.vs-action-counter-name'), 'hugs');
-  await commit(form.locator('.vs-action-counter-step'), '2');
-  await expect
-    .poll(async () => (await read()).settings.counter)
-    .toMatchObject({ name: 'hugs', step: 2, persistent: true });
-  await form.locator('.vs-action-counter-persistent').click();
-  await expect
-    .poll(async () => (await read()).settings.counter.persistent)
-    .toBe(false);
+    .poll(async () => (await read())?.settings.options)
+    .toMatchObject({
+      minRank: 'mod',
+      cooldown: { seconds: 30, group: 'fun' },
+      userCooldown: { seconds: 60 },
+      counter: { enabled: true, name: 'hugs', step: 2, persistent: false },
+    });
 
-  await commit(
-    form.locator('.vs-action-reply'),
-    '${user} hugs ${target} (${count})'
-  );
+  // Reply step (values).
+  const reply = editor.locator('.vs-action-step-0');
+  await commit(reply.locator('.vs-action-input-text'), '${user} hugs ${groups.target}');
+  await reply.locator('.vs-action-placeholder', { hasText: '${count}' }).click();
+  await reply.locator('.vs-action-account').selectOption('acc-bot');
   await expect
-    .poll(async () => (await read()).settings.reply)
-    .toBe('${user} hugs ${target} (${count})');
-  await form.locator('.vs-action-account').selectOption('acc-bot');
-  await expect
-    .poll(async () => (await read()).settings.account)
-    .toBe('acc-bot');
-
-  // All value settings: the graph was never rebuilt.
-  const cmd = await read();
-  expect([cmd.templateFingerprint, cmd.modified]).toEqual([fp, false]);
-  await expect(
-    page.locator('.vs-action-group-chat_command .vs-action-preview')
-  ).toContainText('!snuggle');
-
-  // ── Chat pattern ───────────────────────────────────────────────────────────
-  const pat = await addKind(page, request, projectId, 'chat_pattern');
-  await commit(
-    pat.form.locator('.vs-action-pattern'),
-    '"(?<quote>.+)" - (?<who>.+)'
-  );
-  await expect
-    .poll(async () => (await pat.read()).settings.derived.fullPattern)
-    .toBe('^(?:"(?<quote>.+)" - (?<who>.+))$');
-  await commit(pat.form.locator('.vs-action-reply'), '${who}: ${quote}');
-  await expect
-    .poll(async () => (await pat.read()).settings.reply)
-    .toBe('${who}: ${quote}');
-  expect(await graphKinds(request, (await pat.read()).graphId)).toContain(
-    'overlive_chat_message'
-  );
+    .poll(async () => (await read())?.settings.steps['0'])
+    .toMatchObject({ inputs: { text: '${user} hugs ${groups.target}${count}' }, account: 'acc-bot' });
+  // None of it changed the graph's structure.
+  expect((await read())?.templateFingerprint).toBe(fp);
+  expect(await graphKinds(request, graphId)).toEqual(expect.arrayContaining(['overlive_chat_command', 'chat_rank', 'cooldown', 'overlive_send_chat']));
 });
 
-test('Actions kinds: keyword / combo / redemption forms (REST-verified)', async ({
-  page,
-  request,
-}) => {
+test('Actions: chat message / keyword / combo / redemption / named trigger forms (REST-verified)', async ({ page, request }) => {
   const { projectId } = await seedProjectScene(request);
   await openActionsTab(page, projectId);
 
-  // ── Chat keyword: response type is a shape setting ────────────────────────
-  const kw = await addKind(page, request, projectId, 'chat_keyword');
-  await commit(kw.form.locator('.vs-action-keywords'), 'LUL, KEKW');
-  await expect
-    .poll(async () => (await kw.read()).settings.keywords)
-    .toBe('LUL, KEKW');
-  const kwGraph = (await kw.read()).graphId as string;
-  await kw.form
-    .locator('.vs-action-response-type')
-    .selectOption('control_media');
-  await expect
-    .poll(() => graphKinds(request, kwGraph))
-    .toContain('media_control');
-  await kw.form.locator('.vs-action-field-action').selectOption('play');
-  await expect
-    .poll(async () => (await kw.read()).settings.response.action)
-    .toBe('play');
-  await commit(kw.form.locator('.vs-action-trigger'), 'laugh');
-  await expect
-    .poll(async () => (await kw.read()).settings.trigger)
-    .toBe('laugh');
-  expect((await kw.read()).modified).toBe(false);
+  // Chat message: pattern.
+  {
+    const { editor, read } = await addWith(page, request, projectId, 'chat_message', 'reply');
+    await commit(editor.locator('.vs-action-pattern'), '"(?<quote>.+)"');
+    await expect.poll(async () => (await read())?.settings.trigger.pattern).toBe('"(?<quote>.+)"');
+  }
 
-  // ── Named trigger: name is a value, response type a shape ─────────────────
-  const nt = await addKind(page, request, projectId, 'named_trigger');
-  await commit(nt.form.locator('.vs-action-trigger-name'), 'laugh');
-  await expect
-    .poll(async () => (await nt.read()).settings.name)
-    .toBe('laugh');
-  const ntGraph = (await nt.read()).graphId as string;
-  await nt.form.locator('.vs-action-response-type').selectOption('play_sound');
-  await expect
-    .poll(() => graphKinds(request, ntGraph))
-    .toContain('play_sound');
-  expect((await nt.read()).modified).toBe(false);
+  // Chat keyword → Send named trigger: payload rows (templates) and forwarding.
+  {
+    const { editor, read } = await addWith(page, request, projectId, 'chat_keyword', 'send_trigger');
+    await commit(editor.locator('.vs-action-keywords'), 'LUL, KEKW');
+    await commit(editor.locator('.vs-action-step-0 .vs-action-trigger'), 'laughs');
+    // Each row edit writes the whole list: wait for one to land before the next.
+    const rows = async () => (await read())?.settings.steps['0'].payload;
+    await editor.locator('.vs-action-payload-add').click();
+    await expect.poll(rows).toHaveLength(1);
+    await editor.locator('.vs-action-payload-add').click();
+    await expect.poll(rows).toHaveLength(2);
+    await commit(editor.locator('.vs-action-payload-key').first(), 'who');
+    await expect.poll(async () => (await rows())?.[0]?.key).toBe('who');
+    await commit(editor.locator('.vs-action-payload-value').first(), '${user}');
+    await expect.poll(async () => (await rows())?.[0]?.value).toBe('${user}');
+    await editor.locator('.vs-action-payload-remove').last().click();
+    await expect.poll(rows).toHaveLength(1);
+    await editor.locator('.vs-action-payload-forward').click();
+    await expect.poll(async () => (await read())?.settings).toMatchObject({
+      trigger: { keywords: 'LUL, KEKW' },
+      steps: { '0': { name: 'laughs', forward: false, payload: [{ key: 'who', value: '${user}' }] } },
+    });
+  }
 
-  // ── Keyword combo ──────────────────────────────────────────────────────────
-  const combo = await addKind(page, request, projectId, 'keyword_combo');
-  await commit(combo.form.locator('.vs-action-keywords'), 'PogChamp');
-  await commit(combo.form.locator('.vs-action-threshold'), '6');
-  await commit(combo.form.locator('.vs-action-window'), '15');
-  await combo.form.locator('.vs-action-unique').click();
-  await commit(combo.form.locator('.vs-action-end-message'), 'Combo: ${count}');
-  await expect
-    .poll(async () => {
-      const s = (await combo.read()).settings;
-      return [
-        s.threshold,
-        s.window,
-        s.uniqueChatters,
-        s.endMessage,
-        s.derived.comboKey,
-      ];
-    })
-    .toEqual([6, 15, false, 'Combo: ${count}', '']);
-  await expect(
-    page.locator('.vs-action-group-keyword_combo .vs-action-preview')
-  ).toContainText('6× within 15 s');
-  // Timeout mode: a shape setting, so the graph is rebuilt (not modified).
-  await combo.form.locator('.vs-action-combo-mode').selectOption('timeout');
-  await expect
-    .poll(async () => (await combo.read()).settings.mode)
-    .toBe('timeout');
-  expect((await combo.read()).modified).toBe(false);
-  await expect(
-    page.locator('.vs-action-group-keyword_combo .vs-action-preview')
-  ).toContainText('≥ 6×, 15 s after the last');
+  // Keyword combo: values, then the mode (shape).
+  {
+    const { editor, read } = await addWith(page, request, projectId, 'keyword_combo', 'play_clip');
+    const fp = (await read())!.templateFingerprint;
+    await commit(editor.locator('.vs-action-keywords'), 'hype');
+    await commit(editor.locator('.vs-action-threshold'), '7');
+    await commit(editor.locator('.vs-action-window'), '15');
+    await editor.locator('.vs-action-unique').click();
+    await commit(editor.locator('.vs-action-end-message'), '${count}× hype!');
+    await expect
+      .poll(async () => (await read())?.settings.trigger)
+      .toMatchObject({ keywords: 'hype', threshold: 7, window: 15, uniqueChatters: false, endMessage: '${count}× hype!' });
+    expect((await read())?.templateFingerprint).toBe(fp);
+    await editor.locator('.vs-action-combo-mode').selectOption('timeout');
+    await expect.poll(async () => (await read())?.settings.trigger.mode).toBe('timeout');
+    await expect.poll(async () => (await read())?.templateFingerprint).not.toBe(fp);
+  }
 
-  // ── Redemption ─────────────────────────────────────────────────────────────
-  const red = await addKind(page, request, projectId, 'redemption');
-  await commit(red.form.locator('.vs-action-reward'), 'Hydrate');
-  await commit(red.form.locator('.vs-action-reply'), '${user}: ${message}');
-  await red.form.locator('.vs-action-mark-complete').click();
-  await expect
-    .poll(async () => {
-      const s = (await red.read()).settings;
-      return [s.reward, s.reply, s.markComplete];
-    })
-    .toEqual(['Hydrate', '${user}: ${message}', true]);
-  expect(await graphKinds(request, (await red.read()).graphId)).toContain(
-    'overlive_redemption_status'
-  );
-});
+  // Redemption: reward, mark complete.
+  {
+    const { editor, read } = await addWith(page, request, projectId, 'redemption', 'play_sound');
+    await commit(editor.locator('.vs-action-reward'), 'Hydrate');
+    await editor.locator('.vs-action-mark-complete').click();
+    await expect.poll(async () => (await read())?.settings.trigger).toMatchObject({ reward: 'Hydrate', markComplete: true });
+  }
 
-test('Actions: Hotkey — shortcut in the editor, per-group quick add', async ({
-  page,
-  request,
-}) => {
-  const { projectId } = await seedProjectScene(request);
-  await openActionsTab(page, projectId);
-  await page.locator('.vs-action-add').click();
-  await page.locator('.vs-action-add-kind-hotkey').click();
-  await expect
-    .poll(async () => (await byKind(request, projectId, 'hotkey')).length)
-    .toBe(1);
-
-  // The row previews the shortcut; it is recorded in the editor.
-  await page.locator('.vs-action-shortcut').click();
-  await page.keyboard.press('Control+F7');
-  await expect
-    .poll(
-      async () =>
-        (await byKind(request, projectId, 'hotkey'))[0]?.settings.shortcut
-    )
-    .toMatchObject({ key: 'F7', ctrl: true });
-
-  // One-click add of another hotkey; its form opens.
-  await page.locator('.vs-action-group-hotkey .vs-action-group-add').click();
-  await expect
-    .poll(async () => (await byKind(request, projectId, 'hotkey')).length)
-    .toBe(2);
-  await expect(page.locator('.vs-action-editor .vs-action-form')).toHaveCount(1);
-  await expect(
-    page.locator('.vs-action-group-hotkey .vs-action-row[aria-pressed="true"]')
-  ).toContainText('Hotkey 2');
-  await expect(
-    page.locator('.vs-action-group-hotkey .vs-action-row').first()
-  ).toContainText('Ctrl + F7');
+  // Named trigger: the name; the group "+" adds another with the same step.
+  {
+    const { editor, read } = await addWith(page, request, projectId, 'named_trigger', 'spawn_clip');
+    await commit(editor.locator('.vs-action-trigger-name'), 'raid');
+    await expect.poll(async () => (await read())?.settings.trigger.name).toBe('raid');
+    await page.locator('.vs-action-grouping').selectOption('step');
+    await page.locator('.vs-action-group-step-spawn_clip .vs-action-group-add').click();
+    await expect
+      .poll(async () => (await actionsOf(request, projectId)).filter((a) => a.settings?.steps?.['0']?.type === 'spawn_clip').length)
+      .toBe(2);
+  }
 });

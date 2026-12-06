@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n';
-import { actionKind, responseTypeIds, unregisterActionContributions } from '@vspark/shared/actions';
+import { ACTION_PRESETS, STEP_TYPES, TRIGGER_TYPES, unregisterActionContributions } from '@vspark/shared/actions';
 import { COMPOSITE_TYPES, unregisterCompositeContributions } from '@vspark/shared/composites';
 import type { PluginDoc } from '@vspark/shared/types';
 import { docExists, getDocMarkdown } from '../src/help/docs';
@@ -32,7 +32,7 @@ const doc = (over: Partial<PluginDoc>): PluginDoc => ({
   source: 'dev',
   status: 'active',
   error: null,
-  contributes: { nodes: [], actionKinds: [], responseTypes: [], composites: [] },
+  contributes: { nodes: [], triggers: [], steps: [], presets: [], composites: [] },
   baseUrl: '/plugin-files/hello',
   entries: { shared: 'shared.mjs', ui: null },
   locales: { en: { field: { name: 'Name' }, composite: { banner: { name: 'Hello banner' } } } },
@@ -40,20 +40,25 @@ const doc = (over: Partial<PluginDoc>): PluginDoc => ({
   ...over,
 });
 
-const sharedFactory = (sdk: { actions: { Tpl: new () => { out(): unknown } } }) => ({
-  responseTypes: { hello_greet: { nodeKind: 'hello_greet', entryPort: 'fire', fields: [] } },
-  actionKinds: [
+const sharedFactory = (sdk: { apiVersion: number; actions: { sinkStep(type: string, def: { nodeKind: string }): unknown } }) => ({
+  triggerTypes: [
     {
-      kind: 'hello_wave',
+      type: 'hello_wave',
       label: 'Wave',
       icon: '👋',
       fields: [],
       defaults: () => ({}),
       normalize: () => ({}),
-      build: () => new sdk.actions.Tpl().out(),
-      preview: () => ({ headline: [], lines: [] }),
+      build: (b: { node(id: string, kind: string, x: number, y: number): string }) => {
+        b.node('trigger', 'on_trigger', 0, 0);
+        return { fire: ['trigger', 'event'], fields: {} };
+      },
+      preview: () => [],
     },
   ],
+  stepTypes: [sdk.actions.sinkStep('hello_greet', { nodeKind: 'hello_greet' })],
+  actionPresets: [{ id: 'hello_wave_greet', label: 'presets.hello_wave_greet.label', icon: '👋', trigger: { type: 'hello_wave' }, steps: [{ type: 'hello_greet' }] }],
+  legacyConverters: { hello_old: () => null },
   compositeTypes: [{ type: 'hello_banner', rootRtype: 'compose_layer', parts: { panel: 'compose_layer' }, settings: [] }],
   compositePresets: [{ type: 'hello_banner', name: 'composite.banner.name' }],
 });
@@ -97,8 +102,9 @@ describe('editor plugin loader', () => {
       { id: 'other:remote', name: { en: 'Remote' } } as PluginDoc,
     ]);
     await loadPlugins(src, { importModule });
-    expect(responseTypeIds()).toContain('hello_greet');
-    expect(actionKind('hello_wave')?.plugin).toBe('hello');
+    expect(TRIGGER_TYPES.hello_wave?.plugin).toBe('hello');
+    expect(STEP_TYPES.hello_greet?.plugin).toBe('hello');
+    expect(ACTION_PRESETS.find((p) => p.id === 'hello_wave_greet')?.plugin).toBe('hello');
     expect(COMPOSITE_TYPES.hello_banner?.plugin).toBe('hello');
     expect(COMPOSITE_DEFS.find((d) => d.type === 'hello_banner')).toMatchObject({
       presetId: 'plugin:hello:hello_banner',
@@ -116,13 +122,14 @@ describe('editor plugin loader', () => {
   it('loads a plugin that becomes active later, once', async () => {
     const src = source([]);
     await loadPlugins(src, { importModule });
-    expect(actionKind('hello_wave')).toBeUndefined();
+    expect(TRIGGER_TYPES.hello_wave).toBeUndefined();
     src.docs = [doc({})];
     src.emit();
-    await vi.waitFor(() => expect(actionKind('hello_wave')).toBeDefined());
+    await vi.waitFor(() => expect(TRIGGER_TYPES.hello_wave).toBeDefined());
     src.emit();
     await new Promise((r) => setTimeout(r, 0));
     expect(COMPOSITE_DEFS.filter((d) => d.type === 'hello_banner')).toHaveLength(1);
+    expect(ACTION_PRESETS.filter((p) => p.id === 'hello_wave_greet')).toHaveLength(1);
   });
 
   it('does not wait forever for the subscription', async () => {

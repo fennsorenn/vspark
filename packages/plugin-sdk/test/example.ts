@@ -3,24 +3,72 @@
 import type { BackendFactory, Emitter, SharedFactory } from '../index.js';
 
 export const shared: SharedFactory = (sdk) => ({
-  responseTypes: {
-    example_ping: { nodeKind: 'example_ping', entryPort: 'fire', fields: [], form: [], label: 'response.ping' },
-  },
-  actionKinds: [
+  triggerTypes: [
     {
-      kind: 'example_wave',
+      type: 'example_wave',
       label: 'Wave',
       icon: '👋',
-      fields: [{ path: 'mode', class: 'shape' }],
+      fields: [{ name: 'payload', type: 'record' }],
+      shapeFields: ['mode'],
       form: [{ path: 'mode', control: 'select', label: 'field.mode', options: ['a', 'b'] }],
-      defaults: () => ({ mode: 'a' }),
-      normalize: (raw) => ({ mode: (raw as { mode?: string })?.mode ?? 'a' }),
-      build: () => {
-        const b = new sdk.actions.Tpl();
-        b.node('t', sdk.actions.sources.namedTrigger, 0, 0);
-        return b.out();
+      defaults: () => ({ mode: 'a', name: '' }),
+      normalize: (raw) => ({ mode: (raw as { mode?: string })?.mode ?? 'a', name: '' }),
+      build: (b) => {
+        b.node('trigger', sdk.actions.sources.namedTrigger, 0, 0);
+        b.setting('name', 'trigger', 'name', -280, 0);
+        return { fire: ['trigger', 'event'], fields: { payload: ['trigger', 'payload'] } };
       },
-      preview: () => ({ headline: [{ t: 'text', text: 'wave' }], lines: [] }),
+      preview: (s) => [{ t: 'text', text: String(s.name || '—') }],
+    },
+  ],
+  stepTypes: [
+    sdk.actions.sinkStep('example_ping', {
+      nodeKind: 'example_ping',
+      category: 'media',
+      inputs: [{ name: 'who', type: 'text', label: 'input.who', default: '${user}' }],
+    }),
+    {
+      type: 'example_say',
+      label: 'Say',
+      icon: '💬',
+      category: 'chatter',
+      inputs: [
+        { name: 'who', type: 'text', required: true, label: 'input.who', default: '${user}' },
+        { name: 'times', type: 'number', label: 'input.times', default: '1' },
+      ],
+      defaults: () => ({}),
+      normalize: (raw) => ({ ...(raw as object) }),
+      build: (b, _shape, ctx) => {
+        b.node('say', 'example_ping', 280, 0);
+        for (const f of ctx.fire) b.wire(f[0], f[1], 'say', 'fire');
+        b.wire(ctx.inputs.who![0], ctx.inputs.who![1], 'say', 'who');
+        b.wire(ctx.inputs.times![0], ctx.inputs.times![1], 'say', 'times');
+        const extra = ctx.format('suffix', 'text', 280, 200);
+        b.wire(extra[0], extra[1], 'say', 'suffix');
+      },
+      preview: () => [{ t: 'msg', key: 'preview.say' }],
+    },
+  ],
+  actionPresets: [{ id: 'example_wave_ping', label: 'presets.example_wave_ping.label', icon: '👋', trigger: { type: 'example_wave' }, steps: [{ type: 'example_ping' }] }],
+  legacyConverters: { example_old: () => null },
+  compositeTypes: [
+    {
+      type: 'example_badge',
+      rootRtype: 'compose_layer',
+      parts: { panel: 'compose_layer' },
+      demo: (live) => ({ message: live.message ?? 'Hello from the demo' }),
+      settings: [
+        {
+          key: 'template',
+          control: 'template',
+          group: 'look',
+          links: [
+            { part: 'panel', path: 'config.template' },
+            { part: 'panel', path: 'config.css' },
+          ],
+          presets: [{ id: 'plain', template: '<div className="b">hi</div>', css: '.b { --c: red; color: var(--c); }' }],
+        },
+      ],
     },
   ],
 });

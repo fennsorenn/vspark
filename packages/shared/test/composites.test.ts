@@ -15,7 +15,11 @@ import {
   swapNodeWrites,
   SCROLLING_CHAT_COMPOSITE,
   alertTriggerEdges,
+  applyTemplatePreset,
   compositeMarkerOf,
+  demoWrite,
+  feedFieldsWithDemo,
+  matchTemplatePreset,
   compositeTypeOf,
   dissolveWrite,
   getPath,
@@ -383,6 +387,119 @@ describe('alert settings', () => {
   });
 });
 
+describe('template setting', () => {
+  const PRESETS = [
+    {
+      id: 'card',
+      template: '<div className="c">${x}</div>',
+      css: '.c { --w-color: #fff; --w-size: 20px; color: var(--w-color); }',
+    },
+    {
+      id: 'bar',
+      template: '<span className="b">${x}</span>',
+      css: '.b { --w-color: #eee; display: flex; color: var(--w-color); }',
+    },
+  ];
+  const DEF: CompositeTypeDef = {
+    type: 'tpl_test',
+    rootRtype: 'compose_layer',
+    parts: { panel: 'compose_layer' },
+    settings: [
+      {
+        key: 'template',
+        control: 'template',
+        group: 'look',
+        presets: PRESETS,
+        links: [
+          { part: 'panel', path: 'config.template' },
+          { part: 'panel', path: 'config.css' },
+        ],
+      },
+      {
+        key: 'color',
+        control: 'color',
+        group: 'look',
+        links: [{ part: 'panel', path: 'config.css', cssVar: '--w-color' }],
+      },
+    ],
+  };
+  const placed = () =>
+    world(
+      {
+        root: {
+          id: 'root',
+          config: {
+            composite: { type: 'tpl_test', parts: { panel: 'root' } },
+            template: PRESETS[0].template,
+            css: PRESETS[0].css,
+          },
+        },
+      },
+      'root',
+      'compose_layer'
+    );
+
+  it('reads the template and CSS; matches the preset', () => {
+    const w = placed();
+    const v = w.read(DEF, 'template') as { template: string; css: string };
+    expect(v).toEqual({ template: PRESETS[0].template, css: PRESETS[0].css });
+    expect(matchTemplatePreset(PRESETS, v)?.id).toBe('card');
+  });
+
+  it('still matches after a look setting changed a CSS variable', () => {
+    const w = placed();
+    w.write(DEF, 'color', '#ff0000');
+    const v = w.read(DEF, 'template') as { template: string; css: string };
+    expect(v.css).toContain('--w-color: #ff0000');
+    expect(matchTemplatePreset(PRESETS, v)?.id).toBe('card');
+  });
+
+  it('ignores whitespace differences; edited code is custom', () => {
+    expect(
+      matchTemplatePreset(PRESETS, {
+        template: '  <div className="c">${x}</div>\n',
+        css: PRESETS[0].css.replace(/ /g, '  '),
+      })?.id
+    ).toBe('card');
+    expect(
+      matchTemplatePreset(PRESETS, {
+        template: PRESETS[0].template,
+        css: PRESETS[0].css.replace('color: var', 'background: var'),
+      })
+    ).toBeNull();
+  });
+
+  it('switching keeps the variables both presets declare', () => {
+    const w = placed();
+    w.write(DEF, 'color', '#123456');
+    const cur = w.read(DEF, 'template') as { template: string; css: string };
+    const next = applyTemplatePreset(PRESETS[1], cur.css);
+    expect(next.template).toBe(PRESETS[1].template);
+    expect(next.css).toContain('--w-color: #123456');
+    w.write(DEF, 'template', next);
+    expect(getPath(w.docs.root, 'config.template')).toBe(PRESETS[1].template);
+    expect(w.read(DEF, 'color')).toBe('#123456');
+    expect(
+      matchTemplatePreset(
+        PRESETS,
+        w.read(DEF, 'template') as { template: string; css: string }
+      )?.id
+    ).toBe('bar');
+  });
+
+  it('reads as unavailable when the panel is gone', () => {
+    const w = placed();
+    (w.docs.root.config as Doc).composite = {
+      type: 'tpl_test',
+      parts: { panel: 'gone' },
+    };
+    expect(w.read(DEF, 'template')).toBeUndefined();
+    expect(
+      writeSetting(w.view(), DEF, DEF.settings[0], { template: '', css: '' })
+    ).toEqual([]);
+  });
+});
+
 describe('chat settings', () => {
   it('writes the look into the CSS custom properties', () => {
     const w = world(
@@ -575,7 +692,6 @@ describe('settings edge cases', () => {
 
 // ── Stream widgets ──────────────────────────────────────────────────────────
 
-
 const gnode = (id: string, kind: string, defaultConfig: Doc = {}) => ({
   id,
   kind,
@@ -587,7 +703,12 @@ const keyed = (list: { id: string }[]) =>
 const edges = (list: Parameters<typeof edgeKey>[0][]) =>
   Object.fromEntries(list.map((e) => [edgeKey(e), e]));
 
-function widget(type: string, role: string, nodes: ReturnType<typeof gnode>[], es: Parameters<typeof edgeKey>[0][]) {
+function widget(
+  type: string,
+  role: string,
+  nodes: ReturnType<typeof gnode>[],
+  es: Parameters<typeof edgeKey>[0][]
+) {
   const docs: Record<string, Doc> = {
     root: {
       id: 'root',
@@ -621,9 +742,27 @@ describe('goal widget', () => {
         gnode('sd', 'set_data', { fields: ['current', 'target', 'label'] }),
       ],
       [
-        { fromNodeId: 'get', fromPort: 'changed', toNodeId: 'sd', toPort: 'fire', kind: 'event' },
-        { fromNodeId: 'get', fromPort: 'value', toNodeId: 'sd', toPort: 'current', kind: 'value' },
-        { fromNodeId: 'src', fromPort: 'event', toNodeId: 'inc', toPort: 'fire', kind: 'event' },
+        {
+          fromNodeId: 'get',
+          fromPort: 'changed',
+          toNodeId: 'sd',
+          toPort: 'fire',
+          kind: 'event',
+        },
+        {
+          fromNodeId: 'get',
+          fromPort: 'value',
+          toNodeId: 'sd',
+          toPort: 'current',
+          kind: 'value',
+        },
+        {
+          fromNodeId: 'src',
+          fromPort: 'event',
+          toNodeId: 'inc',
+          toPort: 'fire',
+          kind: 'event',
+        },
       ]
     );
 
@@ -632,9 +771,15 @@ describe('goal widget', () => {
     expect(w.read(GOAL_COMPOSITE, 'source')).toBe('manual');
     w.write(GOAL_COMPOSITE, 'source', 'twitch');
     expect(w.read(GOAL_COMPOSITE, 'source')).toBe('twitch');
-    expect(graphEdges(w.docs).some((k) => k.startsWith('get:changed'))).toBe(false);
+    expect(graphEdges(w.docs).some((k) => k.startsWith('get:changed'))).toBe(
+      false
+    );
     expect(
-      settingVisible(w.view(), GOAL_COMPOSITE, GOAL_COMPOSITE.settings.find((s) => s.key === 'target')!)
+      settingVisible(
+        w.view(),
+        GOAL_COMPOSITE,
+        GOAL_COMPOSITE.settings.find((s) => s.key === 'target')!
+      )
     ).toBe(false);
   });
 
@@ -690,7 +835,9 @@ describe('timer widgets', () => {
     const w = make();
     expect(w.read(SUBATHON_COMPOSITE, 'controlName')).toBe('subathon');
     w.write(SUBATHON_COMPOSITE, 'controlName', 'marathon');
-    expect((graphNodes(w.docs).tPause.defaultConfig as Doc).name).toBe('marathon pause');
+    expect((graphNodes(w.docs).tPause.defaultConfig as Doc).name).toBe(
+      'marathon pause'
+    );
     expect(w.read(SUBATHON_COMPOSITE, 'controlName')).toBe('marathon');
   });
 
@@ -729,15 +876,30 @@ describe('recent events widget', () => {
     const w = widget(
       'recent_events',
       'flow',
-      [gnode('sFollow', 'overlive_follow'), gnode('pFollow', 'pack_event', { label: 'followed' })],
-      [{ fromNodeId: 'sFollow', fromPort: 'event', toNodeId: 'pFollow', toPort: 'fire', kind: 'event' }]
+      [
+        gnode('sFollow', 'overlive_follow'),
+        gnode('pFollow', 'pack_event', { label: 'followed' }),
+      ],
+      [
+        {
+          fromNodeId: 'sFollow',
+          fromPort: 'event',
+          toNodeId: 'pFollow',
+          toPort: 'fire',
+          kind: 'event',
+        },
+      ]
     );
-    const label = RECENT_EVENTS_COMPOSITE.settings.find((s) => s.key === 'labelFollow')!;
+    const label = RECENT_EVENTS_COMPOSITE.settings.find(
+      (s) => s.key === 'labelFollow'
+    )!;
     expect(w.read(RECENT_EVENTS_COMPOSITE, 'showFollow')).toBe(true);
     expect(settingVisible(w.view(), RECENT_EVENTS_COMPOSITE, label)).toBe(true);
     w.write(RECENT_EVENTS_COMPOSITE, 'showFollow', false);
     expect(w.read(RECENT_EVENTS_COMPOSITE, 'showFollow')).toBe(false);
-    expect(settingVisible(w.view(), RECENT_EVENTS_COMPOSITE, label)).toBe(false);
+    expect(settingVisible(w.view(), RECENT_EVENTS_COMPOSITE, label)).toBe(
+      false
+    );
     // A source whose nodes are gone reads as off, not as broken.
     expect(w.read(RECENT_EVENTS_COMPOSITE, 'showRaid')).toBe(false);
   });
@@ -746,16 +908,28 @@ describe('recent events widget', () => {
 describe('event sources', () => {
   it('reads a node as its source, money nodes by currency', () => {
     for (const [k, spec] of Object.entries(EVENT_SOURCE_SPECS))
-      expect(readSource(gnode('x', spec.kind, spec.defaultConfig) as never)).toBe(k);
+      expect(
+        readSource(gnode('x', spec.kind, spec.defaultConfig) as never)
+      ).toBe(k);
     expect(
-      readSource(gnode('x', 'overlive_redemption', { currencyKind: 'channel_points' }) as never)
+      readSource(
+        gnode('x', 'overlive_redemption', {
+          currencyKind: 'channel_points',
+        }) as never
+      )
     ).toBeUndefined();
     expect(readSource(undefined)).toBeUndefined();
   });
 
   it('swapping in a node with nothing before puts it and its edges', () => {
     const docs = { g: { descriptor: { nodes: {}, edges: {} } } as Doc };
-    const writes = swapNodeWrites('g', docs.g, 'src', EVENT_SOURCE_SPECS.raid, []);
+    const writes = swapNodeWrites(
+      'g',
+      docs.g,
+      'src',
+      EVENT_SOURCE_SPECS.raid,
+      []
+    );
     expect(writes).toHaveLength(1);
     expect(writes[0].path).toBe('descriptor.nodes.src');
     expect(swapNodeWrites('g', docs.g, 'src', null, [])).toEqual([]);
@@ -768,7 +942,10 @@ describe('more widget settings', () => {
       'top_supporters',
       'flow',
       [
-        gnode('src', 'overlive_redemption', { account: 'a1', currencyKind: 'bits' }),
+        gnode('src', 'overlive_redemption', {
+          account: 'a1',
+          currencyKind: 'bits',
+        }),
         gnode('online', 'overlive_stream_online', { account: 'a1' }),
         gnode('tl', 'tally', { topCount: 5 }),
         gnode('sd', 'set_data', { title: 'Top' }),
@@ -796,7 +973,11 @@ describe('more widget settings', () => {
     const w = widget(
       'ad_break',
       'flow',
-      [gnode('ad', 'overlive_ad_start', { account: '' }), gnode('end', 'overlive_ad_end', { account: '' }), gnode('sd', 'set_data', { message: 'Ads' })],
+      [
+        gnode('ad', 'overlive_ad_start', { account: '' }),
+        gnode('end', 'overlive_ad_end', { account: '' }),
+        gnode('sd', 'set_data', { message: 'Ads' }),
+      ],
       []
     );
     expect(w.read(AD_BREAK_COMPOSITE, 'account')).toBe('');
@@ -807,7 +988,13 @@ describe('more widget settings', () => {
   it('a widget whose graph is gone reads every graph setting as unavailable', () => {
     const w = widget('subathon', 'flow', [], []);
     delete w.docs.g;
-    for (const key of ['controls', 'account', 'per100Bits', 'hardCap', 'controlName'])
+    for (const key of [
+      'controls',
+      'account',
+      'per100Bits',
+      'hardCap',
+      'controlName',
+    ])
       expect(w.read(SUBATHON_COMPOSITE, key), key).toBeUndefined();
     expect(w.write(SUBATHON_COMPOSITE, 'per100Bits', 10)).toEqual([]);
     expect(w.write(SUBATHON_COMPOSITE, 'hardCap', 10)).toEqual([]);
@@ -880,9 +1067,103 @@ describe('every composite type', () => {
       };
       const w = world(docs, 'root', def.rootRtype);
       for (const s of def.settings) {
-        expect(() => readSetting(w.view(), def, s), `${def.type}.${s.key}`).not.toThrow();
+        expect(
+          () => readSetting(w.view(), def, s),
+          `${def.type}.${s.key}`
+        ).not.toThrow();
         expect(typeof settingVisible(w.view(), def, s)).toBe('boolean');
       }
     }
+  });
+});
+
+describe('built-in widget looks', () => {
+  const withTemplate = Object.values(COMPOSITE_TYPES).filter((d) =>
+    d.settings.some((s) => s.control === 'template')
+  );
+  const vars = (css: string) =>
+    [...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]).sort();
+
+  it('every feed widget has a Template setting', () => {
+    expect(withTemplate.map((d) => d.type).sort()).toEqual([
+      'ad_break',
+      'chat_overlay',
+      'chat_overlay_3d',
+      'countdown',
+      'goal',
+      'recent_events',
+      'subathon',
+      'top_supporters',
+    ]);
+  });
+
+  for (const def of withTemplate) {
+    const s = def.settings.find((x) => x.control === 'template')!;
+    const presets = s.presets ?? [];
+    describe(def.type, () => {
+      it('has several looks with unique ids', () => {
+        expect(presets.length).toBeGreaterThanOrEqual(3);
+        expect(new Set(presets.map((p) => p.id)).size).toBe(presets.length);
+      });
+      it('every look declares the CSS variables the look settings write', () => {
+        const linked = def.settings
+          .flatMap((x) => x.links ?? [])
+          .map((l) => l.cssVar)
+          .filter((v): v is string => !!v);
+        for (const p of presets)
+          for (const v of linked) expect(vars(p.css)).toContain(v);
+        // …and all the same ones, so a switch keeps every value.
+        for (const p of presets)
+          expect(vars(p.css)).toEqual(vars(presets[0].css));
+      });
+      it('every look is recognised as itself', () => {
+        for (const p of presets)
+          expect(matchTemplatePreset(presets, p)?.id).toBe(p.id);
+      });
+    });
+  }
+});
+
+describe('demo data', () => {
+  it('the marker keeps the demo flag; demoWrite sets / clears it', () => {
+    const doc = {
+      config: {
+        composite: { type: 'goal', parts: { panel: 'l1' }, demo: true },
+      },
+    };
+    expect(compositeMarkerOf('compose_layer', doc)?.demo).toBe(true);
+    expect(
+      compositeMarkerOf('compose_layer', {
+        config: { composite: { type: 'goal', parts: {} } },
+      })
+    ).not.toHaveProperty('demo');
+    expect(demoWrite('scene_node', 'n1', true)).toEqual({
+      rtype: 'scene_node',
+      id: 'n1',
+      path: 'properties.composite.demo',
+      value: true,
+    });
+    expect(demoWrite('compose_layer', 'l1', false).value).toBeNull();
+  });
+
+  it('every feed widget has demo data that fills its template fields', () => {
+    for (const def of Object.values(COMPOSITE_TYPES)) {
+      if (!def.settings.some((s) => s.control === 'template')) continue;
+      expect(def.demo, def.type).toBeTypeOf('function');
+      const fields = def.demo!({});
+      expect(Object.keys(fields).length, def.type).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the user’s own texts and is off without the flag', () => {
+    const goal = COMPOSITE_TYPES.goal;
+    const on = { type: 'goal', parts: {}, demo: true };
+    expect(
+      feedFieldsWithDemo(goal, on, { label: 'Subs', target: 10, current: 2 })
+    ).toEqual({ label: 'Subs', target: 10, current: 7 });
+    const live = { label: 'Subs' };
+    expect(feedFieldsWithDemo(goal, { type: 'goal', parts: {} }, live)).toBe(
+      live
+    );
   });
 });

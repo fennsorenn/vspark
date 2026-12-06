@@ -5,21 +5,24 @@
  * file from the server (decided: user, 2026-11-27). For each active plugin of
  * our own server: its i18n bundle becomes namespace `plugin-<id>`, its help
  * pages topics `plugin-<id>` / `plugin-<id>-<page>`, and its shared module's
- * Action kinds, response types and composite types are registered like the
- * backend registers them. Documents of other servers (a peer we share with)
+ * trigger types, step types, action presets and composite types are registered
+ * like the backend registers them. Documents of other servers (a peer we share with)
  * carry only a name and are used for "plugin missing" notes.
  * A broken plugin is reported and skipped; it never blocks the editor.
  * See dev-notes/modules/plugins.md.
  */
 import i18n from '../i18n';
 import {
+  ACTION_PRESETS,
   PLUGIN_ACTIONS_SDK,
-  RESPONSE_TYPES,
-  actionKind,
-  registerActionKind,
-  registerResponseType,
-  type ActionKindDef,
-  type ResponseTypeDef,
+  STEP_TYPES,
+  TRIGGER_TYPES,
+  registerActionPreset,
+  registerStepType,
+  registerTriggerType,
+  type ActionPresetDef,
+  type StepTypeDef,
+  type TriggerTypeDef,
 } from '@vspark/shared/actions';
 import {
   COMPOSITE_TYPES,
@@ -30,9 +33,12 @@ import type { PluginDoc } from '@vspark/shared/types';
 import { registerDocTopic } from '../help/docs';
 import { COMPOSITE_DEFS, registerCompositeDef } from '../components/editor/composites/compositeModel';
 
+/** What a plugin's shared factory returns (plugin API 2). Legacy converters
+ *  only matter to the backend (boot conversion); the editor ignores them. */
 interface SharedOutput {
-  responseTypes?: Record<string, ResponseTypeDef>;
-  actionKinds?: ActionKindDef[];
+  triggerTypes?: TriggerTypeDef[];
+  stepTypes?: StepTypeDef[];
+  actionPresets?: ActionPresetDef[];
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: Array<{ type: string; name: string }>;
 }
@@ -52,7 +58,7 @@ const defaultImport: ImportModule = (url) => import(/* @vite-ignore */ url);
 
 /** The SDK handed to a plugin's shared factory in the editor (same surface
  *  as the backend's, minus the backend-only parts). */
-export const EDITOR_SHARED_SDK = Object.freeze({ apiVersion: 1, actions: PLUGIN_ACTIONS_SDK });
+export const EDITOR_SHARED_SDK = Object.freeze({ apiVersion: 2, actions: PLUGIN_ACTIONS_SDK });
 
 /** Outcome per plugin id, for the Plugins window. */
 export const editorPluginStatus = new Map<string, { ok: boolean; error?: string; version: string }>();
@@ -76,9 +82,10 @@ async function loadOne(d: PluginDoc, importModule: ImportModule): Promise<void> 
   if (typeof mod.default !== 'function') throw new Error('shared entry: default export must be a factory');
   const out = ((mod.default as (sdk: unknown) => unknown)(EDITOR_SHARED_SDK) ?? {}) as SharedOutput;
   // Idempotent: a re-run skips what is registered.
-  for (const [typeId, def] of Object.entries(out.responseTypes ?? {}))
-    if (!RESPONSE_TYPES[typeId]) registerResponseType(id, typeId, def);
-  for (const def of out.actionKinds ?? []) if (!actionKind(def.kind)) registerActionKind(id, def);
+  for (const def of out.triggerTypes ?? []) if (!TRIGGER_TYPES[def.type]) registerTriggerType(id, def);
+  for (const def of out.stepTypes ?? []) if (!STEP_TYPES[def.type]) registerStepType(id, def);
+  for (const def of out.actionPresets ?? [])
+    if (!ACTION_PRESETS.some((p) => p.id === def.id)) registerActionPreset(id, def);
   for (const def of out.compositeTypes ?? []) if (!COMPOSITE_TYPES[def.type]) registerCompositeType(id, def);
   for (const preset of out.compositePresets ?? []) {
     if (COMPOSITE_DEFS.some((c) => c.type === preset.type)) continue;

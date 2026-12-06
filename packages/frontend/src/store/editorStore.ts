@@ -138,12 +138,7 @@ function lsSet(key: string, value: string): void {
     /* storage unavailable — ignore */
   }
 }
-const LEFT_TABS: LeftDockTab[] = [
-  'scene',
-  'compose',
-  'graphs',
-  'actions',
-];
+const LEFT_TABS: LeftDockTab[] = ['scene', 'compose', 'graphs', 'actions'];
 const BOTTOM_TABS: BottomDockTab[] = [
   'create',
   'models',
@@ -274,6 +269,15 @@ export {
   type CameraEffectKind,
 } from '@vspark/shared/cameraEffects';
 
+/** What the action drawer lists: ready-made actions, triggers or steps. */
+export type ActionDrawerMode = 'actions' | 'triggers' | 'steps';
+/** How the Actions list groups its rows. */
+export type ActionGrouping =
+  | 'triggerCategory'
+  | 'stepCategory'
+  | 'trigger'
+  | 'step';
+
 export interface EditorState {
   projectId: string | null;
   projectName: string;
@@ -306,6 +310,11 @@ export interface EditorState {
   activeLogicId: string | null;
   /** The action whose settings the Actions tab shows in the main view. */
   activeActionId: string | null;
+  /** What the action drawer lists (the editor's "Change trigger" / "Add
+   *  step" switch it). */
+  actionDrawerMode: ActionDrawerMode;
+  /** How the Actions list groups its rows. */
+  actionGrouping: ActionGrouping;
   /** True when the active graph is a writable standalone project graph;
    *  false when it's a behavior-owned (read-only) graph or no graph is active.
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
@@ -406,6 +415,8 @@ export interface EditorState {
   ) => void;
   setActiveLogic: (id: string | null) => void;
   setActiveAction: (id: string | null) => void;
+  setActionDrawerMode: (mode: ActionDrawerMode) => void;
+  setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
   setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
@@ -515,6 +526,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   activeLogicWritable: false,
   activeLogicId: null,
   activeActionId: null,
+  actionDrawerMode: 'actions',
+  actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
   boneListExpanded: {},
   fbxDebugVisible: {},
@@ -644,6 +657,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }));
   },
   setActiveAction: (id) => set({ activeActionId: id }),
+  setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
+  setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
   setBoneListExpanded: (nodeId, expanded) =>
     set((s) => ({

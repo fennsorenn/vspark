@@ -13,7 +13,9 @@
 import {
   compositeMarkerOf,
   compositeTypeOf,
+  demoWrite,
   dissolveWrite,
+  feedFieldsWithDemo,
   MARKER_PATH,
   owningComposite,
   type CompositeRootRtype,
@@ -23,6 +25,7 @@ import {
   type FieldWrite,
   type PartRtype,
 } from '@vspark/shared/composites';
+import { useMemo } from 'react';
 import { collectionOf, setField } from './docs';
 import { meshBatch } from './peer';
 import { pushToast } from '../store/toastStore';
@@ -138,4 +141,36 @@ export function commitSettingWrites(writes: FieldWrite[]): void {
   meshBatch(() => {
     for (const w of writes) setField(w.rtype, w.id, w.path, w.value);
   });
+}
+
+// ── Demo data ───────────────────────────────────────────────────────────────
+
+/** Switch a composite's demo data on or off (stored on its marker). */
+export function setCompositeDemo(
+  rtype: CompositeRootRtype,
+  rootId: string,
+  on: boolean
+): void {
+  const w = demoWrite(rtype, rootId, on);
+  setField(w.rtype, w.id, w.path, w.value);
+}
+
+/** A feed's fields with its composite's demo data over them — in the editor
+ *  only (`editor`); the viewer / stream output always shows the live data. */
+export function useFeedDemo(
+  rtype: CompositeRootRtype,
+  doc: unknown,
+  live: Record<string, unknown>,
+  editor: boolean
+): Record<string, unknown> {
+  const found = editor ? compositeOf(rtype, doc) : null;
+  const def = found?.def;
+  const marker = found?.marker ?? null;
+  const on = marker?.demo === true;
+  // Memoised on the switch, not the marker object, so a demo timer keeps its
+  // end time across re-renders.
+  return useMemo(
+    () => (on ? feedFieldsWithDemo(def, marker, live) : live),
+    [on, def, live]
+  );
 }

@@ -142,7 +142,7 @@ import { Regex } from './nodes/regex.js';
 import { IfElse } from './nodes/if_else.js';
 import { Equals } from './nodes/equals.js';
 import { ChatRankNode } from './nodes/chat_rank.js';
-import { TextFormat } from './nodes/text_format.js';
+import { FormatNumber, FormatRecord, TextFormat } from './nodes/text_format.js';
 import { LogicId } from './nodes/logic_id.js';
 import { Cooldown } from './nodes/cooldown.js';
 import { ComboThreshold, ComboTimeout } from './nodes/combo.js';
@@ -304,6 +304,8 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   // Text / comparison helpers
   Regex,
   TextFormat,
+  FormatNumber,
+  FormatRecord,
   Equals,
   ChatRankNode,
   // Variables

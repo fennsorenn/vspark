@@ -1,8 +1,7 @@
 {
   "title": "Actions",
-  "add": "Add",
   "addOfKind": "Add another {{kind}}",
-  "empty": "No actions yet. Add one to set up a hotkey, a chat command and more without building a graph.",
+  "empty": "No actions yet. Pick a kind in the drawer below to set up a hotkey, a chat command and more without building a graph.",
   "rowError": "This action couldn't be shown here — open its graph instead.",
   "help": {
     "overview": "What actions are and how they relate to Logic",
@@ -15,37 +14,9 @@
     "trigger": "Send a named trigger that other Logic can react to",
     "combo": "How a combo is counted",
     "media": "Playing sounds and videos from your collection",
-    "namedTrigger": "Which trigger starts this action"
-  },
-  "kinds": {
-    "hotkey": {
-      "label": "Hotkey",
-      "description": "Press a key combination to play a clip, set a property, control media…"
-    },
-    "chat_command": {
-      "label": "Chat command",
-      "description": "Reply to a chat command like !hug, with cooldown, minimum rank and an optional counter"
-    },
-    "chat_pattern": {
-      "label": "Chat pattern",
-      "description": "Reply to chat messages that match a pattern, using the parts it captures"
-    },
-    "chat_keyword": {
-      "label": "Chat keyword",
-      "description": "React when a keyword or emote shows up in chat: play a sound or clip, send a trigger …"
-    },
-    "keyword_combo": {
-      "label": "Keyword combo",
-      "description": "React when a keyword or emote is spammed by enough chatters in a short time"
-    },
-    "redemption": {
-      "label": "Redemption",
-      "description": "React to a channel-point reward: play a clip, reply in chat, count, mark it complete …"
-    },
-    "named_trigger": {
-      "label": "Named trigger",
-      "description": "React when a named trigger is sent — by another action, a Logic graph, a widget or a plugin"
-    }
+    "namedTrigger": "Which trigger starts this action",
+    "add": "How to add an action",
+    "steps": "Steps: what the action does, in order or in turn"
   },
   "row": {
     "enabled": "Enable / disable this action",
@@ -56,7 +27,28 @@
   },
   "editor": {
     "empty": "Select an action in the list to edit its settings.",
-    "enabled": "Enabled"
+    "enabled": "Enabled",
+    "trigger": "Trigger",
+    "options": "Options",
+    "steps": "Steps",
+    "changeTrigger": "Change trigger",
+    "chooseTrigger": "Choose trigger",
+    "noTrigger": "No trigger yet — this action never runs.",
+    "missingType": "Missing: {{type}}",
+    "missingPlugin": "The plugin that provides this step is not installed or not running.",
+    "removeStep": "Remove",
+    "addStep": "Add step",
+    "noStep": "No step yet — this action does nothing.",
+    "noStepType": "No step chosen",
+    "inputMissing": "Needs a value: type one, or use a placeholder the trigger provides.",
+    "untitled": "Action",
+    "placeholderMissing": "Not provided by this trigger: {{list}}",
+    "placeholderMaybe": "Read from the trigger's data if it holds them: {{list}}",
+    "placeholderRecord": "Data of the trigger — add the field name after the dot, e.g. ${{{name}}.song}",
+    "expressionHint": "A number or a calculation, e.g. ${message} - 1",
+    "placeholderUnknown": "Not available in this text: {{list}}",
+    "changeTriggerTip": "Show the triggers in the drawer below — “Use as trigger” replaces this one",
+    "addStepTip": "Show the steps in the drawer below — “Add step” adds one to this action"
   },
   "badge": {
     "modified": "Modified",
@@ -64,7 +56,10 @@
     "templateUpdate": "Template update",
     "templateUpdateTip": "The template now generates a different graph. Reset to use it (discards your edits to the graph).",
     "missingGraph": "No graph",
-    "missingGraphTip": "This action has no graph. Reset creates it from the template."
+    "missingGraphTip": "This action has no graph. Reset creates it from the template.",
+    "missing": "missing",
+    "missingTip": "Its trigger or a step comes from a plugin that is not installed or not running; the action does not run.",
+    "input": "needs input"
   },
   "confirm": {
     "reset": "Rebuild the graph of “{{name}}” from its template? Your edits to the graph are discarded.",
@@ -116,7 +111,12 @@
     "markComplete": "Mark the redemption as complete",
     "onEnded": "When it ends",
     "triggerName": "Trigger name",
-    "triggerNameHint": "Runs when a trigger with exactly this name is sent. Empty: never runs."
+    "triggerNameHint": "Runs when a trigger with exactly this name is sent. Empty: never runs.",
+    "userCooldown": "Per viewer",
+    "payload": "Data",
+    "payloadKey": "name",
+    "payloadAdd": "Add field",
+    "payloadForward": "Pass on the data this action received"
   },
   "mode": {
     "single": "Single",
@@ -156,7 +156,12 @@
     "endMessage": "at the end:",
     "markComplete": "✓ marks complete",
     "comboTimeout": "≥ {{n}}×, {{s}} s after the last",
-    "noTriggerName": "No trigger name"
+    "noTriggerName": "No trigger name",
+    "noTrigger": "No trigger",
+    "missingTrigger": "Missing: {{type}}",
+    "missingStep": "Missing: {{type}}",
+    "noStep": "No step",
+    "userCooldown": "⏱ {{s}} s per viewer"
   },
   "responses": {
     "play_clip": "Play clip",
@@ -201,5 +206,149 @@
     "video": "Video",
     "videoTarget": "On",
     "choose": "Choose…"
+  },
+  "drawer": {
+    "header": "Actions",
+    "tabs": {
+      "all": "All"
+    },
+    "search": "Search actions…",
+    "noMatch": "No action matches “{{query}}”.",
+    "empty": "No action kinds here.",
+    "modes": {
+      "actions": "Actions",
+      "triggers": "Triggers",
+      "steps": "Steps"
+    },
+    "newAction": "New action",
+    "newActionTip": "Create a new action from this",
+    "useTrigger": "Use as trigger",
+    "useTriggerTip": "Make this the trigger of “{{name}}”",
+    "currentTrigger": "Current trigger",
+    "addStep": "Add step",
+    "addStepTip": "Add this as a step to “{{name}}”",
+    "target": "Editing “{{name}}”",
+    "noTarget": "Open an action to add triggers and steps to it"
+  },
+  "triggers": {
+    "hotkey": {
+      "label": "Hotkey",
+      "description": "A key combination, also while vspark is in the background."
+    },
+    "chat_command": {
+      "label": "Chat command",
+      "description": "A chat command like !hug, with aliases, an optional argument pattern and who may use it."
+    },
+    "chat_message": {
+      "label": "Chat message",
+      "description": "A chat message that matches a pattern (a regular expression) as a whole."
+    },
+    "chat_keyword": {
+      "label": "Chat keyword",
+      "description": "A keyword or emote anywhere in a chat message."
+    },
+    "keyword_combo": {
+      "label": "Keyword combo",
+      "description": "Many chat messages with a keyword in a short time — a hype moment."
+    },
+    "redemption": {
+      "label": "Redemption",
+      "description": "A channel point reward, by its title. Can mark the redemption as complete."
+    },
+    "named_trigger": {
+      "label": "Named trigger",
+      "description": "A named trigger sent by another action, a Logic graph, a widget or a plugin."
+    }
+  },
+  "steps": {
+    "play_clip": {
+      "description": "Play an animation clip."
+    },
+    "spawn_clip": {
+      "description": "Spawn a clip as a new instance."
+    },
+    "play_sound": {
+      "description": "Play a sound from your collection."
+    },
+    "play_video": {
+      "description": "Play a video from your collection on a video node or layer."
+    },
+    "set_expression": {
+      "description": "Set an avatar's facial expression."
+    },
+    "set_property": {
+      "description": "Set a property of a scene node."
+    },
+    "set_layer_property": {
+      "description": "Set a property of a compose layer."
+    },
+    "control_media": {
+      "description": "Play, pause or stop a video or audio."
+    },
+    "reply": {
+      "label": "Reply in chat",
+      "description": "Send a chat message; placeholders fill in who triggered it and more."
+    },
+    "send_trigger": {
+      "label": "Send named trigger",
+      "description": "Send a named trigger other actions and Logic graphs can react to."
+    }
+  },
+  "presets": {
+    "chat_reply": {
+      "label": "Chat command reply",
+      "description": "A chat command that answers in chat."
+    },
+    "hotkey_clip": {
+      "label": "Hotkey clip",
+      "description": "A hotkey that plays a clip."
+    },
+    "redemption_sound": {
+      "label": "Redemption sound",
+      "description": "A channel point reward that plays a sound."
+    },
+    "keyword_clip": {
+      "label": "Keyword clip",
+      "description": "A keyword in chat that plays a clip."
+    },
+    "combo_clip": {
+      "label": "Keyword combo clip",
+      "description": "A chat hype moment that plays a clip."
+    },
+    "pattern_reply": {
+      "label": "Chat pattern reply",
+      "description": "A chat message matching a pattern, answered in chat."
+    },
+    "trigger_clip": {
+      "label": "Named trigger clip",
+      "description": "A named trigger that plays a clip."
+    }
+  },
+  "stepMode": {
+    "all": "Run all, in order",
+    "cycle": "One per run, in turn"
+  },
+  "input": {
+    "reply": "Message"
+  },
+  "group": {
+    "by": "Group the list",
+    "byStep": "by step",
+    "byTrigger": "by trigger",
+    "noStep": "No step",
+    "noTrigger": "No trigger",
+    "byTriggerCategory": "by trigger category",
+    "byStepCategory": "by step category"
+  },
+  "categories": {
+    "chat": "Chat",
+    "stream": "Stream events",
+    "input": "Input",
+    "automation": "Automation",
+    "animation": "Animation",
+    "avatar": "Avatar",
+    "media": "Media",
+    "scene": "Scene",
+    "other": "Other"
   }
 }
