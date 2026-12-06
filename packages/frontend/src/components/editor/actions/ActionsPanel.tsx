@@ -36,7 +36,12 @@ import {
 } from '../../../mesh/actions';
 import { HelpButton } from '../../../help/HelpButton';
 import { kindKey } from './kindKeys';
-import { firstStepTypeOf, stepKey, triggerKey, triggerTypeOf } from './modelKeys';
+import {
+  firstStepTypeOf,
+  stepKey,
+  triggerKey,
+  triggerTypeOf,
+} from './modelKeys';
 import { useAddAction } from './useAddAction';
 import { PreviewLine, RenderBoundary, StatusBadges } from './parts';
 import { buttonStyle } from './styles';
@@ -73,8 +78,8 @@ function ActionRow({
       }}
       style={{
         display: 'flex',
-        alignItems: 'center',
-        gap: 6,
+        flexDirection: 'column',
+        gap: 3,
         padding: '4px 6px',
         borderRadius: 4,
         cursor: 'pointer',
@@ -83,48 +88,61 @@ function ActionRow({
         opacity: action.enabled ? 1 : 0.55,
       }}
     >
-      <input
-        type="checkbox"
-        className="vs-action-enable"
-        checked={action.enabled}
-        title={t('row.enabled')}
-        aria-label={t('row.enabled')}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) =>
-          commitActionPatch(action.id, { enabled: e.target.checked })
-        }
-        style={{ margin: 0, flexShrink: 0 }}
-      />
-      <span
-        title={action.name}
-        style={{
-          flex: '0 1 auto',
-          maxWidth: '45%',
-          fontSize: 12,
-          color: '#ccc',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}
+      <div
+        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
       >
-        {action.name}
-      </span>
-      {def ? (
-        <PreviewLine preview={def.preview(action.settings)} />
-      ) : (
-        <span style={{ flex: 1 }} />
-      )}
-      {!actionRunnable(action.kind, action.settings) && (
-        <span className="vs-action-badge-missing" title={t('badge.missingTip')} style={{ fontSize: 10, color: '#e0a040' }}>
-          ⚠ {t('badge.missing')}
+        <input
+          type="checkbox"
+          className="vs-action-enable"
+          checked={action.enabled}
+          title={t('row.enabled')}
+          aria-label={t('row.enabled')}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) =>
+            commitActionPatch(action.id, { enabled: e.target.checked })
+          }
+          style={{ margin: 0, flexShrink: 0 }}
+        />
+        <span
+          title={action.name}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: 12,
+            color: '#ccc',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {action.name}
         </span>
+        {!actionRunnable(action.kind, action.settings) && (
+          <span
+            className="vs-action-badge-missing"
+            title={t('badge.missingTip')}
+            style={{ fontSize: 10, color: '#e0a040' }}
+          >
+            ⚠ {t('badge.missing')}
+          </span>
+        )}
+        {action.kind === ACTION_KIND &&
+          unmetInputs(action.settings).length > 0 && (
+            <span
+              className="vs-action-badge-input"
+              title={t('editor.inputMissing')}
+              style={{ fontSize: 10, color: '#e0a040' }}
+            >
+              ⚠ {t('badge.input')}
+            </span>
+          )}
+        <StatusBadges status={status} compact />
+      </div>
+      {def && (
+        <div style={{ paddingLeft: 19, minWidth: 0 }}>
+          <PreviewLine preview={def.preview(action.settings)} />
+        </div>
       )}
-      {action.kind === ACTION_KIND && unmetInputs(action.settings).length > 0 && (
-        <span className="vs-action-badge-input" title={t('editor.inputMissing')} style={{ fontSize: 10, color: '#e0a040' }}>
-          ⚠ {t('badge.input')}
-        </span>
-      )}
-      <StatusBadges status={status} compact />
     </div>
   );
 }
@@ -170,27 +188,57 @@ export function ActionsPanel({
       g = {
         key: `kind-${a.kind}`,
         icon: def?.icon ?? '⚠',
-        label: def ? t(kindKey(a.kind, 'label')) : t('editor.missingType', { type: a.kind }),
+        label: def
+          ? t(kindKey(a.kind, 'label'))
+          : t('editor.missingType', { type: a.kind }),
         order: 1000,
       };
     } else if (grouping === 'step') {
       const type = firstStepTypeOf(a.settings);
       const def = stepType(type);
       g = def
-        ? { key: `step-${type}`, icon: def.icon, label: t(stepKey(type, 'label')), description: t(stepKey(type, 'description')), add: settingsFromStep(type), order: stepOrder.indexOf(type) }
-        : { key: type ? `step-${type}` : 'step-none', icon: type ? '⚠' : '…', label: type ? t('editor.missingType', { type }) : t('group.noStep'), order: 900 };
+        ? {
+            key: `step-${type}`,
+            icon: def.icon,
+            label: t(stepKey(type, 'label')),
+            description: t(stepKey(type, 'description')),
+            add: settingsFromStep(type),
+            order: stepOrder.indexOf(type),
+          }
+        : {
+            key: type ? `step-${type}` : 'step-none',
+            icon: type ? '⚠' : '…',
+            label: type ? t('editor.missingType', { type }) : t('group.noStep'),
+            order: 900,
+          };
     } else {
       const type = triggerTypeOf(a.settings);
       const def = triggerType(type);
       g = def
-        ? { key: `trigger-${type}`, icon: def.icon, label: t(triggerKey(type, 'label')), description: t(triggerKey(type, 'description')), add: settingsFromTrigger(type), order: triggerOrder.indexOf(type) }
-        : { key: type ? `trigger-${type}` : 'trigger-none', icon: type ? '⚠' : '…', label: type ? t('editor.missingType', { type }) : t('group.noTrigger'), order: 900 };
+        ? {
+            key: `trigger-${type}`,
+            icon: def.icon,
+            label: t(triggerKey(type, 'label')),
+            description: t(triggerKey(type, 'description')),
+            add: settingsFromTrigger(type),
+            order: triggerOrder.indexOf(type),
+          }
+        : {
+            key: type ? `trigger-${type}` : 'trigger-none',
+            icon: type ? '⚠' : '…',
+            label: type
+              ? t('editor.missingType', { type })
+              : t('group.noTrigger'),
+            order: 900,
+          };
     }
     const cur = byKey.get(g.key) ?? { ...g, items: [] };
     cur.items.push(a);
     byKey.set(g.key, cur);
   }
-  const groups = [...byKey.values()].sort((x, y) => x.order - y.order || x.label.localeCompare(y.label));
+  const groups = [...byKey.values()].sort(
+    (x, y) => x.order - y.order || x.label.localeCompare(y.label)
+  );
 
   return (
     <div
@@ -225,7 +273,9 @@ export function ActionsPanel({
         <select
           className="vs-action-grouping"
           value={grouping}
-          onChange={(e) => setGrouping(e.target.value === 'trigger' ? 'trigger' : 'step')}
+          onChange={(e) =>
+            setGrouping(e.target.value === 'trigger' ? 'trigger' : 'step')
+          }
           title={t('group.by')}
           style={{ ...buttonStyle, fontSize: 10 }}
         >
@@ -256,7 +306,10 @@ export function ActionsPanel({
           </div>
         )}
         {groups.map(({ key, icon, label, description, add, items }) => (
-          <section key={key} className={`vs-action-group vs-action-group-${key}`}>
+          <section
+            key={key}
+            className={`vs-action-group vs-action-group-${key}`}
+          >
             <div
               style={{
                 display: 'flex',
@@ -279,7 +332,12 @@ export function ActionsPanel({
                   onClick={() => void onAdd(add)}
                   title={t('addOfKind', { kind: label })}
                   aria-label={t('addOfKind', { kind: label })}
-                  style={{ ...buttonStyle, color: '#8ac', padding: '0 6px', textTransform: 'none' }}
+                  style={{
+                    ...buttonStyle,
+                    color: '#8ac',
+                    padding: '0 6px',
+                    textTransform: 'none',
+                  }}
                 >
                   +
                 </button>
