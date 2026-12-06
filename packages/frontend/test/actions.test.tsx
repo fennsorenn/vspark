@@ -22,6 +22,7 @@ import {
   userEvent,
   waitFor,
   within,
+  act,
 } from './helpers/render';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
@@ -405,6 +406,18 @@ describe('Action drawer', () => {
     expect(
       container.querySelector('.vs-action-card-triggers-redemption')
     ).toBeNull();
+  });
+
+  it('a mode switch from outside (the editor) starts at All with no search', async () => {
+    const user = userEvent.setup();
+    const { container } = renderPanel();
+    await user.click(
+      container.querySelector('.vs-action-drawer-tab-animation')!
+    );
+    act(() => useEditorStore.getState().setActionDrawerMode('steps'));
+    expect(
+      container.querySelector('.vs-action-card-steps-set_property')
+    ).toBeTruthy();
   });
 });
 

@@ -76,8 +76,12 @@ export function ActionKindDrawer() {
     (a) => a.id === activeId && a.kind === ACTION_KIND
   );
   const setSetting = useSetSetting(target);
-  const [tab, setTab] = useState('all');
-  const [query, setQuery] = useState('');
+  // The tab and search belong to a mode: switching it (here or from the
+  // editor's "Change trigger" / "Add step") starts at All with no search.
+  const [view, setView] = useState({ mode, tab: 'all', query: '' });
+  const current = view.mode === mode ? view : { mode, tab: 'all', query: '' };
+  const { tab, query } = current;
+  const setQuery = (q: string) => setView({ ...current, query: q });
 
   const newAction = (onClick: () => void, primary: boolean): CardButton => ({
     className: 'vs-action-card-new',
@@ -239,8 +243,6 @@ export function ActionKindDrawer() {
               style={modeStyle(mode === m)}
               onClick={() => {
                 setMode(m);
-                setTab('all');
-                setQuery('');
               }}
             >
               {t(`drawer.modes.${m}`)}
@@ -264,8 +266,7 @@ export function ActionKindDrawer() {
               className={`vs-action-drawer-tab vs-action-drawer-tab-${tb.id.replace(/:/g, '-')}`}
               style={tabStyle(activeTab === tb.id && !q)}
               onClick={() => {
-                setTab(tb.id);
-                setQuery('');
+                setView({ mode, tab: tb.id, query: '' });
               }}
             >
               {tb.label}
