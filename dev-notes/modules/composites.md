@@ -269,7 +269,7 @@ Shared helpers in `composites.ts` for these definitions:
 Namespace `composites` (EN / DE). Help page `help/content/{en,de}/composites.md`,
 anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` (sub-anchors
 `{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`) `{#parts}`
-`{#dissolve}`;
+`{#dissolve}` `{#template}` `{#demo}`;
 topic registered in `help/docs.ts` after `presets`. The German terms are in the [i18n-help.md](i18n-help.md)
 vocabulary table: **Decided (user):** a composite is a *Widget*; Teil, Auflösen
 and Benannter Auslöser were chosen by Claude and are not yet confirmed.
@@ -385,6 +385,59 @@ already-placed instances show Custom (an observed consequence, not a user decisi
   pushed until SDK 0.2.1 is published) — three looks each for now playing
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
+
+## Demo data
+
+**Status:** implemented on `feature/action-triggers-steps` (commit 256a72a6).
+
+**Decided (user, 2026-12-06):** composites get a "Demo data" switch at the top of their
+settings. It is saved on the widget but shown only in the editor; the viewer / stream
+output always shows live data, so a forgotten switch cannot leak onto stream. Plugins
+get it too (the user chose to include the Spotify plugin).
+
+### Model (`@vspark/shared/composites`)
+
+- `CompositeMarker.demo?: boolean` — parsed only when `=== true`.
+- `demoWrite(rtype, rootId, on)` writes `<MARKER_PATH>.demo` = `true` or `null`.
+- `CompositeTypeDef.demo?: (live) => Record<string, unknown>` — the feed fields laid
+  over the live ones. It receives the live fields so it can keep the user's own texts
+  (goal label / target, top supporters title, ad message) and fill only event-driven
+  fields.
+- `feedFieldsWithDemo(def, marker, live)` does the merge.
+- All 8 built-in feed widgets have demo data: chat 2D / 3D (`DEMO_CHAT`), goal (74 % of
+  the target), countdown / subathon / ad break (a running timer with ~20 min left, via
+  `demoTimer()`), recent events, top supporters.
+- `RECENT_LABELS` (default per-source texts) moved from the backend presets into shared
+  and is used by both.
+
+### Editor / rendering
+
+- `mesh/composites.ts`: `setCompositeDemo(rtype, rootId, on)` and the hook
+  `useFeedDemo(rtype, doc, live, editor)`, memoised on the switch so a demo timer keeps
+  its end time.
+- Demo data is applied only in the editor: `ComposeLayerStack`'s `FeedLayer` receives
+  `mode` and applies it only when `mode === 'editor'`; `Viewport`'s `FeedCanvasNode`
+  applies it when `!viewerMode`.
+- `CompositeSettings`: checkbox `vs-composite-demo` at the top when `def.demo` exists,
+  with a `HelpButton` to `composites#demo`. i18n `composites:demo`, `demoTip`,
+  `help.demo` (de "Demodaten"). Help section `## Demo data {#demo}` /
+  `## Demodaten {#demo}` in `help/content/{en,de}/composites.md`.
+
+### Plugin SDK
+
+SDK 0.2.1 (unpublished) adds `CompositeTypeDef.demo` to `index.d.ts`, with a README
+paragraph and example. The Spotify plugin (separate repo `vspark_spotify`, commit
+7545f96) adds demo data; not pushed, waits on the SDK 0.2.1 publish.
+
+### Tests
+
+shared (marker flag, `demoWrite`, every template widget has `demo`, merge keeps own
+texts); frontend (switch writes the marker; hook editor vs viewer); e2e
+`cov-composites` (switch on recent events → REST `marker.demo` and demo entry visible;
+template select → ticker; code editor shows `--w-accent`).
+
+**Adding demo data to a type:** give its `CompositeTypeDef` a `demo(live)` returning
+only the event-driven feed fields (spread `live` fields you want to keep).
 
 ## Adding a composite type
 
