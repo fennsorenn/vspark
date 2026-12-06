@@ -18,6 +18,13 @@ published (done: `TriggerField`, trigger `fields` / `rank` / `recordKeys`,
 plugin template are ported. See
 [actions.md](actions.md#trigger-fields-and-step-inputs).
 
+**In progress (2026-12-07, branch `feature/plugin-audio-hooks`):** generic host hooks
+for the TTS plugin — `ctx.media` play/stop of generated audio, `api_key` account
+providers (+ account-setup link in account controls), composite extensions, extension
+readiness and overrun policy. **Decided (user, 2026-12-07):** no apiVersion bump; plugin
+SDK minor bump. Details land here when the work completes; until then see
+[plans/tts-plugin.md](../plans/tts-plugin.md).
+
 A plugin extends vspark without a release: signal-graph nodes, Action trigger
 types, step types and presets, composites (layer widgets), account providers, i18n strings and help
 pages. Plugins are installed from a registry manifest in git, from inside the editor.
