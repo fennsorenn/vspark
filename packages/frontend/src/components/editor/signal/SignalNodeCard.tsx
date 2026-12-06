@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { commitBehaviorPatch } from '../../../mesh/behaviorWrites';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import type { PluginDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../../plugins/loader';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
@@ -135,6 +136,8 @@ const staticInputStyle: React.CSSProperties = {
  *  (variable / trigger / scope names; see mesh/names.ts). */
 interface NameCtx {
   kind: string;
+  /** The node's plugin account provider (its `Account` inputs list those). */
+  accountProvider?: string;
   /** The scope its variable lives in; null when only known at run time. */
   scope: string | null;
 }
@@ -157,6 +160,14 @@ function StaticInput({
       : null
   );
   if (port.typeTag === 'Account') {
+    if (nameCtx.accountProvider)
+      return (
+        <PluginAccountInput
+          provider={nameCtx.accountProvider}
+          configValue={configValue}
+          onChange={onChange}
+        />
+      );
     return <AccountSelect configValue={configValue} onChange={onChange} />;
   }
   if (
@@ -251,6 +262,35 @@ function AccountSelect({
         </option>
       ))}
     </select>
+  );
+}
+
+/** A plugin provider's accounts for an unconnected `Account` input (the
+ *  node's `accountProvider`); with none yet, the Accounts setup link. */
+function PluginAccountInput({
+  provider,
+  configValue,
+  onChange,
+}: {
+  provider: string;
+  configValue: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const projectId = useEditorStore((s) => s.projectId) ?? '';
+  return (
+    <span
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <PluginAccountSelect
+        className="vs-node-account"
+        provider={provider}
+        projectId={projectId}
+        value={typeof configValue === 'string' ? configValue : ''}
+        onChange={onChange}
+        style={{ ...staticInputStyle, width: 180 }}
+      />
+    </span>
   );
 }
 
@@ -517,7 +557,9 @@ export function SignalNodeCard({
   } = data;
   const { t, i18n } = useTranslation('signalGraph');
   const headerColor = missing ? '#6a2a2a' : (display?.color ?? '#2a2a3a');
-  const label = missing ? t('missingKind.label', { kind }) : (display?.label ?? kind);
+  const label = missing
+    ? t('missingKind.label', { kind })
+    : (display?.label ?? kind);
   const maxPorts = Math.max(inputPorts.length, outputPorts.length);
   const connectedSet = new Set(connectedInputPorts);
   const configRecord =
@@ -534,6 +576,9 @@ export function SignalNodeCard({
     : undefined;
   const nameCtx: NameCtx = {
     kind,
+    ...(display?.accountProvider
+      ? { accountProvider: display.accountProvider }
+      : {}),
     scope:
       scopeSource === 'graph'
         ? graphId

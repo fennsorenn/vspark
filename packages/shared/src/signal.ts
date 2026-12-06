@@ -624,6 +624,9 @@ export interface NodeDisplay {
   color: string;
   /** If true the node is auto-wired by the system and hidden from the user palette. */
   internal?: boolean;
+  /** Whose accounts an `Account` input lists: a plugin provider
+   *  `<pluginId>:<provider>`; absent = Overlive accounts. */
+  accountProvider?: string;
 }
 
 /** Per-SignalTypeName edge/handle colour used in the React Flow canvas. */
