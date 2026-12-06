@@ -622,6 +622,28 @@ export interface StorageApi {
   project(projectId: string): Omit<StorageApi, 'project'>;
 }
 
+export interface MediaPlayOptions {
+  /** The audio bytes (wav, mp3, ogg, …). */
+  data: Uint8Array;
+  /** Its MIME type, e.g. `audio/wav`. */
+  mime: string;
+  /** 0..1, default 1. */
+  volume?: number;
+}
+
+/** Generated audio (not a collection asset), played once in every tab of the
+ *  project that may play audio — viewers / OBS browser sources, and the
+ *  editor with audio preview on. The host holds the bytes for a few minutes
+ *  and the tabs fetch them; sounds still playing stop when the plugin is
+ *  disposed. Since vspark 0.17.0 (SDK 0.2.2). */
+export interface MediaApi {
+  /** Returns the cue id (for `stop`), or null before the mesh is up. Throws
+   *  on empty, oversized (> 50 MiB) or non-`audio/*` data. */
+  play(projectId: string, opts: MediaPlayOptions): string | null;
+  /** Stop a cue wherever it still plays. */
+  stop(projectId: string, cueId: string): void;
+}
+
 export interface Logger {
   info(...args: unknown[]): void;
   warn(...args: unknown[]): void;
@@ -645,6 +667,12 @@ export interface BackendContext {
    *  (OAuth redirects, webhooks). Editor features must use mesh documents
    *  (data fields), never these routes. Typed loosely on purpose. */
   readonly http: { router(): unknown };
+  /** Play generated audio in the project's tabs. Since SDK 0.2.2. */
+  readonly media: MediaApi;
+  /** The plugin's own data folder (`<plugins>/<id>/data`), kept across
+   *  versions — for downloads, caches and models. Created on first access.
+   *  Since SDK 0.2.2. */
+  readonly dataDir: string;
   readonly log: Logger;
   /** The plugin's section of config.json. */
   readonly config: Record<string, unknown>;

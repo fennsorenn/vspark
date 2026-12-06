@@ -82,15 +82,27 @@ export interface MediaCommand {
 }
 
 /** A one-shot sound for a whole project (the `sound_cue` mesh document): every
- *  tab of the project that may play audio plays the asset once. No entity. */
+ *  tab of the project that may play audio plays the sound once. No entity.
+ *
+ *  The sound is a collection asset (`assetId`) or generated audio the backend
+ *  holds for a short while (`url`, e.g. a plugin's text-to-speech output via
+ *  `ctx.media.play`). `action: 'stop'` stops the earlier cue named by `cueId`
+ *  in every tab still playing it. */
 export interface SoundCue {
   /** The project's id: one live slot per project. */
   id: string;
   projectId: string;
-  assetId: string;
+  /** Default `play`. */
+  action?: 'play' | 'stop';
+  /** A collection asset to play. */
+  assetId?: string;
+  /** Same-origin URL of transient audio (`/api/media/transient/<id>`), used
+   *  when there is no `assetId`. */
+  url?: string;
   /** 0..1, default 1. */
   volume?: number;
-  /** Fresh per cue, so the same sound twice is still a change. */
+  /** Fresh per cue, so the same sound twice is still a change. For `stop`:
+   *  the cue to stop. */
   cueId: string;
 }
 
@@ -720,11 +732,7 @@ export interface AvatarExpressionsReportMessage {
 // See dev-notes/modules/obs.md.
 
 /** The OBS output whose run-state changed (folded into one event family). */
-export type ObsOutputKind =
-  | 'streaming'
-  | 'recording'
-  | 'replay'
-  | 'virtualcam';
+export type ObsOutputKind = 'streaming' | 'recording' | 'replay' | 'virtualcam';
 
 /** Run-state transition for an OBS output. `saved` only occurs for `replay`. */
 export type ObsOutputState =
@@ -858,9 +866,14 @@ export interface PluginDoc {
 }
 
 /** Split a `plugin` document id into its server and plugin id. */
-export function splitPluginDocId(id: string): { server: string; pluginId: string } {
+export function splitPluginDocId(id: string): {
+  server: string;
+  pluginId: string;
+} {
   const i = id.lastIndexOf(':');
-  return i < 0 ? { server: '', pluginId: id } : { server: id.slice(0, i), pluginId: id.slice(i + 1) };
+  return i < 0
+    ? { server: '', pluginId: id }
+    : { server: id.slice(0, i), pluginId: id.slice(i + 1) };
 }
 
 /** A `plugin_account` mesh document. Tokens are not part of it. */
@@ -913,13 +926,29 @@ export interface PluginCatalogDoc {
   tags: string[];
   network: string[];
   registry: { url: string; trusted: boolean; official: boolean } | null;
-  versions: { version: string; channel: string; compatible: boolean; notes: Record<string, string> }[];
+  versions: {
+    version: string;
+    channel: string;
+    compatible: boolean;
+    notes: Record<string, string>;
+  }[];
   /** Newest compatible version on the user's update channel. */
   latest: string | null;
-  installed: { version: string; enabled: boolean; source: 'installed' | 'dev' } | null;
-  running: { version: string; status: 'active' | 'failed' | 'incompatible'; error: string | null } | null;
+  installed: {
+    version: string;
+    enabled: boolean;
+    source: 'installed' | 'dev';
+  } | null;
+  running: {
+    version: string;
+    status: 'active' | 'failed' | 'incompatible';
+    error: string | null;
+  } | null;
   /** Takes effect at the next start. */
-  pending: { action: 'disable' | 'enable' | 'uninstall' | 'update'; version?: string } | null;
+  pending: {
+    action: 'disable' | 'enable' | 'uninstall' | 'update';
+    version?: string;
+  } | null;
   job: {
     action: 'install' | 'update';
     state: 'running' | 'done' | 'failed';
@@ -954,8 +983,20 @@ export interface PluginHostStatus {
 export type PluginCommand =
   | { action: 'refresh' }
   | { action: 'install' | 'update'; pluginId: string; version?: string }
-  | { action: 'enable' | 'disable' | 'uninstall' | 'cancel_pending'; pluginId: string }
-  | { action: 'set_registries'; registries: { url: string; trusted: boolean }[] }
+  | {
+      action: 'enable' | 'disable' | 'uninstall' | 'cancel_pending';
+      pluginId: string;
+    }
+  | {
+      action: 'set_registries';
+      registries: { url: string; trusted: boolean }[];
+    }
   /** Store (value '' clears) a secret app field — server-side only. */
-  | { action: 'set_app_secret'; projectId: string; provider: string; field: string; value: string }
+  | {
+      action: 'set_app_secret';
+      projectId: string;
+      provider: string;
+      field: string;
+      value: string;
+    }
   | { action: 'restart' };

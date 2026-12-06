@@ -5,7 +5,11 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
-import { playSoundCue } from '../src/mesh/soundCues';
+import {
+  applySoundCue,
+  playSoundCue,
+  stopSoundCue,
+} from '../src/mesh/soundCues';
 import {
   dispatchMediaCommand,
   registerMedia,
@@ -52,6 +56,66 @@ describe('sound cues', () => {
     expect(
       playSoundCue({ id: 'p1', projectId: 'p1', assetId: 'nope', cueId: 'c' })
     ).toBeNull();
+  });
+
+  it('plays transient audio by URL; only same-origin transient URLs', () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined);
+    const el = playSoundCue({
+      id: 'p1',
+      projectId: 'p1',
+      url: '/api/media/transient/abc',
+      cueId: 't1',
+    });
+    expect(el?.src).toContain('/api/media/transient/abc');
+    expect(
+      playSoundCue({
+        id: 'p1',
+        projectId: 'p1',
+        url: 'https://evil.test/x.mp3',
+        cueId: 't2',
+      })
+    ).toBeNull();
+    stopSoundCue('t1');
+    play.mockRestore();
+  });
+
+  it('a stop cue stops the playing cue, whether or not this tab is audible', () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined);
+    const pause = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => {});
+    const load = vi
+      .spyOn(HTMLMediaElement.prototype, 'load')
+      .mockImplementation(() => {});
+    applySoundCue(
+      { id: 'p1', projectId: 'p1', assetId: 'ding', cueId: 's1' },
+      true
+    );
+    expect(play).toHaveBeenCalledTimes(1);
+    applySoundCue(
+      { id: 'p1', projectId: 'p1', action: 'stop', cueId: 's1' },
+      false
+    );
+    expect(pause).toHaveBeenCalledTimes(1);
+    // Already stopped: a second stop does nothing.
+    applySoundCue(
+      { id: 'p1', projectId: 'p1', action: 'stop', cueId: 's1' },
+      true
+    );
+    expect(pause).toHaveBeenCalledTimes(1);
+    // Not audible: a play cue does not play.
+    applySoundCue(
+      { id: 'p1', projectId: 'p1', assetId: 'ding', cueId: 's2' },
+      false
+    );
+    expect(play).toHaveBeenCalledTimes(1);
+    play.mockRestore();
+    pause.mockRestore();
+    load.mockRestore();
   });
 });
 

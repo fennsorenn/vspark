@@ -28,6 +28,7 @@ import {
   soundCueCollection,
 } from '../mesh/runtime.js';
 import type { MediaCommand, MediaTargetKind } from '@vspark/shared';
+import { transientAudio, transientUrl } from './transient.js';
 
 export class MediaControlManager {
   /** Dispatch a media command to every peer holding the target. No-op without
@@ -63,6 +64,49 @@ export class MediaControlManager {
           : {}),
         cueId: randomUUID(),
       },
+      { channel: CONTROL_CHANNEL }
+    );
+  }
+
+  /** Play generated audio (not a collection asset) once in every tab of the
+   *  project that may play audio: the bytes are held as transient audio and
+   *  the cue carries their URL. Returns the cue id (for `stopCue`), or null
+   *  before the mesh is up / without a project. Throws on invalid audio. */
+  playAudio(
+    projectId: string,
+    data: Buffer,
+    mime: string,
+    volume?: number
+  ): string | null {
+    if (!projectId) return null;
+    const col = soundCueCollection();
+    if (!col) return null;
+    const id = transientAudio.put(data, mime);
+    const cueId = randomUUID();
+    col.set(
+      projectId,
+      '',
+      {
+        id: projectId,
+        projectId,
+        url: transientUrl(id),
+        ...(typeof volume === 'number' && Number.isFinite(volume)
+          ? { volume: Math.max(0, Math.min(1, volume)) }
+          : {}),
+        cueId,
+      },
+      { channel: CONTROL_CHANNEL }
+    );
+    return cueId;
+  }
+
+  /** Stop an earlier cue in every tab still playing it. */
+  stopCue(projectId: string, cueId: string): void {
+    if (!projectId || !cueId) return;
+    soundCueCollection()?.set(
+      projectId,
+      '',
+      { id: projectId, projectId, action: 'stop', cueId },
       { channel: CONTROL_CHANNEL }
     );
   }
