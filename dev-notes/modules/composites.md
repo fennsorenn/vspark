@@ -298,18 +298,52 @@ live in its namespace under the same keys as built-ins: `type.<type>`,
 `group.<group>`, `setting.<key>`, `option.<key>.<option>`
 (`CompositeSettings.tsx` `labelKey`, `compositeLabelKey`).
 
-## Template presets — WIP
+## Template presets
 
-In progress on `feature/action-triggers-steps`. A new composite setting control
-`template`: a preset select (plus "Custom") with an inline template/CSS code editor.
-Presets are declared on the setting as `presets: {id, template, css}[]`. The select
-shows the preset matching the layer's current template and CSS, compared with CSS
-custom-property values ignored; switching to a preset keeps the current values of the
-CSS variables. The plugin SDK gets the control (SDK 0.2.1, still unpublished). First
-user: the Spotify plugin's four overlays (separate repo `vspark_spotify`); built-in
-feed widgets get presets in a second pass.
+**Status:** implemented (host) on `feature/action-triggers-steps` (commit 3f38bf8c).
+Built-in feed widgets: planned (not yet given presets).
 
 **Decided (user, 2026-12-06):** "Preset select + editable code".
+
+### Model (`@vspark/shared/composites`)
+
+- `SettingControl` includes `'template'`. A template setting declares
+  `CompositeSetting.presets?: TemplatePreset[]`, each `{ id, template, css }`.
+- Value type `TemplateValue { template, css }`. `links[0]` is the template field,
+  `links[1]` the CSS field; `readSetting` / `writeSetting` handle the pair (the value
+  is `undefined` when either part is gone).
+- `matchTemplatePreset(presets, value)` finds the preset matching the current value,
+  comparing with whitespace collapsed and CSS custom-property values stripped
+  (`--x:` kept, its value ignored), so look settings that write CSS variables don't
+  flip the select to Custom.
+- `applyTemplatePreset(preset, currentCss)` returns the preset's code, with every
+  custom property declared by both the preset and the current CSS keeping its
+  current value.
+
+### Editor
+
+- `TemplateControl` in `CompositeControls.tsx`: a select of the presets plus
+  "Custom" (value `''`), an "Edit code" toggle (`vs-composite-template-code`) that
+  shows draft textareas `vs-composite-template-markup` / `vs-composite-template-css`
+  (committed on blur), and a `HelpButton` to `composites#template`.
+- Preset labels: `composites:option.<key>.<id>` (the plugin's namespace for plugin
+  types), with the id as `defaultValue`. Host strings: `composites:template.*`,
+  `composites:setting.template`, `composites:help.template`.
+- `ComposeLayerProperties` hides the generic feed Template / Styles sections when the
+  layer's composite has a template setting, so the code is edited in one place only
+  (Claude's call, not a user decision).
+- Help: `{#template}` section in `help/content/{en,de}/composites.md`. German label
+  "Design" for the setting (Claude's choice, since "Vorlage" already means Preset;
+  listed in the [i18n-help.md](i18n-help.md) vocabulary).
+
+### Plugin SDK and first user
+
+- Plugin SDK 0.2.1 (unpublished) adds `'template'` to the control union, `presets?`
+  and `TemplatePreset`, plus a README paragraph.
+- First user: the Spotify plugin (separate repo `vspark_spotify`, commit 5185bfc, not
+  pushed until SDK 0.2.1 is published) — three looks each for now playing
+  (card / bar / minimal), cover (square / framed / record), title
+  (inline / stacked / pill) and requests (list / cards / upnext).
 
 ## Adding a composite type
 
