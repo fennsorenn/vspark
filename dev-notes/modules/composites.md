@@ -300,8 +300,8 @@ live in its namespace under the same keys as built-ins: `type.<type>`,
 
 ## Template presets
 
-**Status:** implemented (host) on `feature/action-triggers-steps` (commit 3f38bf8c).
-Built-in feed widgets: planned (not yet given presets).
+**Status:** implemented on `feature/action-triggers-steps` — host (commit 3f38bf8c)
+and built-in feed widget looks (commit 3c6a5193).
 
 **Decided (user, 2026-12-06):** "Preset select + editable code".
 
@@ -331,10 +331,51 @@ Built-in feed widgets: planned (not yet given presets).
   `composites:setting.template`, `composites:help.template`.
 - `ComposeLayerProperties` hides the generic feed Template / Styles sections when the
   layer's composite has a template setting, so the code is edited in one place only
-  (Claude's call, not a user decision).
+  (Claude's call, not a user decision). `PropertiesPanel` does the same for a 3D feed
+  node's raw Template / CSS textareas.
 - Help: `{#template}` section in `help/content/{en,de}/composites.md`. German label
   "Design" for the setting (Claude's choice, since "Vorlage" already means Preset;
   listed in the [i18n-help.md](i18n-help.md) vocabulary).
+
+### Built-in widget looks (`packages/shared/src/compositeLooks.ts`)
+
+Re-exported from `@vspark/shared/composites`. The presets ("looks") of the built-in
+feed widgets:
+
+| List | Looks | Used by |
+|---|---|---|
+| `chatLooks(size)` | bubbles, cards, plain | `chat_overlay` (2D, `config.template` / `config.css`) and `chat_overlay_3d` (scene node, `components.feed.template` / `.css`) |
+| `GOAL_LOOKS` | bar, slim, ring | `goal` |
+| `timerLooks(cls)` | big, pill, box | `countdown`, `subathon` |
+| `RECENT_LOOKS` | list, ticker, latest | `recent_events` |
+| `TOP_LOOKS` | list, podium, ticker | `top_supporters` |
+| `AD_LOOKS` | banner, pill, minimal | `ad_break` |
+
+The `widgetCss` / `chatVars` helpers moved here from the backend.
+
+- `templateSetting(presets, prefix = 'config')` in `composites.ts` builds the setting
+  (key `template`, control `template`, group `look`, links `<prefix>.template` +
+  `<prefix>.css` on part `panel`). All 8 feed widget types have one; the alert and
+  scrolling chat have no feed template, so no Template setting.
+- The backend payloads (`presets/builtin_presets/composites.ts`) place each widget's
+  `looks[0]`; the inline templates / CSS were removed from the backend. The generated
+  code is byte-identical to the previous inline code, so widgets placed before this
+  change match their first look rather than showing Custom.
+- Every look of a widget declares the same CSS custom properties (`--chat-*` or
+  `--w-*`), so the look settings keep working and `applyTemplatePreset` carries the
+  values over.
+- Labels: `composites:option.template.<id>` (en + de). They are shared across widgets,
+  so one id has to mean the same thing everywhere (e.g. `list`, `ticker`, `pill`).
+- Tests: a shared test enforces the same-CSS-vars rule, at least 3 looks per widget,
+  and that each look matches itself; a frontend test checks en + de labels exist for
+  every id.
+- Help: the `{#template}` section of `help/content/{en,de}/composites.md` lists which
+  widgets have looks.
+
+**Adding a look:** append a `TemplatePreset` to the widget's list in
+`compositeLooks.ts`, declaring all of that widget's CSS variables, and add en / de
+labels under `option.template.<id>`. Changing `looks[0]` of a shipped widget makes
+already-placed instances show Custom (an observed consequence, not a user decision).
 
 ### Plugin SDK and first user
 
