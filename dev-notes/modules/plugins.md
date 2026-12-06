@@ -6,7 +6,7 @@
 CI, the npm publish of the SDK) lives outside this repo. **Plugin API 2** (Actions
 remodel phase 4, [plans/action-triggers-steps.md](../plans/action-triggers-steps.md)):
 implemented on branch `feature/action-triggers-steps`, not yet released;
-`@vspark/plugin-sdk` 0.2.0 is not yet published to npm; 0.2.1 (2026-12-06, commit
+`@vspark/plugin-sdk` 0.2.0 is published to npm; 0.2.1 (2026-12-06, commit
 `aa28865a`) adds an optional `category` on `PartDef` / `ActionPresetDef` /
 `SinkStepDef`, and later on the same branch the composite `'template'` setting control
 (`presets`, `TemplatePreset`) and `CompositeTypeDef.demo`
@@ -65,8 +65,8 @@ register into maps the engine never reads. So every entry is a factory receiving
 host's SDK, and node classes are defined inside it. `registerNodeKinds` refuses a class
 without the host's `@SignalNode` metadata (that mistake surfaces at load, not in a
 graph). Types: `packages/plugin-sdk` (types only; `apiVersion` 2, package version
-0.2.0 — the README states the package version is `0.<apiVersion>.x`; not yet
-published to npm).
+0.2.1 — the README states the package version is `0.<apiVersion>.x`; 0.2.0 is
+published to npm, 0.2.1 not yet).
 
 **API version.** `PLUGIN_API_VERSION = 2` (`manifest.ts`; editor
 `EDITOR_SHARED_SDK.apiVersion` 2). `PluginHost.load` marks a plugin whose
@@ -120,8 +120,8 @@ the manager does not call `convertLegacy`.
 `vspark_plugin_template` each have a pushed branch `feature/plugin-api-2` porting
 them to API 2 (Spotify: song request, five queue commands and the playback controls
 as steps, 7 presets, legacy converters; `spotify_chat_command` dropped). Their
-`package.json` still depends on `@vspark/plugin-sdk` `^0.1.0` until 0.2.0 is
-published. Both are ported to step-input templates (Spotify `d7e80a6`, template
+The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
+(commit `565b12c`); its later commits need 0.2.1. Both are ported to step-input templates (Spotify `d7e80a6`, template
 `17b464a`, same branches):
 
 - Spotify: Song request inputs Song `${message}` and Viewer `${user}`; the
