@@ -10,8 +10,7 @@ implemented on branch `feature/action-triggers-steps`, not yet released;
 `aa28865a`) adds an optional `category` on `PartDef` / `ActionPresetDef` /
 `SinkStepDef`, and later on the same branch the composite `'template'` setting control
 (`presets`, `TemplatePreset`) and `CompositeTypeDef.demo`
-([composites.md](composites.md#template-presets), [#demo-data](composites.md#demo-data)) — also unpublished (publish via tag `plugin-sdk-v0.2.1`, needs the
-user's go-ahead); see [actions.md](actions.md#categories). **Step inputs as
+([composites.md](composites.md#template-presets), [#demo-data](composites.md#demo-data)) — published to npm 2026-12-07 (tag `plugin-sdk-v0.2.1`); see [actions.md](actions.md#categories). **Step inputs as
 templates** (phase 4b, commit `5354f9a6`): implemented on the same branch —
 **Decided** (user, 2026-12-05): the API 2 SDK typings change before 0.2.0 is
 published (done: `TriggerField`, trigger `fields` / `rank` / `recordKeys`,
@@ -65,8 +64,8 @@ register into maps the engine never reads. So every entry is a factory receiving
 host's SDK, and node classes are defined inside it. `registerNodeKinds` refuses a class
 without the host's `@SignalNode` metadata (that mistake surfaces at load, not in a
 graph). Types: `packages/plugin-sdk` (types only; `apiVersion` 2, package version
-0.2.1 — the README states the package version is `0.<apiVersion>.x`; 0.2.0 is
-published to npm, 0.2.1 not yet).
+0.2.1 — the README states the package version is `0.<apiVersion>.x`; 0.2.0 and 0.2.1
+are published to npm).
 
 **API version.** `PLUGIN_API_VERSION = 2` (`manifest.ts`; editor
 `EDITOR_SHARED_SDK.apiVersion` 2). `PluginHost.load` marks a plugin whose

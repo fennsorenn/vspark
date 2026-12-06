@@ -379,10 +379,10 @@ already-placed instances show Custom (an observed consequence, not a user decisi
 
 ### Plugin SDK and first user
 
-- Plugin SDK 0.2.1 (unpublished) adds `'template'` to the control union, `presets?`
+- Plugin SDK 0.2.1 (published 2026-12-07) adds `'template'` to the control union, `presets?`
   and `TemplatePreset`, plus a README paragraph.
-- First user: the Spotify plugin (separate repo `vspark_spotify`, commit 5185bfc, not
-  pushed until SDK 0.2.1 is published) — three looks each for now playing
+- First user: the Spotify plugin (separate repo `vspark_spotify`, commit 5185bfc on
+  `feature/plugin-api-2`, pushed) — three looks each for now playing
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
 
@@ -425,9 +425,9 @@ get it too (the user chose to include the Spotify plugin).
 
 ### Plugin SDK
 
-SDK 0.2.1 (unpublished) adds `CompositeTypeDef.demo` to `index.d.ts`, with a README
+SDK 0.2.1 (published 2026-12-07) adds `CompositeTypeDef.demo` to `index.d.ts`, with a README
 paragraph and example. The Spotify plugin (separate repo `vspark_spotify`, commit
-7545f96) adds demo data; not pushed, waits on the SDK 0.2.1 publish.
+7545f96) adds demo data; pushed on `feature/plugin-api-2` with the bump to `^0.2.1` (c2c309d).
 
 ### Tests
 

@@ -3,7 +3,7 @@
 **Status: in progress — the trigger → steps model is implemented (plan phases
 1–3) and plugin API 2 is implemented in this repo (phase 4), on branch
 `feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk`
-0.2.0 / 0.2.1 are not yet published and the Spotify / template ports are unreleased branches.
+0.2.0 / 0.2.1 are published to npm; the Spotify / template ports are unreleased branches.
 Step inputs as templates (phase 4b, commit `5354f9a6`) is implemented on the
 same branch, unreleased. Phase 5 (e2e, controls bless) remains.**
 
@@ -11,7 +11,7 @@ same branch, unreleased. Phase 5 (e2e, controls bless) remains.**
 `3a9bbb0e`, same branch, unreleased): trigger / step / preset
 [categories](#categories), category tabs in the drawer, drawer-card buttons
 replacing the editor's slot mode, list grouping by category or type, visual
-polish. `@vspark/plugin-sdk` 0.2.1 (adds `category`) is not yet published.
+polish. `@vspark/plugin-sdk` 0.2.1 (adds `category`) is published (2026-12-07).
 See
 [plans/action-triggers-steps.md](../plans/action-triggers-steps.md) (the
 remodel) and [plans/actions.md](../plans/actions.md) (the original Actions
