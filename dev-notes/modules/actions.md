@@ -2,10 +2,17 @@
 
 **Status: in progress — the trigger → steps model is implemented (plan phases
 1–3) and plugin API 2 is implemented in this repo (phase 4), on branch
-`feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk` 0.2.0
-is not yet published and the Spotify / template ports are unreleased branches.
+`feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk`
+0.2.0 / 0.2.1 are not yet published and the Spotify / template ports are unreleased branches.
 Step inputs as templates (phase 4b, commit `5354f9a6`) is implemented on the
-same branch, unreleased. Phase 5 (e2e, controls bless) remains.** See
+same branch, unreleased. Phase 5 (e2e, controls bless) remains.**
+
+**Actions UI rework implemented** (2026-12-06, commits `aa28865a`,
+`3a9bbb0e`, same branch, unreleased): trigger / step / preset
+[categories](#categories), category tabs in the drawer, drawer-card buttons
+replacing the editor's slot mode, list grouping by category or type, visual
+polish. `@vspark/plugin-sdk` 0.2.1 (adds `category`) is not yet published.
+See
 [plans/action-triggers-steps.md](../plans/action-triggers-steps.md) (the
 remodel) and [plans/actions.md](../plans/actions.md) (the original Actions
 plan). Behaviors getting the same stored-graph treatment is implemented — see
@@ -51,9 +58,11 @@ otherwise):
   toggle/cycle).
 - **Decided (user, 2026-12-04):** the drawer has three modes — Actions
   (presets), Triggers, Steps — each grouped by source (All / Built-in / per
-  plugin).
+  plugin). (The source tabs were replaced by category tabs — see the
+  2026-12-06 decisions below.)
 - **Decided (user, 2026-12-04):** the action list can be grouped by step or by
-  trigger. (Supersedes the earlier "grouped by kind".)
+  trigger. (Supersedes the earlier "grouped by kind"; extended by the
+  2026-12-06 grouping decision below.)
 - **Decided (user, 2026-12-04):** built-in actions of the former kinds are
   converted automatically; existing `spotify_chat_command` actions are
   dropped, not converted.
@@ -69,6 +78,19 @@ otherwise):
   payload from key → template rows with an option to forward the received
   payload; stored bindings are migrated. See
   [Trigger fields and step inputs](#trigger-fields-and-step-inputs).
+- **Decided (user, 2026-12-06):** drawer cards get buttons *use as trigger* /
+  *add to action* (acting on the current action) and *new action*, replacing
+  the editor's slot mode (*Change trigger* / *Change step* / *Add step* arming
+  the drawer).
+- **Decided (user, 2026-12-06):** the action list can be grouped by trigger
+  category (default), step category, trigger type or step type.
+- **Decided (user, 2026-12-06):** categories are declared on the trigger /
+  step / preset defs; the drawer tabs use the same categories; a plugin may
+  declare any category, and a plugin type without one is in a category named
+  after the plugin (Spotify declares none → "Spotify").
+- **Decided (user, 2026-12-06):** slot mode is removed; the editor's *Change
+  trigger* / *Add step* only switch the drawer mode; the per-step *Change*
+  button is removed — swapping a step is add + remove.
 
 The fingerprint-based boot regeneration was *proposed, not decided* in the
 original plan; it is implemented as proposed (below).
@@ -89,7 +111,7 @@ original plan; it is implemented as proposed (below).
 | `packages/backend/src/signal/nodes/text_format.ts`, `signal/textTemplate.ts` | The formatter nodes step inputs are rendered with (`text_format`, `format_number`, `format_record`); the shared renderer (dot paths via `pathLookup`, `evalArithmetic`). |
 | `packages/backend/src/logic/manager.ts` | Runs action-owned graphs (skips non-runnable actions); injects the action's settings into `settings` nodes. |
 | `packages/frontend/src/mesh/actions.ts` | Read hooks + tab-authored writes. |
-| `packages/frontend/src/components/editor/actions/` | `ActionsPanel` (list), `ActionEditor` (main view), `ActionKindDrawer` (bottom drawer), `TriggerForms` / `StepForms` (part forms, `StepInputs` / `TemplateInput`), `modelKeys.ts` (i18n keys), `useAddAction`, shared fields / inputs (`fields.tsx`, `draftInputs.tsx`, `FieldEditor.tsx`, `responseFields.ts`, `SchemaForm.tsx`, `ShortcutRecorder.tsx`, `keymap.ts`, `parts.tsx`, `kindKeys.ts`). |
+| `packages/frontend/src/components/editor/actions/` | `ActionsPanel` (list), `ActionEditor` (main view), `ActionKindDrawer` (bottom drawer), `TriggerForms` / `StepForms` (part forms, `StepInputs` / `TemplateInput`), `modelKeys.ts` (i18n keys), `useCategoryLabel.ts` (category labels), `actions.css` (styling), `useAddAction`, shared fields / inputs (`fields.tsx`, `draftInputs.tsx`, `FieldEditor.tsx`, `responseFields.ts`, `SchemaForm.tsx`, `ShortcutRecorder.tsx`, `keymap.ts`, `parts.tsx`, `kindKeys.ts`). |
 | `packages/frontend/src/help/content/{en,de}/actions.md` | Help page. |
 
 ## Data
@@ -206,19 +228,22 @@ a user decision.
 
 ### Registries
 
-- `TriggerTypeDef { type, label, icon, labelKey?, fields, rank?,
+- `TriggerTypeDef { type, label, icon, labelKey?, category?, fields, rank?,
   recordKeys?, defaultCooldown?, shapeFields?, defaults, normalize,
   build(b, shape) → { fire, fields, rank?, afterRun? }, preview, form?,
   plugin? }`
-- `StepTypeDef { type, label, icon, labelKey?, inputs?, defaultTrigger?,
+- `StepTypeDef { type, label, icon, labelKey?, category?, inputs?, defaultTrigger?,
   shapeFields?, defaults, normalize, build(b, shape, ctx), preview, form?,
   plugin? }` with `StepContext { fire, inputs, fields, counter,
   format(field, 'text' | 'number' | 'record', x, y) }` — `inputs` are the
   rendered inputs by name, `fields` the trigger's field outputs, `format`
   adds another formatter fed by every placeholder whose template is the
   step setting `field`.
-- `ActionPresetDef { id, label, icon, trigger | null, steps[], stepMode?,
-  options?, plugin? }`
+- `ActionPresetDef { id, label, icon, category?, trigger | null, steps[],
+  stepMode?, options?, plugin? }`
+
+(`category?` is on the shared `PartDef` base of trigger and step types; see
+[Categories](#categories).)
 
 `build` gets a `TemplateBuilder` (`PartBuilder`): node ids are local to the
 part and prefixed in the graph (`''` trigger, `opt_` options, `s<i>_` step
@@ -424,7 +449,7 @@ such actions stay as former plugin kinds.
 
 | Method + path | Purpose |
 |---|---|
-| `GET /api/action-kinds` | `{ kinds, triggers, steps, presets }` — stored kinds; trigger types with `fields`, `rank` and defaults; step types with `inputs` and defaults; presets with their resulting settings. Each with `plugin`. |
+| `GET /api/action-kinds` | `{ kinds, triggers, steps, presets }` — stored kinds; trigger types with `fields`, `rank` and defaults; step types with `inputs` and defaults; presets with their resulting settings. Each with `plugin` and `category`. |
 | `GET /api/projects/:projectId/actions` | List, with `graphId`, `modified`, `templateUpdateAvailable`, `missingGraph`. |
 | `POST /api/projects/:projectId/actions` | Create (`CreateAction`: `id?`, `kind`, `name?`, `enabled?`, `settings?`); writes the graph. |
 | `GET /api/actions/:id` | One action (same read model). |
@@ -434,6 +459,37 @@ such actions stay as former plugin kinds.
 
 All writes go through the mesh collections (mesh.md principle 5). MCP tools for
 Actions do not exist yet.
+
+## Categories
+
+(Implemented 2026-12-06, commit `aa28865a`.) Trigger types, step types,
+presets and `sinkStep`'s def carry an optional `category?: string`
+(`actionModel.ts`). Categories are declared on the defs (**decided**, user,
+2026-12-06); the drawer tabs and the list's category groupings use them.
+
+- `BUILTIN_CATEGORIES`, in display order: `chat`, `stream`, `input`,
+  `automation`, `animation`, `avatar`, `media`, `scene`.
+- `categoryOf(def)`: a built-in id → itself; a plugin def with another id →
+  `plugin:<pluginId>:<id>`; a plugin def without one → `plugin:<pluginId>`;
+  otherwise `other`.
+- `presetCategory(p)`: the preset's own category, else its first step's.
+- `compareCategories`: built-ins in display order, then plugin categories by
+  id, `other` last.
+- Built-in assignments: `hotkey` → input; `chat_command` / `chat_message` /
+  `chat_keyword` / `keyword_combo` → chat; `redemption` → stream;
+  `named_trigger` → automation; `reply` → chat; `send_trigger` → automation;
+  response steps via `RESPONSE_CATEGORIES` (`play_clip` / `spawn_clip` →
+  animation, `play_sound` / `play_video` / `control_media` → media,
+  `set_expression` → avatar, `set_property` / `set_layer_property` → scene).
+- Labels (`frontend/.../actions/useCategoryLabel.ts`): a built-in →
+  `actions:categories.<id>`; `plugin:<p>` → the plugin's display name from
+  the plugin mesh doc; `plugin:<p>:<id>` → `categories.<id>` in the plugin's
+  namespace, falling back to the id.
+- `GET /api/action-kinds` reports `category` on triggers, steps and presets.
+- Plugins: `category?` on `PartDef`, `ActionPresetDef`, `SinkStepDef` in
+  `@vspark/plugin-sdk` 0.2.1 (README paragraph). A plugin may declare any
+  category (**decided**); Spotify declares none, so its types appear under
+  "Spotify".
 
 ## Editor
 
@@ -455,17 +511,25 @@ Actions do not exist yet.
 
 Left-dock tab `actions`, after Logic; the selected action's settings show in
 the main view (`ActionEditor.tsx`, rendered by `Editor.tsx` when
-`leftTab === 'actions'`). The list groups by **first step type** or by
-**trigger type** (`editorStore.actionGrouping`, toggle `vs-action-grouping`;
-in memory). Actions without a trigger / step get a "no trigger" / "no step"
-group; a missing type gets a "missing" group. An action whose kind is not
-`ACTION_KIND` (a plugin's former kind, or one whose plugin is missing) is
-grouped by its kind. A group header's `+` adds another action from that
-group's step / trigger (`settingsFromStep` / `settingsFromTrigger`). A row
-has the enable checkbox, the name, the preview (`previewAction`: trigger
-headline + option tokens, one line per step, `#n` prefixes in cycle mode) and
-status dots: Modified / Template update / No graph, **missing** (plugin
-gone, `actionRunnable` false) and **needs input** (`unmetInputs`).
+`leftTab === 'actions'`). Grouping (`editorStore.actionGrouping`, type
+`ActionGrouping`, control `vs-action-grouping`; in memory, not persisted):
+`triggerCategory` (default), `stepCategory`, `trigger` (type) or `step`
+(type); the step groupings use the **first** step. Category groups sort by
+`compareCategories` and are labelled via `useCategoryLabel`; type groups by
+registry order. Actions without a trigger / step get a "no trigger" / "no
+step" group; a missing type gets a "missing" group. An action whose kind is
+not `ACTION_KIND` (a plugin's former kind, or one whose plugin is missing) is
+grouped by its kind. A **type** group header's `+` (`vs-action-group-add`)
+adds another action from that group's step / trigger (`settingsFromStep` /
+`settingsFromTrigger`); category groups have no `+`.
+
+A row spans several lines: line 1 has the enable checkbox, the trigger's
+icon, the name and the badges — Modified / Template update / No graph,
+**missing** (plugin gone, `actionRunnable` false) and **needs input**
+(`unmetInputs`). Below it `PreviewLine` (`parts.tsx`) renders the preview
+(`previewAction`) as a column: the trigger headline (+ option tokens), then
+one "→ step" line per step (`#n` prefixes in cycle mode), each ellipsized
+with its own tooltip. The selected row has an accent border.
 
 The Logic panel lists action graphs in their own *Action Logic* section
 (**decided** by the user), labelled with the action's name; the row's dot
@@ -473,33 +537,53 @@ switches the action itself.
 
 ### Action editor (`ActionEditor.tsx`)
 
-Trigger card (the trigger's form — `TRIGGER_FORMS` from `TriggerForms.tsx`,
-or a plugin trigger's `SchemaForm`; *Change trigger* / *Choose trigger*; a
-`HelpButton` to the trigger's help anchor) → Options (rank and per-user
-cooldown only when the trigger declares `rank` / provides `username`; cooldown; counter) → Steps
-(step mode select, per step: *Change step*, *Remove step*, `StepInputs`
-(one `TemplateInput` per input, above the step's form), `StepForm`; *Add
-step*). Then Open graph, Reset (confirmed), delete. `useSetSetting` (exported)
-confirms a shape edit on a modified graph before committing.
+Header: the trigger's icon tile, the name (`vs-action-name`), the badges
+and the Enabled toggle (`vs-action-editor-enable`). Sections with uppercase
+kickers: Trigger card (the trigger's form — `TRIGGER_FORMS` from
+`TriggerForms.tsx`, or a plugin trigger's `SchemaForm`; *Change trigger* /
+*Choose trigger*; a `HelpButton` to the trigger's help anchor) → Options
+(rank and per-user cooldown only when the trigger declares `rank` / provides
+`username`; cooldown; counter) → Steps (step mode select; per step block:
+*Remove step*, `StepInputs` (one `TemplateInput` per input, above the step's
+form), `StepForm`; *Add step*). Then Open graph, Reset (confirmed), delete.
+`useSetSetting` (exported) confirms a shape edit on a modified graph before
+committing.
 
-**Slots:** *Change trigger* / *Change step* / *Add step* set
-`editorStore.actionSlot` (`{actionId, slot: 'trigger' | 'step' (index) |
-'newStep'}`); the card is highlighted with a hint and Cancel, Esc cancels.
-The drawer then switches to the matching mode and the next card fills the
-slot (`trigger` ← `triggerDefaults`, `steps.<i>` ← `stepDefaults`).
-Observed: replacing a part does not ask separately when inputs would lose
-their placeholders (the plan suggested a warning for bindings); the inputs
-then show the missing placeholders in red. Only the modified-graph
-confirmation applies.
+*Change trigger* / *Choose trigger* / *Add step* only switch the drawer mode
+(`setActionDrawerMode('triggers' | 'steps')`); the part is then chosen with a
+drawer card's button (below). There is no per-step *Change*: swapping a step
+is add + remove (**decided**, user, 2026-12-06). The former slot mode
+(`editorStore.actionSlot` / `ActionSlot`) is removed. Observed: replacing the
+trigger does not ask separately when step inputs would lose their
+placeholders; the inputs then show the missing placeholders in red. Only the
+modified-graph confirmation applies.
 
 ### Drawer (`ActionKindDrawer.tsx`)
 
 Bottom dock while the Actions tab is open. Modes **Actions** (presets) /
-**Triggers** / **Steps** (`vs-action-drawer-mode-<mode>`), tabs All /
-Built-in / one per plugin (named after the plugin), search across tabs.
-Without a slot, a card **creates** an action (`useAddAction`, named
-"<label> <n>", selected): from the preset, with only that trigger, or with
-that step (and its default trigger). With a slot, it fills the slot.
+**Triggers** / **Steps** (`vs-action-drawer-mode-<mode>`), held in the store
+(`editorStore.actionDrawerMode`, `setActionDrawerMode`). Tabs: **All + one
+per category present** in the mode (`categoryOf` / `presetCategory`, sorted
+by `compareCategories`, labelled via `useCategoryLabel`;
+`vs-action-drawer-tab-<category>` with `:` → `-`), search across tabs. A
+header label (`vs-action-drawer-target`) shows *Editing “<name>”* for the
+open action, or a hint when none is open.
+
+Cards are divs with buttons:
+
+- `vs-action-card-new` (*New action*, always): creates an action
+  (`useAddAction`, named "<label> <n>", selected) from the preset, with only
+  that trigger, or with that step (and its default trigger).
+- `vs-action-card-use` (trigger cards, when a trigger → steps action is
+  open): replaces its trigger (`trigger` ← `triggerDefaults`) through
+  `useSetSetting`, so it confirms when the graph is modified; disabled
+  "Current trigger" when the action already has that type.
+- `vs-action-card-add` (step cards, when an action is open): appends
+  `steps.<n>` (`stepDefaults`).
+
+Styling lives in `actions.css` (classes prefixed `ac-` / `is-`, styling
+only — `vs-` stays reserved for control handles): cards, rows (selected
+accent border), editor step blocks, header and section kickers.
 
 ### Forms and i18n
 
@@ -534,21 +618,20 @@ that step (and its default trigger). With a slot, it fills the slot.
   fields suggest names in use — see
   [variables.md](variables.md#name-suggestions-editor).
 - `actions` namespace: `triggers`, `steps`, `presets`, `stepMode`, `payload`,
-  `input`, `group`, `drawer.modes`, plus editor / badge / preview keys; the
+  `input`, `group`, `drawer.modes`, `categories.<id>`, plus editor / badge / preview keys; the
   former `kinds` block is gone. Help anchors: see
   [i18n-help.md](i18n-help.md).
 
 `vs-` handles (blessed): `vs-tab-actions`, `vs-action-drawer`,
 `vs-action-drawer-mode-<mode>`, `vs-action-drawer-tab-<tab>`,
-`vs-action-drawer-search`, `vs-action-drawer-slot`,
-`vs-action-drawer-slot-cancel`, `vs-action-card-<mode>-<id>`,
+`vs-action-drawer-search`, `vs-action-drawer-target`,
+`vs-action-card-<mode>-<id>`, `vs-action-card-{new,use,add}`,
 `vs-action-grouping`, `vs-action-group-<key>`, `vs-action-group-add`,
 `vs-action-row`, `vs-action-enable`, `vs-action-editor`,
 `vs-action-editor-empty`, `vs-action-editor-enable`, `vs-action-name`,
 `vs-action-trigger-card`, `vs-action-change-trigger`, `vs-action-options`,
 `vs-action-steps`, `vs-action-step-<i>`, `vs-action-step-mode`,
-`vs-action-change-step`, `vs-action-add-step`, `vs-action-remove-step`,
-`vs-action-slot-hint`, `vs-action-slot-cancel`, `vs-action-inputs`,
+`vs-action-add-step`, `vs-action-remove-step`, `vs-action-inputs`,
 `vs-action-input-<name>`, `vs-action-placeholder`,
 `vs-action-placeholder-missing`, `vs-action-payload-{add,key,value,remove,forward}`,
 the field
@@ -569,6 +652,9 @@ overlive events delivered through `OverliveManager`'s routing),
 preset, legacy converter); frontend `actions`, `actions.kinds`,
 `plugins.registry`, `plugins.loader`; e2e
 `cov-actions.spec.ts`, `cov-actions-kinds.spec.ts`, `cov-plugins.spec.ts`.
+Categories: shared `actions.model.edges`, backend `api.actions` (category in
+`/action-kinds`), frontend `actions` / `plugins.registry` (card buttons,
+category tabs, grouping default).
 
 ## Extending
 
@@ -581,7 +667,8 @@ preset, legacy converter); frontend `actions`, `actions.kinds`,
    through `b.setting` / `b.value`; stable local node ids — they are part of
    the fingerprint), `preview`, `shapeFields` for anything structural.
    Optional parts are switched by value settings (`if_else`, empty strings)
-   rather than made shape.
+   rather than made shape. Set `category` (a `BUILTIN_CATEGORIES` id, or
+   for plugins any id — label `categories.<id>` in the plugin namespace).
 2. A form in `TRIGGER_FORMS` (built-ins) or a declarative `form` (plugins).
 3. i18n `triggers.<type>.label|description` in en + de, a `{#<type>}` section
    in `help/content/{en,de}/actions.md` (the trigger card's `HelpButton`
@@ -590,7 +677,8 @@ preset, legacy converter); frontend `actions`, `actions.kinds`,
 
 ### A new step type
 
-`addStep({...})` (plugins: `registerStepType`) with `inputs` (text / number
+`addStep({...})` (plugins: `registerStepType`) with a `category` (response
+steps: `RESPONSE_CATEGORIES`) and `inputs` (text / number
 templates, `default` e.g. `${message}`) for anything that should come from
 the trigger; `build(b, shape, ctx)` wires `ctx.fire` into its entry and reads
 `ctx.inputs.<name>` (already rendered); `ctx.format` adds a formatter for
@@ -607,7 +695,8 @@ into the sink's port of the same name; its label is the plugin's `steps.<type>.l
 ### A preset
 
 Push an `ActionPresetDef` (plugins: `registerActionPreset`) and add
-`presets.<id>.label|description`.
+`presets.<id>.label|description`. `category` is optional (defaults to the
+first step's).
 
 Changing a template is safe: unmodified graphs are regenerated at the next
 boot; modified ones show "Template update".
@@ -637,11 +726,14 @@ loaders register them (the editor skips converters) — see
   (all built-in now).
 - `PLUGIN_ACTIONS_SDK` (`sdk.actions`): `sinkStep`, `commandNames`,
   `commandPattern`, `escapeRegExp`, `rewardPattern`, `normalizeRank`,
-  `normalizeCooldown`, `sources`. Typings: `packages/plugin-sdk` 0.2.0
+  `normalizeCooldown`, `sources`. Typings: `packages/plugin-sdk` 0.2.1 (0.2.0 + `category?` on
+  `PartDef` / `ActionPresetDef` / `SinkStepDef`)
   (`TriggerTypeDef` with `fields` / `rank` / `recordKeys`, `TriggerField`,
   `TriggerParts`, `StepTypeDef`, `StepInput`, `RankOuts`, `StepContext` incl.
   `format`, `ActionPresetDef`, `LegacyConverter`, `SinkStepDef` incl.
-  `inputs`, `TemplateBuilder` incl. `value()`); not yet published to npm.
+  `inputs`, `TemplateBuilder` incl. `value()`); not yet published to npm
+  (publishing needs the user's go-ahead; tag `plugin-sdk-v0.2.1` → GitHub
+  workflow).
 
 ## Known gaps (observed, not decided)
 

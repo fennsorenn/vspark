@@ -6,7 +6,10 @@
 CI, the npm publish of the SDK) lives outside this repo. **Plugin API 2** (Actions
 remodel phase 4, [plans/action-triggers-steps.md](../plans/action-triggers-steps.md)):
 implemented on branch `feature/action-triggers-steps`, not yet released;
-`@vspark/plugin-sdk` 0.2.0 is not yet published to npm. **Step inputs as
+`@vspark/plugin-sdk` 0.2.0 is not yet published to npm; 0.2.1 (2026-12-06, commit
+`aa28865a`) adds an optional `category` on `PartDef` / `ActionPresetDef` /
+`SinkStepDef` — also unpublished (publish via tag `plugin-sdk-v0.2.1`, needs the
+user's go-ahead); see [actions.md](actions.md#categories). **Step inputs as
 templates** (phase 4b, commit `5354f9a6`): implemented on the same branch —
 **Decided** (user, 2026-12-05): the API 2 SDK typings change before 0.2.0 is
 published (done: `TriggerField`, trigger `fields` / `rank` / `recordKeys`,
