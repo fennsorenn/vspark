@@ -102,7 +102,7 @@ test('an api_key plugin provider: add, edit and check an account in the Accounts
   await form.locator('.vs-plugin-apikey-save').click();
   const row = block.locator('.vs-plugin-account-row');
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('My server');
+  await expect(row.locator('.vs-plugin-account-label')).toHaveValue('My server');
   await expect(row).toContainText('Connected');
   // The secret is never sent back to the tab: editing shows it as kept.
   await row.locator('.vs-plugin-apikey-edit').click();
