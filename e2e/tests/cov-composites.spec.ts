@@ -8,8 +8,9 @@ import type { APIRequestContext } from '@playwright/test';
  * dissolve it, asserted by REST read-back.
  *
  *   1. Compose: place an Alert, set its Message (caption + template), switch
- *      its Trigger to a named trigger (graph head node), set the Gap (clock
- *      rate), then Dissolve (marker gone).
+ *      its Trigger to a named trigger (graph head node), set the Gap (show
+ *      sequencer), switch a plugin's section on and off (and the add-on
+ *      settings), then Dissolve (marker gone).
  *   2. Scene: place a 3D Chat Overlay and dissolve it from the tree's
  *      right-click menu.
  */
@@ -121,17 +122,47 @@ test('cov-composites: place, configure and dissolve an alert', async ({
     'alert'
   );
 
-  // Gap → the queue clock's rate.
+  // Gap → the pause the show sequencer leaves after each alert.
   const gap = page.locator('.vs-composite-setting-gap');
   await gap.fill('2');
   await gap.press('Enter');
   await expect
     .poll(
       async () =>
-        ((await graphNode(request, parts.queue, 'clock'))?.defaultConfig as Doc)
-          ?.hz
+        ((await graphNode(request, parts.queue, 'seq'))?.defaultConfig as Doc)
+          ?.gap
     )
-    .toBe(0.5);
+    .toBe(2);
+
+  // A plugin's section (the hello fixture's extension): its switch adds the
+  // plugin's node to the queue graph and shows the add-on settings.
+  const ext = page.locator('.vs-composite-extension-hello-wave');
+  await ext.locator('.vs-composite-extension-toggle').click();
+  await expect
+    .poll(async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind)
+    .toBe('hello_greet');
+  await page.locator('select.vs-composite-setting-overrun').selectOption('cut');
+  await expect
+    .poll(
+      async () =>
+        ((await graphNode(request, parts.queue, 'seq'))?.defaultConfig as Doc)
+          ?.overrun
+    )
+    .toBe('cut');
+  const wait = page.locator('.vs-composite-setting-readyTimeout');
+  await wait.fill('5');
+  await wait.press('Enter');
+  await expect
+    .poll(
+      async () =>
+        ((await graphNode(request, parts.queue, 'seq'))?.defaultConfig as Doc)
+          ?.readyTimeout
+    )
+    .toBe(5);
+  await ext.locator('.vs-composite-extension-toggle').click();
+  await expect
+    .poll(async () => await graphNode(request, parts.queue, 'x_hello_wave'))
+    .toBeUndefined();
 
   // A part can't be deleted on its own (REST), only with the composite.
   expect(

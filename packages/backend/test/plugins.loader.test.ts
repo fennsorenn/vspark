@@ -54,7 +54,7 @@ describe('loading a plugin', () => {
       triggers: ['hello_wave'],
       steps: ['hello_greet'],
       presets: ['hello_wave_greet'],
-      composites: ['hello_banner', 'hello_wave'],
+      composites: ['hello_banner'],
     });
     expect(NODE_REGISTRY.has('hello_greet')).toBe(true);
     expect(pullValue('hello_greet', 'text', { name: 'Ada' })).toBe('Hello, Ada!');

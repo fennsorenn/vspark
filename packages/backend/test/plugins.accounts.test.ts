@@ -183,6 +183,17 @@ describe('provider info and guards', () => {
         appFields: [{ path: 'clientId', label: 'account.clientId' }],
         redirectUri: oauthRedirectUri(),
       },
+      {
+        id: 'hello:key',
+        label: 'account.keyProvider',
+        kind: 'api_key',
+        appFields: [],
+        accountFields: [
+          { path: 'baseUrl', label: 'account.baseUrl', required: true },
+          { path: 'apiKey', label: 'account.apiKey', secret: true, required: true },
+        ],
+        redirectUri: oauthRedirectUri(),
+      },
     ]);
   });
 

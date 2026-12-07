@@ -12,7 +12,8 @@ import { seedProjectScene } from '../fixtures/seed';
  *   vs-plugins-registry-remove, vs-plugins-registry-reset, vs-plugins-close,
  *   vs-plugin-app-field, vs-plugin-account-connect, vs-plugin-account-setup,
  *   vs-action-schema-field, vs-action-drawer-mode-steps, vs-action-card-steps-*, vs-action-drawer-tab-*,
- *   vs-action-drawer-search.
+ *   vs-action-drawer-search, vs-plugin-apikey-new / -form / -label / -field-* /
+ *   -save / -cancel / -edit / -check.
  *
  * Installing from a registry needs an https registry and is covered by the
  * backend tests (plugins.manager.test.ts); accounts are created only by a
@@ -82,4 +83,34 @@ test('a plugin provider in the Accounts window; plugin step in the action drawer
       return (await res.json()).data.find((a: { settings: any }) => a.settings?.steps?.['0']?.type === 'hello_greet')?.settings.steps['0'].name;
     })
     .toBe('Ada');
+});
+
+test('an api_key plugin provider: add, edit and check an account in the Accounts window', async ({ page, request }) => {
+  const { projectId } = await seedProjectScene(request);
+  await page.goto(`/editor/${projectId}`);
+  await page.locator('.vs-topbar-accounts').click();
+  const block = page.locator('.vs-plugin-accounts-hello-key');
+  await expect(block).toBeVisible();
+  await block.locator('.vs-plugin-apikey-new').click();
+  const form = block.locator('.vs-plugin-apikey-form');
+  await form.locator('.vs-plugin-apikey-cancel').click();
+  await expect(form).toHaveCount(0);
+  await block.locator('.vs-plugin-apikey-new').click();
+  await form.locator('.vs-plugin-apikey-label').fill('My server');
+  await form.locator('.vs-plugin-apikey-field-baseUrl').fill('http://127.0.0.1:9/v1');
+  await form.locator('.vs-plugin-apikey-field-apiKey').fill('sk-e2e');
+  await form.locator('.vs-plugin-apikey-save').click();
+  const row = block.locator('.vs-plugin-account-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('My server');
+  await expect(row).toContainText('Connected');
+  // The secret is never sent back to the tab: editing shows it as kept.
+  await row.locator('.vs-plugin-apikey-edit').click();
+  await expect(form.locator('.vs-plugin-apikey-field-apiKey')).toHaveValue('');
+  await expect(form.locator('.vs-plugin-apikey-field-baseUrl')).toHaveValue('http://127.0.0.1:9/v1');
+  await form.locator('.vs-plugin-apikey-field-baseUrl').fill('http://127.0.0.1:9/v2');
+  await form.locator('.vs-plugin-apikey-save').click();
+  await expect(form).toHaveCount(0);
+  await row.locator('.vs-plugin-apikey-check').click();
+  await expect(row).toContainText('Connected');
 });

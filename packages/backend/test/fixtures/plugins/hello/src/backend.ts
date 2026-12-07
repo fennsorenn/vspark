@@ -30,6 +30,18 @@ export default function backend(sdk: any) {
         auth: { kind: 'oauth_pkce', authorizeUrl: 'https://example.test/authorize', tokenUrl: 'https://example.test/token', scopes: ['a'], appFields: [{ path: 'clientId', control: 'text', label: 'account.clientId' }] },
         fetchIdentity: async (t: any) => ({ label: `user-${t.accessToken}`, identity: { token: t.accessToken } }),
       });
+      // SDK 0.2.2: an account made of typed-in values.
+      c.accounts.defineProvider({
+        id: 'key',
+        label: 'account.keyProvider',
+        auth: {
+          kind: 'api_key',
+          fields: [
+            { path: 'baseUrl', control: 'text', label: 'account.baseUrl', required: true },
+            { path: 'apiKey', control: 'text', label: 'account.apiKey', secret: true },
+          ],
+        },
+      });
       (globalThis as any).__helloActivations = ((globalThis as any).__helloActivations ?? 0) + 1;
       c.onDispose(() => {
         (globalThis as any).__helloDisposed = true;

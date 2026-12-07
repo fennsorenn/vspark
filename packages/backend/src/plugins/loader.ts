@@ -341,10 +341,9 @@ export class PluginHost {
     const text = (key: string) => en[key] ?? key;
     for (const preset of shared.compositePresets ?? [])
       registerBuiltinComposite(id, feedCompositePayload(id, preset, text));
-    for (const def of shared.compositeExtensions ?? []) {
+    // Not in the summary: it counts placeable widgets, which these are not.
+    for (const def of shared.compositeExtensions ?? [])
       registerCompositeExtension(id, def);
-      plugin.summary.composites.push(def.id);
-    }
   }
 
   /** Undo everything a plugin registered (failed activation, shutdown). */

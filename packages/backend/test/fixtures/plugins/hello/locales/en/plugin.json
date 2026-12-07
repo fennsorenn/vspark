@@ -3,5 +3,7 @@
   "field": { "name": "Name" },
   "triggers": { "hello_wave": { "label": "Wave", "description": "Someone waves" } },
   "steps": { "hello_greet": { "label": "Hello: greet", "description": "Greets someone" } },
-  "presets": { "hello_wave_greet": { "label": "Wave back", "description": "Greets whoever waves" } }
+  "presets": { "hello_wave_greet": { "label": "Wave back", "description": "Greets whoever waves" } },
+  "account": { "keyProvider": "Hello key", "baseUrl": "Server address", "apiKey": "API key" },
+  "group": { "wave": "Wave back" }
 }
