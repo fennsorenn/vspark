@@ -114,6 +114,12 @@ export interface LearnedRuntimeStatus {
   present?: number;
   model?: string;
   retarget?: { enabled: boolean; active: boolean; reason: string | null };
+  refine?: {
+    enabled: boolean;
+    active: boolean;
+    reason: string | null;
+    fx?: number;
+  };
   settings?: {
     fps: number;
     historyShift: 'none' | 'every' | 'alternate' | null;

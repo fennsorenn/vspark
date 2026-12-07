@@ -476,6 +476,12 @@
     "retarget": "Retarget",
     "retargetLabel": "Fit to the avatar's proportions",
     "retargetInactive": "Not applied: {{reason}}",
+    "refine": "Screen fit",
+    "refineLabel": "Match arms and hands to the camera image",
+    "refineInactive": "Not applied: {{reason}}",
+    "refineUnsupported": "Not available in this runtime version",
+    "refineFx": "Focal length",
+    "refineFxHint": "The camera's focal length in image widths: 0.5 / tan(half the horizontal field of view). 1.0 is about 53°, a wide webcam (78°) about 0.62. The result changes little with it.",
     "tracker": "Tracker",
     "trackerOptions": {
       "mg3": "Merger mg3 (default)",

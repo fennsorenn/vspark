@@ -2427,12 +2427,15 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     camera?: number;
     port?: number;
     retarget?: boolean;
+    screenRefine?: boolean;
+    refineFx?: number;
     fps?: number;
     historyShift?: 'none' | 'every' | 'alternate';
     tracker?: string;
   };
   const camera = cfg.camera ?? 0;
   const retarget = cfg.retarget ?? false;
+  const screenRefine = cfg.screenRefine ?? false;
   const fps = cfg.fps ?? 10;
   const historyShift = cfg.historyShift ?? 'none';
   const tracker = cfg.tracker ?? 'mg3';
@@ -2441,6 +2444,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   );
   const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
   const [port, setPort] = useState(cfg.port ?? LEARNED_TRACKER_PORT);
+  const [refineFx, setRefineFx] = useState(cfg.refineFx ?? 1);
   const [cameras, setCameras] = useState<
     Array<{ index: number; name: string }>
   >([]);
@@ -2645,6 +2649,75 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
                 })}
               </div>
             )}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+        <span style={labelStyle}>{t('learned.refine')}</span>
+        <div style={{ flex: 1 }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              cursor: 'pointer',
+              fontSize: 12,
+              color: '#ccc',
+            }}
+          >
+            <input
+              type="checkbox"
+              className="vs-learned-refine"
+              checked={screenRefine}
+              onChange={(e) => save({ screenRefine: e.target.checked })}
+              style={{ cursor: 'pointer' }}
+            />
+            {t('learned.refineLabel')}
+          </label>
+          {screenRefine &&
+            status?.state === 'running' &&
+            !status.refine?.active && (
+              <div
+                className="vs-learned-refine-state"
+                style={{ fontSize: 10, color: '#facc15' }}
+              >
+                {status.refine
+                  ? t('learned.refineInactive', {
+                      reason: status.refine.reason ?? '',
+                    })
+                  : t('learned.refineUnsupported')}
+              </div>
+            )}
+          {screenRefine && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 4,
+              }}
+              title={t('learned.refineFxHint')}
+            >
+              <span style={{ fontSize: 11, color: '#999' }}>
+                {t('learned.refineFx')}
+              </span>
+              <NumInput
+                className="vs-learned-refine-fx"
+                value={refineFx}
+                step={0.05}
+                min={0.2}
+                max={10}
+                precision={2}
+                style={{ flex: 1 }}
+                onChange={(v) => setRefineFx(v)}
+                onCommit={(v) => {
+                  const fx = Math.min(10, Math.max(0.2, v));
+                  setRefineFx(fx);
+                  save({ refineFx: fx });
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
