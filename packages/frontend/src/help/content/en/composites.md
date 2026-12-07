@@ -71,6 +71,24 @@ out. Alerts that arrive at once wait in a queue and play one after another.
 - **Show for** — how long the alert stays up, fades included.
 - **Gap between** — how long the queue waits before the next alert.
 
+### Add-ons {#extensions}
+
+Plugins can add a section to an alert — for example a text-to-speech plugin
+that reads the message out. Each one shows as a switch under the alert's
+settings; turn it on to add it to this alert, with its own settings below it.
+Without the plugin installed the section does not show, and an alert that
+already uses it keeps working without it.
+
+Once an add-on is on, two more settings appear under **Add-ons**:
+
+- **Wait for add-ons** — an alert waits until its add-ons are ready (for
+  example, until the speech is generated) before it shows, at most this many
+  seconds.
+- **When an add-on runs longer** — what happens when the alert's time is up
+  while an add-on is still busy (a long message is still being read):
+  **Let it finish after the alert**, **Keep the alert up until it is done**
+  (the alert holds before it fades out), or **Stop it with the alert**.
+
 ## Chat overlays {#chat}
 
 - **Chat Overlay** (2D) and **Chat Overlay (3D)** show the latest chat messages of

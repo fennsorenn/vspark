@@ -265,6 +265,10 @@ export interface CompositeTypeDef {
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;
+  /** Writes that bring an instance to the structure extensions build on (an
+   *  instance placed by an older build), applied before an extension is
+   *  enabled. Absent: the type cannot be extended. */
+  prepareExtensions?: (v: CompositeView) => FieldWrite[];
 }
 
 /** The document playing `role`, or undefined when it is gone. */
@@ -639,7 +643,10 @@ export const ALERT_TRIGGER_SPECS: Record<AlertTrigger, TriggerSpec> = {
 
 /** The trigger node's edges into the alert's queue graph. */
 export function alertTriggerEdges(
-  trigger: AlertTrigger
+  trigger: AlertTrigger,
+  /** Also carry the trigger's data through the queue (`pack.data`) — alerts
+   *  placed since extensions exist do; older ones until they are prepared. */
+  withData = false
 ): GraphEdgeDescriptor[] {
   const port = ALERT_TRIGGER_SPECS[trigger].dataPort;
   const e = (
@@ -658,6 +665,7 @@ export function alertTriggerEdges(
   return [
     e('event', 'pack', 'fire', 'event'),
     e(port, 'fmt', 'values', 'value'),
+    ...(withData ? [e(port, 'pack', 'data', 'value')] : []),
     ...(trigger === 'named' ? [e('payload', 'fmt', 'payload', 'value')] : []),
   ];
 }
@@ -694,6 +702,141 @@ const isPlatform = (read: (k: string) => unknown) =>
 
 const evPath = (port: string) => `descriptor.nodes.ev.defaultConfig.${port}`;
 
+/** Graph node ids a composite extension adds start with this (`x_<extension
+ *  id>`), so the host can tell them from the composite's own nodes. */
+export const EXTENSION_NODE_PREFIX = 'x_';
+
+/** Whether the alert's queue packs the trigger's data (`pack.data`). */
+function packCarriesData(v: CompositeView): boolean {
+  const pack = graphNode(v, ALERT_COMPOSITE, 'queue', 'pack');
+  const fields = (pack?.defaultConfig as Doc | undefined)?.fields;
+  return Array.isArray(fields) && fields.includes('data');
+}
+
+/** The alert's show sequencer (absent in alerts placed before extensions). */
+const sequencerOf = (v: CompositeView) =>
+  graphNode(v, ALERT_COMPOSITE, 'queue', 'seq');
+
+/** Whether any composite extension has nodes in the alert's queue graph. */
+function hasExtensionNodes(v: CompositeView): boolean {
+  const p = partDoc(v, ALERT_COMPOSITE, 'queue');
+  return (
+    !!p &&
+    graphOf(p.doc).nodes.some((n) => n.id.startsWith(EXTENSION_NODE_PREFIX))
+  );
+}
+
+/** The alert sequencer's edges into the queue graph (see `show_sequencer`). */
+export const ALERT_SEQUENCER_EDGES: GraphEdgeDescriptor[] = [
+  gEdgeOf('pack', 'event', 'seq', 'kick', 'event'),
+  gEdgeOf('queue', 'size', 'seq', 'pending', 'value'),
+  gEdgeOf('queue', 'popped', 'seq', 'item', 'event'),
+  gEdgeOf('seq', 'next', 'queue', 'pop', 'event'),
+  gEdgeOf('seq', 'show', 'unpack', 'event', 'event'),
+];
+
+function gEdgeOf(
+  fromNodeId: string,
+  fromPort: string,
+  toNodeId: string,
+  toPort: string,
+  kind: 'event' | 'value'
+): GraphEdgeDescriptor {
+  return {
+    fromNodeId,
+    fromPort,
+    toNodeId,
+    toPort,
+    kind,
+  } as GraphEdgeDescriptor;
+}
+
+/** The fade clip's hold end (its 3rd keyframe) and length. */
+function alertClipTiming(
+  v: CompositeView
+): { hold: number; duration: number } | undefined {
+  const clip = partDoc(v, ALERT_COMPOSITE, 'fade');
+  if (!clip) return undefined;
+  const duration = num(clip.doc.duration, 0);
+  const k = clipKeyframes(clip.doc);
+  const hold = k && k.keys.length === 4 ? k.keys[2].t : duration;
+  return { hold, duration };
+}
+
+/**
+ * Bring an alert placed before composite extensions to the structure they
+ * build on: the queue packs the trigger's data, and a show sequencer releases
+ * the alerts instead of a fixed clock (gap = clock period − clip length, so
+ * the pacing stays the same).
+ */
+function prepareAlertExtensions(v: CompositeView): FieldWrite[] {
+  const p = partDoc(v, ALERT_COMPOSITE, 'queue');
+  if (!p || sequencerOf(v)) return [];
+  const g = graphOf(p.doc);
+  const node = (id: string) => g.nodes.find((n) => n.id === id);
+  if (!node('pack') || !node('queue') || !node('unpack')) return [];
+  const w = (path: string, value: unknown): FieldWrite => ({
+    rtype: 'logic',
+    id: p.id,
+    path,
+    value,
+  });
+  const out: FieldWrite[] = [];
+
+  const trigger = readTrigger(node('ev'));
+  if (!packCarriesData(v)) {
+    const fields = (node('pack')!.defaultConfig as Doc | undefined)?.fields;
+    out.push(
+      w('descriptor.nodes.pack.defaultConfig.fields', [
+        ...(Array.isArray(fields) ? fields : []),
+        'data',
+      ])
+    );
+    if (trigger)
+      for (const e of alertTriggerEdges(trigger, true))
+        if (e.toNodeId === 'pack' && e.toPort === 'data')
+          out.push(w(`descriptor.edges.${edgeKey(e)}`, e));
+  }
+
+  const timing = alertClipTiming(v);
+  const clock = node('clock');
+  const hz = num((clock?.defaultConfig as Doc | undefined)?.hz, 0.2);
+  const period = hz > 0 ? 1 / hz : 5;
+  const gap = Math.max(
+    0,
+    Math.round((period - (timing?.duration ?? 0)) * 100) / 100
+  );
+  if (clock) out.push(...swapNodeWrites(p.id, p.doc, 'clock', null, []));
+  out.push(
+    ...edgeToggleWrites(
+      p.id,
+      p.doc,
+      [gEdgeOf('queue', 'popped', 'unpack', 'event', 'event')],
+      false
+    )
+  );
+  const clipId =
+    (node('play')?.defaultConfig as Doc | undefined)?.clipId ??
+    v.marker.parts.fade;
+  out.push(
+    w('descriptor.nodes.seq', {
+      id: 'seq',
+      kind: 'show_sequencer',
+      position: clock?.position ?? { x: 3, y: 1 },
+      defaultConfig: {
+        clipId,
+        holdAt: timing?.hold ?? 0,
+        gap,
+        readyTimeout: 20,
+        overrun: 'outlive',
+      },
+    })
+  );
+  for (const e of ALERT_SEQUENCER_EDGES)
+    out.push(w(`descriptor.edges.${edgeKey(e)}`, e));
+  return out;
+}
+
 export const ALERT_COMPOSITE: CompositeTypeDef = {
   type: 'alert',
   rootRtype: 'compose_layer',
@@ -722,7 +865,13 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
         if (!spec || !p) return [];
         const prev = graphNode(v, ALERT_COMPOSITE, 'queue', 'ev');
         if (readTrigger(prev) === next) return [];
-        return swapNodeWrites(p.id, p.doc, 'ev', spec, alertTriggerEdges(next));
+        return swapNodeWrites(
+          p.id,
+          p.doc,
+          'ev',
+          spec,
+          alertTriggerEdges(next, packCarriesData(v))
+        );
       },
     },
     {
@@ -939,6 +1088,14 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
             },
             { rtype: 'track_clip', id: clip.id, path: kfPath(end.id), value: d }
           );
+          const q = partDoc(v, ALERT_COMPOSITE, 'queue');
+          if (q && sequencerOf(v))
+            out.push({
+              rtype: 'logic',
+              id: q.id,
+              path: 'descriptor.nodes.seq.defaultConfig.holdAt',
+              value: hold,
+            });
         }
         return out;
       },
@@ -947,10 +1104,13 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
       key: 'gap',
       control: 'number',
       group: 'timing',
-      min: 0.5,
+      min: 0,
       step: 0.5,
-      // The queue releases one alert per clock tick: gap = 1 / hz.
+      // With a sequencer: the pause after each alert. In alerts placed before
+      // extensions, the queue releases one alert per clock tick: gap = 1 / hz.
       get(v) {
+        const seq = sequencerOf(v);
+        if (seq) return num((seq.defaultConfig as Doc | undefined)?.gap, 0);
         const clock = graphNode(v, ALERT_COMPOSITE, 'queue', 'clock');
         if (!clock) return undefined;
         const hz = num((clock.defaultConfig as Doc | undefined)?.hz, 0.2);
@@ -959,6 +1119,15 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
       set(v, value) {
         const p = partDoc(v, ALERT_COMPOSITE, 'queue');
         const gap = Number(value);
+        if (p && sequencerOf(v) && Number.isFinite(gap) && gap >= 0)
+          return [
+            {
+              rtype: 'logic',
+              id: p.id,
+              path: 'descriptor.nodes.seq.defaultConfig.gap',
+              value: gap,
+            },
+          ];
         if (!p || !Number.isFinite(gap) || gap <= 0) return [];
         return [
           {
@@ -970,7 +1139,67 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
         ];
       },
     },
+    // ── Extensions (plugins adding to the alert, e.g. text-to-speech) ──
+    // Shown once an extension is on: how long the alert waits for them to be
+    // ready, and what happens when one runs longer than the alert.
+    {
+      key: 'readyTimeout',
+      control: 'number',
+      group: 'extensions',
+      min: 0,
+      step: 1,
+      get(v) {
+        const seq = sequencerOf(v);
+        if (!seq || !hasExtensionNodes(v)) return undefined;
+        return num((seq.defaultConfig as Doc | undefined)?.readyTimeout, 20);
+      },
+      set(v, value) {
+        const p = partDoc(v, ALERT_COMPOSITE, 'queue');
+        const n = Number(value);
+        if (!p || !sequencerOf(v) || !Number.isFinite(n) || n < 0) return [];
+        return [
+          {
+            rtype: 'logic',
+            id: p.id,
+            path: 'descriptor.nodes.seq.defaultConfig.readyTimeout',
+            value: n,
+          },
+        ];
+      },
+      when: (read) => read('readyTimeout') !== undefined,
+    },
+    {
+      key: 'overrun',
+      control: 'select',
+      group: 'extensions',
+      options: ['outlive', 'extend', 'cut'],
+      get(v) {
+        const seq = sequencerOf(v);
+        if (!seq || !hasExtensionNodes(v)) return undefined;
+        const o = (seq.defaultConfig as Doc | undefined)?.overrun;
+        return o === 'extend' || o === 'cut' ? o : 'outlive';
+      },
+      set(v, value) {
+        const p = partDoc(v, ALERT_COMPOSITE, 'queue');
+        if (
+          !p ||
+          !sequencerOf(v) ||
+          !['outlive', 'extend', 'cut'].includes(String(value))
+        )
+          return [];
+        return [
+          {
+            rtype: 'logic',
+            id: p.id,
+            path: 'descriptor.nodes.seq.defaultConfig.overrun',
+            value: String(value),
+          },
+        ];
+      },
+      when: (read) => read('overrun') !== undefined,
+    },
   ],
+  prepareExtensions: prepareAlertExtensions,
 };
 
 // ── Demo data (the `demo` of the widget types) ────────────────────────────────
@@ -2093,6 +2322,9 @@ export function registerCompositeType(
 export function unregisterCompositeContributions(pluginId: string): void {
   for (const [type, def] of Object.entries(COMPOSITE_TYPES))
     if (def.plugin === pluginId) delete COMPOSITE_TYPES[type];
+  for (let i = COMPOSITE_EXTENSIONS.length - 1; i >= 0; i--)
+    if (COMPOSITE_EXTENSIONS[i].plugin === pluginId)
+      COMPOSITE_EXTENSIONS.splice(i, 1);
 }
 
 /** The type definition behind a marker, or undefined for an unknown type (a
@@ -2116,3 +2348,166 @@ export function dissolveWrite(
 } {
   return { rtype, id: rootId, path: MARKER_PATH[rtype], value: null };
 }
+
+// ── Composite extensions ─────────────────────────────────────────────────────
+//
+// A plugin can add a section to an existing composite type (e.g. text-to-
+// speech on the built-in alert): an on/off switch plus settings, whose writes
+// add / remove the extension's graph nodes (ids `x_<extension id>`) and link
+// into their config. Nothing is stored besides the parts themselves, like
+// every other setting. When the plugin is missing, its nodes are inert
+// placeholders (the engine skips unknown kinds and their edges) and the
+// composite keeps working without them.
+
+export interface CompositeExtensionDef {
+  /** `<pluginId>_<name>`; its graph nodes are `x_<id>` (or start with it). */
+  id: string;
+  /** The composite type it extends (e.g. `alert`). */
+  type: string;
+  /** Section heading: `group.<group>` in the plugin's namespace. */
+  group: string;
+  /** Whether it is on in this instance; undefined when it cannot be added. */
+  enabled: (v: CompositeView) => boolean | undefined;
+  /** Writes that turn it on (the view already has the type's
+   *  `prepareExtensions` applied). */
+  enable: (v: CompositeView) => FieldWrite[];
+  /** Writes that turn it off (remove its nodes and edges). */
+  disable: (v: CompositeView) => FieldWrite[];
+  /** Shown while it is on; labels `setting.<key>` / `option.<key>.<o>` in the
+   *  plugin's namespace. */
+  settings: CompositeSetting[];
+  /** Set on registration. */
+  plugin?: string;
+}
+
+/** Registered extensions, in registration order. */
+export const COMPOSITE_EXTENSIONS: CompositeExtensionDef[] = [];
+
+/** Add a plugin's extension (id `<pluginId>_…`, unique). */
+export function registerCompositeExtension(
+  pluginId: string,
+  def: CompositeExtensionDef
+): void {
+  if (!PLUGIN_ID_RE.test(pluginId))
+    throw new Error(`invalid plugin id "${pluginId}"`);
+  if (!def.id.startsWith(`${pluginId}_`))
+    throw new Error(
+      `composite extension "${def.id}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
+  if (COMPOSITE_EXTENSIONS.some((e) => e.id === def.id))
+    throw new Error(`composite extension "${def.id}" already exists`);
+  COMPOSITE_EXTENSIONS.push({ ...def, plugin: pluginId });
+}
+
+/** The extensions of a composite type. */
+export const extensionsOf = (type: string): CompositeExtensionDef[] =>
+  COMPOSITE_EXTENSIONS.filter((e) => e.type === type);
+
+/** Whether a type can take extensions at all. */
+export const extensible = (def: CompositeTypeDef): boolean =>
+  typeof def.prepareExtensions === 'function';
+
+/** Set a dotted path in a plain object copy (`null` deletes, like the mesh). */
+function setPath(doc: Doc, path: string, value: unknown): Doc {
+  const keys = path === '' ? [] : path.split('.');
+  if (keys.length === 0) return (value ?? {}) as Doc;
+  const root: Doc = { ...doc };
+  let cur: Doc = root;
+  for (let i = 0; i < keys.length - 1; i++) {
+    const k = keys[i];
+    const next = cur[k];
+    cur[k] =
+      next && typeof next === 'object' && !Array.isArray(next)
+        ? { ...(next as Doc) }
+        : {};
+    cur = cur[k] as Doc;
+  }
+  const last = keys[keys.length - 1];
+  if (value === null) delete cur[last];
+  else cur[last] = value;
+  return root;
+}
+
+/** `v` with `writes` applied on top — to compute writes that follow others. */
+export function viewWithWrites(
+  v: CompositeView,
+  writes: FieldWrite[]
+): CompositeView {
+  if (writes.length === 0) return v;
+  const patched = new Map<string, Doc>();
+  for (const w of writes) {
+    const key = `${w.rtype}\n${w.id}`;
+    const base = patched.get(key) ?? v.get(w.rtype, w.id);
+    if (!base) continue;
+    patched.set(key, setPath(base, w.path, w.value));
+  }
+  return {
+    ...v,
+    get: (rtype, id) => patched.get(`${rtype}\n${id}`) ?? v.get(rtype, id),
+  };
+}
+
+/** The writes that turn an extension on (preparing the instance first) or off. */
+export function extensionToggleWrites(
+  v: CompositeView,
+  def: CompositeTypeDef,
+  ext: CompositeExtensionDef,
+  on: boolean
+): FieldWrite[] {
+  if (!on) return ext.disable(v);
+  const prep = def.prepareExtensions?.(v) ?? [];
+  return [...prep, ...ext.enable(viewWithWrites(v, prep))];
+}
+
+/** The node id of an extension's (first) graph node. */
+export const extensionNodeId = (extensionId: string): string =>
+  `${EXTENSION_NODE_PREFIX}${extensionId}`;
+
+/** Helpers plugins use to write extensions (handed to them through the SDK,
+ *  since plugins must not bundle `@vspark/shared`). */
+export const COMPOSITE_EXTENSION_SDK = Object.freeze({
+  /** The graph part `role` (a `logic` document) of the instance. */
+  graphPart(
+    v: CompositeView,
+    role: string
+  ): { id: string; doc: Doc } | undefined {
+    const def = compositeTypeOf(v.marker);
+    const p = def ? partDoc(v, def, role) : undefined;
+    return p && p.rtype === 'logic' ? { id: p.id, doc: p.doc } : undefined;
+  },
+  /** A node of that graph. */
+  graphNode(
+    v: CompositeView,
+    role: string,
+    nodeId: string
+  ): GraphNodeDescriptor | undefined {
+    const p = COMPOSITE_EXTENSION_SDK.graphPart(v, role);
+    return p ? graphOf(p.doc).nodes.find((n) => n.id === nodeId) : undefined;
+  },
+  /** Writes that put node `nodeId` (kind + config) with exactly `edges`
+   *  touching it into the graph — or remove it with its edges (`node` null). */
+  nodeWrites(
+    v: CompositeView,
+    role: string,
+    nodeId: string,
+    node: { kind: string; defaultConfig: Doc } | null,
+    edges: GraphEdgeDescriptor[]
+  ): FieldWrite[] {
+    const p = COMPOSITE_EXTENSION_SDK.graphPart(v, role);
+    return p ? swapNodeWrites(p.id, p.doc, nodeId, node, edges) : [];
+  },
+  /** A graph edge. */
+  edge: (
+    fromNodeId: string,
+    fromPort: string,
+    toNodeId: string,
+    toPort: string,
+    kind: 'event' | 'value' = 'value'
+  ): GraphEdgeDescriptor =>
+    gEdgeOf(fromNodeId, fromPort, toNodeId, toPort, kind),
+  /** The path of a node's config key, for setting links. */
+  nodeConfigPath: (nodeId: string, key: string): string =>
+    `descriptor.nodes.${nodeId}.defaultConfig.${key}`,
+  extensionNodeId,
+  EXTENSION_NODE_PREFIX,
+});

@@ -30,7 +30,8 @@
     "limits": "Limits",
     "events": "Events",
     "list": "List",
-    "ad": "Ad break"
+    "ad": "Ad break",
+    "extensions": "Add-ons"
   },
   "setting": {
     "trigger": "Trigger",
@@ -99,7 +100,9 @@
     "labelRaid": "Raid text",
     "maxEntries": "Entries shown",
     "metric": "Ranked by",
-    "template": "Template"
+    "template": "Template",
+    "readyTimeout": "Wait for add-ons (s)",
+    "overrun": "When an add-on runs longer"
   },
   "option": {
     "trigger": {
@@ -189,6 +192,11 @@
       "podium": "Podium",
       "banner": "Banner",
       "minimal": "Minimal"
+    },
+    "overrun": {
+      "outlive": "Let it finish after the alert",
+      "extend": "Keep the alert up until it is done",
+      "cut": "Stop it with the alert"
     }
   },
   "unavailable": "not available (part removed)",
@@ -206,7 +214,8 @@
     "parts": "Why a composite's parts stay in place.",
     "widgets": "What this composite does and how to set it up.",
     "template": "Choosing a look, and editing the code.",
-    "demo": "Demo data: sample content for setting things up."
+    "demo": "Demo data: sample content for setting things up.",
+    "extensions": "Add-ons from plugins (e.g. text-to-speech) and how the alert waits for them."
   },
   "timer": {
     "start": "Start",

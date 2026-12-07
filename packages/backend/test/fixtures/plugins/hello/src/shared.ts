@@ -30,6 +30,20 @@ export default function shared(sdk: any) {
       // A former (API 1) kind: a named trigger that greeted.
       hello_wave: (s: any) => ({ trigger: { type: 'hello_wave', name: s.name }, steps: [{ type: 'hello_greet', name: s.name }] }),
     },
+    // SDK 0.2.2: a section on the built-in alert (node `x_hello_wave`).
+    compositeExtensions: [
+      {
+        id: 'hello_wave',
+        type: 'alert',
+        group: 'wave',
+        enabled: (v: any) =>
+          sdk.composites.graphPart(v, 'queue') ? !!sdk.composites.graphNode(v, 'queue', 'x_hello_wave') : undefined,
+        enable: (v: any) =>
+          sdk.composites.nodeWrites(v, 'queue', 'x_hello_wave', { kind: 'hello_greet', defaultConfig: {} }, []),
+        disable: (v: any) => sdk.composites.nodeWrites(v, 'queue', 'x_hello_wave', null, []),
+        settings: [],
+      },
+    ],
     compositeTypes: [{ type: 'hello_banner', rootRtype: 'compose_layer', parts: { panel: 'compose_layer' }, settings: [] }],
     compositePresets: [
       {

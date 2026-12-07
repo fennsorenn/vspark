@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ACTION_PRESETS, STEP_TYPES, TRIGGER_TYPES, convertLegacyAction } from '@vspark/shared/actions';
-import { COMPOSITE_TYPES } from '@vspark/shared/composites';
+import { COMPOSITE_TYPES, extensionsOf } from '@vspark/shared/composites';
 import { NODE_REGISTRY } from '../src/signal/registry.js';
 import { getBuiltinPreset } from '../src/presets/builtins.js';
 import { PluginHost, setPluginHost } from '../src/plugins/loader.js';
@@ -54,7 +54,7 @@ describe('loading a plugin', () => {
       triggers: ['hello_wave'],
       steps: ['hello_greet'],
       presets: ['hello_wave_greet'],
-      composites: ['hello_banner'],
+      composites: ['hello_banner', 'hello_wave'],
     });
     expect(NODE_REGISTRY.has('hello_greet')).toBe(true);
     expect(pullValue('hello_greet', 'text', { name: 'Ada' })).toBe('Hello, Ada!');
@@ -66,6 +66,7 @@ describe('loading a plugin', () => {
       steps: { '0': { type: 'hello_greet', name: 'Ada' } },
     });
     expect(COMPOSITE_TYPES.hello_banner?.plugin).toBe('hello');
+    expect(extensionsOf('alert').find((e) => e.id === 'hello_wave')?.plugin).toBe('hello');
     // The preset's name is resolved from the plugin's English strings.
     expect(getBuiltinPreset('plugin:hello:hello_banner')?.name).toBe('Hello banner');
     expect(PROVIDERS.has('hello:svc')).toBe(true);
@@ -79,6 +80,7 @@ describe('loading a plugin', () => {
     expect(ACTION_PRESETS.some((p) => p.plugin === 'hello')).toBe(false);
     expect(convertLegacyAction('hello_wave', {})).toBeUndefined();
     expect(COMPOSITE_TYPES.hello_banner).toBeUndefined();
+    expect(extensionsOf('alert').some((e) => e.id === 'hello_wave')).toBe(false);
     expect(getBuiltinPreset('plugin:hello:hello_banner')).toBeUndefined();
     expect(PROVIDERS.has('hello:svc')).toBe(false);
     expect((globalThis as Record<string, unknown>).__helloDisposed).toBe(true);

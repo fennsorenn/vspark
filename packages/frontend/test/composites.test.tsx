@@ -15,10 +15,13 @@ import {
 } from '@testing-library/react';
 import { MeshProvider } from '@vspark/mesh-react';
 import {
+  COMPOSITE_EXTENSION_SDK as X,
   COMPOSITE_TYPES,
   compositeMarkerOf,
+  registerCompositeExtension,
   registerCompositeType,
   unregisterCompositeContributions,
+  type CompositeView,
 } from '@vspark/shared/composites';
 import { testPeer, seedEditor, seedClip } from './helpers/mesh';
 import {
@@ -305,6 +308,82 @@ describe('composite settings section', () => {
   it('renders nothing for a plain layer', () => {
     renderSettings('other');
     expect(document.querySelector('.vs-composite-settings')).toBeNull();
+  });
+});
+
+describe('composite extensions in the settings section', () => {
+  const node = (v: CompositeView) => X.graphNode(v, 'queue', 'x_demo_say');
+  beforeEach(() => {
+    seedAlert();
+    registerCompositeExtension('demo', {
+      id: 'demo_say',
+      type: 'alert',
+      group: 'say',
+      enabled: (v) => (X.graphPart(v, 'queue') ? !!node(v) : undefined),
+      enable: (v) =>
+        X.nodeWrites(
+          v,
+          'queue',
+          'x_demo_say',
+          { kind: 'demo_say', defaultConfig: { voice: 'a' } },
+          []
+        ),
+      disable: (v) => X.nodeWrites(v, 'queue', 'x_demo_say', null, []),
+      settings: [
+        {
+          key: 'voice',
+          control: 'text',
+          group: 'say',
+          get: (v) => (node(v)?.defaultConfig as Doc | undefined)?.voice,
+          set: (v, value) => {
+            const p = X.graphPart(v, 'queue');
+            return p
+              ? [
+                  {
+                    rtype: 'logic',
+                    id: p.id,
+                    path: X.nodeConfigPath('x_demo_say', 'voice'),
+                    value: String(value),
+                  },
+                ]
+              : [];
+          },
+        },
+      ],
+    });
+  });
+  afterEach(() => unregisterCompositeContributions('demo'));
+
+  const graphNodes = () =>
+    (graphs().get('g')?.descriptor as Doc).nodes as Record<string, Doc>;
+
+  it('a switch adds the extension’s node and shows its settings; off removes it', () => {
+    render(
+      <MeshProvider peer={testPeer()}>
+        <CompositeSettings rtype="compose_layer" rootId="root" />
+      </MeshProvider>
+    );
+    const toggle = document.querySelector(
+      '.vs-composite-extension-demo-say .vs-composite-extension-toggle'
+    ) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    expect(document.querySelector('.vs-composite-setting-voice')).toBeNull();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(graphNodes().x_demo_say).toMatchObject({ kind: 'demo_say' });
+    const voice = document.querySelector(
+      '.vs-composite-setting-voice'
+    ) as HTMLInputElement;
+    expect(voice.value).toBe('a');
+    fireEvent.change(voice, { target: { value: 'b' } });
+    fireEvent.blur(voice);
+    expect(graphNodes().x_demo_say.defaultConfig).toEqual({ voice: 'b' });
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(graphNodes().x_demo_say).toBeFalsy(); // deleted (null on the tab)
+    expect(document.querySelector('.vs-composite-setting-voice')).toBeNull();
   });
 });
 
