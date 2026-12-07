@@ -104,6 +104,10 @@ export interface SoundCue {
   /** Fresh per cue, so the same sound twice is still a change. For `stop`:
    *  the cue to stop. */
   cueId: string;
+  /** Set on the copy an author sends the peers that mount this shared scene
+   *  (id `<sceneId>:sound`); they play it for the project the scene is
+   *  mounted in. Absent on a project's own cue. */
+  sceneId?: string;
 }
 
 /** A reference to bytes held on the mesh (`@vspark/mesh` blobs): documents

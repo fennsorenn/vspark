@@ -1795,8 +1795,21 @@ export interface SharedByMe {
   name: string;
   shareKind: 'object' | 'scene';
   grantees: string[];
+  /** Scene shares: the grantees that hear this project's sounds. */
+  soundsFor?: string[];
 }
 export const getSharedByMe = () => request<SharedByMe[]>('/connections/shares');
+/** Owner: whether this project's sounds also play for one peer that mounts
+ *  the shared scene. */
+export const setCollabShareSounds = (
+  sceneId: string,
+  peerId: string,
+  on: boolean
+) =>
+  request<{ sceneId: string; peerId: string; on: boolean }>(
+    `/connections/collab/${sceneId}/peers/${peerId}/sounds`,
+    { method: 'PUT', body: JSON.stringify({ on }) }
+  );
 /** Owner: stop sharing an object/scene with everyone. */
 export const unshareAllObject = (objectId: string) =>
   request<{ objectId: string }>(

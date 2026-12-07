@@ -19,10 +19,7 @@ import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { getIdentity } from './identity.js';
 import type { IdMap } from '@vspark/shared/idMap';
 import { type SyncEnvelope } from '@vspark/shared/sync';
-import {
-  type ObjectSnapshot,
-  type SnapshotAsset,
-} from './shares.js';
+import { type ObjectSnapshot, type SnapshotAsset } from './shares.js';
 
 // COLLAB_STREAM_RTYPE ('_collab_stream') is gone: live frames for collab
 // nodes ride the @vspark/mesh preview channel now (backend/src/mesh/streams.ts).
@@ -31,7 +28,12 @@ import {
 // ('_collab_runtime') are gone too: clip playback + runtime events ride the
 // mesh `control` channel (backend/src/mesh/streams.ts).
 
-export type ClipPlaybackAction = 'trigger' | 'stop' | 'pause' | 'resume' | 'seek';
+export type ClipPlaybackAction =
+  | 'trigger'
+  | 'stop'
+  | 'pause'
+  | 'resume'
+  | 'seek';
 export const COLLAB_SUBSCRIBE_RTYPE = '_collab_subscribe'; // grantee→owner: "send it"
 export const COLLAB_SNAPSHOT_RTYPE = '_collab_snapshot'; // owner→grantee: the scene
 
@@ -42,6 +44,8 @@ export interface CollabLink {
   peerId: string;
   role: CollabRole;
   projectId: string;
+  /** Author rows: the project's sound cues also play for this peer. */
+  shareSounds: boolean;
 }
 
 /** Record (or refresh) a collab link: this scene is collaboratively shared with
@@ -112,19 +116,21 @@ export function collabPeersForScene(sceneId: string): CollabLink[] {
   return (
     getDb()
       .prepare(
-        'SELECT scene_id, peer_id, role, project_id FROM collab_scenes WHERE scene_id = ?'
+        'SELECT scene_id, peer_id, role, project_id, share_sounds FROM collab_scenes WHERE scene_id = ?'
       )
       .all(sceneId) as {
       scene_id: string;
       peer_id: string;
       role: CollabRole;
       project_id: string;
+      share_sounds: number;
     }[]
   ).map((r) => ({
     sceneId: r.scene_id,
     peerId: r.peer_id,
     role: r.role,
     projectId: r.project_id,
+    shareSounds: r.share_sounds === 1,
   }));
 }
 
@@ -134,9 +140,9 @@ export function collabPeersForScene(sceneId: string): CollabLink[] {
  *  fans out to every shared scene, deduped per receiver by eventId). */
 export function allCollabSceneIds(): string[] {
   return (
-    getDb()
-      .prepare('SELECT DISTINCT scene_id FROM collab_scenes')
-      .all() as { scene_id: string }[]
+    getDb().prepare('SELECT DISTINCT scene_id FROM collab_scenes').all() as {
+      scene_id: string;
+    }[]
   ).map((r) => r.scene_id);
 }
 
@@ -145,20 +151,57 @@ export function listAllCollabScenes(): CollabLink[] {
   return (
     getDb()
       .prepare(
-        'SELECT scene_id, peer_id, role, project_id FROM collab_scenes'
+        'SELECT scene_id, peer_id, role, project_id, share_sounds FROM collab_scenes'
       )
       .all() as {
       scene_id: string;
       peer_id: string;
       role: CollabRole;
       project_id: string;
+      share_sounds: number;
     }[]
   ).map((r) => ({
     sceneId: r.scene_id,
     peerId: r.peer_id,
     role: r.role,
     projectId: r.project_id,
+    shareSounds: r.share_sounds === 1,
   }));
+}
+
+/** Author: turn sharing the project's sounds with one collab peer on or off.
+ *  False when there is no such author link. */
+export function setCollabShareSounds(
+  sceneId: string,
+  peerId: string,
+  on: boolean
+): boolean {
+  const db = getDb();
+  const exists = db
+    .prepare(
+      `SELECT 1 FROM collab_scenes
+       WHERE scene_id = ? AND peer_id = ? AND role = 'author'`
+    )
+    .get(sceneId, peerId);
+  if (!exists) return false;
+  db.prepare(
+    `UPDATE collab_scenes SET share_sounds = ?
+     WHERE scene_id = ? AND peer_id = ? AND role = 'author'`
+  ).run(on ? 1 : 0, sceneId, peerId);
+  return true;
+}
+
+/** Author: the project's shared scenes whose peers hear its sounds (one entry
+ *  per scene, however many peers). */
+export function soundSharedScenes(projectId: string): string[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT DISTINCT scene_id FROM collab_scenes
+         WHERE role = 'author' AND share_sounds = 1 AND project_id = ?`
+      )
+      .all(projectId) as { scene_id: string }[]
+  ).map((r) => r.scene_id);
 }
 
 interface SnapshotNode {
@@ -191,7 +234,9 @@ export function recordCollabAsset(
   const db = getDb();
   if (
     db
-      .prepare('SELECT 1 FROM asset_files WHERE project_id = ? AND hash = ? LIMIT 1')
+      .prepare(
+        'SELECT 1 FROM asset_files WHERE project_id = ? AND hash = ? LIMIT 1'
+      )
       .get(projectId, hash)
   )
     return;
@@ -214,7 +259,14 @@ export async function persistCollabAssets(
     assets.map(async (a) => {
       try {
         const url = await ensure(a); // /uploads/_shared/<hash><ext>; file on disk
-        recordCollabAsset(projectId, url, a.hash, a.mime, a.size, basename(a.filePath));
+        recordCollabAsset(
+          projectId,
+          url,
+          a.hash,
+          a.mime,
+          a.size,
+          basename(a.filePath)
+        );
         localByAuthorPath.set(a.filePath, url);
       } catch {
         /* asset unavailable on the owner — keep the author path */

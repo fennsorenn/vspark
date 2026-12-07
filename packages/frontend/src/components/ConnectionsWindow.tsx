@@ -10,7 +10,7 @@
  * Live updates arrive via the mp_* WS messages → connectionsStore; this
  * component drives the REST actions. See dev-notes/plans/multiplayer-phase5.md.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clapperboard, Package, Link2, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
@@ -32,6 +32,7 @@ import {
   peerUnsubscribe,
   mountCollabScene,
   getSharedByMe,
+  setCollabShareSounds,
   unshareAllObject,
   getCollabScenes,
   createNode,
@@ -353,6 +354,21 @@ function SharedByYou() {
   }, []);
   useEffect(refresh, [refresh, revision]);
 
+  // Per collab link: whether this project's sounds also play for that peer.
+  // Server state: the checkbox shows what the server holds after the write.
+  const toggleSounds = (sceneId: string, peerId: string, on: boolean) =>
+    void (async () => {
+      setBusy(true);
+      try {
+        await setCollabShareSounds(sceneId, peerId, on);
+        refresh();
+      } catch {
+        /* the list shows what holds */
+      } finally {
+        setBusy(false);
+      }
+    })();
+
   const unshare = (objectId: string) =>
     void (async () => {
       setBusy(true);
@@ -371,6 +387,14 @@ function SharedByYou() {
     <>
       <div style={S.section}>
         {t('sharedByYou.label')} {shares.length > 0 && `(${shares.length})`}
+        {shares.some((s) => s.shareKind === 'scene') && (
+          <HelpButton
+            topic="multiplayer"
+            anchor="shared-sounds"
+            tip={t('sharedByYou.soundsTip')}
+            size={12}
+          />
+        )}
       </div>
       {shares.length === 0 && (
         <div style={{ color: C.dim, fontSize: 11, padding: '2px 0' }}>
@@ -378,41 +402,67 @@ function SharedByYou() {
         </div>
       )}
       {shares.map((s) => (
-        <div
-          key={s.objectId}
-          style={{ ...S.row, marginBottom: 4, fontSize: 11 }}
-        >
-          <span
-            style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}
-            title={s.grantees
-              .map((g) => nameById[g] || g.slice(0, 8))
-              .join(', ')}
-          >
-            {s.shareKind === 'scene' ? (
-              <Clapperboard
-                size={13}
-                style={{ verticalAlign: '-2px', marginRight: 4 }}
-              />
-            ) : (
-              <Package
-                size={13}
-                style={{ verticalAlign: '-2px', marginRight: 4 }}
-              />
-            )}
-            {s.name}
-            <span style={{ color: C.dim }}>
-              {' → '}
-              {s.grantees.map((g) => nameById[g] || g.slice(0, 6)).join(', ')}
+        <Fragment key={s.objectId}>
+          <div style={{ ...S.row, marginBottom: 4, fontSize: 11 }}>
+            <span
+              style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}
+              title={s.grantees
+                .map((g) => nameById[g] || g.slice(0, 8))
+                .join(', ')}
+            >
+              {s.shareKind === 'scene' ? (
+                <Clapperboard
+                  size={13}
+                  style={{ verticalAlign: '-2px', marginRight: 4 }}
+                />
+              ) : (
+                <Package
+                  size={13}
+                  style={{ verticalAlign: '-2px', marginRight: 4 }}
+                />
+              )}
+              {s.name}
+              <span style={{ color: C.dim }}>
+                {' → '}
+                {s.grantees.map((g) => nameById[g] || g.slice(0, 6)).join(', ')}
+              </span>
             </span>
-          </span>
-          <button
-            style={S.btn('danger')}
-            disabled={busy}
-            onClick={() => unshare(s.objectId)}
-          >
-            {t('sharedByYou.unshare')}
-          </button>
-        </div>
+            <button
+              style={S.btn('danger')}
+              disabled={busy}
+              onClick={() => unshare(s.objectId)}
+            >
+              {t('sharedByYou.unshare')}
+            </button>
+          </div>
+          {s.shareKind === 'scene' &&
+            s.grantees.map((g) => (
+              <label
+                key={g}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 11,
+                  color: C.dim,
+                  padding: '0 0 4px 18px',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  className="vs-collab-share-sounds"
+                  checked={s.soundsFor?.includes(g) ?? false}
+                  disabled={busy}
+                  onChange={(e) =>
+                    toggleSounds(s.objectId, g, e.target.checked)
+                  }
+                />
+                {t('sharedByYou.sounds', {
+                  name: nameById[g] || g.slice(0, 8),
+                })}
+              </label>
+            ))}
+        </Fragment>
       ))}
     </>
   );
