@@ -84,7 +84,7 @@ Transport is folded **into** the type. The old `PortKind` / `PortDecl.kind` / `p
 
 ## Node Registry — `signal/registry.ts`
 
-`NODE_REGISTRY` maps kind string → node class. All 134 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
+`NODE_REGISTRY` maps kind string → node class. All 135 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
 
 To register a node: import the class and add it to the registry (and, if it has dynamic or non-trivial ports, add its `inferPorts` entry to `INFER_BY_KIND` in `infer_nodes.ts`).
 
@@ -216,6 +216,7 @@ resolved type of their `in` input (`inferIfElse` / `inferCooldown`, like `cycle`
 | `cooldown` | `in` (event), `seconds`, `group` → `out`, `blocked` | Passes at most once per `seconds` (blocked events don't restart it); `seconds` ≤ 0/unset passes everything. Empty `group` → private scratch state; a group name → the "last passed" time is the short-lived variable `__cooldown/<group>` of the project, shared by every cooldown with that group (across graphs). Wall-clock compare, no timers; a clock that moved backwards counts as elapsed. |
 | `combo_threshold` ("Combo Threshold") | `in` (event), `threshold`, `window` (s), `key` → `reached`, `count` (Float) | Each counted event restarts the window; `reached` fires once per combo when `count` hits `ceil(threshold)` (min 1); the combo resets to 0 when the window runs out. A non-empty `key` already counted in this combo neither counts nor extends it (feed a username for unique chatters); empty/unwired counts every event. No positive `window` → inert. |
 | `combo_timeout` ("Combo Timeout") | `in` (event), `timeout` (s), `key` → `ended`, `count` (Float) | Each counted event restarts the timeout; `ended` fires on every expiry (also a combo of 1 — gate with `if_else`). `count` is the running count, and after `ended` the final count, held until the next counted event starts a new combo. Same `key` rule. |
+| `show_sequencer` ("Show Sequencer") | `kick`, `item` (the popped queue item), `claim` / `ready` / `done` (events from extensions), `pending`, `clipId`, `holdAt`, `gap`, `readyTimeout`, `overrun` → `next`, `prepare`, `show`, `started`, `stop`, `finished` | Releases queued items one at a time, waiting for claiming extensions to be ready and applying an overrun policy (`outlive` / `extend` / `cut`) after the clip. Drives the alert composite's queue; protocol in the node's doc comment and [composites.md](composites.md#alert-show-sequencer). |
 | `send_trigger` ("Send Trigger") | `fire`, `name`, `payload` (Any) | Sends a named trigger to every running Logic graph of the same project (`_projectId`); empty name / no project → nothing. |
 | `on_trigger` ("On Trigger") | `name` → `event`, `payload` | Fires when a trigger with exactly this name (trimmed) is sent in its project; empty name never fires. Receives externally on an `event` input, like the overlive / hotkey sources. |
 

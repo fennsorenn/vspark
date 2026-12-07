@@ -18,12 +18,16 @@ published (done: `TriggerField`, trigger `fields` / `rank` / `recordKeys`,
 plugin template are ported. See
 [actions.md](actions.md#trigger-fields-and-step-inputs).
 
-**In progress (2026-12-07, branch `feature/plugin-audio-hooks`):** generic host hooks
-for the TTS plugin — `ctx.media` play/stop of generated audio, `api_key` account
-providers (+ account-setup link in account controls), composite extensions, extension
-readiness and overrun policy. **Decided (user, 2026-12-07):** no apiVersion bump; plugin
-SDK minor bump. Details land here when the work completes; until then see
-[plans/tts-plugin.md](../plans/tts-plugin.md).
+**Generic host hooks for the TTS plugin — implemented (2026-12-07, branch
+`feature/plugin-audio-hooks`, vspark 0.17.0, SDK 0.2.2;
+[plans/tts-plugin.md](../plans/tts-plugin.md)):** `ctx.media` play/stop of generated
+audio and `ctx.dataDir` (see [Backend host](#backend-host-packagesbackendsrcplugins)),
+`api_key` account providers and account pickers with an Accounts setup link
+([Accounts](#accounts)), composite extensions with the alert's show sequencer
+([composites.md](composites.md#composite-extensions)), `sdk.text.render`.
+**Decided (user, 2026-12-07):** no apiVersion bump (still API 2); plugin SDK minor
+bump; a plugin that needs the hooks gates on `"vspark": ">=0.17.0"` in `plugin.json`.
+The TTS plugin itself (repo `vspark_tts`) is not started yet.
 
 A plugin extends vspark without a release: signal-graph nodes, Action trigger
 types, step types and presets, composites (layer widgets), account providers, i18n strings and help
@@ -58,7 +62,8 @@ plugin.json   id, version, apiVersion (2), vspark (semver range), name, descript
               author, homepage, entries { backend, shared, ui }, network (hosts)
 backend.mjs   export default (sdk) => ({ activate(ctx) { … } })
 shared.mjs    export default (sdk) => ({ triggerTypes, stepTypes, actionPresets,
-              legacyConverters, compositeTypes, compositePresets })
+              legacyConverters, compositeTypes, compositePresets,
+              compositeExtensions })
                                            — loaded by backend AND editor
                                              (the editor ignores legacyConverters)
 locales/<lng>/*.json   merged into i18n namespace `plugin-<id>`
@@ -71,8 +76,10 @@ register into maps the engine never reads. So every entry is a factory receiving
 host's SDK, and node classes are defined inside it. `registerNodeKinds` refuses a class
 without the host's `@SignalNode` metadata (that mistake surfaces at load, not in a
 graph). Types: `packages/plugin-sdk` (types only; `apiVersion` 2, package version
-0.2.1 — the README states the package version is `0.<apiVersion>.x`; 0.2.0 and 0.2.1
-are published to npm).
+0.2.2 — the README states the package version is `0.<apiVersion>.x`; 0.2.0 and 0.2.1
+are published to npm; whether 0.2.2 is published is not recorded here). The README
+carries a per-version changelog (0.2.2: `ctx.media`, `ctx.dataDir`, `api_key`
+providers, account pickers, `compositeExtensions`, `sdk.text.render`).
 
 **API version.** `PLUGIN_API_VERSION = 2` (`manifest.ts`; editor
 `EDITOR_SHARED_SDK.apiVersion` 2). `PluginHost.load` marks a plugin whose
@@ -84,8 +91,12 @@ Backend SDK (`loader.ts` `BACKEND_SDK`): `apiVersion`, `actions`
 `commandPattern`, `escapeRegExp`, `rewardPattern`, `normalizeRank`,
 `normalizeCooldown`, `sources`; API 1's `Tpl` / `addRankGate` / `addCooldown` are
 gone from the SDK), `signal` (`Node`, `SignalNode`,
-`eventIn/Out`, `valueIn/Out`, `listIn`, `mkEvent`), `fetch`. The editor's shared
-factory gets `apiVersion` + `actions`. `ui.mjs` is reserved (not loaded yet).
+`eventIn/Out`, `valueIn/Out`, `listIn`, `mkEvent`), `fetch`, `composites`
+(`COMPOSITE_EXTENSION_SDK`, see [composites.md](composites.md#composite-extensions)),
+`text.render(template, values)` (renders a `${name}` template as Format Text does —
+`.key` paths into records, unresolved names empty). The editor's shared factory
+(`EDITOR_SHARED_SDK`) gets `apiVersion` + `actions` + `composites`. `ui.mjs` is
+reserved (not loaded yet).
 
 ## Contribution ids and labels
 
@@ -102,6 +113,7 @@ plugin namespace (`plugin-<id>:<key>`; qualified at registration by `pluginKey`)
 | Composite type | `registerCompositeType` (`@vspark/shared/composites`) | `type.<type>`, `group.<g>`, `setting.<key>`, `option.<key>.<o>` |
 | Composite payload | `registerBuiltinComposite` (backend), from `compositePresets` via `compositePreset.ts` | preset id `plugin:<id>:<type>` |
 | Palette entry | `registerCompositeDef` (editor), from `compositePresets` | as composite type |
+| Composite extension | `registerCompositeExtension` (`@vspark/shared/composites`; backend and editor loaders), from `compositeExtensions` — not counted in the plugin's `contributes.composites` summary (that counts placeable widgets) | `group.<group>`, `setting.<key>`, `option.<key>.<o>` |
 
 Generated forms (`SchemaForm.tsx`) render `FormField`s: text, textarea, number,
 slider, select (option labels `option.<path>.<value>`), toggle, color, duration,
@@ -160,7 +172,18 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
   shared between projects**) and `isReferenced`, `storage` (JSON file in `<plugins>/<id>/data/`, plus
   per-project prefix), `projects` (from `projectEvents`, emitted by the project routes),
   `http.router()` (mounted at `/api/plugin/<id>/` — for outside callers only), `log`,
-  `config` (config.json `plugins.settings[<id>]`), `onDispose`.
+  `config` (config.json `plugins.settings[<id>]`), `onDispose`, `media` and
+  `dataDir` (below).
+- `ctx.media.play(projectId, { data, mime, volume? })` → cue id (or null without a
+  live mesh) — plays generated audio once in every audible tab of the project through
+  `MediaControlManager.playAudio` (transient audio + `sound_cue`, see
+  [media.md](media.md#transient-audio-plugin-generated-sound)); throws on empty,
+  oversized (> 50 MiB) or non-`audio/*` data. `ctx.media.stop(projectId, cueId)`
+  stops it. The context tracks the cues it started and stops them in an `onDispose`
+  (plugin disabled / uninstalled / failed); entries older than the transient TTL are
+  dropped from that list.
+- `ctx.dataDir` — `<plugins>/<id>/data` (same folder as `storage`), created on access,
+  kept across versions; for downloads, caches, models.
 - `manifest.ts` — `plugin.json` validation, `compareVersions`, `satisfies`.
 - `state.ts` — `state.json` (installed version, enabled, registry, sha256, pending).
 - Boot (`index.ts`): `applyPendingChanges` → `loadAll` → `publishPlugins` → manager →
@@ -191,20 +214,49 @@ routes, plugin routers, `/plugin-files`. **The editor uses none of these for dat
 
 Before the first render (`main.tsx`), wait (≤ 3 s) for the `plugin` subscription, then
 for each active plugin of our server: add the locale bundles, register help topics,
-import `shared.mjs` (static file) and register its trigger / step types, presets and
-composites (idempotent per id; legacy converters ignored); keep observing and
+import `shared.mjs` (static file) and register its trigger / step types, presets,
+composites and composite extensions (idempotent per id; legacy converters ignored); keep observing and
 load plugins that become active later (live install). Idempotent.
 
 ## Accounts {#accounts}
 
-`accounts/` — providers (`defineProvider`: `oauth_pkce` only in API 1; app fields may
-be `secret`, see [Secrets](#secrets)), `store.ts` (`list` / `get` / `defaultFor` / `withToken` with refresh and
+`accounts/` — providers (`defineProvider`, `auth: OAuthPkceAuth | ApiKeyAuth`;
+`oauth_pkce` needs `fetchIdentity`, its app fields may be `secret`, see
+[Secrets](#secrets); `api_key` below), `store.ts` (`list` / `get` / `defaultFor` / `withToken` with refresh and
 rotation, `needs_reauth` on a refused refresh / `invalidate` / `setStatus` /
 `onChanged`; one default per project + provider), `oauth.ts` (`/api/plugin-auth/start`
 → provider → `/api/plugin-auth/callback`; PKCE S256; state map in memory, 10 min;
 redirect URI `http://127.0.0.1:<PORT>/api/plugin-auth/callback`,
 `VSPARK_OAUTH_REDIRECT_BASE` overrides), `guards.ts`. Editor:
-`PluginAccountsSection.tsx` inside the Accounts window, account picker in SchemaForm.
+`PluginAccountsSection.tsx` inside the Accounts window.
+
+**`api_key` providers** (2026-12-07, `accounts/apiKey.ts`): `auth: { kind: 'api_key',
+fields: AccountField[] }` — accounts made of typed-in values (base URL, API key, …), no
+sign-in. `AccountField { path, control: 'text', label, hint?, placeholder?, secret?,
+required? }`; `required` defaults to true for secret fields, false otherwise; paths are
+validated at registration (identifier-like, unique, at least one field). Tabs cannot
+create `plugin_account` documents, so the editor saves with the `plugin_command`
+`save_api_key_account { projectId, provider, accountId?, label?, values }` (no
+`accountId` = create; an empty / missing secret keeps the stored one) and re-checks
+with `check_api_key_account { accountId }`. All values (secrets included) live in the
+server-only `credentials` column as `{ apiKey: { … } }`; the document's `identity` is
+`PluginApiKeyIdentity { fields, hasSecret }` (non-secret values + which secrets are
+set). Optional `verify(values)` (15 s timeout) sets the status: resolve → connected
+(optionally a label when the user gave none), reject → `error` with the message;
+without `verify` a saved account counts as connected. The plugin reads values with
+`ctx.accounts.credentials(accountId)` (undefined for unknown / other-kind accounts).
+The `plugin` doc's provider entry carries `kind: 'api_key'` + `accountFields`; the
+editor's `ApiKeyForm` (in `PluginAccountsSection.tsx`) renders it.
+
+**Account pickers** (`components/editor/accounts/PluginAccountPicker.tsx`):
+`usePluginAccounts(provider, projectId)`, `AccountSetupLink` ("Set up in Accounts",
+`vs-account-setup-link` — opens the Accounts window scrolled to the provider via
+`editorStore.openAccounts(provider)` / `accountsFocus`) and `PluginAccountSelect`
+(shows the link when the project has no account of that provider). Used by
+`SchemaForm` (`account` fields with a plugin provider), composite `account` settings
+with `provider: '<pluginId>:<provider>'` (`CompositeSetting.provider`; absent /
+`overlive` = Overlive accounts) and `SignalNodeCard` for nodes whose display sets
+`NodeDisplay.accountProvider`.
 
 ## Secrets {#secrets}
 
@@ -254,10 +306,12 @@ and the loop continues. *(Claude's choice — a clean separate code needs a
 ## Tests
 
 Backend: `plugins.registry.test.ts` (phase 1), `plugins.loader.test.ts`,
-`plugins.accounts.test.ts`, `plugins.manager.test.ts` — fixture plugins in
+`plugins.accounts.test.ts` (incl. `api_key` accounts), `plugins.manager.test.ts`,
+`media.transient.test.ts` (transient store, route, `ctx.media`) — fixture plugins in
 `test/fixtures/plugins/` (`hello`, `broken`; both API 2 — `hello` contributes trigger
-`hello_wave`, `sinkStep` step `hello_greet`, preset `hello_wave_greet` and a legacy
-converter for kind `hello_wave`) are **built with esbuild per test**
+`hello_wave`, `sinkStep` step `hello_greet`, preset `hello_wave_greet`, a legacy
+converter for kind `hello_wave`, the alert extension `hello_wave` (node `x_hello_wave`)
+and an `api_key` account provider `hello:key`) are **built with esbuild per test**
 (`test/helpers/plugins.ts`, also `zipPlugin`). Frontend: `plugins.registry.test.tsx`,
 `plugins.loader.test.ts`, `plugins.accounts.test.tsx`, `plugins.window.test.tsx`,
 `signal.missingKind.test.tsx`. e2e: the stack loads `hello` from a dev folder
@@ -266,8 +320,6 @@ converter for kind `hello_wave`) are **built with esbuild per test**
 
 ## Known gaps (observed, not decided)
 
-- Plugin node kinds' inline `Account` dropdown on the canvas lists Overlive accounts;
-  composite `account` settings do not take a plugin provider yet (empty = default works).
 - Behavior graphs using a newly installed plugin's nodes are not restarted live (Logic
   and Action graphs are).
 - `ui.mjs` (custom React forms) is not loaded.

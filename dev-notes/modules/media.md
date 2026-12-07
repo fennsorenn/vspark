@@ -103,10 +103,13 @@ an existing video node / layer, temporarily.
 
 ### Play a sound without an entity — the `sound_cue` model
 
-- **Shared:** `SoundCue = { id, projectId, assetId, volume?, cueId }`
+- **Shared:** `SoundCue = { id, projectId, action?, assetId?, url?, volume?, cueId }`
   (`packages/shared/src/types.ts`). `id` is the project id; `volume` is 0..1
   (default 1); `cueId` is fresh per cue so the same sound twice is still a
-  change. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
+  change. The sound is a collection asset (`assetId`) or transient audio by
+  `url` (see [Transient audio](#transient-audio-plugin-generated-sound)).
+  `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
+  `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
   `control` (unretained), no parent — there is no `project` rtype to hang it
   off — and listed in `TAB_MODELS`.
 - **Backend:** `mesh/runtime.ts` registers the `sound_cue` collection with the
@@ -123,14 +126,39 @@ an existing video node / layer, temporarily.
   unwired. The project comes from the `_projectId` config field that
   `LogicManager` injects; without it (or without an asset) the fire does nothing.
 - **Frontend:** `mesh/soundCues.ts` — `useSoundCues(projectId, audible)` observes
-  `sound_cue`, ignores other projects and removals, and while `audible` plays the
-  asset (URL looked up in the editor store's `assets`; unknown asset → silent) on
-  a transient `new Audio()` element at the cue's volume. Autoplay rejections are
+  `sound_cue`, ignores other projects and removals, and hands each cue to
+  `applySoundCue(cue, audible)`: a `stop` cue stops the cue it names (whether or
+  not the tab is audible); otherwise, while `audible`, it plays the asset (URL
+  looked up in the editor store's `assets`; unknown asset → silent) or the cue's
+  `url` — only URLs starting with `/api/media/transient/` are accepted, anything
+  else is silent — on a transient `new Audio()` element at the cue's volume.
+  Playing elements are kept in a per-tab map by `cueId` until `ended` / `error`,
+  so `stopSoundCue` can find them. Autoplay rejections are
   swallowed. Mounted in `ViewerPage` (always audible) and `Editor` (audible only
   with `editorAudioPreviewEnabled`) — the same gate as the media entities (see
   [Audibility gate](#audibility-gate)).
 - The sound is **not positional**: a plain `HTMLAudioElement`, outside the
   three.js `AudioListener` graph.
+
+### Transient audio (plugin-generated sound)
+
+**Status: Implemented** (2026-12-07, branch `feature/plugin-audio-hooks`, commit
+`bcb4c418`; for the TTS plugin — [plans/tts-plugin.md](../plans/tts-plugin.md)).
+
+- `media_control/transient.ts` — `TransientAudioStore` (singleton
+  `transientAudio`): bytes held **in memory** by random id, TTL 10 min
+  (`TRANSIENT_TTL_MS`), at most 50 MiB per entry (`TRANSIENT_MAX_BYTES`), MIME
+  must be `audio/*`; `put` throws otherwise. Expired entries are swept on every
+  `put` and dropped on `get`.
+- Route `GET /api/media/transient/:id` (`app.ts`, next to `/uploads`) → the bytes
+  with their MIME, `Cache-Control: no-store`; 404 once expired. The mesh carries
+  only the URL, never the bytes.
+- `MediaControlManager.playAudio(projectId, data, mime, volume?)` stores the bytes
+  and publishes a `sound_cue` with `url` and a fresh `cueId` (returned; null before
+  the mesh is up). `stopCue(projectId, cueId)` publishes a `stop` cue.
+- Plugins reach this through `ctx.media.play` / `stop` — see
+  [plugins.md](plugins.md#backend-host-packagesbackendsrcplugins).
+- Not verified: reachability of the URL from a remote viewer on another machine.
 
 ### Play a collection video on an existing video entity
 
@@ -367,7 +395,8 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 
 **Backend:**
 - `media_control/manager.ts` — `MediaControlManager` (stateless command bus)
-- `media_control/manager.ts` `playSound` — one-shot sound cues
+- `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — transient audio cues
+- `media_control/transient.ts` — `TransientAudioStore`; served by `GET /api/media/transient/:id` in `app.ts`
 - `mesh/runtime.ts` — the `control` channel + the `media_control` and `sound_cue` collections
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
 - `db/migrations/021_track_clip_events.{sql,ts}` (registered in `db/index.ts`)

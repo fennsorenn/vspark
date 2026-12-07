@@ -1,6 +1,31 @@
 # Plan: TTS plugin (+ generic host hooks)
 
-> **Status:** in progress
+> **Status:** in progress — host hooks (phase 1, steps 1–6 + SDK 0.2.2) **done** on
+> `feature/plugin-audio-hooks`; the plugin repo `vspark_tts` (steps 7–12) is **next,
+> not started**.
+
+## Progress
+
+- **Done (host, 2026-12-07)** — commits `bcb4c418` (hook 1: `ctx.media`, `ctx.dataDir`,
+  transient audio), `4679f2a1` (hooks 2–3: `api_key` providers, account pickers with the
+  Accounts setup link), `9758c0df` (node cards list a plugin provider's accounts),
+  `666a8896` (hooks 4–6: composite extensions, alert `show_sequencer` with readiness
+  timeout and overrun policy), `137e8371` (`@vspark/plugin-sdk` 0.2.2 typings +
+  changelog; plugins gate on `"vspark": ">=0.17.0"`). Where it landed:
+  [plugins.md](../modules/plugins.md) (`ctx.media`, `dataDir`, accounts, SDK),
+  [media.md](../modules/media.md#media-one-shots) (transient audio, stop cues),
+  [composites.md](../modules/composites.md#composite-extensions) (extensions, show
+  sequencer). Deviations from the approach text below, as built: hook 2 uses one
+  `fields` list with per-field `secret` / `required` and a `verify(values)` check
+  (not `secretFields` / `test`); hooks 5–6 are one host node (`show_sequencer`) speaking
+  a claim / ready / done / stop protocol rather than a "busy for N seconds" report; the
+  engine change listed under *Files in scope* was not needed — unknown kinds were
+  already inert `MissingNode`s ([signal-graph.md](../modules/signal-graph.md)).
+- **Next** — plugin repo `vspark_tts` (steps 7–12). Not started.
+- **Not verified here:** whether remote viewers (another machine's browser) can fetch
+  `/api/media/transient/<id>` — the plan asked to check this against the mesh
+  asset-transfer path; the doc comment in `transient.ts` says it is served under the
+  same local-access guard as `/uploads`.
 
 > Branches: host — `feature/plugin-audio-hooks` (this repo; branched from `dev` after
 > `feature/action-triggers-steps` was merged — decided, user 2026-12-07);
