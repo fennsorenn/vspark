@@ -1,7 +1,7 @@
 /**
- * Transient audio (generated audio played through `sound_cue` URLs):
- * the in-memory store, its HTTP route, MediaControlManager.playAudio / stopCue
- * and the plugin `ctx.media` / `ctx.dataDir` surface.
+ * Generated audio (played through `sound_cue`s as mesh blobs):
+ * MediaControlManager.playAudio / stopCue and the plugin `ctx.media` /
+ * `ctx.dataDir` surface.
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -10,14 +10,14 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { MODELS } from '@vspark/shared/models';
 import { createMeshPeer } from '@vspark/mesh';
+import { createHash } from 'node:crypto';
 import {
-  TransientAudioStore,
-  TRANSIENT_MAX_BYTES,
-  transientAudio,
-} from '../src/media_control/transient.js';
-import { MediaControlManager } from '../src/media_control/manager.js';
+  GENERATED_AUDIO_MAX_BYTES,
+  MediaControlManager,
+} from '../src/media_control/manager.js';
 import {
   initMeshRuntime,
+  meshBlobs,
   resetMeshRuntime,
   soundCueCollection,
 } from '../src/mesh/runtime.js';
@@ -26,52 +26,11 @@ import { makeTestApp } from './helpers/testApp.js';
 
 const wav = Buffer.from('RIFF....WAVEfmt fake audio');
 
-describe('TransientAudioStore', () => {
-  it('stores, serves and expires entries', () => {
-    let t = 1000;
-    const store = new TransientAudioStore(() => t);
-    const id = store.put(wav, 'audio/wav', 5000);
-    expect(store.get(id)).toMatchObject({ mime: 'audio/wav' });
-    t += 4999;
-    expect(store.get(id)?.data.equals(wav)).toBe(true);
-    t += 2;
-    expect(store.get(id)).toBeUndefined();
-  });
-
-  it('sweeps expired entries on put', () => {
-    let t = 0;
-    const store = new TransientAudioStore(() => t);
-    store.put(wav, 'audio/wav', 10);
-    t = 100;
-    store.put(wav, 'audio/wav', 10);
-    expect(store.size).toBe(1);
-  });
-
-  it('refuses empty, oversized and non-audio data', () => {
-    const store = new TransientAudioStore();
-    expect(() => store.put(Buffer.alloc(0), 'audio/wav')).toThrow(/empty/);
-    expect(() =>
-      store.put(Buffer.alloc(TRANSIENT_MAX_BYTES + 1), 'audio/wav')
-    ).toThrow(/larger/);
-    expect(() => store.put(wav, 'text/html')).toThrow(/not an audio type/);
-  });
-});
-
-describe('GET /api/media/transient/:id', () => {
-  it('serves the bytes with their type, uncached; 404 when unknown', async () => {
+describe('generated audio and the HTTP side route', () => {
+  it('is not served over HTTP (it travels the mesh)', async () => {
     const { app } = await makeTestApp();
-    const id = transientAudio.put(wav, 'audio/wav');
-    const res = await request(app)
-      .get(`/api/media/transient/${id}`)
-      .buffer(true);
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toContain('audio/wav');
-    expect(res.headers['cache-control']).toBe('no-store');
-    expect(Buffer.from(res.body).equals(wav)).toBe(true);
-    transientAudio.delete(id);
-    expect((await request(app).get(`/api/media/transient/${id}`)).status).toBe(
-      404
-    );
+    const res = await request(app).get('/api/media/transient/anything');
+    expect(res.headers['content-type'] ?? '').not.toContain('audio');
   });
 });
 
@@ -92,23 +51,20 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     });
   });
 
-  it('publishes a cue carrying a transient URL that serves the audio', () => {
+  it('publishes a cue carrying a mesh blob reference to the audio', () => {
     const m = new MediaControlManager();
     const cueId = m.playAudio('p1', wav, 'audio/wav', 3);
     expect(cueId).toBeTruthy();
     expect(cues).toHaveLength(1);
-    expect(cues[0]).toMatchObject({
+    const hash = createHash('sha256').update(wav).digest('hex');
+    expect(cues[0]).toEqual({
       id: 'p1',
       projectId: 'p1',
       cueId,
       volume: 1,
+      audio: { $blob: hash, mime: 'audio/wav', size: wav.length },
     });
-    expect(cues[0]).not.toHaveProperty('assetId');
-    const url = String(cues[0].url);
-    expect(url).toMatch(/^\/api\/media\/transient\//);
-    expect(transientAudio.get(url.split('/').pop()!)?.data.equals(wav)).toBe(
-      true
-    );
+    expect(Buffer.from(meshBlobs()!.get(hash)!.bytes).equals(wav)).toBe(true);
   });
 
   it('stops a cue by id', () => {
@@ -125,7 +81,17 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     m.stopCue('', 'c');
     m.stopCue('p1', '');
     expect(cues).toHaveLength(0);
-    expect(() => m.playAudio('p1', wav, 'text/plain')).toThrow();
+    expect(() => m.playAudio('p1', wav, 'text/plain')).toThrow(/audio type/);
+    expect(() => m.playAudio('p1', Buffer.alloc(0), 'audio/wav')).toThrow(
+      /empty/
+    );
+    expect(() =>
+      m.playAudio(
+        'p1',
+        Buffer.alloc(GENERATED_AUDIO_MAX_BYTES + 1),
+        'audio/wav'
+      )
+    ).toThrow(/larger/);
   });
 
   it('returns null before the mesh is up', () => {

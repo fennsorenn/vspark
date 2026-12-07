@@ -58,26 +58,53 @@ describe('sound cues', () => {
     ).toBeNull();
   });
 
-  it('plays transient audio by URL; only same-origin transient URLs', () => {
+  it('plays generated audio fetched as a mesh blob', async () => {
     const play = vi
       .spyOn(HTMLMediaElement.prototype, 'play')
       .mockResolvedValue(undefined);
-    const el = playSoundCue({
-      id: 'p1',
-      projectId: 'p1',
-      url: '/api/media/transient/abc',
-      cueId: 't1',
-    });
-    expect(el?.src).toContain('/api/media/transient/abc');
-    expect(
-      playSoundCue({
-        id: 'p1',
-        projectId: 'p1',
-        url: 'https://evil.test/x.mp3',
-        cueId: 't2',
-      })
-    ).toBeNull();
+    const create = vi.fn(() => 'blob:tts-1');
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+    const ref = { $blob: 'a'.repeat(64), mime: 'audio/wav', size: 3 };
+    const fetchBlob = vi.fn(async () => ({
+      bytes: new Uint8Array([1, 2, 3]),
+      mime: 'audio/wav',
+    }));
+    const el = playSoundCue(
+      { id: 'p1', projectId: 'p1', audio: ref, cueId: 't1' },
+      fetchBlob
+    );
+    expect(fetchBlob).toHaveBeenCalledWith(ref);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(el?.src).toBe('blob:tts-1');
+    expect(play).toHaveBeenCalled();
     stopSoundCue('t1');
+    expect(revoke).toHaveBeenCalledWith('blob:tts-1');
+    // Without a way to fetch blobs (or without audio) there is nothing to play.
+    expect(
+      playSoundCue({ id: 'p1', projectId: 'p1', audio: ref, cueId: 't2' })
+    ).toBeNull();
+    play.mockRestore();
+  });
+
+  it('a stop before the bytes arrive cancels the sound', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockResolvedValue(undefined);
+    let release!: (b: { bytes: Uint8Array; mime: string }) => void;
+    const fetchBlob = () =>
+      new Promise<{ bytes: Uint8Array; mime: string }>((r) => (release = r));
+    const ref = { $blob: 'b'.repeat(64), mime: 'audio/wav', size: 1 };
+    playSoundCue(
+      { id: 'p1', projectId: 'p1', audio: ref, cueId: 't3' },
+      fetchBlob
+    );
+    stopSoundCue('t3');
+    release({ bytes: new Uint8Array([1]), mime: 'audio/wav' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(play).not.toHaveBeenCalled();
     play.mockRestore();
   });
 

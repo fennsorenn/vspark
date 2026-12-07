@@ -13,7 +13,6 @@ import type { WSSync } from './ws/index.js';
 import { localAccessGuard } from './localAccess.js';
 import { getMeshPeer } from './mesh/index.js';
 import { getPluginHost } from './plugins/loader.js';
-import { transientAudio } from './media_control/transient.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -43,22 +42,15 @@ export function createApp(opts: CreateAppOptions = {}): express.Express {
   // whether to (re)generate; a 200-with-HTML miss made it treat every absent
   // thumbnail as present, so thumbnails never rendered in the bundled build.
   app.use('/uploads', express.static(UPLOADS_DIR, { fallthrough: false }));
-  // Transient audio (generated, not a collection asset — e.g. a plugin's
-  // text-to-speech) for the `sound_cue` URLs. Held in memory for a while.
-  app.get('/api/media/transient/:id', (req, res) => {
-    const e = transientAudio.get(req.params.id);
-    if (!e) return res.status(404).end();
-    res.setHeader('Content-Type', e.mime);
-    res.setHeader('Cache-Control', 'no-store');
-    res.send(e.data);
-  });
   // A plugin's own HTTP routes (ctx.http.router()), and the files its editor
   // side loads (shared / ui entries, locales, help, assets — never the
   // backend entry). Unknown or inactive plugins answer 404.
   app.use('/api/plugin/:pluginId', (req, res, next) => {
     const r = getPluginHost().routerOf(req.params.pluginId);
     if (r) return r(req, res, next);
-    res.status(404).json({ ok: false, error: { status: 404, message: 'unknown plugin' } });
+    res
+      .status(404)
+      .json({ ok: false, error: { status: 404, message: 'unknown plugin' } });
   });
   app.get('/plugin-files/:pluginId/*', (req, res) => {
     const file = getPluginHost().browserFile(

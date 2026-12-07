@@ -21,14 +21,19 @@
  *
  * See dev-notes/modules/media.md.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   CONTROL_CHANNEL,
   mediaControlCollection,
+  meshBlobs,
   soundCueCollection,
 } from '../mesh/runtime.js';
 import type { MediaCommand, MediaTargetKind } from '@vspark/shared';
-import { transientAudio, transientUrl } from './transient.js';
+
+/** Largest generated sound; bigger audio belongs in the collection. */
+export const GENERATED_AUDIO_MAX_BYTES = 50 * 1024 * 1024;
+/** How long the mesh holds generated audio for tabs to fetch. */
+export const GENERATED_AUDIO_TTL_MS = 10 * 60 * 1000;
 
 export class MediaControlManager {
   /** Dispatch a media command to every peer holding the target. No-op without
@@ -69,9 +74,10 @@ export class MediaControlManager {
   }
 
   /** Play generated audio (not a collection asset) once in every tab of the
-   *  project that may play audio: the bytes are held as transient audio and
-   *  the cue carries their URL. Returns the cue id (for `stopCue`), or null
-   *  before the mesh is up / without a project. Throws on invalid audio. */
+   *  project that may play audio: the bytes are held as a mesh blob and the
+   *  cue carries its reference, which the tabs fetch over the mesh. Returns
+   *  the cue id (for `stopCue`), or null before the mesh is up / without a
+   *  project. Throws on invalid audio. */
   playAudio(
     projectId: string,
     data: Buffer,
@@ -80,8 +86,20 @@ export class MediaControlManager {
   ): string | null {
     if (!projectId) return null;
     const col = soundCueCollection();
-    if (!col) return null;
-    const id = transientAudio.put(data, mime);
+    const blobs = meshBlobs();
+    if (!col || !blobs) return null;
+    if (!Buffer.isBuffer(data) || data.length === 0)
+      throw new Error('generated audio: empty data');
+    if (data.length > GENERATED_AUDIO_MAX_BYTES)
+      throw new Error(
+        `generated audio: larger than ${GENERATED_AUDIO_MAX_BYTES} bytes`
+      );
+    if (!/^audio\/[\w.+-]+$/.test(mime))
+      throw new Error(`generated audio: not an audio type: ${mime}`);
+    const hash = createHash('sha256').update(data).digest('hex');
+    const audio = blobs.putHashed(hash, new Uint8Array(data), mime, {
+      ttlMs: GENERATED_AUDIO_TTL_MS,
+    });
     const cueId = randomUUID();
     col.set(
       projectId,
@@ -89,7 +107,7 @@ export class MediaControlManager {
       {
         id: projectId,
         projectId,
-        url: transientUrl(id),
+        audio,
         ...(typeof volume === 'number' && Number.isFinite(volume)
           ? { volume: Math.max(0, Math.min(1, volume)) }
           : {}),

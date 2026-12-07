@@ -44,7 +44,7 @@
  * and only grant-routed collab/share delivery is affected (which never carried
  * tmp ids anyway).
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshBlobs, MeshPeer } from '@vspark/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';
 import { MODELS } from '@vspark/shared/models';
 import type { SoundCue } from '@vspark/shared/types';
@@ -175,6 +175,7 @@ let _overrides: Collection<RuntimeOverrideDoc> | null = null;
 let _dataFields: Collection<DataFieldDoc> | null = null;
 let _media: Collection<MediaControlDoc> | null = null;
 let _sounds: Collection<SoundCueDoc> | null = null;
+let _blobs: MeshBlobs | null = null;
 
 /** Register the runtime channel + collections. Idempotent. */
 export function initMeshRuntime(peer: MeshPeer): void {
@@ -185,6 +186,7 @@ export function initMeshRuntime(peer: MeshPeer): void {
   _dataFields = peer.collection<DataFieldDoc>(DATA_FIELD_RTYPE);
   _media = peer.collection<MediaControlDoc>(MEDIA_CONTROL_RTYPE);
   _sounds = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
+  _blobs = peer.blobs;
   for (const rtype of [
     RUNTIME_OVERRIDE_RTYPE,
     DATA_FIELD_RTYPE,
@@ -225,6 +227,12 @@ export function soundCueCollection(): Collection<SoundCueDoc> | null {
   return _sounds;
 }
 
+/** The mesh blob store (generated audio for sound cues), or null before the
+ *  mesh is up. */
+export function meshBlobs(): MeshBlobs | null {
+  return _blobs;
+}
+
 /** Test seam — drops the registered collections so the next init rebuilds
  *  them against a fresh peer. */
 export function resetMeshRuntime(): void {
@@ -232,4 +240,5 @@ export function resetMeshRuntime(): void {
   _dataFields = null;
   _media = null;
   _sounds = null;
+  _blobs = null;
 }

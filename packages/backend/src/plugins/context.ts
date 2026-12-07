@@ -18,8 +18,10 @@ import {
 import { getMeshCollection } from '../mesh/index.js';
 import { registerNodeKinds } from '../signal/registry.js';
 import { pluginDataDir } from './paths.js';
-import { mediaControlManager } from '../media_control/manager.js';
-import { TRANSIENT_TTL_MS } from '../media_control/transient.js';
+import {
+  GENERATED_AUDIO_TTL_MS,
+  mediaControlManager,
+} from '../media_control/manager.js';
 import { projectEvents } from './projectEvents.js';
 import type { PluginAccountsApi } from './accounts/api.js';
 
@@ -160,7 +162,7 @@ export function createContext(opts: {
 
   // Cues this plugin started: stopped when it is disposed (disabled /
   // uninstalled / failed), so no plugin sound outlives its plugin.
-  // Entries older than the transient-audio lifetime are dropped: their
+  // Entries older than the generated-audio lifetime are dropped: their
   // audio can no longer be fetched, so they have finished by then.
   const playing = new Map<string, number>();
   onDispose(() => {
@@ -263,7 +265,7 @@ export function createContext(opts: {
         if (cueId) {
           const now = Date.now();
           for (const [k, t] of playing)
-            if (now - t > TRANSIENT_TTL_MS) playing.delete(k);
+            if (now - t > GENERATED_AUDIO_TTL_MS) playing.delete(k);
           playing.set(`${projectId}\n${cueId}`, now);
         }
         return cueId;

@@ -84,8 +84,8 @@ export interface MediaCommand {
 /** A one-shot sound for a whole project (the `sound_cue` mesh document): every
  *  tab of the project that may play audio plays the sound once. No entity.
  *
- *  The sound is a collection asset (`assetId`) or generated audio the backend
- *  holds for a short while (`url`, e.g. a plugin's text-to-speech output via
+ *  The sound is a collection asset (`assetId`) or generated audio held on the
+ *  mesh as a blob (`audio`, e.g. a plugin's text-to-speech output via
  *  `ctx.media.play`). `action: 'stop'` stops the earlier cue named by `cueId`
  *  in every tab still playing it. */
 export interface SoundCue {
@@ -96,14 +96,23 @@ export interface SoundCue {
   action?: 'play' | 'stop';
   /** A collection asset to play. */
   assetId?: string;
-  /** Same-origin URL of transient audio (`/api/media/transient/<id>`), used
-   *  when there is no `assetId`. */
-  url?: string;
+  /** Generated audio, fetched over the mesh, used when there is no
+   *  `assetId`. */
+  audio?: BlobRefValue;
   /** 0..1, default 1. */
   volume?: number;
   /** Fresh per cue, so the same sound twice is still a change. For `stop`:
    *  the cue to stop. */
   cueId: string;
+}
+
+/** A reference to bytes held on the mesh (`@vspark/mesh` blobs): documents
+ *  carry this value, and a peer fetches the bytes by hash. */
+export interface BlobRefValue {
+  /** sha256 of the bytes, lowercase hex. */
+  $blob: string;
+  mime: string;
+  size: number;
 }
 
 /** Payload of the `media_control` WS message (graph → frontend). */

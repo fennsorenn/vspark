@@ -266,6 +266,14 @@ export interface MeshBlobs {
     mime: string,
     opts?: { ttlMs?: number }
   ): Promise<BlobRef>;
+  /** `put` for a caller that already hashed the bytes (synchronously, e.g.
+   *  with node:crypto). Peers that fetch them still check the hash. */
+  putHashed(
+    hash: string,
+    bytes: Uint8Array,
+    mime: string,
+    opts?: { ttlMs?: number }
+  ): BlobRef;
   /** The bytes of a reference: from this peer, else fetched over the mesh. */
   fetch(ref: BlobRef | string): Promise<StoredBlob>;
   /** The bytes, if this peer already holds them. */
@@ -297,6 +305,18 @@ export class BlobService implements MeshBlobs {
   ): Promise<BlobRef> {
     if (bytes.length > MAX_BLOB_BYTES) throw new BlobError('too_large');
     const hash = await sha256Hex(bytes);
+    this.store.put(hash, { bytes, mime }, opts.ttlMs ?? DEFAULT_BLOB_TTL_MS);
+    return { $blob: hash, mime, size: bytes.length };
+  }
+
+  putHashed(
+    hash: string,
+    bytes: Uint8Array,
+    mime: string,
+    opts: { ttlMs?: number } = {}
+  ): BlobRef {
+    if (!HASH_RE.test(hash)) throw new Error(`not a sha256 hex: ${hash}`);
+    if (bytes.length > MAX_BLOB_BYTES) throw new BlobError('too_large');
     this.store.put(hash, { bytes, mime }, opts.ttlMs ?? DEFAULT_BLOB_TTL_MS);
     return { $blob: hash, mime, size: bytes.length };
   }
