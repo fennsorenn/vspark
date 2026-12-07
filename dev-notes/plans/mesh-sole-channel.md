@@ -284,6 +284,10 @@ participant id and the roster cover them.
 
 ### W5: Blobs
 
+> **Status:** core in progress on `feature/mesh-blobs`, see [mesh-blobs.md](./mesh-blobs.md)
+> (blob store, binary frames, egress-derived access; TTS audio as first consumer).
+> Uploads, thumbnails, screenshots and peer asset transfer are not part of that round.
+
 Asset upload and download, peer transfer (`_blob_*`), preset thumbnails, screenshots.
 Viewport loaders take a hash → `blob:` URL resolver.
 

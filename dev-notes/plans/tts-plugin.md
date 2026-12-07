@@ -41,10 +41,19 @@
     run through a booted host backend: a `tts_speak` node emitted `started`
     (`duration` ≈ 2.15 s), then `finished`.
   - **Not verified:** audible playback in a real browser viewer or OBS browser source.
-- **Open issue (user decision pending)** — **[observed]** transient audio
-  (`/api/media/transient/<id>`) is served over HTTP only by the origin backend. Local
-  viewers and OBS work; viewers attached through a remote peer's server cannot fetch it.
-  Fixing that needs mesh blob transfer (cf. *mesh is the sole channel*).
+- **Open issue — WIP in [mesh-blobs.md](./mesh-blobs.md)** (branch `feature/mesh-blobs`).
+  Corrected 2026-12-07; the earlier note here said remote viewers could not *fetch*
+  the audio, which misplaced the problem:
+  - **[observed]** `sound_cue` is granted read only to the server's own tabs
+    (`mesh/runtime.ts`), so other servers never receive a cue at all — the audio URL
+    is not the limiting factor for them.
+  - **[observed]** the audio bytes are served over an HTTP side route
+    (`GET /api/media/transient/<id>`), not over the mesh. That is the violation of
+    principle 7 (bytes travel through the mesh).
+  - Being addressed by mesh-blobs.md: TTS audio moves onto the W5 core blob store
+    (the HTTP route is removed), and an optional per-collab-link switch (off by
+    default, **[decided]** user 2026-12-07) lets an author's sound cues reach peers
+    that mount its shared scenes.
 
 > Branches: host — `feature/plugin-audio-hooks` (this repo; branched from `dev` after
 > `feature/action-triggers-steps` was merged — decided, user 2026-12-07);
