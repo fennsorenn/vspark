@@ -136,8 +136,9 @@ const staticInputStyle: React.CSSProperties = {
  *  (variable / trigger / scope names; see mesh/names.ts). */
 interface NameCtx {
   kind: string;
-  /** The node's plugin account provider (its `Account` inputs list those). */
-  accountProvider?: string;
+  /** The node's plugin account provider(s): one for all its `Account`
+   *  inputs, or per input port name. */
+  accountProvider?: string | Record<string, string>;
   /** The scope its variable lives in; null when only known at run time. */
   scope: string | null;
 }
@@ -160,10 +161,12 @@ function StaticInput({
       : null
   );
   if (port.typeTag === 'Account') {
-    if (nameCtx.accountProvider)
+    const ap = nameCtx.accountProvider;
+    const provider = typeof ap === 'string' ? ap : ap?.[port.name];
+    if (provider)
       return (
         <PluginAccountInput
-          provider={nameCtx.accountProvider}
+          provider={provider}
           configValue={configValue}
           onChange={onChange}
         />

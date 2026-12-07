@@ -45,8 +45,9 @@ export interface NodeDisplay {
   /** Hex header colour. */
   color: string;
   internal?: boolean;
-  /** Which account provider an `Account` input lists (`'<pluginId>:<provider>'`). */
-  accountProvider?: string;
+  /** Which account provider an `Account` input lists (`'<pluginId>:<provider>'`):
+   *  one for all of them, or per input port name (the map: since SDK 0.2.2). */
+  accountProvider?: string | Record<string, string>;
 }
 
 /** Base class of every signal node (the host's `Node`). */
