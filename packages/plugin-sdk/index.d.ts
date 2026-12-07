@@ -487,6 +487,107 @@ export interface FeedCompositePreset {
   };
 }
 
+// ── composite extensions (SDK 0.2.2, vspark 0.17.0) ──
+
+/** A composite instance as settings see it. `get` returns a part's (or the
+ *  root's) document by rtype and id. */
+export interface CompositeView {
+  rtype: 'compose_layer' | 'scene_node';
+  rootId: string;
+  marker: { type: string; parts: Record<string, string> };
+  get(rtype: PartRtype, id: string): Record<string, unknown> | undefined;
+}
+
+/** One field write (`value: null` deletes a keyed element). A setting's /
+ *  extension's writes are committed as one undo step. */
+export interface FieldWrite {
+  rtype: PartRtype;
+  id: string;
+  path: string;
+  value: unknown;
+}
+
+/**
+ * A section a plugin adds to an existing composite type — the built-in alert
+ * (`type: 'alert'`) takes them. The settings show an on/off switch labelled
+ * `group.<group>` in your namespace; `enable` / `disable` return the writes
+ * that add / remove your graph nodes; `settings` (labels `setting.<key>`,
+ * `option.<key>.<o>` in your namespace) show while it is on. Name your graph
+ * nodes `x_<id>` (`composites.extensionNodeId(id)`) — the host recognises
+ * extension nodes by that prefix. Without your plugin those nodes are inert
+ * and the composite keeps working.
+ *
+ * **The alert's queue graph** (role `queue`) has a `show_sequencer` node `seq`
+ * that releases one alert at a time. Its event outputs carry
+ * `{ instance, item }`; `item` is the queued record, whose `data` field holds
+ * the trigger's data (the same fields the message template uses) and `text`
+ * the rendered message. Protocol:
+ *  - `seq.prepare` { instance, item } → answer `seq.claim` { instance }
+ *    **synchronously** to take part, then `seq.ready` { instance } when you
+ *    can start (e.g. audio generated). The alert waits for every claimant (at
+ *    most the alert's "wait for add-ons" seconds).
+ *  - `seq.started` { instance, item } — the alert shows: start now.
+ *  - send `seq.done` { instance } when you finish (always, also on errors).
+ *  - `seq.stop` { instance } — the overrun policy is "cut": stop now.
+ *  - `seq.finished` { instance } — the alert has ended.
+ * Before your nodes go in, `enable` receives a view where the alert already
+ * has its sequencer (older alerts are upgraded first).
+ */
+export interface CompositeExtensionDef {
+  /** `<pluginId>_<name>`. */
+  id: string;
+  /** The composite type it extends. */
+  type: string;
+  group: string;
+  /** On in this instance; undefined hides the switch (cannot be added). */
+  enabled(v: CompositeView): boolean | undefined;
+  enable(v: CompositeView): FieldWrite[];
+  disable(v: CompositeView): FieldWrite[];
+  /** Settings shown while on. Give them `get` / `set` (or `links`). */
+  settings: Array<
+    CompositeSetting & {
+      get?: (v: CompositeView) => unknown;
+      set?: (v: CompositeView, value: unknown) => FieldWrite[];
+    }
+  >;
+}
+
+/** Helpers for writing extensions (`sdk.composites`). */
+export interface CompositesSdk {
+  /** The instance's graph part `role` (a `logic` document). */
+  graphPart(
+    v: CompositeView,
+    role: string
+  ): { id: string; doc: Record<string, unknown> } | undefined;
+  /** A node of that graph. */
+  graphNode(
+    v: CompositeView,
+    role: string,
+    nodeId: string
+  ): GraphNodeDescriptor | undefined;
+  /** Writes that put node `nodeId` (kind + config) with exactly `edges`
+   *  touching it into the graph — or remove it and its edges (`node` null). */
+  nodeWrites(
+    v: CompositeView,
+    role: string,
+    nodeId: string,
+    node: { kind: string; defaultConfig: Record<string, unknown> } | null,
+    edges: GraphEdgeDescriptor[]
+  ): FieldWrite[];
+  edge(
+    fromNodeId: string,
+    fromPort: string,
+    toNodeId: string,
+    toPort: string,
+    kind?: 'event' | 'value'
+  ): GraphEdgeDescriptor;
+  /** `descriptor.nodes.<nodeId>.defaultConfig.<key>` — for setting writes. */
+  nodeConfigPath(nodeId: string, key: string): string;
+  /** `x_<extensionId>`. */
+  extensionNodeId(extensionId: string): string;
+  readonly EXTENSION_NODE_PREFIX: 'x_';
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Entry factories
 // ─────────────────────────────────────────────────────────────────────────────
@@ -494,6 +595,8 @@ export interface FeedCompositePreset {
 export interface SharedSdk {
   apiVersion: ApiVersion;
   actions: ActionsSdk;
+  /** Composite extension helpers. Since SDK 0.2.2 (vspark 0.17.0). */
+  composites: CompositesSdk;
 }
 
 export interface SharedPlugin {
@@ -504,6 +607,8 @@ export interface SharedPlugin {
   legacyConverters?: Record<string, LegacyConverter>;
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: FeedCompositePreset[];
+  /** Sections on existing composite types. Since SDK 0.2.2. */
+  compositeExtensions?: CompositeExtensionDef[];
 }
 
 /** `shared.mjs` default export. Runs in the backend AND the browser. */
@@ -720,6 +825,12 @@ export interface BackendSdk extends SharedSdk {
   signal: SignalSdk;
   /** `fetch` routed through the host (proxy, User-Agent). */
   fetch: typeof fetch;
+  /** Text helpers. Since SDK 0.2.2. */
+  text: {
+    /** Render a `${name}` template the way Format Text does: names (and
+     *  `.key` paths into records) from `values`; unknown ones render empty. */
+    render(template: string, values: Record<string, unknown>): string;
+  };
 }
 
 export interface BackendPlugin {

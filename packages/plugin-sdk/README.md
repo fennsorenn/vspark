@@ -52,3 +52,27 @@ A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview
 (never in the stream output), laid over the live fields — return only the
 fields events would bring, and keep the user's own ones from `live`.
+
+**0.2.2** (vspark 0.17.0 — gate with `"vspark": ">=0.17.0"` in `plugin.json`):
+
+- `ctx.media.play(projectId, { data, mime, volume })` plays generated audio
+  (wav, mp3, …) once in the project's viewer tabs and returns a cue id;
+  `ctx.media.stop(projectId, cueId)` stops it. Sounds still playing stop when
+  the plugin is disposed.
+- `ctx.dataDir` — the plugin's own data folder, kept across versions, for
+  downloads, caches and models.
+- `api_key` account providers (`auth: { kind: 'api_key', fields }`): accounts
+  made of typed-in values (base URL, API key, …) instead of an OAuth sign-in.
+  The Accounts window shows a form for them; `verify(values)` checks them;
+  read them with `ctx.accounts.credentials(accountId)`. Node cards
+  (`accountProvider` on the node) and composite `account` settings
+  (`provider`) list a provider's accounts and link to the Accounts window
+  when there are none yet.
+- `compositeExtensions` in the shared module's output: a section on an
+  existing composite type (the built-in alert), with an on/off switch and its
+  own settings; `sdk.composites` has the helpers to write its graph nodes.
+  The alert's `show_sequencer` lets an extension delay the alert until it is
+  ready and decide what happens when it runs longer (see
+  `CompositeExtensionDef`).
+- `sdk.text.render(template, values)` (backend) renders a `${name}` template
+  as Format Text does.
