@@ -142,6 +142,26 @@
     "secretSave": "Speichern",
     "secretReplace": "Ersetzen",
     "secretClear": "Entfernen",
-    "secretFailed": "Das Geheimnis konnte nicht gespeichert werden."
+    "secretFailed": "Das Geheimnis konnte nicht gespeichert werden.",
+    "apiKey": {
+      "new": "Konto hinzufügen",
+      "add": "Hinzufügen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "edit": "Bearbeiten",
+      "check": "Prüfen",
+      "checkTitle": "Die Angaben des Kontos erneut beim Dienst prüfen",
+      "label": "Name",
+      "labelPlaceholder": "optional – wird in Kontolisten angezeigt",
+      "secretKeep": "gespeichert – leer lassen zum Beibehalten",
+      "empty": "Noch keine Konten. Füge eines mit Adresse und Schlüssel hinzu.",
+      "missingField": "Bitte „{{field}}“ ausfüllen.",
+      "saveFailed": "Das Konto konnte nicht gespeichert werden."
+    },
+    "setupLink": "Unter Konten einrichten",
+    "setupLinkTitle": "Das Konten-Fenster bei diesem Dienst öffnen",
+    "noAccountYet": "Noch kein Konto.",
+    "defaultAccount": "Standardkonto",
+    "missingAccount": "(entferntes Konto)"
   }
 }

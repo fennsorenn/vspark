@@ -3,5 +3,7 @@
   "field": { "name": "Name" },
   "triggers": { "hello_wave": { "label": "Winken", "description": "Jemand winkt" } },
   "steps": { "hello_greet": { "label": "Hallo: grüßen", "description": "Grüßt jemanden" } },
-  "presets": { "hello_wave_greet": { "label": "Zurückwinken", "description": "Grüßt alle, die winken" } }
+  "presets": { "hello_wave_greet": { "label": "Zurückwinken", "description": "Grüßt alle, die winken" } },
+  "account": { "keyProvider": "Hallo-Schlüssel", "baseUrl": "Serveradresse", "apiKey": "API-Schlüssel" },
+  "group": { "wave": "Zurückwinken" }
 }

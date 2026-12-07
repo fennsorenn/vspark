@@ -93,6 +93,16 @@ them. The contents are a live **projection**: they're restocked from the owner's
 copy whenever you're connected, and vanish if the owner stops sharing or
 disconnects (the container stays and refills when they're back).
 
+### Sounds for the people who mount your scenes {#shared-sounds}
+
+When you share a **scene** with someone, they can mount it into their own
+project. Your project's sounds — **Play sound** responses, alerts, text to
+speech — normally play only in *your* viewers. To let one of them hear them
+too, open **Connections → Shared by you** and tick **Play this project's
+sounds for *name*** under the scene. It's off until you turn it on, and it's
+per person. They hear the sounds in the project where they mounted your scene,
+as long as you're connected.
+
 ## Editing a shared object {#editing}
 
 By default a shared object is **read-only** for the people you share it with.

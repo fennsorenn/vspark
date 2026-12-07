@@ -63,7 +63,11 @@ varies:
 
 - **co-located client↔own-server** → WebSocket (never WebRTC). A browser reaches
   its own backend over WS, so the frontend skips its own server id when dialing.
-- **server↔server** → `ServerMesh` WebRTC.
+- **server↔server** → `ServerMesh` WebRTC. Also carries `@vspark/mesh` binary
+  frames (blob chunks, see [mesh.md](mesh.md#blobs)) on the `doc` data channel:
+  a frame is told apart from JSON as a Buffer whose first byte isn't `{`; sends
+  are paced, and `ServerMeshTransport` forwards them as `'binaryFrame'`
+  (`feature/mesh-blobs`).
 - **client↔remote-browser** → browser-to-browser WebRTC (`clientMesh`, legacy
   envelopes only). The `@vspark/mesh` peer has its own tab↔tab links
   (`WebRtcTransport`), discovered through core `roster` messages and signaled

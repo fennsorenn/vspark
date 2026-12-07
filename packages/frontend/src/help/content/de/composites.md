@@ -76,6 +76,27 @@ Warteschlange und laufen nacheinander.
   eingeschlossen.
 - **Abstand** – wie lange die Warteschlange bis zum nächsten Alert wartet.
 
+### Erweiterungen {#extensions}
+
+Plugins können einem Alert einen eigenen Abschnitt hinzufügen – zum Beispiel
+ein Sprachausgabe-Plugin, das die Nachricht vorliest. Jede Erweiterung
+erscheint als Schalter unter den Einstellungen des Alerts; schalte sie ein, um
+sie diesem Alert hinzuzufügen, darunter stehen ihre eigenen Einstellungen. Ist
+das Plugin nicht installiert, fehlt der Abschnitt, und ein Alert, der die
+Erweiterung schon nutzt, funktioniert ohne sie weiter.
+
+Sobald eine Erweiterung eingeschaltet ist, erscheinen unter **Erweiterungen**
+zwei weitere Einstellungen:
+
+- **Auf Erweiterungen warten** – ein Alert wartet, bis seine Erweiterungen
+  bereit sind (etwa bis die Sprache erzeugt ist), bevor er erscheint,
+  höchstens so viele Sekunden.
+- **Wenn eine Erweiterung länger dauert** – was passiert, wenn die Zeit des
+  Alerts abgelaufen ist, eine Erweiterung aber noch läuft (eine lange
+  Nachricht wird noch vorgelesen): **Nach dem Alert zu Ende laufen lassen**,
+  **Alert stehen lassen, bis sie fertig ist** (der Alert hält vor dem
+  Ausblenden an) oder **Mit dem Alert beenden**.
+
 ## Chat-Overlays {#chat}
 
 - **Chat-Overlay** (2D) und **Chat-Overlay (3D)** zeigen die neuesten

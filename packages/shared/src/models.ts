@@ -135,8 +135,15 @@ export const MODELS = {
     parent: scopedTo('targetKind', 'targetId'),
   },
   // A one-shot sound for a whole project (no entity to hang off; there is no
-  // `project` rtype).
-  sound_cue: { channels: [CONTROL] },
+  // `project` rtype). A copy for the peers that mount one of the project's
+  // shared scenes hangs off that scene, so the scene's collab grant carries it.
+  sound_cue: {
+    channels: [CONTROL],
+    parent: (d) =>
+      typeof d.sceneId === 'string' && d.sceneId !== ''
+        ? { rtype: 'scene_node', id: d.sceneId }
+        : null,
+  },
   // A status about a document hangs off it.
   server_status: {
     channels: [RUNTIME],

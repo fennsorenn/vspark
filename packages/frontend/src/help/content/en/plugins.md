@@ -46,6 +46,16 @@ The first account of a service is the project's **default**; nodes and Actions
 whose account is left empty use it. **Reconnect** appears when the service
 asks you to sign in again. Your sign-in tokens never leave this computer.
 
+Some services need no sign-in, only a few values — typically a server address
+and an API key. Their block has **Add account** instead of **Connect**: fill in
+the form and **Save**. vspark checks the values with the service and shows the
+result as the account's status; **Check** runs that again. A saved key is not
+shown again: leave its field empty when editing to keep it.
+
+Where a node, an Action step or a widget setting needs such an account and the
+project has none yet, it shows **Set up in Accounts**, which opens this window
+at the right block.
+
 ## Missing plugins {#missing}
 
 A node whose plugin is not installed (or not running) shows as

@@ -25,13 +25,20 @@ import {
   type TriggerTypeDef,
 } from '@vspark/shared/actions';
 import {
+  COMPOSITE_EXTENSIONS,
+  COMPOSITE_EXTENSION_SDK,
   COMPOSITE_TYPES,
+  registerCompositeExtension,
   registerCompositeType,
+  type CompositeExtensionDef,
   type CompositeTypeDef,
 } from '@vspark/shared/composites';
 import type { PluginDoc } from '@vspark/shared/types';
 import { registerDocTopic } from '../help/docs';
-import { COMPOSITE_DEFS, registerCompositeDef } from '../components/editor/composites/compositeModel';
+import {
+  COMPOSITE_DEFS,
+  registerCompositeDef,
+} from '../components/editor/composites/compositeModel';
 
 /** What a plugin's shared factory returns (plugin API 2). Legacy converters
  *  only matter to the backend (boot conversion); the editor ignores them. */
@@ -41,6 +48,7 @@ interface SharedOutput {
   actionPresets?: ActionPresetDef[];
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: Array<{ type: string; name: string }>;
+  compositeExtensions?: CompositeExtensionDef[];
 }
 
 /** Where plugin documents come from (the tab's replica in the app). */
@@ -58,10 +66,17 @@ const defaultImport: ImportModule = (url) => import(/* @vite-ignore */ url);
 
 /** The SDK handed to a plugin's shared factory in the editor (same surface
  *  as the backend's, minus the backend-only parts). */
-export const EDITOR_SHARED_SDK = Object.freeze({ apiVersion: 2, actions: PLUGIN_ACTIONS_SDK });
+export const EDITOR_SHARED_SDK = Object.freeze({
+  apiVersion: 2,
+  actions: PLUGIN_ACTIONS_SDK,
+  composites: COMPOSITE_EXTENSION_SDK,
+});
 
 /** Outcome per plugin id, for the Plugins window. */
-export const editorPluginStatus = new Map<string, { ok: boolean; error?: string; version: string }>();
+export const editorPluginStatus = new Map<
+  string,
+  { ok: boolean; error?: string; version: string }
+>();
 
 /** Help topic of a plugin page: `index` is the plugin's main topic. */
 export const pluginHelpTopic = (id: string, page: string) => {
@@ -69,24 +84,39 @@ export const pluginHelpTopic = (id: string, page: string) => {
   return name === 'index' ? `plugin-${id}` : `plugin-${id}-${name}`;
 };
 
-async function loadOne(d: PluginDoc, importModule: ImportModule): Promise<void> {
+async function loadOne(
+  d: PluginDoc,
+  importModule: ImportModule
+): Promise<void> {
   const id = d.pluginId;
   const ns = `plugin-${id}`;
   for (const [lng, bundle] of Object.entries(d.locales ?? {}))
     i18n.addResourceBundle(lng, ns, bundle, true, true);
   for (const [lng, pages] of Object.entries(d.help ?? {}))
-    for (const [page, md] of Object.entries(pages)) registerDocTopic(pluginHelpTopic(id, page), lng, md);
+    for (const [page, md] of Object.entries(pages))
+      registerDocTopic(pluginHelpTopic(id, page), lng, md);
 
   if (!d.entries?.shared) return;
-  const mod = await importModule(`${d.baseUrl}/${d.entries.shared}?v=${encodeURIComponent(d.version)}`);
-  if (typeof mod.default !== 'function') throw new Error('shared entry: default export must be a factory');
-  const out = ((mod.default as (sdk: unknown) => unknown)(EDITOR_SHARED_SDK) ?? {}) as SharedOutput;
+  const mod = await importModule(
+    `${d.baseUrl}/${d.entries.shared}?v=${encodeURIComponent(d.version)}`
+  );
+  if (typeof mod.default !== 'function')
+    throw new Error('shared entry: default export must be a factory');
+  const out = ((mod.default as (sdk: unknown) => unknown)(EDITOR_SHARED_SDK) ??
+    {}) as SharedOutput;
   // Idempotent: a re-run skips what is registered.
-  for (const def of out.triggerTypes ?? []) if (!TRIGGER_TYPES[def.type]) registerTriggerType(id, def);
-  for (const def of out.stepTypes ?? []) if (!STEP_TYPES[def.type]) registerStepType(id, def);
+  for (const def of out.triggerTypes ?? [])
+    if (!TRIGGER_TYPES[def.type]) registerTriggerType(id, def);
+  for (const def of out.stepTypes ?? [])
+    if (!STEP_TYPES[def.type]) registerStepType(id, def);
   for (const def of out.actionPresets ?? [])
-    if (!ACTION_PRESETS.some((p) => p.id === def.id)) registerActionPreset(id, def);
-  for (const def of out.compositeTypes ?? []) if (!COMPOSITE_TYPES[def.type]) registerCompositeType(id, def);
+    if (!ACTION_PRESETS.some((p) => p.id === def.id))
+      registerActionPreset(id, def);
+  for (const def of out.compositeTypes ?? [])
+    if (!COMPOSITE_TYPES[def.type]) registerCompositeType(id, def);
+  for (const def of out.compositeExtensions ?? [])
+    if (!COMPOSITE_EXTENSIONS.some((e) => e.id === def.id))
+      registerCompositeExtension(id, def);
   for (const preset of out.compositePresets ?? []) {
     if (COMPOSITE_DEFS.some((c) => c.type === preset.type)) continue;
     registerCompositeDef(id, {
@@ -99,7 +129,10 @@ async function loadOne(d: PluginDoc, importModule: ImportModule): Promise<void> 
 }
 
 /** Load the active plugins of our server that are not loaded yet. */
-async function loadNew(src: PluginSource, importModule: ImportModule): Promise<void> {
+async function loadNew(
+  src: PluginSource,
+  importModule: ImportModule
+): Promise<void> {
   for (const d of src.all()) {
     if (d.server !== src.serverPeerId || d.status !== 'active') continue;
     if (editorPluginStatus.get(d.pluginId)?.version === d.version) continue;
@@ -108,8 +141,15 @@ async function loadNew(src: PluginSource, importModule: ImportModule): Promise<v
       editorPluginStatus.set(d.pluginId, { ok: true, version: d.version });
     } catch (e) {
       const error = (e as Error)?.message ?? String(e);
-      editorPluginStatus.set(d.pluginId, { ok: false, error, version: d.version });
-      console.warn(`[plugins] ${d.pluginId}: editor part failed to load:`, error);
+      editorPluginStatus.set(d.pluginId, {
+        ok: false,
+        error,
+        version: d.version,
+      });
+      console.warn(
+        `[plugins] ${d.pluginId}: editor part failed to load:`,
+        error
+      );
     }
   }
 }
@@ -137,11 +177,19 @@ export async function loadPlugins(
  *  documents this tab can see — ours (also failed / incompatible ones) and
  *  the name-only documents of servers we share with. Kinds are
  *  `<pluginId>_…`; the longest matching id wins. */
-export function pluginForKind(docs: readonly PluginDoc[], kind: string, lng = 'en'): string | undefined {
+export function pluginForKind(
+  docs: readonly PluginDoc[],
+  kind: string,
+  lng = 'en'
+): string | undefined {
   let best: PluginDoc | undefined;
   for (const d of docs) {
     const pid = d.pluginId ?? d.id.slice(d.id.lastIndexOf(':') + 1);
-    if (kind.startsWith(`${pid}_`) && (!best || pid.length > (best.pluginId ?? '').length)) best = { ...d, pluginId: pid };
+    if (
+      kind.startsWith(`${pid}_`) &&
+      (!best || pid.length > (best.pluginId ?? '').length)
+    )
+      best = { ...d, pluginId: pid };
   }
   if (!best) return undefined;
   return best.name?.[lng] ?? best.name?.en ?? best.pluginId;

@@ -157,3 +157,123 @@ describe('secret app fields', () => {
     expect(container.querySelector('.vs-plugin-app-secret-clear')).not.toBeNull();
   });
 });
+
+describe('api_key providers', () => {
+  const keyed = () =>
+    pluginDoc({
+      providers: [
+        {
+          id: 'demo:keyed',
+          label: 'account.keyed',
+          kind: 'api_key',
+          appFields: [],
+          accountFields: [
+            { path: 'baseUrl', label: 'account.baseUrl', placeholder: 'https://api.example.test' },
+            { path: 'apiKey', label: 'account.apiKey', secret: true, required: true },
+          ],
+          redirectUri: 'http://127.0.0.1:3001/api/plugin-auth/callback',
+        },
+      ],
+    });
+  beforeEach(() => {
+    sent.length = 0;
+    col('plugin').put(keyed() as never, v(5));
+  });
+
+  it('adds an account through save_api_key_account; no sign-in, no redirect URI', async () => {
+    const user = userEvent.setup();
+    const { container } = render();
+    expect(container.querySelector('.vs-plugin-account-connect')).toBeNull();
+    expect(container.textContent).not.toContain('plugin-auth/callback');
+    await user.click(container.querySelector('.vs-plugin-apikey-new')!);
+    const url = container.querySelector('.vs-plugin-apikey-field-baseUrl') as HTMLInputElement;
+    const key = container.querySelector('.vs-plugin-apikey-field-apiKey') as HTMLInputElement;
+    expect(url.placeholder).toBe('https://api.example.test');
+    expect(key.type).toBe('password');
+    await user.type(url, 'https://x.test');
+    await user.type(key, 'sk-1');
+    await user.type(container.querySelector('.vs-plugin-apikey-label') as HTMLInputElement, 'Mine');
+    await user.click(container.querySelector('.vs-plugin-apikey-save')!);
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        action: 'save_api_key_account',
+        projectId: P,
+        provider: 'demo:keyed',
+        label: 'Mine',
+        values: { baseUrl: 'https://x.test', apiKey: 'sk-1' },
+      })
+    );
+    await waitFor(() => expect(container.querySelector('.vs-plugin-apikey-form')).toBeNull());
+  });
+
+  it('lists accounts with their non-secret values; Edit keeps an empty secret; Check re-runs the check', async () => {
+    const user = userEvent.setup();
+    col('plugin_account').put(
+      {
+        id: 'k1',
+        projectId: P,
+        provider: 'demo:keyed',
+        label: 'Keyed',
+        identity: { fields: { baseUrl: 'https://x.test' }, hasSecret: { apiKey: true } },
+        isDefault: true,
+      },
+      v(6)
+    );
+    const { container } = render();
+    expect(container.textContent).toContain('https://x.test');
+    expect(container.textContent).not.toContain('sk-');
+    await user.click(container.querySelector('.vs-plugin-apikey-check')!);
+    expect(sent).toContainEqual({ action: 'check_api_key_account', accountId: 'k1' });
+    await user.click(container.querySelector('.vs-plugin-apikey-edit')!);
+    const url = container.querySelector('.vs-plugin-apikey-field-baseUrl') as HTMLInputElement;
+    expect(url.value).toBe('https://x.test');
+    expect((container.querySelector('.vs-plugin-apikey-field-apiKey') as HTMLInputElement).value).toBe('');
+    await user.click(container.querySelector('.vs-plugin-apikey-save')!);
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        action: 'save_api_key_account',
+        projectId: P,
+        provider: 'demo:keyed',
+        accountId: 'k1',
+        label: 'Keyed',
+        values: { baseUrl: 'https://x.test' },
+      })
+    );
+  });
+
+  it('shows a refused save as an error naming the field', async () => {
+    const { sendPluginCommand } = await import('../src/mesh/pluginCommands');
+    vi.mocked(sendPluginCommand).mockResolvedValueOnce({ ok: false, error: 'missing_field:apiKey' });
+    const user = userEvent.setup();
+    const { container } = render();
+    await user.click(container.querySelector('.vs-plugin-apikey-new')!);
+    await user.click(container.querySelector('.vs-plugin-apikey-save')!);
+    await waitFor(() => expect(container.querySelector('.vs-plugin-apikey-form')!.textContent).toMatch(/account\.apiKey|apiKey/));
+  });
+});
+
+describe('account picker and setup link', () => {
+  it('without accounts, shows a link that opens the Accounts window at the provider', async () => {
+    const { PluginAccountSelect } = await import('../src/components/editor/accounts/PluginAccountPicker');
+    const { useEditorStore } = await import('../src/store/editorStore');
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(
+      <PluginAccountSelect className="pick" provider="demo:none" projectId={P} value="" onChange={() => {}} />
+    );
+    expect(container.querySelector('select')).toBeNull();
+    await user.click(container.querySelector('.vs-account-setup-link')!);
+    expect(useEditorStore.getState()).toMatchObject({ accountsModalOpen: true, accountsFocus: 'demo:none' });
+    useEditorStore.getState().setAccountsModalOpen(false);
+    expect(useEditorStore.getState().accountsFocus).toBeNull();
+  });
+
+  it('with accounts, lists them after the default entry', async () => {
+    account('a9', true, 9);
+    const { PluginAccountSelect } = await import('../src/components/editor/accounts/PluginAccountPicker');
+    const { container } = renderWithProviders(
+      <PluginAccountSelect className="pick" provider="demo:svc" projectId={P} value="" onChange={() => {}} />
+    );
+    const opts = [...container.querySelectorAll('option')].map((o) => o.value);
+    expect(opts).toEqual(['', 'a9']);
+  });
+});

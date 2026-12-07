@@ -46,6 +46,9 @@ export class ServerMeshTransport implements MeshTransport {
       if (frame?.k !== MESH2_RTYPE) return;
       this.handlers?.message(from, frame.m as MeshMessage);
     };
+    const onBinary = ({ from, frame }: { from: string; frame: Uint8Array }) =>
+      this.handlers?.binary?.(from, frame);
+    this.mesh.on('binaryFrame', onBinary);
     this.mesh.on('peerConnected', onConnected);
     this.mesh.on('peerDisconnected', onDisconnected);
     this.mesh.on('envelope', onEnvelope);
@@ -54,7 +57,8 @@ export class ServerMeshTransport implements MeshTransport {
       () => this.mesh.off('peerConnected', onConnected),
       () => this.mesh.off('peerDisconnected', onDisconnected),
       () => this.mesh.off('envelope', onEnvelope),
-      () => this.mesh.off('streamFrame', onStreamFrame)
+      () => this.mesh.off('streamFrame', onStreamFrame),
+      () => this.mesh.off('binaryFrame', onBinary)
     );
     // Peers that connected before this adapter attached.
     for (const peerId of this.mesh.connectedPeers()) this.announce(peerId);
@@ -76,6 +80,8 @@ export class ServerMeshTransport implements MeshTransport {
         }),
       sendLossy: (m: MeshMessage) =>
         this.mesh.sendStream(peerId, { k: MESH2_RTYPE, m }),
+      sendBinary: (frame: Uint8Array) =>
+        void this.mesh.sendBinary(peerId, frame),
     });
   }
 }

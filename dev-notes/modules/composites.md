@@ -153,7 +153,13 @@ Code-defined settings:
   trigger, so the donation trigger's currency options no longer list bits.
 - **Show for** — sets the fade clip's duration and moves the fade-out keyframes; the
   fades keep their length.
-- **Gap** — `1 / hz` of the queue's clock.
+- **Gap** — the pause after each alert: the `show_sequencer`'s `gap`. In an alert
+  placed before composite extensions (queue released by a `clock`), it is still
+  `1 / hz` of that clock.
+- **Wait for add-ons** (`readyTimeout`) / **When an add-on runs longer** (`overrun`:
+  `outlive` / `extend` / `cut`) — group `extensions`, the sequencer's config; shown
+  only while the queue graph has extension (`x_…`) nodes. See
+  [Composite extensions](#composite-extensions).
 - **Badge type** — toggles image / video badge visibility and adds / removes the
   clip's video restart marker.
 - **Scrolling chat Crossing time** — clip duration plus keyframe move.
@@ -213,6 +219,10 @@ Shared helpers in `composites.ts` for these definitions:
   remaps them on instantiation ([presets.md](presets.md)). The alert carries both
   badges and a `text_format` node `fmt` that builds the caption from a Message
   template with the event record as values, and `${payload}` for named triggers.
+  Its queue graph packs `text` **and** `data` (the trigger's record, for
+  extensions) and is released by a `show_sequencer` node `seq` (`clipId` = the fade
+  clip, `holdAt` 4, `gap` 0.5, `readyTimeout` 20, `overrun` `outlive`) instead of the
+  former 0.2 Hz `clock` — same pacing with the 4.5 s clip.
 - **Lookup** — `presets/builtins.ts` `getBuiltinPreset` also resolves composite ids.
   `GET /api/presets/composites` (registered before `/presets/:id`) lists them for the
   palette. Composites are **not** in `GET /api/presets/builtin` (the preset library)
@@ -262,14 +272,16 @@ Shared helpers in `composites.ts` for these definitions:
 - `vs-` handles: `vs-palette-composite`, `vs-composite-settings`,
   `vs-composite-setting` (+ `vs-composite-setting-<key>`), `vs-composite-dissolve`,
   `vs-node-ctx-dissolve`, `vs-composite-timer-start` / `-pause` / `-resume` /
-  `-reset` / `-time`, `vs-composite-stage-add` / `-at` / `-factor` / `-remove`.
+  `-reset` / `-time`, `vs-composite-stage-add` / `-at` / `-factor` / `-remove`,
+  `vs-composite-extension` (+ `vs-composite-extension-<id>`),
+  `vs-composite-extension-toggle`.
 
 ## i18n + help
 
 Namespace `composites` (EN / DE). Help page `help/content/{en,de}/composites.md`,
 anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` (sub-anchors
 `{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`) `{#parts}`
-`{#dissolve}` `{#template}` `{#demo}`;
+`{#dissolve}` `{#template}` `{#demo}` `{#extensions}` (EN "Add-ons", DE „Erweiterungen");
 topic registered in `help/docs.ts` after `presets`. The German terms are in the [i18n-help.md](i18n-help.md)
 vocabulary table: **Decided (user):** a composite is a *Widget*; Teil, Auflösen
 and Benannter Auslöser were chosen by Claude and are not yet confirmed.
@@ -439,6 +451,77 @@ template select → ticker; code editor shows `--w-accent`).
 **Adding demo data to a type:** give its `CompositeTypeDef` a `demo(live)` returning
 only the event-driven feed fields (spread `live` fields you want to keep).
 
+## Composite extensions
+
+**Status: Implemented** (2026-12-07, branch `feature/plugin-audio-hooks`, commit
+`666a8896`; for the TTS plugin, [plans/tts-plugin.md](../plans/tts-plugin.md)).
+**Decided (user, 2026-12-06):** generic host hook — nothing in the host knows any
+particular extension. **Decided (user, 2026-12-07):** when the plugin is missing, its
+nodes are skipped and the composite keeps working; the overrun behaviour is configurable
+per alert; the readiness timeout is a per-alert setting, default 20 s.
+
+A plugin adds a section to an existing composite type: an on/off switch plus its own
+settings. Turning it on writes the extension's graph nodes into a part's graph;
+nothing else is stored (like every other setting, state is the parts themselves).
+
+### Model (`@vspark/shared/composites`)
+
+- `CompositeExtensionDef { id, type, group, enabled(v), enable(v), disable(v),
+  settings, plugin? }` — `id` is `<pluginId>_<name>`; `enabled` returns undefined when
+  the extension cannot be added to this instance; labels (`group.<group>`,
+  `setting.<key>`, `option.<key>.<o>`) live in the plugin's namespace.
+- `registerCompositeExtension(pluginId, def)` → `COMPOSITE_EXTENSIONS`;
+  `extensionsOf(type)`; `extensible(def)` — a type takes extensions only if its
+  `CompositeTypeDef.prepareExtensions(v)` exists (today: the alert).
+- `prepareExtensions` returns writes that bring an older instance to the structure
+  extensions build on; `extensionToggleWrites(view, def, ext, on)` applies them before
+  `enable` (computed on `viewWithWrites(view, prepare)`), or returns `disable`.
+- `EXTENSION_NODE_PREFIX = 'x_'` — extension node ids are `x_<extension id>`
+  (`extensionNodeId`), so the host can tell them from the composite's own nodes.
+- `COMPOSITE_EXTENSION_SDK` (`sdk.composites` in the backend and editor shared SDKs,
+  since plugins do not bundle `@vspark/shared`): `graphPart(v, role)`,
+  `graphNode(v, role, nodeId)`, `nodeWrites(v, role, nodeId, node | null, edges)` (put
+  a node with exactly these edges, or remove it with its edges), `edge(...)`,
+  `nodeConfigPath(nodeId, key)` (for setting links), `extensionNodeId`,
+  `EXTENSION_NODE_PREFIX`.
+- A missing plugin leaves its `x_` nodes as inert `MissingNode`s; the engine skips
+  them and their edges ([signal-graph.md](signal-graph.md)).
+
+### Alert: show sequencer
+
+`show_sequencer` (`signal/nodes/show_sequencer.ts`; port inference
+`inferShowSequencer` in `infer_nodes.ts` — `show` mirrors `item`'s payload type)
+releases queued alerts one at a time; its doc comment is the protocol reference:
+`prepare { instance, item }` → claimants answer `claim` synchronously, then `ready`;
+the show starts when all are ready or after `readyTimeout` s (`show` + `started`);
+the show lasts the clip's duration; an unfinished claimant is handled by `overrun` —
+`outlive` (show ends, extension carries on), `extend` (clip pauses at `holdAt` until
+every claimant sends `done`), `cut` (show ends, `stop` tells claimants to stop); then
+`finished` and `gap`. Timing state is scratch (a graph restart drops the current
+show). Edges into the queue graph: `ALERT_SEQUENCER_EDGES`.
+
+`prepareAlertExtensions` upgrades an alert placed before extensions: the queue's
+`pack` also packs `data`, and the `clock` is replaced by a sequencer with
+`gap = clock period − clip duration` (keeps the pacing).
+
+### Editor
+
+`CompositeSettings.tsx` renders, for an extensible type, one section per registered
+extension: a switch (`extensionToggleWrites`) and, while on, the extension's settings
+(labels via `labelKey` in the plugin namespace). Help: `{#extensions}` on the composites
+page. i18n: `composites` namespace, group `extensions`, settings `readyTimeout` /
+`overrun` + options.
+
+### Tests
+
+shared `composites.extensions.test.ts`; backend `nodes.showSequencer.test.ts`,
+`plugins.loader.test.ts` (fixture `hello` registers extension `hello_wave`, node
+`x_hello_wave`); frontend `composites.test.tsx`, `plugins.loader.test.ts`.
+
+**Adding an extension point to another composite type:** give its `CompositeTypeDef`
+a `prepareExtensions` (may return `[]`) and make sure its graph tolerates added `x_`
+nodes; the alert's sequencer protocol is alert-specific.
+
 ## Adding a composite type
 
 1. Add a `CompositeTypeDef` to `packages/shared/src/composites.ts` and register it in
@@ -462,11 +545,12 @@ only the event-driven feed fields (spread `live` fields you want to keep).
   (graph descriptors committed keyed, so `descriptor.nodes.<id>…` paths work at once)
   is what lets settings address graph node config right after placement.
 - [signal-graph.md](signal-graph.md) — `send_trigger` / `on_trigger` (named trigger),
-  `text_format`, the queue / clock nodes the alert graph uses; `deadline`, `tally`,
+  `text_format`, the queue / `show_sequencer` nodes the alert graph uses; `deadline`, `tally`,
   `math`, `clamp`, `step_lookup`, `date_time` behind the widgets.
 - [variables.md](variables.md) — where timer / tally / goal state lives; tab writes.
 - [data-channels.md](data-channels.md) — `set_data`, the `feed` layer, `<Countdown>`.
 - [overlive.md](overlive.md) — the event nodes behind the alert triggers.
 - [i18n-help.md](i18n-help.md) — namespace, help page, vocabulary.
+- [plugins.md](plugins.md) — plugin composite types and `compositeExtensions`.
 - [compose.md](compose.md), [scene-graph.md](scene-graph.md), [track-clips.md](track-clips.md)
   — the part document types.

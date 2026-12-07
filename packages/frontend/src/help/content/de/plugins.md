@@ -49,6 +49,17 @@ und Aktionen ohne gewähltes Konto nutzen es. **Neu verbinden** erscheint, wenn
 der Dienst eine neue Anmeldung verlangt. Deine Anmelde-Tokens verlassen diesen
 Computer nie.
 
+Manche Dienste brauchen keine Anmeldung, sondern nur ein paar Angaben – meist
+eine Serveradresse und einen API-Schlüssel. Ihr Block zeigt dann **Konto
+hinzufügen** statt **Verbinden**: Fülle das Formular aus und klicke auf
+**Speichern**. vspark prüft die Angaben beim Dienst und zeigt das Ergebnis als
+Status des Kontos; **Prüfen** wiederholt das. Ein gespeicherter Schlüssel wird
+nicht wieder angezeigt: Lass sein Feld beim Bearbeiten leer, um ihn zu behalten.
+
+Braucht ein Knoten, ein Aktionsschritt oder eine Widget-Einstellung ein solches
+Konto und das Projekt hat noch keines, erscheint **Unter Konten einrichten**; das
+öffnet dieses Fenster beim passenden Block.
+
 ## Fehlende Plugins {#missing}
 
 Ein Knoten, dessen Plugin nicht installiert ist (oder nicht läuft), erscheint

@@ -1,6 +1,6 @@
 {
   "name": "@vspark/plugin-sdk",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Typings of the vspark plugin API (apiVersion 2). Types only — vspark injects the SDK at runtime.",
   "license": "UNLICENSED",
   "repository": {

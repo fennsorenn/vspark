@@ -41,6 +41,7 @@ import { Multiply } from './nodes/multiply.js';
 import { MathNode, Clamp, StepLookup } from './nodes/math.js';
 import { DateTime } from './nodes/date_time.js';
 import { Deadline } from './nodes/deadline.js';
+import { ShowSequencer } from './nodes/show_sequencer.js';
 import { Tally } from './nodes/tally.js';
 import { PoseApplyBone } from './nodes/pose_apply_bone.js';
 import { PoseMerge } from './nodes/pose_merge.js';
@@ -198,6 +199,7 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   StepLookup,
   DateTime,
   Deadline,
+  ShowSequencer,
   Tally,
   PoseApplyBone,
   PoseMerge,

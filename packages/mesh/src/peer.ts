@@ -60,6 +60,13 @@ import type {
   SubscriptionRequest,
 } from './wire.js';
 
+import {
+  BlobService,
+  MemoryBlobStore,
+  type BlobStore,
+  type MeshBlobs,
+} from './blobs.js';
+
 export interface MeshPeerConfig {
   identity: { peerId: string; displayName?: string };
   /** Document types, declared once and shared by every peer (typically from
@@ -80,6 +87,8 @@ export interface MeshPeerConfig {
    *  committed value diverged from what this peer last left it at (a
    *  collaborator edited it since), 'naive' always applies (last-writer-wins). */
   undo?: { depth?: number; policy?: UndoPolicy };
+  /** Where this peer keeps blob bytes (default: in memory, 256 MB, LRU). */
+  blobStore?: BlobStore;
 }
 
 export type UndoPolicy = 'guarded' | 'naive';
@@ -293,6 +302,7 @@ export class MeshPeer implements PeerCore {
    *  writes are NOT recorded — the stacks are moved explicitly instead. */
   private replayMode: 'none' | 'undo' | 'redo' = 'none';
   private readonly undoObservers: ((s: UndoStatus) => void)[] = [];
+  private readonly blobService: BlobService;
 
   constructor(cfg: MeshPeerConfig) {
     this.cfg = cfg;
@@ -301,6 +311,29 @@ export class MeshPeer implements PeerCore {
     this.now = cfg.now ?? (() => Date.now());
     this.undoDepth = cfg.undo?.depth ?? 100;
     this.undoPolicy = cfg.undo?.policy ?? 'guarded';
+    this.blobService = new BlobService(
+      {
+        id: this.id,
+        upstream: () => this.upstream,
+        linked: (p) => this.links.has(p),
+        send: (p, m) => this.transmit(p, m),
+        sendBinary: (p, frame) => {
+          const link = this.links.get(p);
+          if (!link?.sendBinary) return false;
+          link.sendBinary(frame);
+          return true;
+        },
+        // A peer that granted us a write on the document gets our writes whole
+        // (see egress), so it may fetch what they reference too.
+        canRead: (p, rtype, id) =>
+          this.grantorOfWrite(p, rtype, id) ||
+          this.scopeFor(p, rtype, id).kind !== 'none',
+        retained: (ch) => this.channels.get(ch)?.retained ?? false,
+        now: () => this.now(),
+        uuid,
+      },
+      cfg.blobStore ?? new MemoryBlobStore()
+    );
     for (const [name, props] of Object.entries(cfg.channels ?? {}))
       this.channels.define(name, props);
     this.grantStore.observe(() => this.grantsChanged());
@@ -316,6 +349,9 @@ export class MeshPeer implements PeerCore {
       peerConnected: (peerId, link) => this.onPeerConnected(peerId, link),
       peerDisconnected: (peerId) => this.onPeerDisconnected(peerId),
       message: (peerId, msg) => this.onMessage(peerId, msg),
+      binary: (peerId, frame) => {
+        if (this.links.has(peerId)) this.blobService.handleFrame(peerId, frame);
+      },
       directory: this.directory,
     });
   }
@@ -342,6 +378,11 @@ export class MeshPeer implements PeerCore {
 
   channel(name: string, props: ChannelProps): void {
     this.channels.define(name, props);
+  }
+
+  /** Content-addressed bytes on the mesh links (see blobs.ts). */
+  get blobs(): MeshBlobs {
+    return this.blobService;
   }
 
   /** The collection for `rtype`, opening it on first use. A type declared in
@@ -891,6 +932,7 @@ export class MeshPeer implements PeerCore {
     for (const r of this.pendingRequests.values()) clearTimeout(r.timer);
     this.pendingRequests.clear();
     for (const peerId of [...this.clocks.keys()]) this.stopClockSync(peerId);
+    this.blobService.close();
   }
 
   // --- PeerCore (collection-facing) -------------------------------------------------
@@ -1205,6 +1247,13 @@ export class MeshPeer implements PeerCore {
       if (w.to !== undefined && w.to !== this.id) {
         const hop = this.nextHop(w.to);
         if (!hop) return done({ status: 'rejected', reason: 'unreachable' });
+        // Not applied here, so not placed by applyOp: place an unstored
+        // document by the parent it carries, or egress could not project it
+        // to a recipient whose grant covers only that subtree.
+        if (!w.path && w.data && !col.replica.has(w.id)) {
+          const parent = col.cfg.parent?.(w.data as never)?.id;
+          if (parent) this.indexUpsert(col.rtype, w.id, parent);
+        }
         this.transmit(hop, env, ch.transport === 'lossy');
         return done({ status: 'unguarded' });
       }
@@ -1393,6 +1442,7 @@ export class MeshPeer implements PeerCore {
       this.notifyWanted();
     this.sendRosters();
     this.stopClockSync(peerId);
+    this.blobService.peerGone(peerId);
     for (const leg of [...this.outSubs.values()])
       if (leg.peer === peerId) this.dropLeg(leg, false);
     // What it granted us stays known (the next delivery replaces it): a space
@@ -1405,6 +1455,10 @@ export class MeshPeer implements PeerCore {
 
   private onMessage(senderId: string, msg: MeshMessage): void {
     switch (msg.t) {
+      case 'blob_get':
+        return this.blobService.handleGet(senderId, msg);
+      case 'blob_err':
+        return this.blobService.handleErr(senderId, msg);
       case 'links':
         this.directLinks.set(senderId, new Set(msg.peers));
         return;
@@ -1423,10 +1477,12 @@ export class MeshPeer implements PeerCore {
         return;
       }
       case 'op':
+        this.blobService.noteIngress(senderId, msg);
         return this.handleOp(senderId, msg);
       case 'sub':
         return this.handleSub(senderId, msg);
       case 'sub_ok':
+        this.blobService.noteIngress(senderId, msg);
         return this.handleSubOk(senderId, msg);
       case 'sub_err': {
         const leg = this.outSubs.get(msg.subId);
@@ -2162,6 +2218,7 @@ export class MeshPeer implements PeerCore {
     if (!link) return;
     const out = this.egress(peerId, msg);
     if (!out) return;
+    if (!lossy) this.blobService.noteEgress(peerId, out);
     if (lossy && link.sendLossy) link.sendLossy(out);
     else link.send(out);
   }

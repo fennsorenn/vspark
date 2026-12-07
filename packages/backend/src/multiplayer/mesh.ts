@@ -11,6 +11,7 @@
 import { RTCPeerConnection } from 'werift';
 import { EventEmitter } from 'events';
 import type { SyncEnvelope } from '@vspark/shared/sync';
+import { BinaryPacer } from '@vspark/mesh-transports/pacing';
 
 export interface MeshSignaling {
   /** Relay an SDP/ICE blob to a peer (→ rendezvous `signal`). */
@@ -35,6 +36,8 @@ interface PeerConn {
   stream?: ReturnType<RTCPeerConnection['createDataChannel']>;
   connected: boolean;
   initiator: boolean;
+  /** Paces binary frames (mesh blob bytes) on the `doc` channel. */
+  pacer?: BinaryPacer;
   /** Remote description applied — ICE candidates can only be added after this. */
   remoteSet: boolean;
   /** Pending teardown for a transient `'disconnected'` that hasn't recovered. */
@@ -153,6 +156,7 @@ export class ServerMesh extends EventEmitter {
     this.pendingIce.delete(peerId);
     this.pendingOffers.delete(peerId);
     if (p.dropTimer) clearTimeout(p.dropTimer);
+    p.pacer?.clear();
     void p.pc.close().catch(() => {});
     if (p.connected) this.emit('peerDisconnected', peerId);
   }
@@ -194,6 +198,27 @@ export class ServerMesh extends EventEmitter {
       dbg('sendEnvelope failed', peerId, env.rtype, e);
       return false;
     }
+  }
+
+  /** One binary frame (mesh blob bytes) on the reliable `doc` channel, paced
+   *  under backpressure. Returns false if the channel isn't open. */
+  sendBinary(peerId: string, frame: Uint8Array): boolean {
+    const p = this.peers.get(peerId);
+    const dc = p?.doc;
+    if (!p || !dc || dc.readyState !== 'open') return false;
+    p.pacer ??= new BinaryPacer(() => {
+      const ch = this.peers.get(peerId)?.doc;
+      return ch
+        ? {
+            bufferedAmount: ch.bufferedAmount,
+            readyState: ch.readyState,
+            send: (d: Uint8Array) =>
+              ch.send(Buffer.from(d.buffer, d.byteOffset, d.byteLength)),
+          }
+        : null;
+    });
+    p.pacer.send(frame);
+    return true;
   }
 
   /** Lossy stream frame (pose). Dropped silently if the channel isn't open or
@@ -272,6 +297,16 @@ export class ServerMesh extends EventEmitter {
       else if (dc.label === 'stream') entry.stream = dc;
     }
     dc.onMessage.subscribe((raw) => {
+      // A binary frame (mesh blob bytes) starts with its header length; JSON
+      // text starts with '{' (a 4-byte length starting 0x7b would be > 2 GB).
+      if (Buffer.isBuffer(raw) && raw.length > 0 && raw[0] !== 0x7b) {
+        if (dc.label === 'doc')
+          this.emit('binaryFrame', {
+            from: peerId,
+            frame: new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength),
+          });
+        return;
+      }
       const text = Buffer.isBuffer(raw) ? raw.toString() : String(raw);
       let parsed: unknown;
       try {

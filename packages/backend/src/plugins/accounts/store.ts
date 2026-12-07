@@ -15,6 +15,7 @@ import type { PluginAccountDoc } from '@vspark/shared/types';
 import { getDb } from '../../db/index.js';
 import { getMeshCollection } from '../../mesh/index.js';
 import { clearStatus, publishStatus, statusCollection } from '../../mesh/status.js';
+import { readApiKeyValues } from './apiKey.js';
 import type {
   AccountProviderDef,
   AccountStatus,
@@ -31,7 +32,9 @@ export const PROVIDERS = new Map<string, RegisteredProvider>();
 /** Names of a provider's NON-secret app fields — the ones a `plugin_app`
  *  document may carry (undefined: unknown provider). */
 export function appFieldsOf(provider: string): string[] | undefined {
-  return PROVIDERS.get(provider)?.auth.appFields.filter((f) => !f.secret).map((f) => f.path);
+  const def = PROVIDERS.get(provider);
+  if (!def) return undefined;
+  return def.auth.kind === 'oauth_pkce' ? def.auth.appFields.filter((f) => !f.secret).map((f) => f.path) : [];
 }
 
 /** A provider's app credentials in a project: the document's fields plus the
@@ -51,7 +54,8 @@ export function appCredentials(projectId: string, provider: string): Record<stri
 export async function setAppSecret(projectId: string, provider: string, field: string, value: string): Promise<{ ok: boolean; error?: string }> {
   const def = PROVIDERS.get(provider);
   if (!def) return { ok: false, error: 'unknown_provider' };
-  if (!def.auth.appFields.some((f) => f.path === field && f.secret)) return { ok: false, error: 'not_a_secret' };
+  if (def.auth.kind !== 'oauth_pkce' || !def.auth.appFields.some((f) => f.path === field && f.secret))
+    return { ok: false, error: 'not_a_secret' };
   if (!getDb().prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL').get(projectId))
     return { ok: false, error: 'unknown_project' };
   const col = getMeshCollection('plugin_app');
@@ -206,6 +210,7 @@ export class ReauthRequired extends Error {
 async function refresh(account: PluginAccountDoc, tokens: OAuthTokens): Promise<OAuthTokens> {
   const provider = PROVIDERS.get(account.provider);
   if (!provider) throw new Error(`provider ${account.provider} is not available (plugin not running)`);
+  if (provider.auth.kind !== 'oauth_pkce') throw new Error(`provider ${account.provider} has no tokens`);
   if (!tokens.refreshToken) throw new ReauthRequired('no refresh token');
   const app = appCredentials(account.projectId, account.provider);
   const body = new URLSearchParams({
@@ -255,6 +260,21 @@ export function createAccountsApi(
       const fullId = `${pluginId}:${def.id}`;
       if (!/^[a-z][a-z0-9_]*$/.test(def.id)) throw new Error(`invalid provider id "${def.id}"`);
       if (PROVIDERS.has(fullId)) throw new Error(`account provider "${fullId}" already exists`);
+      const kind = (def.auth as { kind?: unknown } | undefined)?.kind;
+      if (kind === 'oauth_pkce') {
+        if (typeof def.fetchIdentity !== 'function')
+          throw new Error(`account provider "${fullId}": oauth_pkce needs fetchIdentity`);
+      } else if (kind === 'api_key') {
+        const fields = (def.auth as { fields?: unknown }).fields;
+        if (!Array.isArray(fields) || fields.length === 0)
+          throw new Error(`account provider "${fullId}": api_key needs fields`);
+        const seen = new Set<string>();
+        for (const f of fields as { path?: unknown }[]) {
+          if (typeof f?.path !== 'string' || !/^[A-Za-z][A-Za-z0-9_]*$/.test(f.path) || seen.has(f.path))
+            throw new Error(`account provider "${fullId}": invalid or duplicate field "${String(f?.path)}"`);
+          seen.add(f.path);
+        }
+      } else throw new Error(`account provider "${fullId}": unknown auth kind "${String(kind)}"`);
       PROVIDERS.set(fullId, { ...def, pluginId, fullId });
       onDispose(() => PROVIDERS.delete(fullId));
     },
@@ -290,6 +310,7 @@ export function createAccountsApi(
       }
       return fn(tokens.accessToken);
     },
+    credentials: (id) => (getDoc(id) ? readApiKeyValues(id) : undefined),
     invalidate: (id) => {
       if (getDoc(id)) pendingRefresh.add(id);
     },

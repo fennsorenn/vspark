@@ -45,8 +45,9 @@ export interface NodeDisplay {
   /** Hex header colour. */
   color: string;
   internal?: boolean;
-  /** Which account provider an `Account` input lists (`'<pluginId>:<provider>'`). */
-  accountProvider?: string;
+  /** Which account provider an `Account` input lists (`'<pluginId>:<provider>'`):
+   *  one for all of them, or per input port name (the map: since SDK 0.2.2). */
+  accountProvider?: string | Record<string, string>;
 }
 
 /** Base class of every signal node (the host's `Node`). */
@@ -487,6 +488,107 @@ export interface FeedCompositePreset {
   };
 }
 
+// ── composite extensions (SDK 0.2.2, vspark 0.17.0) ──
+
+/** A composite instance as settings see it. `get` returns a part's (or the
+ *  root's) document by rtype and id. */
+export interface CompositeView {
+  rtype: 'compose_layer' | 'scene_node';
+  rootId: string;
+  marker: { type: string; parts: Record<string, string> };
+  get(rtype: PartRtype, id: string): Record<string, unknown> | undefined;
+}
+
+/** One field write (`value: null` deletes a keyed element). A setting's /
+ *  extension's writes are committed as one undo step. */
+export interface FieldWrite {
+  rtype: PartRtype;
+  id: string;
+  path: string;
+  value: unknown;
+}
+
+/**
+ * A section a plugin adds to an existing composite type — the built-in alert
+ * (`type: 'alert'`) takes them. The settings show an on/off switch labelled
+ * `group.<group>` in your namespace; `enable` / `disable` return the writes
+ * that add / remove your graph nodes; `settings` (labels `setting.<key>`,
+ * `option.<key>.<o>` in your namespace) show while it is on. Name your graph
+ * nodes `x_<id>` (`composites.extensionNodeId(id)`) — the host recognises
+ * extension nodes by that prefix. Without your plugin those nodes are inert
+ * and the composite keeps working.
+ *
+ * **The alert's queue graph** (role `queue`) has a `show_sequencer` node `seq`
+ * that releases one alert at a time. Its event outputs carry
+ * `{ instance, item }`; `item` is the queued record, whose `data` field holds
+ * the trigger's data (the same fields the message template uses) and `text`
+ * the rendered message. Protocol:
+ *  - `seq.prepare` { instance, item } → answer `seq.claim` { instance }
+ *    **synchronously** to take part, then `seq.ready` { instance } when you
+ *    can start (e.g. audio generated). The alert waits for every claimant (at
+ *    most the alert's "wait for add-ons" seconds).
+ *  - `seq.started` { instance, item } — the alert shows: start now.
+ *  - send `seq.done` { instance } when you finish (always, also on errors).
+ *  - `seq.stop` { instance } — the overrun policy is "cut": stop now.
+ *  - `seq.finished` { instance } — the alert has ended.
+ * Before your nodes go in, `enable` receives a view where the alert already
+ * has its sequencer (older alerts are upgraded first).
+ */
+export interface CompositeExtensionDef {
+  /** `<pluginId>_<name>`. */
+  id: string;
+  /** The composite type it extends. */
+  type: string;
+  group: string;
+  /** On in this instance; undefined hides the switch (cannot be added). */
+  enabled(v: CompositeView): boolean | undefined;
+  enable(v: CompositeView): FieldWrite[];
+  disable(v: CompositeView): FieldWrite[];
+  /** Settings shown while on. Give them `get` / `set` (or `links`). */
+  settings: Array<
+    CompositeSetting & {
+      get?: (v: CompositeView) => unknown;
+      set?: (v: CompositeView, value: unknown) => FieldWrite[];
+    }
+  >;
+}
+
+/** Helpers for writing extensions (`sdk.composites`). */
+export interface CompositesSdk {
+  /** The instance's graph part `role` (a `logic` document). */
+  graphPart(
+    v: CompositeView,
+    role: string
+  ): { id: string; doc: Record<string, unknown> } | undefined;
+  /** A node of that graph. */
+  graphNode(
+    v: CompositeView,
+    role: string,
+    nodeId: string
+  ): GraphNodeDescriptor | undefined;
+  /** Writes that put node `nodeId` (kind + config) with exactly `edges`
+   *  touching it into the graph — or remove it and its edges (`node` null). */
+  nodeWrites(
+    v: CompositeView,
+    role: string,
+    nodeId: string,
+    node: { kind: string; defaultConfig: Record<string, unknown> } | null,
+    edges: GraphEdgeDescriptor[]
+  ): FieldWrite[];
+  edge(
+    fromNodeId: string,
+    fromPort: string,
+    toNodeId: string,
+    toPort: string,
+    kind?: 'event' | 'value'
+  ): GraphEdgeDescriptor;
+  /** `descriptor.nodes.<nodeId>.defaultConfig.<key>` — for setting writes. */
+  nodeConfigPath(nodeId: string, key: string): string;
+  /** `x_<extensionId>`. */
+  extensionNodeId(extensionId: string): string;
+  readonly EXTENSION_NODE_PREFIX: 'x_';
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Entry factories
 // ─────────────────────────────────────────────────────────────────────────────
@@ -494,6 +596,8 @@ export interface FeedCompositePreset {
 export interface SharedSdk {
   apiVersion: ApiVersion;
   actions: ActionsSdk;
+  /** Composite extension helpers. Since SDK 0.2.2 (vspark 0.17.0). */
+  composites: CompositesSdk;
 }
 
 export interface SharedPlugin {
@@ -504,6 +608,8 @@ export interface SharedPlugin {
   legacyConverters?: Record<string, LegacyConverter>;
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: FeedCompositePreset[];
+  /** Sections on existing composite types. Since SDK 0.2.2. */
+  compositeExtensions?: CompositeExtensionDef[];
 }
 
 /** `shared.mjs` default export. Runs in the backend AND the browser. */
@@ -538,35 +644,67 @@ export interface AccountRow<Identity = Record<string, unknown>> {
   isDefault: boolean;
 }
 
+/** A field of an `api_key` account, typed in per account in the Accounts
+ *  window. Since SDK 0.2.2. */
+export interface AccountField {
+  path: string;
+  control: 'text';
+  /** i18n key. */
+  label: string;
+  hint?: string;
+  /** Literal placeholder text (e.g. a default URL). */
+  placeholder?: string;
+  /** Kept server-side only; the editor shows whether it is set, never the value. */
+  secret?: boolean;
+  /** Must be filled to save. Default: true for secret fields, false otherwise. */
+  required?: boolean;
+}
+
+export interface OAuthPkceAuth {
+  kind: 'oauth_pkce';
+  authorizeUrl: string;
+  tokenUrl: string;
+  scopes: readonly string[];
+  /** App credentials the user enters once per project (e.g. `clientId`). */
+  /** `secret: true` (e.g. `clientSecret`): kept server-side only and sent to
+   *  the token endpoint as `client_secret`; the editor shows only whether it
+   *  is set. */
+  appFields: readonly {
+    path: string;
+    control: 'text';
+    label: string;
+    hint?: string;
+    secret?: boolean;
+  }[];
+  /** Extra authorize params. */
+  extraParams?: Record<string, string>;
+}
+
+/** Accounts made of values the user types in (base URL, API key, …) — no
+ *  sign-in. Read them with `ctx.accounts.credentials(accountId)`. Since SDK
+ *  0.2.2. */
+export interface ApiKeyAuth {
+  kind: 'api_key';
+  fields: readonly AccountField[];
+}
+
 export interface AccountProviderDef<Identity = Record<string, unknown>> {
   /** Unique within the plugin. Full id: `<pluginId>:<id>`. */
   id: string;
   /** i18n key. */
   label: string;
   icon?: string;
-  auth: {
-    kind: 'oauth_pkce';
-    authorizeUrl: string;
-    tokenUrl: string;
-    scopes: readonly string[];
-    /** App credentials the user enters once per project (e.g. `clientId`). */
-    /** `secret: true` (e.g. `clientSecret`): kept server-side only and sent to
-     *  the token endpoint as `client_secret`; the editor shows only whether it
-     *  is set. */
-    appFields: readonly {
-      path: string;
-      control: 'text';
-      label: string;
-      hint?: string;
-      secret?: boolean;
-    }[];
-    /** Extra authorize params. */
-    extraParams?: Record<string, string>;
-  };
-  /** Called after a token exchange; returns the identity shown in the list. */
-  fetchIdentity(
+  auth: OAuthPkceAuth | ApiKeyAuth;
+  /** `oauth_pkce` (required): called after a token exchange; returns the
+   *  identity shown in the list. */
+  fetchIdentity?(
     tokens: OAuthTokens
   ): Promise<{ label: string; identity: Identity & Record<string, unknown> }>;
+  /** `api_key` (optional): check the values when an account is saved or
+   *  checked again. Resolve to mark it connected (optionally with a label for
+   *  an account the user did not name); reject to mark it `error` with the
+   *  message. Runs at most 15 s. */
+  verify?(values: Record<string, string>): Promise<{ label?: string } | void>;
   /** i18n key of a setup walkthrough shown in the add dialog (markdown). */
   setupHelp?: string;
 }
@@ -583,6 +721,9 @@ export interface AccountsApi {
     accountId: string,
     fn: (accessToken: string) => Promise<T>
   ): Promise<T>;
+  /** `api_key` accounts: the account's values, secret ones included
+   *  (undefined for an unknown account or another kind). Since SDK 0.2.2. */
+  credentials(accountId: string): Record<string, string> | undefined;
   /** Forces a refresh on the next `withToken` (e.g. after a 401). */
   invalidate(accountId: string): void;
   setStatus(accountId: string, status: AccountStatus, message?: string): void;
@@ -622,6 +763,28 @@ export interface StorageApi {
   project(projectId: string): Omit<StorageApi, 'project'>;
 }
 
+export interface MediaPlayOptions {
+  /** The audio bytes (wav, mp3, ogg, …). */
+  data: Uint8Array;
+  /** Its MIME type, e.g. `audio/wav`. */
+  mime: string;
+  /** 0..1, default 1. */
+  volume?: number;
+}
+
+/** Generated audio (not a collection asset), played once in every tab of the
+ *  project that may play audio — viewers / OBS browser sources, and the
+ *  editor with audio preview on. The host holds the bytes for a few minutes
+ *  and the tabs fetch them; sounds still playing stop when the plugin is
+ *  disposed. Since vspark 0.17.0 (SDK 0.2.2). */
+export interface MediaApi {
+  /** Returns the cue id (for `stop`), or null before the mesh is up. Throws
+   *  on empty, oversized (> 50 MiB) or non-`audio/*` data. */
+  play(projectId: string, opts: MediaPlayOptions): string | null;
+  /** Stop a cue wherever it still plays. */
+  stop(projectId: string, cueId: string): void;
+}
+
 export interface Logger {
   info(...args: unknown[]): void;
   warn(...args: unknown[]): void;
@@ -645,6 +808,12 @@ export interface BackendContext {
    *  (OAuth redirects, webhooks). Editor features must use mesh documents
    *  (data fields), never these routes. Typed loosely on purpose. */
   readonly http: { router(): unknown };
+  /** Play generated audio in the project's tabs. Since SDK 0.2.2. */
+  readonly media: MediaApi;
+  /** The plugin's own data folder (`<plugins>/<id>/data`), kept across
+   *  versions — for downloads, caches and models. Created on first access.
+   *  Since SDK 0.2.2. */
+  readonly dataDir: string;
   readonly log: Logger;
   /** The plugin's section of config.json. */
   readonly config: Record<string, unknown>;
@@ -657,6 +826,12 @@ export interface BackendSdk extends SharedSdk {
   signal: SignalSdk;
   /** `fetch` routed through the host (proxy, User-Agent). */
   fetch: typeof fetch;
+  /** Text helpers. Since SDK 0.2.2. */
+  text: {
+    /** Render a `${name}` template the way Format Text does: names (and
+     *  `.key` paths into records) from `values`; unknown ones render empty. */
+    render(template: string, values: Record<string, unknown>): string;
+  };
 }
 
 export interface BackendPlugin {

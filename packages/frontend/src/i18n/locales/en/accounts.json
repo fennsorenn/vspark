@@ -142,6 +142,26 @@
     "secretSave": "Save",
     "secretReplace": "Replace",
     "secretClear": "Remove",
-    "secretFailed": "Could not save the secret."
+    "secretFailed": "Could not save the secret.",
+    "apiKey": {
+      "new": "Add account",
+      "add": "Add",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "check": "Check",
+      "checkTitle": "Check the account's values with the service again",
+      "label": "Name",
+      "labelPlaceholder": "optional — shown in account lists",
+      "secretKeep": "stored — leave empty to keep",
+      "empty": "No accounts yet. Add one with its address and key.",
+      "missingField": "Please fill in “{{field}}”.",
+      "saveFailed": "Could not save the account."
+    },
+    "setupLink": "Set up in Accounts",
+    "setupLinkTitle": "Open the Accounts window at this service",
+    "noAccountYet": "No account yet.",
+    "defaultAccount": "Default account",
+    "missingAccount": "(removed account)"
   }
 }

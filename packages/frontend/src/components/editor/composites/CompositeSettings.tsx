@@ -6,11 +6,16 @@
  */
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { useCollection, useMeshDoc, useMeshSubtree } from '@vspark/mesh-react';
 import {
+  extensible,
+  extensionsOf,
+  extensionToggleWrites,
   readSetting,
   settingVisible,
   writeSetting,
+  type CompositeExtensionDef,
   type CompositeRootRtype,
   type CompositeSetting,
   type CompositeTypeDef,
@@ -114,6 +119,23 @@ export function CompositeSettings({
     if (g) g.settings.push(s);
     else groups.push({ group: s.group, settings: [s] });
   }
+  // Plugin sections on this type (e.g. text-to-speech on an alert) come
+  // before the type's own `extensions` group (how they are waited for).
+  const extensions = extensible(def) ? extensionsOf(def.type) : [];
+  const renderGroup = ({ group, settings }: (typeof groups)[number]) => (
+    <div key={group}>
+      <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>
+      {settings.map((s) => (
+        <SettingRow
+          key={s.key}
+          setting={s}
+          value={readSetting(view, def, s)}
+          onValue={(v) => commitSettingWrites(writeSetting(view, def, s, v))}
+          ctx={{ view, def, readOther }}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className="vs-composite-settings">
@@ -159,22 +181,11 @@ export function CompositeSettings({
           />
         </label>
       )}
-      {groups.map(({ group, settings }) => (
-        <div key={group}>
-          <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>
-          {settings.map((s) => (
-            <SettingRow
-              key={s.key}
-              setting={s}
-              value={readSetting(view, def, s)}
-              onValue={(v) =>
-                commitSettingWrites(writeSetting(view, def, s, v))
-              }
-              ctx={{ view, def, readOther }}
-            />
-          ))}
-        </div>
+      {groups.filter((g) => g.group !== 'extensions').map(renderGroup)}
+      {extensions.map((ext) => (
+        <ExtensionSection key={ext.id} view={view} def={def} ext={ext} />
       ))}
+      {groups.filter((g) => g.group === 'extensions').map(renderGroup)}
       <div style={{ ...rowStyle, marginTop: 12 }}>
         <button
           type="button"
@@ -196,6 +207,78 @@ export function CompositeSettings({
           size={11}
         />
       </div>
+    </div>
+  );
+}
+
+/** A plugin's section on this composite: an on/off switch, and its settings
+ *  while it is on (labels in the plugin's namespace). */
+function ExtensionSection({
+  view,
+  def,
+  ext,
+}: {
+  view: CompositeView;
+  def: CompositeTypeDef;
+  ext: CompositeExtensionDef;
+}) {
+  const { t } = useTranslation('composites');
+  const on = ext.enabled(view);
+  if (on === undefined) return null;
+  // Labels of the extension's rows resolve in its plugin's namespace.
+  const extDef: CompositeTypeDef = { ...def, plugin: ext.plugin };
+  const read = (key: string) => {
+    const own = ext.settings.find((o) => o.key === key);
+    if (own) return readSetting(view, def, own);
+    const core = def.settings.find((o) => o.key === key);
+    return core ? readSetting(view, def, core) : undefined;
+  };
+  const handle = ext.id.replace(/[^a-z0-9]+/g, '-');
+  return (
+    <div className={`vs-composite-extension vs-composite-extension-${handle}`}>
+      <label
+        style={{
+          ...groupHeader,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          cursor: 'pointer',
+        }}
+      >
+        <input
+          type="checkbox"
+          className="vs-composite-extension-toggle"
+          checked={on}
+          onChange={(e) =>
+            commitSettingWrites(
+              extensionToggleWrites(view, def, ext, e.target.checked)
+            )
+          }
+        />
+        <span style={{ flex: 1 }}>
+          {t(labelKey(extDef, `group.${ext.group}`))}
+        </span>
+        <HelpButton
+          topic="composites"
+          anchor="extensions"
+          tip={t('help.extensions')}
+          size={11}
+        />
+      </label>
+      {on &&
+        ext.settings
+          .filter((s) => !s.when || s.when(read))
+          .map((s) => (
+            <SettingRow
+              key={s.key}
+              setting={s}
+              value={readSetting(view, def, s)}
+              onValue={(v) =>
+                commitSettingWrites(writeSetting(view, def, s, v))
+              }
+              ctx={{ view, def: extDef, readOther: read }}
+            />
+          ))}
     </div>
   );
 }
@@ -280,6 +363,7 @@ function SettingControl({
       ? triggerBases(names as string[])
       : names;
   const accounts = useEditorStore((st) => st.overliveAccounts);
+  const projectId = useEditorStore((st) => st.projectId);
   const str = typeof value === 'string' ? value : '';
 
   switch (s.control) {
@@ -417,6 +501,17 @@ function SettingControl({
       );
     }
     case 'account': {
+      if (s.provider && s.provider !== 'overlive')
+        return (
+          <PluginAccountSelect
+            className={`vs-composite-setting ${keyClass}`}
+            provider={s.provider}
+            projectId={projectId ?? ''}
+            value={str}
+            onChange={onChange}
+            style={{ ...inputStyle, flex: 1, minWidth: 0 }}
+          />
+        );
       const known = !str || accounts.some((a) => a.id === str);
       return (
         <select

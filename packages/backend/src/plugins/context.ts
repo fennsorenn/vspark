@@ -11,10 +11,17 @@ import { mkEvent } from '@vspark/shared/signal';
 import type { SignalNodeClass } from '@vspark/shared/signal';
 import { getDb } from '../db/index.js';
 import { logicManager } from '../logic/manager.js';
-import { dataChannelManager, projectDataScope } from '../data_channels/manager.js';
+import {
+  dataChannelManager,
+  projectDataScope,
+} from '../data_channels/manager.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { registerNodeKinds } from '../signal/registry.js';
 import { pluginDataDir } from './paths.js';
+import {
+  GENERATED_AUDIO_TTL_MS,
+  mediaControlManager,
+} from '../media_control/manager.js';
 import { projectEvents } from './projectEvents.js';
 import type { PluginAccountsApi } from './accounts/api.js';
 
@@ -36,7 +43,13 @@ export interface PluginContext {
   readonly nodes: { register(...classes: SignalNodeClass[]): void };
   readonly accounts: PluginAccountsApi;
   readonly logic: {
-    routeEvent(projectId: string, kind: string, port: string, payload: unknown, accountId?: string): void;
+    routeEvent(
+      projectId: string,
+      kind: string,
+      port: string,
+      payload: unknown,
+      accountId?: string
+    ): void;
     hasConsumers(projectId: string, kinds: readonly string[]): boolean;
   };
   readonly data: {
@@ -50,10 +63,34 @@ export interface PluginContext {
     onUnloaded(fn: (projectId: string) => void): () => void;
   };
   readonly http: { router(): Router };
+  /** Generated audio played in the project's tabs (viewers / OBS sources,
+   *  the editor with audio preview on). See `MediaApi`. */
+  readonly media: MediaApi;
+  /** This plugin's own data folder (`<plugins>/<id>/data`), kept across
+   *  versions: downloads, caches, models. Created on first use. */
+  readonly dataDir: string;
   readonly log: Logger;
   readonly config: Record<string, unknown>;
   readonly shared: unknown;
   onDispose(fn: () => void | Promise<void>): void;
+}
+
+export interface MediaPlayOptions {
+  /** The audio bytes (wav, mp3, ogg, …). */
+  data: Uint8Array;
+  /** Its MIME type, e.g. `audio/wav`. */
+  mime: string;
+  /** 0..1, default 1. */
+  volume?: number;
+}
+
+export interface MediaApi {
+  /** Play audio once in every tab of the project that may play audio. Returns
+   *  the cue id, or null when the project has no live mesh yet. Throws on
+   *  empty, oversized or non-audio data. */
+  play(projectId: string, opts: MediaPlayOptions): string | null;
+  /** Stop a cue started by `play` wherever it still plays. */
+  stop(projectId: string, cueId: string): void;
 }
 
 /** What one plugin has registered, for rollback / shutdown. */
@@ -70,7 +107,9 @@ function fileStore(file: string): Map<string, unknown> & { flush(): void } {
   } catch {
     /* first use */
   }
-  const map = new Map(Object.entries(data)) as Map<string, unknown> & { flush(): void };
+  const map = new Map(Object.entries(data)) as Map<string, unknown> & {
+    flush(): void;
+  };
   map.flush = () => {
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(map)));
@@ -79,7 +118,10 @@ function fileStore(file: string): Map<string, unknown> & { flush(): void } {
   return map;
 }
 
-function storageOf(store: ReturnType<typeof fileStore>, prefix: string): StorageApi {
+function storageOf(
+  store: ReturnType<typeof fileStore>,
+  prefix: string
+): StorageApi {
   return {
     get: <T>(key: string) => store.get(prefix + key) as T | undefined,
     set: (key, value) => {
@@ -93,7 +135,8 @@ function storageOf(store: ReturnType<typeof fileStore>, prefix: string): Storage
 }
 
 function prefixed(pluginId: string, level: 'log' | 'warn' | 'error') {
-  return (...args: unknown[]) => console[level](`[plugin:${pluginId}]`, ...args);
+  return (...args: unknown[]) =>
+    console[level](`[plugin:${pluginId}]`, ...args);
 }
 
 export function createContext(opts: {
@@ -106,7 +149,8 @@ export function createContext(opts: {
 }): PluginContext {
   const { pluginId, contributions } = opts;
   const store = fileStore(join(pluginDataDir(pluginId), 'storage.json'));
-  const onDispose = (fn: () => void | Promise<void>) => contributions.disposers.push(fn);
+  const onDispose = (fn: () => void | Promise<void>) =>
+    contributions.disposers.push(fn);
   const subscribe = (event: string, fn: (id: string) => void) => {
     projectEvents.on(event, fn);
     const off = () => {
@@ -115,6 +159,19 @@ export function createContext(opts: {
     onDispose(off);
     return off;
   };
+
+  // Cues this plugin started: stopped when it is disposed (disabled /
+  // uninstalled / failed), so no plugin sound outlives its plugin.
+  // Entries older than the generated-audio lifetime are dropped: their
+  // audio can no longer be fetched, so they have finished by then.
+  const playing = new Map<string, number>();
+  onDispose(() => {
+    for (const key of playing.keys()) {
+      const [projectId, cueId] = key.split('\n');
+      mediaControlManager.stopCue(projectId, cueId);
+    }
+    playing.clear();
+  });
 
   return {
     pluginId,
@@ -125,7 +182,11 @@ export function createContext(opts: {
     accounts: opts.accounts,
     logic: {
       routeEvent(projectId, kind, port, payload, accountId) {
-        for (const { graphId, node, projectId: p } of logicManager.iterateNodes()) {
+        for (const {
+          graphId,
+          node,
+          projectId: p,
+        } of logicManager.iterateNodes()) {
           if (p !== projectId || node.kind !== kind) continue;
           if (accountId !== undefined) {
             // A wired port wins, else the inline value; empty = any account
@@ -153,11 +214,16 @@ export function createContext(opts: {
       // The project's scope: that project's feeds see the fields by bare
       // name, other projects never do (decided: user, 2026-11-27 — plugin
       // data is not shared between projects).
-      publish: (projectId, fields) => dataChannelManager.set(projectDataScope(projectId), fields),
+      publish: (projectId, fields) =>
+        dataChannelManager.set(projectDataScope(projectId), fields),
       isReferenced(projectId, field) {
         const layers = getMeshCollection('compose_layer')?.all() ?? [];
         return layers.some((l) => {
-          const doc = l as { kind?: string; projectId?: string; config?: { template?: unknown } };
+          const doc = l as {
+            kind?: string;
+            projectId?: string;
+            config?: { template?: unknown };
+          };
           return (
             doc.kind === 'feed' &&
             doc.projectId === projectId &&
@@ -173,7 +239,9 @@ export function createContext(opts: {
     },
     projects: {
       loaded: () =>
-        (getDb().prepare('SELECT id FROM projects').all() as { id: string }[]).map((r) => r.id),
+        (
+          getDb().prepare('SELECT id FROM projects').all() as { id: string }[]
+        ).map((r) => r.id),
       onLoaded: (fn) => subscribe('created', fn),
       onUnloaded: (fn) => subscribe('deleted', fn),
     },
@@ -182,6 +250,35 @@ export function createContext(opts: {
         if (!contributions.router) contributions.router = Router();
         return contributions.router;
       },
+    },
+    media: {
+      play(projectId, o) {
+        const data = Buffer.isBuffer(o.data)
+          ? o.data
+          : Buffer.from(o.data.buffer, o.data.byteOffset, o.data.byteLength);
+        const cueId = mediaControlManager.playAudio(
+          projectId,
+          data,
+          o.mime,
+          o.volume
+        );
+        if (cueId) {
+          const now = Date.now();
+          for (const [k, t] of playing)
+            if (now - t > GENERATED_AUDIO_TTL_MS) playing.delete(k);
+          playing.set(`${projectId}\n${cueId}`, now);
+        }
+        return cueId;
+      },
+      stop(projectId, cueId) {
+        playing.delete(`${projectId}\n${cueId}`);
+        mediaControlManager.stopCue(projectId, cueId);
+      },
+    },
+    get dataDir() {
+      const dir = pluginDataDir(pluginId);
+      mkdirSync(dir, { recursive: true });
+      return dir;
     },
     log: {
       info: prefixed(pluginId, 'log'),

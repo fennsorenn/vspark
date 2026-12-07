@@ -79,6 +79,8 @@ export interface SharedByMe {
   name: string;
   shareKind: ShareKind;
   grantees: string[];
+  /** Scene shares: the grantees that hear the project's sounds. */
+  soundsFor?: string[];
 }
 
 /** Every object/scene this server shares with others, grouped by object (for the
@@ -92,6 +94,17 @@ export function listSharedByMe(): SharedByMe[] {
     byObject.set(g.entityId, set);
   }
   const db = getDb();
+  const soundsFor = new Map<string, string[]>();
+  for (const r of db
+    .prepare(
+      `SELECT scene_id, peer_id FROM collab_scenes
+       WHERE role = 'author' AND share_sounds = 1`
+    )
+    .all() as { scene_id: string; peer_id: string }[])
+    soundsFor.set(r.scene_id, [
+      ...(soundsFor.get(r.scene_id) ?? []),
+      r.peer_id,
+    ]);
   const out: SharedByMe[] = [];
   for (const [objectId, grantees] of byObject) {
     const row = db
@@ -103,6 +116,9 @@ export function listSharedByMe(): SharedByMe[] {
       name: row.name,
       shareKind: row.kind === 'scene' ? 'scene' : 'object',
       grantees: [...grantees],
+      ...(row.kind === 'scene'
+        ? { soundsFor: soundsFor.get(objectId) ?? [] }
+        : {}),
     });
   }
   return out;
