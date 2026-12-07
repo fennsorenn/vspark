@@ -1,7 +1,7 @@
 # Plan: Mesh blobs (W5 core) — TTS audio first, optional sound cues for collaborators
 
 > **Status:** shipped on branch `feature/mesh-blobs` (commits `f33bb471`, `a29edb23`,
-> `3ce7beec`, `f446fb08`), **pending merge** into `dev`. See *Outcome* below.
+> `3ce7beec`, `f446fb08`, `a7514a5c`), **pending merge** into `dev`. See *Outcome* below.
 
 > Branch: `feature/mesh-blobs` (from `feature/plugin-audio-hooks`)
 
@@ -91,12 +91,18 @@ As built: [mesh.md § Blobs](../modules/mesh.md#blobs),
   - binary frames also on the backend's server↔server `ServerMesh` (werift);
   - a mesh core fix: unstored (`control` / `preview`) whole-document writes are
     placed in the containment index by the parent they carry, which the
-    scene-scoped cue copies need.
+    scene-scoped cue copies need; an addressed (`to`) one is placed by its
+    writer before transmit.
+- **Deviation from approach step 5** (privacy fix, `a7514a5c`): one copy per
+  scene reached every peer mounting it, whatever their switch said. The author
+  now addresses one copy per switched-on link, and the mounting server rewrites
+  it as a plain cue of its mounting project; tabs no longer see scene-scoped
+  cues (the frontend `cueIsFor` filter is gone).
 - **Verified:**
   - unit tests: mesh blobs (10), ephemeral placement, ws / webrtc / werift binary
     and blob tests, backend generated audio + collab sounds, and
     `mesh.soundCueCollab` end to end (author → mounting server → tab, with
-    pull-through);
+    pull-through; a second mounting server with the switch off gets nothing);
   - booted stack with the TTS plugin: a real Chromium viewer tab played a TTS cue
     from a `blob:` URL with no HTTP audio request; warm trigger→play 317 ms.
 - **Not verified / not covered:**

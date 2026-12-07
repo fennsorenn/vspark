@@ -356,7 +356,10 @@ carries (`Collection.applyOp`, `packages/mesh/src/collection.ts`), so subtree
 subscriptions and grants match it. Before this (fixed on `feature/mesh-blobs`)
 such documents were never indexed, and a control document under a subscribed
 subtree never reached the subscriber. A preview over a stored document keeps
-the stored document's place. Test: `packages/mesh/test/ephemeralPlacement.test.ts`.
+the stored document's place. The writer places an *addressed* unstored write
+(`to`) the same way before transmitting it (`MeshPeer` local write path), since
+it isn't applied locally and egress projection needs its place to let it
+through. Test: `packages/mesh/test/ephemeralPlacement.test.ts`.
 
 ### Writes (apply local → fan out → ack lifecycle)
 

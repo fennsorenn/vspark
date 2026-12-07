@@ -105,7 +105,8 @@ an existing video node / layer, temporarily.
 
 - **Shared:** `SoundCue = { id, projectId, sceneId?, action?, assetId?, audio?, volume?, cueId }`
   (`packages/shared/src/types.ts`). `id` is the project id (or `<sceneId>:sound`
-  for a [collaborator copy](#sound-cues-for-collaborators)); `volume` is 0..1
+  for a [collaborator copy](#sound-cues-for-collaborators), which never reaches
+  a tab); `volume` is 0..1
   (default 1); `cueId` is fresh per cue so the same sound twice is still a
   change. The sound is a collection asset (`assetId`) or generated audio held
   on the mesh as a blob (`audio: BlobRefValue`, see
@@ -129,7 +130,8 @@ an existing video node / layer, temporarily.
   unwired. The project comes from the `_projectId` config field that
   `LogicManager` injects; without it (or without an asset) the fire does nothing.
 - **Frontend:** `mesh/soundCues.ts` — `useSoundCues(projectId, audible)` observes
-  `sound_cue`, ignores removals and cues not for this project (`cueIsFor`, see
+  `sound_cue`, ignores removals and cues whose `projectId` is not this project
+  (collaborators' sounds arrive as cues of this project, see
   [Sound cues for collaborators](#sound-cues-for-collaborators)), and hands each
   cue to `applySoundCue(cue, audible, fetchBlob)`: a `stop` cue stops the cue it
   names (whether or not the tab is audible); otherwise, while `audible`, it plays
@@ -175,11 +177,12 @@ commit `bcb4c418`; moved onto mesh blobs on `feature/mesh-blobs`, commit
 
 ### Sound cues for collaborators
 
-**Status: Implemented** on `feature/mesh-blobs` (commit `f446fb08`, not merged).
-**Decided (user, 2026-12-07):** per collab link, off by default.
+**Status: Implemented** on `feature/mesh-blobs` (commits `f446fb08`, `a7514a5c`;
+not merged). **Decided (user, 2026-12-07):** per collab link, off by default.
 
 - `collab_scenes.share_sounds` (migration 050) on the author's link rows;
-  `setCollabShareSounds` / `soundSharedScenes` in `multiplayer/collabScene.ts`.
+  `setCollabShareSounds` / `soundSharedLinks` / `mountedProjectOf` in
+  `multiplayer/collabScene.ts`.
 - REST `PUT /api/connections/collab/:sceneId/peers/:peerId/sounds {on}`;
   `GET /connections/shares` returns `soundsFor` per scene share. The Connections
   window's "Shared by you" list has a per-grantee checkbox
@@ -187,24 +190,34 @@ commit `bcb4c418`; moved onto mesh blobs on `feature/mesh-blobs`, commit
   Collab links are not mesh documents yet, so this rides REST like the other
   collab endpoints — a mesh-sole-channel gap (see
   [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md) W1), not a decision.
-- When on for any link of a scene, `MediaControlManager` (`toCollaborators`) also
-  writes a scene-scoped copy of every cue: id `<sceneId>:sound`, `sceneId` set,
-  parented to the scene, so the scene's collab grant carries it. Asset sounds go
-  as blobs in that copy (`assetBlob` reads the file; the mounting peer lacks the
-  asset); a missing file skips the copy. Stops are copied too.
-- *Inferred from the code, not tested:* the copy is one per scene and the collab
-  grant is per scene subtree, so if a scene is shared with several peers and the
-  switch is on for only one of them, the others that mount it receive the copy too.
-- Frontend: `cueIsFor(cue, projectId)` — a cue without `sceneId` is for its own
-  project; a copy is for a tab whose project mounts that scene
-  (`collabScenes[sceneId].role === 'mounted'`). The author's own tabs skip
-  copies (they play the project cue). `useSoundCues` loads the collab links on
-  mount so viewer pages have them.
+- **Author:** `MediaControlManager` (`toCollaborators`) writes, for every link
+  with the switch on, a copy of each cue **addressed to that link's peer**
+  (`set(..., { channel: 'control', to: peerId })`): id `<sceneId>:sound`,
+  `sceneId` set, parented to the scene so the scene's collab grant lets it
+  through egress. An addressed write is not applied locally and is delivered
+  only to the addressee, so another peer mounting the same scene with the switch
+  off gets nothing (and, never sent the blob reference, cannot fetch the
+  audio). Asset sounds go as blobs in the copy (`assetBlob` reads the file; the
+  mounting peer lacks the asset); a missing file skips the copy. Stops are
+  copied too.
+- **Mounting server:** `relayCollaboratorCues` (`mesh/runtime.ts`, wired in
+  `initBackendMesh`) turns a copy from another peer into an ordinary cue of the
+  project it mounted that scene into from that author (`mountedProjectOf`;
+  none → dropped): id and `projectId` = that project, `sceneId` removed. It is
+  rewritten rather than passed on, because a write under the shared scene would
+  go back to the author (who granted the mounting peer writes there) and on to
+  every other peer mounting the scene. Its tabs then fetch the audio through
+  their server (pull-through).
+- History: the first version (`f446fb08`) wrote one unaddressed copy per scene,
+  which reached every peer mounting the scene, switched on or not; fixed in
+  `a7514a5c`.
 - Relies on the mesh fix that indexes unstored documents by the parent they carry
   ([mesh.md](mesh.md#reads-synchronous-local-replica)).
 - Tests: `packages/backend/test/media.collabSounds.test.ts`,
-  `packages/backend/test/mesh.soundCueCollab.test.ts` (author → mounting server →
-  tab, with pull-through), `packages/frontend/test/mediaOneshots.test.ts`.
+  `packages/backend/test/mesh.soundCueCollab.test.ts` (author → mounting server B
+  with the switch on → B's tab, with pull-through; server C mounting the same
+  scene with it off gets nothing and is refused the blob),
+  `packages/frontend/test/mediaOneshots.test.ts`.
   Not covered by e2e: the Connections window checkbox (the e2e harness runs with
   multiplayer disabled). Not verified: two real servers with a real collab mount
   playing a cue.
@@ -444,7 +457,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 
 **Backend:**
 - `media_control/manager.ts` — `MediaControlManager` (stateless command bus)
-- `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — scene-scoped copies
+- `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — per-link copies addressed to collaborators
 - `mesh/runtime.ts` `meshBlobs()` — the backend peer's blob store
 - `mesh/runtime.ts` — the `control` channel + the `media_control` and `sound_cue` collections
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
