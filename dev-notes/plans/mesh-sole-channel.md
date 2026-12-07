@@ -241,6 +241,12 @@ projects, asset metadata, presets, OBS connections, Overlive app credentials and
 accounts, app config, and the multiplayer control plane (grants, known peers, session
 grants, collab scenes). Secrets follow the grant pattern above.
 
+- **Gap (recorded 2026-12-07):** collab links (`collab_scenes`) are still edited over
+  REST (`/api/connections/collab/...`), including the per-link "share sounds" switch
+  added on `feature/mesh-blobs` (`PUT /api/connections/collab/:sceneId/peers/:peerId/sounds`).
+  It follows the existing collab endpoints because collab links aren't mesh
+  documents yet; this is a gap to close here, not a decision.
+
 ### W2: Server-authored live status on `runtime`
 
 ✅ Partly done (550b9c9): receiver tracking/connected, OBS connection, streaming
@@ -284,9 +290,15 @@ participant id and the roster cover them.
 
 ### W5: Blobs
 
-> **Status:** core in progress on `feature/mesh-blobs`, see [mesh-blobs.md](./mesh-blobs.md)
-> (blob store, binary frames, egress-derived access; TTS audio as first consumer).
-> Uploads, thumbnails, screenshots and peer asset transfer are not part of that round.
+> **Status:** core **done** on `feature/mesh-blobs` (pending merge), see
+> [mesh-blobs.md](./mesh-blobs.md) and [mesh.md § Blobs](../modules/mesh.md#blobs):
+> content-addressed blob store, binary frames on every transport, access derived at
+> egress, pull-through at servers. First consumers: generated (TTS) audio on sound
+> cues (the HTTP route `GET /api/media/transient/<id>` is removed) and the
+> scene-scoped sound-cue copies for collaborators.
+> **Remaining:** uploads, preset thumbnails, screenshots, local sound assets (still
+> on `/uploads`), peer asset transfer (`_blob_*`, removed in W7), a disk-backed
+> blob store, and the viewport loaders' hash → `blob:` URL resolver.
 
 Asset upload and download, peer transfer (`_blob_*`), preset thumbnails, screenshots.
 Viewport loaders take a hash → `blob:` URL resolver.

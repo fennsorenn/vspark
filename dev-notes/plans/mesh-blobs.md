@@ -1,6 +1,7 @@
 # Plan: Mesh blobs (W5 core) — TTS audio first, optional sound cues for collaborators
 
-> **Status:** in progress
+> **Status:** shipped on branch `feature/mesh-blobs` (commits `f33bb471`, `a29edb23`,
+> `3ce7beec`, `f446fb08`), **pending merge** into `dev`. See *Outcome* below.
 
 > Branch: `feature/mesh-blobs` (from `feature/plugin-audio-hooks`)
 
@@ -78,3 +79,35 @@ project's sound cues for the peers that mount its shared scenes.
 - Backend and frontend tests for the cue path; no `/api/media/transient` left.
 - e2e: the collab-link toggle round-trips. Booted stack: a TTS cue plays in a
   viewer tab with no HTTP fetch of the audio.
+
+## Outcome (2026-12-07)
+
+As built: [mesh.md § Blobs](../modules/mesh.md#blobs),
+[media.md § Generated audio](../modules/media.md#generated-audio-plugin-generated-sound),
+[media.md § Sound cues for collaborators](../modules/media.md#sound-cues-for-collaborators).
+
+- Approach steps 1–5 done. Additions beyond the approach text:
+  - a write grantor may also fetch blobs referenced by writes sent to it;
+  - binary frames also on the backend's server↔server `ServerMesh` (werift);
+  - a mesh core fix: unstored (`control` / `preview`) whole-document writes are
+    placed in the containment index by the parent they carry, which the
+    scene-scoped cue copies need.
+- **Verified:**
+  - unit tests: mesh blobs (10), ephemeral placement, ws / webrtc / werift binary
+    and blob tests, backend generated audio + collab sounds, and
+    `mesh.soundCueCollab` end to end (author → mounting server → tab, with
+    pull-through);
+  - booted stack with the TTS plugin: a real Chromium viewer tab played a TTS cue
+    from a `blob:` URL with no HTTP audio request; warm trigger→play 317 ms.
+- **Not verified / not covered:**
+  - e2e for the Connections window toggle: the e2e harness runs with multiplayer
+    disabled, so the acceptance item "e2e: the collab-link toggle round-trips" is
+    covered only by the backend REST test;
+  - two real servers with a real collab mount playing a cue (only in-process mesh
+    tests).
+- **Gap recorded, not a decision:** the per-link switch is a REST endpoint like
+  the other collab endpoints, because collab links aren't mesh documents yet
+  ([mesh-sole-channel.md](./mesh-sole-channel.md) W1).
+- Remaining W5 work (out of scope here): uploads, thumbnails, screenshots, local
+  sound assets on `/uploads`, a disk-backed blob store, and removing legacy
+  `_blob_*` (W7).

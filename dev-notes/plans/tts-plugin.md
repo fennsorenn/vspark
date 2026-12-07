@@ -41,9 +41,18 @@
     run through a booted host backend: a `tts_speak` node emitted `started`
     (`duration` ≈ 2.15 s), then `finished`.
   - **Not verified:** audible playback in a real browser viewer or OBS browser source.
-- **Open issue — WIP in [mesh-blobs.md](./mesh-blobs.md)** (branch `feature/mesh-blobs`).
-  Corrected 2026-12-07; the earlier note here said remote viewers could not *fetch*
-  the audio, which misplaced the problem:
+    *Update 2026-12-07 (`feature/mesh-blobs`):* a real Chromium viewer tab played a TTS
+    cue on a booted stack (warm trigger→play 317 ms); an OBS browser source is still
+    not verified.
+- **Resolved on `feature/mesh-blobs` (pending merge)** — see
+  [mesh-blobs.md](./mesh-blobs.md#outcome-2026-12-07). TTS audio is a mesh blob
+  referenced by the cue; `GET /api/media/transient/<id>` is removed; `ctx.media`
+  is unchanged for plugins. Remote viewers (peers that mount the author's shared
+  scenes) can now hear the cues when the author switches on "share sounds" for that
+  collab link (off by default). Verified in a real Chromium viewer tab (blob: URL, no
+  HTTP audio request); not verified across two real servers.
+  The original issue, as recorded (corrected 2026-12-07; the earlier note here said
+  remote viewers could not *fetch* the audio, which misplaced the problem):
   - **[observed]** `sound_cue` is granted read only to the server's own tabs
     (`mesh/runtime.ts`), so other servers never receive a cue at all — the audio URL
     is not the limiting factor for them.

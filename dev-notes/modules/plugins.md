@@ -176,12 +176,15 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
   `dataDir` (below).
 - `ctx.media.play(projectId, { data, mime, volume? })` → cue id (or null without a
   live mesh) — plays generated audio once in every audible tab of the project through
-  `MediaControlManager.playAudio` (transient audio + `sound_cue`, see
-  [media.md](media.md#transient-audio-plugin-generated-sound)); throws on empty,
-  oversized (> 50 MiB) or non-`audio/*` data. `ctx.media.stop(projectId, cueId)`
-  stops it. The context tracks the cues it started and stops them in an `onDispose`
-  (plugin disabled / uninstalled / failed); entries older than the transient TTL are
-  dropped from that list.
+  `MediaControlManager.playAudio` (the bytes go into the mesh blob store and the
+  `sound_cue` carries a blob reference that tabs fetch over the mesh — on
+  `feature/mesh-blobs`, replacing the former HTTP route; see
+  [media.md](media.md#generated-audio-plugin-generated-sound)); throws on empty,
+  oversized (> 50 MB) or non-`audio/*` data. `ctx.media.stop(projectId, cueId)`
+  stops it. The plugin-facing API is unchanged by the move to blobs. The context
+  tracks the cues it started and stops them in an `onDispose` (plugin disabled /
+  uninstalled / failed); entries older than the generated-audio TTL
+  (`GENERATED_AUDIO_TTL_MS`, 10 min) are dropped from that list.
 - `ctx.dataDir` — `<plugins>/<id>/data` (same folder as `storage`), created on access,
   kept across versions; for downloads, caches, models.
 - `manifest.ts` — `plugin.json` validation, `compareVersions`, `satisfies`.
@@ -307,7 +310,8 @@ and the loop continues. *(Claude's choice — a clean separate code needs a
 
 Backend: `plugins.registry.test.ts` (phase 1), `plugins.loader.test.ts`,
 `plugins.accounts.test.ts` (incl. `api_key` accounts), `plugins.manager.test.ts`,
-`media.transient.test.ts` (transient store, route, `ctx.media`) — fixture plugins in
+`media.generatedAudio.test.ts` (generated audio as mesh blobs, `ctx.media`;
+renamed from `media.transient.test.ts`) — fixture plugins in
 `test/fixtures/plugins/` (`hello`, `broken`; both API 2 — `hello` contributes trigger
 `hello_wave`, `sinkStep` step `hello_greet`, preset `hello_wave_greet`, a legacy
 converter for kind `hello_wave`, the alert extension `hello_wave` (node `x_hello_wave`)

@@ -262,7 +262,8 @@ while the direct path is unavailable.
   user, 2026-10-04:** the mesh is project-agnostic, so even a server's own tabs
   get their rights as (very permissive) grants, not as a blank check.
 - Grants for a direct link are delivered by the brokering server at link setup.
-- Blob grants are derived from the documents that reference the blob.
+- Blob grants are derived from the documents that reference the blob
+  (implemented as egress-derived access, see [Blobs](#blobs)).
 - Secrets are a grant pattern (own rtype, write-only, never granted to remote
   peers, encrypted at rest), not a separate channel.
 
@@ -348,6 +349,14 @@ collection.subtree(rootId)  // descendants + flat array [root, ...children]
 ```
 
 The containment index is maintained automatically from the `parent?(doc) → {rtype, id} | null` function declared in the collection schema.
+
+An unstored whole-document write (an unstamped `control` / `preview` op, path
+`''`) of an id the replica doesn't hold is placed in the index by the parent it
+carries (`Collection.applyOp`, `packages/mesh/src/collection.ts`), so subtree
+subscriptions and grants match it. Before this (fixed on `feature/mesh-blobs`)
+such documents were never indexed, and a control document under a subscribed
+subtree never reached the subscriber. A preview over a stored document keeps
+the stored document's place. Test: `packages/mesh/test/ephemeralPlacement.test.ts`.
 
 ### Writes (apply local → fan out → ack lifecycle)
 
@@ -841,9 +850,70 @@ backend persists it with the tombstone (`mesh_tombstones.ancestors`, migration
 are filtered by subscription scope with it, then by egress. Tombstones written
 before migration 042 have no chain and reach only rtype-wide grants.
 
-**Not done yet** (see [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md)
-W5): blob grants derived
-from referencing documents.
+Blob access is not a stored grant: it is derived from the documents that
+reference the blob, at egress — see [Blobs](#blobs).
+
+## Blobs
+
+**Status: Implemented** on branch `feature/mesh-blobs` (not merged; W5 core of
+[plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md), plan
+[plans/mesh-blobs.md](../plans/mesh-blobs.md)). Code: `packages/mesh/src/blobs.ts`
+(`BlobService`), wired into `MeshPeer` (`peer.ts`) and the wire (`wire.ts`).
+
+Content-addressed bytes on the mesh links. A document references bytes with a
+**`BlobRef`** value anywhere in its body: `{ $blob: <sha256 lowercase hex>, mime, size }`
+(`isBlobRef`, `collectBlobRefs`; shared mirror type `BlobRefValue` in
+`packages/shared/src/types.ts`).
+
+```ts
+peer.blobs.put(bytes, mime, { ttlMs })            // async: hashes with crypto.subtle → BlobRef
+peer.blobs.putHashed(hash, bytes, mime, { ttlMs }) // sync: caller already hashed (e.g. node:crypto)
+peer.blobs.fetch(ref | hash): Promise<StoredBlob>  // local store, else over the mesh
+peer.blobs.get(hash): StoredBlob | undefined       // local store only
+```
+
+**Access — derived at egress.** **Decided (user, 2026-12-07).** In
+`MeshPeer.transmit`, after projection, a non-lossy message whose content
+references a blob grants the recipient fetch access to it (`noteEgress`):
+- a document on a **retained** channel: for as long as the recipient can still
+  read that document, or is the document's write grantor (writes go to it whole);
+- an **unretained** (`control`) message: for 10 minutes (`UNRETAINED_ACCESS_MS`).
+
+**Routing.** Sources are noted at ingress (`noteIngress`, on `op` and `sub_ok`):
+a peer fetches a hash from the peers that sent it a reference, most recent first,
+then from its upstream. A peer asked for a blob it doesn't hold fetches it in its
+own name and serves it from its cache (**pull-through**), so bytes only pass the
+two endpoints' servers (principle 8). The hash is verified before caching. Idle
+timeout per source 15 s (`BLOB_IDLE_TIMEOUT_MS`), then the next source.
+
+**Store.** `MemoryBlobStore`: TTL per entry (default 10 min,
+`DEFAULT_BLOB_TTL_MS`) and a 256 MB LRU cap; pluggable via
+`MeshPeerConfig.blobStore` (`BlobStore` interface). Max blob 64 MB
+(`MAX_BLOB_BYTES`). There is no disk-backed store yet.
+
+**Wire.** JSON `blob_get {rid, hash}` / `blob_err {rid, reason}` plus binary
+frames `[u32 BE header length][JSON header {t:'blob_chunk', rid, i, n, size, mime}][payload]`
+(`encodeFrame` / `decodeFrame`), 32 KB chunks (`BLOB_CHUNK_BYTES`, under the
+WebRTC 64 KB message limit).
+
+**Transport SPI.** `PeerLink.sendBinary?(frame)` and
+`TransportHandlers.binary?(peerId, frame)` (`transport.ts`). Implemented in the
+loopback transport, `WsServerTransport` / `WsBackendTransport` (ws binary
+frames, `binaryType = 'arraybuffer'`), `WebRtcTransport` (paced by
+`BinaryPacer` on `bufferedAmount`, `packages/mesh-transports/src/pacing.ts`,
+export `@vspark/mesh-transports/pacing`) and the backend's server↔server
+`ServerMesh` (see [multiplayer.md](multiplayer.md#transport-topology)). Binary
+frames are not ordered relative to JSON messages (the pacer may hold them); the
+blob protocol doesn't depend on that ordering.
+
+**Consumers.** Generated audio on sound cues
+([media.md](media.md#generated-audio-plugin-generated-sound)), including the
+scene-scoped copies for collaborators. Not yet on blobs: uploads, thumbnails,
+screenshots, local sound assets (still `/uploads`), the legacy `_blob_*` asset
+transfer (W7).
+
+Tests: `packages/mesh/test/blobs.test.ts`, `packages/mesh-transports/test/{ws,webrtc,pacing}.test.ts`,
+`packages/backend/test/multiplayer.meshBinary.test.ts`.
 
 ## Tab authentication
 
