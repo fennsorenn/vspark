@@ -1,8 +1,8 @@
 # Plan: TTS plugin (+ generic host hooks)
 
-> **Status:** in progress — host hooks (phase 1, steps 1–6 + SDK 0.2.2) **done** on
-> `feature/plugin-audio-hooks`; the plugin repo `vspark_tts` (steps 7–12) is **next,
-> not started**.
+> **Status:** host hooks (phase 1, steps 1–6 + SDK 0.2.2) **done** on
+> `feature/plugin-audio-hooks`; the plugin itself (steps 7–12) is **implemented** in the
+> separate local-only repo `vspark_tts` (not yet on GitHub, SDK 0.2.2 not yet on npm).
 
 ## Progress
 
@@ -21,11 +21,30 @@
   a claim / ready / done / stop protocol rather than a "busy for N seconds" report; the
   engine change listed under *Files in scope* was not needed — unknown kinds were
   already inert `MissingNode`s ([signal-graph.md](../modules/signal-graph.md)).
-- **Next** — plugin repo `vspark_tts` (steps 7–12). Not started.
-- **Not verified here:** whether remote viewers (another machine's browser) can fetch
-  `/api/media/transient/<id>` — the plan asked to check this against the mesh
-  asset-transfer path; the doc comment in `transient.ts` says it is served under the
-  same local-access guard as `/uploads`.
+- **Done (plugin, 2026-12-07)** — repo `/home/fennsorenn/projects/vspark_tts`, commit
+  `7f8d60c` on `main`. Plugin id `tts`, v0.1.0, `apiVersion` 2, `"vspark": ">=0.17.0"`.
+  - **Repo state:** local only, no GitHub remote yet — creating one needs the user's
+    approval. It depends on `@vspark/plugin-sdk` 0.2.2 through a `link:` to this
+    worktree until 0.2.2 is published to npm; its CI fails until then.
+  - **Contents:** Logic nodes `tts_speak`, `tts_control`, `tts_alert`; sink steps
+    `tts_speak`, `tts_control`; presets `!tts` and `!skiptts`; composite extension
+    `tts_alert` on the built-in alert; `api_key` account providers `tts:openai` and
+    `tts:elevenlabs`.
+  - **Local voices:** sherpa-onnx 2.0.3 wasm + espeak-ng 1.0.2 wasm (GPL-3), downloaded
+    at runtime and hash-pinned, running in a worker thread. Engines: Piper (sherpa
+    conversions `csukuangfj/vits-piper-*`) and Kokoro v1.0 int8, plus community Hugging
+    Face voices.
+  - **Queue:** modes `queue` / `overlap` / `interrupt` / `interrupt_clear`, named
+    channels (default `main`).
+  - **Verified:** 45 plugin unit tests pass. Synthesis smoke test: Piper ~0.3 s per
+    second of audio, Kokoro ~2–3 s per second of audio on one wasm thread. Integration
+    run through a booted host backend: a `tts_speak` node emitted `started`
+    (`duration` ≈ 2.15 s), then `finished`.
+  - **Not verified:** audible playback in a real browser viewer or OBS browser source.
+- **Open issue (user decision pending)** — **[observed]** transient audio
+  (`/api/media/transient/<id>`) is served over HTTP only by the origin backend. Local
+  viewers and OBS work; viewers attached through a remote peer's server cannot fetch it.
+  Fixing that needs mesh blob transfer (cf. *mesh is the sole channel*).
 
 > Branches: host — `feature/plugin-audio-hooks` (this repo; branched from `dev` after
 > `feature/action-triggers-steps` was merged — decided, user 2026-12-07);
