@@ -323,7 +323,11 @@ export class MeshPeer implements PeerCore {
           link.sendBinary(frame);
           return true;
         },
-        canRead: (p, rtype, id) => this.scopeFor(p, rtype, id).kind !== 'none',
+        // A peer that granted us a write on the document gets our writes whole
+        // (see egress), so it may fetch what they reference too.
+        canRead: (p, rtype, id) =>
+          this.grantorOfWrite(p, rtype, id) ||
+          this.scopeFor(p, rtype, id).kind !== 'none',
         retained: (ch) => this.channels.get(ch)?.retained ?? false,
         now: () => this.now(),
         uuid,

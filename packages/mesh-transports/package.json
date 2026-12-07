@@ -6,7 +6,8 @@
   "exports": {
     "./wsServer": "./src/wsServer.ts",
     "./wsClient": "./src/wsClient.ts",
-    "./webrtc": "./src/webrtc.ts"
+    "./webrtc": "./src/webrtc.ts",
+    "./pacing": "./src/pacing.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

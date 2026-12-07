@@ -78,7 +78,10 @@ export function collectBlobRefs(
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    bytes as Uint8Array<ArrayBuffer>
+  );
   return [...new Uint8Array(digest)]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -214,7 +217,8 @@ export interface BlobHost {
   send(peer: string, msg: MeshMessage): void;
   /** Send a binary frame; false when the link has no binary lane. */
   sendBinary(peer: string, frame: Uint8Array): boolean;
-  /** May `peer` currently read anything of this document? */
+  /** May `peer` currently see this document (read any of it, or decide
+   *  writes to it)? */
   canRead(peer: string, rtype: string, id: string): boolean;
   /** Is this channel retained (a document's state, not a one-shot)? */
   retained(channel: string): boolean;

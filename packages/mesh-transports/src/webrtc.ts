@@ -13,6 +13,7 @@
  * Glare: the smaller id dials, the larger only answers. A dialer whose link
  * fails while the peer is still wanted dials again after `redialMs`.
  */
+import { BinaryPacer, asBytes } from './pacing.js';
 import {
   encode,
   type MeshMessage,
@@ -180,6 +181,18 @@ export class WebRtcTransport implements MeshTransport {
   private wire(id: string, link: Link, dc: RTCDataChannel): void {
     if (dc.label === 'mesh-lossy') link.lossy = dc;
     else link.reliable = dc;
+    dc.binaryType = 'arraybuffer';
+    const pacer = new BinaryPacer(() =>
+      dc.readyState === 'open'
+        ? {
+            get bufferedAmount() {
+              return dc.bufferedAmount;
+            },
+            readyState: dc.readyState,
+            send: (d: Uint8Array) => dc.send(d as Uint8Array<ArrayBuffer>),
+          }
+        : null
+    );
     dc.onopen = () => {
       if (dc !== link.reliable || link.announced) return;
       if (this.links.get(id) !== link) return;
@@ -192,9 +205,11 @@ export class WebRtcTransport implements MeshTransport {
           const ch = link.lossy?.readyState === 'open' ? link.lossy : dc;
           if (ch.readyState === 'open') ch.send(encode(m));
         },
+        sendBinary: (frame: Uint8Array) => pacer.send(frame),
       });
     };
     dc.onclose = () => {
+      pacer.clear();
       if (dc === link.reliable && this.links.get(id) === link) {
         this.drop(id);
         this.scheduleRedial(id);
@@ -202,6 +217,11 @@ export class WebRtcTransport implements MeshTransport {
     };
     dc.onmessage = (e) => {
       if (!link.announced) return;
+      if (typeof e.data !== 'string') {
+        const frame = asBytes(e.data);
+        if (frame && dc === link.reliable) this.handlers?.binary?.(id, frame);
+        return;
+      }
       let msg: MeshMessage;
       try {
         msg = JSON.parse(String(e.data));

@@ -23,13 +23,26 @@ class FakeChannel {
   readyState: RTCDataChannelState = 'connecting';
   onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
-  onmessage: ((e: { data: string }) => void) | null = null;
+  onmessage: ((e: { data: string | ArrayBuffer }) => void) | null = null;
   other: FakeChannel | null = null;
+  binaryType = 'blob';
+  bufferedAmount = 0;
+  /** Binary frames sent over any fake channel (to see the direct path used). */
+  static binarySent = 0;
   constructor(readonly label: string) {}
-  send(data: string): void {
+  send(data: string | Uint8Array): void {
     const o = this.other;
     if (this.readyState !== 'open' || !o) return;
-    setTimeout(() => o.readyState === 'open' && o.onmessage?.({ data }), 0);
+    let payload: string | ArrayBuffer;
+    if (typeof data === 'string') payload = data;
+    else {
+      FakeChannel.binarySent++;
+      payload = data.slice().buffer;
+    }
+    setTimeout(
+      () => o.readyState === 'open' && o.onmessage?.({ data: payload }),
+      0
+    );
   }
   open(): void {
     this.readyState = 'open';
@@ -188,6 +201,24 @@ describe('WebRtcTransport', () => {
     expect(t.s2.status().direct['S2#b']).toEqual(['S1#a']);
   });
 
+  it('a blob reaches the tab of the other server over the direct link', async () => {
+    const t = world();
+    const bytes = new Uint8Array(70_000).map((_, i) => (i * 5) & 0xff);
+    const ref = await t.s1.blobs.put(bytes, 'audio/wav');
+    t.s1Docs.create({ id: 'd2', x: 2, audio: ref } as never);
+    await t.settle();
+    await t.s2.subscribe(sub);
+    await t.a.subscribe(sub);
+    await t.b.subscribe(sub);
+    await t.settle();
+    expect(t.b.status().peers.map((p) => p.id)).toContain('S1#a');
+    const before = FakeChannel.binarySent;
+    const p = t.b.blobs.fetch(ref);
+    for (let i = 0; i < 20; i++) await t.settle();
+    const got = await p;
+    expect(got.bytes).toEqual(bytes);
+    expect(FakeChannel.binarySent).toBeGreaterThan(before);
+  });
   it('the link goes when the share does', async () => {
     const t = world();
     await t.settle();
