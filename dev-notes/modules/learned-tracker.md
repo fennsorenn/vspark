@@ -214,11 +214,8 @@ sent as null (the runtime's default 1.0). The value
 the runtime reports is in `RuntimeStatus.refine.fx`. Owner decision 2026-12-05: the focal length is a plain input
 for now, no calibration step. Locale keys `learned.refine` / `refineLabel` / `refineInactive` / `refineUnsupported` /
 `refineFx` / `refineFxHint` (en, de).
-`e2e/controls-manifest.json` was re-blessed for the controls; no e2e test exercises them. **Status:** the pinned runtime
-(`MOTIONTRACKER_RUNTIME` v0.5.0) does not have the `refine` command, so with the downloaded runtime the toggle shows
-"Not available in this runtime version". It works with a local motiontracker checkout of `feature/screen-refine`
-(not released; `VSPARK_MOTIONTRACKER_PATH` or `learnedTracker.runtimePath`, see
-[Runtime location](#runtime-location)). The pin is bumped when motiontracker releases it.
+`e2e/controls-manifest.json` was re-blessed for the controls; no e2e test exercises them. **Status:** released in motiontracker v0.6.0 (2026-12-07), which `MOTIONTRACKER_RUNTIME` pins, so the toggle works
+with the downloaded runtime; an older runtime shows "Not available in this runtime version".
 
 Unexpected exit: restart with backoff 2 s / 5 s (the last repeats; capped at 5 s, owner 2026-11-23: someone is
 usually waiting for it); a run longer than
@@ -282,9 +279,9 @@ The runtime also needs `uv` on PATH. A checkout needs an exported model bundle (
 `download.ts`, same pattern as the output windows' Electron download (`output_window/runtime.ts`,
 see [compose.md](compose.md)):
 
-- **Pin** `MOTIONTRACKER_RUNTIME`: `version` (v0.5.0, live tracker switch), `asset` (`motiontracker-runtime-v0.5.0.zip`),
+- **Pin** `MOTIONTRACKER_RUNTIME`: `version` (v0.6.0, screen refinement), `asset` (`motiontracker-runtime-v0.6.0.zip`),
   `sha256`, `bytes` (download size, ~42.6 MB with the joint models, shown before the download starts), `folder` (top
-  folder in the zip, `motiontracker-v0.5.0`), `repo` (`fennsorenn/motiontracker`). Each motiontracker release bumps the pin
+  folder in the zip, `motiontracker-v0.6.0`), `repo` (`fennsorenn/motiontracker`). Each motiontracker release bumps the pin
   (motiontracker `dev-notes/modules/service.md`, Releases); a new folder means vspark offers the download again,
   the old version's folder stays in `runtime/` until deleted. The zip holds `core/`, `service/`
   and the model bundles; uv still builds the Python environment on first start.
