@@ -40,6 +40,8 @@ export type {
 export { encode } from './wire.js';
 export type {
   AckMsg,
+  BlobErrMsg,
+  BlobGetMsg,
   DocOp,
   MeshMessage,
   OpEnvelope,
@@ -49,6 +51,16 @@ export type {
   SubOkMsg,
   SubscriptionRequest,
 } from './wire.js';
+export {
+  BlobError,
+  MemoryBlobStore,
+  collectBlobRefs,
+  isBlobRef,
+  sha256Hex,
+  BLOB_CHUNK_BYTES,
+  MAX_BLOB_BYTES,
+} from './blobs.js';
+export type { BlobRef, BlobStore, MeshBlobs, StoredBlob } from './blobs.js';
 export { createLoopbackPair } from './loopback.js';
 export type { LoopbackPair } from './loopback.js';
 export { deepEqual, flattenToLeaves, getPath, setPath } from './paths.js';
