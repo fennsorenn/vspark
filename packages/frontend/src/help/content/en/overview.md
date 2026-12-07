@@ -33,6 +33,13 @@ vspark is organised into a few areas. The tabs on the left switch between them.
 Each of those steps has its own page in this guide — use the topic list on the
 left, or the **?** buttons next to the controls in the app.
 
+## Sound in the editor {#editor-audio}
+
+The editor is quiet by default, so you can work without hearing every sound
+and alert. The **Sound off / Sound on** button in the top bar switches that for
+this editor tab: audio and video objects, sounds that actions play, and
+generated speech. Viewers always play audio, whatever the button says.
+
 ## Changing the language {#language}
 
 Use the language selector in the top bar to switch between **English** and

@@ -4,10 +4,6 @@
       "translate": "Verschieben",
       "rotate": "Drehen",
       "scale": "Skalieren"
-    },
-    "audio": {
-      "on": "Audiovorschau aktiv (klicken zum Stummschalten)",
-      "off": "Audio im Editor stummgeschaltet (klicken zur Vorschau)"
     }
   },
   "numericInputs": {

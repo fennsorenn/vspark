@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Settings, Circle } from 'lucide-react';
+import { Mic, Settings, Circle, Volume2, VolumeX } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
@@ -196,6 +196,7 @@ export function TopBar() {
 
         {/* Right - Media input + WS status */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <AudioPreviewToggle />
           <button
             className="vs-topbar-media"
             style={{
@@ -449,6 +450,38 @@ function AssistantToggle() {
       }}
     >
       🤖 {t('label')}
+    </button>
+  );
+}
+
+/** Whether this editor tab plays audio: audio and video entities, sounds and
+ *  generated speech. Off by default so authoring stays quiet; viewers always
+ *  play audio. In the top bar so it is visible from every tab. */
+function AudioPreviewToggle() {
+  const { t } = useTranslation('topbar');
+  const on = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const setOn = useEditorStore((s) => s.setEditorAudioPreviewEnabled);
+  return (
+    <button
+      className="vs-topbar-audio-preview"
+      aria-pressed={on}
+      title={on ? t('audio.on') : t('audio.off')}
+      onClick={() => setOn(!on)}
+      style={{
+        background: on ? '#1e2e4a' : '#2a2a2a',
+        border: `1px solid ${on ? '#3a5a9a' : '#3a3a3a'}`,
+        color: on ? '#8bc4ff' : '#888',
+        borderRadius: 5,
+        padding: '3px 10px',
+        cursor: 'pointer',
+        fontSize: 12,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+      }}
+    >
+      {on ? <Volume2 size={14} /> : <VolumeX size={14} />}
+      {on ? t('audio.labelOn') : t('audio.labelOff')}
     </button>
   );
 }

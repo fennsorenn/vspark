@@ -40,5 +40,11 @@
     "label": "Plugins",
     "title": "Install and manage plugins",
     "badge": "Plugin updates or a restart are waiting"
+  },
+  "audio": {
+    "labelOn": "Sound on",
+    "labelOff": "Sound off",
+    "on": "This editor tab plays audio: sounds, speech, audio and video. Click to mute it. Viewers always play audio.",
+    "off": "This editor tab is muted: sounds, speech, audio and video only play in viewers. Click to hear them here too."
   }
 }

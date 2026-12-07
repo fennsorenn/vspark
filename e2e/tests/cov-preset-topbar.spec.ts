@@ -5,7 +5,7 @@ import type { APIRequestContext } from '@playwright/test';
 /**
  * Control-coverage spec (Phase 4a): exercises vs- handles in
  *   - TopBar.tsx: vs-topbar-home, vs-topbar-media, vs-topbar-connections,
- *     vs-topbar-accounts, vs-topbar-settings
+ *     vs-topbar-accounts, vs-topbar-settings, vs-topbar-audio-preview
  *   - PresetLibrary.tsx: vs-preset-save, vs-preset-save-form-cancel,
  *     vs-preset-save-form-confirm, vs-preset-delete, vs-preset-copy,
  *     vs-preset-paste
@@ -37,6 +37,25 @@ async function waitForEditor(page: import('@playwright/test').Page) {
     timeout: 30_000,
   });
 }
+
+// ---------------------------------------------------------------------------
+// 0. TopBar: editor sound switch (session-only store flag, no REST state)
+// ---------------------------------------------------------------------------
+test('topbar: the sound switch starts off and toggles', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  await page.goto(`/editor/${projectId}`);
+  await waitForEditor(page);
+
+  const sound = page.locator('.vs-topbar-audio-preview');
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+});
 
 // ---------------------------------------------------------------------------
 // 1. TopBar buttons: media, connections, accounts, settings

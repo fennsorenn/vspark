@@ -38,7 +38,7 @@
   "components/editor/SceneGraph.tsx": "2aca143057c7",
   "components/editor/signal/NodePalette.tsx": "758b37aa1035",
   "components/editor/signal/SignalNodeCard.tsx": "5ca7d0d99ff4",
-  "components/editor/TopBar.tsx": "2652f69105a9",
+  "components/editor/TopBar.tsx": "5712cd385434",
   "components/editor/TrackClipTimeline.tsx": "12d1ce5e8b1d",
   "components/editor/TrackingMix.tsx": "b7cce35666d1",
   "components/editor/UpdateDialog.tsx": "704a2c6edfc2",

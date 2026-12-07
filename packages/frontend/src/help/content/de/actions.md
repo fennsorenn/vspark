@@ -302,8 +302,8 @@ anderes, wenn du mehrere hast.
 
 - **Sound abspielen** spielt einen Sound aus deiner Sammlung einmal mit der
   gewählten **Lautstärke** (0–1) ab. Dafür musst du kein Audio-Objekt
-  platzieren. Er ist im Viewer zu hören und im Editor nur, solange die
-  Audio-Vorschau an ist.
+  platzieren. Er ist im Viewer zu hören und im Editor nur, solange
+  [oben in der Leiste der Ton an ist](topic:overview#editor-audio).
 - **Video abspielen** spielt ein Video aus deiner Sammlung auf einem bereits
   platzierten Video-Objekt oder einer Video-Ebene (**Auf**) ab, ohne dieses
   Objekt zu ändern: Es läuft einmal, danach gilt die Einstellung *Am Ende* des
