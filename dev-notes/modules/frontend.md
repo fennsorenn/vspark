@@ -165,6 +165,8 @@ a node is active only while it and every ancestor are visible).
 
 TopBar checks update status on mount (`GET /api/update-status`). When an update is available it shows an amber "↑ Update" badge. A "⚙ ver" button is always visible and opens `UpdateDialog`.
 
+TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sound off", `vs-topbar-audio-preview`), which flips the session-only `editorAudioPreviewEnabled` store flag; see [media.md](media.md#audibility-gate).
+
 `UpdateDialog` is a floating panel (top-right, dark style matching MediaInputWindow):
 - Displays current version, latest version, and scrollable release notes.
 - **Channel selector**: dropdown for `stable` / `recent` / `experimental`; saves to `config.json` via `PUT /api/config`.

@@ -389,8 +389,13 @@ shown only for `directional`).
 `shouldHear = viewerMode || editorAudioPreviewEnabled`. Audio is audible in the
 viewer (`ViewerPage` passes `viewerMode`) but **muted in the editor** unless the
 session-only `editorAudioPreviewEnabled` store flag is on (not persisted). It is
-toggled by the `AudioPreviewToggle` button in the viewport overlay. Video audio
-honours the same gate, plus its own `muted` flag.
+toggled by the labelled "Sound on / Sound off" `AudioPreviewToggle` button in the
+editor top bar (`TopBar.tsx`, handle `vs-topbar-audio-preview`, `aria-pressed`
+reflects the state; strings in the `topbar` i18n namespace under `audio.*`; help
+section `overview.md#editor-audio`). It moved there from an icon button in the 3D
+viewport overlay on user request (2026-12-07), because the overlay switch was easy to
+miss, being shown only in one tab. Video audio honours the same gate, plus its own
+`muted` flag.
 
 ## Track-clip event/marker lane
 
@@ -484,7 +489,8 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `components/editor/ChromaVideoCanvas.tsx` — WebGL2 per-frame chroma keying for the
   compose video layer
 - `components/editor/Viewport.tsx` — `VideoNode` (now `videoFx` ShaderMaterial),
-  `AudioNode`, `getAudioListener`, `AudioPreviewToggle`
+  `AudioNode`, `getAudioListener`
+- `components/editor/TopBar.tsx` — `AudioPreviewToggle` (editor sound switch)
 - `components/editor/ComposeLayerStack.tsx` — config-driven `VideoLayer`
   (`ChromaVideoCanvas` when keying on) + `mode` threading + `layerStyle` blend mode
 - `components/editor/ComposeLayerProperties.tsx` — video Playback controls + per-layer
