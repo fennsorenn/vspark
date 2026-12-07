@@ -1247,6 +1247,13 @@ export class MeshPeer implements PeerCore {
       if (w.to !== undefined && w.to !== this.id) {
         const hop = this.nextHop(w.to);
         if (!hop) return done({ status: 'rejected', reason: 'unreachable' });
+        // Not applied here, so not placed by applyOp: place an unstored
+        // document by the parent it carries, or egress could not project it
+        // to a recipient whose grant covers only that subtree.
+        if (!w.path && w.data && !col.replica.has(w.id)) {
+          const parent = col.cfg.parent?.(w.data as never)?.id;
+          if (parent) this.indexUpsert(col.rtype, w.id, parent);
+        }
         this.transmit(hop, env, ch.transport === 'lossy');
         return done({ status: 'unguarded' });
       }

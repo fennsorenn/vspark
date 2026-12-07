@@ -7,7 +7,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
 import {
   applySoundCue,
-  cueIsFor,
   playSoundCue,
   stopSoundCue,
 } from '../src/mesh/soundCues';
@@ -178,29 +177,5 @@ describe('video swap', () => {
     expect(h.restart).toHaveBeenCalled();
     expect(h.playSource).not.toHaveBeenCalled();
     off();
-  });
-});
-
-describe('cueIsFor', () => {
-  it('plays a project cue in its project, and a scene copy where the scene is mounted', async () => {
-    const { useConnectionsStore } =
-      await import('../src/store/connectionsStore');
-    useConnectionsStore.getState().setCollabScenes([
-      { sceneId: 'mine', peerId: 'B', role: 'author', projectId: 'pA' },
-      { sceneId: 'theirs', peerId: 'A', role: 'mounted', projectId: 'pB' },
-    ]);
-    const cue = { id: 'x', projectId: 'pA', cueId: 'c' };
-    expect(cueIsFor(cue, 'pA')).toBe(true);
-    expect(cueIsFor(cue, 'pB')).toBe(false);
-    // The author's own copy for collaborators: its own tabs skip it.
-    expect(cueIsFor({ ...cue, sceneId: 'mine' }, 'pA')).toBe(false);
-    // A copy for a scene this project mounts plays here, whatever project sent it.
-    expect(
-      cueIsFor({ ...cue, projectId: 'other', sceneId: 'theirs' }, 'pB')
-    ).toBe(true);
-    expect(
-      cueIsFor({ ...cue, projectId: 'other', sceneId: 'theirs' }, 'pA')
-    ).toBe(false);
-    expect(cueIsFor({ ...cue, sceneId: 'unknown' }, 'pA')).toBe(false);
   });
 });

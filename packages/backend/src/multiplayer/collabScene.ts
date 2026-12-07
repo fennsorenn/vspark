@@ -191,17 +191,34 @@ export function setCollabShareSounds(
   return true;
 }
 
-/** Author: the project's shared scenes whose peers hear its sounds (one entry
- *  per scene, however many peers). */
-export function soundSharedScenes(projectId: string): string[] {
+/** Author: the links (scene, peer) of this project whose peer hears its
+ *  sounds. */
+export function soundSharedLinks(
+  projectId: string
+): { sceneId: string; peerId: string }[] {
   return (
     getDb()
       .prepare(
-        `SELECT DISTINCT scene_id FROM collab_scenes
+        `SELECT scene_id, peer_id FROM collab_scenes
          WHERE role = 'author' AND share_sounds = 1 AND project_id = ?`
       )
-      .all(projectId) as { scene_id: string }[]
-  ).map((r) => r.scene_id);
+      .all(projectId) as { scene_id: string; peer_id: string }[]
+  ).map((r) => ({ sceneId: r.scene_id, peerId: r.peer_id }));
+}
+
+/** Mounting peer: the project we mounted this scene into from
+ *  `authorPeerId`, or null when we didn't. */
+export function mountedProjectOf(
+  sceneId: string,
+  authorPeerId: string
+): string | null {
+  const row = getDb()
+    .prepare(
+      `SELECT project_id FROM collab_scenes
+       WHERE scene_id = ? AND peer_id = ? AND role = 'mounted' LIMIT 1`
+    )
+    .get(sceneId, authorPeerId) as { project_id: string } | undefined;
+  return row?.project_id ?? null;
 }
 
 interface SnapshotNode {

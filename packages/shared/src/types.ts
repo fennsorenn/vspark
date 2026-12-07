@@ -104,9 +104,9 @@ export interface SoundCue {
   /** Fresh per cue, so the same sound twice is still a change. For `stop`:
    *  the cue to stop. */
   cueId: string;
-  /** Set on the copy an author sends the peers that mount this shared scene
-   *  (id `<sceneId>:sound`); they play it for the project the scene is
-   *  mounted in. Absent on a project's own cue. */
+  /** Set on the copy an author addresses to one peer that mounts this shared
+   *  scene (id `<sceneId>:sound`); that peer's server turns it into a cue of
+   *  the project it mounted the scene into. Tabs never see it. */
   sceneId?: string;
 }
 

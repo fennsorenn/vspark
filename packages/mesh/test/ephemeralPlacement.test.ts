@@ -69,4 +69,71 @@ describe('unstored documents in a subtree', () => {
     for (let i = 0; i < 5; i++) await lb.flush();
     expect(seen).toEqual(['inside']);
   });
+
+  it('an addressed control write under the subtree reaches only its addressee', async () => {
+    const models = {
+      node: {
+        parent: (d: Doc) =>
+          d.parentId ? { rtype: 'node', id: d.parentId } : null,
+      },
+      cmd: {
+        channels: ['control'],
+        parent: (d: Doc) =>
+          d.parentId ? { rtype: 'node', id: d.parentId } : null,
+      },
+    };
+    const a = createMeshPeer({
+      identity: { peerId: 'A' },
+      models,
+      transports: [],
+    });
+    a.collection<Doc>('node').create({ id: 'root' });
+    const aCmd = a.collection<Doc>('cmd');
+    const seen: Record<string, string[]> = {};
+    const flushes: (() => Promise<void>)[] = [];
+    const subs: Promise<unknown>[] = [];
+    for (const id of ['B', 'C']) {
+      const peer = createMeshPeer({
+        identity: { peerId: id },
+        models,
+        transports: [],
+      });
+      const lb = createLoopbackPair('A', id);
+      a.addTransport(lb.a);
+      peer.addTransport(lb.b);
+      flushes.push(lb.flush);
+      peer.collection<Doc>('node');
+      seen[id] = [];
+      peer.collection<Doc>('cmd').observe('**', (c) => seen[id].push(c.id));
+      a.grants.grant({
+        grantee: id,
+        entityRtype: '*',
+        entityId: 'root',
+        includeDescendants: true,
+        pathPrefix: '',
+        rights: { read: true },
+      });
+      subs.push(
+        peer.subscribe({
+          entityRtype: '*',
+          entityId: 'root',
+          includeDescendants: true,
+          pathPrefix: '',
+        })
+      );
+    }
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) for (const f of flushes) await f();
+    };
+    await flush();
+    await Promise.all(subs);
+    aCmd.set(
+      'for-b',
+      '',
+      { id: 'for-b', parentId: 'root' },
+      { channel: 'control', to: 'B' }
+    );
+    await flush();
+    expect(seen).toEqual({ B: ['for-b'], C: [] });
+  });
 });

@@ -37,7 +37,7 @@ import type {
   MediaTargetKind,
 } from '@vspark/shared';
 import { getDb } from '../db/index.js';
-import { soundSharedScenes } from '../multiplayer/collabScene.js';
+import { soundSharedLinks } from '../multiplayer/collabScene.js';
 
 /** Largest generated sound; bigger audio belongs in the collection. */
 export const GENERATED_AUDIO_MAX_BYTES = 50 * 1024 * 1024;
@@ -161,8 +161,10 @@ export class MediaControlManager {
   }
 
   /** The copy of a cue for the peers that mount one of this project's shared
-   *  scenes, where the author turned that on for the link: one per scene,
-   *  hung off the scene (`sceneId`) so the scene's collab grant carries it.
+   *  scenes, where the author turned that on for the link. Addressed to that
+   *  peer alone (`to`): the scene's collab grant covers every peer that mounts
+   *  it, so an unaddressed copy would reach the ones that have it off too. The
+   *  mounting server passes it on to its own tabs (relayCollaboratorCues).
    *  `extra` adds what the copy plays; null skips it (nothing to send). */
   private toCollaborators(
     projectId: string,
@@ -171,22 +173,22 @@ export class MediaControlManager {
   ): void {
     const col = soundCueCollection();
     if (!col) return;
-    let scenes: string[];
+    let links: { sceneId: string; peerId: string }[];
     try {
-      scenes = soundSharedScenes(projectId);
+      links = soundSharedLinks(projectId);
     } catch {
       return; // no database (yet): nothing is shared
     }
-    if (!scenes.length) return;
+    if (!links.length) return;
     const more = extra();
     if (!more) return;
-    for (const sceneId of scenes) {
+    for (const { sceneId, peerId } of links) {
       const id = `${sceneId}:sound`;
       col.set(
         id,
         '',
         { ...cue, ...more, id, sceneId },
-        { channel: CONTROL_CHANNEL }
+        { channel: CONTROL_CHANNEL, to: peerId }
       );
     }
   }

@@ -17,8 +17,6 @@ import { useEffect, useRef } from 'react';
 import { useMesh } from '@vspark/mesh-react';
 import type { BlobRefValue, SoundCue } from '@vspark/shared/types';
 import { useEditorStore } from '../store/editorStore';
-import { useConnectionsStore } from '../store/connectionsStore';
-import { getCollabScenes } from '../api/client';
 
 /** The URL of a collection asset, or null when this tab doesn't know it. */
 export function assetUrl(assetId: string): string | null {
@@ -100,15 +98,6 @@ export function stopSoundCue(cueId: string): void {
   releases.get(el)?.();
 }
 
-/** Is this cue for a tab of `projectId`? A project's own cue is; so is an
- *  author's copy for a shared scene (`sceneId`) that this project mounts.
- *  The author's own tabs skip that copy: they play the project cue. */
-export function cueIsFor(cue: SoundCue, projectId: string): boolean {
-  if (!cue.sceneId) return cue.projectId === projectId;
-  const link = useConnectionsStore.getState().collabScenes[cue.sceneId];
-  return link?.role === 'mounted' && link.projectId === projectId;
-}
-
 /** Apply one cue document: play, or stop (exported for tests). */
 export function applySoundCue(
   cue: SoundCue,
@@ -127,18 +116,10 @@ export function useSoundCues(
   const peer = useMesh();
   const audibleRef = useRef(audible);
   audibleRef.current = audible;
-  // Which shared scenes this project mounts (for collaborators' cues). The
-  // editor loads these for its scene tree; a viewer page would not otherwise.
-  useEffect(() => {
-    if (!projectId) return;
-    void getCollabScenes()
-      .then((l) => useConnectionsStore.getState().setCollabScenes(l))
-      .catch(() => {});
-  }, [projectId]);
   useEffect(() => {
     if (!projectId) return;
     return peer.collection<SoundCue>('sound_cue').observe('**', (c) => {
-      if (c.op === 'remove' || !c.doc || !cueIsFor(c.doc, projectId)) return;
+      if (c.op === 'remove' || !c.doc || c.doc.projectId !== projectId) return;
       applySoundCue(c.doc, audibleRef.current, (ref) => peer.blobs.fetch(ref));
     });
   }, [peer, projectId]);

@@ -1,9 +1,9 @@
 /**
  * Sound cues for collaborators (per collab link, off by default): the toggle
  * route, the "Shared by you" list, and the scene-scoped copies the media
- * manager writes (asset sounds travel as blobs in the copy).
+ * manager addresses to each switched-on peer (asset sounds travel as blobs).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -14,6 +14,8 @@ import { makeTestApp } from './helpers/testApp.js';
 
 let app: Express;
 let cues: Record<string, unknown>[];
+/** Copies addressed to collaborators: not applied here, so seen at `set`. */
+let sent: { doc: Record<string, unknown>; to: string }[];
 
 async function setup() {
   ({ app } = await makeTestApp({ mesh: true }));
@@ -28,8 +30,16 @@ async function setup() {
   ).run();
   const { soundCueCollection } = await import('../src/mesh/runtime.js');
   cues = [];
-  soundCueCollection()!.observe('**', (c) => {
+  sent = [];
+  const col = soundCueCollection()!;
+  col.observe('**', (c) => {
     if (c.doc) cues.push(c.doc as Record<string, unknown>);
+  });
+  const set = col.set.bind(col);
+  vi.spyOn(col, 'set').mockImplementation((id, path, value, opts) => {
+    if (opts?.to)
+      sent.push({ doc: value as Record<string, unknown>, to: opts.to });
+    return set(id, path, value, opts);
   });
   return db;
 }
@@ -91,10 +101,15 @@ describe('collab sound sharing', () => {
       await import('../src/media_control/manager.js');
     mediaControlManager.playAudio('p1', Buffer.from('RIFF fake'), 'audio/wav');
     expect(cues.map((c) => c.id)).toEqual(['p1']);
+    expect(sent).toEqual([]);
   });
 
-  it('with it on, generated audio, asset sounds and stops get a scene copy', async () => {
+  it('with it on, generated audio, asset sounds and stops get a copy addressed to that peer only', async () => {
     const db = (await import('../src/db/index.js')).getDb();
+    // A second collaborator on the same scene with the switch off.
+    db.prepare(
+      "INSERT INTO collab_scenes (scene_id, peer_id, role, project_id) VALUES ('s1', 'peerC', 'author', 'p1')"
+    ).run();
     await request(app)
       .put('/api/connections/collab/s1/peers/peerB/sounds')
       .send({ on: true });
@@ -108,14 +123,17 @@ describe('collab sound sharing', () => {
       'audio/wav',
       0.5
     )!;
-    expect(cues.map((c) => c.id)).toEqual(['p1', 's1:sound']);
-    expect(cues[1]).toMatchObject({
+    // Addressed copies are not applied locally.
+    expect(cues.map((c) => c.id)).toEqual(['p1']);
+    expect(sent.map((x) => x.to)).toEqual(['peerB']);
+    expect(sent[0].doc).toMatchObject({
+      id: 's1:sound',
       projectId: 'p1',
       sceneId: 's1',
       cueId,
       volume: 0.5,
     });
-    expect(cues[1].audio).toEqual(cues[0].audio);
+    expect(sent[0].doc.audio).toEqual(cues[0].audio);
 
     // An asset sound: the copy carries the file as a blob instead of the asset id.
     const dir = mkdtempSync(join(tmpdir(), 'vspark-snd-'));
@@ -126,22 +144,36 @@ describe('collab sound sharing', () => {
       "INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash) VALUES ('a1', 'p1', 'ding.wav', ?, 'audio/wav', ?, 'x')"
     ).run(relative(process.cwd(), file), bytes.length);
     cues.length = 0;
+    sent.length = 0;
     mediaControlManager.playSound('p1', 'a1');
     expect(cues[0]).toMatchObject({ id: 'p1', assetId: 'a1' });
     const hash = createHash('sha256').update(bytes).digest('hex');
-    expect(cues[1]).toMatchObject({
+    expect(sent.map((x) => x.to)).toEqual(['peerB']);
+    expect(sent[0].doc).toMatchObject({
       id: 's1:sound',
       sceneId: 's1',
       audio: { $blob: hash, mime: 'audio/wav', size: bytes.length },
     });
-    expect(cues[1]).not.toHaveProperty('assetId');
+    expect(sent[0].doc).not.toHaveProperty('assetId');
     expect(Buffer.from(meshBlobs()!.get(hash)!.bytes).equals(bytes)).toBe(true);
 
     cues.length = 0;
+    sent.length = 0;
     mediaControlManager.stopCue('p1', cueId);
     expect(cues).toEqual([
       { id: 'p1', projectId: 'p1', action: 'stop', cueId },
-      { id: 's1:sound', projectId: 'p1', action: 'stop', cueId, sceneId: 's1' },
+    ]);
+    expect(sent).toEqual([
+      {
+        to: 'peerB',
+        doc: {
+          id: 's1:sound',
+          projectId: 'p1',
+          action: 'stop',
+          cueId,
+          sceneId: 's1',
+        },
+      },
     ]);
   });
 
@@ -157,5 +189,6 @@ describe('collab sound sharing', () => {
       await import('../src/media_control/manager.js');
     mediaControlManager.playSound('p1', 'a2');
     expect(cues.map((c) => c.id)).toEqual(['p1']);
+    expect(sent).toEqual([]);
   });
 });

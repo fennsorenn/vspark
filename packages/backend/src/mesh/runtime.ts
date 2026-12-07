@@ -227,6 +227,33 @@ export function soundCueCollection(): Collection<SoundCueDoc> | null {
   return _sounds;
 }
 
+/** Mounting server: an author's cue copy addressed to us (`sceneId`, for a
+ *  scene we mounted from that author) becomes an ordinary cue of the project
+ *  the scene is mounted in, so our tabs play it like any of its sounds.
+ *  Rewritten, not passed on as is: hung off the shared scene it would also
+ *  travel back to the author (who granted us writes there) and on to every
+ *  other peer that mounts the scene. Returns the unsubscribe. */
+export function relayCollaboratorCues(
+  peer: MeshPeer,
+  mountedProject: (sceneId: string, authorPeerId: string) => string | null
+): () => void {
+  const col = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
+  return col.observe('**', (c) => {
+    const doc = c.doc;
+    if (c.op === 'remove' || !doc || c.origin === peer.id) return;
+    if (typeof doc.sceneId !== 'string' || !doc.sceneId) return;
+    const projectId = mountedProject(doc.sceneId, c.origin);
+    if (!projectId) return;
+    const { sceneId: _scene, ...cue } = doc;
+    col.set(
+      projectId,
+      '',
+      { ...cue, id: projectId, projectId },
+      { channel: CONTROL_CHANNEL }
+    );
+  });
+}
+
 /** The mesh blob store (generated audio for sound cues), or null before the
  *  mesh is up. */
 export function meshBlobs(): MeshBlobs | null {

@@ -42,7 +42,11 @@ import {
   guardClientNodeChild,
 } from './docGuards.js';
 import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
-import { initMeshRuntime, resetMeshRuntime } from './runtime.js';
+import {
+  initMeshRuntime,
+  relayCollaboratorCues,
+  resetMeshRuntime,
+} from './runtime.js';
 import {
   clearStatusOf,
   initServerStatus,
@@ -66,6 +70,7 @@ import { validateBehaviorGraph } from '../behaviors/storedGraph.js';
 import {
   ensurePeerProject,
   isCollabScene,
+  mountedProjectOf,
 } from '../multiplayer/collabScene.js';
 import { validateDescriptor } from '../logic/manager.js';
 import {
@@ -662,6 +667,13 @@ export function initBackendMesh(): MeshPeer {
   // the call site so a mesh peer cannot exist without it — a missing runtime
   // collection is silent, and the overrides simply stop arriving.
   initMeshRuntime(peer);
+  relayCollaboratorCues(peer, (sceneId, author) => {
+    try {
+      return mountedProjectOf(sceneId, author);
+    } catch {
+      return null;
+    }
+  });
   initServerStatus(peer);
   initMeshPlugins(peer);
   initMeshPluginCatalog(peer);
