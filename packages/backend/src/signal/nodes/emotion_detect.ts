@@ -7,7 +7,7 @@ import {
   fitEmotionModel,
   normalizeEmotions,
   toFaceVector,
-  unfamiliarityOf,
+  relativeUnfamiliarity,
   type EmotionFitReport,
   type EmotionMeasurement,
   type EmotionModel,
@@ -92,7 +92,7 @@ export class EmotionDetect extends Node {
       measurement: {
         emotions: model.emotions,
         strengths: emotionStrengths(model, face),
-        unfamiliarity: unfamiliarityOf(model, face),
+        unfamiliarity: relativeUnfamiliarity(model, face),
         at: Date.now(),
       },
       report: model.report,

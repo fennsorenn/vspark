@@ -516,6 +516,7 @@ export interface EmotionMeasurement {
   /** Ids of the emotions, in the order of `strengths`. */
   emotions: string[];
   strengths: number[];
+  /** Relative to the calibration (`relativeUnfamiliarity`). */
   unfamiliarity: number;
   /** When the frame arrived (ms). */
   at: number;
@@ -551,12 +552,31 @@ export function normalizeEmotions(raw: unknown): EmotionDef[] {
   return out;
 }
 
+/** Unfamiliarity the calibration is taken to have at least (very clean captures). */
+const UNFAMILIARITY_FLOOR = 0.05;
+
+/**
+ * Unfamiliarity in units of what the calibration frames themselves show (their
+ * 99th percentile): 1 is "as odd as the oddest calibration frame". This is what
+ * the hold compares against, so its threshold comes from the calibration data.
+ */
+export function relativeUnfamiliarity(
+  model: EmotionModel,
+  face: readonly number[]
+): number {
+  return (
+    unfamiliarityOf(model, face) /
+    Math.max(model.calibrationUnfamiliarity, UNFAMILIARITY_FLOOR)
+  );
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // Hold and smoothing
 // ────────────────────────────────────────────────────────────────────────────
 
 export interface EmotionHoldOptions {
-  /** Unfamiliarity above which the output is held. Default 0.35. */
+  /** Relative unfamiliarity (`relativeUnfamiliarity`) above which the output
+   *  is held. Default 3: three times what calibration itself shows. */
   enter?: number;
   /** Unfamiliarity below which a hold ends. Default 0.7 × `enter`. */
   leave?: number;
@@ -604,7 +624,7 @@ export function emotionHoldStep(
   now: number,
   opts: EmotionHoldOptions = {}
 ): EmotionHoldState {
-  const enter = opts.enter ?? 0.35;
+  const enter = opts.enter ?? 3;
   const leave = opts.leave ?? enter * 0.7;
   const staleMs = opts.staleMs ?? 400;
   const holdMs = opts.holdMs ?? 1000;

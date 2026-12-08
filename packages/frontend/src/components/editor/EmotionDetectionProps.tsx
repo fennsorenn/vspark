@@ -607,11 +607,11 @@ export function EmotionDetectionProps({
         <div style={row}>
           <NumInput
             className="vs-emotion-hold-enter"
-            value={hold.enter ?? 0.35}
-            min={0.05}
-            max={3}
-            step={0.05}
-            precision={2}
+            value={hold.enter ?? 3}
+            min={1}
+            max={20}
+            step={0.5}
+            precision={1}
             prefix={t('emotionDetection.holdEnter')}
             title={t('emotionDetection.holdEnterTip')}
             style={{ flex: 1 }}

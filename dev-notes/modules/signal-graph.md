@@ -84,7 +84,7 @@ Transport is folded **into** the type. The old `PortKind` / `PortDecl.kind` / `p
 
 ## Node Registry — `signal/registry.ts`
 
-`NODE_REGISTRY` maps kind string → node class. All 137 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
+`NODE_REGISTRY` maps kind string → node class. All 141 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
 
 To register a node: import the class and add it to the registry (and, if it has dynamic or non-trivial ports, add its `inferPorts` entry to `INFER_BY_KIND` in `infer_nodes.ts`).
 
@@ -196,7 +196,20 @@ On `feature/arkit-shapes-tap`, not merged into `dev`. Tests: `test/nodes.arkitSh
 | Kind | Description |
 |------|-------------|
 | `arkit_shapes_broadcast` (label "Publish ARKit Shapes") | Publishes the raw, unmapped ARKit shapes of an avatar to the tap. Value inputs `arkit` (ArkitBlendshapes), `nodeId` (SceneNode), `behaviorId` (String); event input `trigger`. Sits in the tracker templates as node `arkit_tap`, a side branch next to the `arkit_vrm_mapper` trio (MediaPipe tracker, VMC receiver + its 2D variant, iFacialMocap receiver; Learned Tracking's face goes through the VMC receiver): `unpack_arkit.trigger → trigger`, `unpack_arkit.value → arkit`, `scene_entity.nodeId → nodeId`, `comp_id.id → behaviorId`. |
-| `on_arkit_shapes` (label "On ARKit Shapes") | Entry that receives an avatar's raw ARKit shapes from the tap. Event output `trigger`, value outputs `arkit` (ArkitBlendshapes) and `behaviorId` (String). Wired out-of-band with `OnArkitShapes.register(sceneNodeId, graphNodeId, setNodeState, fireEvent)`, like `on_blendshapes_broadcast`. No behavior uses it yet; planned consumer: the emotion detection behavior (see [ARCHITECTURE.md](../ARCHITECTURE.md#future-features--planned)). |
+| `on_arkit_shapes` (label "On ARKit Shapes") | Entry that receives an avatar's raw ARKit shapes from the tap. Event output `trigger`, value outputs `arkit` (ArkitBlendshapes) and `behaviorId` (String). Wired out-of-band with `OnArkitShapes.register(sceneNodeId, graphNodeId, setNodeState, fireEvent)`, like `on_blendshapes_broadcast`. Used by the Emotion Detection behavior (see below and [emotion-detection.md](emotion-detection.md)). |
+
+### Emotion detection
+The four nodes of the Emotion Detection behavior's graph (tag `calibration`); the maths is
+`@vspark/shared/emotionDetection`, the nodes are thin wrappers. Full description:
+[emotion-detection.md](emotion-detection.md). On `feature/emotion-detection`, not merged into `dev`.
+Tests: `test/nodes.emotionDetection.test.ts`.
+
+| Kind | Description |
+|------|-------------|
+| `emotion_profile` (label "Emotion Profile") | Value input `profileId` → value output `profile`: the project's `emotion_profile` document by id (`getMeshCollection('emotion_profile')`), read live on each pull, so a new capture reaches the detection without a graph rebuild. |
+| `emotion_detect` (label "Emotion Detect") | Event input `trigger`, value inputs `arkit` (ArkitBlendshapes), `source` (String, the tracker's behavior id), `emotions`, `profile` → value output `measurement` (`{emotions, strengths, unfamiliarity, at}`). Fits the model when the profile or the list of enabled emotions changes, not per frame; measures on every trigger and keeps the result in node state (with the fit `report`). Ignores frames of a tracker of another kind than `profile.source`. No model (no profile, no still neutral capture) → no measurement. |
+| `emotion_capture` (label "Emotion Capture") | Event input `trigger`, value inputs `arkit`, `source`, `request`, `profileId`; no outputs. `persistState`. Carries out a capture request (`{id, at, emotion, talking, seconds}`, from the behavior's `captureRequest` setting) once: records the frames of one tracker for `seconds` (default 3, at most 15) and writes the capture into the profile document. A request with an older `at` than the last one handled is ignored (undo safety). Errors in state `last.error`: `no-profile`, `no-frames`, `other-tracker`. |
+| `emotion_apply` (label "Emotion Apply") | Value inputs `blendshapes`, `measurement`, `emotions`, `hold` → value output `blendshapes`. Runs on the merged frame (between `on_blendshapes_broadcast` and `blendshapes_interceptor_broadcast`): holds and smooths the strengths (`emotionHoldStep`), then replaces only the target keys of enabled emotions the model covers; everything else passes through. Without a measurement the frame passes through untouched. Keeps `emotions` / `strengths` / `holding` in node state for the status document. |
 
 ### Logic helpers — conditions, text, variables, triggers, combos
 

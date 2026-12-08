@@ -22,6 +22,7 @@ import {
   solveSpd,
   thinFrames,
   toFaceVector,
+  relativeUnfamiliarity,
   unfamiliarityOf,
   type EmotionCapture,
   type EmotionProfile,
@@ -325,6 +326,22 @@ describe('unfamiliarityOf', () => {
   });
 });
 
+describe('relativeUnfamiliarity', () => {
+  it('is about 1 or less for calibrated states and far above for a shape never seen', () => {
+    const model = fitEmotionModel(profile(), IDS)!;
+    const rand = rng(31);
+    expect(relativeUnfamiliarity(model, face(rand, 'happy', 0.5))).toBeLessThan(
+      2
+    );
+    expect(
+      relativeUnfamiliarity(
+        model,
+        face(rand, null, 1, false, { cheekPuff: 0.8, tongueOut: 0.6 })
+      )
+    ).toBeGreaterThan(6);
+  });
+});
+
 describe('emotionStrengths', () => {
   it('applies the deadzone and clamps to 0..1', () => {
     const model = fitEmotionModel(profile(), IDS)!;
@@ -365,23 +382,23 @@ describe('emotionHoldStep', () => {
     expect(s.out[0]).toBeCloseTo(0.8, 2);
     // Unfamiliar frames claim a different strength; it is not taken.
     for (let t = 1020; t <= 1900; t += 20)
-      s = emotionHoldStep(s, frame([0.1], t, 0.9), t);
+      s = emotionHoldStep(s, frame([0.1], t, 9), t);
     expect(s.holding).toBe(true);
     expect(s.out[0]).toBeCloseTo(0.8, 2);
     for (let t = 1920; t <= 4000; t += 20)
-      s = emotionHoldStep(s, frame([0.1], t, 0.9), t);
+      s = emotionHoldStep(s, frame([0.1], t, 9), t);
     expect(s.out[0]).toBeLessThan(0.01);
   });
 
   it('leaves a hold only below the lower threshold', () => {
     let s = emotionHoldInit(1, 0);
-    s = emotionHoldStep(s, frame([1], 10, 0.3), 10);
+    s = emotionHoldStep(s, frame([1], 10, 2.5), 10);
     expect(s.holding).toBe(false);
-    s = emotionHoldStep(s, frame([1], 20, 0.4), 20);
+    s = emotionHoldStep(s, frame([1], 20, 3.5), 20);
     expect(s.holding).toBe(true);
-    s = emotionHoldStep(s, frame([1], 30, 0.3), 30);
+    s = emotionHoldStep(s, frame([1], 30, 2.5), 30);
     expect(s.holding).toBe(true);
-    s = emotionHoldStep(s, frame([1], 40, 0.2), 40);
+    s = emotionHoldStep(s, frame([1], 40, 1.5), 40);
     expect(s.holding).toBe(false);
   });
 

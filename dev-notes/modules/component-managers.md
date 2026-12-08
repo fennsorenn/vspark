@@ -48,7 +48,7 @@ implementation's choice (Phase 4 worker, 2026-11-06) and can be changed.
   (`vmc-pipeline:<id>`, `vmc-pipeline-2d:<id>`, `ifacialmocap-pipeline:<id>`,
   `breathing:<id>`, `manual_calibration:<id>`, `pose_stylizer:<id>`,
   `blendshape_limiter:<id>`, `lipsync:<id>`, `mediapipe_tracker:<id>`,
-  `api_controller:<id>`).
+  `api_controller:<id>`, `emotion_detection:<id>`).
   Logic rather than a column on `behaviors`, so the canvas, mesh sync
   (`descriptor.nodes.<id>` paths), undo and validation are the ones Logic
   already has; the derived id keeps `routes/signal.ts` (node states, fire —
@@ -534,6 +534,45 @@ graph. The frontend uses the same function to render the panel.
 
 **BehaviorKind**: `@BehaviorKind({ kind: 'blendshape_limiter', label: 'Expression Limits', icon: '🚦', applicableTo: ['avatar'] })`.
 Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)).
+
+## EmotionDetectionManager — `emotion_detection/manager.ts`
+
+The **Emotion Detection** behavior: measures user-configured emotions in the
+tracker's raw ARKit shapes with a model fitted from the user's calibration
+captures, and replaces those emotions' expressions in the avatar's merged
+blendshape frame. Everything about the model, the capture flow, the profile
+document, the status and the thresholds is in
+[emotion-detection.md](emotion-detection.md). On `feature/emotion-detection`,
+not merged into `dev`; not live-tested.
+
+**Input**: the raw ARKit shapes of the avatar via the tap (`on_arkit_shapes`)
+**Output**: the merged blendshape frame with the emotion keys replaced, through the blendshape interceptor chain
+
+**Lifecycle**: as `BlendshapeLimiterManager` (per-behavior `SignalGraph`,
+persisted node state, hot-applied config), with **two** out-of-band
+registrations per graph, both bound to the behavior's scene node and both
+unregistered on stop: `OnArkitShapes.register` (the tap) and
+`OnBlendshapesBroadcast.register` (priority from the node's config, default
+10: above Expression Limits' 5, so the limiter has the last word).
+
+**Graph descriptor** (`emotion_detection/graph.ts`, id prefix `emotion_detection:`):
+```
+on_arkit_shapes → emotion_detect ← emotion_profile ← settings (profileId)
+               └→ emotion_capture ← settings (captureRequest)
+on_blendshapes_broadcast (priority 10) → emotion_apply → blendshapes_interceptor_broadcast
+        emotion_detect.measurement, settings (emotions), settings (hold) ──┘
+```
+
+**Status**: unlike the other managers it publishes its own `server_status`
+document (kind `emotion`, key = behavior id, `of` the behavior) from the nodes'
+state: `publishStatuses()` on a 200 ms timer that runs only while a behavior
+runs, publishing only when the content changed; `clearStatus` on stop.
+
+**No REST surface**: a capture is a write to `config.captureRequest` over the
+mesh, carried out by the `emotion_capture` node.
+
+**BehaviorKind**: `@BehaviorKind({ kind: 'emotion_detection', label: 'Emotion Detection', icon: '🎭', applicableTo: ['avatar'] })`.
+Frontend UI is `EmotionDetectionProps` (hosted by `EmotionDetectionHost` in `PropertiesPanel.tsx`).
 
 ---
 

@@ -39,6 +39,20 @@
 **UI-control channel** (see [mcp-assistant.md](mcp-assistant.md)):
 - `session_hello` / `ui_register` / `ui_action` in `WSMessageKind` — the channel that lets the in-app assistant and external MCP clients drive one editor tab. Outbound `session_hello` hands a client its `sessionId` on connect; inbound `ui_register` tags the session with its open `projectId`; outbound `ui_action` carries one UI-control action (`select_entity` / `open_panel` / `open_help` / `open_window` / `highlight_control`) to a single socket.
 
+## `emotionDetection.ts` — Emotion detection maths
+
+Pure, dependency-free maths of the Emotion Detection behavior, exported via the
+`@vspark/shared/emotionDetection` subpath (registered like `blendshapeLimits`:
+`package.json` exports, backend + frontend `tsconfig` paths, frontend `vite` +
+`vitest` aliases). Types `EmotionDef`, `EmotionCapture`, `EmotionProfile`,
+`EmotionProfileDoc`, `EmotionModel`, `EmotionFitReport`, `EmotionMeasurement`,
+`EmotionHoldOptions` / `EmotionHoldState`; functions `fitEmotionModel`,
+`emotionStrengths`, `unfamiliarityOf`, `emotionHoldStep`, `emotionOverrides`,
+`normalizeEmotions`, `normalizeEmotionProfileDoc`, `defaultEmotions`,
+`toFaceVector`. The `emotion_profile` document type is declared in `models.ts`
+(also in `TAB_MODELS`). See [emotion-detection.md](emotion-detection.md). On
+`feature/emotion-detection`.
+
 ## `cameraEffects.ts` — Camera effect catalog
 
 `CAMERA_EFFECT_KINDS: CameraEffectKind[]` — the single source of truth for the
