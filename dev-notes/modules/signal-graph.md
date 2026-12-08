@@ -84,7 +84,7 @@ Transport is folded **into** the type. The old `PortKind` / `PortDecl.kind` / `p
 
 ## Node Registry — `signal/registry.ts`
 
-`NODE_REGISTRY` maps kind string → node class. All 135 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
+`NODE_REGISTRY` maps kind string → node class. All 137 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
 
 To register a node: import the class and add it to the registry (and, if it has dynamic or non-trivial ports, add its `inferPorts` entry to `INFER_BY_KIND` in `infer_nodes.ts`).
 
@@ -185,6 +185,18 @@ first); ties break by registration order. Interceptors receive the frame after T
 | `pose_interceptor_broadcast` (label "Send Intercepted Pose") | Exit for a pose interceptor graph; advances the chain or performs the final broadcast |
 | `on_blendshapes_broadcast` (label "Intercept Blendshapes") | Entry for a blendshape interceptor graph; receives a `BlendshapeInterceptorFrame`. The frame type is deliberately distinct from `InterceptorFrame` so a pose frame can't be wired into a blendshape terminal. |
 | `blendshapes_interceptor_broadcast` (label "Send Intercepted Blendshapes") | Exit for a blendshape interceptor graph; advances the chain or performs the final broadcast |
+
+### Raw ARKit shapes tap
+`signal/arkit_shapes_registry.ts` (`arkitShapesRegistry`): `subscribe(sceneNodeId, listener)` → unsubscribe,
+`publish(sceneNodeId, behaviorId, arkit)`. A **tap, not an interceptor chain**: listeners cannot change what
+the mappers see, and publishing with no listener does nothing. Each frame carries the producing tracker
+behavior's id — several trackers can drive one avatar and their shapes are not interchangeable.
+On `feature/arkit-shapes-tap`, not merged into `dev`. Tests: `test/nodes.arkitShapes.test.ts`.
+
+| Kind | Description |
+|------|-------------|
+| `arkit_shapes_broadcast` (label "Publish ARKit Shapes") | Publishes the raw, unmapped ARKit shapes of an avatar to the tap. Value inputs `arkit` (ArkitBlendshapes), `nodeId` (SceneNode), `behaviorId` (String); event input `trigger`. Sits in the tracker templates as node `arkit_tap`, a side branch next to the `arkit_vrm_mapper` trio (MediaPipe tracker, VMC receiver + its 2D variant, iFacialMocap receiver; Learned Tracking's face goes through the VMC receiver): `unpack_arkit.trigger → trigger`, `unpack_arkit.value → arkit`, `scene_entity.nodeId → nodeId`, `comp_id.id → behaviorId`. |
+| `on_arkit_shapes` (label "On ARKit Shapes") | Entry that receives an avatar's raw ARKit shapes from the tap. Event output `trigger`, value outputs `arkit` (ArkitBlendshapes) and `behaviorId` (String). Wired out-of-band with `OnArkitShapes.register(sceneNodeId, graphNodeId, setNodeState, fireEvent)`, like `on_blendshapes_broadcast`. No behavior uses it yet; planned consumer: the emotion detection behavior (see [ARCHITECTURE.md](../ARCHITECTURE.md#future-features--planned)). |
 
 ### Logic helpers — conditions, text, variables, triggers, combos
 
