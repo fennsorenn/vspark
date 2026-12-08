@@ -246,7 +246,7 @@ function CommandButton({
   return (
     <button
       type="button"
-      className={`vs-plugin-field-button vs-plugin-field-button-${button.id.replace(/[^A-Za-z0-9-]+/g, '-')}`}
+      className={`vs-plugin-field-button vs-plugin-field-button-${button.id.replace(/[^A-Za-z0-9_-]+/g, '-')}`}
       title={label}
       aria-label={label}
       disabled={busy}
