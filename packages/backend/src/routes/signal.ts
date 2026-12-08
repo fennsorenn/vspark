@@ -7,6 +7,7 @@ import {
   _manualCalibration,
   _poseStylizer,
   _blendshapeLimiter,
+  _emotionDetection,
   _lipsync,
   _tracking,
   _apiController,
@@ -23,6 +24,7 @@ function _allGraphDescriptors() {
     ...(_manualCalibration?.getAllGraphDescriptors() ?? []),
     ...(_poseStylizer?.getAllGraphDescriptors() ?? []),
     ...(_blendshapeLimiter?.getAllGraphDescriptors() ?? []),
+    ...(_emotionDetection?.getAllGraphDescriptors() ?? []),
     ...(_lipsync?.getAllGraphDescriptors() ?? []),
     ...(_tracking?.getAllGraphDescriptors() ?? []),
     ...(_apiController?.getAllGraphDescriptors() ?? []),
@@ -42,6 +44,7 @@ function _stripPrefix(graphId: string): string {
     'manual_calibration:',
     'pose_stylizer:',
     'blendshape_limiter:',
+    'emotion_detection:',
     'lipsync:',
     'mediapipe_tracker:',
     'api_controller:',
@@ -116,13 +119,15 @@ router.get('/signal/graphs/:id/node-states', (req, res) => {
           ? _poseStylizer?.getStates(behaviorId)
           : graphId.startsWith('blendshape_limiter:')
             ? _blendshapeLimiter?.getStates(behaviorId)
-            : graphId.startsWith('lipsync:')
-              ? _lipsync?.getStates(behaviorId)
-              : graphId.startsWith('mediapipe_tracker:')
-                ? _tracking?.getStates(behaviorId)
-                : graphId.startsWith('api_controller:')
-                  ? _apiController?.getStates(behaviorId)
-                  : _vmc?.getStates(behaviorId);
+            : graphId.startsWith('emotion_detection:')
+              ? _emotionDetection?.getStates(behaviorId)
+              : graphId.startsWith('lipsync:')
+                ? _lipsync?.getStates(behaviorId)
+                : graphId.startsWith('mediapipe_tracker:')
+                  ? _tracking?.getStates(behaviorId)
+                  : graphId.startsWith('api_controller:')
+                    ? _apiController?.getStates(behaviorId)
+                    : _vmc?.getStates(behaviorId);
   if (!states)
     return res.status(404).json({
       ok: false,

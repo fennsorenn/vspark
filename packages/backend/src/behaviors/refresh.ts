@@ -21,6 +21,7 @@ import type { BreathingManager } from './breathing/manager.js';
 import type { ManualCalibrationManager } from './manual_calibration/manager.js';
 import type { PoseStylizerManager } from './pose_stylizer/manager.js';
 import type { BlendshapeLimiterManager } from './blendshape_limiter/manager.js';
+import type { EmotionDetectionManager } from './emotion_detection/manager.js';
 import type { LipsyncManager } from './lipsync/manager.js';
 import type { TrackingManager } from './mediapipe_tracker/manager.js';
 import type { ApiControllerManager } from './api_controller/manager.js';
@@ -55,6 +56,11 @@ export function setPoseStylizerManager(m: PoseStylizerManager) {
 export let _blendshapeLimiter: BlendshapeLimiterManager | null = null;
 export function setBlendshapeLimiterManager(m: BlendshapeLimiterManager) {
   _blendshapeLimiter = m;
+}
+
+export let _emotionDetection: EmotionDetectionManager | null = null;
+export function setEmotionDetectionManager(m: EmotionDetectionManager) {
+  _emotionDetection = m;
 }
 
 export let _lipsync: LipsyncManager | null = null;
@@ -139,6 +145,14 @@ export function refreshBlendshapeLimiter() {
   _blendshapeLimiter.syncBehaviors(rows.map(_mapBehaviorRow));
 }
 
+export function refreshEmotionDetection() {
+  if (!_emotionDetection) return;
+  const rows = getDb()
+    .prepare("SELECT * FROM behaviors WHERE kind = 'emotion_detection'")
+    .all() as Record<string, unknown>[];
+  _emotionDetection.syncBehaviors(rows.map(_mapBehaviorRow));
+}
+
 export function refreshLipsync() {
   if (!_lipsync) return;
   const rows = getDb()
@@ -170,6 +184,7 @@ export function refreshAllBehaviorManagers() {
   refreshManualCalibration();
   refreshPoseStylizer();
   refreshBlendshapeLimiter();
+  refreshEmotionDetection();
   refreshLipsync();
   refreshTracking();
   refreshApiController();

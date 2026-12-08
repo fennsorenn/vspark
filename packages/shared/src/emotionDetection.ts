@@ -101,7 +101,9 @@ export function normalizeEmotionProfileDoc(d: unknown): EmotionProfileDoc {
   for (const c of Array.isArray(o.captures) ? o.captures : []) {
     const cap = (c ?? {}) as Record<string, unknown>;
     const emotion =
-      typeof cap.emotion === 'string' && cap.emotion !== '' ? cap.emotion : null;
+      typeof cap.emotion === 'string' && cap.emotion !== ''
+        ? cap.emotion
+        : null;
     const talking = cap.talking === true;
     const frames = (Array.isArray(cap.frames) ? cap.frames : []).filter(
       validFrame
@@ -378,15 +380,9 @@ export function fitEmotionModel(
     }
   }
   const lambda = Math.max(ridge * (trace / D), 1e-9);
-  const A = cov.map((row, i) =>
-    row.map((v, j) => (i === j ? v + lambda : v))
-  );
+  const A = cov.map((row, i) => row.map((v, j) => (i === j ? v + lambda : v)));
 
-  const meanStrength = (
-    w: number[],
-    b: number,
-    frames: number[][]
-  ): number => {
+  const meanStrength = (w: number[], b: number, frames: number[][]): number => {
     let s = 0;
     for (const f of frames) s += dot(w, f) + b;
     return s / frames.length;
@@ -447,7 +443,12 @@ export function fitEmotionModel(
     report: [],
   };
   const u = rows
-    .map((r) => unfamiliarityOf(model, r.x.map((v, i) => v + neutral[i])))
+    .map((r) =>
+      unfamiliarityOf(
+        model,
+        r.x.map((v, i) => v + neutral[i])
+      )
+    )
     .sort((a, b) => a - b);
   model.calibrationUnfamiliarity = u[Math.floor((u.length - 1) * 0.99)];
   model.report = emotions.map((id, e) => {
@@ -510,6 +511,46 @@ export function unfamiliarityOf(
   return Math.sqrt(Math.max(dot(x, x) - inside, 0));
 }
 
+/** What one face frame measured: the input of the hold. */
+export interface EmotionMeasurement {
+  /** Ids of the emotions, in the order of `strengths`. */
+  emotions: string[];
+  strengths: number[];
+  unfamiliarity: number;
+  /** When the frame arrived (ms). */
+  at: number;
+}
+
+/** A stored emotion list in a usable form: well-formed entries with unique ids. */
+export function normalizeEmotions(raw: unknown): EmotionDef[] {
+  const out: EmotionDef[] = [];
+  const seen = new Set<string>();
+  for (const r of Array.isArray(raw) ? raw : []) {
+    const o = (r ?? {}) as Record<string, unknown>;
+    if (typeof o.id !== 'string' || o.id === '' || seen.has(o.id)) continue;
+    seen.add(o.id);
+    const targets: EmotionTarget[] = [];
+    for (const t of Array.isArray(o.targets) ? o.targets : []) {
+      const tt = (t ?? {}) as Record<string, unknown>;
+      if (typeof tt.key !== 'string' || tt.key === '') continue;
+      targets.push({
+        key: tt.key,
+        weight:
+          typeof tt.weight === 'number' && Number.isFinite(tt.weight)
+            ? tt.weight
+            : 1,
+      });
+    }
+    out.push({
+      id: o.id,
+      ...(typeof o.label === 'string' && { label: o.label }),
+      ...(o.enabled === false && { enabled: false }),
+      targets,
+    });
+  }
+  return out;
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // Hold and smoothing
 // ────────────────────────────────────────────────────────────────────────────
@@ -541,7 +582,10 @@ export interface EmotionHoldState {
   t: number;
 }
 
-export const emotionHoldInit = (count: number, now: number): EmotionHoldState => ({
+export const emotionHoldInit = (
+  count: number,
+  now: number
+): EmotionHoldState => ({
   out: new Array<number>(count).fill(0),
   good: new Array<number>(count).fill(0),
   holding: false,
@@ -605,19 +649,20 @@ export function defaultEmotions(): EmotionDef[] {
 
 /**
  * The expression values the detected emotions write: every target key of an
- * enabled emotion the model covers, at `strength × weight` (the highest wins
- * when several emotions share a key). Keys of emotions the model does not cover
- * are absent, so whatever else drives them stays.
+ * enabled emotion the model covers (`ids`, in the order of `strengths`), at
+ * `strength × weight` (the highest wins when several emotions share a key).
+ * Keys of emotions the model does not cover are absent, so whatever else drives
+ * them stays.
  */
 export function emotionOverrides(
   emotions: readonly EmotionDef[],
-  model: EmotionModel,
+  ids: readonly string[],
   strengths: readonly number[]
 ): Map<string, number> {
   const out = new Map<string, number>();
   for (const def of emotions) {
     if (def.enabled === false) continue;
-    const e = model.emotions.indexOf(def.id);
+    const e = ids.indexOf(def.id);
     if (e < 0) continue;
     for (const t of def.targets ?? []) {
       if (!t.key) continue;

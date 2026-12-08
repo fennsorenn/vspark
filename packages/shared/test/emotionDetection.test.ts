@@ -15,6 +15,7 @@ import {
   emotionStrengths,
   fitEmotionModel,
   normalizeEmotionProfileDoc,
+  normalizeEmotions,
   EMOTION_CAPTURE_MAX_FRAMES,
   EMOTION_PROFILE_MAX_CAPTURES,
   quantizeFrame,
@@ -51,7 +52,12 @@ const NEUTRAL: Record<string, number> = {
 };
 const EMOTIONS: Record<string, Record<string, number>> = {
   // Shares jawOpen with speech on purpose.
-  happy: { mouthSmileLeft: 0.7, mouthSmileRight: 0.7, cheekSquintLeft: 0.3, jawOpen: 0.15 },
+  happy: {
+    mouthSmileLeft: 0.7,
+    mouthSmileRight: 0.7,
+    cheekSquintLeft: 0.3,
+    jawOpen: 0.15,
+  },
   angry: { browDownLeft: 0.6, browDownRight: 0.6, noseSneerLeft: 0.3 },
   surprised: { browInnerUp: 0.7, eyeWideLeft: 0.5, eyeWideRight: 0.5 },
 };
@@ -67,7 +73,8 @@ function face(
   const v = new Array<number>(D).fill(0);
   for (const [k, x] of Object.entries(NEUTRAL)) v[ch(k)] += x;
   if (emotion)
-    for (const [k, x] of Object.entries(EMOTIONS[emotion])) v[ch(k)] += x * amount;
+    for (const [k, x] of Object.entries(EMOTIONS[emotion]))
+      v[ch(k)] += x * amount;
   if (talking) for (const k of SPEECH) v[ch(k)] += rand() * 0.5;
   for (const [k, x] of Object.entries(extra)) v[ch(k)] += x;
   for (let i = 0; i < D; i++) v[i] += (rand() - 0.5) * 0.02;
@@ -87,7 +94,9 @@ function capture(
   };
 }
 
-function profile(opts: { talking?: boolean; emotions?: string[] } = {}): EmotionProfile {
+function profile(
+  opts: { talking?: boolean; emotions?: string[] } = {}
+): EmotionProfile {
   const rand = rng(7);
   const ids = opts.emotions ?? Object.keys(EMOTIONS);
   const captures = [capture(rand, null, false)];
@@ -167,10 +176,16 @@ describe('fitEmotionModel', () => {
     expect(fitEmotionModel({ version: 1, captures: [] }, IDS)).toBeNull();
     const rand = rng(1);
     expect(
-      fitEmotionModel({ version: 1, captures: [capture(rand, 'happy', false)] }, IDS)
+      fitEmotionModel(
+        { version: 1, captures: [capture(rand, 'happy', false)] },
+        IDS
+      )
     ).toBeNull();
     expect(
-      fitEmotionModel({ version: 1, captures: [capture(rand, null, false)] }, IDS)
+      fitEmotionModel(
+        { version: 1, captures: [capture(rand, null, false)] },
+        IDS
+      )
     ).toBeNull();
     expect(
       fitEmotionModel(
@@ -185,7 +200,11 @@ describe('fitEmotionModel', () => {
 
   it('ignores captures of unknown emotions and malformed frames', () => {
     const p = profile();
-    p.captures.push({ emotion: 'gone', talking: false, frames: [face(rng(3), 'angry')] });
+    p.captures.push({
+      emotion: 'gone',
+      talking: false,
+      frames: [face(rng(3), 'angry')],
+    });
     p.captures[0].frames.push([1, 2, 3], new Array(D).fill(NaN));
     const model = fitEmotionModel(p, IDS)!;
     expect(model.emotions).toEqual(IDS);
@@ -197,8 +216,9 @@ describe('fitEmotionModel', () => {
     for (const [e, id] of IDS.entries()) {
       const at = (amount: number) =>
         avg(
-          Array.from({ length: 40 }, () =>
-            emotionStrengths(model, face(rand, id, amount), 0)[e]
+          Array.from(
+            { length: 40 },
+            () => emotionStrengths(model, face(rand, id, amount), 0)[e]
           )
         );
       expect(at(1)).toBeGreaterThan(0.9);
@@ -236,8 +256,9 @@ describe('fitEmotionModel', () => {
     const rand = rng(13);
     const e = IDS.indexOf('happy');
     const s = avg(
-      Array.from({ length: 100 }, () =>
-        emotionStrengths(model, face(rand, 'happy', 1, true), 0)[e]
+      Array.from(
+        { length: 100 },
+        () => emotionStrengths(model, face(rand, 'happy', 1, true), 0)[e]
       )
     );
     expect(s).toBeGreaterThan(0.8);
@@ -253,7 +274,11 @@ describe('fitEmotionModel', () => {
       captures: [
         capture(rand, null, false),
         capture(rand, 'happy', false),
-        { emotion: 'blank', talking: false, frames: capture(rand, null, false).frames },
+        {
+          emotion: 'blank',
+          talking: false,
+          frames: capture(rand, null, false).frames,
+        },
         capture(rand, 'angry', true),
       ],
     };
@@ -288,9 +313,14 @@ describe('unfamiliarityOf', () => {
     expect(model.calibrationUnfamiliarity).toBeLessThan(0.15);
     expect(unfamiliarityOf(model, face(rand, null))).toBeLessThan(0.15);
     expect(unfamiliarityOf(model, face(rand, 'happy', 0.5))).toBeLessThan(0.15);
-    expect(unfamiliarityOf(model, face(rand, 'angry', 1, true))).toBeLessThan(0.15);
+    expect(unfamiliarityOf(model, face(rand, 'angry', 1, true))).toBeLessThan(
+      0.15
+    );
     expect(
-      unfamiliarityOf(model, face(rand, null, 1, false, { cheekPuff: 0.8, tongueOut: 0.6 }))
+      unfamiliarityOf(
+        model,
+        face(rand, null, 1, false, { cheekPuff: 0.8, tongueOut: 0.6 })
+      )
     ).toBeGreaterThan(0.8);
   });
 });
@@ -321,7 +351,8 @@ describe('emotionHoldStep', () => {
     const rise = s.out[0];
     expect(rise).toBeGreaterThan(0.6);
     expect(s.holding).toBe(false);
-    for (let t = 100; t <= 1000; t += 20) s = emotionHoldStep(s, frame([1], t), t);
+    for (let t = 100; t <= 1000; t += 20)
+      s = emotionHoldStep(s, frame([1], t), t);
     expect(s.out[0]).toBeGreaterThan(0.99);
     s = emotionHoldStep(s, frame([0], 1080), 1080);
     expect(1 - s.out[0]).toBeLessThan(rise);
@@ -329,7 +360,8 @@ describe('emotionHoldStep', () => {
 
   it('holds the last familiar strengths while the face is unfamiliar, then fades', () => {
     let s = emotionHoldInit(1, 0);
-    for (let t = 20; t <= 1000; t += 20) s = emotionHoldStep(s, frame([0.8], t), t);
+    for (let t = 20; t <= 1000; t += 20)
+      s = emotionHoldStep(s, frame([0.8], t), t);
     expect(s.out[0]).toBeCloseTo(0.8, 2);
     // Unfamiliar frames claim a different strength; it is not taken.
     for (let t = 1020; t <= 1900; t += 20)
@@ -360,7 +392,8 @@ describe('emotionHoldStep', () => {
     expect(s.out).toEqual([0, 0]);
     s = emotionHoldStep(s, frame([1, 0], 20), 20);
     expect(s.holding).toBe(false);
-    for (let t = 40; t <= 400; t += 20) s = emotionHoldStep(s, frame([1, 0], 400), t);
+    for (let t = 40; t <= 400; t += 20)
+      s = emotionHoldStep(s, frame([1, 0], 400), t);
     s = emotionHoldStep(s, frame([1, 0], 400), 900);
     expect(s.holding).toBe(true);
     expect(s.out[0]).toBeGreaterThan(0.9);
@@ -409,16 +442,26 @@ describe('emotionOverrides', () => {
   });
 
   it('writes the targets of enabled, modelled emotions only', () => {
-    const model = fitEmotionModel(profile({ emotions: ['happy', 'angry'] }), IDS)!;
+    const model = fitEmotionModel(
+      profile({ emotions: ['happy', 'angry'] }),
+      IDS
+    )!;
     expect(model.emotions).toEqual(['happy', 'angry']);
     const out = emotionOverrides(
       [
-        { id: 'happy', targets: [{ key: 'happy' }, { key: 'Fcl_ALL_Joy', weight: 0.5 }, { key: '' }] },
+        {
+          id: 'happy',
+          targets: [
+            { key: 'happy' },
+            { key: 'Fcl_ALL_Joy', weight: 0.5 },
+            { key: '' },
+          ],
+        },
         { id: 'angry', enabled: false, targets: [{ key: 'angry' }] },
         { id: 'surprised', targets: [{ key: 'surprised' }] },
         { id: 'smug', targets: [{ key: 'happy', weight: 3 }] },
       ],
-      model,
+      model.emotions,
       [0.6, 0.9]
     );
     expect([...out.keys()].sort()).toEqual(['Fcl_ALL_Joy', 'happy']);
@@ -427,18 +470,25 @@ describe('emotionOverrides', () => {
   });
 
   it('takes the highest value when emotions share a key, clamped to 1', () => {
-    const model = fitEmotionModel(profile({ emotions: ['happy', 'angry'] }), IDS)!;
+    const model = fitEmotionModel(
+      profile({ emotions: ['happy', 'angry'] }),
+      IDS
+    )!;
     const out = emotionOverrides(
       [
         { id: 'happy', targets: [{ key: 'mouth', weight: 0.5 }] },
         { id: 'angry', targets: [{ key: 'mouth', weight: 2 }] },
       ],
-      model,
+      model.emotions,
       [1, 0.9]
     );
     expect(out.get('mouth')).toBe(1);
     expect(
-      emotionOverrides([{ id: 'happy', targets: [{ key: 'k' }] }], model, []).get('k')
+      emotionOverrides(
+        [{ id: 'happy', targets: [{ key: 'k' }] }],
+        model.emotions,
+        []
+      ).get('k')
     ).toBe(0);
   });
 });
@@ -472,7 +522,9 @@ describe('normalizeEmotionProfileDoc', () => {
     expect(doc.name).toBe('');
     expect(doc.source).toBe('vmc_receiver');
     expect(doc.createdAt).toBe('2026-12-08');
-    expect(doc.captures.map((c) => [c.emotion, c.talking, c.frames.length])).toEqual([
+    expect(
+      doc.captures.map((c) => [c.emotion, c.talking, c.frames.length])
+    ).toEqual([
       [null, false, EMOTION_CAPTURE_MAX_FRAMES],
       ['happy', true, 1],
     ]);
@@ -481,15 +533,60 @@ describe('normalizeEmotionProfileDoc', () => {
   });
 
   it('caps the number of captures and tolerates missing fields', () => {
-    const captures = Array.from({ length: EMOTION_PROFILE_MAX_CAPTURES + 5 }, (_, i) => ({
-      emotion: `e${i}`,
-      talking: false,
-      frames: [f(0.1)],
-    }));
-    const doc = normalizeEmotionProfileDoc({ id: 'p', projectId: 'x', captures });
+    const captures = Array.from(
+      { length: EMOTION_PROFILE_MAX_CAPTURES + 5 },
+      (_, i) => ({
+        emotion: `e${i}`,
+        talking: false,
+        frames: [f(0.1)],
+      })
+    );
+    const doc = normalizeEmotionProfileDoc({
+      id: 'p',
+      projectId: 'x',
+      captures,
+    });
     expect(doc.captures).toHaveLength(EMOTION_PROFILE_MAX_CAPTURES);
     expect(doc.source).toBe('');
     expect(doc.createdAt).toBeUndefined();
-    expect(normalizeEmotionProfileDoc({ id: 'p', projectId: 'x' }).captures).toEqual([]);
+    expect(
+      normalizeEmotionProfileDoc({ id: 'p', projectId: 'x' }).captures
+    ).toEqual([]);
+  });
+});
+
+describe('normalizeEmotions', () => {
+  it('keeps well-formed entries with unique ids and usable targets', () => {
+    expect(normalizeEmotions(null)).toEqual([]);
+    expect(
+      normalizeEmotions([
+        {
+          id: 'happy',
+          label: 'Happy',
+          targets: [
+            { key: 'happy' },
+            { key: '' },
+            null,
+            { key: 'joy', weight: 0.5 },
+            { key: 'x', weight: NaN },
+          ],
+        },
+        { id: 'happy', targets: [] },
+        { id: '', targets: [] },
+        null,
+        { id: 'sad', enabled: false, label: 3, targets: 'no' },
+      ])
+    ).toEqual([
+      {
+        id: 'happy',
+        label: 'Happy',
+        targets: [
+          { key: 'happy', weight: 1 },
+          { key: 'joy', weight: 0.5 },
+          { key: 'x', weight: 1 },
+        ],
+      },
+      { id: 'sad', enabled: false, targets: [] },
+    ]);
   });
 });

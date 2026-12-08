@@ -18,6 +18,7 @@ import {
   setManualCalibrationManager,
   setPoseStylizerManager,
   setBlendshapeLimiterManager,
+  setEmotionDetectionManager,
   setLipsyncManager,
   setTrackingManager,
   setApiControllerManager,
@@ -31,6 +32,7 @@ import { BreathingManager } from './behaviors/breathing/manager.js';
 import { ManualCalibrationManager } from './behaviors/manual_calibration/manager.js';
 import { PoseStylizerManager } from './behaviors/pose_stylizer/manager.js';
 import { BlendshapeLimiterManager } from './behaviors/blendshape_limiter/manager.js';
+import { EmotionDetectionManager } from './behaviors/emotion_detection/manager.js';
 import { LipsyncManager } from './behaviors/lipsync/manager.js';
 import { canCapturePipeWire } from './behaviors/lipsync/pipewireCapture.js';
 import { TrackingManager } from './behaviors/mediapipe_tracker/manager.js';
@@ -272,6 +274,9 @@ async function start() {
   const blendshapeLimiterManager = new BlendshapeLimiterManager();
   setBlendshapeLimiterManager(blendshapeLimiterManager);
 
+  const emotionDetectionManager = new EmotionDetectionManager();
+  setEmotionDetectionManager(emotionDetectionManager);
+
   const lipsyncManager = new LipsyncManager();
   setLipsyncManager(lipsyncManager);
   // Whether the lipsync behavior can offer its server-side PipeWire input.
@@ -508,6 +513,11 @@ async function start() {
     .prepare("SELECT * FROM behaviors WHERE kind = 'blendshape_limiter'")
     .all() as Record<string, unknown>[];
   blendshapeLimiterManager.syncBehaviors(blendshapeLimiterRows.map(mapRow));
+
+  const emotionDetectionRows = getDb()
+    .prepare("SELECT * FROM behaviors WHERE kind = 'emotion_detection'")
+    .all() as Record<string, unknown>[];
+  emotionDetectionManager.syncBehaviors(emotionDetectionRows.map(mapRow));
 
   const lipsyncRows = getDb()
     .prepare("SELECT * FROM behaviors WHERE kind = 'lipsync_processor'")

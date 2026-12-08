@@ -82,13 +82,23 @@ describe('emotion_profile documents', () => {
 
   it('removes the row with the document, and reads a corrupt row as empty', () => {
     const col = getMeshCollection('emotion_profile')!;
-    col.set('p3', '', { id: 'p3', projectId, name: '', source: '', captures: [] });
+    col.set('p3', '', {
+      id: 'p3',
+      projectId,
+      name: '',
+      source: '',
+      captures: [],
+    });
     getDb()
-      .prepare("UPDATE emotion_profiles SET captures = 'not json' WHERE id = 'p3'")
+      .prepare(
+        "UPDATE emotion_profiles SET captures = 'not json' WHERE id = 'p3'"
+      )
       .run();
     resetBackendMesh();
     initBackendMesh();
-    expect(getMeshCollection('emotion_profile')!.get('p3')!.captures).toEqual([]);
+    expect(getMeshCollection('emotion_profile')!.get('p3')!.captures).toEqual(
+      []
+    );
     getMeshCollection('emotion_profile')!.remove('p3');
     expect(row('p3')).toBeUndefined();
   });

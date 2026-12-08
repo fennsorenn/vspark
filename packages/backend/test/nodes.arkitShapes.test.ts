@@ -162,9 +162,7 @@ describe('tracker templates', () => {
     );
     expect(tap).toHaveLength(1);
     const into = (port: string) =>
-      template.edges.find(
-        (e) => e.toNodeId === tap[0].id && e.toPort === port
-      );
+      template.edges.find((e) => e.toNodeId === tap[0].id && e.toPort === port);
     const mapper = template.nodes.find((n) => n.kind === 'arkit_vrm_mapper')!;
     const mapperIn = template.edges.find(
       (e) => e.toNodeId === mapper.id && e.toPort === 'arkit'
