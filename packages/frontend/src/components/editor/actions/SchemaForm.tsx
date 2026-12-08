@@ -4,7 +4,7 @@
  * forms (HotkeyForm, ChatForms). Labels and hints are i18n keys already
  * qualified with the plugin's namespace at registration.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FormField } from '@vspark/shared/actions';
 import { PluginFieldExtras } from '../PluginFieldExtras';
@@ -17,7 +17,8 @@ import {
   RankField,
   type OnSetting,
 } from './fields';
-import { inputStyle } from './styles';
+import { buttonStyle, inputStyle } from './styles';
+import { HelpButton } from '../../../help/HelpButton';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { TemplateInput, listVocab } from './TemplateInput';
 
@@ -55,6 +56,8 @@ function SchemaRow({
   onSetting,
   projectId,
   extra,
+  read,
+  values,
 }: {
   field: FormField;
   value: unknown;
@@ -62,6 +65,9 @@ function SchemaRow({
   projectId: string;
   /** A plugin field's status circle / buttons, after the control. */
   extra?: ReactNode;
+  /** The form's reader and values (a `records` field's entries see them). */
+  read: (path: string) => unknown;
+  values: () => Record<string, unknown>;
 }) {
   const { t } = useTranslation('actions');
   const label = t(field.label);
@@ -71,6 +77,22 @@ function SchemaRow({
   const num = typeof value === 'number' ? value : (field.min ?? 0);
 
   switch (field.control) {
+    case 'records':
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <Field label={label} hint={hint || undefined} extra={extra}>
+            <span />
+          </Field>
+          <RecordsEditor
+            field={field}
+            value={value}
+            onValue={set}
+            projectId={projectId}
+            read={read}
+            values={values}
+          />
+        </div>
+      );
     case 'rank':
       return (
         <RankField
@@ -189,27 +211,46 @@ function SchemaRow({
   }
 }
 
-export function SchemaForm({
+/** Write `value` at dotted `path` of a copy of `obj`. */
+export function withPath(
+  obj: Record<string, unknown>,
+  path: string,
+  value: unknown
+): Record<string, unknown> {
+  const [head, ...rest] = path.split('.');
+  const cur = obj[head!];
+  return {
+    ...obj,
+    [head!]: rest.length
+      ? withPath(
+          typeof cur === 'object' && cur !== null && !Array.isArray(cur)
+            ? (cur as Record<string, unknown>)
+            : {},
+          rest.join('.'),
+          value
+        )
+      : value,
+  };
+}
+
+/** The rows of a form (or of one `records` entry): each visible field, with
+ *  a plugin field's status circle and buttons. */
+function SchemaFields({
   form,
-  action,
+  read,
+  values,
   onSetting,
+  projectId,
 }: {
   form: readonly FormField[];
-  action: ActionRecord;
+  read: (path: string) => unknown;
+  values: () => Record<string, unknown>;
   onSetting: OnSetting;
+  projectId: string;
 }) {
   const { t } = useTranslation('actions');
-  const projectId = action.projectId;
-  const s = action.settings;
-  const read = (path: string) => readPath(s, path);
-  // Sent with a plugin command: each field's current value by path.
-  const values = () =>
-    Object.fromEntries(form.map((f) => [f.path, read(f.path)]));
   return (
-    <div
-      className="vs-action-schema-form"
-      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-    >
+    <>
       {form
         .filter((f) => !f.when || f.when(read))
         .map((f) => (
@@ -219,6 +260,8 @@ export function SchemaForm({
             value={read(f.path)}
             onSetting={onSetting}
             projectId={projectId}
+            read={read}
+            values={values}
             extra={
               <PluginFieldExtras
                 extras={f}
@@ -231,6 +274,200 @@ export function SchemaForm({
             }
           />
         ))}
+    </>
+  );
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const smallButton = { ...buttonStyle, padding: '0 5px', fontSize: 10 };
+
+/** A `records` value: a list of entries, each a card of `field.fields`.
+ *  Inside an entry, the entry's own field paths read the entry and the rest
+ *  the outer form; commands get the outer values with the entry's on top.
+ *  Shared by plugin Action forms and composite settings. */
+export function RecordsEditor({
+  field,
+  value,
+  onValue,
+  projectId,
+  read,
+  values,
+}: {
+  field: Pick<FormField, 'fields' | 'newItem' | 'itemLabel' | 'addLabel'> & {
+    path?: string;
+  };
+  value: unknown;
+  onValue: (entries: Record<string, unknown>[]) => void;
+  projectId: string;
+  read: (path: string) => unknown;
+  values: () => Record<string, unknown>;
+}) {
+  const { t } = useTranslation('actions');
+  const [closed, setClosed] = useState<Set<number>>(() => new Set());
+  const entries = Array.isArray(value) ? value.filter(isRecord) : [];
+  const fields = field.fields ?? [];
+  const own = new Set(fields.map((f) => f.path.split('.')[0]!));
+  const first = fields[0]?.path;
+  const move = (from: number, to: number) => {
+    const next = [...entries];
+    const [e] = next.splice(from, 1);
+    next.splice(to, 0, e!);
+    onValue(next);
+  };
+  return (
+    <div
+      className="vs-records"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        marginLeft: 8,
+      }}
+    >
+      {entries.map((entry, i) => {
+        const readEntry = (p: string) =>
+          own.has(p.split('.')[0]!) ? readPath(entry, p) : read(p);
+        const entryValues = () => ({ ...values(), ...entry });
+        const title = first ? readPath(entry, first) : undefined;
+        const open = !closed.has(i);
+        return (
+          <div
+            key={i}
+            className="vs-records-entry"
+            style={{
+              border: '1px solid #2a2a3a',
+              borderRadius: 4,
+              padding: 4,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                className="vs-records-toggle"
+                style={{ ...smallButton, border: 'none' }}
+                aria-expanded={open}
+                onClick={() =>
+                  setClosed((c) => {
+                    const n = new Set(c);
+                    if (open) n.add(i);
+                    else n.delete(i);
+                    return n;
+                  })
+                }
+              >
+                {open ? '▾' : '▸'}
+              </button>
+              <span style={{ flex: 1, fontSize: 10, color: '#aaa' }}>
+                {typeof title === 'string' && title.trim()
+                  ? title
+                  : t(field.itemLabel ?? 'form.records.item', { n: i + 1 })}
+              </span>
+              <button
+                type="button"
+                className="vs-records-up"
+                style={smallButton}
+                disabled={i === 0}
+                title={t('form.records.up')}
+                aria-label={t('form.records.up')}
+                onClick={() => move(i, i - 1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="vs-records-down"
+                style={smallButton}
+                disabled={i === entries.length - 1}
+                title={t('form.records.down')}
+                aria-label={t('form.records.down')}
+                onClick={() => move(i, i + 1)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className="vs-records-remove"
+                style={smallButton}
+                title={t('form.records.remove')}
+                aria-label={t('form.records.remove')}
+                onClick={() => {
+                  onValue(entries.filter((_, j) => j !== i));
+                  setClosed(new Set());
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            {open && (
+              <SchemaFields
+                form={fields}
+                read={readEntry}
+                values={entryValues}
+                projectId={projectId}
+                onSetting={(p, v) =>
+                  onValue(
+                    entries.map((e, j) => (j === i ? withPath(e, p, v) : e))
+                  )
+                }
+              />
+            )}
+          </div>
+        );
+      })}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <button
+          type="button"
+          className="vs-records-add"
+          style={buttonStyle}
+          onClick={() =>
+            onValue([...entries, { ...(field.newItem?.() ?? {}) }])
+          }
+        >
+          + {t(field.addLabel ?? 'form.records.add')}
+        </button>
+        <HelpButton
+          topic="plugins"
+          anchor="records"
+          tip={t('form.records.help')}
+          size={11}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function SchemaForm({
+  form,
+  action,
+  onSetting,
+}: {
+  form: readonly FormField[];
+  action: ActionRecord;
+  onSetting: OnSetting;
+}) {
+  const projectId = action.projectId;
+  const s = action.settings;
+  const read = (path: string) => readPath(s, path);
+  // Sent with a plugin command: each field's current value by path.
+  const values = () =>
+    Object.fromEntries(form.map((f) => [f.path, read(f.path)]));
+  return (
+    <div
+      className="vs-action-schema-form"
+      style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+    >
+      <SchemaFields
+        form={form}
+        read={read}
+        values={values}
+        onSetting={onSetting}
+        projectId={projectId}
+      />
     </div>
   );
 }

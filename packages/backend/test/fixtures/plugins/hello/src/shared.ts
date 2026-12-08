@@ -29,8 +29,25 @@ export default function shared(sdk: any) {
         status: () => 'name',
         buttons: [{ id: 'hello_echo', icon: 'play', label: 'button.echo' }],
       },
+      // SDK 0.2.4: a list of entries, each with its own name and button.
+      {
+        path: 'friends',
+        control: 'records',
+        label: 'field.friends',
+        itemLabel: 'friends.item',
+        addLabel: 'friends.add',
+        newItem: () => ({ name: '' }),
+        fields: [
+          {
+            path: 'name',
+            control: 'text',
+            label: 'field.name',
+            buttons: [{ id: 'hello_echo', icon: 'play', label: 'button.echo' }],
+          },
+        ],
+      },
     ],
-    defaults: () => ({ name: '' }),
+    defaults: () => ({ name: '', friends: [] }),
   });
   return {
     triggerTypes: [wave],

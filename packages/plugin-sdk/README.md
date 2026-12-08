@@ -91,3 +91,16 @@ fields events would bring, and keep the user's own ones from `live`.
   volume } }`) plays in the clicking editor tab only, even with the editor's
   sound switched off. `{ error }` shows as a toast (an i18n key in your
   namespace, or text).
+
+**0.2.4** (vspark 0.18.0):
+
+- `control: 'records'` (form fields and composite settings): a list of
+  entries, each an object edited with `fields` (paths relative to the entry);
+  `newItem()` gives a new entry's values, `itemLabel` / `addLabel` its
+  heading and add button. Inside an entry, `when`, `status` and `buttons`
+  read the entry's fields, and commands get the form's values with the
+  entry's on top. Older hosts cannot edit it — gate with
+  `"vspark": ">=0.18.0"`.
+- `escape` on a step input: characters vspark backslash-escapes in the
+  placeholder values it fills in, so the step can tell the template's own
+  text from what viewers sent.

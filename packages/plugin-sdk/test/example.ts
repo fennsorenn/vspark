@@ -19,6 +19,18 @@ export const shared: SharedFactory = (sdk) => ({
           status: (read) => `model:${String(read('mode'))}`,
           buttons: [{ id: 'example_test', icon: 'play', label: 'button.test', when: (read) => read('mode') === 'a' }],
         },
+        {
+          path: 'people',
+          control: 'records',
+          label: 'field.people',
+          itemLabel: 'people.item',
+          addLabel: 'people.add',
+          newItem: () => ({ name: '', loud: false }),
+          fields: [
+            { path: 'name', control: 'text', label: 'field.name' },
+            { path: 'loud', control: 'toggle', label: 'field.loud', when: (read) => read('mode') === 'b' },
+          ],
+        },
       ],
       defaults: () => ({ mode: 'a', name: '' }),
       normalize: (raw) => ({ mode: (raw as { mode?: string })?.mode ?? 'a', name: '' }),
@@ -34,7 +46,7 @@ export const shared: SharedFactory = (sdk) => ({
     sdk.actions.sinkStep('example_ping', {
       nodeKind: 'example_ping',
       category: 'media',
-      inputs: [{ name: 'who', type: 'text', label: 'input.who', default: '${user}' }],
+      inputs: [{ name: 'who', type: 'text', label: 'input.who', default: '${user}', escape: '[]' }],
     }),
     {
       type: 'example_say',

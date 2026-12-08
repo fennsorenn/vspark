@@ -28,6 +28,7 @@ import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
 import { triggerBases, useNameSuggestions } from '../../../mesh/names';
 import { PluginFieldExtras } from '../PluginFieldExtras';
+import { RecordsEditor } from '../actions/SchemaForm';
 import {
   DurationInput,
   StagesControl,
@@ -320,6 +321,30 @@ function SettingRow({
 }) {
   const { t } = useTranslation('composites');
   const projectId = useEditorStore((st) => st.projectId);
+  if (s.control === 'records')
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <div style={rowStyle}>
+          <span style={labelCol}>
+            {t(labelKey(ctx.def, `setting.${s.key}`))}
+          </span>
+        </div>
+        {value === undefined ? (
+          <span style={{ color: '#666', fontStyle: 'italic' }}>
+            {t('unavailable')}
+          </span>
+        ) : (
+          <RecordsEditor
+            field={s}
+            value={value}
+            onValue={onValue}
+            projectId={projectId ?? ''}
+            read={ctx.readOther}
+            values={ctx.values ?? (() => ({}))}
+          />
+        )}
+      </div>
+    );
   return (
     <div
       style={

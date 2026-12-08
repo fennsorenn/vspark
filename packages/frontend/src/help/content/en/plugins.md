@@ -71,6 +71,19 @@ Some plugin settings have small controls to their right:
 
 What each one does is explained on the plugin's own help page.
 
+## Lists of entries {#records}
+
+Some plugin settings are a list, for example the voices a text may switch
+between. Each entry is a small card with its own settings:
+
+- **+ Add** (or the plugin's own wording) adds an entry at the end.
+- **↑** / **↓** move an entry; the order can matter (the first voice is
+  where a text starts, for example).
+- **✕** removes the entry.
+- **▾** / **▸** fold an entry's settings away and back.
+
+Circles and buttons inside an entry use that entry's settings.
+
 ## Missing plugins {#missing}
 
 A node whose plugin is not installed (or not running) shows as

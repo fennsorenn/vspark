@@ -116,7 +116,15 @@
     "payload": "Daten",
     "payloadKey": "Name",
     "payloadAdd": "Feld hinzufügen",
-    "payloadForward": "Empfangene Daten der Aktion weitergeben"
+    "payloadForward": "Empfangene Daten der Aktion weitergeben",
+    "records": {
+      "item": "Eintrag {{n}}",
+      "add": "Hinzufügen",
+      "up": "Nach oben",
+      "down": "Nach unten",
+      "remove": "Entfernen",
+      "help": "So funktionieren Listen von Einträgen"
+    }
   },
   "mode": {
     "single": "Einfach",

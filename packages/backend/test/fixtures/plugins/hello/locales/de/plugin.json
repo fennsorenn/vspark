@@ -1,11 +1,12 @@
 {
   "composite": { "banner": { "name": "Hallo-Banner", "description": "Zeigt den Gruß" } },
-  "field": { "name": "Name" },
+  "field": { "name": "Name", "friends": "Freunde" },
   "triggers": { "hello_wave": { "label": "Winken", "description": "Jemand winkt" } },
   "steps": { "hello_greet": { "label": "Hallo: grüßen", "description": "Grüßt jemanden" } },
   "presets": { "hello_wave_greet": { "label": "Zurückwinken", "description": "Grüßt alle, die winken" } },
   "account": { "keyProvider": "Hallo-Schlüssel", "baseUrl": "Serveradresse", "apiKey": "API-Schlüssel" },
   "group": { "wave": "Zurückwinken" },
   "button": { "echo": "Sag es" },
-  "error": { "echo": "Das kann ich nicht sagen" }
+  "error": { "echo": "Das kann ich nicht sagen" },
+  "friends": { "item": "Freund {{n}}", "add": "Freund hinzufügen" }
 }

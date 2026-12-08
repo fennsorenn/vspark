@@ -59,7 +59,9 @@ export type FormControl =
   | 'account'
   | 'rank'
   | 'cooldown'
-  | 'list';
+  | 'list'
+  /** A list of entries, each an object edited with `fields` (see there). */
+  | 'records';
 
 /** A plugin status, shown as a small circle beside a field (`status` of a
  *  field): a `plugin_status` document the plugin's backend publishes
@@ -122,6 +124,18 @@ export interface FormField extends FieldExtras {
   placeholders?: readonly string[];
   /** Shown only when this holds; receives a reader of the other settings. */
   when?: (read: (path: string) => unknown) => boolean;
+  /** `records`: the fields of one entry, their paths relative to the entry.
+   *  Inside an entry, `when` / `status` / `buttons` read the entry's fields
+   *  (other paths: the form's), and commands receive the form's values with
+   *  the entry's on top. */
+  fields?: readonly FormField[];
+  /** `records`: a new entry's values (default `{}`). */
+  newItem?: () => Record<string, unknown>;
+  /** `records`: i18n key of an entry's heading (`{{n}}`: its number) when
+   *  its first field is empty. */
+  itemLabel?: string;
+  /** `records`: i18n key of the add button (default: "Add"). */
+  addLabel?: string;
   /** Set by the host on registration: the plugin the field belongs to (its
    *  `status` and `buttons` are that plugin's). */
   plugin?: string;
@@ -580,6 +594,9 @@ export function qualifyForm(
     ...(f.buttons
       ? { buttons: f.buttons.map((b) => ({ ...b, label: pluginKey(pluginId, b.label) })) }
       : {}),
+    ...(f.fields ? { fields: qualifyForm(pluginId, f.fields) } : {}),
+    ...(f.itemLabel ? { itemLabel: pluginKey(pluginId, f.itemLabel) } : {}),
+    ...(f.addLabel ? { addLabel: pluginKey(pluginId, f.addLabel) } : {}),
     plugin: pluginId,
   }));
 }

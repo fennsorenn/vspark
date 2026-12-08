@@ -8,7 +8,7 @@
   "components/editor/actions/FieldEditor.tsx": "a90f48f35be8",
   "components/editor/actions/fields.tsx": "053d143bfba5",
   "components/editor/actions/parts.tsx": "3c780e425465",
-  "components/editor/actions/SchemaForm.tsx": "3fb505b78656",
+  "components/editor/actions/SchemaForm.tsx": "c389f2f089ce",
   "components/editor/actions/ShortcutRecorder.tsx": "38c771dcd466",
   "components/editor/actions/StepForms.tsx": "fd7f0c2f57c4",
   "components/editor/actions/TemplateInput.tsx": "5a92aeb3ac0d",

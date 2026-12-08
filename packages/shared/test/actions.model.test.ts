@@ -272,6 +272,35 @@ describe('plugin registration', () => {
     expect(f).toMatchObject({ plugin: 'demo', label: 'plugin-demo:field.voice', status, buttons: [{ id: 'test', label: 'plugin-demo:button.test' }] });
   });
 
+  it("qualifies a records field's entry fields and labels", () => {
+    const [f] = qualifyForm('demo', [
+      {
+        path: 'voices',
+        control: 'records',
+        label: 'field.voices',
+        itemLabel: 'voices.item',
+        addLabel: 'voices.add',
+        fields: [{ path: 'name', control: 'text', label: 'field.name', buttons: [{ id: 't', icon: 'play', label: 'button.t' }] }],
+      },
+    ])!;
+    expect(f).toMatchObject({
+      itemLabel: 'plugin-demo:voices.item',
+      addLabel: 'plugin-demo:voices.add',
+      fields: [{ label: 'plugin-demo:field.name', plugin: 'demo', buttons: [{ label: 'plugin-demo:button.t' }] }],
+    });
+  });
+
+  it('passes a step input\'s escape to its formatter', () => {
+    registerStepType('demo', {
+      ...queueStep,
+      inputs: [{ ...queueStep.inputs![0]!, escape: '[]' }, queueStep.inputs![1]!],
+    });
+    const s = normalizeActionSettings({ trigger: { type: 'chat_command' }, steps: [{ type: 'demo_queue' }] });
+    const fmt = (id: string) => graph(s).nodes.find((n) => n.id === id)?.defaultConfig;
+    expect(fmt('s0_fmt0')).toMatchObject({ escape: '[]' });
+    expect(fmt('s0_fmt1')).not.toHaveProperty('escape');
+  });
+
   it('prefixes ids and qualifies i18n keys', () => {
     expect(() => registerStepType('demo', { ...queueStep, type: 'queue' })).toThrow(RegistrationError);
     registerStepType('demo', queueStep);

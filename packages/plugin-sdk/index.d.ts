@@ -136,7 +136,9 @@ export type FieldControl =
   | 'account'
   | 'rank'
   | 'cooldown'
-  | 'list';
+  | 'list'
+  /** A list of entries, each an object edited with `fields` (SDK 0.2.4). */
+  | 'records';
 
 /** A status shown as a small circle beside a field (`FieldExtras.status`),
  *  published by the backend with `ctx.status.set`. Since SDK 0.2.3 (vspark
@@ -200,6 +202,18 @@ export interface FormField extends FieldExtras {
    *  buttons under it; any other `${…}` it uses is flagged in the editor. */
   placeholders?: readonly string[];
   when?: (read: (path: string) => unknown) => boolean;
+  /** `records` (SDK 0.2.4): the fields of one entry, their paths relative
+   *  to the entry. The value is an array of objects. Inside an entry,
+   *  `when` / `status` / `buttons` read the entry's fields (other paths: the
+   *  form's), and commands get the form's values with the entry's on top. */
+  fields?: readonly FormField[];
+  /** `records`: a new entry's values (default `{}`). */
+  newItem?: () => Record<string, unknown>;
+  /** `records`: i18n key of an entry's heading (`{{n}}`: its number), shown
+   *  while its first field is empty. */
+  itemLabel?: string;
+  /** `records`: i18n key of the add button (default "Add"). */
+  addLabel?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -265,6 +279,10 @@ export interface StepInput {
   label: string;
   /** The template a new step starts with, e.g. `${message}`. */
   default?: string;
+  /** `text` (SDK 0.2.4): characters vspark puts a backslash before in each
+   *  placeholder's value (and before backslashes), e.g. `[]`. The step then
+   *  tells the template's own text (`[`) from what viewers sent (`\[`). */
+  escape?: string;
 }
 
 /**
@@ -475,7 +493,10 @@ export interface CompositeSetting extends FieldExtras {
      *  select shows the preset whose code matches, CSS custom-property values
      *  ignored; switching keeps those values. Preset labels:
      *  `option.<key>.<presetId>`. */
-    | 'template';
+    | 'template'
+    /** A list of entries edited with `fields`, as the form control of that
+     *  name (SDK 0.2.4). */
+    | 'records';
   group: string;
   options?: string[];
   min?: number;
@@ -488,6 +509,11 @@ export interface CompositeSetting extends FieldExtras {
   /** `template`: the looks to choose from. Each one's CSS should declare
    *  the custom properties the type's other settings link. */
   presets?: TemplatePreset[];
+  /** `records` (SDK 0.2.4): as on `FormField`. */
+  fields?: readonly FormField[];
+  newItem?: () => Record<string, unknown>;
+  itemLabel?: string;
+  addLabel?: string;
 }
 
 /** One look of a `template` setting. */
