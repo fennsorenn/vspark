@@ -107,6 +107,10 @@ export interface StepInput {
   label: string;
   /** The template / expression a new step starts with, e.g. `${message}`. */
   default?: string;
+  /** `text`: characters a backslash is put before in every placeholder's
+   *  value (and before backslashes), e.g. `[]` — the step can then tell the
+   *  template's own text from what viewers sent. */
+  escape?: string;
 }
 
 /** `${name}` / `${record.key.sub}` — the same syntax the renderer resolves. */
@@ -1377,9 +1381,16 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
     // step's setting — editing a template never rebuilds the graph.
     const names = [...Object.keys(fields), COUNT_FIELD.name];
     let n = 0;
-    const format = (field: string, as: FormatAs, x: number, y: number): Out => {
+    const format = (
+      field: string,
+      as: FormatAs,
+      x: number,
+      y: number,
+      escape?: string
+    ): Out => {
       const id = sb.node(`fmt${n++}`, FORMAT_KINDS[as], x, y, {
         fields: names,
+        ...(escape && as === 'text' ? { escape } : {}),
       });
       for (const [k, o] of Object.entries(fields)) sb.wire(o[0], o[1], id, k);
       sb.wire(counter[0], counter[1], id, COUNT_FIELD.name);
@@ -1398,7 +1409,13 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
     const inputs: Record<string, Out> = {};
     (def.inputs ?? []).forEach((input, j) => {
       inputs[input.name] = sb.export(
-        format(`inputs.${input.name}`, input.type, 280, 400 + j * 140)
+        format(
+          `inputs.${input.name}`,
+          input.type,
+          280,
+          400 + j * 140,
+          input.escape
+        )
       );
     });
     def.build(sb, s, {

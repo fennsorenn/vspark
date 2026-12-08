@@ -27,17 +27,21 @@ export function Field({
   children,
   hint,
   help,
+  extra,
 }: {
   label: string;
   children: ReactNode;
   hint?: string;
   help?: { anchor: string; tip: string };
+  /** Shown after the control (a plugin field's status circle / buttons). */
+  extra?: ReactNode;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <label style={labelStyle}>
         <span style={{ minWidth: 52 }}>{label}</span>
         {children}
+        {extra}
         {help && (
           <HelpButton
             topic="actions"

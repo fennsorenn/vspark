@@ -56,6 +56,34 @@ Where a node, an Action step or a widget setting needs such an account and the
 project has none yet, it shows **Set up in Accounts**, which opens this window
 at the right block.
 
+## Status circles and buttons {#field-controls}
+
+Some plugin settings have small controls to their right:
+
+- A **circle** shows the state of what the setting names, for example
+  whether a voice has been downloaded: an arrow (not there yet — click to
+  fetch it now), a filling ring (in progress), a check (ready) or a red mark
+  (failed — hover it for the reason).
+- A **button** runs something with the current settings, for example
+  speaking a test sentence. Sound it makes plays only in this editor tab,
+  even when **Sound** in the top bar is off; viewers and OBS sources do not
+  hear it.
+
+What each one does is explained on the plugin's own help page.
+
+## Lists of entries {#records}
+
+Some plugin settings are a list, for example the voices a text may switch
+between. Each entry is a small card with its own settings:
+
+- **+ Add** (or the plugin's own wording) adds an entry at the end.
+- **↑** / **↓** move an entry; the order can matter (the first voice is
+  where a text starts, for example).
+- **✕** removes the entry.
+- **▾** / **▸** fold an entry's settings away and back.
+
+Circles and buttons inside an entry use that entry's settings.
+
 ## Missing plugins {#missing}
 
 A node whose plugin is not installed (or not running) shows as

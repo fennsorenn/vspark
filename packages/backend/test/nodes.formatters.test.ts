@@ -56,6 +56,30 @@ describe('text_format dot paths', () => {
   });
 });
 
+describe('text_format escape (a step input that tells viewer text apart)', () => {
+  it('puts a backslash before the listed characters and backslashes in values only', () => {
+    expect(
+      pullValue('text_format', 'text', {
+        template: '[robot] ${message} \\[x] ${n}',
+        fields: ['message', 'n'],
+        message: 'hi [volume=0] a\\b',
+        n: 3,
+        escape: '[]',
+      })
+    ).toBe('[robot] hi \\[volume=0\\] a\\\\b \\[x] 3');
+  });
+
+  it('changes nothing without escape', () => {
+    expect(
+      pullValue('text_format', 'text', {
+        template: '${message}',
+        fields: ['message'],
+        message: '[a]',
+      })
+    ).toBe('[a]');
+  });
+});
+
 describe('format_number', () => {
   it('evaluates the rendered expression', () => {
     expect(pullValue('format_number', 'value', { template: '${message} - 1', fields: ['message'], message: '3' })).toBe(2);

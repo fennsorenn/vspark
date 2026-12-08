@@ -188,11 +188,102 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
   (`GENERATED_AUDIO_TTL_MS`, 10 min) are dropped from that list.
 - `ctx.dataDir` — `<plugins>/<id>/data` (same folder as `storage`), created on access,
   kept across versions; for downloads, caches, models.
+- `ctx.status` / `ctx.commands` — field controls, see [below](#field-controls).
 - `manifest.ts` — `plugin.json` validation, `compareVersions`, `satisfies`.
 - `state.ts` — `state.json` (installed version, enabled, registry, sha256, pending).
 - Boot (`index.ts`): `applyPendingChanges` → `loadAll` → `publishPlugins` → manager →
   background registry refresh — all before `actionLifecycle.bootSync` /
   `logicManager.startAllEnabled`, so plugin kinds exist when graphs are built.
+
+## Field controls {#field-controls}
+
+SDK 0.2.3 / vspark 0.18.0 (2026-12-08, branch `feature/plugin-field-controls`).
+**Decided (user, 2026-12-08):** generic host controls any plugin can use,
+declared on fields — not plugin-supplied components (`ui.mjs`) and not
+TTS-specific editor code. First user: the TTS plugin (voice download circle,
+test-voice button).
+
+- A field (`FormField`, `CompositeSetting`) may declare `FieldExtras`:
+  `status(read) → statusId | undefined` and `buttons: { id, icon, label, when? }[]`
+  (`packages/shared/src/actionCore.ts`). `qualifyForm` stamps `plugin` on each field
+  and qualifies button labels; composite extensions know their plugin already.
+- Editor: `components/editor/PluginFieldExtras.tsx`, rendered after the control in
+  `SchemaForm` (via `Field`'s `extra`) and in `CompositeSettings`' `SettingRow`. The
+  circle reads the `plugin_status` document `<pluginId>:<statusId>` and shows nothing
+  until it exists; states `missing` (download icon) / `busy` (ring, spinning without
+  `progress`) / `ready` (check) / `error`. Clicking runs the status's `action` command.
+  Handles `vs-plugin-field-status[-<state>]`, `vs-plugin-field-button[-<id>]`.
+- A click sends a `plugin_command` request `{ action: 'run', pluginId, command,
+  projectId, values, locale }` (`mesh/pluginCommands.ts` `runPluginCommand`, 10 min
+  timeout — a first run may download). `values` = every field of the form by path
+  (composite: setting key). Backend: `plugins/fieldControls.ts` looks up the handler
+  and holds returned audio with `MediaControlManager.holdAudio` (mesh blob, 10 min
+  TTL); the reply carries the blob ref and the tab plays it with `playSoundCue`,
+  **not** through `sound_cue` — so only the clicking tab hears it and the editor's
+  sound switch does not apply (**Decided**, user, 2026-12-08: the test button
+  bypasses that switch). Errors become a toast (plugin key, then
+  `plugins:fieldControl.error.<code>`).
+- Handlers and statuses are cleared in an `onDispose` of the plugin's context.
+- User help: `plugins.md#field-controls` (en/de).
+
+## Records field control {#records-field}
+
+**Status: implemented** (vspark 0.18.0, SDK 0.2.4; not yet released/merged to dev —
+branch `feature/plugin-records-field`, commit `08038123`, based on
+`feature/plugin-field-controls`). Released together with field controls / SDK 0.2.3.
+First user: the TTS plugin's advanced mode (separate repo `vspark_tts`, branch
+`feature/advanced-tts`).
+
+### Model
+
+- `FormControl` (`packages/shared/src/actionCore.ts`) gains `'records'`; `FormField`
+  gains `fields?: readonly FormField[]` (one entry's fields, paths relative to the
+  entry), `newItem?: () => Record<string, unknown>` (a new entry's values, default
+  `{}`), `itemLabel?` (i18n key of an entry heading, `{{n}}` = its number; used when
+  the entry's first field is empty) and `addLabel?` (i18n key of the add button).
+  The value is an array of objects (non-object items are ignored by the editor).
+- `qualifyForm` recurses into `fields` and qualifies `itemLabel` / `addLabel` with
+  the plugin namespace (`pluginKey`).
+- `SettingControl` / `CompositeSetting` (`packages/shared/src/composites.ts`) gain the
+  same control and properties. A private `qualifySettings` qualifies `records`
+  settings (entry fields via `qualifyForm`, labels) in both
+  `registerCompositeExtension` and `registerCompositeType`.
+
+### Editor
+
+- `components/editor/actions/SchemaForm.tsx` exports `RecordsEditor`: entries as
+  collapsible cards (heading = the first field's value, else `itemLabel`), ↑ / ↓ / ✕
+  buttons, and "+ Add" with a `HelpButton` to help topic `plugins`, anchor `records`.
+  An internal `SchemaFields` renders the rows of the top form and of each entry (with
+  `PluginFieldExtras`); `withPath(obj, path, value)` (exported) writes a dotted path
+  into a copy.
+- Inside an entry, a path whose first segment is one of the entry's fields reads the
+  entry; any other path reads the outer form. So `when` / `status` / `buttons` can
+  look at both. Commands get the outer form's values with the entry's values on top.
+- `CompositeSettings.tsx` `SettingRow` renders `RecordsEditor` for control
+  `records` — label row, editor below (see
+  [composites.md](composites.md#records-settings)).
+- Handles: `vs-records`, `vs-records-entry`, `vs-records-toggle`, `vs-records-up`,
+  `vs-records-down`, `vs-records-remove`, `vs-records-add` (manifest blessed).
+- i18n: `actions` namespace `form.records.{item,add,up,down,remove,help}` (en + de).
+  User help: `plugins.md` `{#records}` (en + de).
+
+### Step input `escape`
+
+`StepInput.escape` — see
+[actions.md](actions.md#trigger-fields-and-step-inputs). Added in the same SDK
+release so a plugin step (e.g. TTS inline tags) can tell its template text from
+viewer-supplied text.
+
+### SDK and tests
+
+- Plugin SDK 0.2.4 (`packages/plugin-sdk`): `index.d.ts` types, README changelog,
+  `test/example.ts`.
+- Tests: frontend `plugins.recordsField.test.tsx`; shared `actions.model.test.ts`
+  (qualify + escape) and `composites.extensions.test.ts` (qualify); backend
+  `nodes.formatters.test.ts` (escape). The `hello` fixture's `hello_greet` step has a
+  `friends` records field; e2e `cov-plugins.spec.ts` adds, edits, presses a button in
+  and removes an entry.
 
 ## Mesh documents
 
@@ -202,7 +293,8 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
 | `plugin_account` | committed (`plugin_accounts`) | server creates; tabs rename / default / delete | own tabs | no tokens (server-only column) |
 | `plugin_app` | committed (`plugin_apps`) | tabs | own tabs | id `<projectId>:<provider>`; declared app fields only |
 | `plugin_catalog` | runtime | server | own tabs | Plugins window rows (`mesh/pluginCatalog.ts`) |
-| `plugin_command` | control | tabs (requests) | server (replies) | `{ ok, error? }` |
+| `plugin_command` | control | tabs (requests) | server (replies) | `{ ok, error? }`; `run` replies may carry `audio` (a blob ref) |
+| `plugin_status` | runtime | server | own tabs | id `<pluginId>:<statusId>`; field status circles (`ctx.status`) |
 | `server_status` `plugins:main` | runtime | server | own tabs | registries, `restartRequired`, `canRestart` |
 | `server_status` `plugin_account:<id>` | runtime | server | own tabs | account status |
 
@@ -312,13 +404,15 @@ and the loop continues. *(Claude's choice — a clean separate code needs a
 Backend: `plugins.registry.test.ts` (phase 1), `plugins.loader.test.ts`,
 `plugins.accounts.test.ts` (incl. `api_key` accounts), `plugins.manager.test.ts`,
 `media.generatedAudio.test.ts` (generated audio as mesh blobs, `ctx.media`;
-renamed from `media.transient.test.ts`) — fixture plugins in
+renamed from `media.transient.test.ts`), `plugins.fieldControls.test.ts` — fixture plugins in
 `test/fixtures/plugins/` (`hello`, `broken`; both API 2 — `hello` contributes trigger
 `hello_wave`, `sinkStep` step `hello_greet`, preset `hello_wave_greet`, a legacy
-converter for kind `hello_wave`, the alert extension `hello_wave` (node `x_hello_wave`)
-and an `api_key` account provider `hello:key`) are **built with esbuild per test**
+converter for kind `hello_wave`, the alert extension `hello_wave` (node `x_hello_wave`),
+an `api_key` account provider `hello:key`, and on `hello_greet`'s `name` field a status
+circle `name` and a button `hello_echo`, with a `/runs` route listing the commands run) are **built with esbuild per test**
 (`test/helpers/plugins.ts`, also `zipPlugin`). Frontend: `plugins.registry.test.tsx`,
 `plugins.loader.test.ts`, `plugins.accounts.test.tsx`, `plugins.window.test.tsx`,
+`plugins.fieldExtras.test.tsx`,
 `signal.missingKind.test.tsx`. e2e: the stack loads `hello` from a dev folder
 (`e2e/fixtures/pluginFixture.ts`, registries pointed at a refusing address);
 `cov-plugins.spec.ts`.

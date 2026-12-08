@@ -195,6 +195,13 @@ settings: {
   template; a number input is an arithmetic expression over the same
   placeholders (numbers, `+ - * / %`, parentheses — `evalArithmetic`; not a
   number → no value).
+  Option `escape?: string` (text inputs only; implemented, vspark 0.18.0, SDK
+  0.2.4; not yet released/merged to dev): `assembleAction` passes it into the
+  input's `text_format` node config (`escape`); the node's `escapeChars(value,
+  chars)` puts a backslash before those characters and before backslashes in every
+  substituted value (non-null values are stringified first). Template text stays as
+  written. Plugin `SchemaForm`s also gain the `records` control, see
+  [plugins.md](plugins.md#records-field).
 - Placeholders are `${name}` or dot paths into a record (`${payload.song}`,
   `${groups.name}`); the renderer's regex and `pathLookup` resolve both.
   Helpers (`actionModel.ts`): `templatePlaceholders(template)`,

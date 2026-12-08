@@ -278,6 +278,26 @@ describe('extension registry', () => {
     expect(COMPOSITE_EXTENSIONS.some((e) => e.id === 'demo_say')).toBe(false);
   });
 
+  it("qualifies a records setting's entry fields with the plugin's namespace", () => {
+    registerCompositeExtension('demo', {
+      ...say,
+      settings: [
+        {
+          key: 'voices',
+          control: 'records',
+          group: 'say',
+          addLabel: 'voices.add',
+          fields: [{ path: 'name', control: 'text', label: 'field.name' }],
+        },
+      ],
+    });
+    expect(extensionsOf('alert')[0]!.settings[0]).toMatchObject({
+      addLabel: 'plugin-demo:voices.add',
+      fields: [{ label: 'plugin-demo:field.name', plugin: 'demo' }],
+    });
+    unregisterCompositeContributions('demo');
+  });
+
   it('toggle writes prepare an old alert, add the nodes, and remove them again', () => {
     const w = oldAlert();
     expect(say.enabled(w.view())).toBe(false);

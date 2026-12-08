@@ -19,8 +19,35 @@ export default function shared(sdk: any) {
   const greet = sdk.actions.sinkStep('hello_greet', {
     nodeKind: 'hello_greet',
     fields: ['name'],
-    form: [{ path: 'name', control: 'text', label: 'field.name' }],
-    defaults: () => ({ name: '' }),
+    // SDK 0.2.3: a status circle (`ctx.status` 'name') and a button
+    // (command `hello_echo`) beside the field.
+    form: [
+      {
+        path: 'name',
+        control: 'text',
+        label: 'field.name',
+        status: () => 'name',
+        buttons: [{ id: 'hello_echo', icon: 'play', label: 'button.echo' }],
+      },
+      // SDK 0.2.4: a list of entries, each with its own name and button.
+      {
+        path: 'friends',
+        control: 'records',
+        label: 'field.friends',
+        itemLabel: 'friends.item',
+        addLabel: 'friends.add',
+        newItem: () => ({ name: '' }),
+        fields: [
+          {
+            path: 'name',
+            control: 'text',
+            label: 'field.name',
+            buttons: [{ id: 'hello_echo', icon: 'play', label: 'button.echo' }],
+          },
+        ],
+      },
+    ],
+    defaults: () => ({ name: '', friends: [] }),
   });
   return {
     triggerTypes: [wave],

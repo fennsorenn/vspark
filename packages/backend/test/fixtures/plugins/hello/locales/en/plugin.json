@@ -1,9 +1,12 @@
 {
   "composite": { "banner": { "name": "Hello banner", "description": "Shows the greeting" } },
-  "field": { "name": "Name" },
+  "field": { "name": "Name", "friends": "Friends" },
   "triggers": { "hello_wave": { "label": "Wave", "description": "Someone waves" } },
   "steps": { "hello_greet": { "label": "Hello: greet", "description": "Greets someone" } },
   "presets": { "hello_wave_greet": { "label": "Wave back", "description": "Greets whoever waves" } },
   "account": { "keyProvider": "Hello key", "baseUrl": "Server address", "apiKey": "API key" },
-  "group": { "wave": "Wave back" }
+  "group": { "wave": "Wave back" },
+  "button": { "echo": "Say it" },
+  "error": { "echo": "Cannot say that" },
+  "friends": { "item": "Friend {{n}}", "add": "Add friend" }
 }

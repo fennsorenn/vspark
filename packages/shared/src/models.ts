@@ -179,6 +179,9 @@ export const MODELS = {
   // enable, …) as requests on the control channel.
   plugin_catalog: { channels: [RUNTIME] },
   plugin_command: { channels: [CONTROL] },
+  // Statuses plugins publish for their form fields (a voice's download
+  // progress), server-written, shown as circles beside the fields.
+  plugin_status: { channels: [RUNTIME] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -213,4 +216,5 @@ export const TAB_MODELS: readonly ModelName[] = [
   'plugin_app',
   'plugin_catalog',
   'plugin_command',
+  'plugin_status',
 ];
