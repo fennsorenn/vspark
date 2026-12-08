@@ -43,6 +43,10 @@ const router = Router();
  *                         properties:
  *                           index: { type: integer }
  *                           name:  { type: string }
+ *                           id:
+ *                             type: string
+ *                             nullable: true
+ *                             description: Persistent device id (Linux), the same after replugging; null where the system has none
  *       502:
  *         description: The runtime could not be run (not found, uv missing, install failed)
  */
@@ -72,6 +76,7 @@ router.get('/learned-tracker/cameras', (_req, res) => {
         const cameras = JSON.parse(lines[lines.length - 1]) as Array<{
           index: number;
           name: string;
+          id?: string | null;
         }>;
         res.json({ ok: true, data: { cameras } });
       } catch {

@@ -180,12 +180,16 @@ dich startet und beendet. Es braucht:
 
 Die Runtime öffnet die **Kamera** selbst, schalte also das Kamera-Tracking auf
 derselben Webcam aus. Wähle die Kamera aus der Liste; **Aktualisieren** fragt
-die Runtime erneut. Die Statuszeile zeigt, ob die Runtime startet, läuft (Bilder
-pro Sekunde, Latenz) oder mit einem Fehler gestoppt ist.
+die Runtime erneut. Die Auswahl wird am Gerät festgemacht, nicht an seiner
+Position in der Liste: Eine Kamera, die ab- und wieder angesteckt wurde (auch an
+einem anderen Anschluss), wird wiedergefunden. Eine nicht verbundene Kamera
+erscheint als „(nicht verbunden)“. Die Statuszeile zeigt, ob die Runtime
+startet, läuft (Bilder pro Sekunde, Latenz) oder mit einem Fehler gestoppt ist.
 
-Scheint die Runtime festzuhängen (etwa nachdem die Kamera abgesteckt war),
-beendet **Runtime neu starten** sie und startet sie neu. Nach einem Absturz
-versucht sie es außerdem alle paar Sekunden von selbst.
+Wird die Kamera abgesteckt oder liefert sie keine Bilder mehr, meldet die
+Runtime einen Fehler und versucht es alle paar Sekunden von selbst erneut, wie
+nach einem Absturz. **Runtime neu starten** beendet sie und startet sie sofort
+neu.
 
 **An die Proportionen des Avatars anpassen** (standardmäßig aus) passt die Arme
 so an, dass deine Hände ihre Lage zum Körper und zueinander behalten, auch wenn

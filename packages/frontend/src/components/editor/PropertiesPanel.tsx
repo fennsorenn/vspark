@@ -109,6 +109,12 @@ import {
   EmotionDetectionProps,
   EmotionOverrideNote,
 } from './EmotionDetectionProps';
+import {
+  cameraConfigOf,
+  configuredCamera,
+  storedByDevice,
+  type LearnedCamera,
+} from './learnedCamera';
 import { EyeRangeSettings } from './EyeRangeSettings';
 import { vrmRegistry } from '../../vrmRegistry';
 import {
@@ -2430,6 +2436,8 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
   const cfg = (comp.config ?? {}) as {
     camera?: number;
+    cameraId?: string | null;
+    cameraName?: string | null;
     port?: number;
     retarget?: boolean;
     screenRefine?: boolean;
@@ -2450,9 +2458,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
   const [port, setPort] = useState(cfg.port ?? LEARNED_TRACKER_PORT);
   const [refineFx, setRefineFx] = useState(cfg.refineFx ?? 1);
-  const [cameras, setCameras] = useState<
-    Array<{ index: number; name: string }>
-  >([]);
+  const [cameras, setCameras] = useState<LearnedCamera[]>([]);
   const [camState, setCamState] = useState<'loading' | 'ok' | 'error'>(
     'loading'
   );
@@ -2539,14 +2545,33 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     width: 72,
     flexShrink: 0,
   };
-  // The configured camera stays selectable even when the list doesn't have it
+  // The camera is stored by its persistent id and name (the index changes when
+  // it is replugged); found the way the runtime finds it: id, then name. A
+  // config from before that has only the index.
+  const byDevice = storedByDevice(cfg);
+  const selected = configuredCamera(cfg, cameras);
+  // The configured camera stays shown even when the list doesn't have it
   // (list still loading, or the camera is unplugged).
-  const options = cameras.some((c) => c.index === camera)
+  const MISSING = -1;
+  const options = selected
     ? cameras
     : [
-        { index: camera, name: t('learned.cameraIndex', { index: camera }) },
+        {
+          index: MISSING,
+          name: byDevice
+            ? t('learned.cameraMissing', {
+                name: cfg.cameraName ?? cfg.cameraId,
+              })
+            : t('learned.cameraIndex', { index: camera }),
+        },
         ...cameras,
       ];
+  const pickCamera = (c: LearnedCamera) => save({ ...cameraConfigOf(c) });
+  // An index-only config adopts the id of the camera at that index once the
+  // list is there, so it survives the next replug without picking it again.
+  useEffect(() => {
+    if (!byDevice && selected?.id) pickCamera(selected);
+  }, [byDevice, selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stateColor: Record<string, string> = {
     running: '#4ade80',
@@ -2562,8 +2587,11 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
         <select
           className="vs-learned-camera"
           style={{ ...inputStyle, cursor: 'pointer' }}
-          value={camera}
-          onChange={(e) => save({ camera: Number(e.target.value) })}
+          value={selected ? selected.index : MISSING}
+          onChange={(e) => {
+            const c = cameras.find((x) => x.index === Number(e.target.value));
+            if (c) pickCamera(c);
+          }}
         >
           {options.map((c) => (
             <option key={c.index} value={c.index}>

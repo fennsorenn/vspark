@@ -168,12 +168,15 @@ starts and stops for you. It needs:
 
 The runtime opens the **camera** itself, so turn off camera tracking on the same
 webcam. Pick the camera from the list; **Refresh** asks the runtime again. The
-status line shows whether the runtime is starting, running (frames per second,
+choice is remembered by device, not by its position in the list, so a camera
+that was unplugged and plugged in again (also into another port) is found
+again. A camera that is not connected shows as "(not connected)". The status
+line shows whether the runtime is starting, running (frames per second,
 latency) or stopped with an error.
 
-If the runtime seems stuck (for example after the camera was unplugged),
-**Restart runtime** stops it and starts it again. After a crash it also retries
-by itself every few seconds.
+When the camera is unplugged or stops sending pictures, the runtime reports an
+error and retries by itself every few seconds, as it does after a crash.
+**Restart runtime** stops it and starts it again at once.
 
 **Fit to the avatar's proportions** (off by default) adjusts the arms so your
 hands keep their positions relative to your body and to each other, even when

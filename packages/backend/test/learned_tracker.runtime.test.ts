@@ -14,6 +14,9 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import {
   LearnedRuntime,
+  cameraArgs,
+  cameraCommand,
+  uvCommand,
   learnedRuntimeDir,
   type CommandBuilder,
   type RuntimeOptions,
@@ -60,6 +63,8 @@ const fakeCommand: CommandBuilder = (o) => ({
 const opts = (patch: Partial<RuntimeOptions> = {}): RuntimeOptions => ({
   runtimeDir: dir,
   camera: 0,
+  cameraId: null,
+  cameraName: null,
   port: 39999,
   vrmPath: null,
   retarget: false,
@@ -120,6 +125,47 @@ describe('LearnedRuntime', () => {
     await until(
       statuses,
       (s) => !!s.message?.includes('"vrm_path":"/x/avatar.vrm"')
+    );
+    expect(statuses.filter((s) => s.state === 'starting')).toHaveLength(1);
+  });
+
+  it('names the camera by id and name, or by index when neither is stored', async () => {
+    const dev = { camera: 4, cameraId: 'usb-web', cameraName: 'Web Camera' };
+    expect(cameraArgs(dev)).toEqual([
+      '--camera',
+      'usb-web',
+      '--camera-name',
+      'Web Camera',
+    ]);
+    expect(
+      cameraArgs({ camera: 4, cameraId: null, cameraName: 'Cam' })
+    ).toEqual(['--camera-name', 'Cam']);
+    expect(cameraArgs({ camera: 4, cameraId: null, cameraName: null })).toEqual(
+      ['--camera', '4']
+    );
+    expect(uvCommand(opts(dev)).args).toEqual(
+      expect.arrayContaining([
+        '--camera',
+        'usb-web',
+        '--camera-name',
+        'Web Camera',
+      ])
+    );
+    expect(cameraCommand(dev)).toEqual({
+      cmd: 'camera',
+      id: 'usb-web',
+      name: 'Web Camera',
+    });
+
+    // A changed id goes over stdin even when the index stays the same.
+    const statuses: RuntimeStatus[] = [];
+    const rt = make(statuses);
+    rt.apply(opts());
+    await until(statuses, (s) => s.state === 'running');
+    rt.apply(opts({ cameraId: 'usb-web', cameraName: 'Web Camera' }));
+    await until(
+      statuses,
+      (s) => !!s.message?.includes('"cmd":"camera","id":"usb-web"')
     );
     expect(statuses.filter((s) => s.state === 'starting')).toHaveLength(1);
   });

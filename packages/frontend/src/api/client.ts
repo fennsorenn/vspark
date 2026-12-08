@@ -1008,9 +1008,9 @@ export const getLocalIps = () =>
 /** Cameras the Learned Tracking runtime can open. Slow on the very first call
  *  (the backend has uv install the runtime). */
 export const getLearnedTrackerCameras = () =>
-  request<{ cameras: Array<{ index: number; name: string }> }>(
-    '/learned-tracker/cameras'
-  ).then((d) => d.cameras);
+  request<{
+    cameras: Array<{ index: number; name: string; id?: string | null }>;
+  }>('/learned-tracker/cameras').then((d) => d.cameras);
 
 /** Where the Learned Tracking runtime comes from (backend routes/learned-tracker.ts). */
 export interface LearnedRuntimeInfo {

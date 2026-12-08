@@ -759,6 +759,14 @@ export class VmcManager {
     rt.apply({
       runtimeDir: learnedRuntimeDir(),
       camera: Math.max(0, Math.round((config.camera as number) ?? 0)),
+      cameraId:
+        typeof config.cameraId === 'string' && config.cameraId
+          ? config.cameraId
+          : null,
+      cameraName:
+        typeof config.cameraName === 'string' && config.cameraName
+          ? config.cameraName
+          : null,
       port,
       vrmPath: this._avatarFilePath(sceneNodeId),
       retarget: config.retarget === true,
