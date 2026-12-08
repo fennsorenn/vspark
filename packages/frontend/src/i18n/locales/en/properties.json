@@ -454,6 +454,7 @@
     "loadingCameras": "Looking for cameras… (the first time, the runtime is installed first; this can take a few minutes)",
     "camerasError": "Couldn't list cameras: {{message}}",
     "cameraIndex": "Camera {{index}}",
+    "cameraMissing": "{{name}} (not connected)",
     "port": "Port",
     "runtime": "Runtime",
     "state": {

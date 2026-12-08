@@ -80,7 +80,14 @@ export type HistoryShift = 'none' | 'every' | 'alternate';
 export interface RuntimeOptions {
   /** motiontracker checkout (contains `service/`). */
   runtimeDir: string;
+  /** The camera's index: what the runtime opens when no id or name is set
+   *  (configs from before 2026-12). It changes when a camera is replugged. */
   camera: number;
+  /** The camera's persistent id (the runtime's camera list: on Linux the
+   *  by-id name, the same on any USB port), or null. Wins over the index. */
+  cameraId: string | null;
+  /** The camera's name: the runtime's fallback when the id is not connected. */
+  cameraName: string | null;
   /** UDP port the runtime sends VMC to (on 127.0.0.1). */
   port: number;
   /** Absolute path of the driven avatar's .vrm, or null for the runtime's default rest pose. */
@@ -168,6 +175,26 @@ export type CommandBuilder = (opts: RuntimeOptions) => {
   args: string[];
 };
 
+/** `--camera` by persistent id, with the name as the runtime's fallback, or by
+ *  index when neither is stored. */
+export function cameraArgs(
+  o: Pick<RuntimeOptions, 'camera' | 'cameraId' | 'cameraName'>
+): string[] {
+  if (!o.cameraId && !o.cameraName) return ['--camera', String(o.camera)];
+  return [
+    ...(o.cameraId ? ['--camera', o.cameraId] : []),
+    ...(o.cameraName ? ['--camera-name', o.cameraName] : []),
+  ];
+}
+
+/** The same choice as the stdin `camera` command. */
+export function cameraCommand(
+  o: Pick<RuntimeOptions, 'camera' | 'cameraId' | 'cameraName'>
+): Record<string, unknown> {
+  if (!o.cameraId && !o.cameraName) return { cmd: 'camera', index: o.camera };
+  return { cmd: 'camera', id: o.cameraId, name: o.cameraName };
+}
+
 export const uvCommand: CommandBuilder = (o) => ({
   cmd: 'uv',
   args: [
@@ -176,8 +203,7 @@ export const uvCommand: CommandBuilder = (o) => ({
     join(o.runtimeDir, 'service'),
     'mtservice',
     '--stdio',
-    '--camera',
-    String(o.camera),
+    ...cameraArgs(o),
     '--vmc',
     `127.0.0.1:${o.port}`,
     ...(o.vrmPath ? ['--avatar-vrm', o.vrmPath] : []),
@@ -230,8 +256,12 @@ export class LearnedRuntime {
       this.restart();
       return;
     }
-    if (prev.camera !== opts.camera)
-      this.send({ cmd: 'camera', index: opts.camera });
+    if (
+      prev.camera !== opts.camera ||
+      prev.cameraId !== opts.cameraId ||
+      prev.cameraName !== opts.cameraName
+    )
+      this.send(cameraCommand(opts));
     if (prev.vrmPath !== opts.vrmPath)
       this.send(
         opts.vrmPath
@@ -279,8 +309,9 @@ export class LearnedRuntime {
 
   /** Restart by hand (the behavior's Restart button): a fresh process, also
    *  when one is running, and at once when a retry after a crash is pending.
-   *  A runtime stuck waiting on a camera that sends nothing doesn't read its
-   *  stop command, so it ends by SIGTERM after 3 s. False when not started. */
+   *  A runtime that doesn't answer its stop command (runtimes before v0.7.0
+   *  while their camera sent nothing) ends by SIGTERM after 3 s. False when
+   *  not started. */
   restartNow(): boolean {
     if (!this.opts || this.stopping) return false;
     if (this.restartTimer) clearTimeout(this.restartTimer);

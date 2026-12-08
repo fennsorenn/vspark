@@ -454,6 +454,7 @@
     "loadingCameras": "Suche Kameras … (beim ersten Mal wird zuerst die Runtime installiert; das kann ein paar Minuten dauern)",
     "camerasError": "Kameras konnten nicht aufgelistet werden: {{message}}",
     "cameraIndex": "Kamera {{index}}",
+    "cameraMissing": "{{name}} (nicht verbunden)",
     "port": "Port",
     "runtime": "Runtime",
     "state": {
