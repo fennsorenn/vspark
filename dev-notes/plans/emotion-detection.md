@@ -1,6 +1,6 @@
 # Plan: Calibrated emotion detection behavior
 
-> **Status:** design-only
+> **Status:** in progress
 > **Follows:** the raw ARKit shapes tap (`arkit_shapes_broadcast` / `on_arkit_shapes`,
 > [`../modules/signal-graph.md`](../modules/signal-graph.md), branch `feature/arkit-shapes-tap`).
 
@@ -48,6 +48,13 @@ Decided by the owner in the 2026-12-07/08 discussion unless marked otherwise.
   different thresholds. Ambiguity and jump detection are left out until there is a reason.
 - **[decided]** The behavior replaces **only the emotion keys it is configured for**.
   Stacking with other mapped shapes is left to Expression Limits.
+- **[decided 2026-12-08]** Default and tracker sources: calibrate all three (MediaPipe
+  tracker, Learned Tracking via VMC, iFacialMocap) and check whether one pooled fit is good
+  enough for all; only if not, per-source defaults.
+- **[decided 2026-12-08]** The default assumes the owner's neutral is close enough to the
+  user's. No automatic neutral estimate; a user for whom it is not good enough calibrates.
+- **[decided 2026-12-08]** Publishing the weights derived from the owner's calibration in
+  this (public) repository is fine.
 - **[decided, Claude's default, owner did not object]** Output smoothing with a short
   attack and release per emotion; when two trackers drive one avatar, the one the profile
   was calibrated with is used and the other's frames are ignored.
@@ -60,14 +67,6 @@ Decided by the owner in the 2026-12-07/08 discussion unless marked otherwise.
 
 ## Open
 
-- **Default profile and tracker source.** A default taken with one tracker (MediaPipe via
-  Learned Tracking, say) will not fit another (iFacialMocap): one default per source kind,
-  or a default only for the source it was captured with?
-- **Default profile and neutral.** Regressors assume the calibrated neutral. For another
-  face the default needs at least a neutral: estimated automatically, or one required tap?
-- **Default profile is the owner's face data in a public repository.** Derived weights, not
-  footage, but it is the owner's call (compare motiontracker, where the owner's proportions
-  are never published).
 - **Where a profile is stored** in vspark's data model (project, global user data, …) and
   how it syncs. Not investigated yet.
 - **"Face lost"**: which signal each tracker gives for it.
