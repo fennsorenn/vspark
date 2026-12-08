@@ -15,7 +15,10 @@ import {
   i18n,
 } from './helpers/render';
 import { type Behavior } from '../src/store/editorStore';
-import { EmotionDetectionProps } from '../src/components/editor/EmotionDetectionProps';
+import {
+  EmotionDetectionProps,
+  EmotionOverrideNote,
+} from '../src/components/editor/EmotionDetectionProps';
 import { resetTestPeer, seedEditor, testPeer } from './helpers/mesh';
 import {
   defaultEmotions,
@@ -260,5 +263,23 @@ describe('EmotionDetectionProps', () => {
     expect(
       profile.captures.map((c: { emotion: string | null }) => c.emotion)
     ).toEqual(['happy']);
+  });
+
+  it('tells the mapper panel which expressions it takes over, only while it is on', () => {
+    seed({
+      emotions: [
+        { id: 'happy', targets: [{ key: 'happy' }, { key: 'Fcl_ALL_Joy' }] },
+        { id: 'sad', enabled: false, targets: [{ key: 'sad' }] },
+      ],
+    });
+    const view = renderWithProviders(<EmotionOverrideNote nodeId="avatar-1" />);
+    expect(view.container.textContent).toBe(
+      tp('overrideNote', { keys: 'happy, Fcl_ALL_Joy' })
+    );
+    view.unmount();
+    expect(
+      renderWithProviders(<EmotionOverrideNote nodeId="avatar-2" />).container
+        .textContent
+    ).toBe('');
   });
 });

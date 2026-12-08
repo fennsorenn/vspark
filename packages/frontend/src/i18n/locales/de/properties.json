@@ -709,6 +709,7 @@
     }
   },
   "emotionDetection": {
+    "overrideNote": "Emotions-Erkennung ist für diesen Avatar aktiv. Sobald kalibriert, ersetzt sie diese Ausdrücke, egal was die Zuordnung unten sagt: {{keys}}",
     "hint": "Steuert die Emotions-Ausdrücke des Avatars aus deinem Gesicht, auf dich kalibriert. Solange es aktiv ist, ersetzt es die Emotions-Zeilen der Ausdrucks-Zuordnung des Trackers.",
     "profile": "Kalibrierung",
     "profileNone": "— keine —",

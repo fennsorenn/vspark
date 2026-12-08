@@ -709,6 +709,7 @@
     }
   },
   "emotionDetection": {
+    "overrideNote": "Emotion Detection is on for this avatar. Once calibrated, it replaces these expressions, whatever the mapping below says: {{keys}}",
     "hint": "Drives the avatar's emotion expressions from your face, calibrated on you. While it is on, it replaces the emotion rows of the tracker's expression mapping.",
     "profile": "Calibration",
     "profileNone": "— none —",

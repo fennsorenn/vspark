@@ -105,7 +105,10 @@ function PickButton({ onClick }: { onClick: () => void }) {
 }
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { TrackingMixSection } from './TrackingMix';
-import { EmotionDetectionProps } from './EmotionDetectionProps';
+import {
+  EmotionDetectionProps,
+  EmotionOverrideNote,
+} from './EmotionDetectionProps';
 import { EyeRangeSettings } from './EyeRangeSettings';
 import { vrmRegistry } from '../../vrmRegistry';
 import {
@@ -2324,6 +2327,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
       >
         {t('vmc.faceMappersHeader')}
       </div>
+      <EmotionOverrideNote nodeId={comp.nodeId} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
@@ -3332,6 +3336,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
       >
         {t('vmc.faceMappersHeader')}
       </div>
+      <EmotionOverrideNote nodeId={comp.nodeId} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection

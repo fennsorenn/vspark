@@ -24,6 +24,7 @@ import { randomUUID } from '@vspark/shared/sync';
 import { HelpButton } from '../../help/HelpButton';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { collectionOf, createDoc, removeDoc } from '../../mesh/docs';
+import { useAllBehaviors } from '../../mesh/hooks';
 import { useServerStatus } from '../../mesh/runtime';
 import { useEditorStore, type Behavior } from '../../store/editorStore';
 import { NumInput } from './numericInputs';
@@ -86,6 +87,36 @@ const card: React.CSSProperties = {
   border: '1px solid #2c2c2c',
   borderRadius: 4,
 };
+
+/**
+ * Shown above a tracker's face mappers: which expressions an Emotion Detection
+ * behavior on the same avatar takes over while it is on. The mapper's own rows
+ * for them stay as they are and apply again when it is off.
+ */
+export function EmotionOverrideNote({ nodeId }: { nodeId: string }) {
+  const { t } = useTranslation('properties');
+  const keys = new Set<string>();
+  let active = false;
+  for (const b of useAllBehaviors()) {
+    if (b.nodeId !== nodeId || b.kind !== 'emotion_detection' || !b.enabled)
+      continue;
+    active = true;
+    const stored = (b.config as { emotions?: unknown } | undefined)?.emotions;
+    const emotions =
+      stored === undefined ? defaultEmotions() : normalizeEmotions(stored);
+    for (const e of emotions)
+      if (e.enabled !== false) for (const tg of e.targets) keys.add(tg.key);
+  }
+  if (!active) return null;
+  return (
+    <div
+      className="vs-emotion-override-note"
+      style={{ fontSize: 10, color: '#c0a050', lineHeight: 1.4 }}
+    >
+      {t('emotionDetection.overrideNote', { keys: [...keys].join(', ') })}
+    </div>
+  );
+}
 
 /** A capture slot: neutral or an emotion, still or talking. */
 interface Slot {
