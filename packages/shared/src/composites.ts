@@ -22,6 +22,7 @@
 import { edgeKey, toGraphDescriptor } from './signal.js';
 import type { GraphEdgeDescriptor, GraphNodeDescriptor } from './signal.js';
 import { itemsOf, type IdMap } from './idMap.js';
+import type { FieldExtras } from './actionCore.js';
 import {
   AD_LOOKS,
   GOAL_LOOKS,
@@ -214,7 +215,7 @@ export interface TemplateValue {
   css: string;
 }
 
-export interface CompositeSetting {
+export interface CompositeSetting extends FieldExtras {
   key: string;
   control: SettingControl;
   /** Section heading key (`composites:group.<group>`). */

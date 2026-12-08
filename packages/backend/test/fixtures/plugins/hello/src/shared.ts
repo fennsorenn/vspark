@@ -19,7 +19,17 @@ export default function shared(sdk: any) {
   const greet = sdk.actions.sinkStep('hello_greet', {
     nodeKind: 'hello_greet',
     fields: ['name'],
-    form: [{ path: 'name', control: 'text', label: 'field.name' }],
+    // SDK 0.2.3: a status circle (`ctx.status` 'name') and a button
+    // (command `hello_echo`) beside the field.
+    form: [
+      {
+        path: 'name',
+        control: 'text',
+        label: 'field.name',
+        status: () => 'name',
+        buttons: [{ id: 'hello_echo', icon: 'play', label: 'button.echo' }],
+      },
+    ],
     defaults: () => ({ name: '' }),
   });
   return {

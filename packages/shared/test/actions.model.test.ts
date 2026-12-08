@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  qualifyForm,
   ACTION_KIND,
   ACTION_PRESETS,
   RegistrationError,
@@ -263,6 +264,14 @@ describe('converting the former kinds', () => {
 });
 
 describe('plugin registration', () => {
+  it('marks a form field with its plugin and qualifies its button labels', () => {
+    const status = () => 'voice:a';
+    const [f] = qualifyForm('demo', [
+      { path: 'voice', control: 'select', label: 'field.voice', status, buttons: [{ id: 'test', icon: 'play', label: 'button.test' }] },
+    ])!;
+    expect(f).toMatchObject({ plugin: 'demo', label: 'plugin-demo:field.voice', status, buttons: [{ id: 'test', label: 'plugin-demo:button.test' }] });
+  });
+
   it('prefixes ids and qualifies i18n keys', () => {
     expect(() => registerStepType('demo', { ...queueStep, type: 'queue' })).toThrow(RegistrationError);
     registerStepType('demo', queueStep);

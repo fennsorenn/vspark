@@ -61,9 +61,50 @@ export type FormControl =
   | 'cooldown'
   | 'list';
 
+/** A plugin status, shown as a small circle beside a field (`status` of a
+ *  field): a `plugin_status` document the plugin's backend publishes
+ *  (`ctx.status.set`). */
+export interface PluginFieldStatus {
+  /** `missing`: not there yet (e.g. not downloaded); `busy`: in progress;
+   *  `ready`: done; `error`: failed (`message` says why). */
+  state: 'missing' | 'busy' | 'ready' | 'error';
+  /** 0..1 while busy; absent = progress unknown (the circle spins). */
+  progress?: number;
+  /** A command of the plugin the circle runs when clicked (e.g. download
+   *  now); without one the circle only shows. */
+  action?: string;
+  /** i18n key in the plugin's namespace (or plain text): the tooltip. */
+  message?: string;
+}
+
+/** Icons a field button may use. */
+export type FieldButtonIcon = 'play' | 'download' | 'refresh';
+
+/** A small button beside a field that runs one of the plugin's commands
+ *  (`ctx.commands.handle`) with the form's current values. Audio the command
+ *  returns plays in the clicking tab only, whatever the editor's sound
+ *  switch says. */
+export interface FieldButton {
+  /** The command (`ctx.commands.handle(id, …)`). */
+  id: string;
+  icon: FieldButtonIcon;
+  /** i18n key (tooltip); qualified with the plugin's namespace. */
+  label: string;
+  /** Shown only when this holds; receives a reader of the form's values. */
+  when?: (read: (path: string) => unknown) => boolean;
+}
+
+/** What a plugin field may show beside its control (plugin forms only). */
+export interface FieldExtras {
+  /** The id of the plugin status to show as a circle, for the current
+   *  values (e.g. the selected voice's download); none = no circle. */
+  status?: (read: (path: string) => unknown) => string | undefined;
+  buttons?: readonly FieldButton[];
+}
+
 /** One declarative form field. Labels / hints are i18n keys; a registered
  *  plugin's keys are qualified with its namespace (`plugin-<id>:<key>`). */
-export interface FormField {
+export interface FormField extends FieldExtras {
   /** Dotted settings path (relative to the response slot for responses). */
   path: string;
   control: FormControl;
@@ -81,6 +122,9 @@ export interface FormField {
   placeholders?: readonly string[];
   /** Shown only when this holds; receives a reader of the other settings. */
   when?: (read: (path: string) => unknown) => boolean;
+  /** Set by the host on registration: the plugin the field belongs to (its
+   *  `status` and `buttons` are that plugin's). */
+  plugin?: string;
 }
 
 export interface ActionKindDef {
@@ -533,6 +577,10 @@ export function qualifyForm(
     ...f,
     label: pluginKey(pluginId, f.label),
     ...(f.hint ? { hint: pluginKey(pluginId, f.hint) } : {}),
+    ...(f.buttons
+      ? { buttons: f.buttons.map((b) => ({ ...b, label: pluginKey(pluginId, b.label) })) }
+      : {}),
+    plugin: pluginId,
   }));
 }
 

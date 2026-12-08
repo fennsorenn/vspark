@@ -88,6 +88,26 @@ export class MediaControlManager {
     });
   }
 
+  /** Hold generated audio as a mesh blob for a few minutes, for tabs to
+   *  fetch by the returned reference. Null before the mesh is up. Throws on
+   *  empty, oversized or non-audio data. */
+  holdAudio(data: Buffer, mime: string): BlobRefValue | null {
+    const blobs = meshBlobs();
+    if (!blobs) return null;
+    if (!Buffer.isBuffer(data) || data.length === 0)
+      throw new Error('generated audio: empty data');
+    if (data.length > GENERATED_AUDIO_MAX_BYTES)
+      throw new Error(
+        `generated audio: larger than ${GENERATED_AUDIO_MAX_BYTES} bytes`
+      );
+    if (!/^audio\/[\w.+-]+$/.test(mime))
+      throw new Error(`generated audio: not an audio type: ${mime}`);
+    const hash = createHash('sha256').update(data).digest('hex');
+    return blobs.putHashed(hash, new Uint8Array(data), mime, {
+      ttlMs: GENERATED_AUDIO_TTL_MS,
+    });
+  }
+
   /** Play generated audio (not a collection asset) once in every tab of the
    *  project that may play audio: the bytes are held as a mesh blob and the
    *  cue carries its reference, which the tabs fetch over the mesh. Returns
@@ -101,20 +121,9 @@ export class MediaControlManager {
   ): string | null {
     if (!projectId) return null;
     const col = soundCueCollection();
-    const blobs = meshBlobs();
-    if (!col || !blobs) return null;
-    if (!Buffer.isBuffer(data) || data.length === 0)
-      throw new Error('generated audio: empty data');
-    if (data.length > GENERATED_AUDIO_MAX_BYTES)
-      throw new Error(
-        `generated audio: larger than ${GENERATED_AUDIO_MAX_BYTES} bytes`
-      );
-    if (!/^audio\/[\w.+-]+$/.test(mime))
-      throw new Error(`generated audio: not an audio type: ${mime}`);
-    const hash = createHash('sha256').update(data).digest('hex');
-    const audio = blobs.putHashed(hash, new Uint8Array(data), mime, {
-      ttlMs: GENERATED_AUDIO_TTL_MS,
-    });
+    if (!col) return null;
+    const audio = this.holdAudio(data, mime);
+    if (!audio) return null;
     const cueId = randomUUID();
     col.set(
       projectId,

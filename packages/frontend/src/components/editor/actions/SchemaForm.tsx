@@ -4,8 +4,10 @@
  * forms (HotkeyForm, ChatForms). Labels and hints are i18n keys already
  * qualified with the plugin's namespace at registration.
  */
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FormField } from '@vspark/shared/actions';
+import { PluginFieldExtras } from '../PluginFieldExtras';
 import type { ActionRecord } from '../../../mesh/actions';
 import { DraftNumber, DraftText, SettingCheck } from './draftInputs';
 import {
@@ -52,11 +54,14 @@ function SchemaRow({
   value,
   onSetting,
   projectId,
+  extra,
 }: {
   field: FormField;
   value: unknown;
   onSetting: OnSetting;
   projectId: string;
+  /** A plugin field's status circle / buttons, after the control. */
+  extra?: ReactNode;
 }) {
   const { t } = useTranslation('actions');
   const label = t(field.label);
@@ -89,7 +94,7 @@ function SchemaRow({
           />
         );
       return (
-        <Field label={label} hint={hint || undefined}>
+        <Field label={label} hint={hint || undefined} extra={extra}>
           <PluginAccountSelect
             className={handle(field.path)}
             provider={field.provider}
@@ -102,7 +107,7 @@ function SchemaRow({
       );
     case 'toggle':
       return (
-        <Field label="" hint={hint || undefined}>
+        <Field label="" hint={hint || undefined} extra={extra}>
           <SettingCheck
             className={handle(field.path)}
             checked={value === true}
@@ -115,7 +120,7 @@ function SchemaRow({
     case 'slider':
     case 'duration':
       return (
-        <Field label={label} hint={hint || undefined}>
+        <Field label={label} hint={hint || undefined} extra={extra}>
           <DraftNumber
             className={handle(field.path)}
             value={num}
@@ -128,7 +133,7 @@ function SchemaRow({
       );
     case 'select':
       return (
-        <Field label={label} hint={hint || undefined}>
+        <Field label={label} hint={hint || undefined} extra={extra}>
           <select
             className={handle(field.path)}
             value={str}
@@ -145,7 +150,7 @@ function SchemaRow({
       );
     case 'color':
       return (
-        <Field label={label} hint={hint || undefined}>
+        <Field label={label} hint={hint || undefined} extra={extra}>
           <input
             type="color"
             className={handle(field.path)}
@@ -162,7 +167,7 @@ function SchemaRow({
       // ones it uses that the field does not offer flagged.
       if (field.placeholders?.length && field.control !== 'list')
         return (
-          <Field label={label} hint={hint || undefined}>
+          <Field label={label} hint={hint || undefined} extra={extra}>
             <TemplateInput
               className={handle(field.path)}
               value={text}
@@ -172,7 +177,7 @@ function SchemaRow({
           </Field>
         );
       return (
-        <Field label={label} hint={hint || undefined}>
+        <Field label={label} hint={hint || undefined} extra={extra}>
           <DraftText
             className={handle(field.path)}
             value={text}
@@ -193,9 +198,13 @@ export function SchemaForm({
   action: ActionRecord;
   onSetting: OnSetting;
 }) {
+  const { t } = useTranslation('actions');
   const projectId = action.projectId;
   const s = action.settings;
   const read = (path: string) => readPath(s, path);
+  // Sent with a plugin command: each field's current value by path.
+  const values = () =>
+    Object.fromEntries(form.map((f) => [f.path, read(f.path)]));
   return (
     <div
       className="vs-action-schema-form"
@@ -210,6 +219,16 @@ export function SchemaForm({
             value={read(f.path)}
             onSetting={onSetting}
             projectId={projectId}
+            extra={
+              <PluginFieldExtras
+                extras={f}
+                pluginId={f.plugin}
+                projectId={projectId}
+                read={read}
+                values={values}
+                labelOf={(b) => t(b.label)}
+              />
+            }
           />
         ))}
     </div>

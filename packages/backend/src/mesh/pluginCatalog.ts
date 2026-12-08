@@ -5,28 +5,38 @@
  * Nothing here is granted to remote peers.
  */
 import type { Collection, MeshPeer } from '@vspark/mesh';
-import type { PluginCatalogDoc, PluginCommand, PluginHostStatus } from '@vspark/shared/types';
+import type {
+  PluginCatalogDoc,
+  PluginCommand,
+  PluginCommandReply,
+  PluginHostStatus,
+  PluginStatusDoc,
+} from '@vspark/shared/types';
 import { publishStatus } from './status.js';
 
 export const PLUGIN_CATALOG_RTYPE = 'plugin_catalog';
 export const PLUGIN_COMMAND_RTYPE = 'plugin_command';
+export const PLUGIN_STATUS_RTYPE = 'plugin_status';
 
 let _catalog: Collection<PluginCatalogDoc> | null = null;
 let _commands: Collection<{ id: string } & Record<string, unknown>> | null = null;
-let _handler: ((cmd: PluginCommand) => Promise<{ ok: boolean; error?: string }>) | null = null;
+let _statuses: Collection<PluginStatusDoc> | null = null;
+let _handler: ((cmd: PluginCommand) => Promise<PluginCommandReply>) | null = null;
 
 export function initMeshPluginCatalog(peer: MeshPeer): void {
   if (_catalog) return;
   _catalog = peer.collection<PluginCatalogDoc>(PLUGIN_CATALOG_RTYPE);
   _commands = peer.collection(PLUGIN_COMMAND_RTYPE);
-  peer.grants.grant({
-    grantee: peer.id,
-    entityRtype: PLUGIN_CATALOG_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-    rights: { read: true },
-  });
+  _statuses = peer.collection<PluginStatusDoc>(PLUGIN_STATUS_RTYPE);
+  for (const rtype of [PLUGIN_CATALOG_RTYPE, PLUGIN_STATUS_RTYPE])
+    peer.grants.grant({
+      grantee: peer.id,
+      entityRtype: rtype,
+      entityId: '*',
+      includeDescendants: false,
+      pathPrefix: '',
+      rights: { read: true },
+    });
   // Our tabs may send commands (a request is a write on the control channel).
   peer.grants.grant({
     grantee: peer.id,
@@ -48,11 +58,19 @@ export function initMeshPluginCatalog(peer: MeshPeer): void {
 export function resetMeshPluginCatalog(): void {
   _catalog = null;
   _commands = null;
+  _statuses = null;
+}
+
+/** Publish (or with `undefined` remove) one plugin status document. */
+export function setPluginStatusDoc(id: string, doc: PluginStatusDoc | undefined): void {
+  if (!_statuses) return;
+  if (doc) _statuses.set(id, '', doc, { channel: 'runtime' });
+  else if (_statuses.get(id)) _statuses.remove(id, { channel: 'runtime' });
 }
 
 /** Who answers commands (the plugin manager, set at boot). */
 export function setPluginCommandHandler(
-  fn: ((cmd: PluginCommand) => Promise<{ ok: boolean; error?: string }>) | null
+  fn: ((cmd: PluginCommand) => Promise<PluginCommandReply>) | null
 ): void {
   _handler = fn;
 }
@@ -69,4 +87,8 @@ export function publishCatalog(docs: PluginCatalogDoc[], status: PluginHostStatu
 
 export function pluginCatalogCollection(): Collection<PluginCatalogDoc> | null {
   return _catalog;
+}
+
+export function pluginStatusCollection(): Collection<PluginStatusDoc> | null {
+  return _statuses;
 }

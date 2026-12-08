@@ -10,7 +10,16 @@ export const shared: SharedFactory = (sdk) => ({
       icon: '👋',
       fields: [{ name: 'payload', type: 'record' }],
       shapeFields: ['mode'],
-      form: [{ path: 'mode', control: 'select', label: 'field.mode', options: ['a', 'b'] }],
+      form: [
+        {
+          path: 'mode',
+          control: 'select',
+          label: 'field.mode',
+          options: ['a', 'b'],
+          status: (read) => `model:${String(read('mode'))}`,
+          buttons: [{ id: 'example_test', icon: 'play', label: 'button.test', when: (read) => read('mode') === 'a' }],
+        },
+      ],
       defaults: () => ({ mode: 'a', name: '' }),
       normalize: (raw) => ({ mode: (raw as { mode?: string })?.mode ?? 'a', name: '' }),
       build: (b) => {
@@ -90,6 +99,13 @@ export const backend: BackendFactory = (sdk) => {
     activate(ctx) {
       ctx.nodes.register(ExamplePing);
       ctx.data.publish('p', { examplePing: 1 });
+      // Field controls (SDK 0.2.3): a status circle and a command.
+      ctx.status?.set('model', { state: 'busy', progress: 0.5, message: 'status.downloading' });
+      ctx.commands?.handle('example_test', async (values, { projectId, locale }) => {
+        if (typeof values.text !== 'string') return { error: 'error.noText' };
+        ctx.log.info(projectId, locale);
+        return { audio: { data: new Uint8Array([1]), mime: 'audio/wav', volume: 0.5 } };
+      });
       ctx.onDispose(() => ctx.log.info('bye'));
     },
   };

@@ -102,5 +102,21 @@
   "help": {
     "manage": "Installing and managing plugins",
     "registries": "Where the plugin list comes from"
+  },
+  "fieldControl": {
+    "state": {
+      "missing": "Not downloaded yet",
+      "busy": "Working …",
+      "ready": "Ready",
+      "error": "Failed"
+    },
+    "busyPercent": "Working … {{percent}} %",
+    "failed": "The plugin could not do that: {{error}}",
+    "error": {
+      "unknown_command": "The plugin does not offer this (any more). Is it up to date?",
+      "offline": "Not connected to the vspark server.",
+      "timeout": "The plugin took too long to answer.",
+      "unreachable": "The vspark server could not be reached."
+    }
   }
 }

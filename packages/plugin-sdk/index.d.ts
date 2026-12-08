@@ -138,7 +138,50 @@ export type FieldControl =
   | 'cooldown'
   | 'list';
 
-export interface FormField {
+/** A status shown as a small circle beside a field (`FieldExtras.status`),
+ *  published by the backend with `ctx.status.set`. Since SDK 0.2.3 (vspark
+ *  0.18.0). */
+export interface PluginFieldStatus {
+  /** `missing`: not there yet (e.g. not downloaded; a download icon);
+   *  `busy`: in progress (a ring); `ready`: done (a check); `error`: failed. */
+  state: 'missing' | 'busy' | 'ready' | 'error';
+  /** 0..1 while busy; absent = unknown (the ring spins). */
+  progress?: number;
+  /** A command (`ctx.commands.handle`) the circle runs when clicked, e.g.
+   *  "download now". Not offered while busy. */
+  action?: string;
+  /** Tooltip: an i18n key in your namespace, or plain text. Default: the
+   *  state ("Ready", "Working … 42 %"). */
+  message?: string;
+}
+
+/** Since SDK 0.2.3. */
+export type FieldButtonIcon = 'play' | 'download' | 'refresh';
+
+/** A small icon button beside a field. Clicking runs your command
+ *  (`ctx.commands.handle(id, …)`) with the form's current values; audio the
+ *  command returns plays in the clicking editor tab only (not in viewers or
+ *  OBS sources), whatever the editor's sound switch says. Since SDK 0.2.3. */
+export interface FieldButton {
+  id: string;
+  icon: FieldButtonIcon;
+  /** i18n key in your namespace: the tooltip. */
+  label: string;
+  when?: (read: (path: string) => unknown) => boolean;
+}
+
+/** A status circle and buttons beside a field, in Action step forms and in
+ *  composite extension sections. Hosts before vspark 0.18.0 ignore them.
+ *  Since SDK 0.2.3. */
+export interface FieldExtras {
+  /** The id of the status to show (`ctx.status.set(id, …)`), for the form's
+   *  current values; undefined = no circle. Nothing shows until the backend
+   *  has published that status. */
+  status?: (read: (path: string) => unknown) => string | undefined;
+  buttons?: readonly FieldButton[];
+}
+
+export interface FormField extends FieldExtras {
   /** Dotted settings path. */
   path: string;
   control: FieldControl;
@@ -414,7 +457,7 @@ export interface SettingLink {
   cssVar?: string;
 }
 
-export interface CompositeSetting {
+export interface CompositeSetting extends FieldExtras {
   key: string;
   control:
     | 'text'
@@ -785,6 +828,30 @@ export interface MediaApi {
   stop(projectId: string, cueId: string): void;
 }
 
+/** What a field button's (or status circle's) command gets besides the
+ *  form's values. Since SDK 0.2.3. */
+export interface CommandContext {
+  /** The project the form belongs to. */
+  projectId: string;
+  /** The editor's language (`en`, `de`). */
+  locale?: string;
+}
+
+/** What a command returns. Since SDK 0.2.3. */
+export interface CommandResult {
+  /** Audio played in the clicking tab only (wav, mp3, ogg …; <= 50 MiB). */
+  audio?: MediaPlayOptions;
+  /** Why it failed: an i18n key in your namespace, or text (a toast). */
+  error?: string;
+}
+
+/** Since SDK 0.2.3. */
+export type CommandHandler = (
+  /** The form's values: field path (composite setting key) → value. */
+  values: Record<string, unknown>,
+  ctx: CommandContext
+) => CommandResult | void | Promise<CommandResult | void>;
+
 export interface Logger {
   info(...args: unknown[]): void;
   warn(...args: unknown[]): void;
@@ -814,6 +881,19 @@ export interface BackendContext {
    *  versions — for downloads, caches and models. Created on first access.
    *  Since SDK 0.2.2. */
   readonly dataDir: string;
+  /** Statuses shown as circles beside your form fields (a field's `status`
+   *  names one), visible to the editor tabs of this vspark. Removed when the
+   *  plugin is disposed. Since SDK 0.2.3 (vspark 0.18.0): check that it
+   *  exists to keep working on older hosts. */
+  readonly status?: {
+    set(id: string, status: PluginFieldStatus | undefined): void;
+  };
+  /** Commands your field buttons and status circles run. A command can take
+   *  minutes (the editor waits up to 10). Returns the removal; removed when
+   *  the plugin is disposed. Since SDK 0.2.3 (vspark 0.18.0). */
+  readonly commands?: {
+    handle(id: string, fn: CommandHandler): () => void;
+  };
   readonly log: Logger;
   /** The plugin's section of config.json. */
   readonly config: Record<string, unknown>;

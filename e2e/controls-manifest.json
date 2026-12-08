@@ -32,6 +32,7 @@
   "components/editor/LogicSection.tsx": "aec31b4569f9",
   "components/editor/OverliveAccountsModal.tsx": "018b3d6f8d81",
   "components/editor/PluginAccountsSection.tsx": "ec7e75f26309",
+  "components/editor/PluginFieldExtras.tsx": "8e5a05844e9d",
   "components/editor/PluginsWindow.tsx": "a6ea8b77c57d",
   "components/editor/PresetLibrary.tsx": "5e213dcc738a",
   "components/editor/PropertiesPanel.tsx": "ff987ef19a2e",

@@ -60,6 +60,22 @@ Braucht ein Knoten, ein Aktionsschritt oder eine Widget-Einstellung ein solches
 Konto und das Projekt hat noch keines, erscheint **Unter Konten einrichten**; das
 öffnet dieses Fenster beim passenden Block.
 
+## Statuskreise und Schaltflächen {#field-controls}
+
+Manche Plugin-Einstellungen haben rechts daneben kleine Bedienelemente:
+
+- Ein **Kreis** zeigt den Zustand dessen, was die Einstellung auswählt, etwa
+  ob eine Stimme schon heruntergeladen ist: ein Pfeil (noch nicht da —
+  klicken, um es jetzt zu holen), ein sich füllender Ring (in Arbeit), ein
+  Haken (bereit) oder ein rotes Zeichen (fehlgeschlagen — mit der Maus darauf
+  zeigen, um den Grund zu sehen).
+- Eine **Schaltfläche** führt etwas mit den aktuellen Einstellungen aus, etwa
+  einen Testsatz sprechen. Der Ton dabei spielt nur in diesem Editor-Tab,
+  auch wenn **Ton** in der oberen Leiste aus ist; Zuschauer und OBS-Quellen
+  hören ihn nicht.
+
+Was die einzelnen Elemente tun, steht auf der Hilfeseite des Plugins.
+
 ## Fehlende Plugins {#missing}
 
 Ein Knoten, dessen Plugin nicht installiert ist (oder nicht läuft), erscheint

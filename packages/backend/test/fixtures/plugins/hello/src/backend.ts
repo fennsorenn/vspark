@@ -42,6 +42,22 @@ export default function backend(sdk: any) {
           ],
         },
       });
+      // SDK 0.2.3: a status circle that "downloads" when clicked, and a
+      // button that speaks (a tiny wav) or fails (name "fail").
+      const runs: Record<string, unknown>[] = [];
+      c.status.set('name', { state: 'missing', action: 'hello_fetch' });
+      c.commands.handle('hello_fetch', () => {
+        c.status.set('name', { state: 'ready' });
+        runs.push({ command: 'hello_fetch' });
+      });
+      c.commands.handle('hello_echo', (values: any, cmd: any) => {
+        runs.push({ command: 'hello_echo', values, projectId: cmd.projectId });
+        if (values.name === 'fail') return { error: 'error.echo' };
+        const wav = new Uint8Array(44 + 8);
+        wav.set([0x52, 0x49, 0x46, 0x46], 0);
+        return { audio: { data: wav, mime: 'audio/wav', volume: 0.5 } };
+      });
+      c.http.router().get('/runs', (_req: any, res: any) => res.json(runs));
       (globalThis as any).__helloActivations = ((globalThis as any).__helloActivations ?? 0) + 1;
       c.onDispose(() => {
         (globalThis as any).__helloDisposed = true;

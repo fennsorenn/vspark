@@ -27,6 +27,7 @@ import { HelpButton } from '../../../help/HelpButton';
 import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
 import { triggerBases, useNameSuggestions } from '../../../mesh/names';
+import { PluginFieldExtras } from '../PluginFieldExtras';
 import {
   DurationInput,
   StagesControl,
@@ -276,7 +277,15 @@ function ExtensionSection({
               onValue={(v) =>
                 commitSettingWrites(writeSetting(view, def, s, v))
               }
-              ctx={{ view, def: extDef, readOther: read }}
+              ctx={{
+                view,
+                def: extDef,
+                readOther: read,
+                values: () =>
+                  Object.fromEntries(
+                    ext.settings.map((o) => [o.key, read(o.key)])
+                  ),
+              }}
             />
           ))}
     </div>
@@ -289,6 +298,8 @@ interface SettingCtx {
   view: CompositeView;
   def: CompositeTypeDef;
   readOther: (key: string) => unknown;
+  /** The section's settings by key (sent with a plugin command). */
+  values?: () => Record<string, unknown>;
 }
 
 /** A label key of the composite type: plugin types keep their labels (`type.`,
@@ -308,6 +319,7 @@ function SettingRow({
   ctx: SettingCtx;
 }) {
   const { t } = useTranslation('composites');
+  const projectId = useEditorStore((st) => st.projectId);
   return (
     <div
       style={
@@ -328,6 +340,16 @@ function SettingRow({
           onValue={onValue}
           keyClass={`vs-composite-setting-${s.key}`}
           ctx={ctx}
+        />
+      )}
+      {value !== undefined && (
+        <PluginFieldExtras
+          extras={s}
+          pluginId={ctx.def.plugin}
+          projectId={projectId ?? undefined}
+          read={ctx.readOther}
+          values={ctx.values ?? (() => ({}))}
+          labelOf={(b) => t(labelKey(ctx.def, b.label))}
         />
       )}
     </div>
