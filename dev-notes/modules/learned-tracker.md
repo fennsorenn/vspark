@@ -62,7 +62,8 @@ Everything below describes the current implementation.
 - Kind lists that include it: `behaviors/refresh.ts` (`refreshVmc`), `index.ts` (startup
   `syncBehaviors` query), `routes/signal.ts` (`_stripPrefix` prefixes).
 - Frontend: `LearnedTrackerProps` in `components/editor/PropertiesPanel.tsx` (incl. the Install
-  row);
+  row); `components/editor/learnedCamera.ts` (which camera a config means, see
+  [Camera selection](#camera-selection));
   `TrackingStatus.runtime` / `LearnedRuntimeStatus` in `mesh/hooks.ts`;
   `api.getLearnedTrackerCameras`, `getLearnedRuntime`, `downloadLearnedRuntime` in `api/client.ts`; icon `BrainCircuit` in
   `components/icons.tsx`; connection dot in `SceneGraph.tsx`; `Viewport.tsx` counts it as a
@@ -73,9 +74,10 @@ Everything below describes the current implementation.
 - Tests: `packages/backend/test/learned_tracker.runtime.test.ts` (a fake runtime script speaking
   the protocol: start/ready/status, live camera/avatar changes, restart on port change, crash +
   restart, stop, missing runtime, missing executable, env override, "switches the screen refinement over stdin, at
-  start and live") and the
+  start and live", the camera arguments and stdin command by id / name / index) and the
   `VmcManager /MT/Present` block and the `/VMC/Ext/Blend/Val` test in `managers.test.ts`; `learned_tracker.download.test.ts`
-  (8 tests: download, checksum, unpack, marker, state). No Playwright spec: the learned controls had
+  (8 tests: download, checksum, unpack, marker, state);
+  `packages/frontend/test/components.learnedCamera.test.ts` (the picker's camera lookup). No Playwright spec: the learned controls had
   none before, and a seeded behavior would start the real runtime.
 
 ## How it relates to VmcManager
@@ -87,7 +89,11 @@ the graph from the stored/template program) and additionally calls `_applyRuntim
 the behavior's `LearnedRuntime` on first sight and passes it the current options:
 
 - `runtimeDir` — `learnedRuntimeDir()` (see [Runtime location](#runtime-location))
-- `camera` — `config.camera` (rounded, ≥ 0)
+- `camera` — `config.camera` (rounded, ≥ 0): the camera's index, used only when neither of the next
+  two is set
+- `cameraId` / `cameraName` — `config.cameraId` / `config.cameraName` (non-empty string, else
+  `null`): the camera's persistent device id and its name; they win over the index (see
+  [Camera selection](#camera-selection))
 - `port` — `config.port`, default `LEARNED_TRACKER_PORT` = 39541 (not 39539, so it can run next to
   a VMC receiver on its default port)
 - `vrmPath` — the avatar scene node's `file_path` made absolute (`join(process.cwd(), …)`), or
@@ -152,12 +158,16 @@ tracking on. That gap predates this feature and is unchanged for other VMC apps.
 Started as:
 
 ```
-uv run --project <runtime dir>/service mtservice --stdio --camera <N> --vmc 127.0.0.1:<port> [--avatar-vrm <file>]
+uv run --project <runtime dir>/service mtservice --stdio <camera args> --vmc 127.0.0.1:<port> [--avatar-vrm <file>]
 ```
+
+`<camera args>` (`cameraArgs(o)`): `--camera <id> --camera-name <name>` when an id or a name is stored
+(each flag only when its value is set), else `--camera <index>`.
 
 Protocol summary (authoritative: motiontracker `service/README.md` and `service/src/mtservice/cli.py`):
 
-- **Commands** (vspark → stdin): `{"cmd":"camera","index":N}`,
+- **Commands** (vspark → stdin): `{"cmd":"camera","id":…,"name":…}` when an id or a name is stored,
+  else `{"cmd":"camera","index":N}` (`cameraCommand(o)`),
   `{"cmd":"avatar","vrm_path":…}` or `{"cmd":"avatar","rest_positions":null}` (default rest pose),
   `{"cmd":"retarget","enabled":bool}` (sent at start only when on),
   `{"cmd":"refine","enabled":bool,"fx":number|null}` (screen fit and its focal length, null = the
@@ -174,7 +184,7 @@ Protocol summary (authoritative: motiontracker `service/README.md` and `service/
 - stderr: lines starting `[mtservice]` are forwarded to vspark's log; the last 20 lines are kept
   for the crash message (MediaPipe's native `W0000`/`I0000` lines are filtered out of it).
 
-Option changes (`apply`): `camera`, `vrmPath`, `retarget`, `screenRefine`, `refineFx`, `fps` and `historyShift` go to the running process over stdin; a new `port`
+Option changes (`apply`): `camera` / `cameraId` / `cameraName` (a change of any of the three sends one `camera` command), `vrmPath`, `retarget`, `screenRefine`, `refineFx`, `fps` and `historyShift` go to the running process over stdin; a new `port`
 or `runtimeDir` restarts it. Stopping sends `stop`, closes stdin (the runtime exits on stdin EOF,
 so it never outlives vspark), then SIGTERM after 3 s and SIGKILL 3 s after that if it hangs.
 
@@ -228,7 +238,10 @@ points to the download); the next `syncBehaviors` pass tries again.
 `LearnedRuntime.restartNow()`: a fresh process (also when one is running), at once when a crash retry
 is pending, backoff reset. Added 2026-11-23 after the webcam dropped off USB and the runtime waited on it:
 a runtime blocked waiting for camera frames doesn't read its stop command, so it ends by SIGTERM after
-3 s.
+3 s. That holds for runtimes before motiontracker v0.7.0. From v0.7.0 the runtime reads `stop` while
+its camera is stalled (no leftover runtime processes after a vspark restart) and exits with an error
+when the camera sends no frames for 5 s; vspark shows that as the behavior's error status and retries
+with the usual backoff.
 
 ## Runtime status
 
@@ -253,9 +266,40 @@ The properties panel shows these as a status line (state colour, fps, latency, m
 ## Configuration
 
 Behavior config (`defaultConfig`): `{ camera: 0, port: 39541, mirror: false }`. The properties panel
-edits `camera` (select filled from the runtime's camera list, with a Refresh button; the configured
-index stays selectable when the list lacks it) and `port`, and shows the VMC `CalibrationSection`
-on the `learned-tracker:` graph.
+edits the camera (`camera`, `cameraId`, `cameraName`; select filled from the runtime's camera list,
+with a Refresh button; see [Camera selection](#camera-selection)) and `port`, and shows the VMC
+`CalibrationSection` on the `learned-tracker:` graph.
+
+### Camera selection
+
+Added 2026-12-08 (commit bb5f6973). The camera is stored by its persistent device id, with the name
+as fallback, because the index (`/dev/videoN` on Linux) changes when a camera is replugged.
+
+Config fields:
+
+| Field | Meaning |
+|-------|---------|
+| `camera` | index, as before; what the runtime opens when the other two are unset (older configs) |
+| `cameraId` | `string \| null`: the `id` from the camera list |
+| `cameraName` | `string \| null`: the `name` from the camera list |
+
+The runtime (motiontracker v0.7.0) resolves id → name → error "camera not connected". A runtime
+older than v0.7.0 (e.g. one set via `learnedTracker.runtimePath`) rejects a non-numeric `--camera`.
+
+Picker (`LearnedTrackerProps`, helpers in `components/editor/learnedCamera.ts`):
+
+- `configuredCamera(cfg, cameras)` finds the connected camera a config means, the way the runtime
+  does: by id, then by name; by index for a config with neither. `storedByDevice(cfg)` is true when
+  the config has an id or a name.
+- Picking a camera stores `cameraConfigOf(camera)`: id, name and the index it has now.
+- A config with only an index adopts the id of the camera at that index once the camera list is
+  loaded (one config write, only while the panel is open, and only when that camera has an id).
+- A stored camera that is not in the list shows as "<name> (not connected)" (locale key
+  `learned.cameraMissing`, en + de) instead of meaning whatever sits at the old index. An
+  index-only config whose index is not in the list still shows as `learned.cameraIndex`.
+
+Limits: two cameras of the same model and serial share an id; there are no persistent ids off Linux
+for now (`id` is null there, so only the name fallback applies, and names there are "camera N").
 
 ### Runtime location
 
@@ -279,9 +323,9 @@ The runtime also needs `uv` on PATH. A checkout needs an exported model bundle (
 `download.ts`, same pattern as the output windows' Electron download (`output_window/runtime.ts`,
 see [compose.md](compose.md)):
 
-- **Pin** `MOTIONTRACKER_RUNTIME`: `version` (v0.6.0, screen refinement), `asset` (`motiontracker-runtime-v0.6.0.zip`),
+- **Pin** `MOTIONTRACKER_RUNTIME`: `version` (v0.7.0, cameras by device id), `asset` (`motiontracker-runtime-v0.7.0.zip`),
   `sha256`, `bytes` (download size, ~42.6 MB with the joint models, shown before the download starts), `folder` (top
-  folder in the zip, `motiontracker-v0.6.0`), `repo` (`fennsorenn/motiontracker`). Each motiontracker release bumps the pin
+  folder in the zip, `motiontracker-v0.7.0`), `repo` (`fennsorenn/motiontracker`). Each motiontracker release bumps the pin
   (motiontracker `dev-notes/modules/service.md`, Releases); a new folder means vspark offers the download again,
   the old version's folder stays in `runtime/` until deleted. The zip holds `core/`, `service/`
   and the model bundles; uv still builds the Python environment on first start.
@@ -318,7 +362,9 @@ zip and its SHA-256; upload the zip to the GitHub release; update `MOTIONTRACKER
 
 `GET /api/learned-tracker/cameras` runs `uv run --project <runtime dir>/service mtservice --list-cameras`
 (timeout 5 min, since the first call may install the runtime) and returns
-`{ ok: true, data: { cameras: [{ index, name }] } }` from the last stdout line. Failures (uv missing,
+`{ ok: true, data: { cameras: [{ index, name, id }] } }` from the last stdout line (`id`: the
+persistent device id, null where the system has none, which is anything but Linux for now; see
+[Camera selection](#camera-selection)). Failures (uv missing,
 checkout broken, unparseable output) return 502 `RUNTIME_UNAVAILABLE` with a message.
 
 ## Camera
@@ -330,9 +376,8 @@ vspark detects or prevents the conflict today.
 
 ## Open points
 
-- Not merged to `dev` yet.
-- Screen fit (`screenRefine`) needs a motiontracker release with the `refine` command and the pin bump; until then
-  it only works with a local checkout of motiontracker `feature/screen-refine`.
+- Camera by device id (branch `feature/learned-camera-id`, with the pin on motiontracker v0.7.0):
+  not merged to `dev`, not tried in the live app yet.
 - `/MT/Conf` confidences are not consumed.
 - Whether vspark should also interpolate face values itself is open (the runtime already glides
   them at 60 Hz).
