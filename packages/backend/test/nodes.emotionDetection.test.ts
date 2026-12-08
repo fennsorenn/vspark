@@ -218,6 +218,27 @@ describe('EmotionDetectionManager', () => {
     expect(captureState().handled).toBe('r1');
   });
 
+  it('ignores a request older than the last one taken up (an undo)', () => {
+    newProfile();
+    sync(BASE);
+    const ask = (id: string, at: number) => {
+      sync({
+        ...BASE,
+        captureRequest: { id, emotion: null, talking: false, seconds: 1, at },
+      });
+      for (let i = 0; i < 20; i++) {
+        face('neutral');
+        now += 100;
+      }
+    };
+    ask('r2', 2000);
+    expect(captureState().handled).toBe('r2');
+    ask('r1', 1000);
+    expect(captureState().handled).toBe('r2');
+    ask('r3', 3000);
+    expect(captureState().handled).toBe('r3');
+  });
+
   it('holds the last emotions when the tracker stops sending, then lets go', () => {
     newProfile();
     sync(BASE);

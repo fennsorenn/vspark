@@ -14,6 +14,9 @@ import { behaviorKindOf } from '../../behaviors/emotion_detection/source.js';
 export interface EmotionCaptureRequest {
   /** Unique per request; a request is carried out once. */
   id: string;
+  /** When it was asked (ms). An older request than the last one taken up is
+   *  ignored, so an undo that brings a previous request back records nothing. */
+  at?: number;
   /** The emotion's id, or `null` for neutral. */
   emotion: string | null;
   talking: boolean;
@@ -26,6 +29,8 @@ export type EmotionCaptureError = 'no-profile' | 'no-frames' | 'other-tracker';
 export interface EmotionCaptureState {
   /** Id of the last request taken up (persisted: not repeated after a restart). */
   handled: string | null;
+  /** Its `at`. */
+  handledAt: number;
   recording: {
     id: string;
     emotion: string | null;
@@ -84,6 +89,7 @@ export class EmotionCaptureNode extends Node {
     const s = this.getState<Partial<EmotionCaptureState>>() ?? {};
     return {
       handled: s.handled ?? null,
+      handledAt: s.handledAt ?? 0,
       // A recording does not survive a restart.
       recording: this.rec ? (s.recording ?? null) : null,
       last: s.last ?? null,
@@ -110,6 +116,8 @@ export class EmotionCaptureNode extends Node {
     if (!r || typeof r.id !== 'string' || r.id === '') return;
     const state = this.state();
     if (state.handled === r.id) return;
+    const at = typeof r.at === 'number' ? r.at : state.handledAt;
+    if (at < state.handledAt) return;
     const request: EmotionCaptureRequest = {
       id: r.id,
       emotion:
@@ -124,6 +132,7 @@ export class EmotionCaptureNode extends Node {
     this.rec = { request, endsAt, frames: [] };
     this.setState({
       handled: request.id,
+      handledAt: at,
       recording: {
         id: request.id,
         emotion: request.emotion,
@@ -141,6 +150,7 @@ export class EmotionCaptureNode extends Node {
     const error = this.store(rec);
     this.setState({
       handled: rec.request.id,
+      handledAt: this.state().handledAt,
       recording: null,
       last: {
         id: rec.request.id,

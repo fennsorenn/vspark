@@ -26,6 +26,7 @@
   "components/editor/composites/CompositeSettings.tsx": "fc32b57ad180",
   "components/editor/ContextMenu.tsx": "0c5708e8b0eb",
   "components/editor/CreatePalette.tsx": "1212f7a82857",
+  "components/editor/EmotionDetectionProps.tsx": "34ed5d0d22fa",
   "components/editor/EyeRangeSettings.tsx": "649d652c5d9d",
   "components/editor/Live2dBundleReportWindow.tsx": "fd0e8ffbbdcf",
   "components/editor/Live2dManifestPicker.tsx": "7d93e7701309",
