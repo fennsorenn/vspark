@@ -482,6 +482,52 @@ der schnellste Weg, eine eingestellte Konfiguration von einem Avatar auf einen
 anderen zu übertragen. „Auf Standard zurücksetzen“ stellt die mitgelieferten
 Regeln wieder her.
 
+## Emotions-Erkennung {#emotion-detection}
+
+Die Ausdrucks-Zuordnung des Trackers macht aus Gesichtsformen Emotionen nach
+festen Regeln: ein Lächeln ist etwas **happy**, gesenkte Brauen etwas **angry**.
+Diese Regeln kennen dein Gesicht nicht, können keine eigene Emotion abdecken
+und reagieren auf Sprechen.
+
+Das Verhalten **Emotions-Erkennung** lernt stattdessen dein Gesicht. Du nimmst
+von jeder Emotion ein paar Sekunden auf, und von da an zeigt der Avatar sie so
+stark wie du. Solange das Verhalten aktiv ist, ersetzt es die Emotionen, die es
+kennt, im fertigen Ausdrucks-Frame; schaltest du es aus, gelten wieder die
+Regeln der Zuordnung. Alles andere (Blinzeln, Mundformen, Lipsync) bleibt
+unberührt.
+
+**Kalibrierung.** Eine Kalibrierung enthält die Aufnahmen deines Gesichts, wie
+ein Tracker es sieht. Sie gehört zum Projekt, jeder Avatar darin kann dieselbe
+nutzen. Eine mit einem Tracker aufgenommene Kalibrierung passt nicht zu einem
+anderen: dasselbe Gesicht wird über eine Webcam anders gelesen als über ein
+iPhone. Lege pro Tracker eine an.
+
+**Aufnehmen.** Starte den Tracker und nimm in dieser Reihenfolge auf:
+
+1. **Neutral**: dein entspanntes Gesicht.
+2. **Neutral, sprechend**: dasselbe, während du einen Satz laut vorliest. So
+   lernt das Verhalten, was Sprechen allein mit deinem Gesicht macht, damit es
+   nicht mit einer Emotion verwechselt wird.
+3. Jede Emotion: Ausdruck halten und **Aufnehmen** drücken. Nach einem kurzen
+   Countdown wird drei Sekunden aufgenommen.
+4. Optional jede Emotion noch einmal mit **Sprechend aufnehmen**. Lohnt sich
+   für Emotionen, die im Mund sitzen, etwa ein Lächeln.
+
+Ein grüner Haken zeigt, was aufgenommen ist; ein Klick darauf löscht die
+Aufnahme. Wird eine Emotion als kaum von Neutral verschieden markiert, oder als
+bei einer anderen Aufnahme anschlagend, nimm sie deutlicher erneut auf.
+
+**Emotionen.** Die Liste beginnt mit den fünf Standard-Ausdrücken. Füge eigene
+hinzu und gib jeder einen oder mehrere Ausdrücke oder Morph-Targets des Avatars,
+die sie steuert. Der Balken unter einer Emotion zeigt, wie stark sie gerade
+erkannt wird.
+
+**Halten.** Wenn dein Gesicht etwas tut, das nie aufgenommen wurde (Gähnen, eine
+Hand vor dem Mund), oder der Tracker es verliert, rät das Verhalten nicht: es
+hält die letzten Emotionen einen Moment und blendet sie dann aus.
+*Empfindlichkeit* legt fest, wie ungewohnt das Gesicht sein muss; *Halten*, wie
+lange die Emotionen bleiben.
+
 ## Kamera & Mikrofon einrichten {#devices}
 
 Im **Medienfenster** wählst du aus, welche Kamera und welches Mikrofon vspark

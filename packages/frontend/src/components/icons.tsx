@@ -25,6 +25,7 @@ import {
   Folder,
   Frame,
   Gauge,
+  Smile,
   Globe,
   Grid2x2,
   Grip,
@@ -105,6 +106,7 @@ export const BEHAVIOR_ICON: Record<string, LucideIcon> = {
   manual_calibration: Ruler,
   pose_stylizer: Sparkles,
   blendshape_limiter: Gauge,
+  emotion_detection: Smile,
   api_controller: SlidersHorizontal,
 };
 

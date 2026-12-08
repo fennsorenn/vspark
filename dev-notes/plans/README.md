@@ -62,6 +62,7 @@ Design → executed → follow-ups. Each supersedes roughly what came before it.
 | [`asset-vrm-metadata.md`](./asset-vrm-metadata.md) | shipped — migration `034`                                                            |
 | [`avatar-animation.md`](./avatar-animation.md)     | shipped — migration `033`, clock-anchored schedule                                   |
 | [`face-calibration.md`](./face-calibration.md)     | shipped — config-driven ARKit heuristic + dev tuning window                          |
+| [`emotion-detection.md`](./emotion-detection.md) | in progress — calibrated emotion detection behavior (raw ARKit tap → per-user regressors → emotion expressions) |
 | [`forearm-twist-bone.md`](./forearm-twist-bone.md) | shipped — see [`../modules/twist-bones.md`](../modules/twist-bones.md)               |
 | [`material-editor.md`](./material-editor.md)       | shipped — see [`../modules/material-overrides.md`](../modules/material-overrides.md) |
 | [`phase3-data-feeds.md`](./phase3-data-feeds.md)   | shipped — data channels + template feed layer                                        |

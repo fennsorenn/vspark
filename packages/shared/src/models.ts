@@ -163,6 +163,10 @@ export const MODELS = {
   // has a parent: variables are project-wide and there is no `project` rtype.
   variable: {},
   runtime_variable: { channels: [RUNTIME] },
+  // Calibration profiles of the Emotion Detection behavior: the user's face as
+  // one tracker sees it (@vspark/shared/emotionDetection). Project-wide, like
+  // variables, so no parent; the behavior refers to a profile by id.
+  emotion_profile: {},
   // Plugins a server has loaded (one document per server × plugin, id
   // `${serverPeerId}:${pluginId}`), written only by that server. Its own tabs
   // read all of it (status, locales, help, contributions); peers it shares
@@ -211,6 +215,7 @@ export const TAB_MODELS: readonly ModelName[] = [
   // them (Start / Pause, a goal set by hand).
   'variable',
   'runtime_variable',
+  'emotion_profile',
   'plugin',
   'plugin_account',
   'plugin_app',

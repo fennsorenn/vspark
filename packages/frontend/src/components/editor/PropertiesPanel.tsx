@@ -105,6 +105,10 @@ function PickButton({ onClick }: { onClick: () => void }) {
 }
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { TrackingMixSection } from './TrackingMix';
+import {
+  EmotionDetectionProps,
+  EmotionOverrideNote,
+} from './EmotionDetectionProps';
 import { EyeRangeSettings } from './EyeRangeSettings';
 import { vrmRegistry } from '../../vrmRegistry';
 import {
@@ -2323,6 +2327,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
       >
         {t('vmc.faceMappersHeader')}
       </div>
+      <EmotionOverrideNote nodeId={comp.nodeId} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
@@ -3331,6 +3336,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
       >
         {t('vmc.faceMappersHeader')}
       </div>
+      <EmotionOverrideNote nodeId={comp.nodeId} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
@@ -4684,6 +4690,28 @@ function NameListEditor({
   );
 }
 
+/** Emotion Detection settings, given the avatar's expression and morph names. */
+function EmotionDetectionHost({ comp }: { comp: Behavior }) {
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
+    useEditorStore();
+  const nodes = useSceneNodes();
+  const meta = assetMetaForNode(
+    nodes.find((n) => n.id === comp.nodeId)?.filePath,
+    assets
+  );
+  const nameOptions = [
+    ...new Set([
+      ...liveOrMetaList(vrmExpressionsByNode[comp.nodeId], meta, 'expressions'),
+      ...liveOrMetaList(
+        vrmMorphTargetsByNode[comp.nodeId],
+        meta,
+        'morphTargets'
+      ),
+    ]),
+  ].sort();
+  return <EmotionDetectionProps comp={comp} nameOptions={nameOptions} />;
+}
+
 function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
   const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
@@ -5825,6 +5853,8 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
       return <StylizedTrackingProps comp={comp} />;
     case 'blendshape_limiter':
       return <BlendshapeLimiterProps comp={comp} />;
+    case 'emotion_detection':
+      return <EmotionDetectionHost comp={comp} />;
     default:
       return (
         <div style={{ fontSize: 12, color: '#555', fontStyle: 'italic' }}>

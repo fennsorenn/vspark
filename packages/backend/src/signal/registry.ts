@@ -33,6 +33,12 @@ import { PoseInterceptorBroadcast } from './nodes/pose_interceptor_broadcast.js'
 import { OnBlendshapesBroadcast } from './nodes/on_blendshapes_broadcast.js';
 import { BlendshapesInterceptorBroadcast } from './nodes/blendshapes_interceptor_broadcast.js';
 import { BlendshapeLimits } from './nodes/blendshape_limits.js';
+import { ArkitShapesBroadcast } from './nodes/arkit_shapes_broadcast.js';
+import { OnArkitShapes } from './nodes/on_arkit_shapes.js';
+import { EmotionProfileNode } from './nodes/emotion_profile.js';
+import { EmotionDetect } from './nodes/emotion_detect.js';
+import { EmotionApply } from './nodes/emotion_apply.js';
+import { EmotionCaptureNode } from './nodes/emotion_capture.js';
 import { Clock } from './nodes/clock.js';
 import { Time } from './nodes/time.js';
 import { SineWave } from './nodes/sine_wave.js';
@@ -188,6 +194,14 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   OnBlendshapesBroadcast,
   BlendshapesInterceptorBroadcast,
   BlendshapeLimits,
+  // Raw ARKit shapes, before the mappers (tap, not an interceptor)
+  ArkitShapesBroadcast,
+  OnArkitShapes,
+  // Emotion detection (calibrated, from the raw ARKit shapes)
+  EmotionProfileNode,
+  EmotionDetect,
+  EmotionApply,
+  EmotionCaptureNode,
   // Math / procedural nodes
   Clock,
   Time,

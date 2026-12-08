@@ -45,6 +45,7 @@ import { BREATHING_PIPELINE_TEMPLATE } from './breathing/graph.js';
 import { MANUAL_CALIBRATION_TEMPLATE } from './manual_calibration/graph.js';
 import { POSE_STYLIZER_TEMPLATE } from './pose_stylizer/graph.js';
 import { BLENDSHAPE_LIMITER_TEMPLATE } from './blendshape_limiter/graph.js';
+import { EMOTION_DETECTION_TEMPLATE } from './emotion_detection/graph.js';
 import { LIPSYNC_PIPELINE_TEMPLATE } from './lipsync/graph.js';
 import { MEDIAPIPE_PIPELINE_TEMPLATE } from './mediapipe_tracker/graph.js';
 import { API_CONTROLLER_TEMPLATE } from './api_controller/graph.js';
@@ -97,6 +98,11 @@ const TEMPLATES = new Map<string, BehaviorTemplate>(
       'blendshape_limiter',
       'blendshape_limiter:',
       BLENDSHAPE_LIMITER_TEMPLATE
+    ),
+    fixed(
+      'emotion_detection',
+      'emotion_detection:',
+      EMOTION_DETECTION_TEMPLATE
     ),
     fixed('lipsync_processor', 'lipsync:', LIPSYNC_PIPELINE_TEMPLATE),
     fixed(

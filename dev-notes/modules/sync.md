@@ -85,7 +85,7 @@ The client keeps the last applied stamp per `rtype:key` in `lastVersion`. An inc
 
 For the five migrated document rtypes (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`), REST routes no longer call `sync.document.upsert/remove` directly. Instead they call `collection.set/remove` on the `@vspark/mesh` store; the `onCommitted` tap in `packages/backend/src/mesh/index.ts` calls `sync.document.upsert/remove` on their behalf (and persists to SQLite). The legacy bridge handles the reverse: legacy `sync.document` emissions mirror into the mesh replica.
 
-A **new** document type goes on the mesh (see [mesh.md](mesh.md), "Extending"): a backend binding in `packages/backend/src/mesh/index.ts` (with a `defineResource` descriptor in `packages/backend/src/sync/resources.ts` for persistence) and a frontend feeder branch. The legacy route-emit path and the frontend `bindResource` bindings file are gone.
+A **new** document type goes on the mesh (see [mesh.md](mesh.md), "Extending"): a backend binding in `packages/backend/src/mesh/index.ts` (with a `defineResource` descriptor in `packages/backend/src/sync/resources.ts` for persistence) and a frontend feeder branch. Latest example: `emotion_profile` (migration 051, `guardEmotionProfile`; see [emotion-detection.md](emotion-detection.md); on `feature/emotion-detection`). The legacy route-emit path and the frontend `bindResource` bindings file are gone.
 
 ## Migrated vs. still on legacy WS kinds
 

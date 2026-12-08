@@ -50,6 +50,10 @@ export default defineConfig({
         replacement: shared('blendshapeLimits.ts'),
       },
       {
+        find: '@vspark/shared/emotionDetection',
+        replacement: shared('emotionDetection.ts'),
+      },
+      {
         find: '@vspark/shared/trackingMix',
         replacement: shared('trackingMix.ts'),
       },
