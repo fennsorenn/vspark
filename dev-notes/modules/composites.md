@@ -521,6 +521,18 @@ shared `composites.extensions.test.ts`; backend `nodes.showSequencer.test.ts`,
 a `prepareExtensions` (may return `[]`) and make sure its graph tolerates added `x_`
 nodes; the alert's sequencer protocol is alert-specific.
 
+## Records settings {#records-settings}
+
+**Status: implemented** (vspark 0.18.0, SDK 0.2.4; not yet released/merged to dev).
+A `CompositeSetting` may use `control: 'records'` (with `fields`, `newItem`,
+`itemLabel`, `addLabel`, as on `FormField`): a list of entries, each edited with its
+own fields. `CompositeSettings.tsx` `SettingRow` renders it with the shared
+`RecordsEditor` from `actions/SchemaForm.tsx` (label row, editor below; "unavailable"
+when the value is undefined); `read` is the section's `ctx.readOther`, command values
+`ctx.values`. For plugin types and extensions, `registerCompositeType` /
+`registerCompositeExtension` qualify the entry fields' and labels' i18n keys with the
+plugin namespace (`qualifySettings`). Details: [plugins.md](plugins.md#records-field).
+
 ## Adding a composite type
 
 1. Add a `CompositeTypeDef` to `packages/shared/src/composites.ts` and register it in

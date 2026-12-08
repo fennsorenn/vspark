@@ -226,26 +226,64 @@ test-voice button).
 - Handlers and statuses are cleared in an `onDispose` of the plugin's context.
 - User help: `plugins.md#field-controls` (en/de).
 
-## Records field control (WIP) {#records-field}
+## Records field control {#records-field}
 
-WIP (2026-12-08, branch `feature/plugin-records-field`, based on
-`feature/plugin-field-controls`). SDK 0.2.4, targeted for vspark 0.18.0 (released
-together with field controls / SDK 0.2.3). First user: the TTS plugin's advanced
-mode (voice list + inline tags).
+**Status: implemented** (vspark 0.18.0, SDK 0.2.4; not yet released/merged to dev —
+branch `feature/plugin-records-field`, commit `08038123`, based on
+`feature/plugin-field-controls`). Released together with field controls / SDK 0.2.3.
+First user: the TTS plugin's advanced mode (separate repo `vspark_tts`, branch
+`feature/advanced-tts`).
 
-- New generic control `control: 'records'` on `FormField`
-  (`packages/shared/src/actionCore.ts`) and `CompositeSetting`
-  (`packages/shared/src/composites.ts`): a list of entries, each an object edited
-  with sub-fields (`fields: FormField[]`, paths relative to the entry), with
-  `itemLabel` / `addLabel` i18n keys. Rendered by `SchemaForm` (action steps) and
-  `CompositeSettings` (composite sections such as the alert).
-- Inside an entry, `when` / `status` / `buttons` read the entry's values, and
-  commands receive the entry's values.
-- New `StepInput` option `escape` (string of characters): the step input's
-  formatter (`text_format` node) backslash-escapes those characters in substituted
-  placeholder values, so a plugin can tell template text from viewer-supplied text.
-  See [actions.md](actions.md#trigger-fields-and-step-inputs).
-- Still open (not given): exact type names, editor handles, help anchors, tests.
+### Model
+
+- `FormControl` (`packages/shared/src/actionCore.ts`) gains `'records'`; `FormField`
+  gains `fields?: readonly FormField[]` (one entry's fields, paths relative to the
+  entry), `newItem?: () => Record<string, unknown>` (a new entry's values, default
+  `{}`), `itemLabel?` (i18n key of an entry heading, `{{n}}` = its number; used when
+  the entry's first field is empty) and `addLabel?` (i18n key of the add button).
+  The value is an array of objects (non-object items are ignored by the editor).
+- `qualifyForm` recurses into `fields` and qualifies `itemLabel` / `addLabel` with
+  the plugin namespace (`pluginKey`).
+- `SettingControl` / `CompositeSetting` (`packages/shared/src/composites.ts`) gain the
+  same control and properties. A private `qualifySettings` qualifies `records`
+  settings (entry fields via `qualifyForm`, labels) in both
+  `registerCompositeExtension` and `registerCompositeType`.
+
+### Editor
+
+- `components/editor/actions/SchemaForm.tsx` exports `RecordsEditor`: entries as
+  collapsible cards (heading = the first field's value, else `itemLabel`), ↑ / ↓ / ✕
+  buttons, and "+ Add" with a `HelpButton` to help topic `plugins`, anchor `records`.
+  An internal `SchemaFields` renders the rows of the top form and of each entry (with
+  `PluginFieldExtras`); `withPath(obj, path, value)` (exported) writes a dotted path
+  into a copy.
+- Inside an entry, a path whose first segment is one of the entry's fields reads the
+  entry; any other path reads the outer form. So `when` / `status` / `buttons` can
+  look at both. Commands get the outer form's values with the entry's values on top.
+- `CompositeSettings.tsx` `SettingRow` renders `RecordsEditor` for control
+  `records` — label row, editor below (see
+  [composites.md](composites.md#records-settings)).
+- Handles: `vs-records`, `vs-records-entry`, `vs-records-toggle`, `vs-records-up`,
+  `vs-records-down`, `vs-records-remove`, `vs-records-add` (manifest blessed).
+- i18n: `actions` namespace `form.records.{item,add,up,down,remove,help}` (en + de).
+  User help: `plugins.md` `{#records}` (en + de).
+
+### Step input `escape`
+
+`StepInput.escape` — see
+[actions.md](actions.md#trigger-fields-and-step-inputs). Added in the same SDK
+release so a plugin step (e.g. TTS inline tags) can tell its template text from
+viewer-supplied text.
+
+### SDK and tests
+
+- Plugin SDK 0.2.4 (`packages/plugin-sdk`): `index.d.ts` types, README changelog,
+  `test/example.ts`.
+- Tests: frontend `plugins.recordsField.test.tsx`; shared `actions.model.test.ts`
+  (qualify + escape) and `composites.extensions.test.ts` (qualify); backend
+  `nodes.formatters.test.ts` (escape). The `hello` fixture's `hello_greet` step has a
+  `friends` records field; e2e `cov-plugins.spec.ts` adds, edits, presses a button in
+  and removes an entry.
 
 ## Mesh documents
 
