@@ -2,8 +2,8 @@
 
 **Status: in progress — the trigger → steps model is implemented (plan phases
 1–3) and plugin API 2 is implemented in this repo (phase 4), on branch
-`feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk`
-0.2.0 / 0.2.1 are published to npm; the Spotify / template ports are unreleased branches.
+`feature/action-triggers-steps`, released in vspark v0.16.0; `@vspark/plugin-sdk`
+0.2.0 / 0.2.1 / 0.2.2 are published to npm; the Spotify / template ports are unreleased branches.
 Step inputs as templates (phase 4b, commit `5354f9a6`) is implemented on the
 same branch, unreleased. Phase 5 (e2e, controls bless) remains.**
 
@@ -731,9 +731,8 @@ loaders register them (the editor skips converters) — see
   (`TriggerTypeDef` with `fields` / `rank` / `recordKeys`, `TriggerField`,
   `TriggerParts`, `StepTypeDef`, `StepInput`, `RankOuts`, `StepContext` incl.
   `format`, `ActionPresetDef`, `LegacyConverter`, `SinkStepDef` incl.
-  `inputs`, `TemplateBuilder` incl. `value()`); not yet published to npm
-  (publishing needs the user's go-ahead; tag `plugin-sdk-v0.2.1` → GitHub
-  workflow).
+  `inputs`, `TemplateBuilder` incl. `value()`); published to npm (tag
+  `plugin-sdk-v0.2.1` → GitHub workflow; 0.2.2 since 2026-12-08).
 
 ## Known gaps (observed, not decided)
 

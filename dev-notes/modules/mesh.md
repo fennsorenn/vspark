@@ -858,7 +858,7 @@ reference the blob, at egress — see [Blobs](#blobs).
 
 ## Blobs
 
-**Status: Implemented** on branch `feature/mesh-blobs` (not merged; W5 core of
+**Status: Implemented** (released in vspark v0.17.0; W5 core of
 [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md), plan
 [plans/mesh-blobs.md](../plans/mesh-blobs.md)). Code: `packages/mesh/src/blobs.ts`
 (`BlobService`), wired into `MeshPeer` (`peer.ts`) and the wire (`wire.ts`).

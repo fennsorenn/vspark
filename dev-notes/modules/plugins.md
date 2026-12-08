@@ -5,7 +5,7 @@
 [plans/spotify-plugin.md](../plans/spotify-plugin.md)). Phase 5 (the plugin repo's
 CI, the npm publish of the SDK) lives outside this repo. **Plugin API 2** (Actions
 remodel phase 4, [plans/action-triggers-steps.md](../plans/action-triggers-steps.md)):
-implemented on branch `feature/action-triggers-steps`, not yet released;
+implemented on branch `feature/action-triggers-steps`, released in vspark v0.16.0;
 `@vspark/plugin-sdk` 0.2.0 is published to npm; 0.2.1 (2026-12-06, commit
 `aa28865a`) adds an optional `category` on `PartDef` / `ActionPresetDef` /
 `SinkStepDef`, and later on the same branch the composite `'template'` setting control
@@ -18,8 +18,8 @@ published (done: `TriggerField`, trigger `fields` / `rank` / `recordKeys`,
 plugin template are ported. See
 [actions.md](actions.md#trigger-fields-and-step-inputs).
 
-**Generic host hooks for the TTS plugin — implemented (2026-12-07, branch
-`feature/plugin-audio-hooks`, vspark 0.17.0, SDK 0.2.2;
+**Generic host hooks for the TTS plugin — implemented (2026-12-07, released in
+vspark v0.17.0; SDK 0.2.2 published to npm, tag `plugin-sdk-v0.2.2`;
 [plans/tts-plugin.md](../plans/tts-plugin.md)):** `ctx.media` play/stop of generated
 audio and `ctx.dataDir` (see [Backend host](#backend-host-packagesbackendsrcplugins)),
 `api_key` account providers and account pickers with an Accounts setup link
@@ -27,7 +27,9 @@ audio and `ctx.dataDir` (see [Backend host](#backend-host-packagesbackendsrcplug
 ([composites.md](composites.md#composite-extensions)), `sdk.text.render`.
 **Decided (user, 2026-12-07):** no apiVersion bump (still API 2); plugin SDK minor
 bump; a plugin that needs the hooks gates on `"vspark": ">=0.17.0"` in `plugin.json`.
-The TTS plugin itself (repo `vspark_tts`) is not started yet.
+The TTS plugin (id `tts`, separate public repo `fennsorenn/vspark_tts`) is released as
+v0.1.0 (2026-12-08; stable channel, apiVersion 2, `"vspark": ">=0.17.0"`, depends on
+`@vspark/plugin-sdk` `^0.2.2` from npm) and listed in `plugins/registry.json`.
 
 A plugin extends vspark without a release: signal-graph nodes, Action trigger
 types, step types and presets, composites (layer widgets), account providers, i18n strings and help
@@ -76,8 +78,8 @@ register into maps the engine never reads. So every entry is a factory receiving
 host's SDK, and node classes are defined inside it. `registerNodeKinds` refuses a class
 without the host's `@SignalNode` metadata (that mistake surfaces at load, not in a
 graph). Types: `packages/plugin-sdk` (types only; `apiVersion` 2, package version
-0.2.2 — the README states the package version is `0.<apiVersion>.x`; 0.2.0 and 0.2.1
-are published to npm; whether 0.2.2 is published is not recorded here). The README
+0.2.2 — the README states the package version is `0.<apiVersion>.x`; 0.2.0, 0.2.1 and 0.2.2
+are published to npm; 0.2.2 on 2026-12-08, tag `plugin-sdk-v0.2.2`, trusted publishing). The README
 carries a per-version changelog (0.2.2: `ctx.media`, `ctx.dataDir`, `api_key`
 providers, account pickers, `compositeExtensions`, `sdk.text.render`).
 
@@ -177,8 +179,7 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
 - `ctx.media.play(projectId, { data, mime, volume? })` → cue id (or null without a
   live mesh) — plays generated audio once in every audible tab of the project through
   `MediaControlManager.playAudio` (the bytes go into the mesh blob store and the
-  `sound_cue` carries a blob reference that tabs fetch over the mesh — on
-  `feature/mesh-blobs`, replacing the former HTTP route; see
+  `sound_cue` carries a blob reference that tabs fetch over the mesh, replacing the former HTTP route; see
   [media.md](media.md#generated-audio-plugin-generated-sound)); throws on empty,
   oversized (> 50 MB) or non-`audio/*` data. `ctx.media.stop(projectId, cueId)`
   stops it. The plugin-facing API is unchanged by the move to blobs. The context

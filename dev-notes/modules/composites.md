@@ -453,8 +453,7 @@ only the event-driven feed fields (spread `live` fields you want to keep).
 
 ## Composite extensions
 
-**Status: Implemented** (2026-12-07, branch `feature/plugin-audio-hooks`, commit
-`666a8896`; for the TTS plugin, [plans/tts-plugin.md](../plans/tts-plugin.md)).
+**Status: Implemented** (2026-12-07, commit `666a8896`, released in vspark v0.17.0; for the TTS plugin, [plans/tts-plugin.md](../plans/tts-plugin.md)).
 **Decided (user, 2026-12-06):** generic host hook — nothing in the host knows any
 particular extension. **Decided (user, 2026-12-07):** when the plugin is missing, its
 nodes are skipped and the composite keeps working; the overrun behaviour is configurable

@@ -66,8 +66,7 @@ varies:
 - **server↔server** → `ServerMesh` WebRTC. Also carries `@vspark/mesh` binary
   frames (blob chunks, see [mesh.md](mesh.md#blobs)) on the `doc` data channel:
   a frame is told apart from JSON as a Buffer whose first byte isn't `{`; sends
-  are paced, and `ServerMeshTransport` forwards them as `'binaryFrame'`
-  (`feature/mesh-blobs`).
+  are paced, and `ServerMeshTransport` forwards them as `'binaryFrame'`.
 - **client↔remote-browser** → browser-to-browser WebRTC (`clientMesh`, legacy
   envelopes only). The `@vspark/mesh` peer has its own tab↔tab links
   (`WebRtcTransport`), discovered through core `roster` messages and signaled
