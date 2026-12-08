@@ -195,6 +195,11 @@ settings: {
   template; a number input is an arithmetic expression over the same
   placeholders (numbers, `+ - * / %`, parentheses — `evalArithmetic`; not a
   number → no value).
+  WIP (2026-12-08, SDK 0.2.4, branch `feature/plugin-records-field`): option
+  `escape?: string` — the input's `text_format` node backslash-escapes those
+  characters in substituted placeholder values (template text stays as written).
+  Plugin `SchemaForm`s also gain the `records` control, see
+  [plugins.md](plugins.md#records-field).
 - Placeholders are `${name}` or dot paths into a record (`${payload.song}`,
   `${groups.name}`); the renderer's regex and `pathLookup` resolve both.
   Helpers (`actionModel.ts`): `templatePlaceholders(template)`,

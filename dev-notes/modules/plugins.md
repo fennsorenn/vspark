@@ -226,6 +226,27 @@ test-voice button).
 - Handlers and statuses are cleared in an `onDispose` of the plugin's context.
 - User help: `plugins.md#field-controls` (en/de).
 
+## Records field control (WIP) {#records-field}
+
+WIP (2026-12-08, branch `feature/plugin-records-field`, based on
+`feature/plugin-field-controls`). SDK 0.2.4, targeted for vspark 0.18.0 (released
+together with field controls / SDK 0.2.3). First user: the TTS plugin's advanced
+mode (voice list + inline tags).
+
+- New generic control `control: 'records'` on `FormField`
+  (`packages/shared/src/actionCore.ts`) and `CompositeSetting`
+  (`packages/shared/src/composites.ts`): a list of entries, each an object edited
+  with sub-fields (`fields: FormField[]`, paths relative to the entry), with
+  `itemLabel` / `addLabel` i18n keys. Rendered by `SchemaForm` (action steps) and
+  `CompositeSettings` (composite sections such as the alert).
+- Inside an entry, `when` / `status` / `buttons` read the entry's values, and
+  commands receive the entry's values.
+- New `StepInput` option `escape` (string of characters): the step input's
+  formatter (`text_format` node) backslash-escapes those characters in substituted
+  placeholder values, so a plugin can tell template text from viewer-supplied text.
+  See [actions.md](actions.md#trigger-fields-and-step-inputs).
+- Still open (not given): exact type names, editor handles, help anchors, tests.
+
 ## Mesh documents
 
 | rtype | Channel | Written by | Read by | Notes |
