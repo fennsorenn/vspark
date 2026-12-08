@@ -14,6 +14,9 @@ import {
   emotionOverrides,
   emotionStrengths,
   fitEmotionModel,
+  normalizeEmotionProfileDoc,
+  EMOTION_CAPTURE_MAX_FRAMES,
+  EMOTION_PROFILE_MAX_CAPTURES,
   quantizeFrame,
   solveSpd,
   thinFrames,
@@ -437,5 +440,56 @@ describe('emotionOverrides', () => {
     expect(
       emotionOverrides([{ id: 'happy', targets: [{ key: 'k' }] }], model, []).get('k')
     ).toBe(0);
+  });
+});
+
+describe('normalizeEmotionProfileDoc', () => {
+  const f = (v: number) => new Array<number>(D).fill(v);
+
+  it('refuses a document without an id or a project', () => {
+    expect(() => normalizeEmotionProfileDoc(null)).toThrow();
+    expect(() => normalizeEmotionProfileDoc({ id: 'p' })).toThrow();
+    expect(() => normalizeEmotionProfileDoc({ projectId: 'x' })).toThrow();
+  });
+
+  it('keeps well-formed captures, one per state, thinned and rounded', () => {
+    const many = Array.from({ length: 100 }, (_, i) => f(i / 1000 + 0.00049));
+    const doc = normalizeEmotionProfileDoc({
+      id: 'p',
+      projectId: 'x',
+      name: 7,
+      source: 'vmc_receiver',
+      createdAt: '2026-12-08',
+      captures: [
+        { emotion: null, talking: false, frames: many },
+        { emotion: '', talking: 'yes', frames: [f(1)] },
+        { emotion: 'happy', talking: true, frames: [f(0.5), [1], 'x'] },
+        { emotion: 'happy', talking: true, frames: [f(0.9)] },
+        { emotion: 'sad', frames: 'nope' },
+        null,
+      ],
+    });
+    expect(doc.name).toBe('');
+    expect(doc.source).toBe('vmc_receiver');
+    expect(doc.createdAt).toBe('2026-12-08');
+    expect(doc.captures.map((c) => [c.emotion, c.talking, c.frames.length])).toEqual([
+      [null, false, EMOTION_CAPTURE_MAX_FRAMES],
+      ['happy', true, 1],
+    ]);
+    expect(doc.captures[0].frames[0][0]).toBe(0);
+    expect(doc.captures[0].frames[1][0]).toBe(0.002);
+  });
+
+  it('caps the number of captures and tolerates missing fields', () => {
+    const captures = Array.from({ length: EMOTION_PROFILE_MAX_CAPTURES + 5 }, (_, i) => ({
+      emotion: `e${i}`,
+      talking: false,
+      frames: [f(0.1)],
+    }));
+    const doc = normalizeEmotionProfileDoc({ id: 'p', projectId: 'x', captures });
+    expect(doc.captures).toHaveLength(EMOTION_PROFILE_MAX_CAPTURES);
+    expect(doc.source).toBe('');
+    expect(doc.createdAt).toBeUndefined();
+    expect(normalizeEmotionProfileDoc({ id: 'p', projectId: 'x' }).captures).toEqual([]);
   });
 });

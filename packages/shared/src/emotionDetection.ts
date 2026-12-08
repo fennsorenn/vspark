@@ -70,6 +70,62 @@ export interface EmotionProfile {
   captures: EmotionCapture[];
 }
 
+/** A profile as a project document (`emotion_profile`, one per profile). */
+export interface EmotionProfileDoc {
+  id: string;
+  projectId: string;
+  name: string;
+  source: string;
+  captures: EmotionCapture[];
+  createdAt?: string;
+}
+
+/** Frames kept per capture; more are thinned out evenly. */
+export const EMOTION_CAPTURE_MAX_FRAMES = 40;
+/** Captures a profile may hold (neutral and each emotion, still and talking). */
+export const EMOTION_PROFILE_MAX_CAPTURES = 64;
+
+/**
+ * A profile document in its stored form: well-formed captures only, one per
+ * (emotion, talking), frames thinned and rounded. Throws when the document is
+ * not a profile of a project at all.
+ */
+export function normalizeEmotionProfileDoc(d: unknown): EmotionProfileDoc {
+  const o = (d ?? {}) as Record<string, unknown>;
+  if (typeof o.id !== 'string' || o.id === '')
+    throw new Error('An emotion profile needs an id.');
+  if (typeof o.projectId !== 'string' || o.projectId === '')
+    throw new Error('An emotion profile needs a project.');
+  const seen = new Set<string>();
+  const captures: EmotionCapture[] = [];
+  for (const c of Array.isArray(o.captures) ? o.captures : []) {
+    const cap = (c ?? {}) as Record<string, unknown>;
+    const emotion =
+      typeof cap.emotion === 'string' && cap.emotion !== '' ? cap.emotion : null;
+    const talking = cap.talking === true;
+    const frames = (Array.isArray(cap.frames) ? cap.frames : []).filter(
+      validFrame
+    );
+    const key = `${emotion ?? ''}\u0000${talking}`;
+    if (frames.length === 0 || seen.has(key)) continue;
+    if (captures.length >= EMOTION_PROFILE_MAX_CAPTURES) break;
+    seen.add(key);
+    captures.push({
+      emotion,
+      talking,
+      frames: thinFrames(frames, EMOTION_CAPTURE_MAX_FRAMES).map(quantizeFrame),
+    });
+  }
+  return {
+    id: o.id,
+    projectId: o.projectId,
+    name: typeof o.name === 'string' ? o.name.slice(0, 120) : '',
+    source: typeof o.source === 'string' ? o.source.slice(0, 120) : '',
+    captures,
+    ...(typeof o.createdAt === 'string' && { createdAt: o.createdAt }),
+  };
+}
+
 export interface EmotionFitOptions {
   /** Ridge strength relative to the mean channel variance. Default 0.05. */
   ridge?: number;
@@ -150,10 +206,13 @@ const dot = (a: readonly number[], b: readonly number[]): number => {
   return s;
 };
 
-const validFrame = (f: unknown): f is number[] =>
-  Array.isArray(f) &&
-  f.length === D &&
-  f.every((x) => typeof x === 'number' && Number.isFinite(x));
+function validFrame(f: unknown): f is number[] {
+  return (
+    Array.isArray(f) &&
+    f.length === EMOTION_CHANNELS.length &&
+    f.every((x) => typeof x === 'number' && Number.isFinite(x))
+  );
+}
 
 // ────────────────────────────────────────────────────────────────────────────
 // Linear algebra (small, dense, symmetric)
