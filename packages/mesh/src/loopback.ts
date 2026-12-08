@@ -6,7 +6,11 @@
  *
  * Test infrastructure, but also the reference MeshTransport implementation.
  */
-import type { MeshTransport, PeerLink, TransportHandlers } from './transport.js';
+import type {
+  MeshTransport,
+  PeerLink,
+  TransportHandlers,
+} from './transport.js';
 import type { MeshMessage } from './wire.js';
 
 export interface LoopbackPair {
@@ -47,13 +51,27 @@ export function createLoopbackPair(aId: string, bId: string): LoopbackPair {
         if (connected) handlers()?.message(fromId, msg);
       });
     },
+    sendBinary: (frame: Uint8Array) => {
+      if (!connected) return;
+      // A real link delivers a copy; so does this one.
+      const copy = frame.slice();
+      post(() => {
+        if (connected) handlers()?.binary?.(fromId, copy);
+      });
+    },
     // Loopback never backpressures; lossy === reliable here.
   });
 
   const tryConnect = (): void => {
     if (!connected || !ha || !hb) return;
-    ha.peerConnected(bId, linkTo(aId, () => hb));
-    hb.peerConnected(aId, linkTo(bId, () => ha));
+    ha.peerConnected(
+      bId,
+      linkTo(aId, () => hb)
+    );
+    hb.peerConnected(
+      aId,
+      linkTo(bId, () => ha)
+    );
   };
 
   // `set` stores the handler and attempts the handshake itself.

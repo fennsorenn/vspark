@@ -40,5 +40,11 @@
     "label": "Plugins",
     "title": "Plugins installieren und verwalten",
     "badge": "Plugin-Updates oder ein Neustart warten"
+  },
+  "audio": {
+    "labelOn": "Ton an",
+    "labelOff": "Ton aus",
+    "on": "Dieser Editor-Tab spielt Audio ab: Sounds, Sprachausgabe, Audio und Video. Klicken zum Stummschalten. Viewer spielen Audio immer ab.",
+    "off": "Dieser Editor-Tab ist stumm: Sounds, Sprachausgabe, Audio und Video laufen nur in den Viewern. Klicken, um sie auch hier zu hören."
   }
 }

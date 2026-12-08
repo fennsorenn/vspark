@@ -30,7 +30,8 @@
     "limits": "Grenzen",
     "events": "Ereignisse",
     "list": "Liste",
-    "ad": "Werbepause"
+    "ad": "Werbepause",
+    "extensions": "Erweiterungen"
   },
   "setting": {
     "trigger": "Auslöser",
@@ -99,7 +100,9 @@
     "labelRaid": "Text für Raids",
     "maxEntries": "Angezeigte Einträge",
     "metric": "Sortiert nach",
-    "template": "Design"
+    "template": "Design",
+    "readyTimeout": "Auf Erweiterungen warten (s)",
+    "overrun": "Wenn eine Erweiterung länger dauert"
   },
   "option": {
     "trigger": {
@@ -189,6 +192,11 @@
       "podium": "Siegertreppchen",
       "banner": "Banner",
       "minimal": "Minimal"
+    },
+    "overrun": {
+      "outlive": "Nach dem Alert zu Ende laufen lassen",
+      "extend": "Alert stehen lassen, bis sie fertig ist",
+      "cut": "Mit dem Alert beenden"
     }
   },
   "unavailable": "nicht verfügbar (Teil entfernt)",
@@ -206,7 +214,8 @@
     "parts": "Warum die Teile eines Widgets an ihrem Platz bleiben.",
     "widgets": "Was dieses Widget macht und wie du es einrichtest.",
     "template": "Ein Design wählen und den Code bearbeiten.",
-    "demo": "Demodaten: Beispielinhalt zum Einrichten."
+    "demo": "Demodaten: Beispielinhalt zum Einrichten.",
+    "extensions": "Erweiterungen aus Plugins (z. B. Sprachausgabe) und wie der Alert auf sie wartet."
   },
   "timer": {
     "start": "Starten",

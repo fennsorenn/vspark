@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n';
 import { ACTION_PRESETS, STEP_TYPES, TRIGGER_TYPES, unregisterActionContributions } from '@vspark/shared/actions';
-import { COMPOSITE_TYPES, unregisterCompositeContributions } from '@vspark/shared/composites';
+import { COMPOSITE_TYPES, extensionsOf, unregisterCompositeContributions } from '@vspark/shared/composites';
 import type { PluginDoc } from '@vspark/shared/types';
 import { docExists, getDocMarkdown } from '../src/help/docs';
 import { COMPOSITE_DEFS, unregisterCompositeDefs } from '../src/components/editor/composites/compositeModel';
@@ -40,7 +40,9 @@ const doc = (over: Partial<PluginDoc>): PluginDoc => ({
   ...over,
 });
 
-const sharedFactory = (sdk: { apiVersion: number; actions: { sinkStep(type: string, def: { nodeKind: string }): unknown } }) => ({
+let sdkSeen: { composites?: { nodeWrites?: unknown } } | undefined;
+const sharedFactory = (sdk: { apiVersion: number; composites?: { nodeWrites?: unknown }; actions: { sinkStep(type: string, def: { nodeKind: string }): unknown } }) => ({
+  _seen: (sdkSeen = sdk),
   triggerTypes: [
     {
       type: 'hello_wave',
@@ -61,6 +63,9 @@ const sharedFactory = (sdk: { apiVersion: number; actions: { sinkStep(type: stri
   legacyConverters: { hello_old: () => null },
   compositeTypes: [{ type: 'hello_banner', rootRtype: 'compose_layer', parts: { panel: 'compose_layer' }, settings: [] }],
   compositePresets: [{ type: 'hello_banner', name: 'composite.banner.name' }],
+  compositeExtensions: [
+    { id: 'hello_wave', type: 'alert', group: 'wave', enabled: () => undefined, enable: () => [], disable: () => [], settings: [] },
+  ],
 });
 
 const importModule = async (url: string) =>
@@ -106,6 +111,8 @@ describe('editor plugin loader', () => {
     expect(STEP_TYPES.hello_greet?.plugin).toBe('hello');
     expect(ACTION_PRESETS.find((p) => p.id === 'hello_wave_greet')?.plugin).toBe('hello');
     expect(COMPOSITE_TYPES.hello_banner?.plugin).toBe('hello');
+    expect(extensionsOf('alert').find((e) => e.id === 'hello_wave')?.plugin).toBe('hello');
+    expect(typeof sdkSeen?.composites?.nodeWrites).toBe('function');
     expect(COMPOSITE_DEFS.find((d) => d.type === 'hello_banner')).toMatchObject({
       presetId: 'plugin:hello:hello_banner',
       label: 'Hello banner',
@@ -129,6 +136,7 @@ describe('editor plugin loader', () => {
     src.emit();
     await new Promise((r) => setTimeout(r, 0));
     expect(COMPOSITE_DEFS.filter((d) => d.type === 'hello_banner')).toHaveLength(1);
+    expect(extensionsOf('alert').filter((e) => e.id === 'hello_wave')).toHaveLength(1);
     expect(ACTION_PRESETS.filter((p) => p.id === 'hello_wave_greet')).toHaveLength(1);
   });
 

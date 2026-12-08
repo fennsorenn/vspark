@@ -36,6 +36,36 @@
           "sha256": "a5c89a6f0e6253b2f130b33ecaf076c54e478adb81f41921d6dff840a82b61c6"
         }
       ]
+    },
+    {
+      "id": "tts",
+      "name": {
+        "en": "Text to Speech",
+        "de": "Sprachausgabe"
+      },
+      "description": {
+        "en": "Speaks chat messages, alerts and any text in your viewers — through an OpenAI-compatible server, ElevenLabs, or voices that run on this computer.",
+        "de": "Spricht Chatnachrichten, Alerts und beliebige Texte in deinen Viewern – über einen OpenAI-kompatiblen Server, ElevenLabs oder Stimmen, die auf diesem Computer laufen."
+      },
+      "author": "Fenn Sorenn",
+      "homepage": "https://github.com/fennsorenn/vspark_tts",
+      "network": [
+        "api.openai.com",
+        "api.elevenlabs.io",
+        "huggingface.co",
+        "registry.npmjs.org",
+        "api.nuget.org"
+      ],
+      "versions": [
+        {
+          "version": "0.1.0",
+          "apiVersion": 2,
+          "vspark": ">=0.17.0",
+          "channel": "stable",
+          "url": "https://github.com/fennsorenn/vspark_tts/releases/download/v0.1.0/tts-0.1.0.zip",
+          "sha256": "2572091ee03c1da2ee3548ac23666e58bee8e7e4c330c2c3d7ad04e03cce592a"
+        }
+      ]
     }
   ]
 }

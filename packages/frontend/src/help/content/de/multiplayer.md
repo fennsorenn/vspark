@@ -101,6 +101,17 @@ du verbunden bist, und verschwindet, wenn der Eigentümer die Freigabe beendet
 oder die Verbindung trennt (der Container bleibt und füllt sich wieder, sobald er
 zurück ist).
 
+### Sounds für alle, die deine Szenen eingebunden haben {#shared-sounds}
+
+Wenn du eine **Szene** mit jemandem teilst, kann diese Person sie in ihr eigenes
+Projekt einbinden. Die Sounds deines Projekts – Reaktionen mit **Sound
+abspielen**, Alerts, Sprachausgabe – laufen normalerweise nur in *deinen*
+Viewern. Damit eine dieser Personen sie auch hört, öffne **Verbindungen → Von
+dir geteilt** und setze unter der Szene das Häkchen bei **Sounds dieses
+Projekts auch bei *Name* abspielen**. Das ist aus, bis du es einschaltest, und
+gilt pro Person. Sie hört die Sounds in dem Projekt, in das sie deine Szene
+eingebunden hat, solange ihr verbunden seid.
+
 ## Ein geteiltes Objekt bearbeiten {#editing}
 
 Standardmäßig ist ein geteiltes Objekt für die Personen, mit denen du es teilst,

@@ -9,6 +9,7 @@
 import { Router } from 'express';
 import { getIdentity } from '../multiplayer/identity.js';
 import { multiplayerManager } from '../multiplayer/manager.js';
+import { setCollabShareSounds } from '../multiplayer/collabScene.js';
 import {
   listKnownPeers,
   getKnownPeer,
@@ -256,16 +257,52 @@ router.post('/connections/scenes/:sceneId/share-collab', (req, res) => {
   if (!multiplayerManager.isEnabled)
     return res.status(503).json({
       ok: false,
-      error: { status: 503, message: 'multiplayer is not enabled', code: 'MULTIPLAYER_DISABLED' },
+      error: {
+        status: 503,
+        message: 'multiplayer is not enabled',
+        code: 'MULTIPLAYER_DISABLED',
+      },
     });
   const granteePeerId = String(req.body?.granteePeerId ?? '');
   if (!granteePeerId)
     return res.status(400).json({
       ok: false,
-      error: { status: 400, message: 'granteePeerId required', code: 'VALIDATION_ERROR' },
+      error: {
+        status: 400,
+        message: 'granteePeerId required',
+        code: 'VALIDATION_ERROR',
+      },
     });
   multiplayerManager.shareCollabScene(req.params.sceneId, granteePeerId);
   res.json({ ok: true, data: { sceneId: req.params.sceneId, granteePeerId } });
+});
+
+/** Owner: whether the project's sounds (sound cues) also play for one peer
+ *  that mounts this shared scene. */
+router.put('/connections/collab/:sceneId/peers/:peerId/sounds', (req, res) => {
+  const on = req.body?.on;
+  if (typeof on !== 'boolean')
+    return res.status(400).json({
+      ok: false,
+      error: {
+        status: 400,
+        message: 'on (boolean) required',
+        code: 'VALIDATION_ERROR',
+      },
+    });
+  if (!setCollabShareSounds(req.params.sceneId, req.params.peerId, on))
+    return res.status(404).json({
+      ok: false,
+      error: {
+        status: 404,
+        message: 'no such shared scene link',
+        code: 'NOT_FOUND',
+      },
+    });
+  res.json({
+    ok: true,
+    data: { sceneId: req.params.sceneId, peerId: req.params.peerId, on },
+  });
 });
 
 /** Receiver: mount an offered collaborative scene into a local project. */
@@ -273,7 +310,11 @@ router.post('/connections/collab/mount', (req, res) => {
   if (!multiplayerManager.isEnabled)
     return res.status(503).json({
       ok: false,
-      error: { status: 503, message: 'multiplayer is not enabled', code: 'MULTIPLAYER_DISABLED' },
+      error: {
+        status: 503,
+        message: 'multiplayer is not enabled',
+        code: 'MULTIPLAYER_DISABLED',
+      },
     });
   const ownerPeerId = String(req.body?.ownerPeerId ?? '');
   const sceneId = String(req.body?.sceneId ?? '');
@@ -281,7 +322,11 @@ router.post('/connections/collab/mount', (req, res) => {
   if (!ownerPeerId || !sceneId || !projectId)
     return res.status(400).json({
       ok: false,
-      error: { status: 400, message: 'ownerPeerId, sceneId, projectId required', code: 'VALIDATION_ERROR' },
+      error: {
+        status: 400,
+        message: 'ownerPeerId, sceneId, projectId required',
+        code: 'VALIDATION_ERROR',
+      },
     });
   multiplayerManager.mountCollabScene(ownerPeerId, sceneId, projectId);
   res.json({ ok: true, data: { ownerPeerId, sceneId, projectId } });

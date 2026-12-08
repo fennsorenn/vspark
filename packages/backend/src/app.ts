@@ -48,7 +48,9 @@ export function createApp(opts: CreateAppOptions = {}): express.Express {
   app.use('/api/plugin/:pluginId', (req, res, next) => {
     const r = getPluginHost().routerOf(req.params.pluginId);
     if (r) return r(req, res, next);
-    res.status(404).json({ ok: false, error: { status: 404, message: 'unknown plugin' } });
+    res
+      .status(404)
+      .json({ ok: false, error: { status: 404, message: 'unknown plugin' } });
   });
   app.get('/plugin-files/:pluginId/*', (req, res) => {
     const file = getPluginHost().browserFile(

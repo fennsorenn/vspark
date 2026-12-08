@@ -40,6 +40,14 @@ Jeder dieser Schritte hat eine eigene Seite in dieser Anleitung — nutze die
 Themenliste links oder die **?**-Schaltflächen neben den Bedienelementen in der
 App.
 
+## Ton im Editor {#editor-audio}
+
+Der Editor ist anfangs stumm, damit du arbeiten kannst, ohne jeden Sound und
+jeden Alert zu hören. Der Knopf **Ton aus / Ton an** in der oberen Leiste
+schaltet das für diesen Editor-Tab um: Audio- und Videoobjekte, Sounds aus
+Aktionen und die Sprachausgabe. Viewer spielen Audio immer ab, egal was der
+Knopf anzeigt.
+
 ## Sprache ändern {#language}
 
 Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und

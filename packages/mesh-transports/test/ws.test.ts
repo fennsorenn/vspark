@@ -128,6 +128,26 @@ describe('ws transport pair', () => {
   });
 });
 
+describe('ws transport blobs', () => {
+  it('a tab fetches blob bytes in binary frames, both ways', async () => {
+    // 100 KB: several chunks.
+    const bytes = new Uint8Array(100_000).map((_, i) => (i * 7) & 0xff);
+    const ref = await backend.blobs.put(bytes, 'audio/wav');
+    serverNodes.set('n1', 'audio', ref);
+    await waitFor(() => tabNodes.get('n1')?.audio !== undefined);
+    const got = await tab.blobs.fetch(ref);
+    expect(got.mime).toBe('audio/wav');
+    expect(got.bytes).toEqual(bytes);
+
+    // And a tab's blob, referenced by its write, reaches the server.
+    const up = new Uint8Array(40_000).map((_, i) => (i * 3) & 0xff);
+    const upRef = await tab.blobs.put(up, 'image/png');
+    await tabNodes.update('n1', { thumb: upRef }).ack;
+    const back = await backend.blobs.fetch(upRef);
+    expect(back.bytes).toEqual(up);
+  });
+});
+
 describe('ws transport authentication', () => {
   it('refuses a hello without a valid token, before any mesh message', async () => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/mesh`);

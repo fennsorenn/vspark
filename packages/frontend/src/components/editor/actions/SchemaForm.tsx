@@ -6,8 +6,6 @@
  */
 import { useTranslation } from 'react-i18next';
 import type { FormField } from '@vspark/shared/actions';
-import type { PluginAccountDoc } from '@vspark/shared/types';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
 import type { ActionRecord } from '../../../mesh/actions';
 import { DraftNumber, DraftText, SettingCheck } from './draftInputs';
 import {
@@ -18,6 +16,7 @@ import {
   type OnSetting,
 } from './fields';
 import { inputStyle } from './styles';
+import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { TemplateInput, listVocab } from './TemplateInput';
 
 /** Read a dotted path from the settings. */
@@ -47,43 +46,6 @@ const retarget =
   (onSetting: OnSetting, fixed: string, path: string): OnSetting =>
   (p, v) =>
     onSetting(path + p.slice(fixed.length), v);
-
-/** A plugin provider's accounts in this project; empty = the default one. */
-function PluginAccountSelect({
-  className,
-  provider,
-  projectId,
-  value,
-  onChange,
-}: {
-  className: string;
-  provider: string;
-  projectId: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const { t } = useTranslation('actions');
-  const accounts = useMeshAll(
-    useCollection<PluginAccountDoc>('plugin_account')
-  ).filter((a) => a.projectId === projectId && a.provider === provider);
-  const known = !value || accounts.some((a) => a.id === value);
-  return (
-    <select
-      className={className}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      style={inputStyle}
-    >
-      <option value="">{t('form.defaultAccount')}</option>
-      {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.label}
-        </option>
-      ))}
-      {!known && <option value={value}>{t('form.missingAccount')}</option>}
-    </select>
-  );
-}
 
 function SchemaRow({
   field,
@@ -134,6 +96,7 @@ function SchemaRow({
             projectId={projectId}
             value={str}
             onChange={set}
+            style={inputStyle}
           />
         </Field>
       );

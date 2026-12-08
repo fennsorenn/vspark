@@ -70,6 +70,7 @@ Design → executed → follow-ups. Each supersedes roughly what came before it.
 | [`video-audio-assets.md`](./video-audio-assets.md) | shipped — `video`/`audio` node kinds, media bus, clip event lane                     |
 | [`tracking-mix.md`](./tracking-mix.md)             | shipped — migration `044`, see [`../modules/animation.md`](../modules/animation.md)  |
 | [`actions.md`](./actions.md)                       | **design-only** — project-level preauthored workflows (Actions) + the nodes they need; editable Behavior graphs |
+| [`tts-plugin.md`](./tts-plugin.md)                 | **in progress** (started 2026-12-07, host branch `feature/plugin-audio-hooks`) — TTS plugin (separate repo `vspark_tts`) + generic host hooks: `ctx.media` audio, `api_key` account providers, composite extensions, extension readiness / overrun policy |
 
 ## Cross-cutting / process
 

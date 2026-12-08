@@ -177,7 +177,23 @@ export interface SignalMsg {
   data: unknown;
 }
 
+/** Ask a peer for a blob's bytes (see blobs.ts). They come back as binary
+ *  frames carrying `rid`, or as a {@link BlobErrMsg}. */
+export interface BlobGetMsg {
+  t: 'blob_get';
+  rid: string;
+  hash: string;
+}
+
+export interface BlobErrMsg {
+  t: 'blob_err';
+  rid: string;
+  reason: 'not_found' | 'denied' | 'too_large' | 'unsupported';
+}
+
 export type MeshMessage =
+  | BlobGetMsg
+  | BlobErrMsg
   | RosterMsg
   | SignalMsg
   | LinksMsg

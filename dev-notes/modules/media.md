@@ -103,12 +103,19 @@ an existing video node / layer, temporarily.
 
 ### Play a sound without an entity — the `sound_cue` model
 
-- **Shared:** `SoundCue = { id, projectId, assetId, volume?, cueId }`
-  (`packages/shared/src/types.ts`). `id` is the project id; `volume` is 0..1
+- **Shared:** `SoundCue = { id, projectId, sceneId?, action?, assetId?, audio?, volume?, cueId }`
+  (`packages/shared/src/types.ts`). `id` is the project id (or `<sceneId>:sound`
+  for a [collaborator copy](#sound-cues-for-collaborators), which never reaches
+  a tab); `volume` is 0..1
   (default 1); `cueId` is fresh per cue so the same sound twice is still a
-  change. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
-  `control` (unretained), no parent — there is no `project` rtype to hang it
-  off — and listed in `TAB_MODELS`.
+  change. The sound is a collection asset (`assetId`) or generated audio held
+  on the mesh as a blob (`audio: BlobRefValue`, see
+  [Generated audio](#generated-audio-plugin-generated-sound)).
+  `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
+  `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
+  `control` (unretained), listed in `TAB_MODELS`. A project cue has no parent —
+  there is no `project` rtype to hang it off; a cue with `sceneId` is parented to
+  that scene (`scene_node`).
 - **Backend:** `mesh/runtime.ts` registers the `sound_cue` collection with the
   same tab read grant as the other runtime collections, exposed as
   `soundCueCollection()` (null before the mesh is up).
@@ -123,14 +130,97 @@ an existing video node / layer, temporarily.
   unwired. The project comes from the `_projectId` config field that
   `LogicManager` injects; without it (or without an asset) the fire does nothing.
 - **Frontend:** `mesh/soundCues.ts` — `useSoundCues(projectId, audible)` observes
-  `sound_cue`, ignores other projects and removals, and while `audible` plays the
-  asset (URL looked up in the editor store's `assets`; unknown asset → silent) on
-  a transient `new Audio()` element at the cue's volume. Autoplay rejections are
+  `sound_cue`, ignores removals and cues whose `projectId` is not this project
+  (collaborators' sounds arrive as cues of this project, see
+  [Sound cues for collaborators](#sound-cues-for-collaborators)), and hands each
+  cue to `applySoundCue(cue, audible, fetchBlob)`: a `stop` cue stops the cue it
+  names (whether or not the tab is audible); otherwise, while `audible`, it plays
+  the asset (URL looked up in the editor store's `assets`; unknown asset →
+  silent) or, without an `assetId`, the cue's `audio` blob — fetched with
+  `peer.blobs.fetch`, played from an object URL that is revoked on end / stop
+  — on a one-off `new Audio()` element at the cue's volume. A `stop` that
+  arrives before the blob's bytes cancels the play.
+  Playing elements are kept in a per-tab map by `cueId` until `ended` / `error`,
+  so `stopSoundCue` can find them. Autoplay rejections are
   swallowed. Mounted in `ViewerPage` (always audible) and `Editor` (audible only
   with `editorAudioPreviewEnabled`) — the same gate as the media entities (see
   [Audibility gate](#audibility-gate)).
 - The sound is **not positional**: a plain `HTMLAudioElement`, outside the
   three.js `AudioListener` graph.
+
+### Generated audio (plugin-generated sound)
+
+**Status: Implemented** (host hook 2026-12-07 on `feature/plugin-audio-hooks`,
+commit `bcb4c418`; moved onto mesh blobs on `feature/mesh-blobs`, commit
+`3ce7beec`, not merged; for the TTS plugin —
+[plans/tts-plugin.md](../plans/tts-plugin.md)).
+
+- `MediaControlManager.playAudio(projectId, data, mime, volume?)` hashes the bytes
+  (`node:crypto` sha256), puts them in the backend peer's mesh blob store
+  (`meshBlobs().putHashed`, `mesh/runtime.ts`; TTL 10 min
+  `GENERATED_AUDIO_TTL_MS`) and publishes a `sound_cue` whose `audio` is the
+  `BlobRef` and a fresh `cueId` (returned; null before the mesh is up). It throws
+  on empty data, more than 50 MB (`GENERATED_AUDIO_MAX_BYTES`) or a non-`audio/*`
+  MIME. `stopCue(projectId, cueId)` publishes a `stop` cue.
+- Tabs fetch the bytes over the mesh (see [mesh.md](mesh.md#blobs)): the cue is a
+  `control` message, so the recipient may fetch the blob for 10 minutes.
+- *Historical:* until `3ce7beec` the bytes sat in `media_control/transient.ts`
+  (`TransientAudioStore`) and were served by `GET /api/media/transient/:id`; both
+  are removed (principle 7 in [mesh.md](mesh.md#7-the-mesh-is-the-only-clientserver-channel)).
+- Plugins reach this through `ctx.media.play` / `stop` — see
+  [plugins.md](plugins.md#backend-host-packagesbackendsrcplugins); unchanged for
+  plugins.
+- Verified (booted stack with the TTS plugin): a real Chromium viewer tab played a
+  TTS cue from a `blob:` URL with no HTTP audio request; warm trigger→play 317 ms.
+  Tests: `packages/backend/test/media.generatedAudio.test.ts`,
+  `packages/frontend/test/mediaOneshots.test.ts`.
+
+### Sound cues for collaborators
+
+**Status: Implemented** on `feature/mesh-blobs` (commits `f446fb08`, `a7514a5c`;
+not merged). **Decided (user, 2026-12-07):** per collab link, off by default.
+
+- `collab_scenes.share_sounds` (migration 050) on the author's link rows;
+  `setCollabShareSounds` / `soundSharedLinks` / `mountedProjectOf` in
+  `multiplayer/collabScene.ts`.
+- REST `PUT /api/connections/collab/:sceneId/peers/:peerId/sounds {on}`;
+  `GET /connections/shares` returns `soundsFor` per scene share. The Connections
+  window's "Shared by you" list has a per-grantee checkbox
+  (`vs-collab-share-sounds`) with a `HelpButton` → `multiplayer#shared-sounds`.
+  Collab links are not mesh documents yet, so this rides REST like the other
+  collab endpoints — a mesh-sole-channel gap (see
+  [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md) W1), not a decision.
+- **Author:** `MediaControlManager` (`toCollaborators`) writes, for every link
+  with the switch on, a copy of each cue **addressed to that link's peer**
+  (`set(..., { channel: 'control', to: peerId })`): id `<sceneId>:sound`,
+  `sceneId` set, parented to the scene so the scene's collab grant lets it
+  through egress. An addressed write is not applied locally and is delivered
+  only to the addressee, so another peer mounting the same scene with the switch
+  off gets nothing (and, never sent the blob reference, cannot fetch the
+  audio). Asset sounds go as blobs in the copy (`assetBlob` reads the file; the
+  mounting peer lacks the asset); a missing file skips the copy. Stops are
+  copied too.
+- **Mounting server:** `relayCollaboratorCues` (`mesh/runtime.ts`, wired in
+  `initBackendMesh`) turns a copy from another peer into an ordinary cue of the
+  project it mounted that scene into from that author (`mountedProjectOf`;
+  none → dropped): id and `projectId` = that project, `sceneId` removed. It is
+  rewritten rather than passed on, because a write under the shared scene would
+  go back to the author (who granted the mounting peer writes there) and on to
+  every other peer mounting the scene. Its tabs then fetch the audio through
+  their server (pull-through).
+- History: the first version (`f446fb08`) wrote one unaddressed copy per scene,
+  which reached every peer mounting the scene, switched on or not; fixed in
+  `a7514a5c`.
+- Relies on the mesh fix that indexes unstored documents by the parent they carry
+  ([mesh.md](mesh.md#reads-synchronous-local-replica)).
+- Tests: `packages/backend/test/media.collabSounds.test.ts`,
+  `packages/backend/test/mesh.soundCueCollab.test.ts` (author → mounting server B
+  with the switch on → B's tab, with pull-through; server C mounting the same
+  scene with it off gets nothing and is refused the blob),
+  `packages/frontend/test/mediaOneshots.test.ts`.
+  Not covered by e2e: the Connections window checkbox (the e2e harness runs with
+  multiplayer disabled). Not verified: two real servers with a real collab mount
+  playing a cue.
 
 ### Play a collection video on an existing video entity
 
@@ -299,8 +389,13 @@ shown only for `directional`).
 `shouldHear = viewerMode || editorAudioPreviewEnabled`. Audio is audible in the
 viewer (`ViewerPage` passes `viewerMode`) but **muted in the editor** unless the
 session-only `editorAudioPreviewEnabled` store flag is on (not persisted). It is
-toggled by the `AudioPreviewToggle` button in the viewport overlay. Video audio
-honours the same gate, plus its own `muted` flag.
+toggled by the labelled "Sound on / Sound off" `AudioPreviewToggle` button in the
+editor top bar (`TopBar.tsx`, handle `vs-topbar-audio-preview`, `aria-pressed`
+reflects the state; strings in the `topbar` i18n namespace under `audio.*`; help
+section `overview.md#editor-audio`). It moved there from an icon button in the 3D
+viewport overlay on user request (2026-12-07), because the overlay switch was easy to
+miss, being shown only in one tab. Video audio honours the same gate, plus its own
+`muted` flag.
 
 ## Track-clip event/marker lane
 
@@ -367,7 +462,8 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 
 **Backend:**
 - `media_control/manager.ts` — `MediaControlManager` (stateless command bus)
-- `media_control/manager.ts` `playSound` — one-shot sound cues
+- `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — per-link copies addressed to collaborators
+- `mesh/runtime.ts` `meshBlobs()` — the backend peer's blob store
 - `mesh/runtime.ts` — the `control` channel + the `media_control` and `sound_cue` collections
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
 - `db/migrations/021_track_clip_events.{sql,ts}` (registered in `db/index.ts`)
@@ -393,7 +489,8 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `components/editor/ChromaVideoCanvas.tsx` — WebGL2 per-frame chroma keying for the
   compose video layer
 - `components/editor/Viewport.tsx` — `VideoNode` (now `videoFx` ShaderMaterial),
-  `AudioNode`, `getAudioListener`, `AudioPreviewToggle`
+  `AudioNode`, `getAudioListener`
+- `components/editor/TopBar.tsx` — `AudioPreviewToggle` (editor sound switch)
 - `components/editor/ComposeLayerStack.tsx` — config-driven `VideoLayer`
   (`ChromaVideoCanvas` when keying on) + `mode` threading + `layerStyle` blend mode
 - `components/editor/ComposeLayerProperties.tsx` — video Playback controls + per-layer

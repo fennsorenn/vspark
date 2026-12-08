@@ -27,6 +27,9 @@ import {
 } from '@vspark/shared/actions';
 import {
   registerCompositeType,
+  registerCompositeExtension,
+  COMPOSITE_EXTENSION_SDK,
+  type CompositeExtensionDef,
   unregisterCompositeContributions,
   type CompositeTypeDef,
 } from '@vspark/shared/composites';
@@ -48,11 +51,20 @@ import {
   registerBuiltinComposite,
   unregisterBuiltinComposites,
 } from '../presets/builtins.js';
-import { feedCompositePayload, type FeedCompositePreset } from './compositePreset.js';
+import {
+  feedCompositePayload,
+  type FeedCompositePreset,
+} from './compositePreset.js';
 import { createContext, type Contributions } from './context.js';
 import { createAccountsApi } from './accounts/store.js';
 import type { PluginContributes } from '@vspark/shared/types';
-import { PLUGIN_API_VERSION, parseManifest, satisfies, type PluginManifest } from './manifest.js';
+import { pathLookup, renderTemplate } from '../signal/textTemplate.js';
+import {
+  PLUGIN_API_VERSION,
+  parseManifest,
+  satisfies,
+  type PluginManifest,
+} from './manifest.js';
 import { pluginVersionDir } from './paths.js';
 import { getInstallDir } from '../routes/update.js';
 import { readState } from './state.js';
@@ -80,16 +92,44 @@ interface SharedOutput {
   actionPresets?: ActionPresetDef[];
   /** Converters for actions stored with the plugin's former (API 1) kinds;
    *  `null` drops such an action. Run once at boot. */
-  legacyConverters?: Record<string, (settings: ActionSettings) => ActionSettings | null>;
+  legacyConverters?: Record<
+    string,
+    (settings: ActionSettings) => ActionSettings | null
+  >;
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: FeedCompositePreset[];
+  /** Sections added to existing composite types (e.g. on the alert). */
+  compositeExtensions?: CompositeExtensionDef[];
 }
 
 /** The SDK object handed to the backend and shared factories. */
 export const BACKEND_SDK = Object.freeze({
   apiVersion: PLUGIN_API_VERSION,
   actions: PLUGIN_ACTIONS_SDK,
-  signal: Object.freeze({ Node, SignalNode, eventIn, eventOut, valueIn, valueOut, listIn, mkEvent }),
+  signal: Object.freeze({
+    Node,
+    SignalNode,
+    eventIn,
+    eventOut,
+    valueIn,
+    valueOut,
+    listIn,
+    mkEvent,
+  }),
+  composites: COMPOSITE_EXTENSION_SDK,
+  text: Object.freeze({
+    /** `${name}` templates as Format Text renders them: names (and `.key`
+     *  paths into records) from `values`; unresolved ones render empty. */
+    render: (template: string, values: Record<string, unknown>) =>
+      renderTemplate(
+        template,
+        pathLookup((name) =>
+          Object.prototype.hasOwnProperty.call(values, name)
+            ? values[name]
+            : undefined
+        )
+      ),
+  }),
   fetch: (...args: Parameters<typeof fetch>) => fetch(...args),
 });
 
@@ -106,12 +146,16 @@ function listDir(dir: string, ext: string): Record<string, string[]> {
 }
 
 /** English strings of a plugin, flattened (`a.b` → text), for backend labels. */
-function englishStrings(dir: string, files: string[] = []): Record<string, string> {
+function englishStrings(
+  dir: string,
+  files: string[] = []
+): Record<string, string> {
   const flat: Record<string, string> = {};
   const walk = (o: unknown, prefix: string) => {
     if (typeof o === 'string') flat[prefix] = o;
     else if (o && typeof o === 'object')
-      for (const [k, v] of Object.entries(o)) walk(v, prefix ? `${prefix}.${k}` : k);
+      for (const [k, v] of Object.entries(o))
+        walk(v, prefix ? `${prefix}.${k}` : k);
   };
   for (const f of files) {
     try {
@@ -125,9 +169,13 @@ function englishStrings(dir: string, files: string[] = []): Record<string, strin
 
 async function importFactory(file: string): Promise<(sdk: unknown) => unknown> {
   // Cache-busting query: a dev plugin re-imported after a rebuild is fresh.
-  const mod = (await import(`${pathToFileURL(file).href}?t=${Date.now()}`)) as { default?: unknown };
+  const mod = (await import(`${pathToFileURL(file).href}?t=${Date.now()}`)) as {
+    default?: unknown;
+  };
   if (typeof mod.default !== 'function')
-    throw new Error(`${file}: the default export must be a factory function (sdk) => …`);
+    throw new Error(
+      `${file}: the default export must be a factory function (sdk) => …`
+    );
   return mod.default as (sdk: unknown) => unknown;
 }
 
@@ -156,13 +204,24 @@ export class PluginHost {
 
   /** Load every enabled installed plugin plus the dev folders. Never throws:
    *  each plugin's outcome is recorded on it. */
-  async loadAll(opts: { dev?: string[]; settings?: Record<string, Record<string, unknown>> } = {}): Promise<void> {
+  async loadAll(
+    opts: {
+      dev?: string[];
+      settings?: Record<string, Record<string, unknown>>;
+    } = {}
+  ): Promise<void> {
     const state = readState();
     const dirs: Array<{ dir: string; source: PluginSource }> = [];
     for (const [id, inst] of Object.entries(state.installed))
-      if (inst.enabled) dirs.push({ dir: pluginVersionDir(id, inst.version), source: 'installed' });
-    for (const d of opts.dev ?? []) dirs.push({ dir: resolve(d), source: 'dev' });
-    for (const { dir, source } of dirs) await this.load(dir, source, opts.settings);
+      if (inst.enabled)
+        dirs.push({
+          dir: pluginVersionDir(id, inst.version),
+          source: 'installed',
+        });
+    for (const d of opts.dev ?? [])
+      dirs.push({ dir: resolve(d), source: 'dev' });
+    for (const { dir, source } of dirs)
+      await this.load(dir, source, opts.settings);
   }
 
   /** Load one unpacked plugin folder. Returns the recorded outcome. */
@@ -173,7 +232,9 @@ export class PluginHost {
   ): Promise<LoadedPlugin | undefined> {
     let manifest: PluginManifest;
     try {
-      manifest = parseManifest(JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')));
+      manifest = parseManifest(
+        JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8'))
+      );
     } catch (e) {
       console.error(`[plugins] ${dir}: ${(e as Error).message}`);
       return undefined;
@@ -189,7 +250,13 @@ export class PluginHost {
       source,
       status: 'failed',
       contributions: { disposers: [] },
-      summary: { nodes: [], triggers: [], steps: [], presets: [], composites: [] },
+      summary: {
+        nodes: [],
+        triggers: [],
+        steps: [],
+        presets: [],
+        composites: [],
+      },
       locales: listDir(join(dir, 'locales'), '.json'),
       help: listDir(join(dir, 'help'), '.md'),
     };
@@ -200,7 +267,10 @@ export class PluginHost {
       plugin.error = `plugin API ${manifest.apiVersion}, this vspark provides ${PLUGIN_API_VERSION}`;
       return plugin;
     }
-    if (this.hostVersion !== '0.0.0' && !satisfies(this.hostVersion, manifest.vspark)) {
+    if (
+      this.hostVersion !== '0.0.0' &&
+      !satisfies(this.hostVersion, manifest.vspark)
+    ) {
       plugin.status = 'incompatible';
       plugin.error = `needs vspark ${manifest.vspark}, this is ${this.hostVersion}`;
       return plugin;
@@ -214,8 +284,12 @@ export class PluginHost {
         this.registerShared(plugin, shared);
       }
       if (manifest.entries.backend) {
-        const factory = await importFactory(join(dir, manifest.entries.backend));
-        const backend = factory(BACKEND_SDK) as { activate?: (ctx: unknown) => unknown };
+        const factory = await importFactory(
+          join(dir, manifest.entries.backend)
+        );
+        const backend = factory(BACKEND_SDK) as {
+          activate?: (ctx: unknown) => unknown;
+        };
         if (typeof backend?.activate !== 'function')
           throw new Error('backend factory must return { activate(ctx) }');
         const ctx = createContext({
@@ -223,7 +297,9 @@ export class PluginHost {
           version: manifest.version,
           config: settings[id] ?? {},
           shared,
-          accounts: createAccountsApi(id, (fn) => plugin.contributions.disposers.push(fn)),
+          accounts: createAccountsApi(id, (fn) =>
+            plugin.contributions.disposers.push(fn)
+          ),
           contributions: plugin.contributions,
         });
         const before = new Set(nodeKindsOf(id));
@@ -265,6 +341,9 @@ export class PluginHost {
     const text = (key: string) => en[key] ?? key;
     for (const preset of shared.compositePresets ?? [])
       registerBuiltinComposite(id, feedCompositePayload(id, preset, text));
+    // Not in the summary: it counts placeable widgets, which these are not.
+    for (const def of shared.compositeExtensions ?? [])
+      registerCompositeExtension(id, def);
   }
 
   /** Undo everything a plugin registered (failed activation, shutdown). */
@@ -287,7 +366,8 @@ export class PluginHost {
 
   /** Dispose every active plugin (server shutdown, tests). */
   async closeAll(): Promise<void> {
-    for (const p of this.plugins.values()) if (p.status === 'active') await this.rollback(p);
+    for (const p of this.plugins.values())
+      if (p.status === 'active') await this.rollback(p);
     this.plugins.clear();
   }
 
@@ -298,20 +378,30 @@ export class PluginHost {
     if (!p || p.status !== 'active') return undefined;
     const abs = resolve(p.dir, file);
     if (!abs.startsWith(p.dir + sep)) return undefined;
-    if (p.manifest.entries.backend && abs === resolve(p.dir, p.manifest.entries.backend)) return undefined;
+    if (
+      p.manifest.entries.backend &&
+      abs === resolve(p.dir, p.manifest.entries.backend)
+    )
+      return undefined;
     return existsSync(abs) && statSync(abs).isFile() ? abs : undefined;
   }
 }
 
 function nodeKindsOf(pluginId: string): string[] {
-  return [...NODE_REGISTRY.keys()].filter((k) => pluginOfNodeKind(k) === pluginId);
+  return [...NODE_REGISTRY.keys()].filter(
+    (k) => pluginOfNodeKind(k) === pluginId
+  );
 }
 
 /** The running vspark version from the release's version.json; `0.0.0` in
  *  dev (version ranges are then not enforced). */
 function hostVersion(): string {
   try {
-    const v = (JSON.parse(readFileSync(join(getInstallDir(), 'version.json'), 'utf8')) as { version?: string }).version;
+    const v = (
+      JSON.parse(
+        readFileSync(join(getInstallDir(), 'version.json'), 'utf8')
+      ) as { version?: string }
+    ).version;
     return typeof v === 'string' ? v.replace(/^v/, '') : '0.0.0';
   } catch {
     return '0.0.0';

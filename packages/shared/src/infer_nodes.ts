@@ -173,6 +173,45 @@ export const inferQueueEvents: InferPortsFn = (ctx: InferCtx): InferResult => {
 };
 
 // ──────────────────────────────────────────────────────────────────────────────
+// show_sequencer — `show` mirrors the payload type of `item` (like a queue), so
+// an unpack downstream still sees the queued record's fields.
+// ──────────────────────────────────────────────────────────────────────────────
+
+export const inferShowSequencer: InferPortsFn = (
+  ctx: InferCtx
+): InferResult => {
+  const item = ctx.resolvedInputs['item'];
+  const showType: ResolvedType =
+    item && item.kind === 'event'
+      ? RT.event(item.payload)
+      : RT.event(RT.unknown());
+  const any = RT.event(RT.unknown());
+  return {
+    inputPorts: [
+      { name: 'kick', type: any },
+      { name: 'item', type: any },
+      { name: 'claim', type: any },
+      { name: 'ready', type: any },
+      { name: 'done', type: any },
+      { name: 'pending', type: RT.primitive('Float') },
+      { name: 'clipId', type: RT.primitive('String') },
+      { name: 'holdAt', type: RT.primitive('Float') },
+      { name: 'gap', type: RT.primitive('Float') },
+      { name: 'readyTimeout', type: RT.primitive('Float') },
+      { name: 'overrun', type: RT.primitive('String') },
+    ],
+    outputPorts: [
+      { name: 'next', type: RT.event(RT.primitive('Trigger')) },
+      { name: 'prepare', type: any },
+      { name: 'show', type: showType },
+      { name: 'started', type: any },
+      { name: 'stop', type: any },
+      { name: 'finished', type: any },
+    ],
+  };
+};
+
+// ──────────────────────────────────────────────────────────────────────────────
 // unpack_event — one typed output port per field of the resolved event payload
 //
 // If the input resolves to Event<record>, emit one output per record field. Else
@@ -460,6 +499,7 @@ export const INFER_BY_KIND: Record<string, InferPortsFn> = {
   overlive_send_chat: inferSendChat,
   scene_entity: inferSceneEntity,
   queue_events: inferQueueEvents,
+  show_sequencer: inferShowSequencer,
   unpack_event: inferUnpackEvent,
   cycle: inferCycle,
   if_else: inferIfElse,

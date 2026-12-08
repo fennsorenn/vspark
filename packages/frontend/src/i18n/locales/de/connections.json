@@ -48,7 +48,9 @@
   "sharedByYou": {
     "label": "Von dir geteilt",
     "empty": "Du teilst nichts.",
-    "unshare": "Nicht mehr teilen"
+    "unshare": "Nicht mehr teilen",
+    "sounds": "Sounds dieses Projekts auch bei {{name}} abspielen",
+    "soundsTip": "Sounds für alle, die deine Szenen eingebunden haben"
   },
   "pairing": {
     "title": "Diesen Browser verbinden",

@@ -48,7 +48,9 @@
   "sharedByYou": {
     "label": "Shared by you",
     "empty": "You're not sharing anything.",
-    "unshare": "Unshare"
+    "unshare": "Unshare",
+    "sounds": "Play this project's sounds for {{name}}",
+    "soundsTip": "Sounds for the people who mount your scenes"
   },
   "pairing": {
     "title": "Connect this browser",

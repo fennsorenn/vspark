@@ -9,14 +9,7 @@ import {
 import { NodeActive, useNodeActive } from './nodeActive';
 import { FrameBudget } from '../frameBudget';
 import { useTranslation } from 'react-i18next';
-import {
-  Move,
-  RotateCw,
-  Scaling,
-  Volume2,
-  VolumeX,
-  type LucideIcon,
-} from 'lucide-react';
+import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -6744,42 +6737,6 @@ export function Viewport() {
         <ViewportCapture />
       </Canvas>
       <GizmoToolbar mode={gizmoMode} setMode={setGizmoMode} />
-      <AudioPreviewToggle />
     </div>
-  );
-}
-
-/** Editor-only toggle to preview audio (audio nodes + unmuted video) in the
- *  viewport. Off by default so authoring stays quiet; the viewer/output always
- *  plays audio regardless of this. */
-function AudioPreviewToggle() {
-  const { t } = useTranslation('misc');
-  const on = useEditorStore((s) => s.editorAudioPreviewEnabled);
-  const setOn = useEditorStore((s) => s.setEditorAudioPreviewEnabled);
-  return (
-    <button
-      title={on ? t('viewport.audio.on') : t('viewport.audio.off')}
-      onClick={() => setOn(!on)}
-      style={{
-        position: 'absolute',
-        bottom: 16,
-        left: 120,
-        width: 30,
-        height: 30,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 15,
-        cursor: 'pointer',
-        background: on ? '#1e2e4a' : '#0e0e18',
-        border: `1px solid ${on ? '#3a5a9a' : '#2a2a3a'}`,
-        borderRadius: 6,
-        color: on ? '#7ab' : '#555',
-        lineHeight: 1,
-        zIndex: 10,
-      }}
-    >
-      {on ? <Volume2 size={15} /> : <VolumeX size={15} />}
-    </button>
   );
 }

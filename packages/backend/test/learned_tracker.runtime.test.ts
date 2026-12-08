@@ -39,6 +39,7 @@ process.stdin.on('data', (c) => {
     if (cmd.cmd === 'history_shift') out({ event: 'settings', fps: 10, history_shift: cmd.mode });
     if (cmd.cmd === 'tracker') out({ event: 'tracker', name: cmd.name, bones: [], trackers: [{ name: 'mg3', label: 'Merger' }, { name: 'algo', label: 'Deterministic' }] });
     if (cmd.cmd === 'retarget') out({ event: 'retarget', enabled: cmd.enabled, active: cmd.enabled, reason: null });
+    if (cmd.cmd === 'refine') out({ event: 'refine', enabled: cmd.enabled, active: cmd.enabled, fx: cmd.fx ?? 1.0, reason: null });
     out({ event: 'error', message: 'got ' + JSON.stringify(cmd) });
   }
 });
@@ -62,6 +63,8 @@ const opts = (patch: Partial<RuntimeOptions> = {}): RuntimeOptions => ({
   port: 39999,
   vrmPath: null,
   retarget: false,
+  screenRefine: false,
+  refineFx: null,
   fps: 10,
   historyShift: 'none',
   tracker: 'mg3',
@@ -117,6 +120,24 @@ describe('LearnedRuntime', () => {
     await until(
       statuses,
       (s) => !!s.message?.includes('"vrm_path":"/x/avatar.vrm"')
+    );
+    expect(statuses.filter((s) => s.state === 'starting')).toHaveLength(1);
+  });
+
+  it('switches the screen refinement over stdin, at start and live', async () => {
+    const statuses: RuntimeStatus[] = [];
+    const rt = make(statuses);
+    rt.apply(opts({ screenRefine: true }));
+    await until(
+      statuses,
+      (s) => s.refine?.active === true && s.refine.fx === 1
+    );
+    rt.apply(opts({ screenRefine: true, refineFx: 2.2 }));
+    await until(statuses, (s) => s.refine?.fx === 2.2);
+    rt.apply(opts({ screenRefine: false }));
+    await until(
+      statuses,
+      (s) => s.refine?.enabled === false && s.refine.active === false
     );
     expect(statuses.filter((s) => s.state === 'starting')).toHaveLength(1);
   });

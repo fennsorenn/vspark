@@ -282,7 +282,8 @@ have several.
 
 - **Play sound** plays a sound from your collection once, at the chosen
   **Volume** (0–1). You don't need to place an audio object for it. It is heard
-  in the viewer, and in the editor only while audio preview is on.
+  in the viewer, and in the editor only while
+  [sound is on in the top bar](topic:overview#editor-audio).
 - **Play video** plays a video from your collection on a video object or video
   layer you already placed (**On**), without changing that object: it plays
   once, then the object's own *On end* setting applies, and the next time the

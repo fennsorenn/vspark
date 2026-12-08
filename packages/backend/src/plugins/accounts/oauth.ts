@@ -88,6 +88,8 @@ router.get('/plugin-auth/start', (req, res) => {
   const accountId = req.query.accountId ? String(req.query.accountId) : undefined;
   const def = PROVIDERS.get(provider);
   if (!def) return finish(res, { ok: false, message: 'This account provider is not available (is its plugin running?).' });
+  if (def.auth.kind !== 'oauth_pkce')
+    return finish(res, { ok: false, message: 'This account provider does not use a sign-in.' });
   if (!getDb().prepare('SELECT 1 FROM projects WHERE id = ?').get(projectId))
     return finish(res, { ok: false, message: 'Unknown project.' });
   const app = appCredentials(projectId, provider);
@@ -131,8 +133,12 @@ router.get('/plugin-auth/callback', async (req, res) => {
   if (req.query.error) return finish(res, { ok: false, message: String(req.query.error) });
   const def = PROVIDERS.get(p.provider);
   if (!def) return finish(res, { ok: false, message: 'The plugin stopped while signing in.' });
+  const auth = def.auth;
+  const fetchIdentity = def.fetchIdentity;
+  if (auth.kind !== 'oauth_pkce' || !fetchIdentity)
+    return finish(res, { ok: false, message: 'This account provider does not use a sign-in.' });
   try {
-    const tokenRes = await fetch(def.auth.tokenUrl, {
+    const tokenRes = await fetch(auth.tokenUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -158,9 +164,9 @@ router.get('/plugin-auth/callback', async (req, res) => {
       accessToken: j.access_token,
       refreshToken: j.refresh_token,
       expiresAt: j.expires_in ? Date.now() + j.expires_in * 1000 : undefined,
-      scopes: j.scope ? j.scope.split(' ') : [...def.auth.scopes],
+      scopes: j.scope ? j.scope.split(' ') : [...auth.scopes],
     };
-    const who = await def.fetchIdentity(tokens);
+    const who = await fetchIdentity.call(def, tokens);
     const accountId = upsertAccount({
       accountId: p.accountId,
       projectId: p.projectId,

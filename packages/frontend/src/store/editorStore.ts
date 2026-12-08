@@ -436,6 +436,11 @@ export interface EditorState {
    *  ui_action (open_window). */
   accountsModalOpen: boolean;
   setAccountsModalOpen: (open: boolean) => void;
+  /** A plugin account provider (`<pluginId>:<provider>`) the Accounts window
+   *  scrolls to when it opens (set by `openAccounts`). */
+  accountsFocus: string | null;
+  /** Open the Accounts window, optionally at one plugin provider's section. */
+  openAccounts: (provider?: string) => void;
   pluginsModalOpen: boolean;
   setPluginsModalOpen: (open: boolean) => void;
   mediaModalOpen: boolean;
@@ -697,7 +702,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ bottomTab: tab, bottomTabFlash: Date.now() });
   },
   accountsModalOpen: false,
-  setAccountsModalOpen: (open) => set({ accountsModalOpen: open }),
+  setAccountsModalOpen: (open) =>
+    set(open ? { accountsModalOpen: true } : { accountsModalOpen: false, accountsFocus: null }),
+  accountsFocus: null,
+  openAccounts: (provider) => set({ accountsModalOpen: true, accountsFocus: provider ?? null }),
   pluginsModalOpen: false,
   setPluginsModalOpen: (open) => set({ pluginsModalOpen: open }),
   mediaModalOpen: false,

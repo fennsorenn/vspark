@@ -17,6 +17,7 @@ import {
   timerLooks,
   TOP_LOOKS,
   alertTriggerEdges,
+  ALERT_SEQUENCER_EDGES,
   EVENT_SOURCE_SPECS,
   GOAL_RESET_EDGES,
   goalCountEdges,
@@ -64,7 +65,7 @@ const marker = (type: string, parts: Record<string, string>) => ({
 
 // ── Alert ─────────────────────────────────────────────────────────────────
 // The alert presets' structure (group fading 0→1→0, caption, hidden sound
-// layer, queue graph releasing one alert per clock tick) with both badges in
+// layer, queue graph whose show sequencer releases one alert at a time) with both badges in
 // one object and the trigger as a setting. The caption text comes from the
 // Message template (`fmt`, a Format Text node) filled with the event's data.
 
@@ -178,9 +179,18 @@ const alert: BuiltinComposite = {
               template: '${displayName}',
               fields: ['payload'],
             }),
-            gnode('pack', 'pack_event', 2, 0, { fields: ['text'] }),
+            gnode('pack', 'pack_event', 2, 0, { fields: ['text', 'data'] }),
             gnode('queue', 'queue_events', 3, 0),
-            gnode('clock', 'clock', 3, 1, { hz: 0.2 }),
+            // Releases one alert at a time (after a 0.5 s gap, as the former
+            // 5 s clock did with this 4.5 s clip) and lets composite
+            // extensions take part — see show_sequencer.
+            gnode('seq', 'show_sequencer', 3, 1, {
+              clipId: ref('tc1'),
+              holdAt: 4,
+              gap: 0.5,
+              readyTimeout: 20,
+              overrun: 'outlive',
+            }),
             gnode('unpack', 'unpack_event', 4, 0),
             gnode('setText', 'set_text', 5, 0, {
               targetKind: 'compose_layer',
@@ -189,13 +199,14 @@ const alert: BuiltinComposite = {
             gnode('play', 'start_clip', 5, 1, { clipId: ref('tc1') }),
           ],
           [
-            ...alertTriggerEdges(INITIAL_TRIGGER).map((e) =>
+            ...[
+              ...alertTriggerEdges(INITIAL_TRIGGER, true),
+              ...ALERT_SEQUENCER_EDGES,
+            ].map((e) =>
               edge(e.fromNodeId, e.fromPort, e.toNodeId, e.toPort, e.kind!)
             ),
             edge('fmt', 'text', 'pack', 'text', 'value'),
             edge('pack', 'event', 'queue', 'enqueue', 'event'),
-            edge('clock', 'tick', 'queue', 'pop', 'event'),
-            edge('queue', 'popped', 'unpack', 'event', 'event'),
             edge('unpack', 'trigger', 'setText', 'fire', 'event'),
             edge('unpack', 'trigger', 'play', 'fire', 'event'),
             edge('unpack', 'text', 'setText', 'text', 'value'),
@@ -395,7 +406,6 @@ const scrollingChat: BuiltinComposite = {
   composite: 'scrolling_chat',
 };
 
-
 // ── Stream widgets (dev-notes/plans/stream-widgets.md) ────────────────────
 // Each is one feed layer — the root, playing `panel` — with a graph that
 // publishes its data via `set_data`. The look is CSS custom properties
@@ -451,13 +461,12 @@ const goal: BuiltinComposite = {
     'Goal',
     'A goal bar: the channel’s Twitch goal, or your own goal counted from an event, set by hand, or changed by any other logic.',
     [
-      widgetLayer(
-        'Goal',
-        'goal',
-        'flow',
-        GOAL_LOOKS[0],
-        { x: 24, y: 24, width: 420, height: 110 }
-      ),
+      widgetLayer('Goal', 'goal', 'flow', GOAL_LOOKS[0], {
+        x: 24,
+        y: 24,
+        width: 420,
+        height: 110,
+      }),
     ],
     {
       logic: [
@@ -555,12 +564,26 @@ const countdown: BuiltinComposite = {
 
 // ── Subathon ──
 
-const SUBATHON_RATES: { src: EventSource; m: string; p: string; s: string; b: number; amount: boolean }[] = [
+const SUBATHON_RATES: {
+  src: EventSource;
+  m: string;
+  p: string;
+  s: string;
+  b: number;
+  amount: boolean;
+}[] = [
   { src: 'sub', s: 'sSub', m: 'mSub', p: 'pSub', b: 300, amount: false },
   { src: 'gift', s: 'sGift', m: 'mGift', p: 'pGift', b: 300, amount: true },
   { src: 'bits', s: 'sBits', m: 'mBits', p: 'pBits', b: 0.6, amount: true },
   { src: 'tip', s: 'sTip', m: 'mTip', p: 'pTip', b: 60, amount: true },
-  { src: 'follow', s: 'sFollow', m: 'mFollow', p: 'pFollow', b: 0, amount: false },
+  {
+    src: 'follow',
+    s: 'sFollow',
+    m: 'mFollow',
+    p: 'pFollow',
+    b: 0,
+    amount: false,
+  },
 ];
 
 const subathon: BuiltinComposite = {
@@ -569,13 +592,12 @@ const subathon: BuiltinComposite = {
     'Subathon Timer',
     'A subathon timer: subs, gifts, bits, tips and follows add time at your rates, with soft-limit stages and a hard cap. Start and pause it from its settings or with named triggers.',
     [
-      widgetLayer(
-        'Subathon',
-        'subathon',
-        'flow',
-        timerLooks('subathon')[0],
-        { x: 24, y: 24, width: 380, height: 150 }
-      ),
+      widgetLayer('Subathon', 'subathon', 'flow', timerLooks('subathon')[0], {
+        x: 24,
+        y: 24,
+        width: 380,
+        height: 150,
+      }),
     ],
     {
       logic: [
@@ -623,7 +645,15 @@ const subathon: BuiltinComposite = {
             ...SUBATHON_RATES.flatMap((r) => [
               edge(r.s, 'event', r.p, 'fire', 'event'),
               ...(r.amount
-                ? [edge(r.s, EVENT_SOURCE_SPECS[r.src].amount!, r.m, 'a', 'value')]
+                ? [
+                    edge(
+                      r.s,
+                      EVENT_SOURCE_SPECS[r.src].amount!,
+                      r.m,
+                      'a',
+                      'value'
+                    ),
+                  ]
                 : []),
               edge(r.m, 'value', r.p, 'by', 'value'),
               edge(r.p, 'event', 'un', 'event', 'event'),
@@ -650,20 +680,18 @@ const subathon: BuiltinComposite = {
 
 // ── Recent events ──
 
-
 const recentEvents: BuiltinComposite = {
   ...composeLayerPreset(
     'builtin:composite-recent-events',
     'Recent Events',
     'The latest follows, subs, gifts, bits, tips and raids, newest first — for this stream or kept across streams.',
     [
-      widgetLayer(
-        'Recent Events',
-        'recent_events',
-        'flow',
-        RECENT_LOOKS[0],
-        { x: 24, y: 24, width: 360, height: 280 }
-      ),
+      widgetLayer('Recent Events', 'recent_events', 'flow', RECENT_LOOKS[0], {
+        x: 24,
+        y: 24,
+        width: 360,
+        height: 280,
+      }),
     ],
     {
       logic: [
@@ -704,7 +732,9 @@ const recentEvents: BuiltinComposite = {
               return [
                 edge(node, 'event', pack, 'fire', 'event'),
                 edge(node, spec.user!, pack, 'user', 'value'),
-                ...(spec.amount ? [edge(node, spec.amount, pack, 'amount', 'value')] : []),
+                ...(spec.amount
+                  ? [edge(node, spec.amount, pack, 'amount', 'value')]
+                  : []),
                 edge(pack, 'event', 'un', 'event', 'event'),
               ];
             }),
@@ -732,13 +762,12 @@ const topSupporters: BuiltinComposite = {
     'Top Supporters',
     'A leaderboard of who gave the most bits, tips, gifted subs, subs or raid viewers — for this stream or across streams.',
     [
-      widgetLayer(
-        'Top Supporters',
-        'top_supporters',
-        'flow',
-        TOP_LOOKS[0],
-        { x: 24, y: 24, width: 320, height: 280 }
-      ),
+      widgetLayer('Top Supporters', 'top_supporters', 'flow', TOP_LOOKS[0], {
+        x: 24,
+        y: 24,
+        width: 320,
+        height: 280,
+      }),
     ],
     {
       logic: [
@@ -784,13 +813,12 @@ const adBreak: BuiltinComposite = {
     'Ad Break',
     'Shown while an ad break runs, with the time until it ends.',
     [
-      widgetLayer(
-        'Ad Break',
-        'ad_break',
-        'flow',
-        AD_LOOKS[0],
-        { x: 660, y: 40, width: 600, height: 140 }
-      ),
+      widgetLayer('Ad Break', 'ad_break', 'flow', AD_LOOKS[0], {
+        x: 660,
+        y: 40,
+        width: 600,
+        height: 140,
+      }),
     ],
     {
       logic: [

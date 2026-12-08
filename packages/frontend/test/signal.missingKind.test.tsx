@@ -76,3 +76,28 @@ describe('missing node kind', () => {
     expect(container.querySelector('.vs-signal-node-missing')!.getAttribute('title')).toContain('Demo Plugin');
   });
 });
+
+describe('plugin account inputs on a node card', () => {
+  it('per-port providers: a mapped Account input lists that provider, others Overlive', () => {
+    const port = (name: string) => ({
+      name,
+      typeTag: 'Account',
+      transport: 'value',
+      resolved: { kind: 'value', of: 'Account' },
+    });
+    const data = {
+      nodeId: 'n', graphId: 'g', kind: 'demo_say', missing: false,
+      display: { label: 'Say', tags: [], color: '#333', accountProvider: { voiceAccount: 'demo:voice' } },
+      inputPorts: [port('voiceAccount'), port('account')], outputPorts: [], connectedInputPorts: [],
+      readonly: false, lastExecutedAt: null, portValues: {}, config: {},
+    } as unknown as SignalNodeData;
+    const { container } = renderWithProviders(
+      <ReactFlowProvider>
+        <SignalNodeCard {...({ id: 'n', data, selected: false } as never)} />
+      </ReactFlowProvider>
+    );
+    // No account of that provider yet: the setup link instead of a list.
+    expect(container.querySelectorAll('.vs-node-account')).toHaveLength(1);
+    expect(container.querySelector('.vs-node-account.vs-account-none')).toBeTruthy();
+  });
+});

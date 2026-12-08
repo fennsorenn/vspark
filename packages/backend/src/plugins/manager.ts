@@ -21,6 +21,7 @@ import { logicManager } from '../logic/manager.js';
 import { getPluginHost, type PluginHost } from './loader.js';
 import { pluginVersionDir } from './paths.js';
 import { setAppSecret } from './accounts/store.js';
+import { checkApiKeyAccount, saveApiKeyAccount } from './accounts/apiKey.js';
 import { readState, writeState, type PluginState } from './state.js';
 import { downloadAndUnpack, removeInstalled } from './installer.js';
 import {
@@ -274,6 +275,10 @@ export class PluginManager {
           return await this.setRegistries(cmd.registries);
         case 'set_app_secret':
           return await setAppSecret(cmd.projectId, cmd.provider, cmd.field, typeof cmd.value === 'string' ? cmd.value : '');
+        case 'save_api_key_account':
+          return await saveApiKeyAccount(cmd);
+        case 'check_api_key_account':
+          return await checkApiKeyAccount(cmd.accountId);
         case 'restart':
           if (!canRestart()) return { ok: false, error: 'not_packaged' };
           setTimeout(() => (this.deps.exit ?? process.exit)(42), 500);

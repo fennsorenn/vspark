@@ -349,6 +349,13 @@ export class Collection<T extends object> {
     meta: ApplyMeta
   ): AppliedChange<T> | null {
     if (v === undefined) {
+      // An unstored document (a command, a stream frame) is placed by the
+      // parent it carries, so subtree subscriptions and grants match it. A
+      // preview over a stored document keeps the stored document's place.
+      if (!path && data && !this.replica.has(id)) {
+        const parent = this.cfg.parent?.(data as T)?.id;
+        if (parent) this.peer.indexUpsert(this.rtype, id, parent);
+      }
       const change = this.replica.ephemeral(id, path ?? '', data, meta);
       // A collection with no retained channel carries commands or stream
       // frames: delivered to observers, never kept. An overlay only means
