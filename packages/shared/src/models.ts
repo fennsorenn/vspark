@@ -186,6 +186,9 @@ export const MODELS = {
   // Statuses plugins publish for their form fields (a voice's download
   // progress), server-written, shown as circles beside the fields.
   plugin_status: { channels: [RUNTIME] },
+  // The editor's requests to its server to act on the project's OBS
+  // connection (add a compose scene to OBS), on the control channel.
+  obs_command: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -222,4 +225,5 @@ export const TAB_MODELS: readonly ModelName[] = [
   'plugin_catalog',
   'plugin_command',
   'plugin_status',
+  'obs_command',
 ];
