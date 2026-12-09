@@ -14,6 +14,7 @@
     "trigger": "Send a named trigger that other Logic can react to",
     "combo": "How a combo is counted",
     "media": "Playing sounds and videos from your collection",
+    "behavior": "Turning behaviors on and off",
     "namedTrigger": "Which trigger starts this action",
     "add": "How to add an action",
     "steps": "Steps: what the action does, in order or in turn"
@@ -179,7 +180,13 @@
     "set_expression": "Set expression",
     "set_property": "Set property",
     "set_layer_property": "Set layer property",
-    "control_media": "Control media"
+    "control_media": "Control media",
+    "set_behavior_enabled": "Turn behavior on/off"
+  },
+  "behaviorMode": {
+    "toggle": "Toggle",
+    "on": "Turn on",
+    "off": "Turn off"
   },
   "mediaAction": {
     "play": "Play",
@@ -213,6 +220,8 @@
     "volume": "Volume",
     "video": "Video",
     "videoTarget": "On",
+    "behavior": "Behavior",
+    "mode": "Mode",
     "choose": "Choose…"
   },
   "drawer": {
@@ -292,6 +301,9 @@
     },
     "control_media": {
       "description": "Play, pause or stop a video or audio."
+    },
+    "set_behavior_enabled": {
+      "description": "Turn a behavior on or off, or toggle it."
     },
     "reply": {
       "label": "Reply in chat",

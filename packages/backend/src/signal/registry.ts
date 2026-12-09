@@ -71,6 +71,7 @@ import { StartClip } from './nodes/start_clip.js';
 import { SpawnClip } from './nodes/spawn_clip.js';
 import { Random } from './nodes/random.js';
 import { SetSceneNodeParam } from './nodes/set_scene_node_param.js';
+import { SetBehaviorEnabled } from './nodes/set_behavior_enabled.js';
 import { SetComposeLayerParam } from './nodes/set_compose_layer_param.js';
 import { SetText } from './nodes/set_text.js';
 import { SetData } from './nodes/set_data.js';
@@ -241,6 +242,7 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   // Runtime mutation / spawn primitives (Phase 1.5)
   Random,
   SetSceneNodeParam,
+  SetBehaviorEnabled,
   SetComposeLayerParam,
   SetText,
   SetData,

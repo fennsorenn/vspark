@@ -101,6 +101,14 @@ function ResponseStep({ settings, onSetting }: StepFormProps) {
           size={11}
         />
       )}
+      {type === 'set_behavior_enabled' && (
+        <HelpButton
+          topic="actions"
+          anchor="behavior"
+          tip={t('help.behavior')}
+          size={11}
+        />
+      )}
       {effectiveFields(type, values).map((f) => (
         <FieldEditor
           key={f.key}

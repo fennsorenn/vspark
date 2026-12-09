@@ -9,7 +9,7 @@ import { listAllParamPaths } from '@vspark/shared/paramPaths';
 import { useEditorStore } from '../../../store/editorStore';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { useComposeLayers } from '../../../mesh/compose';
-import { useTrackClips } from '../../../mesh/hooks';
+import { useAllBehaviors, useTrackClips } from '../../../mesh/hooks';
 import type { ResponseField, ResponseFieldValue } from './responseFields';
 import { inputStyle } from './styles';
 
@@ -33,6 +33,7 @@ export function FieldEditor({
   const trackClips = useTrackClips();
   const expressionsByNode = useEditorStore((s) => s.vrmExpressionsByNode);
   const assets = useEditorStore((s) => s.assets);
+  const behaviorOptions = useBehaviorOptions();
   const cls = `${className} ${className}-${field.key}`;
   const cur = value === undefined ? '' : String(value);
 
@@ -95,7 +96,9 @@ export function FieldEditor({
         onChange={(e) => onChange(e.target.value)}
         style={{ ...inputStyle }}
       >
-        <option value="">—</option>
+        <option value="">
+          {field.emptyLabelKey ? t(field.emptyLabelKey) : '—'}
+        </option>
         {(field.options ?? []).map((o) => (
           <option key={o.value} value={o.value}>
             {o.labelKey ? t(o.labelKey) : o.value}
@@ -138,6 +141,8 @@ export function FieldEditor({
     options = assets
       .filter((a) => !field.assetKind || a.kind === field.assetKind)
       .map((a) => ({ value: a.id, label: a.name || a.id }));
+  } else if (field.control === 'behavior') {
+    options = behaviorOptions;
   } else if (field.control === 'expression') {
     const nodeId = typeof values.nodeId === 'string' ? values.nodeId : '';
     options = (expressionsByNode[nodeId] ?? []).map((name) => ({
@@ -181,6 +186,24 @@ export function FieldEditor({
       style={{ ...inputStyle, width: 130 }}
     />
   );
+}
+
+/** The behaviors on this project's own objects, as "<object> — <behavior>".
+ *  Behaviors on mounted collab scenes are left out: the step runs on this
+ *  server and writes its behaviors. */
+export function useBehaviorOptions(): { value: string; label: string }[] {
+  const behaviors = useAllBehaviors();
+  const nodes = useSceneNodes();
+  const projectId = useEditorStore((s) => s.projectId);
+  const kinds = useEditorStore((s) => s.behaviorKinds);
+  const out: { value: string; label: string }[] = [];
+  for (const b of behaviors) {
+    const node = nodes.find((n) => n.id === b.nodeId);
+    if (!node || node.projectId !== projectId) continue;
+    const kind = kinds.find((k) => k.kind === b.kind)?.label ?? b.kind;
+    out.push({ value: b.id, label: `${node.name || node.id} — ${kind}` });
+  }
+  return out;
 }
 
 /** A range slider with its value beside it. The value is committed when the

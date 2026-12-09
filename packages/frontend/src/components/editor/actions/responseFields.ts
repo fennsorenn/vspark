@@ -15,6 +15,7 @@ export type ResponseFieldControl =
   | 'sceneEntity'
   | 'videoEntity'
   | 'asset'
+  | 'behavior'
   | 'expression'
   | 'paramPath'
   | 'string'
@@ -36,6 +37,9 @@ export interface ResponseField {
   control: ResponseFieldControl;
   /** Fixed options for `control: 'enum'`. */
   options?: ResponseFieldOption[];
+  /** For `control: 'enum'`: i18n key of the empty option's label (what an
+   *  unset value means); without it the empty option shows "—". */
+  emptyLabelKey?: string;
   /** For `control: 'paramPath'` (and the value field that follows it): which
    *  paramPath registry to list / type against. Defaults to 'scene_node'. */
   paramTargetKind?: 'scene_node' | 'compose_layer';
@@ -132,6 +136,20 @@ export const RESPONSE_FIELDS: Readonly<
       options: ['play', 'pause', 'stop', 'restart', 'mute', 'unmute'].map(
         (value) => ({ value, labelKey: `mediaAction.${value}` })
       ),
+    },
+  ],
+  set_behavior_enabled: [
+    { key: 'behaviorId', labelKey: 'field.behavior', control: 'behavior' },
+    {
+      key: 'mode',
+      labelKey: 'field.mode',
+      control: 'enum',
+      // Unset means toggle (the node's default).
+      emptyLabelKey: 'behaviorMode.toggle',
+      options: ['on', 'off'].map((value) => ({
+        value,
+        labelKey: `behaviorMode.${value}`,
+      })),
     },
   ],
 };

@@ -364,6 +364,46 @@ describe('Named trigger', () => {
   });
 });
 
+describe('Turn behavior on/off step', () => {
+  it('a named trigger toggles a behavior, saved on its document', async () => {
+    await request(app)
+      .post(`/api/projects/${projectId}/scenes`)
+      .send({ name: 'S', populate: false });
+    const sceneId = (await request(app).get(`/api/projects/${projectId}/scenes`))
+      .body.data.scenes[0].id as string;
+    const nodeId = (
+      await request(app)
+        .post(`/api/scenes/${sceneId}/nodes`)
+        .send({ name: 'Avatar', kind: 'group' })
+    ).body.data.id as string;
+    const behaviorId = (
+      await request(app)
+        .post(`/api/scene-nodes/${nodeId}/behaviors`)
+        .send({ kind: 'breathing' })
+    ).body.data.id as string;
+    const enabled = async () =>
+      Boolean(
+        (
+          (await request(app).get(`/api/scene-nodes/${nodeId}/behaviors`)).body
+            .data as Json[]
+        ).find((b) => b.id === behaviorId)?.enabled
+      );
+    await create(
+      ACTION_KIND,
+      {
+        trigger: { type: 'named_trigger', name: 'flip' },
+        steps: { '0': { type: 'set_behavior_enabled', behaviorId } },
+      },
+      'flip'
+    );
+    expect(await enabled()).toBe(true);
+    triggerRouter.send(projectId, 'flip', null);
+    expect(await enabled()).toBe(false);
+    triggerRouter.send(projectId, 'flip', null);
+    expect(await enabled()).toBe(true);
+  });
+});
+
 describe('Keyword combo', () => {
   it('keyword combo: unique chatters reach the threshold; the end message has the final count', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

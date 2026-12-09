@@ -863,6 +863,7 @@ const RESPONSE_CATEGORIES: Record<string, string> = {
   set_expression: 'avatar',
   set_property: 'scene',
   set_layer_property: 'scene',
+  set_behavior_enabled: 'scene',
 };
 
 /** A response type as a step (same id, same flat settings): a sink fired
