@@ -128,7 +128,13 @@ AddToObsSection (compose scene settings)
     `title:Chrome_WidgetWin_1:electron.exe`, `priority: 1` (match by title).
   - `xcomposite_input` (Linux X11): `capture_window` =
     `0\r\n<title>\r\nvspark-output` — window id 0 makes OBS fall back to a
-    name + class match; the class is pinned by `CHROME_DESKTOP` (see compose.md).
+    name + class match. The class `vspark-output` (`OUTPUT_WINDOW_X11_CLASS`) is
+    set by the Electron process via `app.setDesktopName` (see compose.md). OBS
+    only searches `_NET_CLIENT_LIST`, so on X11 the output windows are
+    WM-managed and kept on a workspace the user isn't on rather than parked
+    off-screen (commit faeb5bff; details in
+    [compose.md](compose.md#obs-window-capture-output)). Verified 2026-12-10 on
+    GNOME (X11) + OBS 32.2; other window managers untested.
   - otherwise → error `window_capture_unsupported` (macOS, OBS on Wayland).
     **Decided (user, 2026-12-09):** Windows + Linux X11 are supported; no silent
     fallback to a browser source.
