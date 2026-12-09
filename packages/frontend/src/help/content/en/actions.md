@@ -294,6 +294,21 @@ have several.
 In a Logic graph the same is done by the **Play Sound** node and the **asset**
 input of the **Media Control** node.
 
+## Turning behaviors on and off {#behavior}
+
+The **Turn behavior on/off** step switches one of your
+[behaviors](topic:behaviors) — for example Emotion Detection or Breathing on an
+avatar. Pick the **Behavior** (listed as *object — behavior*) and the **Mode**:
+
+- **Toggle** (the default) turns it off when it is on, and on when it is off.
+- **Turn on** / **Turn off** always leave it in that state.
+
+The change is saved, exactly like the behavior's checkbox in the scene tree: the
+editor shows it, everyone working on the project sees it, and it stays after a
+restart. Only behaviors on this project's own objects are listed.
+
+In a Logic graph the same is done by the **Set Behavior Enabled** node.
+
 ## Settings that rebuild the graph {#value-shape}
 
 Most settings — the shortcut, which clip to play, a value to set — are read by
