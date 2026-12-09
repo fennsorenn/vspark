@@ -189,7 +189,10 @@ Was vspark hinzufügt, hängt von **Für OBS-Fensteraufnahme aktivieren** ab:
 - **An:** eine **Fensteraufnahme**-Quelle namens **vspark – *Szenenname*
   (window)**, die auf das versteckte Fenster der Szene zeigt. Das funktioniert
   mit OBS unter Windows und unter Linux mit X11. Unter macOS oder mit OBS unter
-  Wayland fügst du die Fensteraufnahme von Hand hinzu (siehe oben).
+  Wayland fügst du die Fensteraufnahme von Hand hinzu (siehe oben). Unter Linux
+  liegt das versteckte Fenster auf einem Arbeitsbereich, auf dem du gerade
+  nicht bist (der Desktop braucht mindestens zwei Arbeitsbereiche); wechselst
+  du dorthin, siehst du es.
 
 Weicht die Auflösung der Compose-Szene von der OBS-Leinwand ab, wird die Quelle
 passend auf die Leinwand skaliert. Fügst du dieselbe Compose-Szene erneut

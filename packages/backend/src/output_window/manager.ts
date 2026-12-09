@@ -50,9 +50,9 @@ export function composeViewerUrl(
 
 /**
  * The output windows' WM_CLASS on Linux, which OBS's X11 window capture
- * matches along with the title (obs/add_compose_scene.ts). Electron takes it
- * from `CHROME_DESKTOP` when that is set — inherited, it would be whatever
- * launched vspark (e.g. `code` from a VS Code terminal) — so the launcher pins it.
+ * matches along with the title (obs/add_compose_scene.ts). Set by the Electron
+ * process (`app.setDesktopName` in packages/output-window/main.cjs), which must
+ * use the same value.
  */
 export const OUTPUT_WINDOW_X11_CLASS = 'vspark-output';
 
@@ -254,7 +254,6 @@ export function createElectronLauncher(
     const child = spawn(electronPath, [mainScript], {
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
-      env: { ...process.env, CHROME_DESKTOP: `${OUTPUT_WINDOW_X11_CLASS}.desktop` },
     });
     child.stdout?.on('data', (d: Buffer) => log(String(d).trimEnd()));
     child.stderr?.on('data', () => {}); // Chromium noise; drain so the pipe never blocks

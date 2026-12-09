@@ -171,7 +171,9 @@ What vspark adds depends on **Enable for OBS window capture**:
 - **On:** a **Window Capture** source named **vspark – *scene name* (window)**,
   pointed at the scene's hidden window. This works with OBS on Windows and on
   Linux with X11. On macOS, or with OBS on Wayland, add the Window Capture
-  source by hand (see above).
+  source by hand (see above). On Linux the hidden window is kept on a
+  workspace you are not on (the desktop needs at least two workspaces); if you
+  switch to that workspace you will see it there.
 
 If the compose scene's resolution differs from the OBS canvas, the source is
 scaled to fit the canvas. Adding the same compose scene again reuses its source
