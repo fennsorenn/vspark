@@ -1,7 +1,9 @@
 # Emotion Detection
 
-> **Status:** implemented on `feature/emotion-detection` (2026-12-08; stacked on
-> `feature/arkit-shapes-tap`, neither merged into `dev`). **Not yet run in the live app**: no
+> **Status:** implemented (2026-12-08, branch `feature/emotion-detection`, stacked on
+> `feature/arkit-shapes-tap`), released in vspark v0.18.0 (2026-12-09). The release bundle
+> needed a `@vspark/shared/emotionDetection` alias in `packages/backend/bundle.mjs` (commit
+> `6d7e8de8`). **Not yet run in the live app**: no
 > live test, no real calibration. Plan and owner decisions:
 > [`../plans/emotion-detection.md`](../plans/emotion-detection.md).
 

@@ -542,8 +542,8 @@ tracker's raw ARKit shapes with a model fitted from the user's calibration
 captures, and replaces those emotions' expressions in the avatar's merged
 blendshape frame. Everything about the model, the capture flow, the profile
 document, the status and the thresholds is in
-[emotion-detection.md](emotion-detection.md). On `feature/emotion-detection`,
-not merged into `dev`; not live-tested.
+[emotion-detection.md](emotion-detection.md). Released in v0.18.0 (branch
+`feature/emotion-detection`); not live-tested.
 
 **Input**: the raw ARKit shapes of the avatar via the tap (`on_arkit_shapes`)
 **Output**: the merged blendshape frame with the emotion keys replaced, through the blendshape interceptor chain

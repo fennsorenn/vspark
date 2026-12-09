@@ -1452,8 +1452,8 @@ id; also a lipsync behavior's server-side PipeWire capture, see
 server can do, published once at boot — currently `pipewireLipsync`; read with
 `useServerCapabilities` in `mesh/hooks.ts`), `obs_connection`,
 `overlive_account`, `output_window` (key `main`), `emotion` (an Emotion Detection
-behavior, keyed by behavior id: capture state, fit report, live strengths; on
-`feature/emotion-detection`, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
+behavior, keyed by behavior id: capture state, fit report, live strengths; released in
+v0.18.0, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
 Producers call `publishStatus(kind, key, fields, of?)` (merges into the existing
 doc) or `publishTracking({ behaviorId, ... })`, and `clearStatus(kind, key)` to
 drop one. A status about a document names it in `of`, which becomes its

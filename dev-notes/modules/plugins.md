@@ -78,9 +78,11 @@ register into maps the engine never reads. So every entry is a factory receiving
 host's SDK, and node classes are defined inside it. `registerNodeKinds` refuses a class
 without the host's `@SignalNode` metadata (that mistake surfaces at load, not in a
 graph). Types: `packages/plugin-sdk` (types only; `apiVersion` 2, package version
-0.2.2 — the README states the package version is `0.<apiVersion>.x`; 0.2.0, 0.2.1 and 0.2.2
-are published to npm; 0.2.2 on 2026-12-08, tag `plugin-sdk-v0.2.2`, trusted publishing). The README
-carries a per-version changelog (0.2.2: `ctx.media`, `ctx.dataDir`, `api_key`
+0.2.4 — the README states the package version is `0.<apiVersion>.x`; 0.2.0, 0.2.1, 0.2.2 and 0.2.4
+are published to npm; 0.2.2 on 2026-12-08, tag `plugin-sdk-v0.2.2`; 0.2.4 on 2026-12-09, tag
+`plugin-sdk-v0.2.4`; trusted publishing). 0.2.3 was never published on its own: 0.2.4
+contains both the 0.2.3 field controls and the 0.2.4 records control / step input `escape`.
+The README carries a per-version changelog (0.2.2: `ctx.media`, `ctx.dataDir`, `api_key`
 providers, account pickers, `compositeExtensions`, `sdk.text.render`).
 
 **API version.** `PLUGIN_API_VERSION = 2` (`manifest.ts`; editor
@@ -197,7 +199,8 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
 
 ## Field controls {#field-controls}
 
-SDK 0.2.3 / vspark 0.18.0 (2026-12-08, branch `feature/plugin-field-controls`).
+SDK 0.2.3 (published as part of 0.2.4) / released in vspark v0.18.0 (2026-12-09;
+implemented 2026-12-08, branch `feature/plugin-field-controls`).
 **Decided (user, 2026-12-08):** generic host controls any plugin can use,
 declared on fields — not plugin-supplied components (`ui.mjs`) and not
 TTS-specific editor code. First user: the TTS plugin (voice download circle,
@@ -228,9 +231,10 @@ test-voice button).
 
 ## Records field control {#records-field}
 
-**Status: implemented** (vspark 0.18.0, SDK 0.2.4; not yet released/merged to dev —
-branch `feature/plugin-records-field`, commit `08038123`, based on
-`feature/plugin-field-controls`). Released together with field controls / SDK 0.2.3.
+**Status: implemented**, released in vspark v0.18.0 (2026-12-09; branch
+`feature/plugin-records-field`, commit `08038123`, based on
+`feature/plugin-field-controls`). Released together with field controls; SDK 0.2.4
+published to npm 2026-12-09 (tag `plugin-sdk-v0.2.4`).
 First user: the TTS plugin's advanced mode (separate repo `vspark_tts`, branch
 `feature/advanced-tts`).
 

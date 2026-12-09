@@ -376,8 +376,8 @@ vspark detects or prevents the conflict today.
 
 ## Open points
 
-- Camera by device id (merged into `dev` 2026-12-09, with the pin on motiontracker v0.7.0): not
-  tried in the live app yet.
+- Camera by device id (merged into `dev` 2026-12-09 and released in v0.18.0, with the pin on
+  motiontracker v0.7.0): not tried in the live app yet.
 - `/MT/Conf` confidences are not consumed.
 - Whether vspark should also interpolate face values itself is open (the runtime already glides
   them at 60 Hz).
