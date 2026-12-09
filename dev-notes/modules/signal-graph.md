@@ -191,7 +191,7 @@ first); ties break by registration order. Interceptors receive the frame after T
 `publish(sceneNodeId, behaviorId, arkit)`. A **tap, not an interceptor chain**: listeners cannot change what
 the mappers see, and publishing with no listener does nothing. Each frame carries the producing tracker
 behavior's id — several trackers can drive one avatar and their shapes are not interchangeable.
-On `feature/arkit-shapes-tap`, not merged into `dev`. Tests: `test/nodes.arkitShapes.test.ts`.
+Branch `feature/arkit-shapes-tap`, released in v0.18.0. Tests: `test/nodes.arkitShapes.test.ts`.
 
 | Kind | Description |
 |------|-------------|
@@ -201,7 +201,7 @@ On `feature/arkit-shapes-tap`, not merged into `dev`. Tests: `test/nodes.arkitSh
 ### Emotion detection
 The four nodes of the Emotion Detection behavior's graph (tag `calibration`); the maths is
 `@vspark/shared/emotionDetection`, the nodes are thin wrappers. Full description:
-[emotion-detection.md](emotion-detection.md). On `feature/emotion-detection`, not merged into `dev`.
+[emotion-detection.md](emotion-detection.md). Branch `feature/emotion-detection`, released in v0.18.0.
 Tests: `test/nodes.emotionDetection.test.ts`.
 
 | Kind | Description |

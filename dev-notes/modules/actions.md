@@ -3,7 +3,7 @@
 **Status: implemented, released in vspark v0.16.0 — the trigger → steps model
 (plan phases 1–3), plugin API 2 (phase 4) and step inputs as templates (phase
 4b, commit `5354f9a6`), from branch `feature/action-triggers-steps`.
-`@vspark/plugin-sdk` 0.2.0 / 0.2.1 / 0.2.2 are published to npm. The Spotify
+`@vspark/plugin-sdk` 0.2.0 / 0.2.1 / 0.2.2 / 0.2.4 are published to npm (0.2.3 was never published on its own). The Spotify
 port is released (plugin 0.2.0); the plugin-template port is still on an
 unmerged branch (`feature/plugin-api-2` in that repo). Open: phase 5 (e2e,
 controls bless).**
@@ -195,8 +195,8 @@ settings: {
   template; a number input is an arithmetic expression over the same
   placeholders (numbers, `+ - * / %`, parentheses — `evalArithmetic`; not a
   number → no value).
-  Option `escape?: string` (text inputs only; implemented, vspark 0.18.0, SDK
-  0.2.4; not yet released/merged to dev): `assembleAction` passes it into the
+  Option `escape?: string` (text inputs only; implemented, released in vspark
+  v0.18.0; SDK 0.2.4, published 2026-12-09): `assembleAction` passes it into the
   input's `text_format` node config (`escape`); the node's `escapeChars(value,
   chars)` puts a backslash before those characters and before backslashes in every
   substituted value (non-null values are stringified first). Template text stays as
@@ -740,7 +740,7 @@ loaders register them (the editor skips converters) — see
   `TriggerParts`, `StepTypeDef`, `StepInput`, `RankOuts`, `StepContext` incl.
   `format`, `ActionPresetDef`, `LegacyConverter`, `SinkStepDef` incl.
   `inputs`, `TemplateBuilder` incl. `value()`); published to npm (tag
-  `plugin-sdk-v0.2.1` → GitHub workflow; 0.2.2 since 2026-12-08).
+  `plugin-sdk-v0.2.1` → GitHub workflow; 0.2.2 since 2026-12-08, 0.2.4 since 2026-12-09).
 
 ## Known gaps (observed, not decided)
 
