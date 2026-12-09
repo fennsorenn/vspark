@@ -319,7 +319,14 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
 - **Window title:** `obsOutputWindowTitle(name)` in `@vspark/shared` (`vspark – <scene>`).
   OBS Window Capture matches by title, so renaming a scene requires re-picking it in OBS.
 - **Viewer origin:** `VSPARK_VIEWER_ORIGIN`, else the backend port when bundled, else Vite
-  (`VITE_DEV_PORT`, default 5173).
+  (`VITE_DEV_PORT`, default 5173). Resolved by `resolveViewerOrigin()` in backend `index.ts`,
+  shared by the output windows and the OBS command handler; the per-scene viewer URL is built
+  by `composeViewerUrl()` in `output_window/manager.ts` (used by `desiredWindows()` and by
+  Add to OBS).
+- **X11 window class:** `OUTPUT_WINDOW_X11_CLASS = 'vspark-output'`. The Electron launcher
+  spawns with `CHROME_DESKTOP=vspark-output.desktop`, because Electron on Linux derives
+  WM_CLASS from `CHROME_DESKTOP` when it is set — an inherited value (e.g. `code` from a VS
+  Code terminal) would otherwise break the class match Add to OBS relies on.
 - **Packaged release:** Electron is downloaded on first use (`output_window/runtime.ts`). The
   bundle inlines the Electron version and the official release-zip SHA-256s
   (`@vspark/output-window/runtime-info.cjs` → `electron/checksums.json`). The backend fetches
@@ -331,6 +338,20 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   `server_status` document (`output_window:main`, retained, so a tab that opens later
   gets it) and shown under the checkbox. A failed
   preparation is retried on a later scene change, at most every 30 s.
+
+## Add to OBS
+
+Status: **implemented** on branch `feature/obs-add-compose-scene` (commit c35056ca), not
+yet merged into `dev`.
+
+`AddToObsSection.tsx`, rendered by `ComposeSceneProperties` after the OBS window capture
+section, adds the selected compose scene to OBS — into the current program scene or a new
+OBS scene (name defaults to the compose scene name). It is enabled only while the project's
+`obs_connection` `server_status` document reports `connected` (`useObsConnected`). Browser
+Source by default; a Window Capture source when `config.obsWindowCapture` is on. vs- handles:
+`vs-compose-add-to-obs`, `vs-compose-add-to-obs-target`, `vs-compose-add-to-obs-name`,
+`vs-compose-add-to-obs-result`. Transport and OBS-side logic are in
+[obs.md](obs.md#3-tab--obs-commands--obs_command). Help: `compose.md#add-to-obs`.
 
 ## Known Limitations / Future Work
 
