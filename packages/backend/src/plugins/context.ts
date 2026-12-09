@@ -24,6 +24,13 @@ import {
 } from '../media_control/manager.js';
 import { projectEvents } from './projectEvents.js';
 import type { PluginAccountsApi } from './accounts/api.js';
+import type { PluginFieldStatus } from '@vspark/shared/actions';
+import {
+  clearPluginFieldControls,
+  registerPluginCommand,
+  setPluginStatus,
+  type CommandHandler,
+} from './fieldControls.js';
 
 export interface Logger {
   info(...args: unknown[]): void;
@@ -69,6 +76,15 @@ export interface PluginContext {
   /** This plugin's own data folder (`<plugins>/<id>/data`), kept across
    *  versions: downloads, caches, models. Created on first use. */
   readonly dataDir: string;
+  /** Statuses shown as circles beside the plugin's form fields (a field's
+   *  `status` names one). Removed when the plugin is disposed. */
+  readonly status: {
+    set(id: string, status: PluginFieldStatus | undefined): void;
+  };
+  /** Commands the plugin's field buttons and status circles run. */
+  readonly commands: {
+    handle(id: string, fn: CommandHandler): () => void;
+  };
   readonly log: Logger;
   readonly config: Record<string, unknown>;
   readonly shared: unknown;
@@ -172,6 +188,7 @@ export function createContext(opts: {
     }
     playing.clear();
   });
+  onDispose(() => clearPluginFieldControls(pluginId));
 
   return {
     pluginId,
@@ -279,6 +296,16 @@ export function createContext(opts: {
       const dir = pluginDataDir(pluginId);
       mkdirSync(dir, { recursive: true });
       return dir;
+    },
+    status: {
+      set: (id, status) => setPluginStatus(pluginId, id, status),
+    },
+    commands: {
+      handle: (id, fn) => {
+        const off = registerPluginCommand(pluginId, id, fn);
+        onDispose(off);
+        return off;
+      },
     },
     log: {
       info: prefixed(pluginId, 'log'),

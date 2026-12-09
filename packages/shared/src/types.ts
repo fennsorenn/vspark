@@ -946,6 +946,29 @@ export interface PluginProviderInfo {
   redirectUri: string;
 }
 
+/** A `plugin_status` mesh document (server-written, our tabs read): one
+ *  status a plugin published (`ctx.status.set`), shown as a circle beside the
+ *  fields that name it. Id = `<pluginId>:<statusId>`. */
+export interface PluginStatusDoc {
+  id: string;
+  pluginId: string;
+  statusId: string;
+  state: 'missing' | 'busy' | 'ready' | 'error';
+  progress?: number;
+  action?: string;
+  message?: string;
+}
+
+/** The reply to a `plugin_command` request. `run`: `audio` is what the
+ *  plugin's command returned, held as a mesh blob for a few minutes, for the
+ *  requesting tab to play. */
+export interface PluginCommandReply {
+  ok: boolean;
+  error?: string;
+  audio?: BlobRefValue;
+  volume?: number;
+}
+
 /** A `plugin_catalog` mesh document (server-written, our tabs read): one
  *  plugin as the Plugins window shows it — offered by a registry, installed,
  *  or both. Id = plugin id. */
@@ -1044,4 +1067,15 @@ export type PluginCommand =
     }
   /** Run an `api_key` provider's check again for one account. */
   | { action: 'check_api_key_account'; accountId: string }
+  /** Run a plugin's command (a field button, or a status circle's action)
+   *  with the form's current values (`ctx.commands.handle`). */
+  | {
+      action: 'run';
+      pluginId: string;
+      command: string;
+      projectId: string;
+      values: Record<string, unknown>;
+      /** The editor's language (`en`, `de`). */
+      locale?: string;
+    }
   | { action: 'restart' };

@@ -105,6 +105,16 @@ function PickButton({ onClick }: { onClick: () => void }) {
 }
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { TrackingMixSection } from './TrackingMix';
+import {
+  EmotionDetectionProps,
+  EmotionOverrideNote,
+} from './EmotionDetectionProps';
+import {
+  cameraConfigOf,
+  configuredCamera,
+  storedByDevice,
+  type LearnedCamera,
+} from './learnedCamera';
 import { EyeRangeSettings } from './EyeRangeSettings';
 import { vrmRegistry } from '../../vrmRegistry';
 import {
@@ -2323,6 +2333,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
       >
         {t('vmc.faceMappersHeader')}
       </div>
+      <EmotionOverrideNote nodeId={comp.nodeId} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
@@ -2425,6 +2436,8 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
   const cfg = (comp.config ?? {}) as {
     camera?: number;
+    cameraId?: string | null;
+    cameraName?: string | null;
     port?: number;
     retarget?: boolean;
     screenRefine?: boolean;
@@ -2445,9 +2458,7 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
   const [port, setPort] = useState(cfg.port ?? LEARNED_TRACKER_PORT);
   const [refineFx, setRefineFx] = useState(cfg.refineFx ?? 1);
-  const [cameras, setCameras] = useState<
-    Array<{ index: number; name: string }>
-  >([]);
+  const [cameras, setCameras] = useState<LearnedCamera[]>([]);
   const [camState, setCamState] = useState<'loading' | 'ok' | 'error'>(
     'loading'
   );
@@ -2534,14 +2545,33 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     width: 72,
     flexShrink: 0,
   };
-  // The configured camera stays selectable even when the list doesn't have it
+  // The camera is stored by its persistent id and name (the index changes when
+  // it is replugged); found the way the runtime finds it: id, then name. A
+  // config from before that has only the index.
+  const byDevice = storedByDevice(cfg);
+  const selected = configuredCamera(cfg, cameras);
+  // The configured camera stays shown even when the list doesn't have it
   // (list still loading, or the camera is unplugged).
-  const options = cameras.some((c) => c.index === camera)
+  const MISSING = -1;
+  const options = selected
     ? cameras
     : [
-        { index: camera, name: t('learned.cameraIndex', { index: camera }) },
+        {
+          index: MISSING,
+          name: byDevice
+            ? t('learned.cameraMissing', {
+                name: cfg.cameraName ?? cfg.cameraId,
+              })
+            : t('learned.cameraIndex', { index: camera }),
+        },
         ...cameras,
       ];
+  const pickCamera = (c: LearnedCamera) => save({ ...cameraConfigOf(c) });
+  // An index-only config adopts the id of the camera at that index once the
+  // list is there, so it survives the next replug without picking it again.
+  useEffect(() => {
+    if (!byDevice && selected?.id) pickCamera(selected);
+  }, [byDevice, selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stateColor: Record<string, string> = {
     running: '#4ade80',
@@ -2557,8 +2587,11 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
         <select
           className="vs-learned-camera"
           style={{ ...inputStyle, cursor: 'pointer' }}
-          value={camera}
-          onChange={(e) => save({ camera: Number(e.target.value) })}
+          value={selected ? selected.index : MISSING}
+          onChange={(e) => {
+            const c = cameras.find((x) => x.index === Number(e.target.value));
+            if (c) pickCamera(c);
+          }}
         >
           {options.map((c) => (
             <option key={c.index} value={c.index}>
@@ -3331,6 +3364,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
       >
         {t('vmc.faceMappersHeader')}
       </div>
+      <EmotionOverrideNote nodeId={comp.nodeId} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
@@ -4684,6 +4718,28 @@ function NameListEditor({
   );
 }
 
+/** Emotion Detection settings, given the avatar's expression and morph names. */
+function EmotionDetectionHost({ comp }: { comp: Behavior }) {
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
+    useEditorStore();
+  const nodes = useSceneNodes();
+  const meta = assetMetaForNode(
+    nodes.find((n) => n.id === comp.nodeId)?.filePath,
+    assets
+  );
+  const nameOptions = [
+    ...new Set([
+      ...liveOrMetaList(vrmExpressionsByNode[comp.nodeId], meta, 'expressions'),
+      ...liveOrMetaList(
+        vrmMorphTargetsByNode[comp.nodeId],
+        meta,
+        'morphTargets'
+      ),
+    ]),
+  ].sort();
+  return <EmotionDetectionProps comp={comp} nameOptions={nameOptions} />;
+}
+
 function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
   const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
@@ -5825,6 +5881,8 @@ function BehaviorProps({ comp }: { comp: Behavior }) {
       return <StylizedTrackingProps comp={comp} />;
     case 'blendshape_limiter':
       return <BlendshapeLimiterProps comp={comp} />;
+    case 'emotion_detection':
+      return <EmotionDetectionHost comp={comp} />;
     default:
       return (
         <div style={{ fontSize: 12, color: '#555', fontStyle: 'italic' }}>

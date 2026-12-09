@@ -56,6 +56,7 @@ mediapipe_source
   ├─ arkit     → unpack_event → arkit_fcl  (arkit_vrm_mapper, mode=fcl)         ┐
   │                            → arkit_expr (arkit_vrm_mapper, mode=expressions) ├─ blendshapes_sum → blendshapes_broadcast → WS vmc_blendshapes
   │                            → arkit_pass (arkit_vrm_mapper, mode=passthrough) ┘
+  │                            → arkit_tap  (arkit_shapes_broadcast: raw ARKit shapes, side branch)
   ├─ face      → unpack_event → (value) pose_torso_head_to_bones.face  (head tilt/turn only)
   ├─ pose      → unpack_event → pose_torso_head_to_bones        ┐
   │                            → pose_arms_to_bones (quat arms) ┤
@@ -75,7 +76,7 @@ into `TrackingResult.faceBlendshapes` (`CameraCapture`), travel on
 (`ArkitBlendshapes`) event via `Blendshapes.fromRecord` into `mediapipe_source`. From there the
 graph routes them **exactly like the VMC pipeline**: `arkit` event → `unpack_arkit` → a trio of
 `arkit_vrm_mapper` nodes (`arkit_fcl` / `arkit_expr` / `arkit_pass`, one per mode) →
-`blendshapes_sum` → `blendshapes_broadcast`. Each mapper is independently toggleable via
+`blendshapes_sum` → `blendshapes_broadcast`, plus the side branch `arkit_tap` (`arkit_shapes_broadcast`), which publishes the unmapped shapes for `on_arkit_shapes` listeners without touching the mapping path (see [signal-graph.md](signal-graph.md#raw-arkit-shapes-tap)). Each mapper is independently toggleable via
 `settings` fields `nodeConfig.arkit_{fcl,expr,pass}_cfg.{enabled,mapping}` — **identical
 field names to the VMC pipeline**, so the same expression-mapping UI controls apply to both.
 Defaults: `fcl` enabled, `expressions` and `passthrough` disabled. The mappers are summed, so

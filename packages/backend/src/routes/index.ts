@@ -56,6 +56,7 @@ export {
   setManualCalibrationManager,
   setPoseStylizerManager,
   setBlendshapeLimiterManager,
+  setEmotionDetectionManager,
   setLipsyncManager,
   setTrackingManager,
   setApiControllerManager,

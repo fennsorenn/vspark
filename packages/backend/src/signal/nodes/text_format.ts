@@ -7,6 +7,17 @@ interface TextFormatConfig {
   /** User-defined field NAMES (+ order). Each becomes a labeled value-in port
    *  whose current value is substituted for `${name}` (see `inferTextFormat`). */
   fields?: string[];
+  /** `text_format`: characters a backslash is put before in each substituted
+   *  text value (backslashes too), e.g. `[]` (a step input's `escape`). */
+  escape?: string;
+}
+
+/** `value` with a backslash before each of `chars` and before backslashes. */
+export function escapeChars(value: string, chars: string): string {
+  const set = new Set([...chars, '\\']);
+  let out = '';
+  for (const ch of value) out += set.has(ch) ? `\\${ch}` : ch;
+  return out;
 }
 
 /**
@@ -57,7 +68,13 @@ export class TextFormat extends Formatter {
   @valueOut('text', 'String') text = (): string => {
     const tpl = this.template();
     if (typeof tpl !== 'string' || tpl.length === 0) return '';
-    return renderTemplate(tpl, this.lookup(this.values()));
+    const lookup = this.lookup(this.values());
+    const escape = (this.config as TextFormatConfig | undefined)?.escape;
+    if (typeof escape !== 'string' || !escape) return renderTemplate(tpl, lookup);
+    return renderTemplate(tpl, (name) => {
+      const v = lookup(name);
+      return v === null || v === undefined ? v : escapeChars(String(v), escape);
+    });
   };
 }
 

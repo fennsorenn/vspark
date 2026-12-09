@@ -150,9 +150,8 @@ an existing video node / layer, temporarily.
 
 ### Generated audio (plugin-generated sound)
 
-**Status: Implemented** (host hook 2026-12-07 on `feature/plugin-audio-hooks`,
-commit `bcb4c418`; moved onto mesh blobs on `feature/mesh-blobs`, commit
-`3ce7beec`, not merged; for the TTS plugin —
+**Status: Implemented** (host hook 2026-12-07, commit `bcb4c418`; moved onto mesh
+blobs in commit `3ce7beec`; released in vspark v0.17.0; for the TTS plugin —
 [plans/tts-plugin.md](../plans/tts-plugin.md)).
 
 - `MediaControlManager.playAudio(projectId, data, mime, volume?)` hashes the bytes
@@ -177,8 +176,8 @@ commit `bcb4c418`; moved onto mesh blobs on `feature/mesh-blobs`, commit
 
 ### Sound cues for collaborators
 
-**Status: Implemented** on `feature/mesh-blobs` (commits `f446fb08`, `a7514a5c`;
-not merged). **Decided (user, 2026-12-07):** per collab link, off by default.
+**Status: Implemented** (commits `f446fb08`, `a7514a5c`; released in vspark
+v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
 
 - `collab_scenes.share_sounds` (migration 050) on the author's link rows;
   `setCollabShareSounds` / `soundSharedLinks` / `mountedProjectOf` in

@@ -1,14 +1,15 @@
 # Actions
 
-**Status: in progress — the trigger → steps model is implemented (plan phases
-1–3) and plugin API 2 is implemented in this repo (phase 4), on branch
-`feature/action-triggers-steps`, not yet released; `@vspark/plugin-sdk`
-0.2.0 / 0.2.1 are published to npm; the Spotify / template ports are unreleased branches.
-Step inputs as templates (phase 4b, commit `5354f9a6`) is implemented on the
-same branch, unreleased. Phase 5 (e2e, controls bless) remains.**
+**Status: implemented, released in vspark v0.16.0 — the trigger → steps model
+(plan phases 1–3), plugin API 2 (phase 4) and step inputs as templates (phase
+4b, commit `5354f9a6`), from branch `feature/action-triggers-steps`.
+`@vspark/plugin-sdk` 0.2.0 / 0.2.1 / 0.2.2 are published to npm. The Spotify
+port is released (plugin 0.2.0); the plugin-template port is still on an
+unmerged branch (`feature/plugin-api-2` in that repo). Open: phase 5 (e2e,
+controls bless).**
 
 **Actions UI rework implemented** (2026-12-06, commits `aa28865a`,
-`3a9bbb0e`, same branch, unreleased): trigger / step / preset
+`3a9bbb0e`, released in v0.16.0): trigger / step / preset
 [categories](#categories), category tabs in the drawer, drawer-card buttons
 replacing the editor's slot mode, list grouping by category or type, visual
 polish. `@vspark/plugin-sdk` 0.2.1 (adds `category`) is published (2026-12-07).
@@ -194,6 +195,13 @@ settings: {
   template; a number input is an arithmetic expression over the same
   placeholders (numbers, `+ - * / %`, parentheses — `evalArithmetic`; not a
   number → no value).
+  Option `escape?: string` (text inputs only; implemented, vspark 0.18.0, SDK
+  0.2.4; not yet released/merged to dev): `assembleAction` passes it into the
+  input's `text_format` node config (`escape`); the node's `escapeChars(value,
+  chars)` puts a backslash before those characters and before backslashes in every
+  substituted value (non-null values are stringified first). Template text stays as
+  written. Plugin `SchemaForm`s also gain the `records` control, see
+  [plugins.md](plugins.md#records-field).
 - Placeholders are `${name}` or dot paths into a record (`${payload.song}`,
   `${groups.name}`); the renderer's regex and `pathLookup` resolve both.
   Helpers (`actionModel.ts`): `templatePlaceholders(template)`,
@@ -427,7 +435,7 @@ Other former kinds go through a converter registered with
 [plugins.md](plugins.md#contribution-ids-and-labels)). Plugins load before
 `bootSync`, so their converters take part in the boot conversion. Inferred from
 the code: a plugin installed or enabled live gets its legacy actions converted
-only at the next restart. The Spotify port (unreleased branch) registers
+only at the next restart. The Spotify port (released as plugin 0.2.0) registers
 converters and drops `spotify_chat_command` (decided); until it is installed,
 such actions stay as former plugin kinds.
 
@@ -731,9 +739,8 @@ loaders register them (the editor skips converters) — see
   (`TriggerTypeDef` with `fields` / `rank` / `recordKeys`, `TriggerField`,
   `TriggerParts`, `StepTypeDef`, `StepInput`, `RankOuts`, `StepContext` incl.
   `format`, `ActionPresetDef`, `LegacyConverter`, `SinkStepDef` incl.
-  `inputs`, `TemplateBuilder` incl. `value()`); not yet published to npm
-  (publishing needs the user's go-ahead; tag `plugin-sdk-v0.2.1` → GitHub
-  workflow).
+  `inputs`, `TemplateBuilder` incl. `value()`); published to npm (tag
+  `plugin-sdk-v0.2.1` → GitHub workflow; 0.2.2 since 2026-12-08).
 
 ## Known gaps (observed, not decided)
 

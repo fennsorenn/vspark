@@ -13,7 +13,8 @@ import { seedProjectScene } from '../fixtures/seed';
  *   vs-plugin-app-field, vs-plugin-account-connect, vs-plugin-account-setup,
  *   vs-action-schema-field, vs-action-drawer-mode-steps, vs-action-card-steps-*, vs-action-drawer-tab-*,
  *   vs-action-drawer-search, vs-plugin-apikey-new / -form / -label / -field-* /
- *   -save / -cancel / -edit / -check.
+ *   -save / -cancel / -edit / -check, vs-plugin-field-status, vs-records-*,
+ *   vs-plugin-field-button.
  *
  * Installing from a registry needs an https registry and is covered by the
  * backend tests (plugins.manager.test.ts); accounts are created only by a
@@ -83,6 +84,47 @@ test('a plugin provider in the Accounts window; plugin step in the action drawer
       return (await res.json()).data.find((a: { settings: any }) => a.settings?.steps?.['0']?.type === 'hello_greet')?.settings.steps['0'].name;
     })
     .toBe('Ada');
+
+  // Field controls (SDK 0.2.3): the status circle runs the plugin's
+  // "download" and turns into a check; the button runs its command with the
+  // step's values.
+  const step = page.locator('.vs-action-editor .vs-action-step-0');
+  await step.locator('.vs-plugin-field-status-missing').click();
+  await expect(step.locator('.vs-plugin-field-status-ready')).toBeVisible();
+  await step.locator('.vs-plugin-field-button-hello_echo').click();
+  await expect
+    .poll(async () => {
+      const runs = (await (await request.get('/api/plugin/hello/runs')).json()) as { command: string; values?: { name?: string }; projectId?: string }[];
+      return runs.find((r) => r.command === 'hello_echo');
+    })
+    .toMatchObject({ values: { name: 'Ada' }, projectId });
+
+  // A records field (SDK 0.2.4): add an entry, name it; its own button runs
+  // the command with the entry's values on top of the step's.
+  await step.locator('.vs-records-add').click();
+  const friend = step.locator('.vs-records-entry').first();
+  await friend.locator('.vs-action-schema-field-name').fill('Bob');
+  await friend.locator('.vs-action-schema-field-name').press('Enter');
+  await expect
+    .poll(async () => {
+      const res = await request.get(`/api/projects/${projectId}/actions`);
+      return (await res.json()).data.find((a: { settings: any }) => a.settings?.steps?.['0']?.type === 'hello_greet')?.settings.steps['0'].friends;
+    })
+    .toEqual([{ name: 'Bob' }]);
+  await friend.locator('.vs-plugin-field-button-hello_echo').click();
+  await expect
+    .poll(async () => {
+      const runs = (await (await request.get('/api/plugin/hello/runs')).json()) as { command: string; values?: { name?: string } }[];
+      return runs.filter((r) => r.command === 'hello_echo').map((r) => r.values?.name);
+    })
+    .toEqual(['Ada', 'Bob']);
+  await friend.locator('.vs-records-remove').click();
+  await expect
+    .poll(async () => {
+      const res = await request.get(`/api/projects/${projectId}/actions`);
+      return (await res.json()).data.find((a: { settings: any }) => a.settings?.steps?.['0']?.type === 'hello_greet')?.settings.steps['0'].friends;
+    })
+    .toEqual([]);
 });
 
 test('an api_key plugin provider: add, edit and check an account in the Accounts window', async ({ page, request }) => {

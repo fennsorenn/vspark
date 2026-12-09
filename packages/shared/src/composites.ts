@@ -22,6 +22,8 @@
 import { edgeKey, toGraphDescriptor } from './signal.js';
 import type { GraphEdgeDescriptor, GraphNodeDescriptor } from './signal.js';
 import { itemsOf, type IdMap } from './idMap.js';
+import type { FieldExtras, FormField } from './actionCore.js';
+import { pluginKey, qualifyForm } from './actionCore.js';
 import {
   AD_LOOKS,
   GOAL_LOOKS,
@@ -170,7 +172,10 @@ export type SettingControl =
   /** A feed's look as code: a select of `presets` (+ Custom) and the
    *  template / CSS. `links[0]` is the template field, `links[1]` the CSS;
    *  the value is a `TemplateValue`. */
-  | 'template';
+  | 'template'
+  /** A list of entries edited with `fields` (as the form control of that
+   *  name, see `FormField`). The value is an array of objects. */
+  | 'records';
 
 /** A field of a part document (dotted path), e.g. the caption's
  *  `config.content` or `descriptor.nodes.ev.defaultConfig.account` on the
@@ -214,7 +219,7 @@ export interface TemplateValue {
   css: string;
 }
 
-export interface CompositeSetting {
+export interface CompositeSetting extends FieldExtras {
   key: string;
   control: SettingControl;
   /** Section heading key (`composites:group.<group>`). */
@@ -250,6 +255,12 @@ export interface CompositeSetting {
   suggest?: 'trigger' | 'triggerBase' | 'variable';
   /** `template`: the looks to choose from; the first is the placed one. */
   presets?: TemplatePreset[];
+  /** `records`: an entry's fields, new-entry values and labels (as on
+   *  `FormField`; a plugin's keys are qualified on registration). */
+  fields?: readonly FormField[];
+  newItem?: () => Record<string, unknown>;
+  itemLabel?: string;
+  addLabel?: string;
 }
 
 export interface CompositeTypeDef {
@@ -2314,7 +2325,11 @@ export function registerCompositeType(
     );
   if (COMPOSITE_TYPES[def.type])
     throw new Error(`composite type "${def.type}" already exists`);
-  COMPOSITE_TYPES[def.type] = { ...def, plugin: pluginId };
+  COMPOSITE_TYPES[def.type] = {
+    ...def,
+    settings: qualifySettings(pluginId, def.settings),
+    plugin: pluginId,
+  };
 }
 
 /** Remove a plugin's composite types. Placed instances then behave as plain
@@ -2380,6 +2395,26 @@ export interface CompositeExtensionDef {
   plugin?: string;
 }
 
+/** A plugin's `records` settings: their entry fields' and labels' i18n keys
+ *  in the plugin's namespace. */
+function qualifySettings<S extends CompositeSetting>(
+  pluginId: string,
+  settings: readonly S[]
+): S[] {
+  return settings.map((s) =>
+    s.control === 'records'
+      ? {
+          ...s,
+          ...(s.fields ? { fields: qualifyForm(pluginId, s.fields) } : {}),
+          ...(s.itemLabel
+            ? { itemLabel: pluginKey(pluginId, s.itemLabel) }
+            : {}),
+          ...(s.addLabel ? { addLabel: pluginKey(pluginId, s.addLabel) } : {}),
+        }
+      : s
+  );
+}
+
 /** Registered extensions, in registration order. */
 export const COMPOSITE_EXTENSIONS: CompositeExtensionDef[] = [];
 
@@ -2396,7 +2431,11 @@ export function registerCompositeExtension(
     );
   if (COMPOSITE_EXTENSIONS.some((e) => e.id === def.id))
     throw new Error(`composite extension "${def.id}" already exists`);
-  COMPOSITE_EXTENSIONS.push({ ...def, plugin: pluginId });
+  COMPOSITE_EXTENSIONS.push({
+    ...def,
+    settings: qualifySettings(pluginId, def.settings),
+    plugin: pluginId,
+  });
 }
 
 /** The extensions of a composite type. */

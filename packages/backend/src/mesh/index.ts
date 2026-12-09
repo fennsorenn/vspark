@@ -57,6 +57,7 @@ import { initMeshPluginCatalog, resetMeshPluginCatalog } from './pluginCatalog.j
 import { guardPluginAccount, guardPluginApp } from '../plugins/accounts/guards.js';
 import { appFieldsOf, pluginAccountLifecycle } from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
+import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
 import {
   persistentVariableId,
   runtimeVariableId,
@@ -485,6 +486,17 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => ownProject(d.projectId),
   },
   {
+    // Calibration profiles of the Emotion Detection behavior. Tabs create,
+    // rename and delete them; the captures are written by the server (the
+    // behavior manager records them from the tracker's raw ARKit shapes), and a
+    // tab's write is brought into the stored form like the server's.
+    rtype: 'emotion_profile',
+    clients: TAB_AUTHORED,
+    table: 'emotion_profiles',
+    validate: (data) => guardEmotionProfile(data as Dto),
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
     // A plugin provider's account (plugin-system phase 3). Created by the
     // server when an OAuth flow completes; tabs rename it, make it the
     // default or delete it. Tokens are a server-only column (not in the doc).
@@ -522,6 +534,20 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => rowExists('track_clips', d.clipId),
   },
 ];
+
+/** An emotion profile as any writer may put it: of a project, with captures in
+ *  their stored form (well-formed frames only, thinned and rounded, one capture
+ *  per state). A document already in that form is returned as it is. */
+export function guardEmotionProfile(d: Dto): Dto {
+  const n = normalizeEmotionProfileDoc(d);
+  const same =
+    d.name === n.name &&
+    d.source === n.source &&
+    JSON.stringify(d.captures) === JSON.stringify(n.captures);
+  return same
+    ? d
+    : { ...d, name: n.name, source: n.source, captures: n.captures };
+}
 
 /** A variable document as any writer may put it: its id is the one its
  *  (project, scope, name) names, in the collection's id scheme, and it

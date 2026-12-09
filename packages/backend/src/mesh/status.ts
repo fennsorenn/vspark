@@ -25,6 +25,10 @@ export type StatusKind =
    *  `tracking` (a pose is being produced); a lipsync behavior's server-side
    *  capture: `connected` + `capture`. Key = behavior id. */
   | 'tracking'
+  /** an Emotion Detection behavior: its calibration capture (`capture`), how
+   *  the fit came out (`report`) and what it is writing right now
+   *  (`emotions`, `strengths`, `holding`). Key = behavior id. */
+  | 'emotion'
   /** what this server can do (key 'main'): `pipewireLipsync`. */
   | 'capabilities'
   /** an obs-websocket connection: status / reason / message. Key = id. */

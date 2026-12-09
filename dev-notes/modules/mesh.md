@@ -858,7 +858,7 @@ reference the blob, at egress — see [Blobs](#blobs).
 
 ## Blobs
 
-**Status: Implemented** on branch `feature/mesh-blobs` (not merged; W5 core of
+**Status: Implemented** (released in vspark v0.17.0; W5 core of
 [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md), plan
 [plans/mesh-blobs.md](../plans/mesh-blobs.md)). Code: `packages/mesh/src/blobs.ts`
 (`BlobService`), wired into `MeshPeer` (`peer.ts`) and the wire (`wire.ts`).
@@ -1451,7 +1451,9 @@ id; also a lipsync behavior's server-side PipeWire capture, see
 [lipsync.md](lipsync.md#capture-status)), `capabilities` (key `main`: what this
 server can do, published once at boot — currently `pipewireLipsync`; read with
 `useServerCapabilities` in `mesh/hooks.ts`), `obs_connection`,
-`overlive_account`, `output_window` (key `main`).
+`overlive_account`, `output_window` (key `main`), `emotion` (an Emotion Detection
+behavior, keyed by behavior id: capture state, fit report, live strengths; on
+`feature/emotion-detection`, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
 Producers call `publishStatus(kind, key, fields, of?)` (merges into the existing
 doc) or `publishTracking({ behaviorId, ... })`, and `clearStatus(kind, key)` to
 drop one. A status about a document names it in `of`, which becomes its

@@ -83,6 +83,8 @@ ifacialmocap_packet_source
   ├── bones → unpack_event → rhylive_bone_mapper → body_calibration (head_calib)
   │                        → eye_range_map (eye_range) → pose_broadcast
   └── arkit → unpack_event → arkit_vrm_mapper ×3 → blendshapes_sum → blendshapes_broadcast
+                           → arkit_shapes_broadcast (arkit_tap: raw ARKit shapes, side branch;
+                             see signal-graph.md "Raw ARKit shapes tap")
 ```
 
 `IFACIALMOCAP_PIPELINE_TEMPLATE` is `withEyeRangeStage(IFACIALMOCAP_BASE_TEMPLATE,

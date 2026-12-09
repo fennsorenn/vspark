@@ -35,6 +35,7 @@ const SHARED_ALIAS = {
   '@vspark/shared/composites':      '../shared/src/composites.ts',
   '@vspark/shared/variables':       '../shared/src/variables.ts',
   '@vspark/shared/visemes':         '../shared/src/visemes.ts',
+  '@vspark/shared/emotionDetection': '../shared/src/emotionDetection.ts',
   '@vspark/shared':                 '../shared/src/types.ts',
 };
 

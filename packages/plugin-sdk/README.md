@@ -76,3 +76,31 @@ fields events would bring, and keep the user's own ones from `live`.
   `CompositeExtensionDef`).
 - `sdk.text.render(template, values)` (backend) renders a `${name}` template
   as Format Text does.
+
+**0.2.3** (vspark 0.18.0 — gate with `"vspark": ">=0.18.0"`, or check that
+`ctx.status` / `ctx.commands` exist):
+
+- Field controls: a form field (Action step `form`) or composite setting may
+  have a `status` and `buttons` (`FieldExtras`). `status(read)` names a
+  status the backend publishes with `ctx.status.set(id, { state, progress?,
+  action?, message? })`; the editor shows it as a small circle beside the
+  field (download arrow, filling ring, check, red mark), and clicking runs
+  its `action`. A button `{ id, icon, label }` runs the command registered
+  with `ctx.commands.handle(id, (values, { projectId, locale }) => …)` with
+  the form's current values; audio it returns (`{ audio: { data, mime,
+  volume } }`) plays in the clicking editor tab only, even with the editor's
+  sound switched off. `{ error }` shows as a toast (an i18n key in your
+  namespace, or text).
+
+**0.2.4** (vspark 0.18.0):
+
+- `control: 'records'` (form fields and composite settings): a list of
+  entries, each an object edited with `fields` (paths relative to the entry);
+  `newItem()` gives a new entry's values, `itemLabel` / `addLabel` its
+  heading and add button. Inside an entry, `when`, `status` and `buttons`
+  read the entry's fields, and commands get the form's values with the
+  entry's on top. Older hosts cannot edit it — gate with
+  `"vspark": ">=0.18.0"`.
+- `escape` on a step input: characters vspark backslash-escapes in the
+  placeholder values it fills in, so the step can tell the template's own
+  text from what viewers sent.

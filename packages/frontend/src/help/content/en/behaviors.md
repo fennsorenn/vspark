@@ -168,12 +168,15 @@ starts and stops for you. It needs:
 
 The runtime opens the **camera** itself, so turn off camera tracking on the same
 webcam. Pick the camera from the list; **Refresh** asks the runtime again. The
-status line shows whether the runtime is starting, running (frames per second,
+choice is remembered by device, not by its position in the list, so a camera
+that was unplugged and plugged in again (also into another port) is found
+again. A camera that is not connected shows as "(not connected)". The status
+line shows whether the runtime is starting, running (frames per second,
 latency) or stopped with an error.
 
-If the runtime seems stuck (for example after the camera was unplugged),
-**Restart runtime** stops it and starts it again. After a crash it also retries
-by itself every few seconds.
+When the camera is unplugged or stops sending pictures, the runtime reports an
+error and retries by itself every few seconds, as it does after a crash.
+**Restart runtime** stops it and starts it again at once.
 
 **Fit to the avatar's proportions** (off by default) adjusts the arms so your
 hands keep their positions relative to your body and to each other, even when
@@ -447,6 +450,49 @@ simply does nothing.
 **Raw JSON.** The whole rule set is editable as JSON at the bottom of the panel,
 which is the quickest way to copy a tuned configuration from one avatar to
 another. **Reset to defaults** puts the shipped rules back.
+
+## Emotion detection {#emotion-detection}
+
+The tracker's expression mapping turns face shapes into emotions with fixed
+rules: a smile is a bit of **happy**, lowered brows a bit of **angry**. Those
+rules know nothing about your face, cannot cover an emotion of your own, and
+react to talking.
+
+The **Emotion detection** behavior learns your face instead. You record a few
+seconds of each emotion, and from then on the avatar shows them as strongly as
+you do. While the behavior is on, it replaces the emotions it knows in the
+finished expression frame; switch it off and the mapping's own rules apply
+again. Everything else (blinking, mouth shapes, lip sync) is left alone.
+
+**Calibration.** A calibration holds the recordings of your face as one tracker
+sees it. It belongs to the project, so every avatar in it can use the same one.
+A calibration recorded with one tracker does not fit another: the same face
+reads differently through a webcam than through an iPhone. Make one per
+tracker.
+
+**Recording.** Start the tracker, then record in this order:
+
+1. **Neutral**: your relaxed face.
+2. **Neutral, talking**: the same while reading a sentence aloud. This teaches
+   the behavior what speech alone does to your face, so talking is not mistaken
+   for an emotion.
+3. Each emotion: hold the expression and press **Record**. After a short
+   countdown it records for three seconds.
+4. Optionally each emotion again with **Record talking**. Worth doing for
+   emotions that live in the mouth, such as a smile.
+
+A green check marks what is recorded; click it to delete that recording. If an
+emotion is flagged as barely different from neutral, or as reading on another
+recording, record it again more distinctly.
+
+**Emotions.** The list starts with the five standard expressions. Add your own,
+and give each one or more expressions or morph targets of the avatar to drive.
+The bar under an emotion shows how strongly it is being detected right now.
+
+**Hold.** When your face does something that was never recorded (a yawn, a hand
+in front of the mouth) or the tracker loses it, the behavior does not guess: it
+holds the last emotions for a moment and then lets them fade out. *Sensitivity*
+sets how unfamiliar the face has to be; *Hold* how long the emotions stay.
 
 ## Camera & microphone setup {#devices}
 

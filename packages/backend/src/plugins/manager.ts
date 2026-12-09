@@ -11,7 +11,8 @@
  * - disable / uninstall / update of a running plugin: at the next start
  *   (ESM modules cannot be unloaded; running graphs hold its classes).
  */
-import type { PluginCatalogDoc, PluginCommand, PluginHostStatus } from '@vspark/shared/types';
+import type { PluginCatalogDoc, PluginCommand, PluginCommandReply, PluginHostStatus } from '@vspark/shared/types';
+import { runPluginCommand } from './fieldControls.js';
 import type { AppConfig } from '@vspark/shared/types';
 import { readConfig, writeConfig } from '../routes/config.js';
 import { getInstallDir } from '../routes/update.js';
@@ -250,7 +251,7 @@ export class PluginManager {
   }
 
   /** Handle one editor command. Resolves with the reply (never throws). */
-  async handle(cmd: PluginCommand): Promise<{ ok: boolean; error?: string }> {
+  async handle(cmd: PluginCommand): Promise<PluginCommandReply> {
     try {
       switch (cmd.action) {
         case 'refresh':
@@ -279,6 +280,8 @@ export class PluginManager {
           return await saveApiKeyAccount(cmd);
         case 'check_api_key_account':
           return await checkApiKeyAccount(cmd.accountId);
+        case 'run':
+          return await runPluginCommand(cmd);
         case 'restart':
           if (!canRestart()) return { ok: false, error: 'not_packaged' };
           setTimeout(() => (this.deps.exit ?? process.exit)(42), 500);

@@ -157,6 +157,13 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       position: { x: 280, y: 1160 },
       defaultConfig: { mode: 'passthrough' },
     },
+    // Raw ARKit shapes for other behaviors (`on_arkit_shapes`), before the
+    // mappers. A side branch: the mapping path does not depend on it.
+    {
+      id: 'arkit_tap',
+      kind: 'arkit_shapes_broadcast',
+      position: { x: 280, y: 1260 },
+    },
     // ── Calibration: head/spine ──────────────────────────────────────────────
     { id: 'head_calib', kind: 'body_calibration', position: { x: 560, y: 80 } },
     // ── Calibration: arms ────────────────────────────────────────────────────
@@ -216,6 +223,33 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       fromPort: 'trigger',
       toNodeId: 'bs_out',
       toPort: 'trigger',
+    },
+    {
+      fromNodeId: 'unpack_arkit',
+      fromPort: 'trigger',
+      toNodeId: 'arkit_tap',
+      toPort: 'trigger',
+    },
+    {
+      fromNodeId: 'unpack_arkit',
+      fromPort: 'value',
+      toNodeId: 'arkit_tap',
+      toPort: 'arkit',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'scene_entity',
+      fromPort: 'nodeId',
+      toNodeId: 'arkit_tap',
+      toPort: 'nodeId',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'comp_id',
+      fromPort: 'id',
+      toNodeId: 'arkit_tap',
+      toPort: 'behaviorId',
+      kind: 'value',
     },
     // ── Value: bone chain — pose_out ← arm_ik_calib ← head_calib ← bone_mapper ← unpack_bones ──
     {

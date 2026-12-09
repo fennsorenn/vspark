@@ -505,6 +505,77 @@ defineResource({
   },
 });
 
+interface EmotionProfileRow {
+  id: string;
+  project_id: string;
+  name: string;
+  source: string;
+  captures: string;
+  created_at: string;
+}
+
+/** A calibration profile of the Emotion Detection behavior (migration 051).
+ *  `captures` is stored as JSON; a row that doesn't parse reads as empty. */
+defineResource({
+  rtype: 'emotion_profile',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM emotion_profiles WHERE id = ?')
+      .get(id) as unknown as EmotionProfileRow | undefined;
+    if (!r) return undefined;
+    let captures: unknown = [];
+    try {
+      captures = JSON.parse(r.captures);
+    } catch {
+      /* corrupt captures → none */
+    }
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      name: r.name,
+      source: r.source,
+      captures: Array.isArray(captures) ? captures : [],
+      createdAt: r.created_at,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      projectId: string;
+      name?: string;
+      source?: string;
+      captures?: unknown;
+      createdAt?: string;
+    };
+    const db = getDb();
+    const prior = db
+      .prepare('SELECT created_at FROM emotion_profiles WHERE id = ?')
+      .get(d.id) as { created_at: string } | undefined;
+    db.prepare(
+      `INSERT INTO emotion_profiles
+         (id, project_id, name, source, captures, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+       ON CONFLICT(id) DO UPDATE SET
+         project_id = excluded.project_id,
+         name       = excluded.name,
+         source     = excluded.source,
+         captures   = excluded.captures,
+         updated_at = datetime('now')`
+    ).run(
+      d.id,
+      d.projectId,
+      d.name ?? '',
+      d.source ?? '',
+      JSON.stringify(Array.isArray(d.captures) ? d.captures : []),
+      d.createdAt ?? prior?.created_at ?? null
+    );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM emotion_profiles WHERE id = ?').run(id);
+  },
+});
+
 // legacy WS kinds; migrating that 90 Hz hot path onto sync.stream.publish is
 // deferred until it can be runtime-verified (see the design doc, Phase 3).
 export interface ActionRow {
