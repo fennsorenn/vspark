@@ -1208,6 +1208,7 @@ export function ComposeSceneProperties({
     const config = { ...scene.config, previewBg: { ...pb, ...patch } };
     commitLayerPath(scene.id, 'config', config);
   };
+  const nameField = useLayerField<string>(scene.id, 'name', '');
   const obsWindow = scene.config?.obsWindowCapture === true;
   const runtime = useServerStatus('output_window', 'main') as
     | OutputWindowStatus
@@ -1219,6 +1220,14 @@ export function ComposeSceneProperties({
 
   return (
     <div style={{ padding: '4px 2px' }}>
+      <div style={sectionHeader}>{t('properties.sectionName')}</div>
+      <input
+        type="text"
+        className="vs-compose-scene-name"
+        {...nameField.bind()}
+        style={textInput}
+      />
+
       <div style={sectionHeader}>{t('sceneProps.resolution')}</div>
       <VecInput
         className="vs-compose-resolution"

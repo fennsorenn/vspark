@@ -20,6 +20,8 @@ Maustaste auf die Szene und wähle **Szene duplizieren**. Die Kopie bekommt alle
 Ebenen der Szene, auch Widgets wie Alerts mit ihrer Logik und ihren Animationen,
 und ist eigenständig: Änderungen an der Kopie betreffen das Original nicht.
 
+Zum Umbenennen wähle die Szene aus und ändere oben in ihren Einstellungen den **Namen**.
+
 ## Ebenen {#layers}
 
 Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Es gibt

@@ -131,6 +131,18 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   await obsWindow.click();
   await expect.poll(async () => (await sceneConfig()).obsWindowCapture).toBe(false);
 
+  // vs-compose-scene-name — rename the compose scene from its settings.
+  const sceneName = page.locator('.vs-compose-scene-name');
+  await sceneName.fill('CovSceneRenamed');
+  await sceneName.blur();
+  await expect
+    .poll(async () => {
+      const res = await request.get(`/api/projects/${projectId}/compose-scenes`);
+      const scenes = ((await res.json()).data ?? []) as ComposeLayer[];
+      return scenes.find((s) => s.id === composeSceneId)?.name;
+    })
+    .toBe('CovSceneRenamed');
+
   // ---- 4. Select the layer to show its properties --------------------------
 
   // Click on the layer row to select it.
