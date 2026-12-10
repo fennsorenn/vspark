@@ -387,6 +387,8 @@ Source by default; a Window Capture source when `config.obsWindowCapture` is on.
 
 ## Known Limitations / Future Work
 
+- **Planned** (2026-12-10): order/drag-and-drop fixes and the `frame` layer kind — see [setup-session-fixes.md](../plans/setup-session-fixes.md) workstreams A and G; shared media clock for video/audio layers in workstream D.
+
 - Ordering has no cross-sibling-set affordance: a layer can only be re-keyed within its own `(rootComposeSceneId, parentId)` group, so "move in front of that layer over there" is a reparent first (drag onto the target's parent), then a reorder. See [Ordering](#ordering).
 - Nesting composes translation + rotation only; there is no parent→child *scaling*, so a child sized in `px` keeps its pixel size when the parent is resized (use `%` width/height for proportional children). Layer boxes no longer clip children by default (`overflow: visible`); opt into clipping per-layer via the "Clip contents to bounds" toggle (`config.clipContents`).
 - Selection-chrome / gesture geometry composes ancestors from their *base* (persisted) transforms; an active clip/runtime override animating a parent layer is not folded into a child's hit-test frame while editing that child.

@@ -101,6 +101,8 @@ acceptable under the same single-user assumption documented in
 
 ## Open work
 
+- **Planned** (2026-12-10): replace `node-global-key-listener` with `uiohook-napi` (**Decided**, user), plus hotkey status with Retry — see [setup-session-fixes.md](../plans/setup-session-fixes.md) workstream F.
+
 - **Wayland support (low priority).** Researched 2026-11-06, not started. Two
   routes, neither a drop-in replacement for `node-global-key-listener`:
   - *Reading `/dev/input/event*` directly (evdev)* — works under Wayland, X11
