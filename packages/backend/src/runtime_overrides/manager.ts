@@ -147,9 +147,7 @@ export class RuntimeOverrideManager {
       ? [overrideKey(targetKind, targetId, paramPath)]
       : col
           .all()
-          .filter(
-            (d) => d.targetKind === targetKind && d.targetId === targetId
-          )
+          .filter((d) => d.targetKind === targetKind && d.targetId === targetId)
           .map((d) => d.id);
     for (const id of ids)
       if (col.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
@@ -179,10 +177,16 @@ export class RuntimeOverrideManager {
         .get(targetId) as { root_scene_node_id?: string } | undefined;
       sceneId = row?.root_scene_node_id;
     } else {
+      // A layer belongs to its compose scene (root_compose_scene_id); a
+      // compose scene row is its own root.
       const row = db
-        .prepare('SELECT scene_id FROM compose_layers WHERE id = ?')
-        .get(targetId) as { scene_id?: string } | undefined;
-      sceneId = row?.scene_id;
+        .prepare(
+          `SELECT CASE WHEN kind = 'compose_scene' THEN id
+                       ELSE root_compose_scene_id END AS scene_id
+             FROM compose_layers WHERE id = ?`
+        )
+        .get(targetId) as { scene_id?: string | null } | undefined;
+      sceneId = row?.scene_id ?? undefined;
     }
     if (!sceneId) return null;
     this._sceneByTarget.set(targetId, sceneId);
