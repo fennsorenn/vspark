@@ -116,7 +116,10 @@ export function useTrackClipEvaluator(): void {
         const t =
           raw === null ? null : resolveClipTime(raw, clip.duration, entry.loop);
         if (t == null) {
-          completed.push(clipId);
+          // Only a clip that is playing can run past its end. A stopped one
+          // is already where this would put it — rewriting it every frame
+          // floods the server with persisted writes.
+          if (entry.state === 'playing') completed.push(clipId);
           continue;
         }
         // Fire event-lane markers crossed since the last tick (playing only;
