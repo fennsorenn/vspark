@@ -64,6 +64,14 @@
           "channel": "stable",
           "url": "https://github.com/fennsorenn/vspark_tts/releases/download/v0.1.0/tts-0.1.0.zip",
           "sha256": "2572091ee03c1da2ee3548ac23666e58bee8e7e4c330c2c3d7ad04e03cce592a"
+        },
+        {
+          "version": "0.2.0",
+          "apiVersion": 2,
+          "vspark": ">=0.18.0",
+          "channel": "stable",
+          "url": "https://github.com/fennsorenn/vspark_tts/releases/download/v0.2.0/tts-0.2.0.zip",
+          "sha256": "bc7634ea406c900f752a48c1ef5ef067cadcf5fda2b844acd37d1a41cfbd6445"
         }
       ]
     }
