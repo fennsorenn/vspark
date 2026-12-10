@@ -33,14 +33,17 @@
       "delete": "Delete",
       "pasteLayerAtRoot": "Paste layer at top level",
       "nothingToPaste": "Nothing to paste",
-      "deleteScene": "Delete scene"
+      "deleteScene": "Delete scene",
+      "duplicateScene": "Duplicate scene"
     },
+    "duplicateName": "{{name}} (copy)",
     "errors": {
       "copyFailed": "Failed to copy layer",
       "pasteFailed": "Failed to paste layer",
       "pasteGraphFailed": "Failed to paste graph",
       "createFailed": "Failed to create compose scene",
-      "transferFailed": "Transfer failed"
+      "transferFailed": "Transfer failed",
+      "duplicateFailed": "Failed to duplicate scene"
     }
   },
   "view": {

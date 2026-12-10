@@ -2,6 +2,7 @@ import { getDb } from '../db/index.js';
 import {
   getSceneNodeDescendants,
   getComposeLayerDescendants,
+  getComposeSceneLayers,
 } from './subtree.js';
 import { hashFile, resolveAbsPath, fileToBase64 } from './assets.js';
 import { makeExportSubstituter } from './substitute.js';
@@ -332,7 +333,15 @@ export function serializeComposeLayerSubtree(
   _nodeSeq = 0;
   const db = getDb();
 
-  const layerIds = getComposeLayerDescendants(rootId);
+  // A compose scene's top-level layers name it as their root, not as their
+  // parent, so a whole scene is collected through root_compose_scene_id.
+  const rootRow = db
+    .prepare('SELECT kind FROM compose_layers WHERE id = ?')
+    .get(rootId) as { kind?: string } | undefined;
+  const isScene = rootRow?.kind === 'compose_scene';
+  const layerIds = isScene
+    ? getComposeSceneLayers(rootId)
+    : getComposeLayerDescendants(rootId);
   const realToPreset = new Map<string, string>();
   const assets: PresetAsset[] = [];
   const assetIdToPresetId = new Map<string, string>();
@@ -378,7 +387,9 @@ export function serializeComposeLayerSubtree(
       presetId,
       parentPresetId: row.parent_id
         ? (realToPreset.get(row.parent_id as string) ?? null)
-        : null,
+        : isScene && lid !== rootId
+          ? (realToPreset.get(rootId) ?? null)
+          : null,
       name: row.name,
       kind: row.kind,
       assetPresetAssetId: ensureLayerAsset(row.asset_id as string | null),
@@ -395,6 +406,11 @@ export function serializeComposeLayerSubtree(
       _srcKey: row.order_key,
       visible: (row.visible as number) === 1,
       cameraNodePresetId: null,
+      // A compose scene's camera is a scene node outside the preset; kept by
+      // id, and dropped on import when the target project has no such node.
+      ...(lid === rootId && isScene
+        ? { cameraNodeId: (row.camera_node_id as string | null) ?? null }
+        : {}),
     });
   }
 

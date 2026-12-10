@@ -800,6 +800,18 @@ function ComposeSceneRoot({
     }
   };
 
+  const handleDuplicateScene = async () => {
+    try {
+      await api.duplicateComposeScene(
+        scene.id,
+        t('tree.duplicateName', { name: scene.name })
+      );
+      // The copy arrives through the mesh like any other compose scene.
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tree.errors.duplicateFailed'));
+    }
+  };
+
   const handlePasteLogicAtScene = async () => {
     const payload = await pasteFromClipboard(clipboardPayload);
     if (!payload || payload.kind !== 'graph') return;
@@ -842,6 +854,11 @@ function ComposeSceneRoot({
     }
     items.push(
       { kind: 'divider' },
+      {
+        kind: 'item',
+        label: t('tree.ctx.duplicateScene'),
+        onClick: () => void handleDuplicateScene(),
+      },
       {
         kind: 'item',
         label: t('tree.ctx.deleteScene'),

@@ -81,6 +81,8 @@ interface PresetPayload {
     order: number;
     visible: boolean;
     cameraNodePresetId: string | null;
+    /** A compose scene root only: its camera scene node (real id). */
+    cameraNodeId?: string | null;
   }>;
   logic?: Array<{
     presetId: string;
@@ -175,6 +177,8 @@ export async function instantiatePreset(
      *  pasted node to that bone on the host avatar. Only meaningful when
      *  rootKind = 'scene_node' and parentId is the avatar node's id. */
     boneAttachment?: string | null;
+    /** Renames the instantiated root (e.g. a duplicate's "… (copy)"). */
+    rootName?: string;
   }
 ): Promise<InstantiateResult> {
   const db = getDb();
@@ -358,6 +362,14 @@ export async function instantiatePreset(
   }
 
   if (payload.rootKind === 'compose_layer' && payload.composeLayers) {
+    // A whole compose scene (its root row is the scene): it becomes a new
+    // top-level scene of the project, and its layers name it as their root.
+    const first = payload.composeLayers[0];
+    const sceneRoot =
+      first && first.kind === 'compose_scene' && !first.parentPresetId
+        ? first
+        : null;
+    const sceneRootId = sceneRoot ? mintId(sceneRoot.presetId) : null;
     // Presets carry relative order only. Generate real keys against the target:
     // top-level preset layers join an existing sibling group (so they land in
     // FRONT of what's already there), while nested ones hang off a parent this
@@ -374,19 +386,28 @@ export async function instantiatePreset(
       for (const [parentPresetId, group] of byParent) {
         group.sort((a, b) => a.order - b.order);
         const after =
-          parentPresetId === null
+          sceneRoot && parentPresetId === null
             ? ((
                 db
                   .prepare(
                     `SELECT MAX(order_key) AS k FROM compose_layers
-                      WHERE root_compose_scene_id IS ? AND parent_id IS ?`
+                      WHERE project_id = ? AND kind = 'compose_scene'`
                   )
-                  .get(
-                    target.rootComposeSceneId ?? null,
-                    target.parentId ?? null
-                  ) as { k: string | null } | undefined
+                  .get(target.projectId) as { k: string | null } | undefined
               )?.k ?? null)
-            : null;
+            : parentPresetId === null
+              ? ((
+                  db
+                    .prepare(
+                      `SELECT MAX(order_key) AS k FROM compose_layers
+                      WHERE root_compose_scene_id IS ? AND parent_id IS ?`
+                    )
+                    .get(
+                      target.rootComposeSceneId ?? null,
+                      target.parentId ?? null
+                    ) as { k: string | null } | undefined
+                )?.k ?? null)
+              : null;
         const keys = keysBetween(after, null, group.length);
         group.forEach((l, i) => orderKeys.set(l.presetId, keys[i]));
       }
@@ -396,9 +417,28 @@ export async function instantiatePreset(
       const realId = mintId(layer.presetId);
       if (!rootId) rootId = realId;
 
-      const parentId = layer.parentPresetId
-        ? resolveId(layer.parentPresetId)
-        : (target.parentId ?? null);
+      const isSceneRoot = layer === sceneRoot;
+      const parentId = sceneRoot
+        ? !layer.parentPresetId || layer.parentPresetId === sceneRoot.presetId
+          ? null
+          : resolveId(layer.parentPresetId)
+        : layer.parentPresetId
+          ? resolveId(layer.parentPresetId)
+          : (target.parentId ?? null);
+      const rootComposeSceneId = sceneRoot
+        ? isSceneRoot
+          ? null
+          : sceneRootId
+        : (target.rootComposeSceneId ?? null);
+      // The scene's camera, when the target project has that scene node.
+      const cameraNodeId =
+        isSceneRoot &&
+        layer.cameraNodeId &&
+        db
+          .prepare('SELECT 1 FROM scene_nodes WHERE id = ? AND project_id = ?')
+          .get(layer.cameraNodeId, target.projectId)
+          ? layer.cameraNodeId
+          : null;
 
       const assetId = layer.assetPresetAssetId
         ? (assetMap.get(layer.assetPresetAssetId)?.assetFileId ?? null)
@@ -407,10 +447,11 @@ export async function instantiatePreset(
       await commit('compose_layer', realId, {
         id: realId,
         projectId: target.projectId,
-        rootComposeSceneId: target.rootComposeSceneId ?? null,
-        cameraNodeId: null,
+        rootComposeSceneId,
+        cameraNodeId,
         parentId,
-        name: layer.name,
+        name:
+          realId === rootId && target.rootName ? target.rootName : layer.name,
         kind: layer.kind,
         assetId,
         config: layer.config,
