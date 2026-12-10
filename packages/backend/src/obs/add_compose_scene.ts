@@ -53,7 +53,8 @@ function encodeWindowPart(s: string): string {
 
 export type WindowCaptureKind = 'window_capture' | 'xcomposite_input';
 
-/** The settings that point a window-capture input at a window by title. */
+/** The settings that point a window-capture input at a window by title,
+ *  with the mouse cursor left out of the capture. */
 export function windowCaptureSettings(
   kind: WindowCaptureKind,
   title: string
@@ -64,10 +65,14 @@ export function windowCaptureSettings(
         .map(encodeWindowPart)
         .join(':'),
       priority: WIN_PRIORITY_TITLE,
+      cursor: false,
     };
   // "<id>\r\n<name>\r\n<class>": id 0 matches no window, so OBS looks the
   // window up by name and class (xcomposite-input.c `xcomp_find_window`).
-  return { capture_window: `0\r\n${title}\r\n${OUTPUT_WINDOW_X11_CLASS}` };
+  return {
+    capture_window: `0\r\n${title}\r\n${OUTPUT_WINDOW_X11_CLASS}`,
+    show_cursor: false,
+  };
 }
 
 /** Name of the OBS source for a compose scene in either mode. */

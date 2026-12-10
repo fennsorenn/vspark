@@ -236,7 +236,11 @@ describe('addComposeSceneToObs', () => {
     expect(obs.inputs[0]).toEqual({
       inputName: 'vspark – Main (window)',
       inputKind: 'window_capture',
-      settings: { window: 'vspark – Main:Chrome_WidgetWin_1:electron.exe', priority: 1 },
+      settings: {
+        window: 'vspark – Main:Chrome_WidgetWin_1:electron.exe',
+        priority: 1,
+        cursor: false,
+      },
     });
   });
 
@@ -247,7 +251,7 @@ describe('addComposeSceneToObs', () => {
     await addComposeSceneToObs(obs, { scene: ws, viewerOrigin: ORIGIN, target: 'current' });
     expect(obs.inputs[0]).toMatchObject({
       inputKind: 'xcomposite_input',
-      settings: { capture_window: '0\r\nvspark – Main\r\nvspark-output' },
+      settings: { capture_window: '0\r\nvspark – Main\r\nvspark-output', show_cursor: false },
     });
 
     const mac = new FakeObs();
