@@ -1494,6 +1494,13 @@ export const serializePreset = (
     body: JSON.stringify({ rootKind, rootId, embedAssets }),
   });
 
+/** Duplicate a compose scene (layers, logic, clips) in its project. */
+export const duplicateComposeScene = (id: string, name?: string) =>
+  request<{ rootId: string; idMap: Record<string, string> }>(
+    `/compose-scenes/${id}/duplicate`,
+    { method: 'POST', body: JSON.stringify({ name }) }
+  );
+
 export const instantiatePreset = (
   payload: unknown,
   projectId: string,
@@ -1657,6 +1664,7 @@ export const api = {
   getBuiltinPreset,
   deletePreset,
   serializePreset,
+  duplicateComposeScene,
   instantiatePreset,
   getLogic,
   getNodeLogic,

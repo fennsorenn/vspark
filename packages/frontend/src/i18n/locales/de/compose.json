@@ -33,14 +33,17 @@
       "delete": "Löschen",
       "pasteLayerAtRoot": "Ebene auf oberster Ebene einfügen",
       "nothingToPaste": "Nichts zum Einfügen",
-      "deleteScene": "Szene löschen"
+      "deleteScene": "Szene löschen",
+      "duplicateScene": "Szene duplizieren"
     },
+    "duplicateName": "{{name}} (Kopie)",
     "errors": {
       "copyFailed": "Ebene konnte nicht kopiert werden",
       "pasteFailed": "Ebene konnte nicht eingefügt werden",
       "pasteGraphFailed": "Graph konnte nicht eingefügt werden",
       "createFailed": "Compose-Szene konnte nicht erstellt werden",
-      "transferFailed": "Übertragung fehlgeschlagen"
+      "transferFailed": "Übertragung fehlgeschlagen",
+      "duplicateFailed": "Szene konnte nicht dupliziert werden"
     }
   },
   "view": {

@@ -14,6 +14,11 @@ switch between — for example one layout for face-cam and another for a full-bo
 shot. Layers within a scene stack on top of each other; the order you arrange
 them determines what appears in front.
 
+To start a new layout from an existing one, right-click the scene and choose
+**Duplicate scene**. The copy gets all the scene's layers, including widgets
+such as alerts with their logic and animations, and works on its own: changes
+to the copy don't affect the original.
+
 ## Layers {#layers}
 
 A layer is one flat element in your Compose Scene. There are four kinds:
