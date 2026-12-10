@@ -15,6 +15,11 @@ Gesichtskamera und ein anderes für eine Ganzkörperaufnahme. Ebenen innerhalb
 einer Szene stapeln sich übereinander; die Reihenfolge bestimmt, was vorne
 erscheint.
 
+Um ein neues Layout aus einem bestehenden zu machen, klicke mit der rechten
+Maustaste auf die Szene und wähle **Szene duplizieren**. Die Kopie bekommt alle
+Ebenen der Szene, auch Widgets wie Alerts mit ihrer Logik und ihren Animationen,
+und ist eigenständig: Änderungen an der Kopie betreffen das Original nicht.
+
 ## Ebenen {#layers}
 
 Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Es gibt

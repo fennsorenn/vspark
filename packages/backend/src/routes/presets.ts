@@ -284,4 +284,42 @@ router.post('/presets/instantiate', async (req, res) => {
   }
 });
 
+/** Duplicate a compose scene in its project: the scene, all its layers and
+ *  what they own (logic, track clips, composites), with fresh ids — the
+ *  preset round trip the layer copy / paste uses. Body: `{ name? }`. */
+router.post('/compose-scenes/:id/duplicate', async (req, res) => {
+  const row = getDb()
+    .prepare('SELECT project_id, kind, name FROM compose_layers WHERE id = ?')
+    .get(req.params.id) as
+    | { project_id: string; kind: string; name: string }
+    | undefined;
+  if (!row || row.kind !== 'compose_scene') {
+    return res.status(404).json({
+      ok: false,
+      error: { status: 404, message: 'compose scene not found' },
+    });
+  }
+  const name =
+    typeof req.body?.name === 'string' && req.body.name.trim()
+      ? req.body.name.trim()
+      : `${row.name} (2)`;
+  try {
+    const payload = serializeComposeLayerSubtree(req.params.id);
+    const result = await instantiatePreset(payload as never, {
+      projectId: row.project_id,
+      rootName: name,
+    });
+    res.json({ ok: true, data: result });
+  } catch (e) {
+    res.status(400).json({
+      ok: false,
+      error: {
+        status: 400,
+        message: e instanceof Error ? e.message : String(e),
+        code: 'DUPLICATE_ERROR',
+      },
+    });
+  }
+});
+
 export default router;

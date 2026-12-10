@@ -268,3 +268,46 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   await expect(page.locator('.vs-layer-order-back')).toBeDisabled();
   await expect(page.locator('.vs-layer-order-front')).toBeDisabled();
 });
+
+test('cov-compose: duplicate a compose scene from its context menu', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneRes = await request.post(
+    `/api/projects/${projectId}/compose-scenes`,
+    { data: { name: 'DupScene' } }
+  );
+  const composeSceneId = (await sceneRes.json()).data.id as string;
+  await request.post(`/api/compose-scenes/${composeSceneId}/layers`, {
+    data: { name: 'DupLayer', kind: 'group' },
+  });
+
+  await page.goto(`/editor/${projectId}`);
+  const composeTab = page.getByRole('button', { name: 'Compose', exact: true });
+  await expect(composeTab).toBeVisible({ timeout: 30_000 });
+  await composeTab.click();
+  await page
+    .locator('.vs-compose-scene-row')
+    .filter({ hasText: 'DupScene' })
+    .first()
+    .click({ button: 'right' });
+  await page.getByText('Duplicate scene', { exact: true }).click();
+
+  // REST read-back: a second scene named "… (copy)" with its own copy of the layer.
+  const scenes = async () =>
+    ((await (
+      await request.get(`/api/projects/${projectId}/compose-scenes`)
+    ).json()).data ?? []) as ComposeLayer[];
+  await expect
+    .poll(async () => (await scenes()).map((s) => s.name).sort())
+    .toEqual(['DupScene', 'DupScene (copy)']);
+  const copy = (await scenes()).find((s) => s.name === 'DupScene (copy)')!;
+  const layers = (
+    await (await request.get(`/api/compose-scenes/${copy.id}/layers`)).json()
+  ).data as ComposeLayer[];
+  expect(layers.map((l) => l.name)).toContain('DupLayer');
+  await expect(
+    page.getByText('DupScene (copy)', { exact: true }).first()
+  ).toBeVisible();
+});
