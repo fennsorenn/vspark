@@ -147,7 +147,8 @@ jobs:
           NODE_VERSION="22.16.0"
           if [[ "${{ matrix.platform }}" == "win-x64" ]]; then
             curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-win-x64.zip" -o node-dist.zip
-            unzip -j node-dist.zip "node-v${NODE_VERSION}-win-x64/node.exe" -d packages/backend/dist/
+            # Git Bash on the Windows runner has no unzip; 7-Zip is preinstalled.
+            7z e node-dist.zip "node-v${NODE_VERSION}-win-x64/node.exe" -opackages/backend/dist -y > /dev/null
           else
             curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" \
               | tar xz -C packages/backend/dist/ --strip-components=2 \
