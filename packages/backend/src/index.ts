@@ -115,6 +115,17 @@ const server = createServer(app);
 // a browser once the server is listening.
 const PUBLIC_DIR = join(__dirname, 'public');
 
+/** Where OBS (on this machine) reaches the viewer: served by this backend when
+ *  bundled; in dev it lives on Vite. */
+function resolveViewerOrigin(): string {
+  return (
+    process.env.VSPARK_VIEWER_ORIGIN ??
+    (existsSync(PUBLIC_DIR)
+      ? `http://localhost:${PORT}`
+      : `http://localhost:${process.env.VITE_DEV_PORT || 5173}`)
+  );
+}
+
 // Off-screen OBS window-capture outputs; created in start(), stopped on exit.
 let outputWindows: OutputWindowManager | null = null;
 
@@ -159,12 +170,7 @@ async function start() {
   {
     const composeLayers = getMeshCollection('compose_layer');
     if (composeLayers) {
-      // The viewer is served by this backend when bundled; in dev it lives on Vite.
-      const viewerOrigin =
-        process.env.VSPARK_VIEWER_ORIGIN ??
-        (existsSync(PUBLIC_DIR)
-          ? `http://localhost:${PORT}`
-          : `http://localhost:${process.env.VITE_DEV_PORT || 5173}`);
+      const viewerOrigin = resolveViewerOrigin();
       // From source Electron is in node_modules; the packaged release downloads
       // the pinned, checksum-verified build on first use into <install>/runtime.
       const fromSource = sourceRuntime();
@@ -381,6 +387,19 @@ async function start() {
   const { initObsWsManager } = await import('./obs/ws_manager.js');
   const obsWsManager = initObsWsManager(wsSync);
   obsWsManager.startAll();
+  // "Add to OBS" in the compose scene settings: obs_command requests from tabs.
+  {
+    const { setObsCommandHandler } = await import('./mesh/obsCommands.js');
+    const { handleObsCommand } = await import('./obs/add_compose_scene.js');
+    setObsCommandHandler((cmd) =>
+      handleObsCommand(cmd, {
+        clientFor: (projectId) => obsWsManager.clientFor(projectId),
+        composeLayer: (id) =>
+          getMeshCollection('compose_layer')?.get(id) as Record<string, unknown> | undefined,
+        viewerOrigin: resolveViewerOrigin(),
+      })
+    );
+  }
 
   // System-wide hotkeys — installs a global keyboard hook (lazily, only while a
   // `system_hotkey` node exists in some running graph) and fires matching key

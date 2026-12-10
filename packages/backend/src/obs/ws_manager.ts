@@ -350,6 +350,12 @@ export class ObsWsManager {
     return !!conn && conn.client.identified;
   }
 
+  /** The project's identified client, or null (for one-off commands that
+   *  report their own failure, like "Add to OBS"). */
+  clientFor(projectId: string): ObsWsClient | null {
+    return this._client(projectId);
+  }
+
   private _client(projectId: string): ObsWsClient | null {
     const conn = this._byProject.get(projectId);
     return conn && conn.client.identified ? conn.client : null;

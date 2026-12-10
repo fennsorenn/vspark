@@ -156,6 +156,33 @@
   "help": {
     "compose": "Learn about Compose: what it is, scenes, and how layers build your stream layout.",
     "layerProperties": "Learn about layers: image, video, browser source, and template types.",
-    "obsWindowCapture": "Learn when to use OBS Window Capture instead of a Browser Source."
+    "obsWindowCapture": "Learn when to use OBS Window Capture instead of a Browser Source.",
+    "addToObs": "Learn how Add to OBS puts this compose scene into OBS."
+  },
+  "addToObs": {
+    "header": "Add to OBS",
+    "asBrowser": "Adds this scene to OBS as a Browser Source.",
+    "asWindow": "OBS window capture is on: adds this scene to OBS as a Window Capture source.",
+    "notConnected": "Connect OBS first (Accounts → OBS Connections) to add this scene to OBS from here.",
+    "targetCurrent": "Into the current OBS scene",
+    "targetNew": "Into a new OBS scene",
+    "sceneNamePlaceholder": "Name of the new OBS scene",
+    "button": "Add to OBS",
+    "adding": "Adding…",
+    "added": "Added “{{source}}” to the OBS scene “{{scene}}”.",
+    "addedReused": "Added the existing source “{{source}}” to the OBS scene “{{scene}}” and updated it.",
+    "alreadyInScene": "“{{source}}” is already in the OBS scene “{{scene}}”. Its settings were updated.",
+    "error": {
+      "offline": "Not connected to the vspark server.",
+      "not_connected": "OBS is not connected.",
+      "not_found": "This compose scene was not found.",
+      "no_scene_name": "Enter a name for the new OBS scene.",
+      "scene_exists": "OBS already has a scene called “{{scene}}”. Pick another name.",
+      "source_name_taken": "OBS already has a source called “{{source}}” of a different type. Rename or remove it in OBS and try again.",
+      "window_capture_unsupported": "This OBS can't add the window capture automatically (it works with OBS on Windows and on Linux with X11). Add a Window Capture source in OBS by hand, or turn off OBS window capture to add a Browser Source.",
+      "obs_error": "OBS refused the request: {{message}}",
+      "timeout": "OBS did not answer in time.",
+      "unreachable": "The vspark server could not be reached."
+    }
   }
 }

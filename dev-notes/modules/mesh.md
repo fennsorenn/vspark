@@ -610,6 +610,12 @@ forward a request answers `unreachable` on the addressee's behalf; any other
 reply is accepted only from the addressee. Delivery is at most once, so a lost
 request or reply ends in `timeout`. Tests: `packages/mesh/test/control.test.ts`.
 
+App-level users (each a tab → own-server command, answered by the server, granted to
+the server's own tabs only): `plugin_command` (Plugins window, see
+[plugins.md](plugins.md)) and `obs_command` (Add to OBS, see
+[obs.md](obs.md#3-tab--obs-commands--obs_command); branch
+`feature/obs-add-compose-scene`, not yet in `dev`).
+
 ### Subscriptions and grant delivery
 
 ```ts

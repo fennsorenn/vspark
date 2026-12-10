@@ -171,3 +171,32 @@ Unabhängig von der Aufnahmeart helfen zwei Einstellungen viel: **begrenze die
 Bildrate deines Spiels** (Limiter im Spiel oder im Grafiktreiber) und aktiviere
 **Quelle herunterfahren, wenn nicht sichtbar** bei Browserquellen, die du
 nicht in jeder Szene brauchst.
+
+## Zu OBS hinzufügen {#add-to-obs}
+
+Sobald OBS verbunden ist (**Konten → OBS-Verbindungen**), können die
+Einstellungen der Compose-Szene die Szene für dich in OBS einfügen — ohne Links
+zu kopieren oder Fenster von Hand auszuwählen.
+
+1. Wähle das Ziel: **In die aktuelle OBS-Szene** (die Szene, die OBS gerade
+   zeigt) oder **In eine neue OBS-Szene**, und gib der neuen Szene einen Namen.
+2. Klicke auf **Zu OBS hinzufügen**.
+
+Was vspark hinzufügt, hängt von **Für OBS-Fensteraufnahme aktivieren** ab:
+
+- **Aus:** eine **Browserquelle** namens **vspark – *Szenenname***, die diese
+  Compose-Szene in ihrer Auflösung zeigt.
+- **An:** eine **Fensteraufnahme**-Quelle namens **vspark – *Szenenname*
+  (window)**, die auf das versteckte Fenster der Szene zeigt. Das funktioniert
+  mit OBS unter Windows und unter Linux mit X11. Unter macOS oder mit OBS unter
+  Wayland fügst du die Fensteraufnahme von Hand hinzu (siehe oben). Unter Linux
+  liegt das versteckte Fenster auf einem Arbeitsbereich, auf dem du gerade
+  nicht bist (der Desktop braucht mindestens zwei Arbeitsbereiche); wechselst
+  du dorthin, siehst du es.
+
+Weicht die Auflösung der Compose-Szene von der OBS-Leinwand ab, wird die Quelle
+passend auf die Leinwand skaliert. Fügst du dieselbe Compose-Szene erneut
+hinzu, wird ihre Quelle wiederverwendet statt kopiert: Sie kommt in die gewählte
+OBS-Szene, und ihre Einstellungen werden aufgefrischt. Benennst du die
+Compose-Szene um, legt das nächste **Zu OBS hinzufügen** eine Quelle unter dem
+neuen Namen an.

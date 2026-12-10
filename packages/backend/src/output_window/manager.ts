@@ -37,6 +37,25 @@ export interface OutputProcess {
 
 export type OutputLauncher = () => OutputProcess;
 
+/** A compose scene's viewer page; `window` adds the output window's flag
+ *  (transparent document outside OBS). */
+export function composeViewerUrl(
+  viewerOrigin: string,
+  projectId: string,
+  composeSceneId: string,
+  window = false
+): string {
+  return `${viewerOrigin}/viewer/${projectId}/compose/${composeSceneId}${window ? '?output=window' : ''}`;
+}
+
+/**
+ * The output windows' WM_CLASS on Linux, which OBS's X11 window capture
+ * matches along with the title (obs/add_compose_scene.ts). Set by the Electron
+ * process (`app.setDesktopName` in packages/output-window/main.cjs), which must
+ * use the same value.
+ */
+export const OUTPUT_WINDOW_X11_CLASS = 'vspark-output';
+
 export function desiredWindows(
   docs: readonly ComposeSceneDoc[],
   viewerOrigin: string
@@ -45,7 +64,7 @@ export function desiredWindows(
     .filter((d) => d.kind === 'compose_scene' && d.config?.obsWindowCapture === true)
     .map((d) => ({
       id: d.id,
-      url: `${viewerOrigin}/viewer/${d.projectId}/compose/${d.id}?output=window`,
+      url: composeViewerUrl(viewerOrigin, d.projectId, d.id, true),
       width: Math.max(1, Math.round(d.width || 1920)),
       height: Math.max(1, Math.round(d.height || 1080)),
       title: obsOutputWindowTitle(d.name),

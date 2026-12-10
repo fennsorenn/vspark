@@ -9,6 +9,21 @@
 // When the channel disconnects (backend gone) the process exits, so it never
 // outlives the server.
 const { app, BrowserWindow } = require('electron');
+const { moveToOtherDesktop } = require('./x11.cjs');
+
+// Linux on X11: OBS's X11 window capture only sees windows the window manager
+// manages, and those can't be parked off-screen (GNOME pulls them back). So
+// there the windows are managed (focusable), stay on screen and live on a
+// workspace the user isn't on (x11.cjs). Elsewhere they are unmanaged-style
+// (non-focusable) and parked off-screen.
+const LINUX_X11 =
+  process.platform === 'linux' &&
+  process.env.XDG_SESSION_TYPE !== 'wayland' &&
+  !process.env.WAYLAND_DISPLAY;
+
+// WM_CLASS on Linux, which OBS's X11 capture matches along with the title.
+// Must equal OUTPUT_WINDOW_X11_CLASS in the backend (output_window/manager.ts).
+if (process.platform === 'linux') app.setDesktopName('vspark-output.desktop');
 
 // Keep rendering at full rate while covered by a game, unfocused or off-screen.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -35,6 +50,11 @@ function freeSlot() {
 
 async function place(entry) {
   const { win, spec, slot } = entry;
+  if (LINUX_X11) {
+    win.setPosition(0, 0);
+    win.setContentSize(spec.width, spec.height);
+    return;
+  }
   // Size while on a monitor: sizing a window that sits off every monitor gets
   // mis-measured (+16/+8 px). It is still hidden here, so nothing flashes.
   win.setPosition(0, 0);
@@ -55,7 +75,7 @@ async function create(spec) {
     backgroundColor: '#00000000',
     skipTaskbar: true,
     enableLargerThanScreen: true,
-    focusable: false,
+    focusable: LINUX_X11,
     title: spec.title,
     webPreferences: { backgroundThrottling: false },
   });
@@ -65,8 +85,27 @@ async function create(spec) {
   windows.set(spec.id, entry);
   await place(entry);
   win.loadURL(spec.url).catch((e) => log('load failed', spec.id, e.message));
-  win.showInactive();
+  await show(entry);
   log('opened', spec.id, `${spec.width}x${spec.height}`, JSON.stringify(spec.title));
+}
+
+/** Show without focus; on Linux X11 on a workspace the user isn't on —
+ *  set before mapping (no flash), and asked for again after. */
+async function show(entry) {
+  if (LINUX_X11) await toOtherWorkspace(entry, false);
+  entry.win.showInactive();
+  if (LINUX_X11) await toOtherWorkspace(entry, true);
+}
+
+async function toOtherWorkspace(entry, mapped) {
+  try {
+    const xid = entry.win.getNativeWindowHandle().readUInt32LE(0);
+    const ws = await moveToOtherDesktop(xid, mapped);
+    if (ws === null && mapped)
+      log('only one workspace: window', entry.spec.id, 'stays on the current one, visible');
+  } catch (e) {
+    if (mapped) log('could not move window', entry.spec.id, 'to another workspace:', e.message);
+  }
 }
 
 async function update(entry, spec) {
@@ -76,7 +115,7 @@ async function update(entry, spec) {
   if (prev.width !== spec.width || prev.height !== spec.height) {
     entry.win.hide();
     await place(entry);
-    entry.win.showInactive();
+    await show(entry);
   }
   if (prev.url !== spec.url) entry.win.loadURL(spec.url).catch(() => {});
 }

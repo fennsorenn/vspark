@@ -152,3 +152,31 @@ changes too — pick the window again in OBS.
 Independent of the capture method, two settings help a lot: **limit your
 game's frame rate** (in-game limiter or graphics driver), and tick **Shutdown
 source when not visible** on Browser Sources you don't need in every scene.
+
+## Add to OBS {#add-to-obs}
+
+Once OBS is connected (**Accounts → OBS Connections**), the compose scene's
+settings can put the scene into OBS for you — no copying links or picking
+windows by hand.
+
+1. Choose where it goes: **Into the current OBS scene** (the scene OBS is
+   showing right now) or **Into a new OBS scene**, and give the new scene a
+   name.
+2. Click **Add to OBS**.
+
+What vspark adds depends on **Enable for OBS window capture**:
+
+- **Off:** a **Browser Source** named **vspark – *scene name***, showing this
+  compose scene at its resolution.
+- **On:** a **Window Capture** source named **vspark – *scene name* (window)**,
+  pointed at the scene's hidden window. This works with OBS on Windows and on
+  Linux with X11. On macOS, or with OBS on Wayland, add the Window Capture
+  source by hand (see above). On Linux the hidden window is kept on a
+  workspace you are not on (the desktop needs at least two workspaces); if you
+  switch to that workspace you will see it there.
+
+If the compose scene's resolution differs from the OBS canvas, the source is
+scaled to fit the canvas. Adding the same compose scene again reuses its source
+instead of making a copy: it is added to the chosen OBS scene and its settings
+are refreshed. If you rename the compose scene, the next **Add to OBS** creates
+a source under the new name.
