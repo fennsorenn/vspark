@@ -122,6 +122,7 @@ const FILLED_STEPS: Record<string, Record<string, unknown>> = {
   play_sound: { assetId: 's1', volume: 0.5 },
   play_video: { target: 'v1', assetId: 'a1' },
   control_media: { target: 'v1', action: 'stop' },
+  set_behavior_enabled: { behaviorId: 'b1', mode: 'off' },
 };
 
 describe('every built-in trigger', () => {

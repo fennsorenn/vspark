@@ -610,6 +610,12 @@ forward a request answers `unreachable` on the addressee's behalf; any other
 reply is accepted only from the addressee. Delivery is at most once, so a lost
 request or reply ends in `timeout`. Tests: `packages/mesh/test/control.test.ts`.
 
+App-level users (each a tab → own-server command, answered by the server, granted to
+the server's own tabs only): `plugin_command` (Plugins window, see
+[plugins.md](plugins.md)) and `obs_command` (Add to OBS, see
+[obs.md](obs.md#3-tab--obs-commands--obs_command); branch
+`feature/obs-add-compose-scene`, not yet in `dev`).
+
 ### Subscriptions and grant delivery
 
 ```ts
@@ -1452,8 +1458,8 @@ id; also a lipsync behavior's server-side PipeWire capture, see
 server can do, published once at boot — currently `pipewireLipsync`; read with
 `useServerCapabilities` in `mesh/hooks.ts`), `obs_connection`,
 `overlive_account`, `output_window` (key `main`), `emotion` (an Emotion Detection
-behavior, keyed by behavior id: capture state, fit report, live strengths; on
-`feature/emotion-detection`, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
+behavior, keyed by behavior id: capture state, fit report, live strengths; released in
+v0.18.0, see [emotion-detection.md](emotion-detection.md#status-server_status-kind-emotion)).
 Producers call `publishStatus(kind, key, fields, of?)` (merges into the existing
 doc) or `publishTracking({ behaviorId, ... })`, and `clearStatus(kind, key)` to
 drop one. A status about a document names it in `of`, which becomes its

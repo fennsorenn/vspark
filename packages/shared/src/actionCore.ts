@@ -204,7 +204,8 @@ export type ResponseRefKind =
   | 'sceneNode'
   | 'composeLayer'
   | 'sceneEntity'
-  | 'asset';
+  | 'asset'
+  | 'behavior';
 
 export interface ResponseTypeDef {
   /** The sink node kind. */
@@ -264,6 +265,12 @@ export const RESPONSE_TYPES: Readonly<Record<string, ResponseTypeDef>> = {
     entryPort: 'fire',
     fields: ['target', 'action'],
   },
+  // Saved, like the behavior's checkbox (decided by the user, 2026-12-09).
+  set_behavior_enabled: {
+    nodeKind: 'set_behavior_enabled',
+    entryPort: 'fire',
+    fields: ['behaviorId', 'mode'],
+  },
 };
 
 /** Built-in response type ids (a snapshot taken at load: plugin types are not
@@ -314,6 +321,10 @@ export function responsePreview(resp: Record<string, unknown>): PreviewToken[] {
       ref('sceneEntity', 'target');
       if (str('action'))
         out.push({ t: 'msg', key: `mediaAction.${str('action')}` });
+      break;
+    case 'set_behavior_enabled':
+      ref('behavior', 'behaviorId');
+      out.push({ t: 'msg', key: `behaviorMode.${str('mode') || 'toggle'}` });
       break;
   }
   return out;

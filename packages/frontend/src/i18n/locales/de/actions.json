@@ -14,6 +14,7 @@
     "trigger": "Einen benannten Auslöser senden, auf den andere Logik reagieren kann",
     "combo": "Wie eine Combo gezählt wird",
     "media": "Sounds und Videos aus deiner Sammlung abspielen",
+    "behavior": "Verhalten ein- und ausschalten",
     "namedTrigger": "Welcher Auslöser diese Aktion startet",
     "add": "Wie du eine Aktion hinzufügst",
     "steps": "Schritte: was die Aktion tut, der Reihe nach oder abwechselnd"
@@ -179,7 +180,13 @@
     "set_expression": "Ausdruck setzen",
     "set_property": "Eigenschaft setzen",
     "set_layer_property": "Ebenen-Eigenschaft setzen",
-    "control_media": "Medien steuern"
+    "control_media": "Medien steuern",
+    "set_behavior_enabled": "Verhalten ein-/ausschalten"
+  },
+  "behaviorMode": {
+    "toggle": "Umschalten",
+    "on": "Einschalten",
+    "off": "Ausschalten"
   },
   "mediaAction": {
     "play": "Abspielen",
@@ -213,6 +220,8 @@
     "volume": "Lautstärke",
     "video": "Video",
     "videoTarget": "Auf",
+    "behavior": "Verhalten",
+    "mode": "Modus",
     "choose": "Auswählen…"
   },
   "drawer": {
@@ -292,6 +301,9 @@
     },
     "control_media": {
       "description": "Ein Video oder Audio abspielen, pausieren oder stoppen."
+    },
+    "set_behavior_enabled": {
+      "description": "Ein Verhalten ein- oder ausschalten oder umschalten."
     },
     "reply": {
       "label": "Im Chat antworten",

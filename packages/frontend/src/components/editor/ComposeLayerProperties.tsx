@@ -13,6 +13,7 @@ import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
+import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
 import { keyBetween } from '@vspark/shared/fracIndex';
 import { commitLayerPatch, commitLayerPath } from '../../mesh/layerWrites';
@@ -1284,6 +1285,8 @@ export function ComposeSceneProperties({
                   })}
         </div>
       )}
+
+      <AddToObsSection scene={scene} headerStyle={sectionHeader} />
 
       <div style={sectionHeader}>{t('sceneProps.previewBgHeader')}</div>
       <div

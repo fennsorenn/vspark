@@ -523,7 +523,7 @@ nodes; the alert's sequencer protocol is alert-specific.
 
 ## Records settings {#records-settings}
 
-**Status: implemented** (vspark 0.18.0, SDK 0.2.4; not yet released/merged to dev).
+**Status: implemented**, released in vspark v0.18.0 (2026-12-09); SDK 0.2.4.
 A `CompositeSetting` may use `control: 'records'` (with `fields`, `newItem`,
 `itemLabel`, `addLabel`, as on `FormField`): a list of entries, each edited with its
 own fields. `CompositeSettings.tsx` `SettingRow` renders it with the shared

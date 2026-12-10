@@ -156,6 +156,33 @@
   "help": {
     "compose": "Mehr zu Compose: was es ist, Szenen und wie Ebenen dein Stream-Layout aufbauen.",
     "layerProperties": "Mehr zu Ebenen: Bild-, Video-, Browserquellen- und Vorlagen-Typen.",
-    "obsWindowCapture": "Mehr dazu, wann sich die OBS-Fensteraufnahme statt einer Browserquelle lohnt."
+    "obsWindowCapture": "Mehr dazu, wann sich die OBS-Fensteraufnahme statt einer Browserquelle lohnt.",
+    "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt."
+  },
+  "addToObs": {
+    "header": "Zu OBS hinzufügen",
+    "asBrowser": "Fügt diese Szene als Browserquelle zu OBS hinzu.",
+    "asWindow": "OBS-Fensteraufnahme ist an: fügt diese Szene als Fensteraufnahme-Quelle zu OBS hinzu.",
+    "notConnected": "Verbinde zuerst OBS (Konten → OBS-Verbindungen), um diese Szene von hier aus zu OBS hinzuzufügen.",
+    "targetCurrent": "In die aktuelle OBS-Szene",
+    "targetNew": "In eine neue OBS-Szene",
+    "sceneNamePlaceholder": "Name der neuen OBS-Szene",
+    "button": "Zu OBS hinzufügen",
+    "adding": "Wird hinzugefügt…",
+    "added": "„{{source}}“ wurde zur OBS-Szene „{{scene}}“ hinzugefügt.",
+    "addedReused": "Die vorhandene Quelle „{{source}}“ wurde zur OBS-Szene „{{scene}}“ hinzugefügt und aktualisiert.",
+    "alreadyInScene": "„{{source}}“ ist schon in der OBS-Szene „{{scene}}“. Die Einstellungen wurden aktualisiert.",
+    "error": {
+      "offline": "Keine Verbindung zum vspark-Server.",
+      "not_connected": "OBS ist nicht verbunden.",
+      "not_found": "Diese Compose-Szene wurde nicht gefunden.",
+      "no_scene_name": "Gib einen Namen für die neue OBS-Szene ein.",
+      "scene_exists": "OBS hat schon eine Szene namens „{{scene}}“. Wähle einen anderen Namen.",
+      "source_name_taken": "OBS hat schon eine Quelle namens „{{source}}“ eines anderen Typs. Benenne sie in OBS um oder entferne sie und versuche es erneut.",
+      "window_capture_unsupported": "Dieses OBS kann die Fensteraufnahme nicht automatisch hinzufügen (das geht mit OBS unter Windows und unter Linux mit X11). Füge in OBS von Hand eine Fensteraufnahme hinzu oder schalte die OBS-Fensteraufnahme aus, um eine Browserquelle hinzuzufügen.",
+      "obs_error": "OBS hat die Anfrage abgelehnt: {{message}}",
+      "timeout": "OBS hat nicht rechtzeitig geantwortet.",
+      "unreachable": "Der vspark-Server war nicht erreichbar."
+    }
   }
 }

@@ -13,6 +13,7 @@
   "components/editor/actions/StepForms.tsx": "fd7f0c2f57c4",
   "components/editor/actions/TemplateInput.tsx": "5a92aeb3ac0d",
   "components/editor/actions/TriggerForms.tsx": "8e6e4020b522",
+  "components/editor/AddToObsSection.tsx": "9d270b7ce08c",
   "components/editor/AssetManager.tsx": "d3548eeb1520",
   "components/editor/AssistantWindow.tsx": "d19dbbc96f5a",
   "components/editor/AttachOverlay.tsx": "ddc57671901f",

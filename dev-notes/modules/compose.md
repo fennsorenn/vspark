@@ -309,28 +309,81 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   maps scenes to `{ id, url, width, height, title }`. A crashed child restarts with
   exponential backoff; it is stopped from `shutdown()` and `process.on('exit')`.
 - **Electron:** `packages/output-window/main.cjs`, one process for all windows. Windows are
-  frameless, transparent, `skipTaskbar`, non-focusable, sized on-screen while hidden, then
-  parked far off-screen (Windows capture still delivers frames; minimized windows can't be
-  captured). Chromium throttling is disabled (`CalculateNativeWinOcclusion`,
+  frameless, transparent and `skipTaskbar`. Placement depends on the platform (`LINUX_X11`
+  flag: linux, `XDG_SESSION_TYPE` not `wayland`, no `WAYLAND_DISPLAY`):
+  - **Windows, Wayland (and anything not Linux X11):** non-focusable, sized on-screen while
+    hidden, then parked far off-screen (Windows capture still delivers frames; minimized
+    windows can't be captured).
+  - **Linux X11:** focusable, placed at 0,0 and moved to a workspace the user isn't on
+    (see below).
+
+  Chromium throttling is disabled (`CalculateNativeWinOcclusion`,
   `disable-backgrounding-occluded-windows`, `disable-renderer-backgrounding`,
   `backgroundThrottling: false`). Driven over the **Node IPC channel**, because Electron's
   main process reads EOF from stdin on Windows; it quits on `disconnect`.
+- **Why Linux X11 differs:** `focusable: false` makes Electron create override-redirect X11
+  windows. The window manager does not manage those, so they never appear in
+  `_NET_CLIENT_LIST` — the only list OBS's xcomposite capture searches. Managed windows
+  can't be parked off-screen either (GNOME/mutter pulls them back on screen). So on X11 the
+  window is managed and hidden by putting it on another workspace instead: `show()` calls
+  `toOtherWorkspace` before mapping (sets the `_NET_WM_DESKTOP` property, so it doesn't
+  flash) and again after mapping (EWMH client message). A window on another workspace stays
+  mapped and keeps rendering.
+- **`packages/output-window/x11.cjs`:** a minimal hand-written X11 protocol client (Electron
+  has no API for workspaces). Connects to `/tmp/.X11-unix/X<n>` — local displays (`:N`)
+  only — with MIT-MAGIC-COOKIE-1 from `XAUTHORITY` / `~/.Xauthority`, or no auth; replies
+  are matched by sequence number. `moveToOtherDesktop(xid, mapped)` targets the last
+  workspace (with GNOME's dynamic workspaces, the empty spare), or workspace 0 if the user
+  is on the last. With only one workspace it returns null; `main.cjs` logs it and the window
+  stays on the current workspace, visible. If X11 can't be reached the error is logged and
+  the window is likewise left where it is. Tests: `packages/backend/test/output_window.x11.test.ts`
+  (DISPLAY parsing, Xauthority cookie lookup).
+  **Decided (user, 2026-12-10):** a hand-written X11 sender with no dependency, chosen over
+  the `x11` npm package and over shelling out to `wmctrl`.
+- **Linux X11 verification:** 2026-12-10 on GNOME (X11) with OBS 32.2 (isolated OBS
+  config): the window on another workspace stays mapped, xcomposite capture set up via Add
+  to OBS gets live frames with alpha, and nothing is visible on the user's current
+  workspace. Not tested on other window managers.
 - **Viewer:** `ViewerPage` with `?output=window` keeps the document transparent outside OBS.
 - **Window title:** `obsOutputWindowTitle(name)` in `@vspark/shared` (`vspark – <scene>`).
   OBS Window Capture matches by title, so renaming a scene requires re-picking it in OBS.
 - **Viewer origin:** `VSPARK_VIEWER_ORIGIN`, else the backend port when bundled, else Vite
-  (`VITE_DEV_PORT`, default 5173).
+  (`VITE_DEV_PORT`, default 5173). Resolved by `resolveViewerOrigin()` in backend `index.ts`,
+  shared by the output windows and the OBS command handler; the per-scene viewer URL is built
+  by `composeViewerUrl()` in `output_window/manager.ts` (used by `desiredWindows()` and by
+  Add to OBS).
+- **X11 window class:** `main.cjs` sets WM_CLASS on Linux with
+  `app.setDesktopName('vspark-output.desktop')`. The backend constant
+  `OUTPUT_WINDOW_X11_CLASS = 'vspark-output'` (`output_window/manager.ts`) is what Add to OBS
+  matches on, so the two have to agree (a comment on each side says so). An earlier version
+  set `CHROME_DESKTOP` in the spawn env instead; that had no effect, because Electron
+  overwrites `CHROME_DESKTOP` at startup, and was removed.
 - **Packaged release:** Electron is downloaded on first use (`output_window/runtime.ts`). The
   bundle inlines the Electron version and the official release-zip SHA-256s
   (`@vspark/output-window/runtime-info.cjs` → `electron/checksums.json`). The backend fetches
   `electron-v<ver>-<platform>-<arch>.zip` from Electron's GitHub release, verifies it,
   extracts it via staging → rename into `<install>/runtime/` (override:
   `VSPARK_RUNTIME_DIR`) and writes a `.vspark-verified` marker; a cached runtime is reused.
-  The release zip ships `output-window/main.cjs`; in-place updates leave `runtime/` alone.
+  The release zip ships `output-window/main.cjs` and `output-window/x11.cjs` (copied by
+  `.github/workflows/release.yml`); in-place updates leave `runtime/` alone.
   Status (`idle` / `downloading` + progress / `ready` / `error` / `unavailable`) is a
   `server_status` document (`output_window:main`, retained, so a tab that opens later
   gets it) and shown under the checkbox. A failed
   preparation is retried on a later scene change, at most every 30 s.
+
+## Add to OBS
+
+Status: **implemented** on branch `feature/obs-add-compose-scene` (commit c35056ca), not
+yet merged into `dev`.
+
+`AddToObsSection.tsx`, rendered by `ComposeSceneProperties` after the OBS window capture
+section, adds the selected compose scene to OBS — into the current program scene or a new
+OBS scene (name defaults to the compose scene name). It is enabled only while the project's
+`obs_connection` `server_status` document reports `connected` (`useObsConnected`). Browser
+Source by default; a Window Capture source when `config.obsWindowCapture` is on. vs- handles:
+`vs-compose-add-to-obs`, `vs-compose-add-to-obs-target`, `vs-compose-add-to-obs-name`,
+`vs-compose-add-to-obs-result`. Transport and OBS-side logic are in
+[obs.md](obs.md#3-tab--obs-commands--obs_command). Help: `compose.md#add-to-obs`.
 
 ## Known Limitations / Future Work
 

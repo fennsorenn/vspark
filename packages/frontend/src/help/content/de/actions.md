@@ -314,6 +314,24 @@ anderes, wenn du mehrere hast.
 In einem Logik-Graphen erledigen das der Knoten **Play Sound** und der Eingang
 **asset** des Knotens **Media Control**.
 
+## Verhalten ein- und ausschalten {#behavior}
+
+Der Schritt **Verhalten ein-/ausschalten** schaltet eines deiner
+[Verhalten](topic:behaviors) — zum Beispiel die Emotions-Erkennung oder die
+Atmung eines Avatars. Wähle das **Verhalten** (aufgeführt als *Objekt —
+Verhalten*) und den **Modus**:
+
+- **Umschalten** (Standard) schaltet es aus, wenn es an ist, und ein, wenn es
+  aus ist.
+- **Einschalten** / **Ausschalten** lassen es immer in diesem Zustand.
+
+Die Änderung wird gespeichert, genau wie das Häkchen des Verhaltens im
+Szenenbaum: Der Editor zeigt sie, alle, die am Projekt arbeiten, sehen sie, und
+sie bleibt nach einem Neustart erhalten. Aufgeführt werden nur Verhalten auf
+den eigenen Objekten dieses Projekts.
+
+In einem Logik-Graphen erledigt das der Knoten **Set Behavior Enabled**.
+
 ## Einstellungen, die den Graphen neu bauen {#value-shape}
 
 Die meisten Einstellungen — das Tastenkürzel, welcher Clip abgespielt wird, ein

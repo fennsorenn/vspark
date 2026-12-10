@@ -44,14 +44,14 @@
 Pure, dependency-free maths of the Emotion Detection behavior, exported via the
 `@vspark/shared/emotionDetection` subpath (registered like `blendshapeLimits`:
 `package.json` exports, backend + frontend `tsconfig` paths, frontend `vite` +
-`vitest` aliases). Types `EmotionDef`, `EmotionCapture`, `EmotionProfile`,
+`vitest` aliases, backend `bundle.mjs` alias — the last added in commit `6d7e8de8`). Types `EmotionDef`, `EmotionCapture`, `EmotionProfile`,
 `EmotionProfileDoc`, `EmotionModel`, `EmotionFitReport`, `EmotionMeasurement`,
 `EmotionHoldOptions` / `EmotionHoldState`; functions `fitEmotionModel`,
 `emotionStrengths`, `unfamiliarityOf`, `emotionHoldStep`, `emotionOverrides`,
 `normalizeEmotions`, `normalizeEmotionProfileDoc`, `defaultEmotions`,
 `toFaceVector`. The `emotion_profile` document type is declared in `models.ts`
-(also in `TAB_MODELS`). See [emotion-detection.md](emotion-detection.md). On
-`feature/emotion-detection`.
+(also in `TAB_MODELS`). See [emotion-detection.md](emotion-detection.md). Released in
+v0.18.0.
 
 ## `cameraEffects.ts` — Camera effect catalog
 

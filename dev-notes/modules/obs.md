@@ -8,7 +8,8 @@ vspark reacts to what OBS is doing and controls OBS back, from **Logic** graphs.
 All of it runs over **obs-websocket**: one backend-held connection per project,
 reaching `ws://localhost:4455` directly (vspark is self-hosted, so the backend is
 co-located with OBS — no page relay). Alongside it sits one vspark-native flow,
-render-client lifecycle, which involves OBS only incidentally.
+render-client lifecycle, which involves OBS only incidentally, and a tab → OBS
+command path (Add to OBS for compose scenes).
 
 It follows the same external-event-routing pattern as
 [overlive.md](overlive.md) — a backend manager singleton fans inbound events into
@@ -36,7 +37,7 @@ requires a connection set up under Accounts → OBS Connections, where the brows
 path needed none. See the plan for the decision record — it deliberately reverses
 the "out of scope" call made in [plans/obs-websocket-tier.md](../plans/obs-websocket-tier.md).
 
-## Two flows
+## Flows
 
 ### 1. OBS ↔ graph nodes — `packages/backend/src/obs/ws_manager.ts`
 
@@ -92,6 +93,64 @@ OBS — and needs no obs-websocket connection. `ObsManager` and
 `packages/frontend/src/obs/bridge.ts` are what is left of the browser-source
 bridge after the consolidation: the names and paths are historical, the OBS parts
 are gone.
+
+### 3. Tab → OBS commands — `obs_command`
+
+Status: **implemented** on branch `feature/obs-add-compose-scene` (commit
+c35056ca), not yet merged into `dev`. First (and so far only) command: **Add to
+OBS** for a compose scene.
+
+```
+AddToObsSection (compose scene settings)
+  → frontend mesh/obsCommands.ts sendObsCommand → obs_command request (control channel)
+    to the tab's own server
+  → backend mesh/obsCommands.ts (initMeshObsCommands / setObsCommandHandler)
+  → obs/add_compose_scene.ts handleObsCommand → addComposeSceneToObs
+  → ObsWsManager.clientFor(projectId) → obs-websocket requests → reply ObsCommandReply
+```
+
+- **Transport.** `obs_command` is a mesh collection on the `control` channel
+  (`packages/shared/src/models.ts`, in `TAB_MODELS`); the backend grants it to its
+  own tabs only. Same pattern as `plugin_command` (mesh principle 7: the mesh
+  carries all client↔server traffic). Shared types `ObsCommand`,
+  `ObsCommandError`, `ObsCommandReply` in `packages/shared/src/types.ts`. The
+  handler is registered in backend `index.ts` after `initObsWsManager`.
+- **`ObsWsManager.clientFor(projectId)`** is the public accessor for the
+  identified client (commands need request/response, not fire-and-forget).
+- **Browser mode** (default): a `browser_source` named `vspark – <scene>` with url
+  `<viewerOrigin>/viewer/<projectId>/compose/<id>` (`composeViewerUrl()`,
+  origin from `resolveViewerOrigin()`), width/height = the compose resolution.
+- **Window mode** (`config.obsWindowCapture`, see
+  [compose.md](compose.md#obs-window-capture-output)): source named
+  `vspark – <scene> (window)`. The capture kind is detected via
+  `GetInputKindList`:
+  - `window_capture` (Windows): `window` = OBS-encoded
+    `title:Chrome_WidgetWin_1:electron.exe`, `priority: 1` (match by title).
+  - `xcomposite_input` (Linux X11): `capture_window` =
+    `0\r\n<title>\r\nvspark-output` — window id 0 makes OBS fall back to a
+    name + class match. The class `vspark-output` (`OUTPUT_WINDOW_X11_CLASS`) is
+    set by the Electron process via `app.setDesktopName` (see compose.md). OBS
+    only searches `_NET_CLIENT_LIST`, so on X11 the output windows are
+    WM-managed and kept on a workspace the user isn't on rather than parked
+    off-screen (commit faeb5bff; details in
+    [compose.md](compose.md#obs-window-capture-output)). Verified 2026-12-10 on
+    GNOME (X11) + OBS 32.2; other window managers untested.
+  - otherwise → error `window_capture_unsupported` (macOS, OBS on Wayland).
+    **Decided (user, 2026-12-09):** Windows + Linux X11 are supported; no silent
+    fallback to a browser source.
+- **Existing input of the same name is reused** (**Decided**, user 2026-12-09):
+  its settings are refreshed with `SetInputSettings`, then `CreateSceneItem`
+  unless it is already in the target scene (reply `alreadyInScene`). A
+  same-named input of another kind → `source_name_taken`.
+- **New scene target:** an existing name → `scene_exists`; blank →
+  `no_scene_name`.
+- **Canvas fit:** after adding, if the OBS canvas (`GetVideoSettings`) differs
+  from the compose resolution, the item gets `OBS_BOUNDS_SCALE_INNER` bounds at
+  0,0. This was an implementation choice, not a user decision.
+- Any other OBS failure → `obs_error` carrying OBS's message.
+- **Known limitation:** OBS under XWayland on a Wayland session lists
+  `xcomposite_input`, but Electron 44 defaults to native Wayland there, so the
+  window is not found.
 
 ## Event mapping
 
@@ -170,6 +229,8 @@ payload.
   `i18n/locales/{en,de}/signalGraph.json`.
 - Help page `help/content/{en,de}/obs.md`; `'obs'` added to `help/docs.ts`
   `TOPIC_ORDER`. See [i18n-help.md](i18n-help.md).
+- Add to OBS: `compose` namespace `addToObs.*` + `help.addToObs` keys (en/de);
+  help section `## Add to OBS {#add-to-obs}` in `help/content/{en,de}/compose.md`.
 - `editorStore.obsConnections` is the source of truth (so live
   `server_status` documents of kind `obs_connection` reach the status pills via
   `patchObsConnectionStatus`, called from `applyStatus` in
@@ -255,6 +316,13 @@ obsManager.handleClientGone(ws))`. The WS `onMessage` dispatcher handles
 2. Create `signal/nodes/obs/<name>.ts` mirroring `set_scene.ts`, reading
    `config._projectId`, and register it in `signal/registry.ts`.
 
+**Add a new tab → OBS command:** add a variant to `ObsCommand` (and its reply /
+error codes) in shared `types.ts`, dispatch it in `handleObsCommand`
+(`obs/add_compose_scene.ts` today; a new command may warrant its own module),
+resolve the client with `ObsWsManager.clientFor`, and send it from the frontend
+with `sendObsCommand`. Add to OBS returns its failures as typed
+`ObsCommandError` codes, which the settings section displays.
+
 **Phase 2 (enumerated, not built):** `obs_set_source_visible`
 (`SetSceneItemEnabled`), `obs_set_filter_enabled` (`SetSourceFilterEnabled`),
 `obs_set_source_transform` (`SetSceneItemTransform`). See
@@ -272,3 +340,8 @@ obsManager.handleClientGone(ws))`. The WS `onMessage` dispatcher handles
 - `packages/backend/test/obs.manager.test.ts` — `ObsManager` client-lifecycle
   bookkeeping.
 - `packages/backend/test/api.obs-connections.test.ts` — connection REST CRUD.
+- `packages/backend/test/obs.add_compose_scene.test.ts` — Add to OBS against a
+  fake OBS model (browser/window modes, reuse, errors, canvas fit), incl. a real
+  tab → server mesh request round trip over a loopback pair.
+- `packages/frontend/test/components.addToObs.test.tsx` — the settings section.
+- No e2e yet (it would need a fake obs-websocket server).

@@ -35,6 +35,7 @@ describe('response fields', () => {
     const keys = Object.values(RESPONSE_FIELDS).flatMap((fs) =>
       fs.flatMap((f) => [
         f.labelKey,
+        ...(f.emptyLabelKey ? [f.emptyLabelKey] : []),
         ...(f.options ?? []).flatMap((o) => (o.labelKey ? [o.labelKey] : [])),
       ])
     );

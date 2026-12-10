@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/controlCoverage';
-import { seedProjectScene } from '../fixtures/seed';
+import { seedNode, seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 /**
@@ -14,7 +14,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
  *   vs-action-grouping, vs-action-change-trigger,
  *   vs-action-add-step, vs-action-remove-step, vs-action-step-mode,
  *   vs-action-shortcut, vs-action-field (-paramPath,
- *   -value, -volume, -assetId, -target), vs-logic-action-row,
+ *   -value, -volume, -assetId, -target, -behaviorId, -mode), vs-logic-action-row,
  *   vs-logic-action-enable, vs-action-reset, vs-action-open-graph,
  *   vs-action-delete; badges vs-action-badge-modified / -template / -missing;
  *   vs-dialog-confirm.
@@ -204,4 +204,43 @@ test('Actions: add from a preset, configure, badges, reset, open graph, delete (
   await expect.poll(async () => (await actionsOf(request, projectId)).length).toBe(0);
   expect((await request.get(`/api/logic/${graphId}`)).status()).toBe(404);
   await expect(page.locator('.vs-action-editor-empty')).toBeVisible();
+});
+
+test('Actions: Turn behavior on/off step switches a saved behavior (REST-verified)', async ({ page, request }) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const nodeId = await seedNode(request, sceneId, 'Avatar');
+  const res = await request.post(`/api/scene-nodes/${nodeId}/behaviors`, { data: { kind: 'breathing' } });
+  const behaviorId = (await res.json()).data.id as string;
+  const behaviorEnabled = async () => {
+    const list = (await (await request.get(`/api/scene-nodes/${nodeId}/behaviors`)).json()).data as Json[];
+    return Boolean(list.find((b) => b.id === behaviorId)?.enabled);
+  };
+  await openActionsTab(page, projectId);
+
+  // A hotkey action from the drawer, its step swapped for the new one.
+  await page.locator('.vs-action-drawer-mode-actions').click();
+  await page.locator('.vs-action-drawer-search').fill('hotkey');
+  await page.locator('.vs-action-card-actions-hotkey_clip .vs-action-card-new').click();
+  await page.locator('.vs-action-drawer-search').fill('');
+  await expect.poll(async () => (await first(request, projectId))?.graphId).toBeTruthy();
+  const graphId = (await first(request, projectId))!.graphId as string;
+  await page.locator('.vs-action-add-step').click();
+  await page.locator('.vs-action-card-steps-set_behavior_enabled .vs-action-card-add').click();
+  await expect.poll(async () => steps(await first(request, projectId)).length).toBe(2);
+  await page.locator('.vs-action-remove-step').first().click();
+  await expect.poll(async () => steps(await first(request, projectId)).map((s) => s.type)).toEqual(['set_behavior_enabled']);
+  await expect.poll(() => graphKinds(request, graphId)).toContain('set_behavior_enabled');
+
+  // The picker lists the behavior as "<object> — <behavior>".
+  const picker = page.locator('.vs-action-field-behaviorId').first();
+  await expect(picker.locator('option', { hasText: 'Avatar' })).toHaveCount(1);
+  await picker.selectOption(behaviorId);
+  await expect.poll(async () => steps(await first(request, projectId))[0]?.behaviorId).toBe(behaviorId);
+  await page.locator('.vs-action-field-mode').first().selectOption('off');
+  await expect.poll(async () => steps(await first(request, projectId))[0]?.mode).toBe('off');
+  await expect(page.locator('.vs-action-preview').first()).toContainText('Avatar');
+
+  // Running it (the Logic panel's test fire) is covered by the backend node
+  // test; here the saved flag must still be on — configuring doesn't fire.
+  expect(await behaviorEnabled()).toBe(true);
 });

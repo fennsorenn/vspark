@@ -788,6 +788,51 @@ export type ObsConnectionStatus =
   | 'disconnected'
   | 'error';
 
+/**
+ * A request on the `obs_command` collection (control channel), from a tab to
+ * its own server, which acts on the project's OBS connection.
+ *
+ * `add_compose_scene` puts a compose scene into OBS: a Browser Source showing
+ * its viewer, or — when the scene has `config.obsWindowCapture` — a Window
+ * Capture source on its output window. `target` is OBS's current program
+ * scene or a new scene called `sceneName`.
+ */
+export type ObsCommand = {
+  action: 'add_compose_scene';
+  projectId: string;
+  composeSceneId: string;
+  target: 'current' | 'new';
+  sceneName?: string;
+};
+
+/** Why an `obs_command` failed (`obs:addToObs.error.*` in the editor). */
+export type ObsCommandError =
+  | 'offline'
+  | 'not_connected'
+  | 'not_found'
+  | 'no_scene_name'
+  | 'scene_exists'
+  | 'source_name_taken'
+  | 'window_capture_unsupported'
+  | 'obs_error';
+
+/** The reply to an `obs_command` request. */
+export interface ObsCommandReply {
+  ok: boolean;
+  error?: ObsCommandError | string;
+  /** OBS's own message, for `obs_error`. */
+  message?: string;
+  /** The OBS scene the source went into. */
+  sceneName?: string;
+  /** The OBS source's name. */
+  sourceName?: string;
+  mode?: 'browser' | 'window';
+  /** An existing source of that name was reused (its settings refreshed). */
+  reused?: boolean;
+  /** The source was already in that scene; nothing was added. */
+  alreadyInScene?: boolean;
+}
+
 // ── Render-client lifecycle ──────────────────────────────────────────────────
 // A render client (a browser tab or OBS browser source showing a vspark scene)
 // announces itself on connect with a stable `target` marker so logic graphs can

@@ -3,7 +3,7 @@
 **Status: implemented, released in vspark v0.16.0 — the trigger → steps model
 (plan phases 1–3), plugin API 2 (phase 4) and step inputs as templates (phase
 4b, commit `5354f9a6`), from branch `feature/action-triggers-steps`.
-`@vspark/plugin-sdk` 0.2.0 / 0.2.1 / 0.2.2 are published to npm. The Spotify
+`@vspark/plugin-sdk` 0.2.0 / 0.2.1 / 0.2.2 / 0.2.4 are published to npm (0.2.3 was never published on its own). The Spotify
 port is released (plugin 0.2.0); the plugin-template port is still on an
 unmerged branch (`feature/plugin-api-2` in that repo). Open: phase 5 (e2e,
 controls bless).**
@@ -195,8 +195,8 @@ settings: {
   template; a number input is an arithmetic expression over the same
   placeholders (numbers, `+ - * / %`, parentheses — `evalArithmetic`; not a
   number → no value).
-  Option `escape?: string` (text inputs only; implemented, vspark 0.18.0, SDK
-  0.2.4; not yet released/merged to dev): `assembleAction` passes it into the
+  Option `escape?: string` (text inputs only; implemented, released in vspark
+  v0.18.0; SDK 0.2.4, published 2026-12-09): `assembleAction` passes it into the
   input's `text_format` node config (`escape`); the node's `escapeChars(value,
   chars)` puts a backslash before those characters and before backslashes in every
   substituted value (non-null values are stringified first). Template text stays as
@@ -297,7 +297,28 @@ node matches.
   action, its fields read from the step's settings. Its label reuses
   `responses.<id>` (`labelKey`). The editor's field controls per response
   come from `actions/responseFields.ts` / `FieldEditor.tsx` (asset pickers,
-  `videoEntity`, `slider`), kept in step by `test/responseFields.test.ts`.
+  `videoEntity`, `slider`, `behavior`), kept in step by `test/responseFields.test.ts`.
+- **`set_behavior_enabled`** (Turn behavior on/off; implemented 2026-12-09
+  on branch `feature/toggle-behavior-step`, commit `219e66c6`, not yet in
+  `dev`) — a response type in `RESPONSE_TYPES` with fields `behaviorId`,
+  `mode` (`toggle` default / `on` / `off`), category `scene`. Its sink is the
+  `set_behavior_enabled` signal node (see
+  [signal-graph.md](signal-graph.md#outputbroadcast)), which writes the
+  behavior's saved `enabled` flag — the same field as the editor checkbox and
+  `PUT /api/behaviors/:id`. **Decided (user, 2026-12-09):** the switch is
+  saved (the persistent `enabled` flag), not a temporary runtime override;
+  the step has a mode toggle / on / off, default toggle. Implementation
+  choices (not user decisions): the write is `undo: false` (an automation
+  write); the picker lists only behaviors on the open project's own nodes
+  (`node.projectId === projectId`), not mounted collab scenes, because the
+  step runs on this server and writes its local behavior docs.
+  `responsePreview` emits a `ref` token of `ResponseRefKind` `'behavior'`
+  plus `behaviorMode.<mode>`. Editor: field control `'behavior'` (picker from
+  `useBehaviorOptions()` in `FieldEditor.tsx`, labels "<object> — <behavior
+  kind label>" from `store.behaviorKinds`; also used by `useRefName` in
+  `parts.tsx` for the preview); the mode select labels its empty option via
+  `ResponseField.emptyLabelKey` (`behaviorMode.toggle`). `StepForms` shows a
+  `HelpButton` → `actions#behavior`.
 - **`reply`** (Reply in chat) — required text input `inputs.text` (the
   message; making it an input was an implementation choice), setting
   `account`. The rendered input feeds `overlive_send_chat`'s `template`; an
@@ -488,7 +509,8 @@ presets and `sinkStep`'s def carry an optional `category?: string`
   `named_trigger` → automation; `reply` → chat; `send_trigger` → automation;
   response steps via `RESPONSE_CATEGORIES` (`play_clip` / `spawn_clip` →
   animation, `play_sound` / `play_video` / `control_media` → media,
-  `set_expression` → avatar, `set_property` / `set_layer_property` → scene).
+  `set_expression` → avatar, `set_property` / `set_layer_property` /
+  `set_behavior_enabled` → scene).
 - Labels (`frontend/.../actions/useCategoryLabel.ts`): a built-in →
   `actions:categories.<id>`; `plugin:<p>` → the plugin's display name from
   the plugin mesh doc; `plugin:<p>:<id>` → `categories.<id>` in the plugin's
@@ -663,6 +685,12 @@ preset, legacy converter); frontend `actions`, `actions.kinds`,
 Categories: shared `actions.model.edges`, backend `api.actions` (category in
 `/action-kinds`), frontend `actions` / `plugins.registry` (card buttons,
 category tabs, grouping default).
+Turn behavior on/off: backend `nodes.set-behavior-enabled`, `actions.kinds`
+("Turn behavior on/off step" — a named trigger fires the action, the flag
+flips twice); shared `actions` (preview, `FILLED_STEPS`); frontend
+`actions.behaviorOptions`, `responseFields` (`emptyLabelKey` labels); e2e
+`cov-actions.spec.ts` ("Turn behavior on/off step …", handles
+`vs-action-field-behaviorId` / `vs-action-field-mode`).
 
 ## Extending
 
@@ -740,7 +768,7 @@ loaders register them (the editor skips converters) — see
   `TriggerParts`, `StepTypeDef`, `StepInput`, `RankOuts`, `StepContext` incl.
   `format`, `ActionPresetDef`, `LegacyConverter`, `SinkStepDef` incl.
   `inputs`, `TemplateBuilder` incl. `value()`); published to npm (tag
-  `plugin-sdk-v0.2.1` → GitHub workflow; 0.2.2 since 2026-12-08).
+  `plugin-sdk-v0.2.1` → GitHub workflow; 0.2.2 since 2026-12-08, 0.2.4 since 2026-12-09).
 
 ## Known gaps (observed, not decided)
 
@@ -770,12 +798,17 @@ loaders register them (the editor skips converters) — see
   `logic` rows (same as project Logic), and the action documents stay in the
   running server's mesh replica until restart.
 
+- The behaviors list route `GET /api/scene-nodes/:id/behaviors` returns
+  `enabled` as 0/1, not a boolean (noticed while adding the Turn behavior
+  on/off step; not changed).
+
 ## Cross-references
 
 - [project-graphs.md](project-graphs.md) — Logic, owner kinds, validation.
 - [signal-graph.md](signal-graph.md) — the `settings` node, live config.
 - [component-managers.md](component-managers.md) — Behaviors (same settings
-  node, injected by their managers).
+  node, injected by their managers; the Turn behavior on/off step writes
+  their `enabled` flag).
 - [mesh.md](mesh.md) — models, tab writes, undo.
 - [plugins.md](plugins.md) — plugin host, registries.
 - [i18n-help.md](i18n-help.md) — `actions` namespace, help page, vocabulary.
