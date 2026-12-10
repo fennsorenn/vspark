@@ -294,9 +294,15 @@ export class SpawnManager {
     const prevT = (components.transform ?? {}) as Record<string, unknown>;
     components.transform = {
       ...prevT,
-      x: world.x, y: world.y, z: world.z,
-      rx: world.rx, ry: world.ry, rz: world.rz,
-      sx: world.sx, sy: world.sy, sz: world.sz,
+      x: world.x,
+      y: world.y,
+      z: world.z,
+      rx: world.rx,
+      ry: world.ry,
+      rz: world.rz,
+      sx: world.sx,
+      sy: world.sy,
+      sz: world.sz,
     };
     const record = {
       id: tmpId,
@@ -324,7 +330,6 @@ export class SpawnManager {
       .get(sourceId) as
       | {
           id: string;
-          scene_id: string;
           root_compose_scene_id: string | null;
           camera_node_id: string | null;
           parent_id: string | null;
@@ -370,7 +375,14 @@ export class SpawnManager {
       // Always visible on spawn (matches the scene-node "always unhidden" rule).
       visible: true,
     };
-    return { record, sceneId: row.scene_id };
+    // A layer belongs to its compose scene; a compose scene is its own root.
+    const sceneId =
+      row.kind === 'compose_scene' ? row.id : row.root_compose_scene_id;
+    if (!sceneId) {
+      console.warn(`[spawn] compose_layer ${sourceId} is in no compose scene`);
+      return null;
+    }
+    return { record, sceneId };
   }
 
   /** Tear down a finished spawn: drop the tmp clip + tmp entity from the

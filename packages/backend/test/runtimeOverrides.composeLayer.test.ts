@@ -12,6 +12,7 @@ import { makeTestApp } from './helpers/testApp.js';
 import { resetBackendMesh } from '../src/mesh/index.js';
 import { overrideCollection, overrideKey } from '../src/mesh/runtime.js';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
+import { SpawnManager } from '../src/spawn/manager.js';
 
 describe('runtime overrides on compose layers', () => {
   let app: Express;
@@ -47,5 +48,28 @@ describe('runtime overrides on compose layers', () => {
     expect(col.get(overrideKey('compose_layer', cs.id, 'opacity'))?.value).toBe(
       0.5
     );
+  });
+
+  it('a spawned copy of a compose layer knows its compose scene', async () => {
+    const proj = (await request(app).post('/api/projects').send({ name: 'P' }))
+      .body.data;
+    const cs = (
+      await request(app)
+        .post(`/api/projects/${proj.id}/compose-scenes`)
+        .send({ name: 'Out' })
+    ).body.data;
+    const layer = (
+      await request(app)
+        .post(`/api/compose-scenes/${cs.id}/layers`)
+        .send({ kind: 'text', name: 'Caption', config: { content: 'x' } })
+    ).body.data;
+    // The clone is private; its scene id is what the override bus is seeded
+    // with for the spawned copy (it is in no table to look up).
+    const clone = (
+      new SpawnManager() as unknown as {
+        _cloneComposeLayer(id: string, tmp: string): { sceneId: string } | null;
+      }
+    )._cloneComposeLayer(layer.id, '__spawn:t');
+    expect(clone?.sceneId).toBe(cs.id);
   });
 });
