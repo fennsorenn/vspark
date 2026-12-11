@@ -19,7 +19,7 @@ To start a new layout from an existing one, right-click the scene and choose
 such as alerts with their logic and animations, and works on its own: changes
 to the copy don't affect the original.
 
-To rename a scene, select it and change **Name** at the top of its settings.
+To rename a scene, select it and click its name at the top of its settings.
 
 ## Layers {#layers}
 
@@ -35,7 +35,7 @@ A layer is one flat element in your Compose Scene. There are four kinds:
   [Feed layers](#feed) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
-the right.
+the right. To rename it, click its name at the top of the settings.
 
 ## Layer ordering {#ordering}
 

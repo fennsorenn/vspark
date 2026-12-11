@@ -82,6 +82,7 @@
     "lockLayer2d": "Ebene sperren (2D)",
     "lockLayer3d": "3D-Interaktion sperren",
     "sectionName": "Name",
+    "renameTitle": "Zum Umbenennen klicken",
     "sectionCamera": "Kamera",
     "optionNone": "Keine",
     "sectionIncludedScene": "Eingebettete Szene",
