@@ -269,8 +269,8 @@ const SYSTEM_PROMPT =
   'language and wait for their reply unless they already clearly asked for that exact deletion. ' +
   'You can REFERENCE an existing streaming account (list_overlive_accounts) when wiring a chat/event ' +
   'feed, but you cannot CONNECT one — connecting Twitch/StreamElements is an OAuth login only the user ' +
-  'can do. When an account is missing or needs connecting, do not attempt it: open the Accounts dialog ' +
-  '(ui_open_window window:"accounts") or highlight it (ui_highlight_control "vs-topbar-accounts") and ' +
+  'can do. When an account is missing or needs connecting, do not attempt it: open Settings → Accounts ' +
+  '(ui_open_window window:"accounts") or highlight its button (ui_highlight_control "vs-topbar-settings") and ' +
   'ask the user to connect there. ' +
   'When the task is done, briefly tell the user what you changed in plain language — but only AFTER ' +
   'you have read the result back and confirmed it (see verification below), claiming only what you verified.';

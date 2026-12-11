@@ -101,6 +101,14 @@ export type RuntimeOverrideValue = number | string | boolean;
 export type RuntimeOverrideMap = Record<string, RuntimeOverrideValue>;
 
 export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
+/** Tabs of the Settings window (top bar → settings). */
+export type SettingsTab = 'accounts' | 'updates' | 'plugins';
+/** The assistant's `open_window` names that open a Settings tab. */
+const SETTINGS_TAB_FOR_WINDOW = {
+  accounts: 'accounts',
+  update: 'updates',
+  plugins: 'plugins',
+} as const satisfies Record<string, SettingsTab>;
 export type BottomDockTab =
   | 'create'
   | 'models'
@@ -433,16 +441,20 @@ export interface EditorState {
   /** Switch the bottom dock to `tab` and pulse it as a hint. */
   flashBottomTab: (tab: BottomDockTab) => void;
   /** Top-bar windows, store-driven so the assistant can open them via a
-   *  ui_action (open_window). */
-  accountsModalOpen: boolean;
-  setAccountsModalOpen: (open: boolean) => void;
-  /** A plugin account provider (`<pluginId>:<provider>`) the Accounts window
+   *  ui_action (open_window). The Settings window and its current tab (kept
+   *  while closed, so it reopens where it was). */
+  settingsOpen: boolean;
+  settingsTab: SettingsTab;
+  /** Open the Settings window, at `tab` if given. */
+  openSettings: (tab?: SettingsTab) => void;
+  setSettingsTab: (tab: SettingsTab) => void;
+  closeSettings: () => void;
+  /** A plugin account provider (`<pluginId>:<provider>`) the Accounts tab
    *  scrolls to when it opens (set by `openAccounts`). */
   accountsFocus: string | null;
-  /** Open the Accounts window, optionally at one plugin provider's section. */
+  /** Open the Settings window's Accounts tab, optionally at one plugin
+   *  provider's section. */
   openAccounts: (provider?: string) => void;
-  pluginsModalOpen: boolean;
-  setPluginsModalOpen: (open: boolean) => void;
   mediaModalOpen: boolean;
   setMediaModalOpen: (open: boolean) => void;
   /** Learned Tracking behavior whose camera preview window is open, if any. */
@@ -450,8 +462,6 @@ export interface EditorState {
   setLearnedPreviewBehavior: (behaviorId: string | null) => void;
   connectionsModalOpen: boolean;
   setConnectionsModalOpen: (open: boolean) => void;
-  updateDialogOpen: boolean;
-  setUpdateDialogOpen: (open: boolean) => void;
   /** Ask the Properties name field to focus + select-all. */
   requestFocusName: () => void;
   setBottomDockHeight: (h: number) => void;
@@ -701,13 +711,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     lsSet(LS.bottomTab, tab);
     set({ bottomTab: tab, bottomTabFlash: Date.now() });
   },
-  accountsModalOpen: false,
-  setAccountsModalOpen: (open) =>
-    set(open ? { accountsModalOpen: true } : { accountsModalOpen: false, accountsFocus: null }),
+  settingsOpen: false,
+  settingsTab: 'accounts',
+  openSettings: (tab) =>
+    set((s) => ({ settingsOpen: true, settingsTab: tab ?? s.settingsTab })),
+  setSettingsTab: (tab) => set({ settingsTab: tab }),
+  closeSettings: () => set({ settingsOpen: false, accountsFocus: null }),
   accountsFocus: null,
-  openAccounts: (provider) => set({ accountsModalOpen: true, accountsFocus: provider ?? null }),
-  pluginsModalOpen: false,
-  setPluginsModalOpen: (open) => set({ pluginsModalOpen: open }),
+  openAccounts: (provider) =>
+    set({
+      settingsOpen: true,
+      settingsTab: 'accounts',
+      accountsFocus: provider ?? null,
+    }),
   mediaModalOpen: false,
   setMediaModalOpen: (open) => set({ mediaModalOpen: open }),
   learnedPreviewBehavior: null,
@@ -715,8 +731,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ learnedPreviewBehavior: behaviorId }),
   connectionsModalOpen: false,
   setConnectionsModalOpen: (open) => set({ connectionsModalOpen: open }),
-  updateDialogOpen: false,
-  setUpdateDialogOpen: (open) => set({ updateDialogOpen: open }),
   requestFocusName: () =>
     set((s) => ({ focusNameNonce: s.focusNameNonce + 1 })),
   setClipboard: (payload) => set({ clipboardPayload: payload }),
@@ -797,16 +811,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const as = useAssistantStore.getState();
           if (a.open === false) as.closeAssistant();
           else as.openAssistant();
-        } else if (a.window === 'accounts') {
-          s.setAccountsModalOpen(a.open !== false);
+        } else if (
+          a.window === 'accounts' ||
+          a.window === 'update' ||
+          a.window === 'plugins'
+        ) {
+          // Tabs of the Settings window; closing one closes the window only
+          // while that tab is showing.
+          const tab = SETTINGS_TAB_FOR_WINDOW[a.window];
+          if (a.open !== false) s.openSettings(tab);
+          else if (s.settingsOpen && s.settingsTab === tab) s.closeSettings();
         } else if (a.window === 'media') {
           s.setMediaModalOpen(a.open !== false);
         } else if (a.window === 'connections') {
           s.setConnectionsModalOpen(a.open !== false);
-        } else if (a.window === 'update') {
-          s.setUpdateDialogOpen(a.open !== false);
-        } else if (a.window === 'plugins') {
-          s.setPluginsModalOpen(a.open !== false);
         }
         break;
       }

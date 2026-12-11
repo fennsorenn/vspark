@@ -4,19 +4,18 @@ import { useEditorStore } from '../../store/editorStore';
 import { api } from '../../api/client';
 import type { UpdateChannel } from '@vspark/shared';
 import { HelpButton } from '../../help/HelpButton';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 const CHANNELS: UpdateChannel[] = ['stable', 'recent', 'experimental'];
 
 interface Props {
-  onClose: () => void;
-  /** Control that opened the dialog; the popover anchors under it. */
-  anchorRef?: React.RefObject<HTMLElement>;
+  /** Told while a download runs: closing the window then would stop the
+   *  progress polling that applies the finished download. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
-const DIALOG_WIDTH = 340;
-
-export function UpdateDialog({ onClose, anchorRef }: Props) {
+/** The Updates tab of the Settings window: version, release channel and the
+ *  update download. */
+export function UpdatesPanel({ onBusyChange }: Props) {
   const { t } = useTranslation('update');
   const { updateAvailable, updateInfo } = useEditorStore((s) => ({
     updateAvailable: s.updateAvailable,
@@ -33,22 +32,9 @@ export function UpdateDialog({ onClose, anchorRef }: Props) {
   const [error, setError] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Anchor the popover under the control that opened it (the anchor is already
-  // mounted by the time this dialog renders on click), clamped to the viewport.
-  // Falls back to the top-right corner when no anchor is supplied.
-  const [pos] = useState(() => {
-    const r = anchorRef?.current?.getBoundingClientRect();
-    if (!r) return { top: 60, right: 16 };
-    const right = window.innerWidth - r.right;
-    const clamped = Math.min(
-      Math.max(8, right),
-      window.innerWidth - DIALOG_WIDTH - 8
-    );
-    return { top: r.bottom + 6, right: Math.max(8, clamped) };
-  });
-
-  // Close on Esc, but not mid-download so a stray keypress can't abandon it.
-  useEscapeKey(onClose, !downloading);
+  useEffect(() => {
+    onBusyChange?.(downloading);
+  }, [downloading, onBusyChange]);
 
   useEffect(() => {
     // Load current version + channel on open
@@ -122,20 +108,8 @@ export function UpdateDialog({ onClose, anchorRef }: Props) {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: pos.top,
-        right: pos.right,
-        width: DIALOG_WIDTH,
-        background: '#181818',
-        border: '1px solid #333',
-        borderRadius: 8,
-        boxShadow: '0 4px 24px rgba(0,0,0,.6)',
-        zIndex: 9000,
-        fontFamily: 'system-ui, sans-serif',
-        color: '#e0e0e0',
-        fontSize: 13,
-      }}
+      className="vs-updates-panel"
+      style={{ color: '#e0e0e0', fontSize: 13 }}
     >
       {/* Header */}
       <div
@@ -163,20 +137,6 @@ export function UpdateDialog({ onClose, anchorRef }: Props) {
             tip={t('help.updates')}
           />
         </span>
-        <button
-          onClick={onClose}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#888',
-            cursor: 'pointer',
-            fontSize: 16,
-            lineHeight: 1,
-            padding: '0 2px',
-          }}
-        >
-          ×
-        </button>
       </div>
 
       <div
@@ -321,20 +281,6 @@ export function UpdateDialog({ onClose, anchorRef }: Props) {
             marginTop: 2,
           }}
         >
-          <button
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: '1px solid #333',
-              borderRadius: 5,
-              color: '#888',
-              padding: '5px 14px',
-              cursor: 'pointer',
-              fontSize: 13,
-            }}
-          >
-            {t('actions.later')}
-          </button>
           {updateAvailable && (
             <button
               onClick={() => void handleUpdate()}

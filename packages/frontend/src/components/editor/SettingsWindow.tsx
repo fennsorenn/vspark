@@ -1,0 +1,179 @@
+/**
+ * The Settings window (top bar → Settings): one window with a tab per area —
+ * stream accounts, app updates and plugins. Open state and tab live in the
+ * editor store (`settingsOpen` / `settingsTab`) so the assistant's
+ * `open_window` action and other panels (`openAccounts`) can open a tab.
+ */
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import type { PluginCatalogDoc } from '@vspark/shared/types';
+import { useEditorStore, type SettingsTab } from '../../store/editorStore';
+import { useServerStatus } from '../../mesh/runtime';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { HelpButton } from '../../help/HelpButton';
+import { AccountsPanel } from './AccountsPanel';
+import { UpdatesPanel } from './UpdatesPanel';
+import {
+  PluginsPanel,
+  updateAvailable as pluginUpdateAvailable,
+} from './PluginsPanel';
+
+const TABS: SettingsTab[] = ['accounts', 'updates', 'plugins'];
+
+/** Plugin updates offered, or a plugin change waiting for a restart. */
+export function usePluginBadge(): boolean {
+  const catalog = useMeshAll(useCollection<PluginCatalogDoc>('plugin_catalog'));
+  const host = useServerStatus('plugins', 'main') as
+    | { restartRequired?: boolean }
+    | undefined;
+  return !!host?.restartRequired || catalog.some(pluginUpdateAvailable);
+}
+
+export function SettingsWindow() {
+  const { t } = useTranslation('topbar');
+  const tab = useEditorStore((s) => s.settingsTab);
+  const setTab = useEditorStore((s) => s.setSettingsTab);
+  const close = useEditorStore((s) => s.closeSettings);
+  const updateOffered = useEditorStore((s) => s.updateAvailable);
+  const pluginBadge = usePluginBadge();
+  // While an update downloads, Esc and a click beside the window don't close
+  // it: the Updates tab polls the download and applies it when done.
+  const [busy, setBusy] = useState(false);
+  const onBusyChange = useCallback((b: boolean) => setBusy(b), []);
+  useEscapeKey(close, !busy);
+
+  const badge = (k: SettingsTab) =>
+    (k === 'plugins' && pluginBadge) || (k === 'updates' && updateOffered);
+
+  return (
+    <div
+      className="vs-settings-window"
+      style={overlay}
+      onMouseDown={(e) => !busy && e.target === e.currentTarget && close()}
+    >
+      <div style={modal} role="dialog" aria-label={t('settings.title')}>
+        <div style={header}>
+          <span style={title}>
+            {t('settings.title')}
+            <HelpButton
+              topic="overview"
+              anchor="settings"
+              tip={t('settings.help')}
+            />
+          </span>
+          <div style={{ flex: 1 }} />
+          <button
+            className="vs-settings-close"
+            style={closeBtn}
+            onClick={close}
+            aria-label={t('settings.close')}
+            title={t('settings.close')}
+          >
+            ×
+          </button>
+        </div>
+        <div style={tabRow} role="tablist">
+          {TABS.map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              className={`vs-settings-tab vs-settings-tab-${k}`}
+              style={tabBtn(tab === k)}
+              onClick={() => setTab(k)}
+            >
+              {t(`settings.tab.${k}`)}
+              {badge(k) && (
+                <span aria-label={t(`settings.badge.${k}`)} style={dot} />
+              )}
+            </button>
+          ))}
+        </div>
+        <div style={body} role="tabpanel">
+          {tab === 'accounts' && <AccountsPanel />}
+          {tab === 'updates' && <UpdatesPanel onBusyChange={onBusyChange} />}
+          {tab === 'plugins' && <PluginsPanel />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const overlay: React.CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(0,0,0,0.6)',
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'center',
+  zIndex: 1000,
+  paddingTop: 48,
+};
+const modal: React.CSSProperties = {
+  background: '#181818',
+  border: '1px solid #2a2a2a',
+  borderRadius: 8,
+  width: 'min(760px, calc(100vw - 32px))',
+  height: 'calc(100vh - 96px)',
+  display: 'flex',
+  flexDirection: 'column',
+  color: '#ddd',
+  fontSize: 13,
+  fontFamily: 'system-ui, sans-serif',
+};
+const header: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  padding: '12px 16px 8px',
+};
+const title: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 6,
+  fontSize: 16,
+  fontWeight: 600,
+  color: '#fff',
+};
+const closeBtn: React.CSSProperties = {
+  background: 'none',
+  border: 'none',
+  color: '#777',
+  cursor: 'pointer',
+  fontSize: 20,
+  lineHeight: 1,
+  padding: '0 4px',
+};
+const tabRow: React.CSSProperties = {
+  display: 'flex',
+  gap: 2,
+  padding: '0 12px',
+  borderBottom: '1px solid #2a2a2a',
+};
+const tabBtn = (active: boolean): React.CSSProperties => ({
+  position: 'relative',
+  background: 'none',
+  border: 'none',
+  borderBottom: `2px solid ${active ? '#60a5fa' : 'transparent'}`,
+  color: active ? '#fff' : '#999',
+  cursor: 'pointer',
+  fontSize: 13,
+  padding: '6px 12px',
+  marginBottom: -1,
+});
+const dot: React.CSSProperties = {
+  display: 'inline-block',
+  width: 7,
+  height: 7,
+  borderRadius: 4,
+  background: '#facc15',
+  marginLeft: 6,
+  verticalAlign: 1,
+};
+const body: React.CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: 'auto',
+  padding: '12px 16px 16px',
+};

@@ -45,12 +45,23 @@ generated speech. Viewers always play audio, whatever the button says.
 Use the language selector in the top bar to switch between **English** and
 **Deutsch**. Your choice is remembered the next time you open vspark.
 
+## Settings {#settings}
+
+**Settings** in the top bar opens one window with a tab for each area:
+
+- **Accounts** — your Twitch and StreamElements accounts and OBS connections
+  (see [Streaming](topic:streaming#what)).
+- **Updates** — the installed version, the release channel and updates.
+- **Plugins** — install, update and manage plugins (see [Plugins](topic:plugins#manage)).
+
+A yellow dot on the button or a tab means something waits for you there, such as
+a plugin update.
+
 ## Updating vspark {#updates}
 
 vspark checks for updates automatically in the background. When a new version
-is available, a notification appears in the top bar. Open the **Updates** panel
-(click the version number or the notification badge) to see what has changed and
-install the update.
+is available, a notification appears in the top bar. Click it, or open
+**Settings → Updates**, to see what has changed and install the update.
 
 **How it works.** vspark downloads the new version in the background while you
 keep working. When the download is complete, click **Update Now** to apply it.

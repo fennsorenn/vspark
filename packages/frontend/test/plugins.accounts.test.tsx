@@ -262,8 +262,8 @@ describe('account picker and setup link', () => {
     );
     expect(container.querySelector('select')).toBeNull();
     await user.click(container.querySelector('.vs-account-setup-link')!);
-    expect(useEditorStore.getState()).toMatchObject({ accountsModalOpen: true, accountsFocus: 'demo:none' });
-    useEditorStore.getState().setAccountsModalOpen(false);
+    expect(useEditorStore.getState()).toMatchObject({ settingsOpen: true, settingsTab: 'accounts', accountsFocus: 'demo:none' });
+    useEditorStore.getState().closeSettings();
     expect(useEditorStore.getState().accountsFocus).toBeNull();
   });
 

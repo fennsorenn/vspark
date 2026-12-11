@@ -1,5 +1,6 @@
 /**
- * OverliveAccountsModal — per-project Twitch + StreamElements account management.
+ * AccountsPanel (Settings window → Accounts tab) — per-project Twitch +
+ * StreamElements account management.
  *
  * Sections:
  *   1. Twitch Apps — register dev.twitch.tv apps (with walkthrough). One project may
@@ -19,7 +20,6 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
-import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useConfirm } from '../DialogProvider';
 import type {
   OverliveAppCredentialRecord,
@@ -31,15 +31,10 @@ import type {
 } from '../../api/client';
 import { useServerStatuses, withLiveStatus } from '../../mesh/runtime';
 
-interface Props {
-  onClose: () => void;
-}
-
-export function OverliveAccountsModal({ onClose }: Props) {
+export function AccountsPanel() {
   const { t } = useTranslation('accounts');
   const { projectId } = useParams<{ projectId: string }>();
   const confirm = useConfirm();
-  useEscapeKey(onClose);
   const setStoreAccounts = useEditorStore((s) => s.setOverliveAccounts);
   const [apps, setApps] = useState<OverliveAppCredentialRecord[]>([]);
   const [accounts, _setAccounts] = useState<OverliveAccountRecord[]>([]);
@@ -309,344 +304,330 @@ export function OverliveAccountsModal({ onClose }: Props) {
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div
-      style={overlayStyle}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div style={modalStyle}>
-        <div style={headerStyle}>
-          <h2
-            style={{
-              margin: 0,
-              fontSize: 16,
-              color: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            {t('title')}
-            <HelpButton
-              topic="streaming"
-              anchor="what"
-              tip={t('help.streamAccounts')}
-            />
-          </h2>
-          <button style={closeBtnStyle} onClick={onClose} title={t('close')}>
-            ×
-          </button>
-        </div>
-
-        {/* Twitch Apps section */}
-        <section style={sectionStyle}>
-          <div style={sectionHeaderStyle}>
-            <span>{t('twitchApps.heading')}</span>
-            <button
-              style={primaryBtnStyle}
-              onClick={() => setShowAppWalkthrough(true)}
-              disabled={busy}
-            >
-              {t('twitchApps.registerApp')}
-            </button>
-          </div>
-          {apps.length === 0 ? (
-            <div style={emptyStateStyle}>{t('twitchApps.empty')}</div>
-          ) : (
-            apps.map((app) => (
-              <div key={app.id} style={rowStyle}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={rowTitleStyle}>{app.label}</div>
-                  <div style={rowSubStyle}>
-                    <code
-                      style={{
-                        background: '#0a0a0a',
-                        padding: '1px 4px',
-                        borderRadius: 3,
-                        color: '#9a9a9a',
-                      }}
-                    >
-                      {app.clientId}
-                    </code>{' '}
-                    ·{' '}
-                    {t('twitchApps.accountCount', {
-                      n: accounts.filter((a) => a.appCredentialId === app.id)
-                        .length,
-                    })}
-                  </div>
-                </div>
-                <button
-                  style={dangerBtnStyle}
-                  onClick={() => handleDeleteApp(app)}
-                  title={t('accounts.removeTitle')}
-                >
-                  ×
-                </button>
-              </div>
-            ))
-          )}
-        </section>
-
-        {/* Login Accounts section */}
-        <section style={sectionStyle}>
-          <div style={sectionHeaderStyle}>
-            <span>{t('accounts.heading')}</span>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                style={primaryBtnStyle}
-                onClick={handleAddTwitchAccount}
-                disabled={busy}
-              >
-                {t('accounts.addTwitch')}
-              </button>
-              <button
-                style={primaryBtnStyle}
-                onClick={() => setShowSeForm(true)}
-                disabled={busy}
-              >
-                {t('accounts.addStreamElements')}
-              </button>
-            </div>
-          </div>
-          {accounts.length === 0 ? (
-            <div style={emptyStateStyle}>
-              {t('accounts.emptyGeneral')}{' '}
-              {apps.length === 0
-                ? t('accounts.emptyNoApp')
-                : t('accounts.emptyHasApp')}
-            </div>
-          ) : (
-            accounts.map((rawAcc) => {
-              const acc = withLiveStatus(rawAcc, accountStatus[rawAcc.id]);
-              const status = STATUS_LABEL[acc.status];
-              const needsReauth =
-                acc.status === 'error' || acc.status === 'needs_reauth';
-              return (
-                <div key={acc.id} style={rowStyle}>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      marginRight: 8,
-                    }}
-                  >
-                    {acc.platform === 'twitch' ? (
-                      <Circle size={12} fill="#a970ff" color="#a970ff" />
-                    ) : (
-                      <Circle size={12} fill="#43b581" color="#43b581" />
-                    )}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={rowTitleStyle}>
-                      {acc.label}
-                      {acc.broadcasterLogin &&
-                        acc.broadcasterLogin !== acc.label && (
-                          <span
-                            style={{
-                              color: '#666',
-                              fontWeight: 400,
-                              marginLeft: 6,
-                            }}
-                          >
-                            ({acc.broadcasterLogin})
-                          </span>
-                        )}
-                    </div>
-                    <div style={rowSubStyle}>
-                      <span style={{ color: status.color }}>
-                        ● {status.text}
-                      </span>
-                      {acc.statusReason && (
-                        <span style={{ color: '#888', marginLeft: 6 }}>
-                          · {acc.statusReason}
-                        </span>
-                      )}
-                    </div>
-                    {acc.statusMessage && (
-                      <div
-                        style={{
-                          fontSize: 10,
-                          color: '#888',
-                          marginTop: 2,
-                          fontStyle: 'italic',
-                        }}
-                      >
-                        {acc.statusMessage}
-                      </div>
-                    )}
-                  </div>
-                  {needsReauth && acc.platform === 'twitch' && (
-                    <button
-                      style={primaryBtnStyle}
-                      onClick={() => handleReconnect(acc)}
-                      disabled={busy}
-                    >
-                      {t('accounts.reconnect')}
-                    </button>
-                  )}
-                  <label
-                    title={t('accounts.defaultTitle')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: 11,
-                      color: acc.isDefault ? '#9146ff' : '#777',
-                      cursor: 'pointer',
-                      marginRight: 4,
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="overlive-default-account"
-                      checked={Boolean(acc.isDefault)}
-                      onChange={() => handleSetDefault(acc)}
-                      style={{ accentColor: '#9146ff', cursor: 'pointer' }}
-                    />
-                    {t('accounts.default')}
-                  </label>
-                  <button
-                    style={dangerBtnStyle}
-                    onClick={() => handleDeleteAccount(acc)}
-                    title={t('accounts.removeTitle')}
-                  >
-                    ×
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </section>
-
-        {/* Accounts of plugin providers (e.g. Spotify) — mesh documents */}
-        {projectId && <PluginAccountsSection projectId={projectId} />}
-
-        {/* OBS Connections section (obs-websocket power tier) */}
-        <section style={sectionStyle}>
-          <div style={sectionHeaderStyle}>
-            <span
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-            >
-              {t('obs.heading')}
-              <HelpButton
-                topic="obs"
-                anchor="obs-websocket"
-                tip={t('obs.help')}
-              />
-            </span>
-            <button
-              style={primaryBtnStyle}
-              onClick={() => setObsForm('new')}
-              disabled={busy}
-            >
-              {t('obs.add')}
-            </button>
-          </div>
-          {obsConnections.length === 0 ? (
-            <div style={emptyStateStyle}>{t('obs.empty')}</div>
-          ) : (
-            obsShown.map((conn) => (
-              <div key={conn.id} style={rowStyle}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={rowTitleStyle}>
-                    {conn.label}
-                    <span
-                      style={{ color: '#666', fontWeight: 400, marginLeft: 6 }}
-                    >
-                      ({conn.host}:{conn.port})
-                    </span>
-                  </div>
-                  <div style={rowSubStyle}>
-                    <span
-                      style={{ color: OBS_STATUS_LABEL[conn.status].color }}
-                    >
-                      ● {t(`status.${conn.status}`)}
-                    </span>
-                    {conn.statusMessage && (
-                      <span style={{ color: '#888', marginLeft: 6 }}>
-                        · {conn.statusMessage}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <button
-                  style={secondaryBtnStyle}
-                  onClick={() => handleTestObs(conn)}
-                >
-                  {t('obs.test')}
-                </button>
-                <button
-                  style={secondaryBtnStyle}
-                  onClick={() => setObsForm(conn)}
-                >
-                  {t('obs.edit')}
-                </button>
-                <button
-                  style={dangerBtnStyle}
-                  onClick={() => handleDeleteObs(conn)}
-                  title={t('accounts.removeTitle')}
-                >
-                  ×
-                </button>
-              </div>
-            ))
-          )}
-        </section>
-
-        {/* Footer note */}
-        <div
+    <div className="vs-accounts-panel">
+      <div style={panelHeaderStyle}>
+        <h2
           style={{
-            fontSize: 11,
-            color: '#555',
-            textAlign: 'center',
-            padding: '8px 16px 14px',
+            margin: 0,
+            fontSize: 16,
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
           }}
         >
-          {t('footer')}
-        </div>
-
-        {/* Sub-dialogs */}
-        {showAppWalkthrough && (
-          <RegisterAppDialog
-            projectId={projectId}
-            otherProjects={otherProjects}
-            onCancel={() => setShowAppWalkthrough(false)}
-            onCreated={(app) => {
-              setApps((prev) => [...prev, app]);
-              setShowAppWalkthrough(false);
-            }}
-            onCopied={(rows) => {
-              setApps((prev) => [...prev, ...rows]);
-              setShowAppWalkthrough(false);
-            }}
+          {t('title')}
+          <HelpButton
+            topic="streaming"
+            anchor="what"
+            tip={t('help.streamAccounts')}
           />
-        )}
-        {showSeForm && (
-          <RegisterSeAccountDialog
-            projectId={projectId}
-            onCancel={() => setShowSeForm(false)}
-            onCreated={(acc) => {
-              setAccounts((prev) => [...prev, acc]);
-              setShowSeForm(false);
-            }}
-          />
-        )}
-        {pendingTwitchAppPick && (
-          <PickAppDialog
-            apps={apps}
-            onCancel={() => setPendingTwitchAppPick(false)}
-            onPick={(id) => startTwitchOAuthFor(id)}
-          />
-        )}
-        {obsForm && (
-          <ObsConnectionDialog
-            existing={obsForm === 'new' ? null : obsForm}
-            onCancel={() => setObsForm(null)}
-            onSave={handleSaveObs}
-          />
-        )}
+        </h2>
       </div>
+
+      {/* Twitch Apps section */}
+      <section style={sectionStyle}>
+        <div style={sectionHeaderStyle}>
+          <span>{t('twitchApps.heading')}</span>
+          <button
+            style={primaryBtnStyle}
+            onClick={() => setShowAppWalkthrough(true)}
+            disabled={busy}
+          >
+            {t('twitchApps.registerApp')}
+          </button>
+        </div>
+        {apps.length === 0 ? (
+          <div style={emptyStateStyle}>{t('twitchApps.empty')}</div>
+        ) : (
+          apps.map((app) => (
+            <div key={app.id} style={rowStyle}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={rowTitleStyle}>{app.label}</div>
+                <div style={rowSubStyle}>
+                  <code
+                    style={{
+                      background: '#0a0a0a',
+                      padding: '1px 4px',
+                      borderRadius: 3,
+                      color: '#9a9a9a',
+                    }}
+                  >
+                    {app.clientId}
+                  </code>{' '}
+                  ·{' '}
+                  {t('twitchApps.accountCount', {
+                    n: accounts.filter((a) => a.appCredentialId === app.id)
+                      .length,
+                  })}
+                </div>
+              </div>
+              <button
+                style={dangerBtnStyle}
+                onClick={() => handleDeleteApp(app)}
+                title={t('accounts.removeTitle')}
+              >
+                ×
+              </button>
+            </div>
+          ))
+        )}
+      </section>
+
+      {/* Login Accounts section */}
+      <section style={sectionStyle}>
+        <div style={sectionHeaderStyle}>
+          <span>{t('accounts.heading')}</span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              style={primaryBtnStyle}
+              onClick={handleAddTwitchAccount}
+              disabled={busy}
+            >
+              {t('accounts.addTwitch')}
+            </button>
+            <button
+              style={primaryBtnStyle}
+              onClick={() => setShowSeForm(true)}
+              disabled={busy}
+            >
+              {t('accounts.addStreamElements')}
+            </button>
+          </div>
+        </div>
+        {accounts.length === 0 ? (
+          <div style={emptyStateStyle}>
+            {t('accounts.emptyGeneral')}{' '}
+            {apps.length === 0
+              ? t('accounts.emptyNoApp')
+              : t('accounts.emptyHasApp')}
+          </div>
+        ) : (
+          accounts.map((rawAcc) => {
+            const acc = withLiveStatus(rawAcc, accountStatus[rawAcc.id]);
+            const status = STATUS_LABEL[acc.status];
+            const needsReauth =
+              acc.status === 'error' || acc.status === 'needs_reauth';
+            return (
+              <div key={acc.id} style={rowStyle}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    marginRight: 8,
+                  }}
+                >
+                  {acc.platform === 'twitch' ? (
+                    <Circle size={12} fill="#a970ff" color="#a970ff" />
+                  ) : (
+                    <Circle size={12} fill="#43b581" color="#43b581" />
+                  )}
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={rowTitleStyle}>
+                    {acc.label}
+                    {acc.broadcasterLogin &&
+                      acc.broadcasterLogin !== acc.label && (
+                        <span
+                          style={{
+                            color: '#666',
+                            fontWeight: 400,
+                            marginLeft: 6,
+                          }}
+                        >
+                          ({acc.broadcasterLogin})
+                        </span>
+                      )}
+                  </div>
+                  <div style={rowSubStyle}>
+                    <span style={{ color: status.color }}>● {status.text}</span>
+                    {acc.statusReason && (
+                      <span style={{ color: '#888', marginLeft: 6 }}>
+                        · {acc.statusReason}
+                      </span>
+                    )}
+                  </div>
+                  {acc.statusMessage && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: '#888',
+                        marginTop: 2,
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      {acc.statusMessage}
+                    </div>
+                  )}
+                </div>
+                {needsReauth && acc.platform === 'twitch' && (
+                  <button
+                    style={primaryBtnStyle}
+                    onClick={() => handleReconnect(acc)}
+                    disabled={busy}
+                  >
+                    {t('accounts.reconnect')}
+                  </button>
+                )}
+                <label
+                  title={t('accounts.defaultTitle')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    fontSize: 11,
+                    color: acc.isDefault ? '#9146ff' : '#777',
+                    cursor: 'pointer',
+                    marginRight: 4,
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="overlive-default-account"
+                    checked={Boolean(acc.isDefault)}
+                    onChange={() => handleSetDefault(acc)}
+                    style={{ accentColor: '#9146ff', cursor: 'pointer' }}
+                  />
+                  {t('accounts.default')}
+                </label>
+                <button
+                  style={dangerBtnStyle}
+                  onClick={() => handleDeleteAccount(acc)}
+                  title={t('accounts.removeTitle')}
+                >
+                  ×
+                </button>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      {/* Accounts of plugin providers (e.g. Spotify) — mesh documents */}
+      {projectId && <PluginAccountsSection projectId={projectId} />}
+
+      {/* OBS Connections section (obs-websocket power tier) */}
+      <section style={sectionStyle}>
+        <div style={sectionHeaderStyle}>
+          <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          >
+            {t('obs.heading')}
+            <HelpButton
+              topic="obs"
+              anchor="obs-websocket"
+              tip={t('obs.help')}
+            />
+          </span>
+          <button
+            style={primaryBtnStyle}
+            onClick={() => setObsForm('new')}
+            disabled={busy}
+          >
+            {t('obs.add')}
+          </button>
+        </div>
+        {obsConnections.length === 0 ? (
+          <div style={emptyStateStyle}>{t('obs.empty')}</div>
+        ) : (
+          obsShown.map((conn) => (
+            <div key={conn.id} style={rowStyle}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={rowTitleStyle}>
+                  {conn.label}
+                  <span
+                    style={{ color: '#666', fontWeight: 400, marginLeft: 6 }}
+                  >
+                    ({conn.host}:{conn.port})
+                  </span>
+                </div>
+                <div style={rowSubStyle}>
+                  <span style={{ color: OBS_STATUS_LABEL[conn.status].color }}>
+                    ● {t(`status.${conn.status}`)}
+                  </span>
+                  {conn.statusMessage && (
+                    <span style={{ color: '#888', marginLeft: 6 }}>
+                      · {conn.statusMessage}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                style={secondaryBtnStyle}
+                onClick={() => handleTestObs(conn)}
+              >
+                {t('obs.test')}
+              </button>
+              <button
+                style={secondaryBtnStyle}
+                onClick={() => setObsForm(conn)}
+              >
+                {t('obs.edit')}
+              </button>
+              <button
+                style={dangerBtnStyle}
+                onClick={() => handleDeleteObs(conn)}
+                title={t('accounts.removeTitle')}
+              >
+                ×
+              </button>
+            </div>
+          ))
+        )}
+      </section>
+
+      {/* Footer note */}
+      <div
+        style={{
+          fontSize: 11,
+          color: '#555',
+          textAlign: 'center',
+          padding: '8px 16px 14px',
+        }}
+      >
+        {t('footer')}
+      </div>
+
+      {/* Sub-dialogs */}
+      {showAppWalkthrough && (
+        <RegisterAppDialog
+          projectId={projectId}
+          otherProjects={otherProjects}
+          onCancel={() => setShowAppWalkthrough(false)}
+          onCreated={(app) => {
+            setApps((prev) => [...prev, app]);
+            setShowAppWalkthrough(false);
+          }}
+          onCopied={(rows) => {
+            setApps((prev) => [...prev, ...rows]);
+            setShowAppWalkthrough(false);
+          }}
+        />
+      )}
+      {showSeForm && (
+        <RegisterSeAccountDialog
+          projectId={projectId}
+          onCancel={() => setShowSeForm(false)}
+          onCreated={(acc) => {
+            setAccounts((prev) => [...prev, acc]);
+            setShowSeForm(false);
+          }}
+        />
+      )}
+      {pendingTwitchAppPick && (
+        <PickAppDialog
+          apps={apps}
+          onCancel={() => setPendingTwitchAppPick(false)}
+          onPick={(id) => startTwitchOAuthFor(id)}
+        />
+      )}
+      {obsForm && (
+        <ObsConnectionDialog
+          existing={obsForm === 'new' ? null : obsForm}
+          onCancel={() => setObsForm(null)}
+          onSave={handleSaveObs}
+        />
+      )}
     </div>
   );
 }
@@ -1200,25 +1181,9 @@ function PickAppDialog({
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
-const overlayStyle: React.CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  background: 'rgba(0,0,0,0.6)',
-  display: 'flex',
-  alignItems: 'flex-start',
-  justifyContent: 'center',
-  zIndex: 1000,
-  paddingTop: 60,
-};
-const modalStyle: React.CSSProperties = {
-  background: '#181818',
-  border: '1px solid #2a2a2a',
-  borderRadius: 8,
-  width: '90%',
-  maxWidth: 640,
-  maxHeight: '80vh',
-  overflow: 'auto',
-  fontFamily: 'system-ui, sans-serif',
+const panelHeaderStyle: React.CSSProperties = {
+  padding: '0 0 12px',
+  borderBottom: '1px solid #2a2a2a',
 };
 const subOverlayStyle: React.CSSProperties = {
   position: 'fixed',
