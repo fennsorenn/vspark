@@ -189,6 +189,8 @@ export const MODELS = {
   // The editor's requests to its server to act on the project's OBS
   // connection (add a compose scene to OBS), on the control channel.
   obs_command: { channels: [CONTROL] },
+  // The editor's Retry for the global keyboard hook, on the control channel.
+  hotkey_command: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -226,4 +228,5 @@ export const TAB_MODELS: readonly ModelName[] = [
   'plugin_command',
   'plugin_status',
   'obs_command',
+  'hotkey_command',
 ];
