@@ -147,12 +147,12 @@ The shared `handleOverliveEvent(...)` helper in `signal/nodes/overlive/_helpers.
 | Kind | Source event | Filter inputs (beyond account/channel) | Notable outputs |
 |---|---|---|---|
 | `overlive_redemption` | Bits / channel points / tip / superchat | `currencyKind`, `rewardId` | `username`, `displayName`, `currencyKind`, `amount`, `rewardTitle`, `rewardId`, `redemptionId` (channel points: the event id, i.e. Twitch's redemption id), `message`, `data` (all outputs as one record) |
-| `overlive_subscription` | New / resub | `tier`, `isGift` | `username`, `tier`, `months`, `isGift`, `message`, `data` (all outputs as one record) |
-| `overlive_gift_bomb` | Multi-gift sub | `tier` | `gifterUsername`, `gifterDisplayName`, `count`, `tier`, `totalGifts`, `anonymous`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the gifter) |
+| `overlive_subscription` | New / resub | `tier`, `isGift`, `resub` (`''` any / `new` / `resub`), `minMonths` | `username`, `tier`, `months`, `streak`, `isGift`, `gifterDisplayName`, `message`, `data` (all outputs as one record) |
+| `overlive_gift_bomb` | Multi-gift sub | `tier`, `size` (`single` / `multiple`), `minCount` | `gifterUsername`, `gifterDisplayName`, `count`, `tier`, `totalGifts`, `anonymous`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the gifter) |
 | `overlive_raid` | Incoming raid | — | `fromUsername`, `fromDisplayName`, `viewerCount`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the raider) |
 | `overlive_follow` | New follow | — | `username`, `displayName`, `data` (all outputs as one record) |
-| `overlive_chat_message` | Chat message | (user/contains/badges via downstream nodes) | `username`, `displayName`, `text`, `html`, `color`, `isMod`, `isSub`, `isBroadcaster`, `isAction`, `isHighlighted`, `cheerAmount`, `data` (all outputs as one record) |
-| `overlive_chat_command` | Chat message starting with the prefix | `command` (case-insensitive, no prefix; empty = any) | `command`, `args` (space-joined), `text`, `isMod`/`isSub`/`isBroadcaster` |
+| `overlive_chat_message` | Chat message | (user/contains/badges via downstream nodes) | `username`, `displayName`, `text`, `html`, `color`, `isMod`, `isSub`, `isVip` (from badges), `isBroadcaster`, `isAction`, `isHighlighted`, `cheerAmount`, `data` (all outputs as one record) |
+| `overlive_chat_command` | Chat message starting with the prefix | `command` (case-insensitive, no prefix; empty = any) | `command`, `args` (space-joined), `text`, `isMod`/`isSub`/`isVip`/`isBroadcaster` |
 | `overlive_chat_delete` | Message deletion | — | `messageId`, `username` |
 | `overlive_ad_start` | Ad break started | — | `durationSeconds`, `isAutomatic` |
 | `overlive_ad_end` | Ad break ended | — | — |
@@ -161,7 +161,7 @@ The shared `handleOverliveEvent(...)` helper in `signal/nodes/overlive/_helpers.
 | `overlive_stream_offline` | EventSub `stream.offline` | — | — |
 | `overlive_goal` | Twitch creator goal begin / progress / end, plus fetched current goals (see `refreshGoals` above) | `kind` (`follow`, `subscription`, `subscription_count`, `new_subscription`, `new_subscription_count`, `new_bit`, `new_cheerer`; empty = any); `refresh` event input re-fetches | `description`, `current`, `target`, `progress` (0–1), `active`, `achieved`, `kind`, `data`. An `end` for a different goal than the one shown doesn't clear it. |
 
-`overlive_*` event currency-kind / reward-id / command / tier / `isGift` filters are read from `config.<field>` on `execute()` and short-circuit before `setState`/emit. See `chat_command.ts` for the canonical pattern.
+`overlive_*` event currency-kind / reward-id / command / tier / `isGift` / `resub` / `minMonths` / `size` / `minCount` filters are read from `config.<field>` on `execute()` and short-circuit before `setState`/emit. See `chat_command.ts` for the canonical pattern.
 
 The `Account` port type is registered in `packages/shared/src/signal.ts` (`SignalTypeMap.Account: string`, colour `#9146ff` in `SIGNAL_TYPE_COLORS`). It is set today via the inline account dropdown in `SignalNodeCard` (the dropdown is data-bound to the editor store's `overliveAccounts`). The port type accepts a connected source, but there is no literal `account_value` node yet — connections from another node's `Account` output are the only non-inline source.
 

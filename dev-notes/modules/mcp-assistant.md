@@ -66,6 +66,8 @@ Grouped by area (all defined in `tools.ts`):
   round` for a per-message `.msg` border or `.chat` box border). Both its
   description and `create_compose_layer`'s feed description spell this out so the
   agent wires image borders/backgrounds from real asset urls.
+  `create_compose_layer` also describes the `frame` layer kind's config (CSS
+  style or 9-slice image); see [compose.md](compose.md#frame-layer).
 - **Camera effects (post-processing):** `list_camera_effect_kinds`,
   `list_camera_effects`, `add_camera_effect`, `update_camera_effect`,
   `delete_camera_effect`.

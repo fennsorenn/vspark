@@ -209,6 +209,12 @@ Filters nodes to the active scene and optional exclusions. Recursively renders t
 
 `BoneAttacher` is a component whose effect imperatively parents a node's group into the matching VRM bone node **without touching the group's local transform** — the node's own position/rotation/scale (applied declaratively) become bone-local, so it keeps its offset relative to the bone. This means bone-attached nodes (e.g., a prop on the right hand) follow skeleton motion without being part of the VRM's own bone hierarchy.
 
+**`boneAttach.ts`** (setup-session fixes B, 2026-12) holds the attach / detach logic: a prop attached to a bone follows its original parent's visibility (hiding the parent hides the prop), and on unmount the group is not re-added to the scene root (which used to leave a stray copy after delete).
+
+**Empty placeholders.** Empty groups, `scene_instance` and `remote_object` nodes draw no placeholder. **Decided** (user, 2026-12-10).
+
+**VRM 0.x.** `vrmCompat.ts` converts normalized poses for VRM 0.x models: it negates the x and z components of bone quaternions and of the hip offset. **Decided** (user): VRM 0.x stays supported. Not yet confirmed at runtime on a real VRM 0.x model (head yaw in particular).
+
 **Per-canvas resolution.** Every node is rendered once per Canvas (the always-mounted stage `Viewport` plus each `camera_view` `CameraCanvas`), so it has one registered group *per canvas* and each canvas loads its own VRM instance. `BoneAttacher` must therefore reparent the copy in **its own** scene, using `getNodeGroupForScene(nodeId, scene)` and `getVrmForScene(avatarNodeId, scene)` (the avatar's per-canvas VRM is stashed on its group's `userData.__vrm` at load). Using the global `getNodeGroup`/`vrmRegistry` (first/last-write-wins) here reparents one canvas's group into another canvas's bone and leaves a stray flat-mounted copy behind — the "duplicate billboard" bug.
 
 ### Attach-on-drop (compose attach mode)

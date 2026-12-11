@@ -355,7 +355,9 @@ action's settings (the latter uses the step's `defaultTrigger`, if any);
 4. **Counter**: `if_else(counter.enabled)` → `increment_variable` (name
    `derived.counterName`, scope rendered from `derived.counterScope` —
    graph-local when unnamed, shared when named), a `variable` read exposes the
-   value to the steps. Incremented before the steps run.
+   value to the steps. Incremented before the steps run. `CounterSettings.perUser`
+   counts per viewer instead of one count for the action (setup-session fixes C;
+   the exact keying is not recorded here — see the counter code).
 5. **Steps** (`s<i>_` ids, `steps.<i>.` settings): all fire from the same
    signal (mode `all`), or a `cycle` node (count = number of steps) fires one
    per run in rotation (mode `cycle`, only with > 1 step). Each input gets
