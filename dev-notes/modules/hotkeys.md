@@ -12,7 +12,15 @@ when vspark is not the focused window.
 | `system_hotkey` signal node | `packages/backend/src/signal/nodes/system_hotkey.ts` |
 | `HotkeyManager` | `packages/backend/src/hotkeys/manager.ts` (singleton `hotkeyManager`) |
 | Init + LogicManager hook | `packages/backend/src/index.ts` |
-| Global keyboard hook dep | `node-global-key-listener` (a regular `dependencies` entry, loaded through a guarded dynamic import and externalized in `bundle.mjs`) |
+| Key code → name table | `packages/backend/src/hotkeys/keymap.ts` |
+| Global keyboard hook dep | `uiohook-napi` (in-process native addon; a regular `dependencies` entry, loaded through a guarded dynamic import and externalized in `bundle.mjs`) |
+| Retry command | backend `src/mesh/hotkeyCommands.ts`, frontend `src/mesh/hotkeyCommands.ts`; `hotkey_command` declared in shared `models.ts` on the control channel |
+| Editor status note | `packages/frontend/src/components/editor/actions/HotkeyStatusNote.tsx` (under the Action Hotkey trigger, `TriggerForms.tsx`) |
+
+**Decided** (user, 2026-12-10): an in-process hook (`uiohook-napi`) instead of
+`node-global-key-listener`'s separate `WinKeyServer.exe`, with an in-app error and
+Retry. Implemented 2026-12-11 (setup-session workstream F); not yet verified on
+Windows with Defender.
 
 ## How it works
 
@@ -28,7 +36,11 @@ This is the **overlive event-node pattern** applied to OS keystrokes:
    `event` port of every node whose combo matches the keystroke + held
    modifiers (via `logicManager.fire`). Per-node matching lives in the manager
    (`nodeMatches`); the node body just records what fired and re-emits.
-3. Matching is **exact** on the key name (case-insensitive) and on all four
+3. Key names: uiohook reports numeric key codes; `keymap.ts` maps them to the
+   names the editor's shortcut recorder stores (originally
+   `node-global-key-listener`'s `IGlobalKey` names), so shortcuts saved before
+   the switch keep matching.
+4. Matching is **exact** on the key name (case-insensitive) and on all four
    modifiers, so `Ctrl+S` does not fire on `Ctrl+Shift+S`. An empty `key`
    config never matches.
 
@@ -44,43 +56,46 @@ the running graphs live on every keystroke (same as overlive).
 OS auto-repeat (repeated DOWN while a key is held) is debounced to **one fire
 per physical press** via a held-key set in the manager.
 
+### Status and Retry
+
+The manager publishes its state as the `server_status` doc `hotkeys:main`:
+`{ state: 'idle' | 'starting' | 'running' | 'failed', message?, warning?: 'wayland' }`.
+`HotkeyStatusNote` reads it and shows why hotkeys don't fire, with a Retry button
+that sends a `hotkey_command` mesh request; the backend calls
+`hotkeyManager.retry()`, which clears the failed flag and re-runs `sync()`.
+
 ### Graceful degradation
 
-`node-global-key-listener` ships per-platform key-server binaries and needs
-OS-level access (low-level hooks on Windows, Event Taps on macOS, an X server on
-Linux). The manager loads it with a **guarded dynamic `import()`**: if the
-package is missing, the platform is unsupported, or the hook can't be installed
-(headless/remote server), it logs once and degrades — `system_hotkey` nodes
-never fire and nothing else is affected. After a failure it does not retry.
+The manager loads `uiohook-napi` with a **guarded dynamic `import()`**: if the
+package or its prebuild is missing, or the hook can't start (headless/remote
+server), the status goes to `failed` with the error message — `system_hotkey`
+nodes never fire and nothing else is affected. After a failure `sync()` does not
+retry on its own; only `retry()` does.
 
 ### Bundling
 
-The dep resolves its server binaries relative to its own package dir, so it
-**cannot** be inlined into the single-file esbuild bundle. It's marked
-`external` in `bundle.mjs` and `require()`d from `node_modules` at runtime; the
-guarded import means an unbundled `node dist` / `pnpm dev` run gets full
-functionality while a stripped distribution that lacks the package degrades
-gracefully.
+`uiohook-napi` loads its `.node` prebuild via `node-gyp-build` relative to its
+own package dir, so it **cannot** be inlined into the single-file esbuild
+bundle. It's marked `external` in `bundle.mjs` and resolved from `node_modules`
+at runtime.
 
 **Release zips ship it beside the bundle.** Node resolves the bundle's
 `import()` from `bundle.cjs`'s directory, so the release step in
 `.github/workflows/release.yml` runs
 [`scripts/stageKeyHook.mjs`](../../packages/backend/scripts/stageKeyHook.mjs)
-`<releaseDir> <platform>`, which copies the package and its one dependency
-(`sudo-prompt`) into `<releaseDir>/node_modules/`, keeps only that platform's
-key server (`WinKeyServer.exe` 2.3 MB / `X11KeyServer` 1.1 MB / `MacKeyServer`)
-and marks it executable. The executable bit matters: the library only falls
-back to a `sudo-prompt` password dialog (to `chmod +x` the binary) when
-spawning it fails, so a binary shipped executable never prompts. `zip -r` /
-`unzip -o` (the self-update path in `start.sh`) preserve the bit. Before
-2026-11-06 the zip carried no `node_modules`, so hotkeys silently never fired in
-packaged releases.
+`<releaseDir> <platform>`, which copies `uiohook-napi` (its `dist/`, license and
+only that platform's N-API prebuild) plus its one dependency `node-gyp-build`
+into `<releaseDir>/node_modules/`, and removes a leftover
+`node-global-key-listener` / `sudo-prompt` from earlier releases. (History:
+before 2026-11-06 the zip carried no `node_modules`, so hotkeys silently never
+fired in packaged releases; until 2026-12-11 the staged package was
+`node-global-key-listener` with its per-platform key-server binaries.)
 
 ### Platform support
 
-From the library: Windows, macOS, and Linux under **X11 only**. Under Wayland
-the X11 key server only sees keys typed into XWayland windows, so global
-hotkeys effectively do not work there.
+Windows, macOS, and Linux under **X11 only**. Under Wayland the hook only sees
+keys typed into XWayland windows; the manager then reports `running` with
+`warning: 'wayland'` (detected from the session type), and the editor note says so.
 
 **Decided (user, 2026-11-06):** X11 only for now; Wayland support is a
 **low-priority todo**, see below.
@@ -101,10 +116,11 @@ acceptable under the same single-user assumption documented in
 
 ## Open work
 
-- **Planned** (2026-12-10): replace `node-global-key-listener` with `uiohook-napi` (**Decided**, user), plus hotkey status with Retry — see [setup-session-fixes.md](../plans/setup-session-fixes.md) workstream F.
+- **Verify on Windows with Defender** — the `uiohook-napi` switch (workstream F in
+  [setup-session-fixes.md](../plans/setup-session-fixes.md)) has not been tested there yet.
 
 - **Wayland support (low priority).** Researched 2026-11-06, not started. Two
-  routes, neither a drop-in replacement for `node-global-key-listener`:
+  routes, neither a drop-in replacement for the current hook:
   - *Reading `/dev/input/event*` directly (evdev)* — works under Wayland, X11
     and without a desktop, and keeps vspark's model (the backend sees keys and
     matches combos itself), so it would slot into `HotkeyManager` as a second
