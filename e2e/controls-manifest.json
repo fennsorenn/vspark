@@ -19,6 +19,7 @@
   "components/editor/AttachOverlay.tsx": "ddc57671901f",
   "components/editor/BehaviorGraphBar.tsx": "ef981ef2b5d7",
   "components/editor/ClipsSection.tsx": "098bbd7a3e62",
+  "components/editor/ComposeFrameProperties.tsx": "73ff23aba411",
   "components/editor/ComposeLayerProperties.tsx": "bade3a498970",
   "components/editor/ComposeSelectionOverlay.tsx": "51cafe40e419",
   "components/editor/ComposeTree.tsx": "1071b69455ed",

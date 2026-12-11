@@ -145,7 +145,37 @@
     "orderBack": "Ganz hinten",
     "orderBackward": "Nach hinten",
     "orderForward": "Nach vorne",
-    "orderFront": "Ganz vorne"
+    "orderFront": "Ganz vorne",
+    "sectionFrame": "Rahmen",
+    "frame": {
+      "mode": "Modus",
+      "modeCss": "Stil (CSS)",
+      "modeImage": "9-Slice-Bild",
+      "style": "Stil",
+      "styles": {
+        "solid": "Durchgezogen",
+        "dashed": "Gestrichelt",
+        "double": "Doppelt",
+        "glow": "Leuchten",
+        "gradient": "Verlauf",
+        "custom": "Eigenes CSS"
+      },
+      "color": "Farbe",
+      "thickness": "Stärke",
+      "radius": "Ecken",
+      "cssHint": "CSS-Angaben für den Rahmen, z. B. border, border-radius, box-shadow, outline.",
+      "image": "Bild",
+      "slice": "Aufteilung – wie viele Pixel vom oberen, rechten, unteren und linken Bildrand Ecken und Seiten sind",
+      "width": "Breite",
+      "repeat": "Seiten",
+      "repeats": {
+        "stretch": "Strecken",
+        "repeat": "Wiederholen",
+        "round": "Wiederholen (passend)",
+        "space": "Wiederholen (mit Abstand)"
+      },
+      "fill": "Auch die Bildmitte zeigen"
+    }
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -156,13 +186,15 @@
     "noVideo": "kein Video",
     "noUrl": "keine URL",
     "emptyTemplate": "leere Vorlage",
-    "templateSyntaxError": "Vorlagen-Syntaxfehler"
+    "templateSyntaxError": "Vorlagen-Syntaxfehler",
+    "noFrameImage": "kein Rahmenbild"
   },
   "help": {
     "compose": "Mehr zu Compose: was es ist, Szenen und wie Ebenen dein Stream-Layout aufbauen.",
     "layerProperties": "Mehr zu Ebenen: Bild-, Video-, Browserquellen- und Vorlagen-Typen.",
     "obsWindowCapture": "Mehr dazu, wann sich die OBS-Fensteraufnahme statt einer Browserquelle lohnt.",
-    "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt."
+    "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt.",
+    "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

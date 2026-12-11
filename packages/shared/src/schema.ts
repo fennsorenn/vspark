@@ -248,7 +248,9 @@ export const createAssetBundleSchema = z
           relPath: z
             .string()
             .min(1)
-            .describe('Path within the bundle, e.g. "model.moc3" or "textures/00.png"'),
+            .describe(
+              'Path within the bundle, e.g. "model.moc3" or "textures/00.png"'
+            ),
           data: z.string().describe('Base64-encoded file contents'),
         })
       )
@@ -307,6 +309,7 @@ export const composeLayerKindSchema = z
     'group',
     'text',
     'feed',
+    'frame',
   ])
   .openapi('ComposeLayerKind');
 export const composeAnchorHSchema = z

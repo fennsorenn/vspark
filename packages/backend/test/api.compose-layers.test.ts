@@ -16,11 +16,16 @@ describe('compose-layers API (mesh-backed)', () => {
   beforeEach(async () => {
     ({ app } = await makeTestApp({ mesh: true }));
     // Seed a project
-    const projectRes = await request(app).post('/api/projects').send({ name: 'TestProject' });
+    const projectRes = await request(app)
+      .post('/api/projects')
+      .send({ name: 'TestProject' });
     projectId = projectRes.body.data.id as string;
   });
 
-  const createComposeScene = async (name: string, config?: Record<string, unknown>) => {
+  const createComposeScene = async (
+    name: string,
+    config?: Record<string, unknown>
+  ) => {
     const res = await request(app)
       .post(`/api/projects/${projectId}/compose-scenes`)
       .send({
@@ -50,10 +55,11 @@ describe('compose-layers API (mesh-backed)', () => {
       .send(body);
   };
 
-  const updateLayer = async (layerId: string, patch: Record<string, unknown>) => {
-    return await request(app)
-      .put(`/api/compose-layers/${layerId}`)
-      .send(patch);
+  const updateLayer = async (
+    layerId: string,
+    patch: Record<string, unknown>
+  ) => {
+    return await request(app).put(`/api/compose-layers/${layerId}`).send(patch);
   };
 
   const deleteLayer = async (layerId: string) => {
@@ -62,7 +68,9 @@ describe('compose-layers API (mesh-backed)', () => {
 
   describe('compose-scene CRUD', () => {
     it('creates a compose-scene and reads it back', async () => {
-      const createRes = await createComposeScene('MyScene', { someConfig: 'value' });
+      const createRes = await createComposeScene('MyScene', {
+        someConfig: 'value',
+      });
       expect(createRes.status).toBe(201);
       expect(createRes.body.ok).toBe(true);
       expect(createRes.body.data).toMatchObject({
@@ -259,6 +267,27 @@ describe('compose-layers API (mesh-backed)', () => {
       composeSceneId = createRes.body.data.id as string;
     });
 
+    it('creates a frame layer and keeps its config', async () => {
+      const config = {
+        mode: 'css',
+        style: 'glow',
+        color: '#ff00ff',
+        thickness: 6,
+      };
+      const res = await createLayerInScene(composeSceneId, {
+        name: 'Frame',
+        kind: 'frame',
+        config,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.data.kind).toBe('frame');
+      const list = await listLayersInScene(composeSceneId);
+      const layer = (list.body.data as { id: string; config: unknown }[]).find(
+        (l) => l.id === res.body.data.id
+      );
+      expect(layer?.config).toEqual(config);
+    });
+
     it('rejects a layer without kind and name (400)', async () => {
       const res = await createLayerInScene(composeSceneId, {
         config: {},
@@ -312,7 +341,9 @@ describe('compose-layers API (mesh-backed)', () => {
       const res = await createLayerInScene(composeSceneId, {
         name: 'BadFeed',
         kind: 'feed',
-        config: { template: '<div>`${chat.map((m) => <p>${m.text}</p>)}</div>' },
+        config: {
+          template: '<div>`${chat.map((m) => <p>${m.text}</p>)}</div>',
+        },
       });
       expect(res.status).toBe(400);
       expect(res.body.ok).toBe(false);
@@ -348,7 +379,10 @@ describe('compose-layers API (mesh-backed)', () => {
       const created = await createLayerInScene(composeSceneId, {
         name: 'Feed',
         kind: 'feed',
-        config: { template: '<div>${chat}</div>', css: '.chat { color: red; }' },
+        config: {
+          template: '<div>${chat}</div>',
+          css: '.chat { color: red; }',
+        },
       });
       const layerId = created.body.data.id as string;
       const res = await updateLayer(layerId, {
@@ -496,8 +530,10 @@ describe('compose-layers API (mesh-backed)', () => {
       await deleteLayer(victim);
 
       const before = camKey;
-      const layers = (await listLayersInScene(sceneId)).body
-        .data as { id: string; orderKey: string }[];
+      const layers = (await listLayersInScene(sceneId)).body.data as {
+        id: string;
+        orderKey: string;
+      }[];
       const cam = layers.find((l) => l.id === camera);
       expect(cam?.orderKey).toBe(before); // untouched
       expect(layers.some((l) => l.id === victim)).toBe(false);

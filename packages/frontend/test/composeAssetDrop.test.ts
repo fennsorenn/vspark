@@ -29,6 +29,27 @@ describe('dropAssetIntoCompose', () => {
     expect(writes.commitLayerCreate).not.toHaveBeenCalled();
   });
 
+  it('makes an image the 9-slice image of a frame it is dropped onto', async () => {
+    await dropAssetIntoCompose(image, 'cs', {
+      onto: { id: 'F', kind: 'frame', parentId: null },
+    });
+    expect(writes.commitLayerPath).toHaveBeenCalledWith('F', 'assetId', 'a1');
+    expect(writes.commitLayerPath).toHaveBeenCalledWith(
+      'F',
+      'config.mode',
+      'image'
+    );
+    expect(writes.commitLayerCreate).not.toHaveBeenCalled();
+  });
+
+  it('adds a video next to a frame instead', async () => {
+    await dropAssetIntoCompose({ id: 'v', kind: 'video', name: 'Clip' }, 'cs', {
+      onto: { id: 'F', kind: 'frame', parentId: null },
+    });
+    expect(writes.commitLayerPath).not.toHaveBeenCalled();
+    expect(writes.commitLayerCreate).toHaveBeenCalled();
+  });
+
   it('adds next to a matching layer when Shift is held', async () => {
     await dropAssetIntoCompose(image, 'cs', {
       onto: { id: 'L', kind: 'image', parentId: 'G' },

@@ -145,7 +145,37 @@
     "orderBack": "Back",
     "orderBackward": "Backward",
     "orderForward": "Forward",
-    "orderFront": "Front"
+    "orderFront": "Front",
+    "sectionFrame": "Frame",
+    "frame": {
+      "mode": "Mode",
+      "modeCss": "Style (CSS)",
+      "modeImage": "9-slice image",
+      "style": "Style",
+      "styles": {
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "double": "Double",
+        "glow": "Glow",
+        "gradient": "Gradient",
+        "custom": "Custom CSS"
+      },
+      "color": "Colour",
+      "thickness": "Thickness",
+      "radius": "Corners",
+      "cssHint": "CSS declarations for the frame’s box, e.g. border, border-radius, box-shadow, outline.",
+      "image": "Image",
+      "slice": "Slice — how many pixels of the image’s top, right, bottom and left edge are corners and sides",
+      "width": "Width",
+      "repeat": "Sides",
+      "repeats": {
+        "stretch": "Stretch",
+        "repeat": "Repeat",
+        "round": "Repeat (fit)",
+        "space": "Repeat (spaced)"
+      },
+      "fill": "Show the image’s middle too"
+    }
   },
   "stack": {
     "noCamera": "No camera",
@@ -156,13 +186,15 @@
     "noVideo": "no video",
     "noUrl": "no URL",
     "emptyTemplate": "empty template",
-    "templateSyntaxError": "template syntax error"
+    "templateSyntaxError": "template syntax error",
+    "noFrameImage": "no frame image"
   },
   "help": {
     "compose": "Learn about Compose: what it is, scenes, and how layers build your stream layout.",
     "layerProperties": "Learn about layers: image, video, browser source, and template types.",
     "obsWindowCapture": "Learn when to use OBS Window Capture instead of a Browser Source.",
-    "addToObs": "Learn how Add to OBS puts this compose scene into OBS."
+    "addToObs": "Learn how Add to OBS puts this compose scene into OBS.",
+    "frame": "How frames work: styles, custom CSS and 9-slice images"
   },
   "addToObs": {
     "header": "Add to OBS",

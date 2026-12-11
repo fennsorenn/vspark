@@ -29,6 +29,7 @@ import { CreatePalette } from './CreatePalette';
 import { AssetThumb } from './AssetThumb';
 import { DND_ASSET, assetDrag } from './dnd';
 import {
+  applyFrameImage,
   behaviorCompatibleWith,
   createNodeFromLive2dAsset,
 } from './createKinds';
@@ -106,7 +107,10 @@ export function AssetManager() {
   const composeLayers = useComposeLayers();
   const selectedComposeLayer =
     composeLayers.find((l) => l.id === selectedComposeLayerId) ?? null;
-  const canApplyImageLayer = selectedComposeLayer?.kind === 'image';
+  // A frame's 9-slice image comes from the image assets too.
+  const canApplyImageLayer =
+    selectedComposeLayer?.kind === 'image' ||
+    selectedComposeLayer?.kind === 'frame';
   const canApplyVideoLayer = selectedComposeLayer?.kind === 'video';
   const canApplyAudioLayer = selectedComposeLayer?.kind === 'audio';
   // The "Add" action follows the left-dock context: Compose tab → create a
@@ -139,7 +143,11 @@ export function AssetManager() {
   }
   // A selected compose media layer highlights its asset tab too.
   if (selectedComposeLayer) {
-    if (selectedComposeLayer.kind === 'image') relevantTabs.add('images');
+    if (
+      selectedComposeLayer.kind === 'image' ||
+      selectedComposeLayer.kind === 'frame'
+    )
+      relevantTabs.add('images');
     if (selectedComposeLayer.kind === 'video') relevantTabs.add('videos');
     if (selectedComposeLayer.kind === 'audio') relevantTabs.add('audio');
   }
@@ -653,7 +661,8 @@ export function AssetManager() {
     const layer = selectedComposeLayer;
     if (!layer) return;
     try {
-      commitLayerPath(layer.id, 'assetId', asset.id);
+      if (layer.kind === 'frame') applyFrameImage(layer.id, asset.id);
+      else commitLayerPath(layer.id, 'assetId', asset.id);
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : t('alerts.applyMediaFailed'));
     }

@@ -20,6 +20,7 @@ import type {
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
+import { frameStyle } from './composeFrame';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
@@ -511,6 +512,13 @@ function LayerContent({
   }
   if (layer.kind === 'feed') {
     return <FeedLayer layer={layer} mode={mode} />;
+  }
+  if (layer.kind === 'frame') {
+    const url =
+      layer.config.mode === 'image' ? resolveAssetUrl(layer, assets) : null;
+    if (layer.config.mode === 'image' && !url)
+      return <Placeholder text={t('stack.noFrameImage')} mode={mode} />;
+    return <div style={frameStyle(layer.config, url)} />;
   }
   const url = (layer.config.url as string | undefined) ?? '';
   if (!url) return <Placeholder text={t('stack.noUrl')} mode={mode} />;
