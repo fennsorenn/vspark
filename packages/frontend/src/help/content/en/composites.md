@@ -63,16 +63,17 @@ out. Alerts that arrive at once wait in a queue and play one after another.
   a **Named trigger**. A named trigger is
   sent by an Action's _send trigger_ option or by a _Send Trigger_ node in any
   logic graph; set the same **Trigger name** here.
-- **Sub filters** — for a **Sub** alert: the **Tier**, **Gifted** (a new Sub
-  alert leaves gifted subs out, because a gift already has its own **Gift subs**
-  event — otherwise each gifted sub would show a Sub alert as well), **New or
+- **Sub filters** — for a **Sub** alert: the **Tier**, **Gifted** (Sub alerts
+  leave gifted subs out, existing ones included, because a gift already has its
+  own **Gift subs** event; otherwise each gifted sub would show a Sub alert as
+  well), **New or
   resub**, and **At least months**. Twitch only reports a resub when the viewer
   shares their resub message in chat. A resub alert can show `${months}` and
   `${streak}` in its message.
 - **Gift filters** — for a **Gift subs** alert: **Gift size** (a single gifted
-  sub, or a gift bomb of 2 or more), **At least subs** and the **Tier**. To show
-  single gifts and gift bombs differently, add two alerts with different gift
-  sizes. The message can use `${count}`.
+  sub, or a gift bomb of 2 or more), **At least subs** and the **Tier**. A new
+  Gift subs alert shows gift bombs; for single gifted subs, add a second alert
+  and set its gift size to single. The message can use `${count}`.
 - **Message** — the text, with placeholders such as `${displayName}` filled from
   the event (for a raid also `${viewerCount}`; for a named trigger any field of
   what was sent with it, or `${payload}` for plain text).

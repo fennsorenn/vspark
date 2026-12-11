@@ -310,6 +310,14 @@ describe('alert settings', () => {
     expect(w.write(ALERT_COMPOSITE, 'volume', 0.5)).toEqual([]);
   });
 
+  it('a new Gift alert shows gift bombs, a new Sub alert skips gifted subs', () => {
+    const w = alertWorld();
+    w.write(ALERT_COMPOSITE, 'trigger', 'gift');
+    expect(w.read(ALERT_COMPOSITE, 'giftSize')).toBe('multiple');
+    w.write(ALERT_COMPOSITE, 'trigger', 'sub');
+    expect(w.read(ALERT_COMPOSITE, 'gift')).toBe('false');
+  });
+
   it('switches the trigger by replacing the head node and its edges', () => {
     const w = alertWorld();
     expect(w.read(ALERT_COMPOSITE, 'trigger')).toBe('raid');

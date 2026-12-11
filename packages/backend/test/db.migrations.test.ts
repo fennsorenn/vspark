@@ -232,8 +232,8 @@ describe('Migration runner — idempotency', () => {
         .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
         .all() as { cnt: number }[]
     )[0].cnt;
-    // There are 52 migrations (001 – 052).
-    expect(count).toBe(52);
+    // There are 53 migrations (001 – 053).
+    expect(count).toBe(53);
   });
 
   it('each migration name appears exactly once in _migrations', () => {
