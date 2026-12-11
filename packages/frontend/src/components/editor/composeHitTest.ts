@@ -219,3 +219,41 @@ export function layersAtClientPoint(
   }
   return out;
 }
+
+/** A layer's box size in px: its width/height resolved through the '%' units
+ *  of it and its ancestors, down from the compose frame (`frameW` × `frameH`). */
+export function layerPxSize(
+  layer: ComposeLayerRecord,
+  layers: readonly ComposeLayerRecord[],
+  frameW: number,
+  frameH: number
+): { w: number; h: number } {
+  const chain: ComposeLayerRecord[] = [];
+  const seen = new Set<string>();
+  let cur: ComposeLayerRecord | undefined = layer;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    chain.unshift(cur);
+    const pid: string | null | undefined = cur.parentId;
+    cur = pid ? layers.find((l) => l.id === pid) : undefined;
+  }
+  let w = frameW;
+  let h = frameH;
+  for (const l of chain) {
+    w = toPx(l.width, l.config, 'widthUnit', w);
+    h = toPx(l.height, l.config, 'heightUnit', h);
+  }
+  return { w, h };
+}
+
+/** A font size converted between px and % of a box `height` px tall, keeping
+ *  the same size on screen (% to one decimal, px whole and at least 1). */
+export function convertFontSize(
+  size: number,
+  height: number,
+  to: 'px' | '%'
+): number {
+  return to === '%'
+    ? Math.round((size / height) * 1000) / 10
+    : Math.max(1, Math.round((size / 100) * height));
+}

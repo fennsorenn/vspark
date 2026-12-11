@@ -21,6 +21,7 @@
 import {
   clipEvent,
   composeLayer,
+  PCT_BOX,
   composeLayerPreset,
   edge,
   gnode,
@@ -65,20 +66,21 @@ function alertPreset(spec: AlertSpec): BuiltinPreset {
           onEnd: 'freeze',
           muted: true,
           volume: 1,
+          ...PCT_BOX,
         },
-        // On top, centred, full overlay width.
+        // On top, centred, full overlay width (in % of the alert's box).
         x: 0,
         y: 0,
-        width: 320,
-        height: 240,
+        width: 100,
+        height: 68.57,
       })
     : composeLayer('l2', 'l1', 'Badge', 'image', {
-        config: { objectFit: 'contain', opacity: 1 },
-        // On top, centred within the overlay.
-        x: 40,
+        config: { objectFit: 'contain', opacity: 1, ...PCT_BOX },
+        // On top, centred within the overlay (in % of the alert's box).
+        x: 12.5,
         y: 0,
-        width: 240,
-        height: 240,
+        width: 75,
+        height: 68.57,
       });
 
   // The fade clip's event/marker lane drives playback: restart the sound (and,
@@ -106,16 +108,19 @@ function alertPreset(spec: AlertSpec): BuiltinPreset {
         config: {
           content: spec.caption,
           fontSize: 40,
+          // 40 % of the caption's height; the caption is % of the alert.
+          fontSizeUnit: '%',
           color: '#ffffff',
           weight: 700,
           align: 'center',
           allowHtml: false,
           opacity: 1,
+          ...PCT_BOX,
         },
         x: 0,
-        y: 250,
-        width: 320,
-        height: 100,
+        y: 71.43,
+        width: 100,
+        height: 28.57,
       }),
       // l4 — the sound source. Invisible (visible:false still mounts + plays,
       // since the stack uses visibility:hidden), command-driven (autoplay off).

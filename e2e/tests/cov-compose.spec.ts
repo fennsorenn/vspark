@@ -95,14 +95,14 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   await page.getByRole('button', { name: 'Compose', exact: true }).click();
 
   // The compose tree header must appear.
-  await expect(
-    page.getByText('Compose Scenes', { exact: true })
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText('Compose Scenes', { exact: true })).toBeVisible({
+    timeout: 5_000,
+  });
 
   // The seeded compose scene must appear in the tree.
-  await expect(
-    page.getByText('CovScene', { exact: true }).first()
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('CovScene', { exact: true }).first()).toBeVisible(
+    { timeout: 10_000 }
+  );
 
   // ---- 3. Exercise ComposeTree controls -------------------------------------
 
@@ -127,9 +127,13 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
     return scenes.find((s) => s.id === composeSceneId)?.config ?? {};
   };
   await obsWindow.click();
-  await expect.poll(async () => (await sceneConfig()).obsWindowCapture).toBe(true);
+  await expect
+    .poll(async () => (await sceneConfig()).obsWindowCapture)
+    .toBe(true);
   await obsWindow.click();
-  await expect.poll(async () => (await sceneConfig()).obsWindowCapture).toBe(false);
+  await expect
+    .poll(async () => (await sceneConfig()).obsWindowCapture)
+    .toBe(false);
 
   // vs-compose-scene-name — rename the compose scene from its settings.
   const sceneName = page.locator('.vs-compose-scene-name');
@@ -137,7 +141,9 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   await sceneName.blur();
   await expect
     .poll(async () => {
-      const res = await request.get(`/api/projects/${projectId}/compose-scenes`);
+      const res = await request.get(
+        `/api/projects/${projectId}/compose-scenes`
+      );
       const scenes = ((await res.json()).data ?? []) as ComposeLayer[];
       return scenes.find((s) => s.id === composeSceneId)?.name;
     })
@@ -308,9 +314,11 @@ test('cov-compose: duplicate a compose scene from its context menu', async ({
 
   // REST read-back: a second scene named "… (copy)" with its own copy of the layer.
   const scenes = async () =>
-    ((await (
-      await request.get(`/api/projects/${projectId}/compose-scenes`)
-    ).json()).data ?? []) as ComposeLayer[];
+    ((
+      await (
+        await request.get(`/api/projects/${projectId}/compose-scenes`)
+      ).json()
+    ).data ?? []) as ComposeLayer[];
   await expect
     .poll(async () => (await scenes()).map((s) => s.name).sort())
     .toEqual(['DupScene', 'DupScene (copy)']);
@@ -322,4 +330,71 @@ test('cov-compose: duplicate a compose scene from its context menu', async ({
   await expect(
     page.getByText('DupScene (copy)', { exact: true }).first()
   ).toBeVisible();
+});
+
+// vs-text-fontsize-unit — switching a text layer's font size to % of its
+// height converts the value so the text keeps its size (20 px in a 100 px
+// layer → 20 %), and back.
+test('cov-compose: text font size in % of the layer height', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneRes = await request.post(
+    `/api/projects/${projectId}/compose-scenes`,
+    { data: { name: 'FontScene' } }
+  );
+  const composeSceneId = (await sceneRes.json()).data.id as string;
+  const layerRes = await request.post(
+    `/api/compose-scenes/${composeSceneId}/layers`,
+    {
+      data: {
+        name: 'FontText',
+        kind: 'text',
+        width: 400,
+        height: 100,
+        config: { content: 'Hi', fontSize: 20 },
+      },
+    }
+  );
+  expect(layerRes.status()).toBe(201);
+  const layerId = (await layerRes.json()).data.id as string;
+  const config = async () =>
+    (await getComposeLayer(request, layerId, composeSceneId))?.config ?? {};
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page.locator('.vs-layer-row', { hasText: 'FontText' }).first().click();
+
+  const unit = page.locator('.vs-text-fontsize-unit');
+  await expect(unit).toBeVisible({ timeout: 10_000 });
+  await unit.selectOption('%');
+  await expect
+    .poll(async () => {
+      const c = await config();
+      return [c.fontSizeUnit, c.fontSize];
+    })
+    .toEqual(['%', 20]);
+  // Rendered through container query units: 20 % of the 100 px layer.
+  const text = page.getByText('Hi', { exact: true }).first();
+  await expect
+    .poll(() => text.evaluate((el) => getComputedStyle(el).fontSize))
+    .toBe('20px');
+
+  const hInput = page.locator('.vs-layer-size input').nth(1);
+  await hInput.fill('50');
+  await hInput.blur();
+  await expect
+    .poll(
+      async () =>
+        (await getComposeLayer(request, layerId, composeSceneId))?.height
+    )
+    .toBe(50);
+  await unit.selectOption('px');
+  await expect
+    .poll(async () => {
+      const c = await config();
+      return [c.fontSizeUnit, c.fontSize];
+    })
+    .toEqual(['px', 10]);
 });

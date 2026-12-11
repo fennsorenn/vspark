@@ -82,6 +82,11 @@ Größe und Drehung festzulegen. Alle Werte sind standardmäßig in Pixel, du
 kannst aber auf Prozentangaben umstellen, damit sich die Ebene an die
 Ausgabeauflösung anpasst.
 
+Eine Ebene in einer Gruppe misst ihre Prozent am Rahmen der Gruppe und wächst
+deshalb mit, wenn du die Gruppe vergrößerst. Auch die Schriftgröße einer
+**Text**-Ebene kann in **%** sein – Prozent der Ebenenhöhe –, dann wächst und
+schrumpft der Text mit seiner Ebene.
+
 Der **Ankerpunkt** legt fest, welche Ecke oder Kante der Ebene als Referenzpunkt
 für die eingegebene Position gilt. Wenn du beispielsweise den Ankerpunkt auf die
 untere rechte Ecke setzt und X/Y auf null stellst, rastet die Ebene an der

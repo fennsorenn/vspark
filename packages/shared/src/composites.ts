@@ -238,6 +238,9 @@ export interface CompositeSetting extends FieldExtras {
   step?: number;
   /** Slider shown as 0–100 %. */
   percent?: boolean;
+  /** `number`: the unit shown after the value (e.g. `px` or `%`), read from
+   *  the parts — a caption's font size is in px or in % of its height. */
+  unit?: (v: CompositeView) => string | undefined;
   links?: SettingLink[];
   /** `account`: whose accounts to list — `overlive` (default) or a plugin
    *  provider `<pluginId>:<provider>`. */
@@ -1043,6 +1046,12 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
       min: 1,
       step: 1,
       links: [{ part: 'caption', path: 'config.fontSize' }],
+      unit: (v) => {
+        const cap = partDoc(v, ALERT_COMPOSITE, 'caption');
+        if (!cap) return undefined;
+        const cfg = cap.doc.config as Doc | undefined;
+        return cfg?.fontSizeUnit === '%' ? '%' : 'px';
+      },
     },
     {
       key: 'textColor',
