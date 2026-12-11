@@ -1167,3 +1167,60 @@ describe('demo data', () => {
     );
   });
 });
+
+describe('look settings added after a widget was placed', () => {
+  // A recent-events panel placed before the row look settings existed: the
+  // list look's code without the --w-row … declarations.
+  const preset = RECENT_EVENTS_COMPOSITE.settings
+    .find((s) => s.control === 'template')!
+    .presets!.find((p) => p.id === 'list')!;
+  const oldCss = preset.css.replace(
+    /--w-(row|radius|gap|pad|weight|shadow)\s*:[^;}]*;\s*/g,
+    ''
+  );
+  const panel = () => ({
+    root: {
+      id: 'root',
+      config: {
+        template: preset.template,
+        css: writeCssVar(oldCss, '--w-accent', '#ff00ff'),
+        composite: {
+          type: 'recent_events',
+          parts: { panel: 'root', flow: 'g' },
+        },
+      },
+    },
+    g: { id: 'g', descriptor: { nodes: {}, edges: {} } },
+  });
+
+  it('reads the default and still matches its look', () => {
+    const w = world(panel(), 'root', 'compose_layer');
+    expect(readCssVar(oldCss, '--w-row')).toBeUndefined();
+    expect(w.read(RECENT_EVENTS_COMPOSITE, 'rowColor')).toBe('#0000008c');
+    expect(
+      matchTemplatePreset([preset], {
+        template: preset.template,
+        css: oldCss,
+      })?.id
+    ).toBe('list');
+  });
+
+  it('writing one brings the widget up to the look, keeping its values', () => {
+    const w = world(panel(), 'root', 'compose_layer');
+    w.write(RECENT_EVENTS_COMPOSITE, 'rowColor', '#123456');
+    const css = (w.docs.root!.config as Doc).css as string;
+    expect(readCssVar(css, '--w-row')).toBe('#123456');
+    expect(readCssVar(css, '--w-accent')).toBe('#ff00ff');
+    expect(css).toContain('background:var(--w-row)');
+  });
+
+  it('custom code gets the declaration added', () => {
+    const docs = panel();
+    (docs.root.config as Doc).css = '.mine { color:red; }';
+    const w = world(docs, 'root', 'compose_layer');
+    w.write(RECENT_EVENTS_COMPOSITE, 'rowGap', '12px');
+    expect(readCssVar((w.docs.root!.config as Doc).css, '--w-gap')).toBe(
+      '12px'
+    );
+  });
+});

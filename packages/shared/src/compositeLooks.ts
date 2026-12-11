@@ -193,14 +193,29 @@ export const timerLooks = (cls: string): TemplatePreset[] => [
 
 // ── Recent events + top supporters ──
 
+/** Row look of the list widgets, as custom properties with their defaults
+ *  (the recent-events look settings; `cssDefault` of their links). */
+export const LIST_VARS = {
+  '--w-row': '#0000008c',
+  '--w-radius': '8px',
+  '--w-gap': '6px',
+  '--w-pad': '6px 10px',
+  '--w-weight': '700',
+  '--w-shadow': '#00000000',
+} as const;
+const listVars = (over: Partial<Record<keyof typeof LIST_VARS, string>> = {}) =>
+  Object.entries({ ...LIST_VARS, ...over })
+    .map(([k, v]) => `${k}: ${v};`)
+    .join(' ');
+
 const listCss = (cls: string, rest = '') =>
   widgetCss(
     cls,
     '20px',
-    `.${cls} { display:flex; flex-direction:column; gap:6px; overflow:hidden; }
+    `.${cls} { ${listVars()} display:flex; flex-direction:column; gap:var(--w-gap); overflow:hidden; }
 .${cls} .title { font-weight:800; }
-.${cls} .row { background:#0000008c; border-radius:8px; padding:6px 10px; animation:pop .25s ease-out; }
-.${cls} .name { font-weight:700; color:var(--w-accent); }
+.${cls} .row { background:var(--w-row); border-radius:var(--w-radius); padding:var(--w-pad); text-shadow:0 1px 3px var(--w-shadow); animation:pop .25s ease-out; }
+.${cls} .name { font-weight:var(--w-weight); color:var(--w-accent); }
 ${rest}${POP}`
   );
 
@@ -224,10 +239,10 @@ export const RECENT_LOOKS: TemplatePreset[] = [
     css: widgetCss(
       'events',
       '20px',
-      `.events { display:flex; align-items:center; height:auto; max-height:100%; overflow:hidden; white-space:nowrap; background:var(--w-track); border-radius:999px; padding:4px 16px; }
+      `.events { ${listVars({ '--w-radius': '999px', '--w-pad': '4px 16px' })} display:flex; align-items:center; height:auto; max-height:100%; overflow:hidden; white-space:nowrap; background:var(--w-track); border-radius:var(--w-radius); padding:var(--w-pad); text-shadow:0 1px 3px var(--w-shadow); }
 .events .item { white-space:pre; animation:pop .25s ease-out; }
 .events .item + .item::before { content:'  •  '; opacity:.5; }
-.events .name { font-weight:700; color:var(--w-accent); }
+.events .name { font-weight:var(--w-weight); color:var(--w-accent); }
 ${POP}`
     ),
   },
@@ -242,12 +257,34 @@ ${POP}`
     css: widgetCss(
       'events',
       '20px',
-      `.events { display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
-.events .latest { animation:pop .3s ease-out; }
-.events .name { font-size:1.6em; font-weight:800; color:var(--w-accent); text-shadow:0 2px 4px #000c; }
-.events .what { opacity:.9; text-shadow:0 1px 3px #000c; }
+      `.events { ${listVars({ '--w-row': '#00000000', '--w-weight': '800', '--w-shadow': '#000000cc', '--w-pad': '0px' })} display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
+.events .latest { background:var(--w-row); border-radius:var(--w-radius); padding:var(--w-pad); animation:pop .3s ease-out; }
+.events .name { font-size:1.6em; font-weight:var(--w-weight); color:var(--w-accent); text-shadow:0 2px 4px var(--w-shadow); }
+.events .what { opacity:.9; text-shadow:0 1px 3px var(--w-shadow); }
 ${POP}`
     ),
+  },
+  {
+    // The newest entry on one line: "Name followed".
+    id: 'latestLine',
+    template: `<div className="events">
+  \${recent && recent[0] ? html\`<div className="row" key=\${recent[0].at + ':' + recent[0].name}><span className="name">\${recent[0].name}</span> <span className="what">${recentWhat('recent[0]')}</span></div>\` : null}
+</div>`,
+    css: listCss(
+      'events',
+      `.events { justify-content:center; }
+.events .row { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+`
+    ),
+  },
+  {
+    // The newest entry of each kind shown (latest follower, latest sub, …),
+    // one row each — the entries carry their kind's text as the label.
+    id: 'latestEach',
+    template: `<div className="events">
+  \${(recent || []).filter((e, i, all) => all.findIndex((o) => o.label === e.label) === i).map((e) => html\`<div className="row" key=\${e.label}><span className="name">\${e.name}</span> <span className="what">${RECENT_WHAT}</span></div>\`)}
+</div>`,
+    css: listCss('events'),
   },
 ];
 
@@ -282,7 +319,7 @@ export const TOP_LOOKS: TemplatePreset[] = [
     css: widgetCss(
       'top',
       '20px',
-      `.top { display:flex; flex-direction:column; gap:6px; overflow:hidden; }
+      `.top { ${listVars()} display:flex; flex-direction:column; gap:6px; overflow:hidden; }
 .top .title { font-weight:800; text-align:center; text-shadow:0 1px 3px #000c; }
 .top .podium { flex:1; display:flex; align-items:flex-end; justify-content:center; gap:6px; min-height:0; }
 .top .place { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; text-align:center; text-shadow:0 1px 3px #000c; }
@@ -302,7 +339,7 @@ export const TOP_LOOKS: TemplatePreset[] = [
     css: widgetCss(
       'top',
       '20px',
-      `.top { display:flex; align-items:center; gap:18px; height:auto; max-height:100%; overflow:hidden; white-space:nowrap; background:var(--w-track); border-radius:999px; padding:4px 16px; }
+      `.top { ${listVars()} display:flex; align-items:center; gap:18px; height:auto; max-height:100%; overflow:hidden; white-space:nowrap; background:var(--w-track); border-radius:999px; padding:4px 16px; }
 .top .title { font-weight:800; text-transform:uppercase; letter-spacing:.05em; font-size:.8em; }
 .top .item { white-space:pre; }
 .top .rank { opacity:.7; }

@@ -107,7 +107,13 @@
     "minMonths": "At least months",
     "giftSize": "Gift size",
     "minCount": "At least subs",
-    "giftTier": "Tier"
+    "giftTier": "Tier",
+    "rowColor": "Row background",
+    "rowRadius": "Row corners",
+    "rowGap": "Space between rows",
+    "rowPadding": "Row padding",
+    "nameWeight": "Name weight",
+    "shadowColor": "Text shadow"
   },
   "option": {
     "trigger": {
@@ -196,7 +202,9 @@
       "latest": "Latest only",
       "podium": "Podium",
       "banner": "Banner",
-      "minimal": "Minimal"
+      "minimal": "Minimal",
+      "latestLine": "Latest only (one line)",
+      "latestEach": "Latest of each kind"
     },
     "overrun": {
       "outlive": "Let it finish after the alert",
@@ -218,6 +226,13 @@
       "tier1": "Tier 1",
       "tier2": "Tier 2",
       "tier3": "Tier 3"
+    },
+    "nameWeight": {
+      "400": "Regular",
+      "600": "Semibold",
+      "700": "Bold",
+      "800": "Extra bold",
+      "900": "Black"
     }
   },
   "unavailable": "not available (part removed)",

@@ -107,7 +107,13 @@
     "minMonths": "Mindestens Monate",
     "giftSize": "Geschenkgröße",
     "minCount": "Mindestens Abos",
-    "giftTier": "Stufe"
+    "giftTier": "Stufe",
+    "rowColor": "Zeilenhintergrund",
+    "rowRadius": "Zeilenecken",
+    "rowGap": "Abstand zwischen Zeilen",
+    "rowPadding": "Zeilenabstand innen",
+    "nameWeight": "Namensstärke",
+    "shadowColor": "Textschatten"
   },
   "option": {
     "trigger": {
@@ -196,7 +202,9 @@
       "latest": "Nur das Neueste",
       "podium": "Siegertreppchen",
       "banner": "Banner",
-      "minimal": "Minimal"
+      "minimal": "Minimal",
+      "latestLine": "Nur das Neueste (eine Zeile)",
+      "latestEach": "Das Neueste je Art"
     },
     "overrun": {
       "outlive": "Nach dem Alert zu Ende laufen lassen",
@@ -218,6 +226,13 @@
       "tier1": "Stufe 1",
       "tier2": "Stufe 2",
       "tier3": "Stufe 3"
+    },
+    "nameWeight": {
+      "400": "Normal",
+      "600": "Halbfett",
+      "700": "Fett",
+      "800": "Extrafett",
+      "900": "Schwarz"
     }
   },
   "unavailable": "nicht verfügbar (Teil entfernt)",
