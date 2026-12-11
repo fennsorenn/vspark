@@ -6,6 +6,22 @@ import { _ws } from './shared.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
 import { keyAfter } from '@vspark/shared/fracIndex';
+import {
+  composeAnchorHSchema,
+  composeAnchorVSchema,
+} from '@vspark/shared/schema';
+
+/** `middle` is taken for `center` (an older caller's spelling). */
+const normAnchor = (a: unknown): unknown => (a === 'middle' ? 'center' : a);
+
+/** A 400 message when a given anchor isn't one of the known ones. */
+function anchorError(h: unknown, v: unknown): string | null {
+  if (h !== undefined && !composeAnchorHSchema.safeParse(h).success)
+    return 'anchorH must be left, center or right';
+  if (v !== undefined && !composeAnchorVSchema.safeParse(v).success)
+    return 'anchorV must be top, center or bottom';
+  return null;
+}
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -273,6 +289,12 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
       },
     });
   }
+  const anchorProblem = anchorError(normAnchor(anchorH), normAnchor(anchorV));
+  if (anchorProblem)
+    return res.status(400).json({
+      ok: false,
+      error: { status: 400, message: anchorProblem, code: 'VALIDATION_ERROR' },
+    });
   const configError = validateFeedConfig(config);
   if (configError) {
     return res.status(400).json({
@@ -309,8 +331,8 @@ router.post('/compose-scenes/:composeSceneId/layers', async (req, res) => {
     width: width ?? 320,
     height: height ?? 180,
     rotation: rotation ?? 0,
-    anchorH: anchorH ?? 'left',
-    anchorV: anchorV ?? 'top',
+    anchorH: normAnchor(anchorH) ?? 'left',
+    anchorV: normAnchor(anchorV) ?? 'top',
     orderKey: resolvedOrderKey,
     visible: visible !== false,
   } as LayerDto).ack;
@@ -358,6 +380,15 @@ router.put('/compose-layers/:id', async (req, res) => {
         message: 'compose layer not found',
         code: 'NOT_FOUND',
       },
+    });
+
+  if (patch.anchorH !== undefined) patch.anchorH = normAnchor(patch.anchorH);
+  if (patch.anchorV !== undefined) patch.anchorV = normAnchor(patch.anchorV);
+  const badAnchor = anchorError(patch.anchorH, patch.anchorV);
+  if (badAnchor)
+    return res.status(400).json({
+      ok: false,
+      error: { status: 400, message: badAnchor, code: 'VALIDATION_ERROR' },
     });
 
   // Field-presence semantics preserved from the dynamic-UPDATE version: most

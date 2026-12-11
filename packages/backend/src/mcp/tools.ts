@@ -548,8 +548,8 @@ export function buildToolSpecs(): ToolSpec[] {
         width: z.number().optional(),
         height: z.number().optional(),
         rotation: z.number().optional(),
-        anchorH: z.enum(['left', 'right']).optional(),
-        anchorV: z.enum(['top', 'bottom']).optional(),
+        anchorH: z.enum(['left', 'center', 'right']).optional(),
+        anchorV: z.enum(['top', 'center', 'bottom']).optional(),
       },
       handler: (c, a) => {
         const { composeSceneId, ...body } = a;

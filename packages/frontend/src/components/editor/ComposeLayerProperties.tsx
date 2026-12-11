@@ -22,7 +22,21 @@ import {
   type PreviewBg,
 } from './ComposeView';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
-import { convertFontSize, layerPxSize } from './composeHitTest';
+import { convertFontSize, layerPxSize, parentPxSize } from './composeHitTest';
+import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
+
+/** The anchor grid's symbols, by `<vertical>-<horizontal>`. */
+const ANCHOR_ICON: Record<string, string> = {
+  'top-left': '◰',
+  'top-center': '⬒',
+  'top-right': '◳',
+  'center-left': '◧',
+  'center-center': '▣',
+  'center-right': '◨',
+  'bottom-left': '◱',
+  'bottom-center': '⬓',
+  'bottom-right': '◲',
+};
 import {
   textInput,
   titleInput,
@@ -176,8 +190,12 @@ export function ComposeLayerProperties({
   const unitOf = (key: UnitKey): 'px' | '%' =>
     layer.config[key] === '%' ? '%' : 'px';
 
+  /** The box this layer's '%' values and anchors measure against, in px: its
+   *  parent layer's, or the compose frame's for a top-level layer. */
+  const parentBox = () => parentPxSize(layer, composeLayers, frameW, frameH);
+
   /** Toggle a field's unit, converting the stored value so the on-screen size
-   *  stays the same (relative to the compose frame). */
+   *  stays the same (relative to the parent's box). */
   const setUnit = (
     field: 'x' | 'y' | 'width' | 'height',
     unitKey: UnitKey,
@@ -185,7 +203,9 @@ export function ComposeLayerProperties({
   ) => {
     const current = unitOf(unitKey);
     if (current === unit) return;
-    const basis = field === 'x' || field === 'width' ? frameW : frameH;
+    const box = parentBox();
+    const basis = field === 'x' || field === 'width' ? box.w : box.h;
+    if (basis <= 0) return;
     const value = layer[field];
     const converted =
       unit === '%'
@@ -243,6 +263,40 @@ export function ComposeLayerProperties({
 
   // One of the four layer corners. Highlights the active anchor and sets both
   // axes at once.
+  /** Switch the anchor, converting x / y so the layer stays where it is. */
+  const setAnchor = (h: ComposeAnchorH, v: ComposeAnchorV) => {
+    if (layer.anchorH === h && layer.anchorV === v) return;
+    const box = parentBox();
+    const { w, h: hPx } = layerPxSize(layer, composeLayers, frameW, frameH);
+    const cfg = layer.config;
+    const toPx = (val: number, key: string, basis: number) =>
+      cfg[key] === '%' ? (val / 100) * basis : val;
+    const fromPx = (px: number, key: string, basis: number) =>
+      cfg[key] === '%'
+        ? basis > 0
+          ? Math.round((px / basis) * 10000) / 100
+          : px
+        : Math.round(px);
+    const left = edgeFromAnchor(
+      layer.anchorH,
+      toPx(layer.x, 'xUnit', box.w),
+      w,
+      box.w
+    );
+    const top = edgeFromAnchor(
+      layer.anchorV,
+      toPx(layer.y, 'yUnit', box.h),
+      hPx,
+      box.h
+    );
+    commit({
+      anchorH: h,
+      anchorV: v,
+      x: fromPx(anchorFromEdge(h, left, w, box.w), 'xUnit', box.w),
+      y: fromPx(anchorFromEdge(v, top, hPx, box.h), 'yUnit', box.h),
+    });
+  };
+
   const anchorBtn = (
     h: ComposeAnchorH,
     v: ComposeAnchorV,
@@ -253,9 +307,10 @@ export function ComposeLayerProperties({
     const active = layer.anchorH === h && layer.anchorV === v;
     return (
       <button
+        key={vsHandle}
         type="button"
         className={vsHandle}
-        onClick={() => commit({ anchorH: h, anchorV: v })}
+        onClick={() => setAnchor(h, v)}
         title={title}
         style={{
           width: 26,
@@ -487,37 +542,20 @@ export function ComposeLayerProperties({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, auto)',
+            gridTemplateColumns: 'repeat(3, auto)',
             gap: 3,
           }}
         >
-          {anchorBtn(
-            'left',
-            'top',
-            '◰',
-            t('properties.anchorTopLeft'),
-            'vs-layer-anchor-left-top'
-          )}
-          {anchorBtn(
-            'right',
-            'top',
-            '◳',
-            t('properties.anchorTopRight'),
-            'vs-layer-anchor-right-top'
-          )}
-          {anchorBtn(
-            'left',
-            'bottom',
-            '◱',
-            t('properties.anchorBottomLeft'),
-            'vs-layer-anchor-left-bottom'
-          )}
-          {anchorBtn(
-            'right',
-            'bottom',
-            '◲',
-            t('properties.anchorBottomRight'),
-            'vs-layer-anchor-right-bottom'
+          {(['top', 'center', 'bottom'] as const).flatMap((v) =>
+            (['left', 'center', 'right'] as const).map((h) =>
+              anchorBtn(
+                h,
+                v,
+                ANCHOR_ICON[`${v}-${h}`],
+                t(`properties.anchor.${v}-${h}`),
+                `vs-layer-anchor-${h}-${v}`
+              )
+            )
           )}
         </div>
       </div>

@@ -491,3 +491,84 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
   await page.locator('.vs-frame-fill').click();
   await expect.poll(async () => (await cfg()).fill).toBe(true);
 });
+
+// Percent is relative to the parent: switching a nested layer's width to %
+// converts against its group's box, not the compose frame. A centre anchor
+// keeps the layer where it is (only the numbers change).
+test('cov-compose: % against the parent, centre anchors', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const composeSceneId = (
+    await (
+      await request.post(`/api/projects/${projectId}/compose-scenes`, {
+        data: { name: 'AnchorScene' },
+      })
+    ).json()
+  ).data.id as string;
+  const groupId = (
+    await (
+      await request.post(`/api/compose-scenes/${composeSceneId}/layers`, {
+        data: {
+          name: 'Box',
+          kind: 'group',
+          x: 100,
+          y: 100,
+          width: 500,
+          height: 400,
+        },
+      })
+    ).json()
+  ).data.id as string;
+  const childId = (
+    await (
+      await request.post(`/api/compose-scenes/${composeSceneId}/layers`, {
+        data: {
+          name: 'Inner',
+          kind: 'image',
+          parentId: groupId,
+          x: 50,
+          y: 20,
+          width: 100,
+          height: 80,
+        },
+      })
+    ).json()
+  ).data.id as string;
+  const child = async () =>
+    (await getComposeLayer(request, childId, composeSceneId))!;
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page.locator('.vs-layer-row', { hasText: 'Inner' }).first().click();
+  await expect(page.locator('.vs-layer-w-unit')).toBeVisible({
+    timeout: 10_000,
+  });
+
+  await page.locator('.vs-layer-w-unit').selectOption('%');
+  await expect
+    .poll(async () => {
+      const c = await child();
+      return [c.config.widthUnit, c.width];
+    })
+    .toEqual(['%', 20]); // 100 of the group's 500 px
+
+  // Centre: box 50..150 of 500 → centre 100, parent centre 250 → x = -150;
+  // 20..100 of 400 → centre 60, parent centre 200 → y = -140.
+  await page.locator('.vs-layer-anchor-center-center').click();
+  await expect
+    .poll(async () => {
+      const c = await child();
+      return [c.anchorH, c.anchorV, c.x, c.y];
+    })
+    .toEqual(['center', 'center', -150, -140]);
+
+  await page.locator('.vs-layer-anchor-left-top').click();
+  await expect
+    .poll(async () => {
+      const c = await child();
+      return [c.anchorH, c.anchorV, c.x, c.y];
+    })
+    .toEqual(['left', 'top', 50, 20]);
+});

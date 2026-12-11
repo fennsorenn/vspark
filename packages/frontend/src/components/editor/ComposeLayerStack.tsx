@@ -21,6 +21,7 @@ import type {
   RuntimeOverrideMap,
 } from '../../store/editorStore';
 import { frameStyle } from './composeFrame';
+import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
@@ -123,12 +124,21 @@ function layerStyle(
     // via `config.clipContents` (e.g. a framed image window).
     overflow: cfg.clipContents === true ? 'hidden' : 'visible',
   };
-  const xLen = cssLen(x, cfg, 'xUnit');
-  const yLen = cssLen(y, cfg, 'yUnit');
-  if (layer.anchorH === 'left') style.left = xLen;
-  if (layer.anchorH === 'right') style.right = xLen;
-  if (layer.anchorV === 'top') style.top = yLen;
-  if (layer.anchorV === 'bottom') style.bottom = yLen;
+  Object.assign(
+    style,
+    anchorCss(
+      'h',
+      layer.anchorH,
+      cssLen(x, cfg, 'xUnit'),
+      style.width as string
+    ),
+    anchorCss(
+      'v',
+      layer.anchorV,
+      cssLen(y, cfg, 'yUnit'),
+      style.height as string
+    )
+  );
   return style;
 }
 

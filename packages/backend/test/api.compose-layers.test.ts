@@ -137,7 +137,7 @@ describe('compose-layers API (mesh-backed)', () => {
         height: 180,
         rotation: 45,
         anchorH: 'center',
-        anchorV: 'middle',
+        anchorV: 'center',
         visible: true,
       });
       const layerId = createRes.body.data.id as string;
@@ -265,6 +265,26 @@ describe('compose-layers API (mesh-backed)', () => {
     beforeEach(async () => {
       const createRes = await createComposeScene('TestScene');
       composeSceneId = createRes.body.data.id as string;
+    });
+
+    it('accepts centre anchors', async () => {
+      const res = await createLayerInScene(composeSceneId, {
+        name: 'Centred',
+        kind: 'image',
+        anchorH: 'center',
+        anchorV: 'center',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.data).toMatchObject({
+        anchorH: 'center',
+        anchorV: 'center',
+      });
+      const bad = await createLayerInScene(composeSceneId, {
+        name: 'Bad',
+        kind: 'image',
+        anchorH: 'diagonal',
+      });
+      expect(bad.status).toBe(400);
     });
 
     it('creates a frame layer and keeps its config', async () => {

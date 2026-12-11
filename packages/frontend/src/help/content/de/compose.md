@@ -84,15 +84,21 @@ Größe und Drehung festzulegen. Alle Werte sind standardmäßig in Pixel, du
 kannst aber auf Prozentangaben umstellen, damit sich die Ebene an die
 Ausgabeauflösung anpasst.
 
-Eine Ebene in einer Gruppe misst ihre Prozent am Rahmen der Gruppe und wächst
-deshalb mit, wenn du die Gruppe vergrößerst. Auch die Schriftgröße einer
+Prozent beziehen sich immer auf das übergeordnete Element: Eine Ebene der
+obersten Stufe misst am Ausgabebereich, eine Ebene in einer Gruppe am Rahmen der
+Gruppe und wächst deshalb mit, wenn du die Gruppe vergrößerst. Beim Wechsel
+zwischen px und % bleibt die Ebene, wo sie ist. Auch die Schriftgröße einer
 **Text**-Ebene kann in **%** sein – Prozent der Ebenenhöhe –, dann wächst und
 schrumpft der Text mit seiner Ebene.
 
-Der **Ankerpunkt** legt fest, welche Ecke oder Kante der Ebene als Referenzpunkt
-für die eingegebene Position gilt. Wenn du beispielsweise den Ankerpunkt auf die
-untere rechte Ecke setzt und X/Y auf null stellst, rastet die Ebene an der
-unteren rechten Ecke des Ausgabebereichs ein.
+Der **Ankerpunkt** legt fest, von welcher Ecke, Kante oder der Mitte des
+übergeordneten Elements (bei einer Ebene der obersten Stufe: des
+Ausgabebereichs) X/Y gemessen werden. Setzt du den Ankerpunkt zum Beispiel auf
+die untere rechte Ecke und X/Y auf null, liegt die Ebene in der unteren rechten
+Ecke. Mit dem Ankerpunkt **Mitte** sind X/Y der Abstand von der Mitte des
+übergeordneten Elements zur Mitte der Ebene: X/Y = 0 zentriert die Ebene, und
+sie bleibt zentriert, wenn sich dessen Größe ändert. Beim Wechsel des
+Ankerpunkts bleibt die Ebene, wo sie ist; nur die Zahlen ändern sich.
 
 Wenn du eine Ebene in der Vorschau ziehst **oder ihre Größe änderst**, **rastet**
 sie an der Mitte und den Kanten ihres übergeordneten Elements ein (bei einer Ebene
