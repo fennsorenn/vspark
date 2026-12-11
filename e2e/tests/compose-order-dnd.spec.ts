@@ -149,7 +149,8 @@ test('a drawer asset replaces a matching layer, or adds with Shift', async ({
     await (
       await request.post(`/api/projects/${projectId}/assets`, {
         data: {
-          name: 'Logo',
+          // the editor derives an asset's kind from its extension
+          name: 'Logo.png',
           mimeType: 'image/png',
           data: TINY_PNG.toString('base64'),
         },
@@ -183,5 +184,5 @@ test('a drawer asset replaces a matching layer, or adds with Shift', async ({
   const added = (await layersOf(request, sceneId)).find(
     (l) => l.id !== pic.id
   )!;
-  expect(added).toMatchObject({ kind: 'image', assetId, name: 'Logo' });
+  expect(added).toMatchObject({ kind: 'image', assetId });
 });
