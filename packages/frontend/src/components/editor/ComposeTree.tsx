@@ -6,7 +6,7 @@ import {
   type ComposeLayerRecord,
 } from '../../store/editorStore';
 import { api } from '../../api/client';
-import { keyBetween } from '@vspark/shared/fracIndex';
+import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import {
   commitLayerDelete,
   commitLayerDeleteKeepChildren,
@@ -249,9 +249,7 @@ function LayerRow({
   // Siblings in display order (front-first), used for drag-reorder.
   const siblings = (layersByParent.get(layer.parentId ?? null) ?? [])
     .slice()
-    .sort(
-      (a, b) => b.orderKey.localeCompare(a.orderKey) || b.id.localeCompare(a.id)
-    );
+    .sort((a, b) => compareByOrder(b, a));
 
   const selected = selectedComposeLayerId === layer.id;
   const children = layersByParent.get(layer.id) ?? [];
@@ -525,11 +523,7 @@ function LayerRow({
           if (zone === 'inside') {
             const childOrder = (layersByParent.get(layer.id) ?? [])
               .slice()
-              .sort(
-                (a, b) =>
-                  b.orderKey.localeCompare(a.orderKey) ||
-                  b.id.localeCompare(a.id)
-              );
+              .sort((a, b) => compareByOrder(b, a));
             moveComposeLayer(childOrder, draggedId, layer.id, 0);
           } else {
             const newParentId = layer.parentId ?? null;
@@ -688,10 +682,7 @@ function LayerRow({
       )}
       {children
         .slice()
-        .sort(
-          (a, b) =>
-            b.orderKey.localeCompare(a.orderKey) || b.id.localeCompare(a.id)
-        )
+        .sort((a, b) => compareByOrder(b, a))
         .map((child) => (
           <LayerRow
             key={child.id}
@@ -749,9 +740,7 @@ function ComposeSceneRoot({
   }
   const roots = (layersByParent.get(null) ?? [])
     .slice()
-    .sort(
-      (a, b) => b.orderKey.localeCompare(a.orderKey) || b.id.localeCompare(a.id)
-    );
+    .sort((a, b) => compareByOrder(b, a));
 
   const handleDeleteScene = async () => {
     if (!confirm(t('tree.deleteSceneConfirm', { name: scene.name }))) return;

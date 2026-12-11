@@ -11,7 +11,7 @@
  *     tree. Deleting one is a subtree delete, like deleting a node with
  *     children.
  */
-import { keyBetween } from '@vspark/shared/fracIndex';
+import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import { meshBatch } from './peer';
 import { actionLabel, reportRejected } from './writeFeedback';
 import { collectionOf, createDoc, patchDoc, removeDoc, setField } from './docs';
@@ -42,9 +42,7 @@ export function orderedSiblingsOf(
         l.rootComposeSceneId === layer.rootComposeSceneId &&
         (l.parentId ?? null) === (layer.parentId ?? null)
     )
-    .sort(
-      (a, b) => a.orderKey.localeCompare(b.orderKey) || a.id.localeCompare(b.id)
-    );
+    .sort(compareByOrder);
 }
 
 /** The key that lands `layerId` at `index` in the back→front sequence of

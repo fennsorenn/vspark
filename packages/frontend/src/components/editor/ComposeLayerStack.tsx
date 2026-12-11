@@ -1,3 +1,4 @@
+import { compareByOrder } from '@vspark/shared/fracIndex';
 import {
   createContext,
   useContext,
@@ -680,9 +681,7 @@ function Placeholder({
  *  orderKey: lowest first (back), highest last (front). This matches the
  *  tree, where the top row is the front-most layer. */
 function orderSiblings(layers: ComposeLayerRecord[]): ComposeLayerRecord[] {
-  return [...layers].sort(
-    (a, b) => a.orderKey.localeCompare(b.orderKey) || a.id.localeCompare(b.id)
-  );
+  return [...layers].sort(compareByOrder);
 }
 
 /** In the editor, a selected layer (and its container ancestors) is forced to at

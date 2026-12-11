@@ -15,7 +15,7 @@ import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
-import { keyBetween } from '@vspark/shared/fracIndex';
+import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import { commitLayerPatch, commitLayerPath } from '../../mesh/layerWrites';
 import {
   DEFAULT_COMPOSE_WIDTH,
@@ -170,9 +170,7 @@ export function ComposeLayerProperties({
         l.rootComposeSceneId === layer.rootComposeSceneId &&
         (l.parentId ?? null) === (layer.parentId ?? null)
     )
-    .sort(
-      (a, b) => a.orderKey.localeCompare(b.orderKey) || a.id.localeCompare(b.id)
-    );
+    .sort(compareByOrder);
   const orderIdx = siblings.findIndex((l) => l.id === layer.id);
 
   /** Re-key this layer so it sits at `target` in the back→front sequence. */

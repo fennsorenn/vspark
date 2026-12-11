@@ -71,6 +71,7 @@ import m048 from './migrations/048_plugin_accounts.js';
 import m049 from './migrations/049_plugin_app_secrets.js';
 import m050 from './migrations/050_collab_share_sounds.js';
 import m051 from './migrations/051_emotion_profiles.js';
+import m052 from './migrations/052_compose_layer_dedupe_order_keys.js';
 
 const { Database } = nodeSqliteWasm as unknown as {
   Database: typeof DatabaseType;
@@ -145,6 +146,7 @@ const MIGRATIONS: Migration[] = [
   { name: '049_plugin_app_secrets.sql', sql: m049 },
   { name: '050_collab_share_sounds.sql', sql: m050 },
   { name: '051_emotion_profiles.sql', sql: m051 },
+  { name: '052_compose_layer_dedupe_order_keys.ts', run: m052 },
 ];
 
 // Thin wrapper so call sites can use .run(a, b, c) spread syntax.
