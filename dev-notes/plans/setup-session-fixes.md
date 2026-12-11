@@ -180,7 +180,31 @@ reordering inside a group, dropping a drawer asset, and replace versus add.
    - **VIP** as a rank, which needs `isVip` from the chat badges (overlive drops
      `badges` today, `chat_command.ts`).
 
-### D. Shared media clock — `feature/media-sync` (deferred by the user, 2026-12-11)
+### D. Shared media clock — `feature/media-sync` (part of I step 2, decided 2026-12-11)
+
+**Decided by the user (2026-12-11):** media sync is done together with the audio
+output (I step 2), because the audio output plays layer audio next to muted
+viewers.
+
+- **D1** Playback state is persisted in SQLite, like `clip_playback`.
+- **D2** Only the backend writes playback state for clip event lanes (it dispatches
+  the clips' media events); tabs only follow.
+- **D3** Autoplay media anchors to the moment its layer became visible (written once
+  by the backend; again after hide/show) — and, with an OBS connection, to the
+  moment OBS switched to a scene showing it.
+- **D4** The backend's clock is the reference. Start times are written in backend
+  time; the mesh's per-link clock translation (`clockFields`) maps them to each
+  peer. Mesh gap to close first: clock fields are localized with offset 0 until the
+  link's first clock sample, and never re-localized when the estimate moves (see
+  "Mesh clock" below).
+- **D5** The audio output plays media of scenes on air: the OBS program scene with
+  an OBS connection, otherwise the scenes picked in the audio settings.
+
+**Mesh clock (proposed, awaiting the user's choice):** (1) hold clock-field data on
+a link until its first clock sample; (2) re-localize and re-deliver docs when a
+link's offset estimate jumps (> ~10 ms), keeping the sender's raw timestamps.
+
+Original design notes:
 
 Today every client plays its own `<video>`/`<audio>`. `media_control` commands are
 events with no time, and they are lost for clients that join later. The design is
@@ -257,12 +281,12 @@ tab arrives with step 2). See [frontend.md](../modules/frontend.md#settings-wind
 still need confirmation)*. A project setting on the Audio tab:
 
 - **Viewer: auto** — picks the outputs automatically: one Electron output window if
-  any exist, otherwise browser sources. *Proposed:* not all browser sources (that
+  any exist, otherwise browser sources. *Decided (for now):* not all browser sources (that
   repeats the bug when two vspark sources sit in the same OBS scene) but one, chosen
   via the OBS websocket connection from the program scene; without a connection,
   one fixed scene plus a hint to pick manually.
 - **Viewer: manual** — the user picks the compose scene(s) that play the sound;
-  picking several shows a warning. *Proposed:* a scene shown both as an Electron
+  picking several shows a warning. *Decided (for now):* a scene shown both as an Electron
   window and as a browser source/tab plays only in the window.
 - **Dedicated audio – web source** — an audio-only page (`/audio/<project>`) added to
   OBS as its own browser source.
@@ -270,11 +294,11 @@ still need confirmation)*. A project setting on the Audio tab:
   in the output-window app plays the audio page; OBS captures it with Application
   Audio Capture (per process, so every window of the app is heard). An audio device
   selector (`setSinkId`) also allows a virtual cable as an "audio input".
-  *Proposed:* offer the device selector wherever an Electron window plays sound.
+  *Decided:* offer the device selector wherever an Electron window plays sound.
 
 Notes:
-- Until the shared media clock (D) exists, the setting routes the project-wide
-  sounds only; video/audio layers keep playing in their own viewer.
+- *Decided:* media sync (D) is part of this step; the audio output also plays the
+  audio of video/audio layers (D5), viewers show them muted.
 - The editor plays sound only as a local monitor (audio preview on) in every mode.
 - The output-window process must also start when the audio window is needed (today
   only when a scene has OBS window capture on).
