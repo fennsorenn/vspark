@@ -56,7 +56,7 @@ Table `compose_layers` (migration [008_compose_layers.sql](../../packages/backen
 Per-layer fields:
 - `kind`: `'compose_scene' | 'scene_include' | 'camera_view' | 'image' | 'video' | 'audio' | 'browser' | 'text' | 'feed' | 'group' | 'frame'` (`frame` — see [Frame layer](#frame-layer))
 - `asset_id` (image/video/audio), `url` (browser), or `camera_node_id` (camera_view)
-- Layout: `x`, `y` (pixel offsets from anchor corner), `width`, `height`, `anchor` (`top|bottom × left|right`), `rotation` (degrees, CSS transform around centre)
+- Layout: `x`, `y` (offsets from the anchor point), `width`, `height`, `anchorH` (`ComposeAnchorH`: `left|center|right`) / `anchorV` (`ComposeAnchorV`: `top|center|bottom`) — see [Anchors](#anchors), `rotation` (degrees, CSS transform around centre)
 - Display: `visible`, `name` (opacity is not a column — it lives in `config.opacity`)
 - Ordering: `order_key` (TEXT, string fractional key) — see [Ordering](#ordering)
 
@@ -196,7 +196,8 @@ at top level**, **paste logic**, and **delete scene**. i18n keys:
 
 - Layers are absolutely positioned DOM elements (HTML/CSS), not CSS3D or WebGL textures.
 - **Layers nest by `parentId` and are positioned, rotated and sized relative to their parent — not the viewport.** The renderer builds a parent→children map and renders the tree recursively: each `LayerView` renders its children *inside* its own box, so a child's CSS `left/top/width/height` (and `%` units) resolve against the parent layer's content box and its `rotate(...)` transform composes with the parent's. A layer roots the stack when it has no parent, or its parent isn't part of the rendered set (e.g. the parent is the `compose_scene` row, or a dangling/cross-scene parent), mirroring `ComposeTree`'s nesting logic. `group` layers render as transparent container boxes (their `LayerContent` is empty); only the `compose_scene` root is excluded. **Layer boxes do not clip children by default** — `layerStyle` uses `overflow: visible` unless the layer's `config.clipContents === true`, so a child positioned outside its parent's box still shows (see "Layer QOL" below).
-- Position is anchor-relative *within the parent box*: `(x, y)` is an offset from the chosen corner (`top|bottom × left|right`), so layers stay glued to e.g. the bottom-right of their parent at any size.
+- Position is anchor-relative *within the parent box*: `(x, y)` is an offset from the chosen anchor (`left|center|right` × `top|center|bottom`), so layers stay glued to e.g. the bottom-right or the centre of their parent at any size. See [Anchors](#anchors).
+- `%` values are relative to the parent box everywhere (render, hit test, drag, and the px↔% unit toggle). **Decided** (user, 2026-12-11): % is relative to the parent.
 - Rotation is a CSS `transform: rotate(...)` around the layer centre, composing down the parent chain.
 - A `mode: 'editor' | 'viewer'` prop toggles selection chrome rendering. Layer DOM is always `pointer-events: none` — in editor mode all input is owned by the capture overlay (see below), and viewer mode is fully non-interactive.
 - `LayerView` (internal to `ComposeLayerStack`) is a pure presentation wrapper; it carries no pointer handlers and `ComposeLayerStack` no longer takes `selectedId`/`onSelect` props.
@@ -242,14 +243,23 @@ It also exports a module-level `composeViewportRect` getter. `ComposeView` insta
 
 The component itself no longer attaches an `onPointerDown` to its wrapper `<group>` nor a wheel listener on a DOM ref (the old `wheelTargetRef` prop is gone). Its in-canvas responsibility is just the `useFrame` integrator that consumes the wheel-impulse state. All pointer/wheel entry happens outside the canvas via the capture overlay.
 
+## Anchors {#anchors}
+
+**Decided** (user, 2026-12-11): add centre anchors. Shared types `ComposeAnchorH = 'left' | 'center' | 'right'` and `ComposeAnchorV = 'top' | 'center' | 'bottom'` (`types.ts`, Zod in `schema.ts`). With `center`, `x` / `y` are the offset of the layer's centre from the parent's centre.
+
+- [components/editor/composeAnchor.ts](../../packages/frontend/src/components/editor/composeAnchor.ts) holds the conversions: `edgeFromAnchor` (anchor-relative offset → distance from the left/top edge), `anchorFromEdge` (the inverse) and `anchorCss` (CSS position for an anchor; centre renders as `left: calc(50% - w/2 + x)`). Render (`ComposeLayerStack` `layerStyle`), hit test (`composeHitTest` `childFrame`), snapping, drag and resize all go through it.
+- Properties show a 3×3 anchor grid (handles `vs-layer-anchor-<h>-<v>`). Switching anchor converts `x` / `y` so the layer stays where it is; switching the px↔% unit converts against the parent's box (`parentPxSize` in `composeHitTest.ts`) — before 2026-12-11 the toggle converted against the compose frame, so nested layers jumped.
+- The REST compose-layer routes validate anchors and accept `'middle'` as an alias for `'center'`.
+- Existing layers are not converted to percent — **Decided** (user, 2026-12-11, O2 in [setup-session-fixes.md](../plans/setup-session-fixes.md)).
+
 ## Anchor-Aware Drag / Resize / Rotate
 
 The gesture math itself lives in [components/editor/composeLayerInteractions.ts](../../packages/frontend/src/components/editor/composeLayerInteractions.ts) and is invoked by the capture overlay (drag) and the selection-overlay handles (resize, rotate):
 
 All three gestures operate in the layer's *parent* frame, supplied as a `ComposeFrame` (`{ width, height, angle }` — the parent box dims + accumulated rotation, resolved by `layerParentFrame` at the call site). This is what keeps a nested layer's drag/resize relative to its parent.
 
-- `startDrag` — translates pointer delta into `(x, y)` delta. The screen-space delta is first projected onto the parent's local axes (via the parent `angle`) so a layer under a rotated parent tracks the cursor along the parent's orientation; the `%` basis is the parent box. Because `x/y` are offsets from the anchor corner, signs depend on which corner the layer is anchored to (e.g. dragging right increases `x` for left-anchors but decreases `x` for right-anchors).
-- `startResize` — 8 handles (corners + edges) on `ComposeSelectionOverlay`. The sign math is anchor-aware so that dragging a handle in a given screen direction always grows or shrinks the layer the way the user expects, regardless of which corner the layer is anchored to. Concretely: for each axis, the resize delta is multiplied by `±1` based on (handle side) XOR (anchor side), so the handle nearest the anchor moves the anchor-relative origin while the far handle only changes size. The local-axis projection uses the layer's *accumulated* rotation (parent angle + own rotation); the anchored-edge pin only applies when fully axis-aligned, otherwise the layer grows from its centre (v1).
+- `startDrag` — translates pointer delta into `(x, y)` delta. The screen-space delta is first projected onto the parent's local axes (via the parent `angle`) so a layer under a rotated parent tracks the cursor along the parent's orientation; the `%` basis is the parent box. Because `x/y` are offsets from the anchor, signs depend on the anchor (e.g. dragging right increases `x` for left / centre anchors but decreases `x` for right anchors); the conversion goes through `composeAnchor.ts`.
+- `startResize` — 8 handles (corners + edges) on `ComposeSelectionOverlay`. Resize works in a px box (edges measured from the parent's left/top via `edgeFromAnchor`, converted back with `anchorFromEdge`): the edge opposite the dragged one stays put, for every anchor. Before 2026-12-11 dragging the anchored edge of a right/bottom-anchored layer did nothing. The local-axis projection uses the layer's *accumulated* rotation (parent angle + own rotation); a rotated layer only changes size (no edge pinning).
 - `startRotate` — drag around the layer centre from the rotate handle; pointer angle relative to centre becomes `rotation` degrees. Since the parent is fixed during the gesture, the screen-angle delta equals the (parent-relative) rotation delta, so no extra compensation is needed.
 
 All three gestures apply to the Zustand store during the drag for instant local feedback and emit throttled previews on the mesh `preview` channel for other tabs, then commit the final state with one `commitLayerPatch` on `pointerup` — one committed write, one undo step. See "Writes: mesh-authored CRUD + previews".
@@ -315,7 +325,7 @@ To add a built-in style: extend the style union and the switch in `frameStyle`, 
 - [components/editor/composeLayerInteractions.ts](../../packages/frontend/src/components/editor/composeLayerInteractions.ts) — drag / resize / rotate gesture math.
 - [components/editor/ComposeSelectionOverlay.tsx](../../packages/frontend/src/components/editor/ComposeSelectionOverlay.tsx) — selection chrome; resize + rotate handles only (no drag body — the capture overlay handles drag). Renders inside the scaled stage in canonical coords; takes a `scale` prop to counter-scale handle chrome and also draws dashed container-ancestor outlines.
 - `ComposeSceneInteractions` (inside the Canvas) — installs `composeScenePicker`, `composeSceneDragStarter`, `composeSceneWheel` module handles and runs the `useFrame` wheel-impulse integrator.
-- [components/editor/ComposeLayerProperties.tsx](../../packages/frontend/src/components/editor/ComposeLayerProperties.tsx) — right-panel properties (name, x/y, anchor, w/h, rotation, visibility, opacity, "Clip contents to bounds" toggle `vs-layer-clip`, kind-specific asset/url, and the **Stack order** buttons — see [Ordering](#ordering)). Wired into `PropertiesPanel` ahead of the effect/scene branches. Also exports **`ComposeSceneProperties`** (compose-scene resolution + preview background — see "Compose-scene settings panel").
+- [components/editor/ComposeLayerProperties.tsx](../../packages/frontend/src/components/editor/ComposeLayerProperties.tsx) — right-panel properties (name, x/y, anchor grid, w/h, rotation, visibility, opacity, "Clip contents to bounds" toggle `vs-layer-clip`, kind-specific asset/url, and the **Stack order** buttons — see [Ordering](#ordering)). Wired into `PropertiesPanel` ahead of the effect/scene branches. Also exports **`ComposeSceneProperties`** (compose-scene resolution + preview background — see "Compose-scene settings panel").
 
 See also [frontend.md](frontend.md) for general editor structure and store conventions.
 

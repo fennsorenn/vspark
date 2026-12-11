@@ -157,8 +157,13 @@ Code-defined settings:
   (see [overlive.md](overlive.md) node table). The builtin Sub alert defaults
   `isGift: false`. **Decided** (user, 2026-12-10): resubs are a filter on the Sub
   alert, not a separate trigger; gifted subs don't fire Sub alerts by default.
-  Defaults for gift alerts and existing alerts: open point O1 in
-  [plans/setup-session-fixes.md](../plans/setup-session-fixes.md).
+  A new Gift alert defaults to size `multiple` (gift bombs; `ALERT_TRIGGER_SPECS` in
+  `packages/shared/src/composites.ts`). Migration `053_sub_alerts_skip_gifts` sets
+  `isGift: 'false'` on `overlive_subscription` nodes whose `isGift` is unset or `''`
+  in logic graphs owned by a compose layer (alerts); explicit values and graphs not
+  owned by a layer are left alone. **Decided** (user, 2026-12-11, O1 in
+  [plans/setup-session-fixes.md](../plans/setup-session-fixes.md)): gift bombs by
+  default, existing Sub alerts switched to not gifted.
 - **Show for** — sets the fade clip's duration and moves the fade-out keyframes; the
   fades keep their length.
 - **Gap** — the pause after each alert: the `show_sequencer`'s `gap`. In an alert
@@ -178,8 +183,8 @@ New alerts (the builtin composite alert payload and the builtin alerts in
 `alerts.ts`) build the badge, video and message in percent of the alert's box
 (`PCT_BOX` helper in `presets/builtin_presets/helpers.ts`), with the text font in
 `%` (`config.fontSizeUnit`, see [compose.md](compose.md#text-font-size-unit)), so an
-alert scales when its box is resized. Alerts placed earlier keep their px sizes;
-whether to convert them is open point O2 in the plan. `CompositeSetting.unit` shows
+alert scales when its box is resized. Alerts placed earlier keep their px sizes —
+**Decided** (user, 2026-12-11, O2): existing alerts are not converted to percent. `CompositeSetting.unit` shows
 a unit after a number setting. **Decided** (user, 2026-12-10): alerts scale through
 percent-sized parts; groups do not get a scale transform.
 
