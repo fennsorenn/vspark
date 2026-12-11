@@ -11,6 +11,13 @@ import { FrameBudget } from '../frameBudget';
 import { useTranslation } from 'react-i18next';
 import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { isVrm0, vrm0Offset, vrm0Rotation } from './vrmCompat';
+import {
+  attachToBone,
+  detachFromBone,
+  syncBoneAttachmentVisibility,
+  type BoneAttachment,
+} from './boneAttach';
 import {
   OrbitControls,
   Grid,
@@ -406,7 +413,9 @@ function _solveTwoBoneIk(
   midBone.updateWorldMatrix(true, false);
 }
 
-/** Imperatively parents a node's group into a VRM bone so it follows the bone's transform. */
+/** Imperatively parents a node's group into a VRM bone so it follows the bone's
+ *  transform. The group sits in a holder that carries the node's visibility,
+ *  and goes back where it came from on detach — see ./boneAttach.ts. */
 function BoneAttacher({
   avatarNodeId,
   boneName,
@@ -417,6 +426,14 @@ function BoneAttacher({
   nodeId: string;
 }) {
   const { scene } = useThree();
+  const attached = useRef<BoneAttachment | null>(null);
+  const detach = () => {
+    if (attached.current) detachFromBone(attached.current);
+    attached.current = null;
+  };
+
+  // Runs after every render (no deps) because the group and the VRM appear
+  // asynchronously; it only moves anything when the target changed.
   useEffect(() => {
     // Resolve the group AND the bone in *this* canvas only — the node and the
     // avatar are each rendered in every canvas, so using the global registries
@@ -424,18 +441,18 @@ function BoneAttacher({
     // leave a stray flat-mounted copy behind (the "duplicate" bug).
     const group = getNodeGroupForScene(nodeId, scene);
     const vrm = getVrmForScene(avatarNodeId, scene);
-    if (!group || !vrm) return;
-    const bone = vrm.humanoid.getRawBoneNode(boneName as VRMHumanBoneName);
-    if (!bone) return;
-    // Re-parent under the bone without touching the group's local transform:
-    // the node's position/rotation/scale (applied declaratively via props) then
-    // become bone-local, so translation and rotation are relative to bone space
-    // rather than being discarded.
-    bone.add(group);
-    return () => {
-      // Restore to scene root on detach so Three.js doesn't orphan it
-      scene.add(group);
-    };
+    const bone =
+      vrm?.humanoid.getRawBoneNode(boneName as VRMHumanBoneName) ?? null;
+    const a = attached.current;
+    if (a && a.group === group && a.bone === bone) return;
+    detach();
+    if (group && bone)
+      attached.current = attachToBone(group, bone, `bone-attach:${nodeId}`);
+  });
+  useEffect(() => detach, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useFrame(() => {
+    if (attached.current) syncBoneAttachmentVisibility(attached.current);
   });
   return null;
 }
@@ -2335,9 +2352,11 @@ function AvatarNode({
       vrmScene.traverse((o) => {
         (o as THREE.Mesh).frustumCulled = false;
       });
-      // Yaw the avatar to face the camera (world +Z). VRM 0.x faces +Z while
-      // VRM 1.0 faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
+      // Yaw the avatar to face the camera (world +Z). VRM 1.0 faces +Z while
+      // VRM 0.x faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
       // ever worked for one convention and left the other facing backwards.
+      // (This only turns the model; a VRM 0.x model's bone frames still need
+      // the pose conversion in ./vrmCompat.ts.)
       // Real-world models also don't always honour their version's convention,
       // so rather than branch on metaVersion (e.g. VRMUtils.rotateVRM0) we derive
       // the avatar's actual front from its rest-pose skeleton — the shoulder line
@@ -3224,6 +3243,19 @@ function AvatarNode({
             { rotation: [number, number, number, number] }
           >
         );
+      // Producers speak the VRM 1.0 convention; a VRM 0.x model's bone frames
+      // are turned 180° about Y (./vrmCompat.ts). Converted after the latch, so
+      // a latched replay isn't converted twice.
+      if (isVrm0(vrm))
+        for (const [name, entry] of Object.entries(normalizedPose)) {
+          if (entry?.rotation)
+            normalizedPose[name as VRMHumanBoneName] = {
+              ...entry,
+              rotation: vrm0Rotation(
+                entry.rotation as [number, number, number, number]
+              ),
+            };
+        }
 
       // Arm calibration writes absolute rotations from world-space targets, which
       // only makes sense when broadcast replaces animation. Skip in additive mode.
@@ -3368,8 +3400,9 @@ function AvatarNode({
             modeWeight,
             hipsBone.position
           );
+          const hipOffset = getVmcHipOffset(node.id);
           applyHipShift(
-            getVmcHipOffset(node.id),
+            hipOffset && isVrm0(vrm) ? vrm0Offset(hipOffset) : hipOffset,
             _hipsRestPos,
             hipsBone.position
           );
@@ -5701,10 +5734,15 @@ function ModelNode({
   useApplyMeshFlags(outerRef, t.opacity, t.castShadow, t.receiveShadow);
   const ext = node.filePath?.split('.').pop()?.toLowerCase();
   const isGlb = Boolean(node.filePath && (ext === 'glb' || ext === 'gltf'));
-  // remote_object is an opaque wrapper around a peer's shared subtree — it has
-  // no model of its own, so skip the no-model placeholder box (it would float
-  // at the container origin alongside the projected content).
-  const isContainer = node.kind === 'remote_object';
+  // Containers have no model of their own, so they get no no-model placeholder
+  // box: a group is an invisible transform container, a scene instance shows
+  // its source scene, and remote_object is an opaque wrapper around a peer's
+  // shared subtree. The box used to show for groups — in the editor, in camera
+  // views and in the stream (decided, user 2026-12-10: hide it).
+  const isContainer =
+    node.kind === 'group' ||
+    node.kind === 'scene_instance' ||
+    node.kind === 'remote_object';
 
   useEffect(() => {
     if (!outerRef.current) return;
