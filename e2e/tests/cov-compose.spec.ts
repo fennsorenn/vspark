@@ -375,6 +375,11 @@ test('cov-compose: text font size in % of the layer height', async ({
       return [c.fontSizeUnit, c.fontSize];
     })
     .toEqual(['%', 20]);
+  // Rendered through container query units: 20 % of the 100 px layer.
+  const text = page.getByText('Hi', { exact: true }).first();
+  await expect
+    .poll(() => text.evaluate((el) => getComputedStyle(el).fontSize))
+    .toBe('20px');
 
   const hInput = page.locator('.vs-layer-size input').nth(1);
   await hInput.fill('50');
