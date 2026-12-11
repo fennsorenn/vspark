@@ -41,6 +41,14 @@ Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
 Namen.
 
+Um ein Bild, ein Video oder einen Sound hinzuzufügen, ziehe ihn aus der
+Asset-Leiste unten (oder vom Desktop) auf den Ebenenbaum oder die Vorschau.
+Legst du ihn **auf** einer Ebene derselben Art ab — ein Bild auf einer
+Bildebene —, **ersetzt** er deren Datei; halte die **Umschalttaste**, um ihn
+stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er in
+der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
+Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
+
 ## Reihenfolge der Ebenen {#ordering}
 
 ![Stapelreihenfolge der Ebenen](/help/diagrams/compose-order.svg)

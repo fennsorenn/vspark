@@ -1,0 +1,71 @@
+/**
+ * Dropping a drawer asset into a compose scene: onto a layer of the matching
+ * kind it replaces that layer's asset (Shift adds a new layer instead); onto a
+ * group it becomes a child; elsewhere it is a new layer in the target group.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const writes = vi.hoisted(() => ({
+  commitLayerPath: vi.fn(),
+  commitLayerCreate: vi.fn(async (_scene: string, spec: object) => ({
+    id: 'new',
+    ...spec,
+  })),
+}));
+vi.mock('../src/mesh/layerWrites', () => writes);
+
+import { dropAssetIntoCompose } from '../src/components/editor/createKinds';
+
+const image = { id: 'a1', kind: 'image', name: 'Logo' };
+
+describe('dropAssetIntoCompose', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('replaces the asset of a matching layer', async () => {
+    await dropAssetIntoCompose(image, 'cs', {
+      onto: { id: 'L', kind: 'image', parentId: null },
+    });
+    expect(writes.commitLayerPath).toHaveBeenCalledWith('L', 'assetId', 'a1');
+    expect(writes.commitLayerCreate).not.toHaveBeenCalled();
+  });
+
+  it('adds next to a matching layer when Shift is held', async () => {
+    await dropAssetIntoCompose(image, 'cs', {
+      onto: { id: 'L', kind: 'image', parentId: 'G' },
+      add: true,
+    });
+    expect(writes.commitLayerPath).not.toHaveBeenCalled();
+    expect(writes.commitLayerCreate).toHaveBeenCalledWith(
+      'cs',
+      expect.objectContaining({ kind: 'image', assetId: 'a1', parentId: 'G' })
+    );
+  });
+
+  it('nests in a group it is dropped onto', async () => {
+    await dropAssetIntoCompose(image, 'cs', {
+      onto: { id: 'G', kind: 'group', parentId: null },
+    });
+    expect(writes.commitLayerCreate).toHaveBeenCalledWith(
+      'cs',
+      expect.objectContaining({ parentId: 'G' })
+    );
+  });
+
+  it('adds a video layer onto an image layer (kinds differ)', async () => {
+    await dropAssetIntoCompose({ id: 'v', kind: 'video', name: 'Clip' }, 'cs', {
+      onto: { id: 'L', kind: 'image', parentId: null },
+      at: { x: 10.4, y: 20.6 },
+    });
+    expect(writes.commitLayerCreate).toHaveBeenCalledWith(
+      'cs',
+      expect.objectContaining({ kind: 'video', x: 10, y: 21, parentId: null })
+    );
+  });
+
+  it('refuses assets no layer can show', async () => {
+    expect(
+      await dropAssetIntoCompose({ id: 'm', kind: 'model', name: 'M' }, 'cs')
+    ).toBe(false);
+    expect(writes.commitLayerCreate).not.toHaveBeenCalled();
+  });
+});

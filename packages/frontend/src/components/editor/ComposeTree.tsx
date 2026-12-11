@@ -20,8 +20,13 @@ import { ClipsSection } from './ClipsSection';
 import { LogicSection } from './LogicSection';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { copyToClipboard, pasteFromClipboard } from '../../clipboard';
-import { createLayer } from './createKinds';
-import { DND_CREATE_LAYER, dropZoneFromEvent, type DropZone } from './dnd';
+import { createLayer, dropAssetIntoCompose } from './createKinds';
+import {
+  DND_ASSET,
+  DND_CREATE_LAYER,
+  dropZoneFromEvent,
+  type DropZone,
+} from './dnd';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt, useChoose, useConfirm } from '../DialogProvider';
 import { LAYER_KIND_ICON } from '../icons';
@@ -449,7 +454,9 @@ function LayerRow({
         }}
         onDragOver={(e) => {
           const isMove = e.dataTransfer.types.includes('text/compose-layer');
-          const isCreate = e.dataTransfer.types.includes(DND_CREATE_LAYER);
+          const isCreate =
+            e.dataTransfer.types.includes(DND_CREATE_LAYER) ||
+            e.dataTransfer.types.includes(DND_ASSET);
           if (!isMove && !isCreate) return;
           e.preventDefault();
           e.stopPropagation();
@@ -463,10 +470,30 @@ function LayerRow({
         onDrop={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          const zone = dropPos;
+          // Read the zone from the drop itself: the hover state can already be
+          // cleared by a dragleave from a child element of the row, which made
+          // some drops silently do nothing.
+          const zone = dropZoneFromEvent(e);
           const copy = e.ctrlKey || e.metaKey;
           setDropPos(null);
-          if (!zone) return;
+
+          // An asset from the bottom drawer: onto a matching layer replaces
+          // its asset (Shift adds a new layer instead); otherwise a new layer.
+          const assetId = e.dataTransfer.getData(DND_ASSET);
+          if (assetId) {
+            const asset = useEditorStore
+              .getState()
+              .assets.find((a) => a.id === assetId);
+            if (!asset) return;
+            void dropAssetIntoCompose(
+              asset,
+              layer.rootComposeSceneId ?? layer.id,
+              zone === 'inside'
+                ? { onto: layer, add: e.shiftKey }
+                : { parentId: layer.parentId ?? null }
+            );
+            return;
+          }
 
           // Create-from-palette tile: nest as child (inside) or add to the
           // target's sibling group (before/after).
@@ -861,7 +888,9 @@ function ComposeSceneRoot({
   return (
     <div
       onDragOver={(e) => {
-        const isCreate = e.dataTransfer.types.includes(DND_CREATE_LAYER);
+        const isCreate =
+          e.dataTransfer.types.includes(DND_CREATE_LAYER) ||
+          e.dataTransfer.types.includes(DND_ASSET);
         const isMove = e.dataTransfer.types.includes('text/compose-layer');
         if (!isCreate && !isMove) return;
         e.preventDefault();
@@ -874,6 +903,16 @@ function ComposeSceneRoot({
         setRootDropActive(false);
         // A drop that bubbles here (rather than being handled by a LayerRow)
         // targets the scene's top level.
+        const assetId = e.dataTransfer.getData(DND_ASSET);
+        if (assetId) {
+          e.preventDefault();
+          e.stopPropagation();
+          const asset = useEditorStore
+            .getState()
+            .assets.find((a) => a.id === assetId);
+          if (asset) void dropAssetIntoCompose(asset, scene.id);
+          return;
+        }
         const createData = e.dataTransfer.getData(DND_CREATE_LAYER);
         if (createData) {
           e.preventDefault();

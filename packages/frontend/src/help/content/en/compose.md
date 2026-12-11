@@ -37,6 +37,13 @@ A layer is one flat element in your Compose Scene. There are four kinds:
 Select a layer in the tree to edit its settings in the Properties panel on
 the right. To rename it, click its name at the top of the settings.
 
+To add a picture, video or sound, drag it from the asset drawer at the bottom
+(or from your desktop) onto the layer tree or the preview. Dropped **onto** a
+layer of the same kind — an image onto an image layer — it **replaces** that
+layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
+group, it goes into the group. Tiles from the Create palette can be dropped onto
+the preview too, and the new layer appears where you drop it.
+
 ## Layer ordering {#ordering}
 
 ![Layer stacking order](/help/diagrams/compose-order.svg)

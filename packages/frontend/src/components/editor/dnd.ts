@@ -59,6 +59,13 @@ export const DND_CREATE_NODE = 'application/x-vspark-create-node';
 export const DND_CREATE_LAYER = 'application/x-vspark-create-layer';
 export const DND_ASSET = 'application/x-vspark-asset';
 
+/** The asset tile being dragged, while a drag is in flight. A drop target can
+ *  read the payload only on drop, not while hovering — this lets it show what
+ *  the drop would do (replace a matching layer vs add) during the hover. */
+export const assetDrag: { current: { id: string; kind: string } | null } = {
+  current: null,
+};
+
 /** True if the drag carries any of our create payloads. */
 export function hasCreatePayload(e: React.DragEvent): boolean {
   const t = e.dataTransfer.types;
