@@ -290,8 +290,8 @@ export type ComposeLayerKind =
   | 'text'
   | 'feed'
   | 'frame';
-export type ComposeAnchorH = 'left' | 'right';
-export type ComposeAnchorV = 'top' | 'bottom';
+export type ComposeAnchorH = 'left' | 'center' | 'right';
+export type ComposeAnchorV = 'top' | 'center' | 'bottom';
 
 export interface ComposeLayerRecord {
   id: string;

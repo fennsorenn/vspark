@@ -262,8 +262,10 @@ export type ComposeLayerKind =
   | 'feed'
   | 'frame'
   | 'group';
-export type ComposeAnchorH = 'left' | 'right';
-export type ComposeAnchorV = 'top' | 'bottom';
+/** Which edge of the parent x / y measure from; `center`: the offset of the
+ *  layer's centre from the parent's centre. */
+export type ComposeAnchorH = 'left' | 'center' | 'right';
+export type ComposeAnchorV = 'top' | 'center' | 'bottom';
 
 export interface ComposeLayer {
   id: string;

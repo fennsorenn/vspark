@@ -313,10 +313,10 @@ export const composeLayerKindSchema = z
   ])
   .openapi('ComposeLayerKind');
 export const composeAnchorHSchema = z
-  .enum(['left', 'right'])
+  .enum(['left', 'center', 'right'])
   .openapi('ComposeAnchorH');
 export const composeAnchorVSchema = z
-  .enum(['top', 'bottom'])
+  .enum(['top', 'center', 'bottom'])
   .openapi('ComposeAnchorV');
 
 export const createComposeLayerSchema = z

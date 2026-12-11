@@ -1,5 +1,6 @@
 import { compareByOrder } from '@vspark/shared/fracIndex';
 import type { ComposeLayerRecord } from '../../store/editorStore';
+import { edgeFromAnchor } from './composeAnchor';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
  *  can resolve the stage's current (on-screen, already-scaled) bounding rect
@@ -74,8 +75,8 @@ function childFrame(parent: LayerFrame, layer: ComposeLayerRecord): LayerFrame {
 
   // Anchored offset → top-left within the parent box (origin at parent's
   // top-left corner, in the parent's un-rotated local coordinates).
-  const left = layer.anchorH === 'left' ? x : pw - x - w;
-  const top = layer.anchorV === 'top' ? y : ph - y - h;
+  const left = edgeFromAnchor(layer.anchorH, x, w, pw);
+  const top = edgeFromAnchor(layer.anchorV, y, h, ph);
 
   // Offset of this layer's centre from the parent's centre, in parent-local px.
   const ox = left + w / 2 - pw / 2;
@@ -256,4 +257,20 @@ export function convertFontSize(
   return to === '%'
     ? Math.round((size / height) * 1000) / 10
     : Math.max(1, Math.round((size / 100) * height));
+}
+
+/** The px size of the box a layer's '%' values and anchors measure against:
+ *  its parent layer's box, or the compose frame for a top-level layer. */
+export function parentPxSize(
+  layer: ComposeLayerRecord,
+  layers: readonly ComposeLayerRecord[],
+  frameW: number,
+  frameH: number
+): { w: number; h: number } {
+  const parent = layer.parentId
+    ? layers.find((l) => l.id === layer.parentId)
+    : undefined;
+  if (!parent || parent.kind === 'compose_scene')
+    return { w: frameW, h: frameH };
+  return layerPxSize(parent, layers, frameW, frameH);
 }

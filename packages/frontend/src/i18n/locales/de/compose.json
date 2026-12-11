@@ -95,10 +95,6 @@
     "anchorRight": "Rechts",
     "anchorTop": "Oben",
     "anchorBottom": "Unten",
-    "anchorTopLeft": "Oben links",
-    "anchorTopRight": "Oben rechts",
-    "anchorBottomLeft": "Unten links",
-    "anchorBottomRight": "Unten rechts",
     "sectionRotation": "Drehung",
     "sectionVisibility": "Sichtbarkeit",
     "labelVisible": "Sichtbar",
@@ -175,6 +171,17 @@
         "space": "Wiederholen (mit Abstand)"
       },
       "fill": "Auch die Bildmitte zeigen"
+    },
+    "anchor": {
+      "top-left": "Oben links",
+      "top-center": "Oben",
+      "top-right": "Oben rechts",
+      "center-left": "Links",
+      "center-center": "Mitte",
+      "center-right": "Rechts",
+      "bottom-left": "Unten links",
+      "bottom-center": "Unten",
+      "bottom-right": "Unten rechts"
     }
   },
   "stack": {

@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/editorStore';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 import { previewLayerFields } from '../../mesh/layerWrites';
 import { setSnapGuides, clearSnapGuides } from './composeSnap';
+import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
 
 const PREVIEW_INTERVAL_MS = 33; // ~30 Hz cap on outgoing layer previews
 
@@ -71,7 +72,7 @@ export function snapLayerMove(
   let y = yVal;
 
   let xPx = toPxBasis(xVal, cfg, 'xUnit', fw);
-  const left = layer.anchorH === 'right' ? fw - xPx - wPx : xPx;
+  const left = edgeFromAnchor(layer.anchorH, xPx, wPx, fw);
   const sX = bestSnap(
     [left, left + wPx / 2, left + wPx],
     [0, fw / 2, fw],
@@ -79,17 +80,17 @@ export function snapLayerMove(
   );
   if (sX) {
     const newLeft = left + sX.delta;
-    xPx = layer.anchorH === 'right' ? fw - newLeft - wPx : newLeft;
+    xPx = anchorFromEdge(layer.anchorH, newLeft, wPx, fw);
     x = fromPxBasis(xPx, cfg, 'xUnit', fw);
     vx.push(sX.guide);
   }
 
   let yPx = toPxBasis(yVal, cfg, 'yUnit', fh);
-  const top = layer.anchorV === 'bottom' ? fh - yPx - hPx : yPx;
+  const top = edgeFromAnchor(layer.anchorV, yPx, hPx, fh);
   const sY = bestSnap([top, top + hPx / 2, top + hPx], [0, fh / 2, fh], thresh);
   if (sY) {
     const newTop = top + sY.delta;
-    yPx = layer.anchorV === 'bottom' ? fh - newTop - hPx : newTop;
+    yPx = anchorFromEdge(layer.anchorV, newTop, hPx, fh);
     y = fromPxBasis(yPx, cfg, 'yUnit', fh);
     hy.push(sY.guide);
   }
@@ -177,7 +178,7 @@ function makePreviewEmitter(id: string) {
  *  For position: positive offset means "away from the anchored edge". */
 function anchorSigns(layer: ComposeLayerRecord): { sx: number; sy: number } {
   return {
-    sx: layer.anchorH === 'right' ? -1 : 1,
+    sx: layer.anchorH === 'right' ? -1 : 1, // centre: +x is right, like left
     sy: layer.anchorV === 'bottom' ? -1 : 1,
   };
 }
@@ -286,8 +287,6 @@ export function startResize(
   const fh = frame?.height ?? 0;
   const wUnit = (d: number) => deltaInUnit(d, layer.config, 'widthUnit', fw);
   const hUnit = (d: number) => deltaInUnit(d, layer.config, 'heightUnit', fh);
-  const xUnit = (d: number) => deltaInUnit(d, layer.config, 'xUnit', fw);
-  const yUnit = (d: number) => deltaInUnit(d, layer.config, 'yUnit', fh);
   const start = {
     x: e.clientX,
     y: e.clientY,
@@ -306,17 +305,14 @@ export function startResize(
 
   // Project screen-space deltas onto the layer's local axes so rotated layers
   // resize along their own edges. The layer's orientation in screen space is its
-  // own rotation plus the parent's accumulated rotation. Anchor-aware position
-  // adjustment ensures that dragging the far edge from the anchor leaves the
-  // anchored edge pinned. (For rotated layers we don't fully compensate the
-  // centre shift, so the layer grows from its centre rather than its opposite
-  // edge — acceptable for v1.)
+  // own rotation plus the parent's accumulated rotation. Axis-aligned, the
+  // edge opposite the dragged one stays put, whatever the anchor. (A rotated
+  // layer only changes size; its position isn't compensated.)
   const rad = (frame?.angle ?? 0) + (layer.rotation * Math.PI) / 180;
   const cosR = Math.cos(rad);
   const sinR = Math.sin(rad);
   const scale = frame?.scale ?? 1;
-  // Only the axis-aligned case can pin the anchored edge while moving the near
-  // edge; once the layer (or any ancestor) is rotated we grow from the centre.
+  // Only the axis-aligned case can pin the opposite edge.
   const axisAligned = Math.abs(rad) < 1e-6;
   // Start geometry in the parent's canonical px — the basis for edge snapping.
   const startWpx = toPxBasis(start.w, layer.config, 'widthUnit', fw);
@@ -330,105 +326,71 @@ export function startResize(
     const dxl = cosR * dxs + sinR * dys;
     const dyl = -sinR * dxs + cosR * dys;
     const patch: Partial<ComposeLayerRecord> = {};
-
-    // Horizontal
-    if (touchesEast) {
-      // East = visual right edge. anchorH=left → far edge, grows by dxl.
-      // anchorH=right → anchored edge, ideally no-op (we just no-op here).
-      if (layer.anchorH === 'left') {
-        patch.width = Math.max(0, start.w + wUnit(dxl));
-      }
-    } else if (touchesWest) {
-      // West = visual left edge. anchorH=left → near edge, width shrinks/grows AND x shifts.
-      // anchorH=right → far edge, grows by -dxl.
-      if (layer.anchorH === 'right') {
-        patch.width = Math.max(0, start.w - wUnit(dxl));
-      } else if (axisAligned) {
-        patch.width = Math.max(0, start.w - wUnit(dxs));
-        patch.x = start.lx + xUnit(dxs);
-      }
-    }
-
-    // Vertical
-    if (touchesSouth) {
-      if (layer.anchorV === 'top') {
-        patch.height = Math.max(0, start.h + hUnit(dyl));
-      }
-    } else if (touchesNorth) {
-      if (layer.anchorV === 'bottom') {
-        patch.height = Math.max(0, start.h - hUnit(dyl));
-      } else if (axisAligned) {
-        patch.height = Math.max(0, start.h - hUnit(dys));
-        patch.y = start.ly + yUnit(dys);
-      }
-    }
-
-    // Snap the moving edge(s) to the parent box's edges + centre. Only in the
-    // axis-aligned case (a rotated resize grows from the centre, where parent
-    // edge lines aren't meaningful). Off when the toggle is disabled or Alt held.
-    const snapOn =
-      axisAligned &&
-      fw > 0 &&
-      fh > 0 &&
-      !ev.altKey &&
-      useEditorStore.getState().composeSnapEnabled;
     let guides = { vx: [] as number[], hy: [] as number[] };
-    if (snapOn && (patch.width != null || patch.height != null)) {
-      const thresh = SNAP_SCREEN_PX / (scale || 1);
-      const wPx =
-        patch.width != null
-          ? toPxBasis(patch.width, layer.config, 'widthUnit', fw)
-          : startWpx;
-      const xPx =
-        patch.x != null
-          ? toPxBasis(patch.x, layer.config, 'xUnit', fw)
-          : startXpx;
-      const left0 = layer.anchorH === 'right' ? fw - xPx - wPx : xPx;
-      const hPx =
-        patch.height != null
-          ? toPxBasis(patch.height, layer.config, 'heightUnit', fh)
-          : startHpx;
-      const yPx =
-        patch.y != null
-          ? toPxBasis(patch.y, layer.config, 'yUnit', fh)
-          : startYpx;
-      const top0 = layer.anchorV === 'bottom' ? fh - yPx - hPx : yPx;
-      const snapped = snapResizeBox(
-        { left: left0, right: left0 + wPx, top: top0, bottom: top0 + hPx },
-        {
-          e: touchesEast && patch.width != null,
-          w: touchesWest && patch.width != null,
-          n: touchesNorth && patch.height != null,
-          s: touchesSouth && patch.height != null,
-        },
-        fw,
-        fh,
-        thresh
-      );
-      guides = { vx: snapped.vx, hy: snapped.hy };
-      if (patch.width != null) {
-        patch.width = fromPxBasis(
-          Math.max(0, snapped.right - snapped.left),
-          layer.config,
-          'widthUnit',
+
+    if (!axisAligned || fw <= 0 || fh <= 0) {
+      // Rotated (or no parent frame to measure against): only the size
+      // changes, along the layer's own axes; the position stays.
+      if (touchesEast) patch.width = Math.max(0, start.w + wUnit(dxl));
+      else if (touchesWest) patch.width = Math.max(0, start.w - wUnit(dxl));
+      if (touchesSouth) patch.height = Math.max(0, start.h + hUnit(dyl));
+      else if (touchesNorth) patch.height = Math.max(0, start.h - hUnit(dyl));
+    } else {
+      // Axis-aligned: move the dragged edges of the box in parent px — the
+      // opposite edge stays put, whatever the anchor — then express the box
+      // back as size + anchored offset.
+      const left0 = edgeFromAnchor(layer.anchorH, startXpx, startWpx, fw);
+      const top0 = edgeFromAnchor(layer.anchorV, startYpx, startHpx, fh);
+      let box = {
+        left: left0,
+        right: left0 + startWpx,
+        top: top0,
+        bottom: top0 + startHpx,
+      };
+      if (touchesEast) box.right = Math.max(box.left, box.right + dxs);
+      else if (touchesWest) box.left = Math.min(box.right, box.left + dxs);
+      if (touchesSouth) box.bottom = Math.max(box.top, box.bottom + dys);
+      else if (touchesNorth) box.top = Math.min(box.bottom, box.top + dys);
+
+      // Snap the moving edge(s) to the parent box's edges + centre. Off when
+      // the toggle is disabled or Alt held.
+      if (!ev.altKey && useEditorStore.getState().composeSnapEnabled) {
+        const snapped = snapResizeBox(
+          box,
+          {
+            e: touchesEast,
+            w: touchesWest,
+            n: touchesNorth,
+            s: touchesSouth,
+          },
+          fw,
+          fh,
+          SNAP_SCREEN_PX / (scale || 1)
+        );
+        guides = { vx: snapped.vx, hy: snapped.hy };
+        box = snapped;
+      }
+
+      const cfg = layer.config;
+      if (touchesEast || touchesWest) {
+        const wPx = Math.max(0, box.right - box.left);
+        patch.width = fromPxBasis(wPx, cfg, 'widthUnit', fw);
+        patch.x = fromPxBasis(
+          anchorFromEdge(layer.anchorH, box.left, wPx, fw),
+          cfg,
+          'xUnit',
           fw
         );
-        patch.x =
-          layer.anchorH === 'left'
-            ? fromPxBasis(snapped.left, layer.config, 'xUnit', fw)
-            : fromPxBasis(fw - snapped.right, layer.config, 'xUnit', fw);
       }
-      if (patch.height != null) {
-        patch.height = fromPxBasis(
-          Math.max(0, snapped.bottom - snapped.top),
-          layer.config,
-          'heightUnit',
+      if (touchesNorth || touchesSouth) {
+        const hPx = Math.max(0, box.bottom - box.top);
+        patch.height = fromPxBasis(hPx, cfg, 'heightUnit', fh);
+        patch.y = fromPxBasis(
+          anchorFromEdge(layer.anchorV, box.top, hPx, fh),
+          cfg,
+          'yUnit',
           fh
         );
-        patch.y =
-          layer.anchorV === 'top'
-            ? fromPxBasis(snapped.top, layer.config, 'yUnit', fh)
-            : fromPxBasis(fh - snapped.bottom, layer.config, 'yUnit', fh);
       }
     }
     setSnapGuides(guides);

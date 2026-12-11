@@ -95,10 +95,6 @@
     "anchorRight": "Right",
     "anchorTop": "Top",
     "anchorBottom": "Bottom",
-    "anchorTopLeft": "Top-left",
-    "anchorTopRight": "Top-right",
-    "anchorBottomLeft": "Bottom-left",
-    "anchorBottomRight": "Bottom-right",
     "sectionRotation": "Rotation",
     "sectionVisibility": "Visibility",
     "labelVisible": "Visible",
@@ -175,6 +171,17 @@
         "space": "Repeat (spaced)"
       },
       "fill": "Show the image’s middle too"
+    },
+    "anchor": {
+      "top-left": "Top-left",
+      "top-center": "Top",
+      "top-right": "Top-right",
+      "center-left": "Left",
+      "center-center": "Centre",
+      "center-right": "Right",
+      "bottom-left": "Bottom-left",
+      "bottom-center": "Bottom",
+      "bottom-right": "Bottom-right"
     }
   },
   "stack": {

@@ -75,15 +75,20 @@ Select a layer and use the **Properties** panel to set its position, size, and
 rotation. All values default to pixels, but you can switch to percentage units
 to make a layer scale with the output resolution.
 
-A layer nested in a group measures its percent against the group's box, so it
-scales when the group is resized. A **text** layer's font size can be in **%**
+Percent is always relative to the layer's parent: a top-level layer measures
+against the canvas, a layer nested in a group against the group's box, so it
+scales when the group is resized. Switching a value between px and % keeps the
+layer where it is. A **text** layer's font size can be in **%**
 too — percent of the layer's height — so the text grows and shrinks with its
 layer.
 
-The **Anchor** setting controls which corner or edge of the layer is treated as
-its reference point when you type a position. For example, anchoring to the
-bottom-right corner and setting X/Y to zero snaps the layer to the bottom-right
-of the canvas.
+The **Anchor** setting controls which corner, edge or centre of the parent (the
+canvas, for a top-level layer) X/Y measure from. For example, anchoring to the
+bottom-right corner and setting X/Y to zero puts the layer in the bottom-right
+corner. With a **centre** anchor, X/Y are the distance from the parent's centre to
+the layer's centre, so X/Y = 0 centres the layer — and it stays centred when the
+parent changes size. Switching the anchor keeps the layer where it is; only the
+numbers change.
 
 When you drag **or resize** a layer in the preview it **snaps** to the centre and
 edges of its parent (the whole canvas, for a top-level layer): the layer's own
