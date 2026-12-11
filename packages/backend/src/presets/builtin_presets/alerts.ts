@@ -221,7 +221,9 @@ const ALERT_BASES: AlertBase[] = [
     eventKind: 'overlive_subscription',
     textPort: 'displayName',
     caption: 'New Subscriber',
-    eventConfig: { account: '', tier: '', isGift: '' },
+    // Gifted subs have their own (gift) event; counting each recipient here too
+    // fired a Sub alert per gifted sub on top of the gift alert.
+    eventConfig: { account: '', tier: '', isGift: 'false', resub: '' },
     blurb:
       'Queued subscription overlay: badge + subscriber name fade in/out with a sound via overlive_subscription.',
   },

@@ -63,6 +63,16 @@ out. Alerts that arrive at once wait in a queue and play one after another.
   a **Named trigger**. A named trigger is
   sent by an Action's _send trigger_ option or by a _Send Trigger_ node in any
   logic graph; set the same **Trigger name** here.
+- **Sub filters** — for a **Sub** alert: the **Tier**, **Gifted** (a new Sub
+  alert leaves gifted subs out, because a gift already has its own **Gift subs**
+  event — otherwise each gifted sub would show a Sub alert as well), **New or
+  resub**, and **At least months**. Twitch only reports a resub when the viewer
+  shares their resub message in chat. A resub alert can show `${months}` and
+  `${streak}` in its message.
+- **Gift filters** — for a **Gift subs** alert: **Gift size** (a single gifted
+  sub, or a gift bomb of 2 or more), **At least subs** and the **Tier**. To show
+  single gifts and gift bombs differently, add two alerts with different gift
+  sizes. The message can use `${count}`.
 - **Message** — the text, with placeholders such as `${displayName}` filled from
   the event (for a raid also `${viewerCount}`; for a named trigger any field of
   what was sent with it, or `${payload}` for plain text).
@@ -157,6 +167,21 @@ The latest follows, subs, gifted subs, bits, tips and raids, newest first. Turn
 each kind on or off, change the text shown with it, and how many **Entries** are
 shown. **Keep** clears the list when the stream starts, or keeps it across
 streams.
+
+The **Template** picks the look: a list, a ticker, the newest entry large
+(**Latest only**) or on one line, or **Latest of each kind** — one row per kind
+that is on, such as the latest follower and the latest sub. To show only the
+latest follower, turn every other kind off. The list keeps the newest
+**Entries**, so for **Latest of each kind** raise it if a rarer kind drops out.
+
+Under **Look**: the **Font** (pick from the list, or type any font installed
+where the overlay runs — on the streaming PC for OBS), size and colours, and the
+rows' **background**, **corners**, **space between rows**, **padding**, **name
+weight** and **text shadow**. Corners, space and padding take CSS sizes such as
+`8px` or `6px 10px`.
+
+The list is kept across restarts of vspark; events from before it was set up
+are not loaded.
 
 ### Top supporters {#top}
 

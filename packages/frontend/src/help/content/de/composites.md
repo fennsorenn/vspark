@@ -66,6 +66,18 @@ Warteschlange und laufen nacheinander.
   auf deinem verbundenen Konto, oder ein **Benannter Auslöser**. Den sendet die Option _Auslöser senden_ einer Aktion oder ein
   Knoten _Send Trigger_ in einem beliebigen Logik-Graphen; trage hier denselben
   **Namen des Auslösers** ein.
+- **Abo-Filter** – bei einem **Abo**-Alert: die **Stufe**, **Geschenkt** (ein
+  neuer Abo-Alert lässt verschenkte Abos weg, weil ein Geschenk schon sein
+  eigenes Ereignis **verschenkte Abos** hat – sonst zeigte jedes verschenkte Abo
+  zusätzlich einen Abo-Alert), **Neu oder Verlängerung** und **Mindestens
+  Monate**. Twitch meldet eine Verlängerung nur, wenn die Person ihre
+  Verlängerungsnachricht im Chat teilt. Ein Verlängerungs-Alert kann `${months}`
+  und `${streak}` in seiner Nachricht zeigen.
+- **Geschenk-Filter** – bei einem Alert für **verschenkte Abos**:
+  **Geschenkgröße** (ein einzelnes Geschenk-Abo oder eine Geschenk-Bombe ab 2),
+  **Mindestens Abos** und die **Stufe**. Um einzelne Geschenke und
+  Geschenk-Bomben unterschiedlich zu zeigen, lege zwei Alerts mit verschiedenen
+  Geschenkgrößen an. Die Nachricht kann `${count}` verwenden.
 - **Nachricht** – der Text, mit Platzhaltern wie `${displayName}`, die aus dem
   Ereignis gefüllt werden (bei einem Raid auch `${viewerCount}`; bei einem
   benannten Auslöser jedes Feld dessen, was mitgeschickt wurde, oder
@@ -171,6 +183,22 @@ Die neuesten Follows, Abos, verschenkten Abos, Bits, Trinkgelder und Raids, das
 neueste zuerst. Schalte jede Art an oder aus, ändere den Text dazu und wie viele
 **Einträge** angezeigt werden. **Behalten** leert die Liste beim Streamstart oder
 behält sie über Streams hinweg.
+
+Die **Vorlage** wählt das Aussehen: eine Liste, ein Laufband, der neueste
+Eintrag groß (**Nur das Neueste**) oder in einer Zeile, oder **Das Neueste je
+Art** – eine Zeile pro eingeschalteter Art, etwa der neueste Follower und das
+neueste Abo. Um nur den neuesten Follower zu zeigen, schalte alle anderen Arten
+aus. Die Liste behält die neuesten **Einträge**; erhöhe sie bei **Das Neueste je
+Art**, falls eine seltenere Art herausfällt.
+
+Unter **Aussehen**: die **Schriftart** (aus der Liste wählen oder eine beliebige
+Schrift eintippen, die dort installiert ist, wo das Overlay läuft – für OBS auf
+dem Streaming-PC), Größe und Farben sowie für die Zeilen **Hintergrund**,
+**Ecken**, **Abstand zwischen Zeilen**, **Abstand innen**, **Namensstärke** und
+**Textschatten**. Ecken und Abstände nehmen CSS-Größen wie `8px` oder `6px 10px`.
+
+Die Liste bleibt über Neustarts von vspark erhalten; Ereignisse von bevor sie
+eingerichtet wurde, werden nicht geladen.
 
 ### Top-Unterstützer {#top}
 

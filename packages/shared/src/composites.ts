@@ -27,6 +27,7 @@ import { pluginKey, qualifyForm } from './actionCore.js';
 import {
   AD_LOOKS,
   GOAL_LOOKS,
+  LIST_VARS,
   RECENT_LOOKS,
   TOP_LOOKS,
   chatLooks,
@@ -185,6 +186,11 @@ export interface SettingLink {
   part: string;
   path: string;
   cssVar?: string;
+  /** For a `cssVar` link added after widgets were placed: the value read when
+   *  the CSS does not declare the property yet (instead of "unavailable").
+   *  Writing then brings a widget still on a built-in look up to that look's
+   *  current code (which declares it), or adds the declaration. */
+  cssDefault?: string;
 }
 
 /** One field write: a dotted path on a document, `null` deletes a keyed
@@ -252,7 +258,8 @@ export interface CompositeSetting extends FieldExtras {
    *  editor suggests existing names (any new one is still taken). `variable`
    *  is a name in the shared scope; `triggerBase` the common start of a set of
    *  triggers (`<base> start`, `<base> pause`, …). */
-  suggest?: 'trigger' | 'triggerBase' | 'variable';
+  /** `font`: font names (common web-safe ones and the installed fonts). */
+  suggest?: 'trigger' | 'triggerBase' | 'variable' | 'font';
   /** `template`: the looks to choose from; the first is the placed one. */
   presets?: TemplatePreset[];
   /** `records`: an entry's fields, new-entry values and labels (as on
@@ -319,7 +326,38 @@ function readLink(v: CompositeView, def: CompositeTypeDef, l: SettingLink) {
   const raw = getPath(p.doc, l.path);
   // A CSS link needs its declaration to write into; a plain field that is
   // merely unset (a caption with no font yet) reads as null, not as gone.
-  return l.cssVar ? readCssVar(raw, l.cssVar) : (raw ?? null);
+  if (!l.cssVar) return raw ?? null;
+  const cur = readCssVar(raw, l.cssVar);
+  return cur === undefined &&
+    typeof raw === 'string' &&
+    l.cssDefault !== undefined
+    ? l.cssDefault
+    : cur;
+}
+
+/** `css` declaring `name` so a link can write it: the template setting's
+ *  current built-in look (re-applied, keeping every value) when the widget is
+ *  still on one, else the declaration added to the first rule. */
+function declareCssVar(
+  v: CompositeView,
+  def: CompositeTypeDef,
+  l: SettingLink,
+  css: string
+): string {
+  const tpl = def.settings.find(
+    (o) =>
+      o.control === 'template' &&
+      o.links?.[1]?.part === l.part &&
+      o.links?.[1]?.path === l.path
+  );
+  const tplLink = tpl?.links?.[0];
+  const template = tplLink ? readLink(v, def, tplLink) : undefined;
+  if (tpl?.presets && typeof template === 'string') {
+    const preset = matchTemplatePreset(tpl.presets, { template, css });
+    if (preset && readCssVar(preset.css, l.cssVar!) !== undefined)
+      return applyTemplatePreset(preset, css).css;
+  }
+  return css.replace('{', `{ ${l.cssVar}: ${l.cssDefault ?? ''};`);
 }
 
 /** A setting's current value: read through its first link. Undefined when
@@ -373,9 +411,13 @@ export function writeSetting(
     const p = partDoc(v, def, l.part);
     if (!p) continue;
     if (l.cssVar) {
-      const css = getPath(p.doc, l.path);
-      if (typeof css !== 'string' || readCssVar(css, l.cssVar) === undefined)
-        continue;
+      const raw = getPath(p.doc, l.path);
+      if (typeof raw !== 'string') continue;
+      let css: string = raw;
+      if (readCssVar(css, l.cssVar) === undefined) {
+        if (l.cssDefault === undefined) continue;
+        css = declareCssVar(v, def, l, css);
+      }
       out.push({
         rtype: p.rtype,
         id: p.id,
@@ -389,7 +431,7 @@ export function writeSetting(
 
 // ── Template presets ────────────────────────────────────────────────────────
 
-const CSS_VAR_DECL = /(--[\w-]+\s*:)[^;}]*/g;
+const CSS_VAR_DEL = /--[\w-]+\s*:[^;}]*;?/g;
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** The preset a template value is (compared with whitespace collapsed and
@@ -399,14 +441,14 @@ export function matchTemplatePreset(
   presets: readonly TemplatePreset[],
   value: TemplateValue
 ): TemplatePreset | null {
+  // Declarations are dropped whole, not just their values: a look that gained
+  // a property since a widget was placed still matches that widget.
+  const strip = (c: string) => squash(c.replace(CSS_VAR_DEL, ''));
   const tpl = squash(value.template);
-  const css = squash(value.css.replace(CSS_VAR_DECL, '$1'));
+  const css = strip(value.css);
   return (
-    presets.find(
-      (p) =>
-        squash(p.template) === tpl &&
-        squash(p.css.replace(CSS_VAR_DECL, '$1')) === css
-    ) ?? null
+    presets.find((p) => squash(p.template) === tpl && strip(p.css) === css) ??
+    null
   );
 }
 
@@ -625,14 +667,17 @@ export const ALERT_TRIGGER_SPECS: Record<AlertTrigger, TriggerSpec> = {
     defaultConfig: { account: '', currencyKind: 'bits', rewardId: '' },
     dataPort: 'data',
   },
+  // Gifted subs have their own (gift) event — Twitch also sends one sub per
+  // recipient, so a Sub alert that took gifted subs fired once per recipient on
+  // top of the gift alert (decided, user 2026-12-10: gifts don't trigger subs).
   sub: {
     kind: 'overlive_subscription',
-    defaultConfig: { account: '', tier: '', isGift: '' },
+    defaultConfig: { account: '', tier: '', isGift: 'false', resub: '' },
     dataPort: 'data',
   },
   gift: {
     kind: 'overlive_gift_bomb',
-    defaultConfig: { account: '' },
+    defaultConfig: { account: '', size: '', minCount: 0, tier: '' },
     dataPort: 'data',
   },
   follow: {
@@ -932,6 +977,48 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
       links: [{ part: 'queue', path: evPath('isGift') }],
       when: (read) => read('trigger') === 'sub',
     },
+    {
+      key: 'resub',
+      control: 'select',
+      group: 'trigger',
+      options: ['', 'new', 'resub'],
+      links: [{ part: 'queue', path: evPath('resub') }],
+      when: (read) => read('trigger') === 'sub',
+    },
+    {
+      key: 'minMonths',
+      control: 'number',
+      group: 'trigger',
+      min: 0,
+      step: 1,
+      links: [{ part: 'queue', path: evPath('minMonths') }],
+      when: (read) => read('trigger') === 'sub',
+    },
+    {
+      key: 'giftSize',
+      control: 'select',
+      group: 'trigger',
+      options: ['', 'single', 'multiple'],
+      links: [{ part: 'queue', path: evPath('size') }],
+      when: (read) => read('trigger') === 'gift',
+    },
+    {
+      key: 'minCount',
+      control: 'number',
+      group: 'trigger',
+      min: 0,
+      step: 1,
+      links: [{ part: 'queue', path: evPath('minCount') }],
+      when: (read) => read('trigger') === 'gift',
+    },
+    {
+      key: 'giftTier',
+      control: 'select',
+      group: 'trigger',
+      options: ['', 'tier1', 'tier2', 'tier3'],
+      links: [{ part: 'queue', path: evPath('tier') }],
+      when: (read) => read('trigger') === 'gift',
+    },
     // ── Text ──
     {
       key: 'message',
@@ -945,6 +1032,7 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
     {
       key: 'fontFamily',
       control: 'text',
+      suggest: 'font',
       group: 'text',
       links: [{ part: 'caption', path: 'config.fontFamily' }],
     },
@@ -1278,6 +1366,7 @@ const chatLookSettings = (
   {
     key: 'fontFamily',
     control: 'text',
+    suggest: 'font',
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-font' }],
   },
@@ -1630,6 +1719,7 @@ const widgetLook = (
   {
     key: 'fontFamily',
     control: 'text',
+    suggest: 'font',
     group: 'look',
     links: [{ part: 'panel', path: 'config.css', cssVar: '--w-font' }],
   },
@@ -1666,6 +1756,41 @@ const widgetLook = (
       ]
     : []),
 ];
+
+/** Row look of the list widgets (recent events): custom properties their
+ *  looks declare. Added after widgets were placed, so each carries its
+ *  default (`cssDefault`) — see `LIST_VARS` in compositeLooks. */
+const listLook = (): CompositeSetting[] => {
+  const v = (
+    key: string,
+    cssVar: keyof typeof LIST_VARS,
+    control: CompositeSetting['control'],
+    extra: Partial<CompositeSetting> = {}
+  ): CompositeSetting => ({
+    key,
+    control,
+    group: 'look',
+    links: [
+      {
+        part: 'panel',
+        path: 'config.css',
+        cssVar,
+        cssDefault: LIST_VARS[cssVar],
+      },
+    ],
+    ...extra,
+  });
+  return [
+    v('rowColor', '--w-row', 'color'),
+    v('rowRadius', '--w-radius', 'text'),
+    v('rowGap', '--w-gap', 'text'),
+    v('rowPadding', '--w-pad', 'text'),
+    v('nameWeight', '--w-weight', 'select', {
+      options: ['400', '600', '700', '800', '900'],
+    }),
+    v('shadowColor', '--w-shadow', 'color'),
+  ];
+};
 
 const cfgPath = (node: string, port: string) =>
   `descriptor.nodes.${node}.defaultConfig.${port}`;
@@ -2187,6 +2312,7 @@ export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
     ),
     templateSetting(RECENT_LOOKS),
     ...widgetLook(true),
+    ...listLook(),
   ],
 };
 

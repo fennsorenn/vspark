@@ -155,9 +155,12 @@ export function CooldownField({
 export function CounterField({
   value,
   onSetting,
+  perUserAvailable = false,
 }: {
   value: unknown;
   onSetting: OnSetting;
+  /** The trigger knows the chatter, so the count can be kept per chatter. */
+  perUserAvailable?: boolean;
 }) {
   const { t } = useTranslation('actions');
   const sharedNames = useVariableNames('');
@@ -201,6 +204,16 @@ export function CounterField({
               onChange={(v) => onSetting('counter.persistent', v)}
             />
           </Field>
+          {perUserAvailable && (
+            <Field label="" hint={t('form.counterPerUserHint')}>
+              <SettingCheck
+                className="vs-action-counter-per-user"
+                checked={c.perUser === true}
+                label={t('form.counterPerUser')}
+                onChange={(v) => onSetting('counter.perUser', v)}
+              />
+            </Field>
+          )}
         </>
       )}
     </div>
