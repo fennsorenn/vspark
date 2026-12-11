@@ -117,7 +117,7 @@ export function UpdatesPanel({ onBusyChange }: Props) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '10px 14px',
+          padding: '0 0 10px',
           borderBottom: '1px solid #2a2a2a',
         }}
       >
@@ -141,7 +141,7 @@ export function UpdatesPanel({ onBusyChange }: Props) {
 
       <div
         style={{
-          padding: '12px 14px',
+          padding: '12px 0',
           display: 'flex',
           flexDirection: 'column',
           gap: 10,
