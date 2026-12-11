@@ -20,6 +20,11 @@ export interface BlendshapeInterceptorEntry {
 class BlendshapeInterceptorRegistry {
   private readonly _chains = new Map<string, BlendshapeInterceptorEntry[]>();
   private _seq = 0;
+  /** Index in the node's chain of the interceptor that is running now. The
+   *  terminal reports only a priority, and two interceptors may share one —
+   *  finding "the first with a lower priority" skipped the second of a pair
+   *  (two calibration behaviors on one avatar: one silently did nothing). */
+  private readonly _running = new Map<string, number>();
 
   register(
     nodeId: string,
@@ -53,7 +58,7 @@ class BlendshapeInterceptorRegistry {
   start(nodeId: string, blendshapes: Blendshapes): boolean {
     const chain = this._chains.get(nodeId);
     if (!chain || chain.length === 0) return false;
-    chain[0].fire(nodeId, blendshapes, chain[0].priority);
+    this._fire(nodeId, chain, 0, blendshapes);
     return true;
   }
 
@@ -68,12 +73,33 @@ class BlendshapeInterceptorRegistry {
     broadcast: (nodeId: string, blendshapes: Blendshapes) => void
   ): void {
     const chain = this._chains.get(nodeId);
-    const next = chain?.find((e) => e.priority < currentPriority);
-    if (next) {
-      next.fire(nodeId, blendshapes, next.priority);
+    const at = this._running.get(nodeId);
+    // The running entry is known unless the chain changed mid-run; then fall
+    // back to "the next lower priority".
+    const nextIdx =
+      chain && at !== undefined && chain[at]?.priority === currentPriority
+        ? at + 1
+        : (chain?.findIndex((e) => e.priority < currentPriority) ?? -1);
+    if (chain && nextIdx >= 0 && nextIdx < chain.length) {
+      this._fire(nodeId, chain, nextIdx, blendshapes);
     } else {
+      this._running.delete(nodeId);
       broadcast(nodeId, blendshapes);
     }
+  }
+
+  private _fire(
+    nodeId: string,
+    chain: {
+      priority: number;
+      fire: (n: string, v: never, p: number) => void;
+    }[],
+    idx: number,
+    value: unknown
+  ): void {
+    this._running.set(nodeId, idx);
+    const e = chain[idx]!;
+    e.fire(nodeId, value as never, e.priority);
   }
 }
 

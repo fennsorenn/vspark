@@ -17,6 +17,11 @@ export interface InterceptorEntry {
 class PoseInterceptorRegistry {
   private readonly _chains = new Map<string, InterceptorEntry[]>();
   private _seq = 0;
+  /** Index in the node's chain of the interceptor that is running now. The
+   *  terminal reports only a priority, and two interceptors may share one —
+   *  finding "the first with a lower priority" skipped the second of a pair
+   *  (two calibration behaviors on one avatar: one silently did nothing). */
+  private readonly _running = new Map<string, number>();
 
   register(
     nodeId: string,
@@ -47,7 +52,7 @@ class PoseInterceptorRegistry {
   start(nodeId: string, pose: NormalizedPose): boolean {
     const chain = this._chains.get(nodeId);
     if (!chain || chain.length === 0) return false;
-    chain[0].fire(nodeId, pose, chain[0].priority);
+    this._fire(nodeId, chain, 0, pose);
     return true;
   }
 
@@ -63,12 +68,33 @@ class PoseInterceptorRegistry {
   ): void {
     const chain = this._chains.get(nodeId);
     // Find first entry with strictly lower priority than currentPriority.
-    const next = chain?.find((e) => e.priority < currentPriority);
-    if (next) {
-      next.fire(nodeId, pose, next.priority);
+    const at = this._running.get(nodeId);
+    // The running entry is known unless the chain changed mid-run; then fall
+    // back to "the next lower priority".
+    const nextIdx =
+      chain && at !== undefined && chain[at]?.priority === currentPriority
+        ? at + 1
+        : (chain?.findIndex((e) => e.priority < currentPriority) ?? -1);
+    if (chain && nextIdx >= 0 && nextIdx < chain.length) {
+      this._fire(nodeId, chain, nextIdx, pose);
     } else {
+      this._running.delete(nodeId);
       broadcast(nodeId, pose);
     }
+  }
+
+  private _fire(
+    nodeId: string,
+    chain: {
+      priority: number;
+      fire: (n: string, v: never, p: number) => void;
+    }[],
+    idx: number,
+    value: unknown
+  ): void {
+    this._running.set(nodeId, idx);
+    const e = chain[idx]!;
+    e.fire(nodeId, value as never, e.priority);
   }
 }
 
