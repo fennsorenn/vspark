@@ -244,14 +244,16 @@ Action sounds, TTS — `mesh/soundCues.ts`, `ViewerPage.tsx`), whatever scene it
 shows. Each open viewer (OBS browser source, output window, browser tab) plays to the
 local device as well, so with several viewers every sound plays several times.
 
-**Step 1 — Settings window** *(decided)*: one Settings window with tabs, opened by
+**Step 1 — Settings window** *(decided; **done** — merged to `dev` as bb0a4d83, 2026-12-11)*: one Settings window with tabs, opened by
 the existing settings button in the top bar. Tabs: **Audio** (new, step 2),
 **Accounts** (today's Overlive accounts modal), **Updates** (today's update
 settings), **Plugins** (today's plugins window). Connections stays in the top bar,
 as do undo/redo, media pickers, the assistant and audio preview. The existing
 content moves in unchanged.
+Shipped with tabs Accounts / Updates / Plugins (`SettingsWindow.tsx`; the Audio
+tab arrives with step 2). See [frontend.md](../modules/frontend.md#settings-window--componentseditorsettingswindowtsx).
 
-**Step 2 — Audio output** *(modes decided by the user; details marked "proposed"
+**Step 2 — Audio output** *(planned, not started; modes decided by the user; details marked "proposed"
 still need confirmation)*. A project setting on the Audio tab:
 
 - **Viewer: auto** — picks the outputs automatically: one Electron output window if

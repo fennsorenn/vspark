@@ -611,7 +611,7 @@ reply is accepted only from the addressee. Delivery is at most once, so a lost
 request or reply ends in `timeout`. Tests: `packages/mesh/test/control.test.ts`.
 
 App-level users (each a tab → own-server command, answered by the server, granted to
-the server's own tabs only): `plugin_command` (Plugins window, see
+the server's own tabs only): `plugin_command` (Settings → Plugins tab, see
 [plugins.md](plugins.md)) and `obs_command` (Add to OBS, see
 [obs.md](obs.md#3-tab--obs-commands--obs_command); branch
 `feature/obs-add-compose-scene`, not yet in `dev`).
@@ -1443,7 +1443,7 @@ existing scene-subtree grants route them cross-type:
 | `server_status` | `${kind}:${key}` | server-authored status (`mesh/status.ts`), see below |
 | `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. No parent — variables are project-wide. See [variables.md](variables.md) |
 | `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read all; peers we share content with read `name` only. See [plugins.md](plugins.md) |
-| `plugin_catalog` | plugin id | Plugins window rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server |
+| `plugin_catalog` | plugin id | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
 the server writes them.

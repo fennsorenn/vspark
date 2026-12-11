@@ -7,8 +7,9 @@ zip, and relaunches itself into the new version **in the same console**. The flo
 three places that must agree on a contract:
 
 - **Backend** — `packages/backend/src/routes/update.ts` (check / download / apply routes)
-- **Frontend** — `packages/frontend/src/components/editor/UpdateDialog.tsx` (channel
-  selector, release notes, progress bar, Update Now)
+- **Frontend** — `packages/frontend/src/components/editor/UpdatesPanel.tsx` (the Updates tab
+  of the Settings window, formerly `UpdateDialog.tsx`: channel selector, release notes,
+  progress bar, Update Now)
 - **Release packaging** — `.github/workflows/release.yml` generates the bundled
   supervising start script (`start.sh` / `start.bat`) and the release zip (which
   also carries the global key hook in `node_modules/` — see
@@ -115,7 +116,12 @@ progress (both `null` when no download is in flight).
 with code 42. The browser reloads on WS reconnect (handled by `useWsSync` /
 `editorStore` `pendingReload`).
 
-## Frontend (UpdateDialog)
+## Frontend (UpdatesPanel — Settings → Updates)
+
+- Opened via the top-bar Settings button or the update badge (`openSettings('updates')`);
+  see [frontend.md](frontend.md#settings-window--componentseditorsettingswindowtsx).
+- While a download runs the panel reports busy (`onBusyChange`), and the Settings
+  window then ignores Esc / backdrop so the poll-and-apply loop is not unmounted.
 
 - On open: `getUpdateStatus()` populates current version + channel.
 - Channel change: `putConfig({ channel })` then re-checks status and updates the store's
@@ -129,7 +135,7 @@ with code 42. The browser reloads on WS reconnect (handled by `useWsSync` /
 ## Extending / gotchas
 
 - **Adding a field to `UpdateStatus`** — update the interface in `shared/src/types.ts`,
-  set it on `_status` in `update.ts`, and read it in `UpdateDialog`.
+  set it on `_status` in `update.ts`, and read it in `UpdatesPanel`.
 - **Changing the sentinel code or zip path** — you must edit *both* `update.ts` and the
   inline start scripts in `release.yml`. There is no shared source of truth across the
   Node/shell boundary; the coupling is only documented (here and in code comments).
