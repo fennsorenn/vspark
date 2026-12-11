@@ -12,6 +12,12 @@ import { useTranslation } from 'react-i18next';
 import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
+  attachToBone,
+  detachFromBone,
+  syncBoneAttachmentVisibility,
+  type BoneAttachment,
+} from './boneAttach';
+import {
   OrbitControls,
   Grid,
   Line,
@@ -406,7 +412,9 @@ function _solveTwoBoneIk(
   midBone.updateWorldMatrix(true, false);
 }
 
-/** Imperatively parents a node's group into a VRM bone so it follows the bone's transform. */
+/** Imperatively parents a node's group into a VRM bone so it follows the bone's
+ *  transform. The group sits in a holder that carries the node's visibility,
+ *  and goes back where it came from on detach — see ./boneAttach.ts. */
 function BoneAttacher({
   avatarNodeId,
   boneName,
@@ -417,6 +425,14 @@ function BoneAttacher({
   nodeId: string;
 }) {
   const { scene } = useThree();
+  const attached = useRef<BoneAttachment | null>(null);
+  const detach = () => {
+    if (attached.current) detachFromBone(attached.current);
+    attached.current = null;
+  };
+
+  // Runs after every render (no deps) because the group and the VRM appear
+  // asynchronously; it only moves anything when the target changed.
   useEffect(() => {
     // Resolve the group AND the bone in *this* canvas only — the node and the
     // avatar are each rendered in every canvas, so using the global registries
@@ -424,18 +440,18 @@ function BoneAttacher({
     // leave a stray flat-mounted copy behind (the "duplicate" bug).
     const group = getNodeGroupForScene(nodeId, scene);
     const vrm = getVrmForScene(avatarNodeId, scene);
-    if (!group || !vrm) return;
-    const bone = vrm.humanoid.getRawBoneNode(boneName as VRMHumanBoneName);
-    if (!bone) return;
-    // Re-parent under the bone without touching the group's local transform:
-    // the node's position/rotation/scale (applied declaratively via props) then
-    // become bone-local, so translation and rotation are relative to bone space
-    // rather than being discarded.
-    bone.add(group);
-    return () => {
-      // Restore to scene root on detach so Three.js doesn't orphan it
-      scene.add(group);
-    };
+    const bone =
+      vrm?.humanoid.getRawBoneNode(boneName as VRMHumanBoneName) ?? null;
+    const a = attached.current;
+    if (a && a.group === group && a.bone === bone) return;
+    detach();
+    if (group && bone)
+      attached.current = attachToBone(group, bone, `bone-attach:${nodeId}`);
+  });
+  useEffect(() => detach, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useFrame(() => {
+    if (attached.current) syncBoneAttachmentVisibility(attached.current);
   });
   return null;
 }
@@ -5701,10 +5717,15 @@ function ModelNode({
   useApplyMeshFlags(outerRef, t.opacity, t.castShadow, t.receiveShadow);
   const ext = node.filePath?.split('.').pop()?.toLowerCase();
   const isGlb = Boolean(node.filePath && (ext === 'glb' || ext === 'gltf'));
-  // remote_object is an opaque wrapper around a peer's shared subtree — it has
-  // no model of its own, so skip the no-model placeholder box (it would float
-  // at the container origin alongside the projected content).
-  const isContainer = node.kind === 'remote_object';
+  // Containers have no model of their own, so they get no no-model placeholder
+  // box: a group is an invisible transform container, a scene instance shows
+  // its source scene, and remote_object is an opaque wrapper around a peer's
+  // shared subtree. The box used to show for groups — in the editor, in camera
+  // views and in the stream (decided, user 2026-12-10: hide it).
+  const isContainer =
+    node.kind === 'group' ||
+    node.kind === 'scene_instance' ||
+    node.kind === 'remote_object';
 
   useEffect(() => {
     if (!outerRef.current) return;
