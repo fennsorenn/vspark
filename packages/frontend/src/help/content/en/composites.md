@@ -81,6 +81,11 @@ out. Alerts that arrive at once wait in a queue and play one after another.
 - **Show for** — how long the alert stays up, fades included.
 - **Gap between** — how long the queue waits before the next alert.
 
+A new alert is built in percent of its own box: resize the alert (or the group
+it sits in, if that group is sized in percent) and the badge, the message and
+its font size scale with it. Its **Font size** is then in **%** of the
+message's height. Alerts placed before this keep their pixel sizes.
+
 ### Add-ons {#extensions}
 
 Plugins can add a section to an alert — for example a text-to-speech plugin

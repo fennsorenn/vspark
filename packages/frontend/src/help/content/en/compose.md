@@ -73,6 +73,11 @@ Select a layer and use the **Properties** panel to set its position, size, and
 rotation. All values default to pixels, but you can switch to percentage units
 to make a layer scale with the output resolution.
 
+A layer nested in a group measures its percent against the group's box, so it
+scales when the group is resized. A **text** layer's font size can be in **%**
+too — percent of the layer's height — so the text grows and shrinks with its
+layer.
+
 The **Anchor** setting controls which corner or edge of the layer is treated as
 its reference point when you type a position. For example, anchoring to the
 bottom-right corner and setting X/Y to zero snaps the layer to the bottom-right

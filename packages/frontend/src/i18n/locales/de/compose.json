@@ -128,6 +128,7 @@
     "sectionText": "Text",
     "labelContent": "Inhalt",
     "labelFontSize": "Schriftgröße",
+    "fontSizeUnitTitle": "Einheit der Schriftgröße: px oder % der Ebenenhöhe (wächst mit der Ebene mit)",
     "labelColor": "Farbe",
     "labelWeight": "Stärke",
     "labelAlign": "Ausrichtung",

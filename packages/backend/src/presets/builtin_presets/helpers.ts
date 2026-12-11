@@ -404,3 +404,12 @@ export const FEED_CHAT_CSS = `.chat { display:flex; flex-direction:column; justi
 .msg .name { font-weight:700; }
 .msg img { height:1.3em; vertical-align:-.25em; }
 @keyframes pop { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }`;
+
+/** Layer config marking x / y / width / height as % of the parent's box, so a
+ *  part scales when its group is resized. */
+export const PCT_BOX = {
+  xUnit: '%',
+  yUnit: '%',
+  widthUnit: '%',
+  heightUnit: '%',
+} as const;

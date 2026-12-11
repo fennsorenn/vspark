@@ -88,6 +88,12 @@ Warteschlange und laufen nacheinander.
   eingeschlossen.
 - **Abstand** – wie lange die Warteschlange bis zum nächsten Alert wartet.
 
+Ein neuer Alert ist in Prozent seines eigenen Rahmens aufgebaut: Änderst du die
+Größe des Alerts (oder der Gruppe, in der er liegt, wenn diese in Prozent
+bemessen ist), wachsen Bild, Nachricht und Schriftgröße mit. Seine
+**Schriftgröße** ist dann in **%** der Höhe der Nachricht. Vorher platzierte
+Alerts behalten ihre Pixelgrößen.
+
 ### Erweiterungen {#extensions}
 
 Plugins können einem Alert einen eigenen Abschnitt hinzufügen – zum Beispiel

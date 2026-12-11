@@ -23,6 +23,7 @@ import {
   type PreviewBg,
 } from './ComposeView';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
+import { convertFontSize, layerPxSize } from './composeHitTest';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -253,6 +254,19 @@ export function ComposeLayerProperties({
       [field]: converted,
       config: { ...layer.config, [unitKey]: unit },
     } as Partial<ComposeLayerRecord>);
+  };
+
+  /** Switch the text's font size between px and % of the layer's height,
+   *  converting the value so the text keeps its size on screen. */
+  const setFontSizeUnit = (unit: 'px' | '%') => {
+    const current = layer.config.fontSizeUnit === '%' ? '%' : 'px';
+    if (current === unit) return;
+    const size =
+      typeof layer.config.fontSize === 'number' ? layer.config.fontSize : 16;
+    const { h } = layerPxSize(layer, composeLayers, frameW, frameH);
+    if (h <= 0) return;
+    const fontSize = convertFontSize(size, h, unit);
+    commit({ config: { ...layer.config, fontSize, fontSizeUnit: unit } });
   };
 
   // Compact unit toggle rendered inside a numeric field (right edge), so units
@@ -1005,12 +1019,22 @@ export function ComposeLayerProperties({
               }
               min={1}
               step={1}
-              precision={0}
+              precision={layer.config.fontSizeUnit === '%' ? 1 : 0}
               onChange={(v) =>
                 commit({ config: { ...layer.config, fontSize: v } })
               }
               style={{ flex: 1, minWidth: 0 }}
             />
+            <select
+              className="vs-text-fontsize-unit"
+              value={layer.config.fontSizeUnit === '%' ? '%' : 'px'}
+              onChange={(e) => setFontSizeUnit(e.target.value as 'px' | '%')}
+              title={t('properties.fontSizeUnitTitle')}
+              style={{ ...select, width: 52, marginLeft: 4 }}
+            >
+              <option value="px">px</option>
+              <option value="%">%</option>
+            </select>
           </div>
           <div style={row}>
             <span style={label}>{t('properties.labelColor')}</span>

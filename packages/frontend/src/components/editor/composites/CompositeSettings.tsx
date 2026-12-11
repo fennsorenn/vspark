@@ -476,8 +476,9 @@ function SettingControl({
           suggestions={suggestions}
         />
       );
-    case 'number':
-      return (
+    case 'number': {
+      const unit = s.unit?.(ctx.view);
+      const input = (
         <DraftNumber
           className={`vs-composite-setting ${keyClass}`}
           value={typeof value === 'number' ? value : 0}
@@ -486,6 +487,16 @@ function SettingControl({
           onCommit={onChange}
         />
       );
+      if (!unit) return input;
+      return (
+        <>
+          {input}
+          <span style={{ fontSize: 11, color: '#888', marginLeft: 4 }}>
+            {unit}
+          </span>
+        </>
+      );
+    }
     case 'slider':
       return (
         <CompositeSlider

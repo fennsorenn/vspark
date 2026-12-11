@@ -291,6 +291,18 @@ describe('alert settings', () => {
     expect(w.write(ALERT_COMPOSITE, 'fontFamily', 'serif')).toHaveLength(1);
   });
 
+  it('shows the font size unit the caption uses', () => {
+    const w = alertWorld();
+    const fontSize = ALERT_COMPOSITE.settings.find(
+      (s) => s.key === 'fontSize'
+    )!;
+    expect(fontSize.unit?.(w.view())).toBe('px');
+    w.docs.cap.config = { ...(w.docs.cap.config as Doc), fontSizeUnit: '%' };
+    expect(fontSize.unit?.(w.view())).toBe('%');
+    delete w.docs.cap;
+    expect(fontSize.unit?.(w.view())).toBeUndefined();
+  });
+
   it('shows a setting as unavailable when its part is gone, and skips it on write', () => {
     const w = alertWorld();
     delete w.docs.snd;

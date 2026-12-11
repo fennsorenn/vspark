@@ -550,17 +550,23 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
     content?: string;
     fontFamily?: string;
     fontSize?: number;
+    fontSizeUnit?: string;
     color?: string;
     weight?: number | string;
     align?: 'left' | 'center' | 'right';
     allowHtml?: boolean;
   };
+  // '%' sizes the text in percent of the layer's own height (container query
+  // units against a wrapper), so it scales when the layer — or the group it
+  // is sized in percent of — is resized.
+  const relative = cfg.fontSizeUnit === '%';
+  const size = typeof cfg.fontSize === 'number' ? cfg.fontSize : null;
   const content = overrideContent ?? cfg.content ?? '';
   const style: CSSProperties = {
     width: '100%',
     height: '100%',
     fontFamily: cfg.fontFamily ?? 'inherit',
-    fontSize: typeof cfg.fontSize === 'number' ? `${cfg.fontSize}px` : 16,
+    fontSize: size === null ? 16 : relative ? `${size}cqh` : `${size}px`,
     color: cfg.color ?? '#ffffff',
     fontWeight: cfg.weight ?? 'normal',
     textAlign: cfg.align ?? 'left',
@@ -576,12 +582,27 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
     wordBreak: 'break-word',
     overflow: 'hidden',
   };
-  if (cfg.allowHtml) {
-    const safe = DOMPurify.sanitize(content, TEXT_SANITIZE_OPTS);
-    return <div style={style} dangerouslySetInnerHTML={{ __html: safe }} />;
-  }
-  return <div style={style}>{content}</div>;
+  const inner = cfg.allowHtml ? (
+    <div
+      style={style}
+      dangerouslySetInnerHTML={{
+        __html: DOMPurify.sanitize(content, TEXT_SANITIZE_OPTS),
+      }}
+    />
+  ) : (
+    <div style={style}>{content}</div>
+  );
+  if (!relative) return inner;
+  return <div style={TEXT_CONTAINER}>{inner}</div>;
 }
+
+/** The query container a '%' font size measures against: the layer's box. */
+const TEXT_CONTAINER: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  containerType: 'size',
+  pointerEvents: 'none',
+};
 
 /**
  * Generic, data-shape-independent feed/template layer. Renders the data-channel
