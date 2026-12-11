@@ -293,10 +293,10 @@ viewer-supplied text.
 
 | rtype | Channel | Written by | Read by | Notes |
 |---|---|---|---|---|
-| `plugin` | runtime | server | own tabs (all); peers we share with (`name` only) | id `<serverPeerId>:<pluginId>`; status, contributions (`contributes: PluginContributes` — `nodes`, `triggers`, `steps`, `presets`, `composites`; the Plugins window shows the counts), merged locales, help, providers, code base URL (`mesh/plugins.ts`) |
+| `plugin` | runtime | server | own tabs (all); peers we share with (`name` only) | id `<serverPeerId>:<pluginId>`; status, contributions (`contributes: PluginContributes` — `nodes`, `triggers`, `steps`, `presets`, `composites`; the Settings → Plugins tab shows the counts), merged locales, help, providers, code base URL (`mesh/plugins.ts`) |
 | `plugin_account` | committed (`plugin_accounts`) | server creates; tabs rename / default / delete | own tabs | no tokens (server-only column) |
 | `plugin_app` | committed (`plugin_apps`) | tabs | own tabs | id `<projectId>:<provider>`; declared app fields only |
-| `plugin_catalog` | runtime | server | own tabs | Plugins window rows (`mesh/pluginCatalog.ts`) |
+| `plugin_catalog` | runtime | server | own tabs | Settings → Plugins tab rows (`mesh/pluginCatalog.ts`) |
 | `plugin_command` | control | tabs (requests) | server (replies) | `{ ok, error? }`; `run` replies may carry `audio` (a blob ref) |
 | `plugin_status` | runtime | server | own tabs | id `<pluginId>:<statusId>`; field status circles (`ctx.status`) |
 | `server_status` `plugins:main` | runtime | server | own tabs | registries, `restartRequired`, `canRestart` |
@@ -328,7 +328,7 @@ rotation, `needs_reauth` on a refused refresh / `invalidate` / `setStatus` /
 → provider → `/api/plugin-auth/callback`; PKCE S256; state map in memory, 10 min;
 redirect URI `http://127.0.0.1:<PORT>/api/plugin-auth/callback`,
 `VSPARK_OAUTH_REDIRECT_BASE` overrides), `guards.ts`. Editor:
-`PluginAccountsSection.tsx` inside the Accounts window.
+`PluginAccountsSection.tsx` inside the Accounts tab of the Settings window (`AccountsPanel.tsx`).
 
 **`api_key` providers** (2026-12-07, `accounts/apiKey.ts`): `auth: { kind: 'api_key',
 fields: AccountField[] }` — accounts made of typed-in values (base URL, API key, …), no
@@ -350,7 +350,7 @@ editor's `ApiKeyForm` (in `PluginAccountsSection.tsx`) renders it.
 
 **Account pickers** (`components/editor/accounts/PluginAccountPicker.tsx`):
 `usePluginAccounts(provider, projectId)`, `AccountSetupLink` ("Set up in Accounts",
-`vs-account-setup-link` — opens the Accounts window scrolled to the provider via
+`vs-account-setup-link` — opens Settings → Accounts scrolled to the provider via
 `editorStore.openAccounts(provider)` / `accountsFocus`) and `PluginAccountSelect`
 (shows the link when the project has no account of that provider). Used by
 `SchemaForm` (`account` fields with a plugin provider), composite `account` settings

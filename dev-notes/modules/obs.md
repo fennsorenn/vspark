@@ -64,7 +64,7 @@ inbound event fan-out, and the
 outbound request methods the action nodes call.
 
 Credentials live in the Accounts UI (an **OBS Connections** section in
-`OverliveAccountsModal`), persisted in the `obs_connections` table (migration
+`AccountsPanel`, the Settings → Accounts tab; formerly `OverliveAccountsModal`), persisted in the `obs_connections` table (migration
 035). `packages/backend/src/routes/obs-connections.ts` is CRUD + `/test`
 reconnect + a `GET /projects/:id/obs/inputs` picker proxy; mutations call
 `refreshProject`.

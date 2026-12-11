@@ -185,8 +185,13 @@ standalone MCP client. Each targets one open editor tab by `sessionId`:
   (`scene|compose|graphs`) or bottom (`create|models|…|clips|presets`) dock tab
   (the bottom tab also pulses).
 - **`ui_open_help({sessionId, topic, anchor?})`** — open the in-app help window.
-- **`ui_open_window({sessionId, window, open?})`** — open/close the `assistant`
-  window.
+- **`ui_open_window({sessionId, window, open?})`** — open/close a window:
+  `assistant`, `media`, `connections`, or a Settings-window tab (`accounts`,
+  `update`, `plugins` → the Accounts / Updates / Plugins tab). Closing a
+  Settings tab name closes the Settings window only while that tab is showing.
+  The `UI_CONTROLS` catalog (`mcp/tools.ts`) has a `settings` group with the
+  `vs-settings-tab-*` / `vs-settings-close` handles (`vs-topbar-accounts` was
+  removed when Accounts moved into Settings).
 - **`ui_highlight_control({sessionId, handle})`** — scroll to and pulse-highlight
   a `vs-` control by handle.
 
@@ -519,7 +524,8 @@ switches on the action type:
 - `open_panel` — `setLeftTab` (left dock) or `flashBottomTab` (bottom dock, which
   pulses).
 - `open_help` — `useHelpStore.openHelp(topic, anchor)`.
-- `open_window` — toggle the assistant window.
+- `open_window` — toggle the assistant window, or open/close the media /
+  connections windows or a Settings tab (`openSettings(tab)` / `closeSettings()`).
 - `highlight_control` — `highlightControl(handle)` from `lib/uiHighlight.ts`:
   pure-DOM scroll-to + add the `.vs-ai-highlight` pulse class (animation in
   `App.css`), targeting any `vs-` handle without each control opting in.

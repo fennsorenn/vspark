@@ -161,17 +161,36 @@ timer's median delay 94ms → 0ms.
 Hidden nodes skip their per-frame work entirely (`components/editor/nodeActive.tsx`:
 a node is active only while it and every ancestor are visible).
 
-## TopBar + UpdateDialog — `components/editor/TopBar.tsx` + `components/editor/UpdateDialog.tsx`
+## TopBar — `components/editor/TopBar.tsx`
 
-TopBar checks update status on mount (`GET /api/update-status`). When an update is available it shows an amber "↑ Update" badge. A "⚙ ver" button is always visible and opens `UpdateDialog`.
+TopBar checks update status on mount (`GET /api/update-status`). When an update is available it shows an amber "↑ Update" badge (`vs-topbar-update-available`) that opens the Settings window on the Updates tab. The Settings button (`vs-topbar-settings`, labelled "Settings") is always visible and opens the Settings window on its last tab; it carries the plugin badge (`usePluginBadge()`). The former Accounts and Plugins top-bar buttons are gone (`vs-topbar-accounts` removed); Connections, media pickers, undo/redo, the assistant toggle and the audio preview switch stay in the top bar (**Decided (user):** Connections stays out of Settings).
 
 TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sound off", `vs-topbar-audio-preview`), which flips the session-only `editorAudioPreviewEnabled` store flag; see [media.md](media.md#audibility-gate).
 
-`UpdateDialog` is a floating panel (top-right, dark style matching MediaInputWindow):
+## Settings window — `components/editor/SettingsWindow.tsx`
+
+One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
+
+| Tab | Panel | Formerly |
+| --- | --- | --- |
+| Accounts | `AccountsPanel.tsx` (`AccountsPanel`; still exports the shared row/button styles other files import) | `OverliveAccountsModal.tsx` |
+| Updates | `UpdatesPanel.tsx` (`UpdatesPanel`, prop `onBusyChange`) | `UpdateDialog.tsx` |
+| Plugins | `PluginsPanel.tsx` (`PluginsPanel`) | `PluginsWindow.tsx` |
+
+An **Audio** tab is planned (step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I).
+
+Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
+
+Esc / backdrop close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted.
+
+Assistant / MCP: the `open_window` names `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
+
+### Updates tab (`UpdatesPanel`)
 - Displays current version, latest version, and scrollable release notes.
 - **Channel selector**: dropdown for `stable` / `recent` / `experimental`; saves to `config.json` via `PUT /api/config`.
 - **Update Now flow**: `POST /api/update/download` → polls `GET /api/update-status` until `downloadReady` → `POST /api/update/apply` (server exits; client reloads on reconnect via `pendingReloadRef`).
-- **Later**: dismisses the dialog without downloading.
+
+Tests: `packages/frontend/test/settingsWindow.test.tsx`, `plugins.panel.test.tsx` (renamed from `plugins.window.test.tsx`); e2e `cov-preset-topbar`, `editor-overlive`, `cov-plugins`.
 
 ## Editor panels
 

@@ -252,14 +252,14 @@ key), add a best-effort `OverliveManager.<action>()` method wrapping the SDK cal
 in `run`, and register the class in `registry.ts`. Fixed-port action nodes
 need **no `INFER_BY_KIND` entry** (only the dynamic `overlive_send_chat` does).
 
-## Frontend — `components/editor/OverliveAccountsModal.tsx`
+## Frontend — `components/editor/AccountsPanel.tsx`
 
-Opened from `TopBar`. Two sections:
+The Accounts tab of the Settings window (formerly the standalone `OverliveAccountsModal.tsx`; see [frontend.md](frontend.md#settings-window--componentseditorsettingswindowtsx)). Opened via the top-bar Settings button or `editorStore.openAccounts(provider)`. Two sections:
 
 1. **Twitch Apps** — list with delete; `+ Register App` opens a sub-dialog with a 4-step walkthrough to dev.twitch.tv plus a "Copy from another project" picker.
 2. **Accounts** — list with status pills (`Connected` / `Connecting…` / `Reconnecting…` / `Disconnected` / `Error` / `Needs Reauth`) colour-coded; `+ Twitch` launches OAuth (auto-picks the only registered app, or opens a picker dialog when multiple exist); `+ StreamElements` opens a JWT form. Each row has a `Reconnect` button when status is `error` or `needs_reauth` (Twitch only — fires the OAuth start endpoint with the existing `accountId`).
 
-The modal mirrors its local `accounts` state into `editorStore.overliveAccounts` so the signal-graph `Account` port dropdowns refresh without waiting for the next Editor mount. It also listens for `window` `message` events from the OAuth popup (`source: 'overlive-oauth'`) and refreshes the account list immediately on success.
+The panel mirrors its local `accounts` state into `editorStore.overliveAccounts` so the signal-graph `Account` port dropdowns refresh without waiting for the next Editor mount. It also listens for `window` `message` events from the OAuth popup (`source: 'overlive-oauth'`) and refreshes the account list immediately on success.
 
 ## Chat history → feed overlay
 
