@@ -16,6 +16,7 @@ import {
   type OnSetting,
 } from './fields';
 import { ShortcutRecorder } from './ShortcutRecorder';
+import { HotkeyStatusNote } from './HotkeyStatusNote';
 import { EMPTY_COMBO, type HotkeyCombo } from './keymap';
 import { inputStyle, labelStyle } from './styles';
 
@@ -36,14 +37,17 @@ function HotkeyTrigger({ settings, onSetting }: PartFormProps) {
       : EMPTY_COMBO
   ) as HotkeyCombo;
   return (
-    <label style={labelStyle}>
-      <span style={{ minWidth: 52 }}>{t('form.shortcut')}</span>
-      <ShortcutRecorder
-        className="vs-action-shortcut"
-        combo={combo}
-        onChange={(c) => onSetting('shortcut', c)}
-      />
-    </label>
+    <div>
+      <label style={labelStyle}>
+        <span style={{ minWidth: 52 }}>{t('form.shortcut')}</span>
+        <ShortcutRecorder
+          className="vs-action-shortcut"
+          combo={combo}
+          onChange={(c) => onSetting('shortcut', c)}
+        />
+      </label>
+      <HotkeyStatusNote />
+    </div>
   );
 }
 

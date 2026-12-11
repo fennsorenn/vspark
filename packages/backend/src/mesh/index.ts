@@ -53,10 +53,23 @@ import {
   resetServerStatus,
 } from './status.js';
 import { initMeshPlugins, resetMeshPlugins } from './plugins.js';
-import { initMeshPluginCatalog, resetMeshPluginCatalog } from './pluginCatalog.js';
+import {
+  initMeshPluginCatalog,
+  resetMeshPluginCatalog,
+} from './pluginCatalog.js';
 import { initMeshObsCommands, resetMeshObsCommands } from './obsCommands.js';
-import { guardPluginAccount, guardPluginApp } from '../plugins/accounts/guards.js';
-import { appFieldsOf, pluginAccountLifecycle } from '../plugins/accounts/store.js';
+import {
+  initMeshHotkeyCommands,
+  resetMeshHotkeyCommands,
+} from './hotkeyCommands.js';
+import {
+  guardPluginAccount,
+  guardPluginApp,
+} from '../plugins/accounts/guards.js';
+import {
+  appFieldsOf,
+  pluginAccountLifecycle,
+} from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
 import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
 import {
@@ -505,7 +518,11 @@ const BINDINGS: RtypeBinding[] = [
     clients: { read: true, update: true, delete: true },
     table: 'plugin_accounts',
     validate: (data, { origin, prev }) =>
-      guardPluginAccount(data as Dto, prev as Dto | undefined, isClientParticipant(origin)),
+      guardPluginAccount(
+        data as Dto,
+        prev as Dto | undefined,
+        isClientParticipant(origin)
+      ),
     onSaved: (d) => pluginAccountLifecycle.onSaved(d),
     onRemoving: (id) => pluginAccountLifecycle.onRemoving(id),
     persists: (d) => ownProject(d.projectId),
@@ -705,6 +722,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshPlugins(peer);
   initMeshPluginCatalog(peer);
   initMeshObsCommands(peer);
+  initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
   // store once a fetched blob lands.
@@ -737,6 +755,7 @@ export function resetBackendMesh(): void {
   resetMeshPlugins();
   resetMeshPluginCatalog();
   resetMeshObsCommands();
+  resetMeshHotkeyCommands();
   resetRuntimeVariables();
 }
 

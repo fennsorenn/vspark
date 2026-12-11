@@ -1,13 +1,14 @@
 /**
  * Shortcut recorder keymap — translate a browser `KeyboardEvent` into the key
- * NAME that the server-side global keyboard hook (`node-global-key-listener`,
- * consumed by the backend HotkeyManager) reports.
+ * NAME that the backend HotkeyManager matches shortcuts against (it maps the
+ * global hook's `uiohook-napi` key codes to these names, hotkeys/keymap.ts).
  *
  * The recorder captures keystrokes in the browser (`KeyboardEvent.code` =
  * "KeyA" / "F8" / "Digit1" …), but matching happens server-side where the hook
  * uses names like "A" / "F8" / "1" / "SPACE" / "UP ARROW". This static table is
  * the bridge; it's applied when a recorded combo is saved into a `system_hotkey`
- * node's config. Names match `IGlobalKey` in node-global-key-listener.
+ * node's config. The names are those of `node-global-key-listener`'s
+ * `IGlobalKey`, the hook vspark used before, so saved shortcuts keep working.
  */
 
 /** The combo carried by a `system_hotkey` node's config. */
