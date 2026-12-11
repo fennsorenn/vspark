@@ -678,9 +678,11 @@ export const ALERT_TRIGGER_SPECS: Record<AlertTrigger, TriggerSpec> = {
     defaultConfig: { account: '', tier: '', isGift: 'false', resub: '' },
     dataPort: 'data',
   },
+  // A new Gift alert shows gift bombs; single gifted subs get their own alert
+  // via the Gift size setting (decided, user 2026-12-11).
   gift: {
     kind: 'overlive_gift_bomb',
-    defaultConfig: { account: '', size: '', minCount: 0, tier: '' },
+    defaultConfig: { account: '', size: 'multiple', minCount: 0, tier: '' },
     dataPort: 'data',
   },
   follow: {
