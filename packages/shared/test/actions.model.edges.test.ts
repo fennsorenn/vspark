@@ -760,3 +760,48 @@ describe('categories', () => {
     ).toEqual(['chat', 'scene', 'plugin:a', 'plugin:b', 'other']);
   });
 });
+
+describe('VIP rank and per-viewer counter', () => {
+  const chat = {
+    trigger: { type: 'chat_command', command: '!hug' },
+    steps: [{ type: 'reply', template: '${count}' }],
+  };
+
+  it('wires the VIP flag into the rank gate', () => {
+    const g = expectWired({ ...chat, options: { minRank: 'vip' } });
+    const intoRank = g.edges
+      .filter((e) => e.toNodeId === 'opt_rank')
+      .map((e) => e.toPort);
+    expect(intoRank).toEqual(
+      expect.arrayContaining(['isSub', 'isVip', 'isMod', 'isBroadcaster'])
+    );
+    expect(
+      normalizeActionSettings({ ...chat, options: { minRank: 'vip' } })
+    ).toMatchObject({ options: { minRank: 'vip' } });
+  });
+
+  it('scopes a per-viewer counter by chatter', () => {
+    const own = normalizeActionSettings({
+      ...chat,
+      options: { counter: { enabled: true, perUser: true } },
+    });
+    expect(own.derived).toMatchObject({
+      counterName: 'count',
+      counterScope: '${id}:${user}',
+    });
+    const named = normalizeActionSettings({
+      ...chat,
+      options: { counter: { enabled: true, name: 'hugs', perUser: true } },
+    });
+    expect(named.derived).toMatchObject({ counterScope: 'user:${user}' });
+    const g = expectWired(own);
+    expect(
+      g.edges.some(
+        (e) => e.toNodeId === 'opt_counter_scope' && e.toPort === 'user'
+      )
+    ).toBe(true);
+    expect(previewAction(own).headline).toEqual(
+      expect.arrayContaining([{ t: 'msg', key: 'preview.counterOwnPerUser' }])
+    );
+  });
+});

@@ -6,7 +6,7 @@
   "components/editor/actions/ActionKindDrawer.tsx": "16e9397d1397",
   "components/editor/actions/ActionsPanel.tsx": "4c6dacce96cb",
   "components/editor/actions/FieldEditor.tsx": "a90f48f35be8",
-  "components/editor/actions/fields.tsx": "053d143bfba5",
+  "components/editor/actions/fields.tsx": "00034102382e",
   "components/editor/actions/parts.tsx": "3c780e425465",
   "components/editor/actions/SchemaForm.tsx": "c389f2f089ce",
   "components/editor/actions/ShortcutRecorder.tsx": "38c771dcd466",

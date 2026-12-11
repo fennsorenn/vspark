@@ -125,7 +125,9 @@
       "down": "Nach unten",
       "remove": "Entfernen",
       "help": "So funktionieren Listen von Einträgen"
-    }
+    },
+    "counterPerUser": "Jeden Zuschauer einzeln zählen",
+    "counterPerUserHint": "Jeder Zuschauer hat einen eigenen Zähler; ${count} zeigt seinen."
   },
   "mode": {
     "single": "Einfach",
@@ -135,6 +137,7 @@
   "rank": {
     "everyone": "Alle",
     "sub": "Ab Abonnenten",
+    "vip": "VIPs und höher",
     "mod": "Ab Moderatoren",
     "broadcaster": "Nur der Kanalinhaber"
   },
@@ -151,6 +154,7 @@
     "noReply": "Keine Antwort",
     "rank": {
       "sub": "ab Abos",
+      "vip": "VIPs+",
       "mod": "ab Mods",
       "broadcaster": "nur Kanalinhaber"
     },
@@ -170,7 +174,9 @@
     "missingTrigger": "Fehlt: {{type}}",
     "missingStep": "Fehlt: {{type}}",
     "noStep": "Kein Schritt",
-    "userCooldown": "⏱ {{s}} s pro Zuschauer"
+    "userCooldown": "⏱ {{s}} s pro Zuschauer",
+    "counterPerUser": "# {{name}} pro Zuschauer",
+    "counterOwnPerUser": "# gezählt pro Zuschauer"
   },
   "responses": {
     "play_clip": "Clip abspielen",

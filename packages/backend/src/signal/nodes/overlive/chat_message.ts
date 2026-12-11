@@ -1,6 +1,11 @@
 import { SignalNode, type Event } from '@vspark/shared/signal';
 import { Node, type Emitter } from '@vspark/shared/node';
-import { eventIn, valueIn, valueOut, eventOut } from '@vspark/shared/node_decorators';
+import {
+  eventIn,
+  valueIn,
+  valueOut,
+  eventOut,
+} from '@vspark/shared/node_decorators';
 import type { ChatMessageEvent } from '@overlive/core';
 import { tokensToHtml } from '@overlive/emotes';
 
@@ -13,6 +18,8 @@ interface ChatMessageOut {
   isMod: boolean;
   isSub: boolean;
   isBroadcaster: boolean;
+  /** Holds the VIP badge (Twitch). */
+  isVip: boolean;
   isAction: boolean;
   isHighlighted: boolean;
   cheerAmount: number;
@@ -27,6 +34,7 @@ const EMPTY: ChatMessageOut = {
   isMod: false,
   isSub: false,
   isBroadcaster: false,
+  isVip: false,
   isAction: false,
   isHighlighted: false,
   cheerAmount: 0,
@@ -44,7 +52,7 @@ const EMPTY: ChatMessageOut = {
   label: 'Overlive Chat Message',
   description:
     'Plain chat messages. Outputs both raw text and an HTML-rendered string with inline emote <img>s.',
-  tags: ["overlive"],
+  tags: ['overlive'],
   color: '#9146ff',
 })
 export class OverliveChatMessage extends Node {
@@ -56,16 +64,21 @@ export class OverliveChatMessage extends Node {
   @eventOut('event', 'Trigger') event!: Emitter<void>;
 
   @valueOut('username', 'String') username = (): string => this._out().username;
-  @valueOut('displayName', 'String') displayName = (): string => this._out().displayName;
+  @valueOut('displayName', 'String') displayName = (): string =>
+    this._out().displayName;
   @valueOut('text', 'String') text = (): string => this._out().text;
   @valueOut('html', 'String') html = (): string => this._out().html;
   @valueOut('color', 'String') color = (): string => this._out().color;
   @valueOut('isMod', 'Bool') isMod = (): boolean => this._out().isMod;
   @valueOut('isSub', 'Bool') isSub = (): boolean => this._out().isSub;
-  @valueOut('isBroadcaster', 'Bool') isBroadcaster = (): boolean => this._out().isBroadcaster;
+  @valueOut('isBroadcaster', 'Bool') isBroadcaster = (): boolean =>
+    this._out().isBroadcaster;
+  @valueOut('isVip', 'Bool') isVip = (): boolean => this._out().isVip;
   @valueOut('isAction', 'Bool') isAction = (): boolean => this._out().isAction;
-  @valueOut('isHighlighted', 'Bool') isHighlighted = (): boolean => this._out().isHighlighted;
-  @valueOut('cheerAmount', 'Float') cheerAmount = (): number => this._out().cheerAmount;
+  @valueOut('isHighlighted', 'Bool') isHighlighted = (): boolean =>
+    this._out().isHighlighted;
+  @valueOut('cheerAmount', 'Float') cheerAmount = (): number =>
+    this._out().cheerAmount;
   /** Every output above as one record — e.g. the payload of a `send_trigger`. */
   @valueOut('data', 'Any') data = (): ChatMessageOut => ({ ...this._out() });
 
@@ -85,6 +98,7 @@ export class OverliveChatMessage extends Node {
       isMod: payload.data.isMod,
       isSub: payload.data.isSub,
       isBroadcaster: payload.data.isBroadcaster,
+      isVip: (payload.data.badges ?? []).some((b) => b.id === 'vip'),
       isAction: payload.data.isAction,
       isHighlighted: payload.data.isHighlighted,
       cheerAmount: payload.data.cheerAmount ?? 0,

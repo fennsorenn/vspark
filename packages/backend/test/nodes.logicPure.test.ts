@@ -233,7 +233,7 @@ describe('chat_rank', () => {
   });
 
   it('denies an unknown rank', () => {
-    expect(allowed({ minRank: 'vip', isBroadcaster: true })).toBe(false);
+    expect(allowed({ minRank: 'admin', isBroadcaster: true })).toBe(false);
   });
 });
 
@@ -312,5 +312,17 @@ describe('logic_id', () => {
   it('outputs the injected graph id', () => {
     expect(pullValue('logic_id', 'id', { _logicId: 'g-1' })).toBe('g-1');
     expect(pullValue('logic_id', 'id', {})).toBe('');
+  });
+});
+
+describe('chat_rank VIP', () => {
+  const allowed = (cfg: Record<string, unknown>) =>
+    pullValue('chat_rank', 'allowed', cfg);
+  it('orders sub < vip < mod', () => {
+    expect(allowed({ minRank: 'vip', isSub: true })).toBe(false);
+    expect(allowed({ minRank: 'vip', isVip: true })).toBe(true);
+    expect(allowed({ minRank: 'sub', isVip: true })).toBe(true);
+    expect(allowed({ minRank: 'mod', isVip: true })).toBe(false);
+    expect(allowed({ minRank: 'vip', isMod: true })).toBe(true);
   });
 });

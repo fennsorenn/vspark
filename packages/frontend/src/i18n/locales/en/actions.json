@@ -125,7 +125,9 @@
       "down": "Move down",
       "remove": "Remove",
       "help": "How lists of entries work"
-    }
+    },
+    "counterPerUser": "Count each viewer separately",
+    "counterPerUserHint": "Each viewer gets their own count; ${count} shows theirs."
   },
   "mode": {
     "single": "Single",
@@ -135,6 +137,7 @@
   "rank": {
     "everyone": "Everyone",
     "sub": "Subscribers and up",
+    "vip": "VIPs and up",
     "mod": "Moderators and up",
     "broadcaster": "Only the broadcaster"
   },
@@ -151,6 +154,7 @@
     "noReply": "No reply",
     "rank": {
       "sub": "subs+",
+      "vip": "VIPs+",
       "mod": "mods+",
       "broadcaster": "broadcaster only"
     },
@@ -170,7 +174,9 @@
     "missingTrigger": "Missing: {{type}}",
     "missingStep": "Missing: {{type}}",
     "noStep": "No step",
-    "userCooldown": "⏱ {{s}} s per viewer"
+    "userCooldown": "⏱ {{s}} s per viewer",
+    "counterPerUser": "# {{name}} per viewer",
+    "counterOwnPerUser": "# counted per viewer"
   },
   "responses": {
     "play_clip": "Play clip",

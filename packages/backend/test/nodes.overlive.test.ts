@@ -215,3 +215,37 @@ describe('overlive_gift_bomb filters', () => {
     expect(n.state()).toMatchObject({ count: 10, tier: 'tier3' });
   });
 });
+
+describe('chat VIP badge', () => {
+  it('sets isVip from the vip badge', () => {
+    const n = loneNode('overlive_chat_command');
+    n.deliver('event', {
+      data: {
+        username: 'v',
+        displayName: 'V',
+        command: 'hi',
+        args: [],
+        text: '!hi',
+        badges: [{ id: 'vip', version: '1' }],
+        isMod: false,
+        isSub: false,
+        isBroadcaster: false,
+      },
+    });
+    expect(n.state()).toMatchObject({ isVip: true });
+    const m = loneNode('overlive_chat_message');
+    m.deliver('event', {
+      data: {
+        messageId: 'x',
+        username: 'v',
+        displayName: 'V',
+        text: 'hey',
+        badges: [{ id: 'subscriber', version: '1' }],
+        isMod: false,
+        isSub: true,
+        isBroadcaster: false,
+      },
+    });
+    expect(m.state()).toMatchObject({ isVip: false });
+  });
+});
