@@ -11,6 +11,7 @@ import { FrameBudget } from '../frameBudget';
 import { useTranslation } from 'react-i18next';
 import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { isVrm0, vrm0Offset, vrm0Rotation } from './vrmCompat';
 import {
   attachToBone,
   detachFromBone,
@@ -2351,9 +2352,11 @@ function AvatarNode({
       vrmScene.traverse((o) => {
         (o as THREE.Mesh).frustumCulled = false;
       });
-      // Yaw the avatar to face the camera (world +Z). VRM 0.x faces +Z while
-      // VRM 1.0 faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
+      // Yaw the avatar to face the camera (world +Z). VRM 1.0 faces +Z while
+      // VRM 0.x faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
       // ever worked for one convention and left the other facing backwards.
+      // (This only turns the model; a VRM 0.x model's bone frames still need
+      // the pose conversion in ./vrmCompat.ts.)
       // Real-world models also don't always honour their version's convention,
       // so rather than branch on metaVersion (e.g. VRMUtils.rotateVRM0) we derive
       // the avatar's actual front from its rest-pose skeleton — the shoulder line
@@ -3240,6 +3243,19 @@ function AvatarNode({
             { rotation: [number, number, number, number] }
           >
         );
+      // Producers speak the VRM 1.0 convention; a VRM 0.x model's bone frames
+      // are turned 180° about Y (./vrmCompat.ts). Converted after the latch, so
+      // a latched replay isn't converted twice.
+      if (isVrm0(vrm))
+        for (const [name, entry] of Object.entries(normalizedPose)) {
+          if (entry?.rotation)
+            normalizedPose[name as VRMHumanBoneName] = {
+              ...entry,
+              rotation: vrm0Rotation(
+                entry.rotation as [number, number, number, number]
+              ),
+            };
+        }
 
       // Arm calibration writes absolute rotations from world-space targets, which
       // only makes sense when broadcast replaces animation. Skip in additive mode.
@@ -3384,8 +3400,9 @@ function AvatarNode({
             modeWeight,
             hipsBone.position
           );
+          const hipOffset = getVmcHipOffset(node.id);
           applyHipShift(
-            getVmcHipOffset(node.id),
+            hipOffset && isVrm0(vrm) ? vrm0Offset(hipOffset) : hipOffset,
             _hipsRestPos,
             hipsBone.position
           );
