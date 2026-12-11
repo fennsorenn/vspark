@@ -66,6 +66,18 @@ Warteschlange und laufen nacheinander.
   auf deinem verbundenen Konto, oder ein **Benannter Auslöser**. Den sendet die Option _Auslöser senden_ einer Aktion oder ein
   Knoten _Send Trigger_ in einem beliebigen Logik-Graphen; trage hier denselben
   **Namen des Auslösers** ein.
+- **Abo-Filter** – bei einem **Abo**-Alert: die **Stufe**, **Geschenkt** (ein
+  neuer Abo-Alert lässt verschenkte Abos weg, weil ein Geschenk schon sein
+  eigenes Ereignis **verschenkte Abos** hat – sonst zeigte jedes verschenkte Abo
+  zusätzlich einen Abo-Alert), **Neu oder Verlängerung** und **Mindestens
+  Monate**. Twitch meldet eine Verlängerung nur, wenn die Person ihre
+  Verlängerungsnachricht im Chat teilt. Ein Verlängerungs-Alert kann `${months}`
+  und `${streak}` in seiner Nachricht zeigen.
+- **Geschenk-Filter** – bei einem Alert für **verschenkte Abos**:
+  **Geschenkgröße** (ein einzelnes Geschenk-Abo oder eine Geschenk-Bombe ab 2),
+  **Mindestens Abos** und die **Stufe**. Um einzelne Geschenke und
+  Geschenk-Bomben unterschiedlich zu zeigen, lege zwei Alerts mit verschiedenen
+  Geschenkgrößen an. Die Nachricht kann `${count}` verwenden.
 - **Nachricht** – der Text, mit Platzhaltern wie `${displayName}`, die aus dem
   Ereignis gefüllt werden (bei einem Raid auch `${viewerCount}`; bei einem
   benannten Auslöser jedes Feld dessen, was mitgeschickt wurde, oder

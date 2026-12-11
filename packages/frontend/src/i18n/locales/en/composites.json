@@ -102,7 +102,12 @@
     "metric": "Ranked by",
     "template": "Template",
     "readyTimeout": "Wait for add-ons (s)",
-    "overrun": "When an add-on runs longer"
+    "overrun": "When an add-on runs longer",
+    "resub": "New or resub",
+    "minMonths": "At least months",
+    "giftSize": "Gift size",
+    "minCount": "At least subs",
+    "giftTier": "Tier"
   },
   "option": {
     "trigger": {
@@ -197,6 +202,22 @@
       "outlive": "Let it finish after the alert",
       "extend": "Keep the alert up until it is done",
       "cut": "Stop it with the alert"
+    },
+    "resub": {
+      "any": "Either",
+      "new": "New subs only",
+      "resub": "Resubs only"
+    },
+    "giftSize": {
+      "any": "Any",
+      "single": "Single gifted sub",
+      "multiple": "Gift bomb (2 or more)"
+    },
+    "giftTier": {
+      "any": "Any",
+      "tier1": "Tier 1",
+      "tier2": "Tier 2",
+      "tier3": "Tier 3"
     }
   },
   "unavailable": "not available (part removed)",

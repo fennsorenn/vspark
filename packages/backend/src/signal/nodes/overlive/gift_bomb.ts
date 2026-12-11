@@ -1,6 +1,11 @@
 import { SignalNode, type Event } from '@vspark/shared/signal';
 import { Node, type Emitter } from '@vspark/shared/node';
-import { eventIn, valueIn, valueOut, eventOut } from '@vspark/shared/node_decorators';
+import {
+  eventIn,
+  valueIn,
+  valueOut,
+  eventOut,
+} from '@vspark/shared/node_decorators';
 import type { GiftBombEvent } from '@overlive/core';
 
 interface GiftBombOut {
@@ -25,8 +30,8 @@ const EMPTY: GiftBombOut = {
 @SignalNode({
   label: 'Overlive Gift Bomb',
   description:
-    'Fires once per bulk gift sub event (one gifter, many recipients). For individual recipients see Overlive Subscription.',
-  tags: ["overlive"],
+    'Fires once per gift: one gifter, one or many subs. Filter single gifts vs gift bombs, a minimum count and tier. For the recipients see Overlive Subscription.',
+  tags: ['overlive'],
   color: '#9146ff',
 })
 export class OverliveGiftBomb extends Node {
@@ -34,15 +39,24 @@ export class OverliveGiftBomb extends Node {
 
   @valueIn('account', 'Account') account!: () => unknown;
   @valueIn('channel', 'String') channel!: () => string | undefined;
+  /** '' (any) | 'single' (one gifted sub) | 'multiple' (a gift bomb). */
+  @valueIn('size', 'String') size!: () => string | undefined;
+  /** Only gifts of at least this many subs (0 = any). */
+  @valueIn('minCount', 'Float') minCount!: () => number | undefined;
+  @valueIn('tier', 'String') tierIn!: () => string | undefined; // '' | 'tier1' | 'tier2' | 'tier3'
 
   @eventOut('event', 'Trigger') event!: Emitter<void>;
 
-  @valueOut('gifterUsername', 'String') gifterUsername = (): string => this._out().gifterUsername;
-  @valueOut('gifterDisplayName', 'String') gifterDisplayName = (): string => this._out().gifterDisplayName;
+  @valueOut('gifterUsername', 'String') gifterUsername = (): string =>
+    this._out().gifterUsername;
+  @valueOut('gifterDisplayName', 'String') gifterDisplayName = (): string =>
+    this._out().gifterDisplayName;
   @valueOut('count', 'Float') count = (): number => this._out().count;
   @valueOut('tier', 'String') tier = (): string => this._out().tier;
-  @valueOut('totalGifts', 'Float') totalGifts = (): number => this._out().totalGifts;
-  @valueOut('anonymous', 'Bool') anonymous = (): boolean => this._out().anonymous;
+  @valueOut('totalGifts', 'Float') totalGifts = (): number =>
+    this._out().totalGifts;
+  @valueOut('anonymous', 'Bool') anonymous = (): boolean =>
+    this._out().anonymous;
   /** The whole record plus `username` / `displayName` (the gifter's), so a
    *  template written for other events reads the same names. */
   @valueOut('data', 'Any') data = (): GiftBombOut & {
@@ -61,6 +75,18 @@ export class OverliveGiftBomb extends Node {
       this.event.emit(undefined);
       return;
     }
+    const cfg = (this.config ?? {}) as {
+      size?: string;
+      minCount?: number;
+      tier?: string;
+    };
+    const n = payload.data.count ?? 0;
+    const size = (cfg.size ?? '').trim();
+    if (size === 'single' && n !== 1) return;
+    if (size === 'multiple' && n < 2) return;
+    if ((Number(cfg.minCount) || 0) > n) return;
+    const wantTier = (cfg.tier ?? '').trim();
+    if (wantTier && payload.data.tier !== wantTier) return;
     this.setState({
       gifterUsername: payload.data.gifter.username,
       gifterDisplayName: payload.data.gifter.displayName,

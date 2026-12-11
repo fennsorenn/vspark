@@ -625,14 +625,17 @@ export const ALERT_TRIGGER_SPECS: Record<AlertTrigger, TriggerSpec> = {
     defaultConfig: { account: '', currencyKind: 'bits', rewardId: '' },
     dataPort: 'data',
   },
+  // Gifted subs have their own (gift) event — Twitch also sends one sub per
+  // recipient, so a Sub alert that took gifted subs fired once per recipient on
+  // top of the gift alert (decided, user 2026-12-10: gifts don't trigger subs).
   sub: {
     kind: 'overlive_subscription',
-    defaultConfig: { account: '', tier: '', isGift: '' },
+    defaultConfig: { account: '', tier: '', isGift: 'false', resub: '' },
     dataPort: 'data',
   },
   gift: {
     kind: 'overlive_gift_bomb',
-    defaultConfig: { account: '' },
+    defaultConfig: { account: '', size: '', minCount: 0, tier: '' },
     dataPort: 'data',
   },
   follow: {
@@ -931,6 +934,48 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
       options: ['', 'true', 'false'],
       links: [{ part: 'queue', path: evPath('isGift') }],
       when: (read) => read('trigger') === 'sub',
+    },
+    {
+      key: 'resub',
+      control: 'select',
+      group: 'trigger',
+      options: ['', 'new', 'resub'],
+      links: [{ part: 'queue', path: evPath('resub') }],
+      when: (read) => read('trigger') === 'sub',
+    },
+    {
+      key: 'minMonths',
+      control: 'number',
+      group: 'trigger',
+      min: 0,
+      step: 1,
+      links: [{ part: 'queue', path: evPath('minMonths') }],
+      when: (read) => read('trigger') === 'sub',
+    },
+    {
+      key: 'giftSize',
+      control: 'select',
+      group: 'trigger',
+      options: ['', 'single', 'multiple'],
+      links: [{ part: 'queue', path: evPath('size') }],
+      when: (read) => read('trigger') === 'gift',
+    },
+    {
+      key: 'minCount',
+      control: 'number',
+      group: 'trigger',
+      min: 0,
+      step: 1,
+      links: [{ part: 'queue', path: evPath('minCount') }],
+      when: (read) => read('trigger') === 'gift',
+    },
+    {
+      key: 'giftTier',
+      control: 'select',
+      group: 'trigger',
+      options: ['', 'tier1', 'tier2', 'tier3'],
+      links: [{ part: 'queue', path: evPath('tier') }],
+      when: (read) => read('trigger') === 'gift',
     },
     // ── Text ──
     {

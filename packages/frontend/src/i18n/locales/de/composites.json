@@ -102,7 +102,12 @@
     "metric": "Sortiert nach",
     "template": "Design",
     "readyTimeout": "Auf Erweiterungen warten (s)",
-    "overrun": "Wenn eine Erweiterung länger dauert"
+    "overrun": "Wenn eine Erweiterung länger dauert",
+    "resub": "Neu oder Verlängerung",
+    "minMonths": "Mindestens Monate",
+    "giftSize": "Geschenkgröße",
+    "minCount": "Mindestens Abos",
+    "giftTier": "Stufe"
   },
   "option": {
     "trigger": {
@@ -197,6 +202,22 @@
       "outlive": "Nach dem Alert zu Ende laufen lassen",
       "extend": "Alert stehen lassen, bis sie fertig ist",
       "cut": "Mit dem Alert beenden"
+    },
+    "resub": {
+      "any": "Egal",
+      "new": "Nur neue Abos",
+      "resub": "Nur Verlängerungen"
+    },
+    "giftSize": {
+      "any": "Beliebig",
+      "single": "Einzelnes Geschenk-Abo",
+      "multiple": "Geschenk-Bombe (2 oder mehr)"
+    },
+    "giftTier": {
+      "any": "Beliebig",
+      "tier1": "Stufe 1",
+      "tier2": "Stufe 2",
+      "tier3": "Stufe 3"
     }
   },
   "unavailable": "nicht verfügbar (Teil entfernt)",
