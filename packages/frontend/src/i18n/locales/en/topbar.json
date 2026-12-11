@@ -23,22 +23,14 @@
     "label": "Redo",
     "title": "Redo (Ctrl+Shift+Z)"
   },
-  "accounts": {
-    "label": "Accounts",
-    "title": "Stream accounts (Twitch / StreamElements)"
-  },
   "update": {
     "label": "Update",
-    "availableTitle": "An update is available",
-    "settingsTitle": "Updates & release channel",
-    "versionLabel": "Version"
+    "availableTitle": "An update is available"
   },
   "help": {
     "tip": "Open help & documentation"
   },
   "plugins": {
-    "label": "Plugins",
-    "title": "Install and manage plugins",
     "badge": "Plugin updates or a restart are waiting"
   },
   "audio": {
@@ -46,5 +38,21 @@
     "labelOff": "Sound off",
     "on": "This editor tab plays audio: sounds, speech, audio and video. Click to mute it. Viewers always play audio.",
     "off": "This editor tab is muted: sounds, speech, audio and video only play in viewers. Click to hear them here too."
+  },
+  "settings": {
+    "label": "Settings",
+    "buttonTitle": "Settings: accounts, updates, plugins",
+    "title": "Settings",
+    "close": "Close settings",
+    "help": "What the settings tabs hold",
+    "tab": {
+      "accounts": "Accounts",
+      "updates": "Updates",
+      "plugins": "Plugins"
+    },
+    "badge": {
+      "updates": "An update is available",
+      "plugins": "Plugin updates or a restart are waiting"
+    }
   }
 }

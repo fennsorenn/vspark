@@ -198,10 +198,15 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-topbar-home',
     'vs-topbar-media',
     'vs-topbar-connections',
-    'vs-topbar-accounts',
     'vs-topbar-assistant',
     'vs-topbar-settings',
     'vs-topbar-update-available',
+  ],
+  settings: [
+    'vs-settings-tab-accounts',
+    'vs-settings-tab-updates',
+    'vs-settings-tab-plugins',
+    'vs-settings-close',
   ],
   uploads: [
     'vs-upload-model',
@@ -1204,7 +1209,7 @@ export function buildToolSpecs(): ToolSpec[] {
       description:
         'List the project’s connected streaming accounts (Twitch / StreamElements): {id, platform, label, ' +
         'status, isDefault}. Use an account id when wiring a chat/event feed. You cannot CONNECT one ' +
-        '(OAuth is user-only) — if none are connected, open the Accounts dialog (ui_open_window ' +
+        '(OAuth is user-only) — if none are connected, open Settings → Accounts (ui_open_window ' +
         'window:"accounts") and ask the user to connect.',
       inputShape: { projectId: z.string() },
       // Exactly the fields the description promises. Tool results land in the
@@ -1340,10 +1345,11 @@ export function buildToolSpecs(): ToolSpec[] {
       name: 'ui_open_window',
       description:
         'Open or close a window in the user’s editor. window is one of: "assistant" (this chat), ' +
-        '"accounts" (Twitch/StreamElements Accounts dialog — where the user connects an account via ' +
-        'OAuth, which you cannot do yourself), "media" (mic/camera input window), "connections" ' +
-        '(multiplayer/peer connections), "update" (app update dialog), or "plugins" (install / manage ' +
-        'plugins — installing is the user’s decision). `open` true/false (default true).',
+        '"accounts" (Settings window, Accounts tab: Twitch/StreamElements accounts — where the user ' +
+        'connects an account via OAuth, which you cannot do yourself), "media" (mic/camera input ' +
+        'window), "connections" (multiplayer/peer connections), "update" (Settings window, Updates ' +
+        'tab), or "plugins" (Settings window, Plugins tab: install / manage plugins — installing is ' +
+        'the user’s decision). `open` true/false (default true).',
       inputShape: {
         sessionId: z.string(),
         window: z.enum([

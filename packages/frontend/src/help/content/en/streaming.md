@@ -14,7 +14,7 @@ service. Once connected, vspark can receive live events from that service —
 new followers, subscriptions, chat commands, channel-point redemptions, and
 more — and pass them into your Logic automations.
 
-You manage accounts in the **Stream Accounts** panel (the account icon in
+You manage accounts in **Settings → Accounts** (the **Settings** button in
 the top bar). You can connect as many accounts as you like; one is set as
 the **default** and is used when no specific account is selected in a Logic
 node.
@@ -24,7 +24,7 @@ node.
 Connecting Twitch requires registering a free developer app at Twitch first.
 This takes about two minutes and only needs to be done once per project.
 
-1. Open the **Stream Accounts** panel and click **+ Register App**.
+1. Open **Settings → Accounts** and click **+ Register App**.
 2. Follow the walkthrough instructions — it will ask you to visit
    `dev.twitch.tv/console/apps`, create an app there, and paste the
    **Client ID** and **Client Secret** back into vspark.
@@ -43,7 +43,7 @@ StreamElements uses a JWT token instead of an OAuth flow.
 
 1. Go to `streamelements.com/dashboard/account/channels` and copy your
    **JWT token** and **Channel ID**.
-2. In vspark, open **Stream Accounts** and click **+ StreamElements**.
+2. In vspark, open **Settings → Accounts** and click **+ StreamElements**.
 3. Paste the JWT and Channel ID into the form, give the account a label, and
    click **Save**.
 

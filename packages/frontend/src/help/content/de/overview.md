@@ -54,12 +54,25 @@ Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
 **Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
 gespeichert.
 
+## Einstellungen {#settings}
+
+**Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:
+
+- **Konten** — deine Twitch- und StreamElements-Konten und OBS-Verbindungen
+  (siehe [Streaming](topic:streaming#what)).
+- **Updates** — die installierte Version, der Release-Kanal und Updates.
+- **Plugins** — Plugins installieren, aktualisieren und verwalten (siehe
+  [Plugins](topic:plugins#manage)).
+
+Ein gelber Punkt am Button oder an einem Tab zeigt, dass dort etwas auf dich
+wartet, zum Beispiel ein Plugin-Update.
+
 ## vspark aktualisieren {#updates}
 
 vspark sucht automatisch im Hintergrund nach Updates. Sobald eine neue Version
-verfügbar ist, erscheint eine Benachrichtigung in der oberen Leiste. Öffne das
-**Updates**-Panel (klicke auf die Versionsnummer oder die Benachrichtigungsmarke),
-um die Änderungen einzusehen und das Update zu installieren.
+verfügbar ist, erscheint eine Benachrichtigung in der oberen Leiste. Klicke darauf
+oder öffne **Einstellungen → Updates**, um die Änderungen einzusehen und das
+Update zu installieren.
 
 **Wie es funktioniert.** vspark lädt die neue Version im Hintergrund herunter,
 während du weiterarbeitest. Wenn der Download abgeschlossen ist, klicke auf
