@@ -40,7 +40,9 @@ export type StatusKind =
   /** a plugin provider's account: status / message. Key = account id. */
   | 'plugin_account'
   /** the plugin host (key 'main'): registries, restart needed, … */
-  | 'plugins';
+  | 'plugins'
+  /** the global keyboard hook (key 'main'): state, message, warning. */
+  | 'hotkeys';
 
 export interface StatusDoc {
   id: string;

@@ -376,5 +376,13 @@
     "media": "Media",
     "scene": "Scene",
     "other": "Other"
+  },
+  "hotkeyStatus": {
+    "failed": "System-wide hotkeys aren’t working: vspark could not listen to the keyboard.",
+    "reason": "Reason: {{message}}",
+    "wayland": "Wayland session: hotkeys only fire while an X11 (XWayland) window has focus.",
+    "retry": "Retry",
+    "retrying": "Trying…",
+    "help": "Why hotkeys may not fire"
   }
 }

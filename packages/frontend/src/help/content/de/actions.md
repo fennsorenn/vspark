@@ -123,6 +123,22 @@ ist.
 Um auf derselben Taste zwischen mehreren Reaktionen zu wechseln, gib der Aktion
 mehrere Schritte und wähle *Einer pro Lauf, abwechselnd*.
 
+### Wenn Tastenkürzel nicht auslösen {#hotkey-trouble}
+
+vspark hört selbst auf die Tastatur, ohne ein eigenes Hilfsprogramm. Klappt das
+nicht, zeigen die Einstellungen des Tastenkürzels einen roten Hinweis mit dem
+Grund und eine Schaltfläche **Erneut versuchen**. Häufige Ursachen:
+
+- **Sicherheitssoftware** hat den Tastatur-Hook blockiert. Erlaube vspark dort
+  und klicke dann auf **Erneut versuchen**.
+- **Linux mit Wayland**: vspark sieht nur Tasten, die in X11-(XWayland-)Fenster
+  getippt werden. Ein gelber Hinweis sagt daher, dass Tastenkürzel nicht
+  auslösen, solange eine Wayland-App den Fokus hat. Melde dich in einer
+  X11-Sitzung an, damit Tastenkürzel überall funktionieren.
+- **macOS**: Erlaube vspark unter *Systemeinstellungen → Datenschutz &
+  Sicherheit → Bedienungshilfen* (und *Eingabeüberwachung*) und klicke dann auf
+  **Erneut versuchen**.
+
 ## Chat-Befehl {#chat_command}
 
 Ein **Chat-Befehl** reagiert, wenn jemand einen Befehl wie `!hug` in deinen Chat

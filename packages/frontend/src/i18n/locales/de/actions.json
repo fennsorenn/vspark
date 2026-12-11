@@ -376,5 +376,13 @@
     "media": "Medien",
     "scene": "Szene",
     "other": "Sonstiges"
+  },
+  "hotkeyStatus": {
+    "failed": "Systemweite Tastenkürzel funktionieren nicht: vspark konnte nicht auf die Tastatur hören.",
+    "reason": "Grund: {{message}}",
+    "wayland": "Wayland-Sitzung: Tastenkürzel lösen nur aus, solange ein X11-(XWayland-)Fenster den Fokus hat.",
+    "retry": "Erneut versuchen",
+    "retrying": "Versuche…",
+    "help": "Warum Tastenkürzel nicht auslösen"
   }
 }
