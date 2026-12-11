@@ -180,7 +180,7 @@ reordering inside a group, dropping a drawer asset, and replace versus add.
    - **VIP** as a rank, which needs `isVip` from the chat badges (overlive drops
      `badges` today, `chat_command.ts`).
 
-### D. Shared media clock — `feature/media-sync`
+### D. Shared media clock — `feature/media-sync` (deferred by the user, 2026-12-11)
 
 Today every client plays its own `<video>`/`<audio>`. `media_control` commands are
 events with no time, and they are lost for clients that join later. The design is
@@ -236,6 +236,49 @@ Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
 - `defaultExpressions` bypass it.
 
 What to fix depends on which of these the user sees.
+
+### I. Settings window and audio output — `feature/settings-window`, `feature/audio-output`
+
+**Problem:** every viewer page plays the project-wide sounds (Play Sound node,
+Action sounds, TTS — `mesh/soundCues.ts`, `ViewerPage.tsx`), whatever scene it
+shows. Each open viewer (OBS browser source, output window, browser tab) plays to the
+local device as well, so with several viewers every sound plays several times.
+
+**Step 1 — Settings window** *(decided)*: one Settings window with tabs, opened by
+the existing settings button in the top bar. Tabs: **Audio** (new, step 2),
+**Accounts** (today's Overlive accounts modal), **Updates** (today's update
+settings), **Plugins** (today's plugins window). Connections stays in the top bar,
+as do undo/redo, media pickers, the assistant and audio preview. The existing
+content moves in unchanged.
+
+**Step 2 — Audio output** *(modes decided by the user; details marked "proposed"
+still need confirmation)*. A project setting on the Audio tab:
+
+- **Viewer: auto** — picks the outputs automatically: one Electron output window if
+  any exist, otherwise browser sources. *Proposed:* not all browser sources (that
+  repeats the bug when two vspark sources sit in the same OBS scene) but one, chosen
+  via the OBS websocket connection from the program scene; without a connection,
+  one fixed scene plus a hint to pick manually.
+- **Viewer: manual** — the user picks the compose scene(s) that play the sound;
+  picking several shows a warning. *Proposed:* a scene shown both as an Electron
+  window and as a browser source/tab plays only in the window.
+- **Dedicated audio – web source** — an audio-only page (`/audio/<project>`) added to
+  OBS as its own browser source.
+- **Dedicated audio – application source** — a fully transparent off-screen window
+  in the output-window app plays the audio page; OBS captures it with Application
+  Audio Capture (per process, so every window of the app is heard). An audio device
+  selector (`setSinkId`) also allows a virtual cable as an "audio input".
+  *Proposed:* offer the device selector wherever an Electron window plays sound.
+
+Notes:
+- Until the shared media clock (D) exists, the setting routes the project-wide
+  sounds only; video/audio layers keep playing in their own viewer.
+- The editor plays sound only as a local monitor (audio preview on) in every mode.
+- The output-window process must also start when the audio window is needed (today
+  only when a scene has OBS window capture on).
+- To check on Windows: OBS Application Audio Capture records Chromium's audio helper
+  process (process tree). Built-in OBS on Linux has no per-app capture as far as
+  known; there the device selector is the route.
 
 ## Open points for the user
 
