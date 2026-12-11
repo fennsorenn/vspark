@@ -147,6 +147,8 @@ synthesis path.
 
 ## Deferred / planned
 
+- **Planned, low priority** (2026-12-10; priority **Decided** by user): forced twist bones distort the mesh and stay distorted after turning off — see [setup-session-fixes.md](../plans/setup-session-fixes.md) workstream B6.
+
 - **Sleeve exclusion** — implemented behind the `excludeSleeves` toggle (see
   "Sleeve exclusion" above). Remaining limitation: a fitted sleeve that should
   twist is excluded, and a cuff weighted `> 0.5` to the hand can still seed.

@@ -1,0 +1,274 @@
+# Plan: setup-session fixes (big pass)
+
+> **Status:** design-only
+
+> Branches: one per workstream, `feature/<name>` / `bugfix/<name>` off `dev` (named
+> below). This plan seeds the work; each workstream can be picked up on its own and
+> may be refined with the user.
+
+## Goal
+
+Fix the problems the user hit while setting up a stream with vspark on 2026-12-10, and
+add the small features that setup showed were missing. The list came from the user;
+the root causes below come from reading the code. Each one says whether it was
+**verified** (checked against the code or reproduced) or is a **hypothesis** that
+needs a runtime check first.
+
+Already done the same day, not part of this plan: duplicating compose scenes (v0.20),
+renaming compose scenes (on `dev`), the stopped-clip write flood (v0.19.3) and alert
+text never being set (v0.19.4).
+
+Dropped by the user: "Le" (an unfinished note) and an expression-source mixer (the
+Tracking Mix's Face tab already covers it; the user hadn't seen it).
+
+## Constraints
+
+- **[decided]** (user, 2026-12-10) Global hotkeys on Windows move to an in-process
+  native hook (`uiohook-napi`), instead of the separate `WinKeyServer.exe` that Windows
+  Defender quarantines. The user also gets a clear in-app error and a Retry.
+- **[decided]** (user) Video **and** audio, 2D layers **and** 3D nodes, play from one
+  shared clock: play, pause, restart, seek and loops line up on every client, including
+  OBS sources that load later. The editor preview follows the same clock.
+- **[decided]** (user) The mouse wheel changes a number field only while that field
+  has focus; otherwise the panel scrolls. There is no setting.
+- **[decided]** (user) Gift subs: add filters, and set defaults so that gifted subs
+  don't fire Sub alerts, and gift bombs and single gifts stay apart (see open point
+  O1).
+- **[decided]** (user) Resubs are a filter on the Sub alert ("New / Resub / Any",
+  optional minimum months), not a separate trigger.
+- **[decided]** (user) Alerts scale with their parent by building their parts in
+  percent of the alert's box, with font sizes relative to it. Groups in general do not
+  get a scale transform.
+- **[decided]** (user) Frames are a new compose layer kind that shows only a frame:
+  CSS or a 9-slice image, from a few built-in styles or custom code.
+- **[decided]** (user) The name at the top of a layer's settings becomes the name
+  field itself.
+- **[decided]** (user) Wherever vspark draws a placeholder for an empty 3D group, it
+  is hidden.
+- **[decided]** (user) VRM 0.x avatars keep being supported; today all head axes are
+  reversed on them.
+- **[decided]** (user) Twist-bone repair is low priority.
+- **[observed]** Compose order keys (`packages/shared/src/fracIndex.ts`) are base-62
+  with mixed case and are generated in byte order. The frontend sorts them with
+  `String.localeCompare`, which mostly ignores case, so `V` and `k` swap places.
+  Verified: `['F','V','k','s']` sorts to `F,k,s,V` with `localeCompare`.
+- **[observed]** Every user-facing text is i18n'd (en + de). Help pages and `vs-`
+  handles come with each UI change (CLAUDE.md).
+
+## Workstreams
+
+The order follows impact. A–C are bugs in things the user uses every day.
+
+### A. Compose layer order, reordering and drag and drop — `bugfix/compose-order-and-dnd`
+
+1. **Layer order wrong, especially when nested** *(verified)*. Cause: the
+   `localeCompare` sort above, at `ComposeLayerStack.tsx:684` (paint order),
+   `ComposeTree.tsx:253, 530, 693, 753`, `composeHitTest.ts:193`,
+   `mesh/layerWrites.ts:46` and `ComposeLayerProperties.tsx:174`, plus
+   `presets/serialize.ts` (`_srcKey`). New layers in a group get duplicate keys
+   (`'k','k',…`), and preset/composite children (`keysBetween` → `F,V,k,s`) paint in
+   the wrong order.
+   Fix:
+   - one shared byte-order comparator in `@vspark/shared` (order key, then id), used
+     everywhere;
+   - a migration that re-keys sibling groups that have duplicate keys;
+   - click picking (`layersAtClientPoint`) ranks by the full key path from the root,
+     not one flat sort.
+2. **Reordering doesn't always work** *(verified)*. `keyBetween` throws when the
+   neighbours, taken in locale order, are byte-disordered or equal. The throw is
+   uncaught inside `onDrop`, so nothing happens. This is fixed by A1. Then check at
+   runtime that a `dragleave` that fires last can't clear `dropPos` before the drop.
+3. **Drag and drop from the bottom drawer** *(verified, missing)*. Asset cards set
+   `DND_ASSET`, but no compose drop target reads it. Fix: the tree rows, the scene's
+   root drop zone and the compose preview accept drawer assets (image → image layer,
+   video → video, audio → audio), and the create palette's tiles also work on the
+   preview.
+4. **Drag and drop adds instead of replacing** *(verified)*. Fix: dropping an asset on
+   a layer of the matching kind, either on its tree row or on it in the preview,
+   replaces that layer's asset. Holding a modifier key adds a new layer instead. New
+   layers go into the group under the cursor.
+5. **Rename at the top** *(decided)*. The heading of a layer's settings
+   (`ComposeLayerProperties.tsx:342`) becomes the `vs-layer-name` input. The separate
+   Name field further down goes away. Compose scenes get the same treatment (their
+   name field from today moves into the heading).
+
+Tests: a unit test for the comparator and for key generation in an empty group;
+a frontend test for paint order with mixed-case keys; a migration test; e2e for
+reordering inside a group, dropping a drawer asset, and replace versus add.
+
+### B. Avatar — `bugfix/avatar-setup-fixes`
+
+1. **VRM 0.x: all head axes reversed** *(hypothesis, strong)*. Nothing in the
+   frontend or backend checks `vrm.meta.metaVersion`, and normalized rotations come in
+   the VRM 1 convention (`rhylive_bone_mapper.ts:135`). Fix:
+   - convert the pose for VRM 0 models right before `setNormalizedPose`
+     (`Viewport.tsx:3324`), including the hip offset in `applyHipShift`;
+   - check every source (VMC, iFacialMocap, MediaPipe, animations) on one VRM 0 and
+     one VRM 1 model;
+   - correct the comment at `Viewport.tsx:2338`, which states the axes the wrong way
+     round.
+
+   The user reports yaw is reversed too, so the right conversion must be confirmed at
+   runtime, not assumed.
+2. **The invert toggles didn't work together with post-processing behaviors**
+   *(needs runtime)*. The iFacialMocap flips are in `protocol.ts:167`. Find out why
+   they had no effect while post-processing behaviors (calibration, limits) were on
+   the same avatar.
+3. **Manual calibration has no effect on the arms** *(partly verified)*.
+   `Viewport.tsx:3230-3271` overwrites the upper-arm rotation after the backend chain
+   whenever the VMC arm calibration isn't at its defaults. That discards manual
+   calibration on the upper arm. Reproduce with the user's setup, then fix:
+   - make the two calibrations compose instead of one overwriting the other;
+   - apply the Euler-angle multipliers in a bone-aligned swing/twist frame relative
+     to the rest pose (`pose_manual_calibration.ts:55-84`; the current ZYX Euler
+     angles break for a bent elbow and for arms reaching forward);
+   - mirror the right side.
+4. **Props on bones don't hide or delete** *(verified)*. `BoneAttacher`
+   (`Viewport.tsx:410-440`) moves the inner group under the bone, so the wrapper's
+   `visible` no longer reaches it. Its cleanup calls `scene.add(group)`, which brings
+   a deleted prop back at the scene root. Fix:
+   - set `visible` on the moved group;
+   - on cleanup, remove the group from the bone (or return it to its original
+     parent), never to the scene root;
+   - use `useLayoutEffect` with dependencies.
+5. **Hide the placeholder of empty 3D groups** *(verified)*. `ModelNode` draws a blue
+   cube for any node without a model unless it is a container (`Viewport.tsx:5707`,
+   cube at 5737). Groups count as containers too. Also check that no placeholder shows
+   in camera views or the stream.
+6. **Twist bones, low priority** *(needs runtime)*. Forcing twist bones distorts the
+   mesh heavily, and it stays distorted after the option is turned off. Suspects:
+   - teardown doesn't restore the bind/rest state;
+   - the twist split uses the raw quaternion including rest rotation
+     (`twistBones.ts:184-211`; it should split `rest⁻¹·q`).
+
+   Also the docs `twist-bones.md` and `frontend.md` describe model-provided twist
+   bones being driven, and `ARM_ROLL_UPPER_SHARE`, neither of which matches the code.
+
+### C. Alerts and stream events — `feature/stream-event-filters`
+
+1. **Gift subs** *(verified)*. A single gifted sub or a gift bomb fires the Gift alert
+   and also one Sub alert per recipient. Fix:
+   - `overlive_gift_bomb` gets a count filter (single / multiple / any, plus a minimum)
+     and a tier filter, shown in the Gift alert's settings;
+   - the Sub alert's default for gifted subs becomes "not gifted";
+   - see O1 for defaults and for existing alerts.
+2. **Resub** *(verified, missing)*. `overlive_subscription` gets a `resub` filter
+   (new / resub / any) and a minimum-months filter, and it outputs `streak`. The Sub
+   alert's settings show them. The help says that Twitch only reports a resub when the
+   viewer shares the resub message.
+3. **Alerts in percent** *(decided)*. Build the alert preset's parts (badge, message)
+   in `%` of the alert's box, with font sizes relative to the box (container query
+   units). Then resizing the alert, or placing it in a scaled group, scales everything
+   inside. Existing alerts keep their pixel sizes unless converted (O2).
+4. **Recent events / latest follower widget**:
+   - **Style:** row background colour, corner radius, spacing, padding, text shadow,
+     font weight. Each is a CSS variable in `widgetCss`/`listCss` and a `widgetLook`
+     setting.
+   - **Font picker:** choose from a list instead of typing (reuse one if it exists).
+   - **More options for "latest only":** for example which event types, the label
+     layout, showing the amount or months, and how long an entry stays.
+   - **Load the latest events at start** *(needs investigation)*. Today the widget
+     fills only from events since vspark started. Check whether overlive/Twitch can
+     return the latest followers/subs (Helix) to seed the tally. Otherwise keep the
+     tally across restarts.
+5. **Chat commands**:
+   - **Discoverability:** the counter (`${count}`) and minimum-rank options exist
+     (`actionCore.ts:482-500`, `chat_rank`), but the user didn't find them and found
+     them hard to configure. Look at the command's settings UI with the user and
+     redesign so counter and rank are visible and clearly set up.
+   - **Per-user counter:** count per chatter in addition to per command.
+   - **VIP** as a rank, which needs `isVip` from the chat badges (overlive drops
+     `badges` today, `chat_command.ts`).
+
+### D. Shared media clock — `feature/media-sync`
+
+Today every client plays its own `<video>`/`<audio>`. `media_control` commands are
+events with no time, and they are lost for clients that join later. The design is
+done (constraint above); it reuses what animation clips already do:
+
+- **State:** a mesh document per media entity `{state, startEpoch, pausedAtT, speed,
+  loop}` (like `clip_playback`, `packages/shared/src/clipPlayback.ts`). The
+  `media_control` node and the editor's play buttons write it instead of only sending
+  an event.
+- **Clock:** the mesh's peer clock offset (`packages/mesh/src/peer.ts` `clockOffset` /
+  `toLocalTime`) puts `startEpoch` on each peer's clock.
+- **Follower:** in each video/audio element (2D `ComposeLayerStack`, 3D `VideoNode`),
+  compute the target time `playheadAt(...)` (wrapped by duration when looping). Above
+  about 100 ms of drift, seek. For small drift, nudge `playbackRate`.
+- **Autoplay** layers without any command anchor to a shared epoch as well, for
+  example when the layer became visible.
+
+Tests: playhead maths and drift correction as unit tests; e2e with two pages
+(editor and viewer) checking that `currentTime` agrees within a tolerance.
+
+### E. Editor UX — `bugfix/numeric-wheel-focus`
+
+- **Mouse wheel** *(decided)*: `numericInputs.tsx:215-231` steps the value only when
+  the field has focus. Otherwise it returns without `preventDefault`, so the panel
+  scrolls.
+
+### F. Hotkeys on Windows — `feature/hotkeys-uiohook`
+
+- Replace `node-global-key-listener` with `uiohook-napi`. It runs in-process with no
+  separate exe, and keys still reach other apps.
+  - Stage its prebuilt binary next to the bundle the way `stageKeyHook.mjs` does
+    today, for Windows and Linux in `release.yml`.
+  - Map its key codes to the names the `system_hotkey` node and `keymap.ts` use.
+- Hotkey status `{state, message}` on the mesh, like the output-window status. The
+  node card or a banner shows a clear reason, with **Retry**, which resets `failed`.
+  Also catch the helper dying after it has started (today that is silent).
+
+### G. Frame layer — `feature/compose-frame-layer`
+
+- A new compose layer kind, `frame`, that only draws a frame. Two modes:
+  - **CSS:** border, radius, gradient and shadow from a few built-in styles, or custom
+    CSS;
+  - **9-slice image:** an asset plus slice insets, using `border-image`.
+- It comes with a create-palette tile, settings, en/de translations, a help section
+  and an e2e test.
+
+### H. Expression limits — `bugfix/expression-limits` (needs the user's input, O3)
+
+Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
+- no smoothing, so the winner of an exclusive group flips and the face pops;
+- a hard ceiling instead of scaling, so lipsync flat-tops while smiling;
+- no ARKit perfect-sync names in the default patterns;
+- `defaultExpressions` bypass it.
+
+What to fix depends on which of these the user sees.
+
+## Open points for the user
+
+- **O1** Gift defaults: a new Gift alert defaults to "multiple (gift bombs)", and a
+  second preset (or a setting) handles single gifts. Or should a new Gift alert
+  default to "any"? And should existing Sub alerts be switched to "not gifted"
+  automatically?
+- **O2** Should existing alerts be converted to percent, or only new ones?
+- **O3** Expression limits: which problem shows — popping between emotions, blinks
+  blocked while smiling, or the mouth stuck while talking and smiling? Is the model a
+  perfect-sync (ARKit) model?
+- **O4** Release: a minor release per finished workstream, or one release at the end
+  of the pass?
+
+## Out of scope
+
+- An expression-source mixer (dropped by the user).
+- A scale transform for groups in general (the user chose percent alerts).
+- Sub, gift, follow, raid or bits triggers for Actions (found missing; not on the
+  list).
+- Code-signing releases.
+
+## Acceptance / verification
+
+- `pnpm lint` and `pnpm test` pass. Every workstream adds the tests named in it, and
+  each test fails without the fix where the item is a bug.
+- E2E specs for UI changes run on free ports (`PW_FRONTEND_PORT` /
+  `PW_BACKEND_PORT`), and `controls.mjs bless` is run for new handles.
+- Runtime checks: VRM 0 versus VRM 1 with each tracking source (B1–B3), and two
+  clients' video time in sync (D). Hotkeys are checked on a Windows machine with
+  Defender on (F).
+- en/de translations and help sections for every new setting.
+
+## Output
+
+Each workstream merges into `dev` when done. Releases follow O4.
