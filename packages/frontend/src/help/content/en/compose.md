@@ -23,7 +23,7 @@ To rename a scene, select it and click its name at the top of its settings.
 
 ## Layers {#layers}
 
-A layer is one flat element in your Compose Scene. There are four kinds:
+A layer is one flat element in your Compose Scene. Among the kinds:
 
 - **Image** — a still picture from your assets. Use it for frames, logos, or
   any static graphic that sits over the 3D render.
@@ -33,6 +33,8 @@ A layer is one flat element in your Compose Scene. There are four kinds:
   alert boxes, donation tickers, or any web-based overlay tool.
 - **Template / feed** — a dynamic layer powered by data from your stream (see
   [Feed layers](#feed) below).
+- **Frame** — only a frame, drawn around the layer's box (see
+  [Frames](#frames) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
 the right. To rename it, click its name at the top of the settings.
@@ -144,7 +146,24 @@ Static visual styles can be added in the **Styles (CSS)** field; dynamic styles
 (colours or sizes that change with the data) go inline inside the template
 markup itself.
 
-## OBS window capture {#obs-window-capture}
+## Frames {#frames}
+
+A **Frame** layer draws only a frame around its box — put it over a camera view
+or an image to frame it. Add one from the Create palette, then size it like any
+other layer. It has two modes:
+
+- **Style (CSS)** — pick **Solid**, **Dashed**, **Double**, **Glow** or
+  **Gradient**, then the **Colour** (two for a gradient), the **Thickness** and
+  the **Corners** (rounding; a gradient frame always has square corners). With
+  **Custom CSS** you write the frame's CSS yourself, for example
+  `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
+- **9-slice image** — use a picture of a frame. **Slice** says how many pixels
+  of the picture's top, right, bottom and left edge are the corners and sides:
+  the corners keep their shape, the sides stretch (or repeat, under **Sides**)
+  to fit the layer, so the frame works at any size. **Width** is how wide the
+  frame is drawn. Drop an image from the asset drawer onto the frame to use it.
+
+
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast
 viewer link). That works well, but all Browser Sources in OBS share one

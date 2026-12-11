@@ -24,8 +24,8 @@ Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf i
 
 ## Ebenen {#layers}
 
-Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Es gibt
-vier Arten:
+Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Unter den
+Arten:
 
 - **Bild** — ein Standbild aus deinen Assets. Verwende es für Rahmen, Logos
   oder andere statische Grafiken, die über dem 3D-Bild liegen.
@@ -36,6 +36,8 @@ vier Arten:
   Overlay-Tools.
 - **Vorlage / Feed** — eine dynamische Ebene, die durch Daten aus deinem Stream
   gespeist wird (siehe [Feed-Ebenen](#feed) unten).
+- **Rahmen** — nur ein Rahmen um den Kasten der Ebene (siehe
+  [Rahmen](#frames) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
@@ -162,7 +164,26 @@ Statische visuelle Stile können im Feld **Stile (CSS)** hinzugefügt werden;
 dynamische Stile (Farben oder Größen, die sich mit den Daten ändern) werden direkt
 im Vorlagen-Markup selbst inline angegeben.
 
-## OBS-Fensteraufnahme {#obs-window-capture}
+## Rahmen {#frames}
+
+Eine **Rahmen**-Ebene zeichnet nur einen Rahmen um ihren Kasten – lege sie über
+eine Kameraansicht oder ein Bild, um es einzurahmen. Füge sie über die
+Erstellen-Palette hinzu und gib ihr eine Größe wie jeder anderen Ebene. Sie hat
+zwei Modi:
+
+- **Stil (CSS)** – wähle **Durchgezogen**, **Gestrichelt**, **Doppelt**,
+  **Leuchten** oder **Verlauf**, dann die **Farbe** (zwei bei einem Verlauf),
+  die **Stärke** und die **Ecken** (Rundung; ein Verlaufsrahmen hat immer
+  eckige Ecken). Mit **Eigenes CSS** schreibst du das CSS des Rahmens selbst,
+  zum Beispiel `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
+- **9-Slice-Bild** – verwende ein Bild eines Rahmens. **Aufteilung** gibt an,
+  wie viele Pixel vom oberen, rechten, unteren und linken Bildrand die Ecken und
+  Seiten sind: Die Ecken behalten ihre Form, die Seiten werden gestreckt (oder
+  unter **Seiten** wiederholt), damit der Rahmen in jeder Größe passt.
+  **Breite** ist, wie breit der Rahmen gezeichnet wird. Ziehe ein Bild aus der
+  Asset-Leiste auf den Rahmen, um es zu verwenden.
+
+
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein
 (der Link zum Broadcast-Viewer). Das funktioniert gut, aber alle

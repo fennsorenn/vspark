@@ -260,6 +260,7 @@ export type ComposeLayerKind =
   | 'browser'
   | 'text'
   | 'feed'
+  | 'frame'
   | 'group';
 export type ComposeAnchorH = 'left' | 'right';
 export type ComposeAnchorV = 'top' | 'bottom';

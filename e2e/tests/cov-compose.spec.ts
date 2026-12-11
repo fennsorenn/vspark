@@ -35,6 +35,7 @@ interface ComposeLayer {
   cameraOrder: number;
   anchorH: string;
   anchorV: string;
+  assetId?: string | null;
   config: Record<string, unknown>;
 }
 
@@ -397,4 +398,96 @@ test('cov-compose: text font size in % of the layer height', async ({
       return [c.fontSizeUnit, c.fontSize];
     })
     .toEqual(['px', 10]);
+});
+
+// vs-frame-* — a frame layer's settings: the CSS styles with their colour,
+// thickness and corners, custom CSS, then the 9-slice image mode.
+test('cov-compose: frame layer settings', async ({ page, request }) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneRes = await request.post(
+    `/api/projects/${projectId}/compose-scenes`,
+    { data: { name: 'FrameScene' } }
+  );
+  const composeSceneId = (await sceneRes.json()).data.id as string;
+  const assetId = (
+    await (
+      await request.post(`/api/projects/${projectId}/assets`, {
+        data: {
+          name: 'Border.png',
+          mimeType: 'image/png',
+          data: Buffer.from(
+            '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489' +
+              '0000000a49444154789c6260000000020001e221bc330000000049454e44ae426082',
+            'hex'
+          ).toString('base64'),
+        },
+      })
+    ).json()
+  ).data.id as string;
+  const layerRes = await request.post(
+    `/api/compose-scenes/${composeSceneId}/layers`,
+    { data: { name: 'MyFrame', kind: 'frame', config: { mode: 'css' } } }
+  );
+  expect(layerRes.status()).toBe(201);
+  const layerId = (await layerRes.json()).data.id as string;
+  const layer = async () =>
+    (await getComposeLayer(request, layerId, composeSceneId))!;
+  const cfg = async () => (await layer()).config;
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page.locator('.vs-layer-row', { hasText: 'MyFrame' }).first().click();
+
+  const style = page.locator('.vs-frame-style');
+  await expect(style).toBeVisible({ timeout: 10_000 });
+  await style.selectOption('dashed');
+  await expect.poll(async () => (await cfg()).style).toBe('dashed');
+
+  await page.locator('.vs-frame-color').fill('#ff0000');
+  await expect.poll(async () => (await cfg()).color).toBe('#ff0000');
+
+  const thickness = page.locator('.vs-frame-thickness input');
+  await thickness.fill('5');
+  await thickness.blur();
+  await expect.poll(async () => (await cfg()).thickness).toBe(5);
+
+  const radius = page.locator('.vs-frame-radius input');
+  await radius.fill('10');
+  await radius.blur();
+  await expect.poll(async () => (await cfg()).radius).toBe(10);
+
+  await style.selectOption('gradient');
+  await page.locator('.vs-frame-color2').fill('#00ff00');
+  await expect.poll(async () => (await cfg()).color2).toBe('#00ff00');
+
+  await style.selectOption('custom');
+  const css = page.locator('.vs-frame-css');
+  await css.fill('border: 3px solid blue');
+  await css.blur();
+  await expect
+    .poll(async () => (await cfg()).css)
+    .toBe('border: 3px solid blue');
+
+  await page.locator('.vs-frame-mode').selectOption('image');
+  await expect.poll(async () => (await cfg()).mode).toBe('image');
+  await page.locator('.vs-frame-image').selectOption(assetId);
+  await expect.poll(async () => (await layer()).assetId).toBe(assetId);
+
+  const sliceTop = page.locator('.vs-frame-slice input').first();
+  await sliceTop.fill('12');
+  await sliceTop.blur();
+  await expect
+    .poll(async () => ((await cfg()).slice as number[] | undefined)?.[0])
+    .toBe(12);
+
+  const width = page.locator('.vs-frame-width input');
+  await width.fill('20');
+  await width.blur();
+  await expect.poll(async () => (await cfg()).width).toBe(20);
+
+  await page.locator('.vs-frame-repeat').selectOption('round');
+  await expect.poll(async () => (await cfg()).repeat).toBe('round');
+
+  await page.locator('.vs-frame-fill').click();
+  await expect.poll(async () => (await cfg()).fill).toBe(true);
 });

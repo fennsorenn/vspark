@@ -29,6 +29,7 @@ import {
   assetLayerKind,
   createLayer,
   dropAssetIntoCompose,
+  applyFrameImage,
 } from './createKinds';
 import { DND_ASSET, DND_CREATE_LAYER, assetDrag } from './dnd';
 import type { ComposeLayerKind } from '../../api/client';
@@ -281,7 +282,9 @@ export function ComposeView() {
     if (!rect) return null;
     const ids = layersAtClientPoint(rect, stackLayers, clientX, clientY);
     for (const id of ids) {
-      if (stackLayers.find((l) => l.id === id)?.kind === kind) return id;
+      const at = stackLayers.find((l) => l.id === id)?.kind;
+      // An image also takes a frame's place: it becomes the 9-slice image.
+      if (at === kind || (kind === 'image' && at === 'frame')) return id;
     }
     return null;
   };
@@ -381,7 +384,9 @@ export function ComposeView() {
         const target =
           i === 0 && !add ? layerOfKindAt(kind, e.clientX, e.clientY) : null;
         if (target) {
-          commitLayerPath(target, 'assetId', asset.id);
+          if (stackLayers.find((l) => l.id === target)?.kind === 'frame')
+            applyFrameImage(target, asset.id);
+          else commitLayerPath(target, 'assetId', asset.id);
           lastId = target;
           continue;
         }

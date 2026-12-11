@@ -26,6 +26,7 @@
     "browser": "Browser",
     "text": "Text",
     "feed": "Feed",
+    "frame": "Frame",
     "group": "Group"
   },
   "effect": {

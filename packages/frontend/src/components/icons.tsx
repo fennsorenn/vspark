@@ -91,6 +91,7 @@ export const LAYER_KIND_ICON: Record<string, LucideIcon> = {
   camera_view: Camera,
   text: Type,
   feed: Rss,
+  frame: Frame,
 };
 
 /** Behavior kinds (backend-provided; keyed here so the emoji its metadata still

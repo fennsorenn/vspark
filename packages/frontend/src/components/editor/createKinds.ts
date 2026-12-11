@@ -29,7 +29,9 @@ import {
   Type,
   Volume2,
   type LucideIcon,
+  Frame,
 } from 'lucide-react';
+import { FRAME_DEFAULTS } from './composeFrame';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneNodesNow } from '../../mesh/nodes';
 
@@ -399,6 +401,7 @@ export const LAYER_KIND_DEFS: LayerKindDef[] = [
   { kind: 'browser', label: 'Browser', icon: Globe },
   { kind: 'text', label: 'Text', icon: Type },
   { kind: 'feed', label: 'Feed', icon: Rss },
+  { kind: 'frame', label: 'Frame', icon: Frame },
   { kind: 'group', label: 'Group', icon: Folder },
 ];
 
@@ -453,7 +456,9 @@ export async function createLayer(
             }
           : kind === 'audio'
             ? { autoplay: false, loop: false, muted: false, volume: 1 }
-            : {};
+            : kind === 'frame'
+              ? { ...FRAME_DEFAULTS }
+              : {};
 
   // Scene includes default to the first OTHER compose scene; reassign in
   // properties. They mount that scene's whole layer stack.
@@ -526,6 +531,13 @@ export function assetLayerKind(
  *  layer next to it instead. Dropped onto a group it becomes a child of the
  *  group; anywhere else it becomes a new layer in `parentId`'s group. Returns
  *  false when no layer can show the asset. */
+/** Make an image asset a frame layer's 9-slice image (and switch the frame
+ *  to image mode). */
+export function applyFrameImage(layerId: string, assetId: string): void {
+  commitLayerPath(layerId, 'assetId', assetId);
+  commitLayerPath(layerId, 'config.mode', 'image');
+}
+
 export async function dropAssetIntoCompose(
   asset: { id: string; kind: string; name: string },
   composeSceneId: string,
@@ -543,6 +555,12 @@ export async function dropAssetIntoCompose(
   const onto = opts.onto ?? null;
   if (onto && onto.kind === kind && !opts.add) {
     commitLayerPath(onto.id, 'assetId', asset.id);
+    useEditorStore.getState().selectComposeLayer(onto.id);
+    return true;
+  }
+  // An image dropped onto a frame becomes its 9-slice image.
+  if (onto && onto.kind === 'frame' && kind === 'image' && !opts.add) {
+    applyFrameImage(onto.id, asset.id);
     useEditorStore.getState().selectComposeLayer(onto.id);
     return true;
   }

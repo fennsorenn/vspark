@@ -1,4 +1,3 @@
-import { type CSSProperties } from 'react';
 import { useLayerField } from '../../hooks/useMeshField';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,6 +23,15 @@ import {
 } from './ComposeView';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 import { convertFontSize, layerPxSize } from './composeHitTest';
+import {
+  textInput,
+  titleInput,
+  sectionHeader,
+  row,
+  label,
+  select,
+} from './composePropStyles';
+import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -34,73 +42,6 @@ import { compositeOf } from '../../mesh/composites';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
-
-const textInput: CSSProperties = {
-  width: '100%',
-  background: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '5px 8px',
-  fontSize: 13,
-  outline: 'none',
-  boxSizing: 'border-box',
-};
-
-/** The name at the top of the settings: reads as a heading, edits as a field
- *  (frame and background come from the `.title-input` rule in App.css, which
- *  adds them on hover/focus). */
-const titleInput: CSSProperties = {
-  width: '100%',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '2px 4px',
-  margin: '0 -5px',
-  fontSize: 13,
-  fontWeight: 600,
-  outline: 'none',
-  boxSizing: 'border-box',
-};
-
-const sectionHeader: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  color: '#888',
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  marginBottom: 8,
-  marginTop: 16,
-};
-
-const row: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  marginBottom: 6,
-};
-
-const label: CSSProperties = {
-  fontSize: 12,
-  color: '#bbb',
-  width: 56,
-  flexShrink: 0,
-};
-
-const select: CSSProperties = {
-  background: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '3px 6px',
-  fontSize: 12,
-  outline: 'none',
-  // Fill the control column so selects share consistent left/right edges with
-  // the other fields instead of sizing to their text. In rows that hold two
-  // selects (units, anchor) each one takes an equal half.
-  flex: 1,
-  minWidth: 0,
-  boxSizing: 'border-box',
-};
 
 /** One stack-order step. Reordering is primarily drag-and-drop in the compose
  *  tree; these give a precise nudge without dragging. */
@@ -998,6 +939,15 @@ export function ComposeLayerProperties({
             style={textInput}
           />
         </>
+      )}
+
+      {layer.kind === 'frame' && (
+        <ComposeFrameProperties
+          layer={layer}
+          assets={assets}
+          commit={commit}
+          pickButton={pickBtn('images')}
+        />
       )}
 
       {layer.kind === 'text' && (
