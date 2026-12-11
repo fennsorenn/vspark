@@ -24,14 +24,16 @@ import {
   layerFrame,
 } from './composeHitTest';
 import { api } from '../../api/client';
-import { commitLayerCreate, commitLayerPath } from '../../mesh/layerWrites';
-import { uniqueName } from './createKinds';
-import { Magnet, Bone } from 'lucide-react';
+import { commitLayerPath } from '../../mesh/layerWrites';
 import {
-  composeLayersNow,
-  useComposeLayers,
-  useComposeScenes,
-} from '../../mesh/compose';
+  assetLayerKind,
+  createLayer,
+  dropAssetIntoCompose,
+} from './createKinds';
+import { DND_ASSET, DND_CREATE_LAYER, assetDrag } from './dnd';
+import type { ComposeLayerKind } from '../../api/client';
+import { Magnet, Bone } from 'lucide-react';
+import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 
 /** Fallback canonical compose resolution when a scene has none set. */
 export const DEFAULT_COMPOSE_WIDTH = 1920;
@@ -178,9 +180,9 @@ export function ComposeView() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const scaleRef = useRef(1);
-  // OS image-file drag-and-drop onto the viewport. `dropTarget` drives the
-  // highlight: a layer id (drop replaces that image layer's asset) or 'new'
-  // (drop creates a new image layer at the cursor).
+  // Drag-and-drop onto the preview (OS media files, drawer assets, palette
+  // tiles). `dropTarget` drives the highlight: a layer id (the drop replaces
+  // that layer's asset) or 'new' (the drop adds a layer at the cursor).
   const [dropTarget, setDropTarget] = useState<string | 'new' | null>(null);
   const [isDropping, setIsDropping] = useState(false);
 
@@ -249,20 +251,52 @@ export function ComposeView() {
     [composeLayers, activeComposeSceneId]
   );
 
-  // Only react to OS file drags (they carry "Files"); internal layer/asset
-  // drags use custom MIME types and must pass through to their own handlers.
-  const isFileDrag = (e: React.DragEvent) =>
-    Array.from(e.dataTransfer.types).includes('Files');
+  // What the preview accepts: OS media files, an asset tile from the bottom
+  // drawer, or a Create-palette layer tile. Internal layer drags
+  // (`text/compose-layer`) are not handled here.
+  const dragKind = (
+    e: React.DragEvent
+  ): 'files' | 'asset' | 'create' | null => {
+    const types = Array.from(e.dataTransfer.types);
+    if (types.includes('Files')) return 'files';
+    if (types.includes(DND_ASSET)) return 'asset';
+    if (types.includes(DND_CREATE_LAYER)) return 'create';
+    return null;
+  };
 
-  // Topmost image layer under the cursor, if any — the drop target for a replace.
-  // layersAtClientPoint reads the module stage rect + scale, so it hit-tests in
-  // canonical space.
-  const imageLayerAt = (clientX: number, clientY: number): string | null => {
+  /** The layer kind an OS file would become, from its MIME type. */
+  const fileLayerKind = (type: string) =>
+    assetLayerKind(type.split('/')[0] ?? '');
+
+  // Topmost layer of `kind` under the cursor, if any — the drop target for a
+  // replace. layersAtClientPoint reads the module stage rect + scale, so it
+  // hit-tests in canonical space.
+  const layerOfKindAt = (
+    kind: string | null,
+    clientX: number,
+    clientY: number
+  ): string | null => {
+    if (!kind) return null;
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return null;
     const ids = layersAtClientPoint(rect, stackLayers, clientX, clientY);
     for (const id of ids) {
-      if (stackLayers.find((l) => l.id === id)?.kind === 'image') return id;
+      if (stackLayers.find((l) => l.id === id)?.kind === kind) return id;
+    }
+    return null;
+  };
+
+  /** The layer kind the current drag would replace, when known while hovering:
+   *  an asset tile's kind, or the first dragged file's. A palette tile never
+   *  replaces. */
+  const hoverKind = (e: React.DragEvent): string | null => {
+    const k = dragKind(e);
+    if (k === 'asset') return assetLayerKind(assetDrag.current?.kind ?? '');
+    if (k === 'files') {
+      const item = Array.from(e.dataTransfer.items).find(
+        (i) => i.kind === 'file'
+      );
+      return item ? fileLayerKind(item.type) : null;
     }
     return null;
   };
@@ -279,62 +313,83 @@ export function ComposeView() {
   };
 
   const onDragOver = (e: React.DragEvent) => {
-    if (!isFileDrag(e)) return;
+    if (!dragKind(e)) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
-    setDropTarget(imageLayerAt(e.clientX, e.clientY) ?? 'new');
+    const replace = e.shiftKey
+      ? null
+      : layerOfKindAt(hoverKind(e), e.clientX, e.clientY);
+    setDropTarget(replace ?? 'new');
   };
 
   const onDragLeave = (e: React.DragEvent) => {
-    if (!isFileDrag(e)) return;
+    if (!dragKind(e)) return;
     // Only clear when leaving the viewport itself, not when crossing a child.
     if (e.currentTarget === e.target) setDropTarget(null);
   };
 
   const onDrop = async (e: React.DragEvent) => {
-    if (!isFileDrag(e)) return;
+    const k = dragKind(e);
+    if (!k) return;
     e.preventDefault();
-    const target = imageLayerAt(e.clientX, e.clientY);
     setDropTarget(null);
+    if (!projectId || !activeComposeSceneId) return;
     const drop = toCanonical(e.clientX, e.clientY);
+    const add = e.shiftKey;
+
+    if (k === 'create') {
+      try {
+        const { kind } = JSON.parse(
+          e.dataTransfer.getData(DND_CREATE_LAYER)
+        ) as { kind: ComposeLayerKind };
+        await createLayer(activeComposeSceneId, kind, null, { at: drop });
+      } catch {
+        /* malformed payload — ignore */
+      }
+      return;
+    }
+
+    if (k === 'asset') {
+      const asset = useEditorStore
+        .getState()
+        .assets.find((a) => a.id === e.dataTransfer.getData(DND_ASSET));
+      assetDrag.current = null;
+      if (!asset) return;
+      const kind = assetLayerKind(asset.kind);
+      const target = add ? null : layerOfKindAt(kind, e.clientX, e.clientY);
+      await dropAssetIntoCompose(asset, activeComposeSceneId, {
+        onto: target ? stackLayers.find((l) => l.id === target) : null,
+        at: drop,
+      });
+      return;
+    }
+
+    // OS files: upload each one that a layer can show. Onto a layer of the
+    // same kind the first file replaces its asset (Shift adds instead); the
+    // rest become new layers, cascading from the cursor.
     const files = Array.from(e.dataTransfer.files).filter((f) =>
-      f.type.startsWith('image/')
+      fileLayerKind(f.type)
     );
-    if (files.length === 0 || !projectId || !activeComposeSceneId) return;
+    if (files.length === 0) return;
     setIsDropping(true);
     try {
-      if (target) {
-        // Replace the target image layer's asset with the first dropped file.
-        const asset = await api.uploadAsset(projectId, files[0]);
+      let lastId: string | null = null;
+      for (let i = 0; i < files.length; i++) {
+        const asset = await api.uploadAsset(projectId, files[i]);
         addAsset(asset);
-        commitLayerPath(target, 'assetId', asset.id);
-        selectComposeLayer(target);
-      } else {
-        // Create a new image layer per dropped file, at (and cascading from)
-        // the cursor, anchored top-left.
-        let lastId: string | null = null;
-        for (let i = 0; i < files.length; i++) {
-          const asset = await api.uploadAsset(projectId, files[i]);
-          addAsset(asset);
-          const taken = new Set(
-            composeLayersNow()
-              .filter((l) => l.rootComposeSceneId === activeComposeSceneId)
-              .map((l) => l.name)
-          );
-          const created = await commitLayerCreate(activeComposeSceneId, {
-            name: uniqueName('Image Layer', taken),
-            kind: 'image',
-            assetId: asset.id,
-            anchorH: 'left',
-            anchorV: 'top',
-            x: Math.round(drop.x) + i * 24,
-            y: Math.round(drop.y) + i * 24,
-            config: {},
-          });
-          lastId = created.id;
+        const kind = fileLayerKind(files[i].type);
+        const target =
+          i === 0 && !add ? layerOfKindAt(kind, e.clientX, e.clientY) : null;
+        if (target) {
+          commitLayerPath(target, 'assetId', asset.id);
+          lastId = target;
+          continue;
         }
-        if (lastId) selectComposeLayer(lastId);
+        await dropAssetIntoCompose(asset, activeComposeSceneId, {
+          at: { x: drop.x + i * 24, y: drop.y + i * 24 },
+        });
       }
+      if (lastId) selectComposeLayer(lastId);
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Upload failed');
     } finally {

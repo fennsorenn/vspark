@@ -15,7 +15,7 @@ import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
-import { keyBetween } from '@vspark/shared/fracIndex';
+import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import { commitLayerPatch, commitLayerPath } from '../../mesh/layerWrites';
 import {
   DEFAULT_COMPOSE_WIDTH,
@@ -42,6 +42,21 @@ const textInput: CSSProperties = {
   borderRadius: 4,
   padding: '5px 8px',
   fontSize: 13,
+  outline: 'none',
+  boxSizing: 'border-box',
+};
+
+/** The name at the top of the settings: reads as a heading, edits as a field
+ *  (frame and background come from the `.title-input` rule in App.css, which
+ *  adds them on hover/focus). */
+const titleInput: CSSProperties = {
+  width: '100%',
+  color: '#e0e0e0',
+  borderRadius: 4,
+  padding: '2px 4px',
+  margin: '0 -5px',
+  fontSize: 13,
+  fontWeight: 600,
   outline: 'none',
   boxSizing: 'border-box',
 };
@@ -170,9 +185,7 @@ export function ComposeLayerProperties({
         l.rootComposeSceneId === layer.rootComposeSceneId &&
         (l.parentId ?? null) === (layer.parentId ?? null)
     )
-    .sort(
-      (a, b) => a.orderKey.localeCompare(b.orderKey) || a.id.localeCompare(b.id)
-    );
+    .sort(compareByOrder);
   const orderIdx = siblings.findIndex((l) => l.id === layer.id);
 
   /** Re-key this layer so it sits at `target` in the back→front sequence. */
@@ -338,12 +351,24 @@ export function ComposeLayerProperties({
             return <I size={18} />;
           })()}
         </span>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>{layer.name}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <input
+            type="text"
+            className="vs-layer-name title-input"
+            aria-label={t('properties.sectionName')}
+            title={t('properties.renameTitle')}
+            {...nameField.bind()}
+            style={titleInput}
+          />
           <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
             {scopeLabel}
           </div>
         </div>
+        <HelpButton
+          topic="compose"
+          anchor="layers"
+          tip={t('help.layerProperties')}
+        />
       </div>
 
       <CompositePartNote rtype="compose_layer" id={layer.id} />
@@ -388,28 +413,6 @@ export function ComposeLayerProperties({
           </label>
         )}
       </div>
-
-      <div
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        {t('properties.sectionName')}
-        <HelpButton
-          topic="compose"
-          anchor="layers"
-          tip={t('help.layerProperties')}
-        />
-      </div>
-      <input
-        type="text"
-        className="vs-layer-name"
-        {...nameField.bind()}
-        style={textInput}
-      />
 
       {layer.kind === 'camera_view' && (
         <>
@@ -1220,12 +1223,13 @@ export function ComposeSceneProperties({
 
   return (
     <div style={{ padding: '4px 2px' }}>
-      <div style={sectionHeader}>{t('properties.sectionName')}</div>
       <input
         type="text"
-        className="vs-compose-scene-name"
+        className="vs-compose-scene-name title-input"
+        aria-label={t('properties.sectionName')}
+        title={t('properties.renameTitle')}
         {...nameField.bind()}
-        style={textInput}
+        style={{ ...titleInput, marginBottom: 6 }}
       />
 
       <div style={sectionHeader}>{t('sceneProps.resolution')}</div>

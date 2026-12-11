@@ -1,3 +1,4 @@
+import { compareOrderKey } from '@vspark/shared/fracIndex';
 import { getDb } from '../db/index.js';
 import {
   getSceneNodeDescendants,
@@ -126,9 +127,7 @@ export function serializeSceneNodeSubtree(
     }
 
     const components = db
-      .prepare(
-        'SELECT * FROM behaviors WHERE node_id = ? ORDER BY sort_order'
-      )
+      .prepare('SELECT * FROM behaviors WHERE node_id = ? ORDER BY sort_order')
       .all(nid) as Record<string, unknown>[];
 
     const cameraEffects = db
@@ -427,9 +426,11 @@ export function serializeComposeLayerSubtree(
       else byParent.set(k, [l]);
     }
     for (const group of byParent.values()) {
-      group.sort((a, b) =>
-        String(a._srcKey ?? '').localeCompare(String(b._srcKey ?? '')) ||
-        String(a.presetId).localeCompare(String(b.presetId))
+      // Byte order, like SQLite and fracIndex — never localeCompare.
+      group.sort(
+        (a, b) =>
+          compareOrderKey(String(a._srcKey ?? ''), String(b._srcKey ?? '')) ||
+          compareOrderKey(String(a.presetId), String(b.presetId))
       );
       group.forEach((l, i) => {
         l.order = i;

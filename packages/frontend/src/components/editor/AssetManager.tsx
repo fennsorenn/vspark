@@ -27,7 +27,7 @@ import { TrackClipTimeline } from './TrackClipTimeline';
 import { PresetLibrary } from './PresetLibrary';
 import { CreatePalette } from './CreatePalette';
 import { AssetThumb } from './AssetThumb';
-import { DND_ASSET } from './dnd';
+import { DND_ASSET, assetDrag } from './dnd';
 import {
   behaviorCompatibleWith,
   createNodeFromLive2dAsset,
@@ -1545,6 +1545,10 @@ export function AssetManager() {
                       onDragStart={(e) => {
                         e.dataTransfer.effectAllowed = 'copy';
                         e.dataTransfer.setData(DND_ASSET, asset.id);
+                        assetDrag.current = { id: asset.id, kind: asset.kind };
+                      }}
+                      onDragEnd={() => {
+                        assetDrag.current = null;
                       }}
                     >
                       {/* Thumbnail (image preview, lazy 3D render for models) */}

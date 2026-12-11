@@ -20,7 +20,7 @@ Maustaste auf die Szene und wähle **Szene duplizieren**. Die Kopie bekommt alle
 Ebenen der Szene, auch Widgets wie Alerts mit ihrer Logik und ihren Animationen,
 und ist eigenständig: Änderungen an der Kopie betreffen das Original nicht.
 
-Zum Umbenennen wähle die Szene aus und ändere oben in ihren Einstellungen den **Namen**.
+Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf ihren Namen.
 
 ## Ebenen {#layers}
 
@@ -38,7 +38,16 @@ vier Arten:
   gespeist wird (siehe [Feed-Ebenen](#feed) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
-rechts zu bearbeiten.
+rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
+Namen.
+
+Um ein Bild, ein Video oder einen Sound hinzuzufügen, ziehe ihn aus der
+Asset-Leiste unten (oder vom Desktop) auf den Ebenenbaum oder die Vorschau.
+Legst du ihn **auf** einer Ebene derselben Art ab — ein Bild auf einer
+Bildebene —, **ersetzt** er deren Datei; halte die **Umschalttaste**, um ihn
+stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er in
+der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
+Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
 
 ## Reihenfolge der Ebenen {#ordering}
 

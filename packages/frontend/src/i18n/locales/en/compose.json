@@ -82,6 +82,7 @@
     "lockLayer2d": "Lock layer (2D)",
     "lockLayer3d": "Lock 3D interaction",
     "sectionName": "Name",
+    "renameTitle": "Click to rename",
     "sectionCamera": "Camera",
     "optionNone": "None",
     "sectionIncludedScene": "Included scene",

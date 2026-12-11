@@ -1,3 +1,4 @@
+import { compareByOrder } from '@vspark/shared/fracIndex';
 import type { ComposeLayerRecord } from '../../store/editorStore';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
@@ -185,13 +186,32 @@ export function layersAtClientPoint(
   const vh = viewportRect.height / s;
   if (px < 0 || py < 0 || px > vw || py > vh) return [];
   const byId = new Map(layers.map((l) => [l.id, l] as const));
-  // Descending orderKey → front-most first, which is what a "topmost hit"
-  // caller wants. (This sorted ASCENDING while the paint order was ascending
-  // too, so it used to return the BACK-most layer first — a leftover from the
-  // signed model, where the more-negative sceneOrder really was in front.)
-  const ordered = [...layers].sort(
-    (a, b) => b.orderKey.localeCompare(a.orderKey) || b.id.localeCompare(a.id)
-  );
+  // Front-most first, which is what a "topmost hit" caller wants. Siblings
+  // paint by (orderKey, id), and a group's children paint inside the group's
+  // own slot — so rank by the whole (orderKey, id) path from the root, not one
+  // flat sort across nesting levels (a back group's child is still behind a
+  // front sibling of that group). A layer paints over its own ancestors.
+  const pathOf = (l: ComposeLayerRecord): ComposeLayerRecord[] => {
+    const path: ComposeLayerRecord[] = [];
+    for (
+      let cur: ComposeLayerRecord | undefined = l, guard = 0;
+      cur && guard < 64;
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined, guard++
+    )
+      path.unshift(cur);
+    return path;
+  };
+  const paths = new Map(layers.map((l) => [l.id, pathOf(l)] as const));
+  const comparePaths = (a: ComposeLayerRecord, b: ComposeLayerRecord) => {
+    const pa = paths.get(a.id)!;
+    const pb = paths.get(b.id)!;
+    for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+      const c = compareByOrder(pa[i]!, pb[i]!);
+      if (c) return c;
+    }
+    return pa.length - pb.length;
+  };
+  const ordered = [...layers].sort((a, b) => comparePaths(b, a));
   const out: string[] = [];
   const viewport = { width: vw, height: vh };
   for (const l of ordered) {

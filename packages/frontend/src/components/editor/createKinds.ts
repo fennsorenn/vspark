@@ -1,6 +1,6 @@
 import { useEditorStore, type StageObject } from '../../store/editorStore';
 import { commitNodeCreate } from '../../mesh/writes';
-import { commitLayerCreate } from '../../mesh/layerWrites';
+import { commitLayerCreate, commitLayerPath } from '../../mesh/layerWrites';
 import { createRemoteChild } from '../../sync/remoteEdit';
 import type { AssetFile, ComposeLayerKind } from '../../api/client';
 import { PARTICLE_DEFAULTS } from '../../particleUtils';
@@ -408,10 +408,19 @@ export const LAYER_KIND_DEFS: LayerKindDef[] = [
 export async function createLayer(
   composeSceneId: string,
   kind: ComposeLayerKind,
-  parentId: string | null = null
+  parentId: string | null = null,
+  opts: {
+    /** Source asset of a media layer (image / video / audio). */
+    assetId?: string;
+    /** Base name; made unique within the compose scene. */
+    name?: string;
+    /** Top-left position in the parent's px (anchored top-left). */
+    at?: { x: number; y: number };
+  } = {}
 ): Promise<void> {
-  const baseName =
-    kind === 'camera_view'
+  const baseName = opts.name
+    ? opts.name
+    : kind === 'camera_view'
       ? 'Camera View'
       : kind === 'scene_include'
         ? 'Included Scene'
@@ -483,10 +492,69 @@ export async function createLayer(
       parentId,
       config,
       ...sizeDefaults,
+      ...(opts.assetId ? { assetId: opts.assetId } : {}),
+      ...(opts.at
+        ? {
+            x: Math.round(opts.at.x),
+            y: Math.round(opts.at.y),
+            anchorH: 'left' as const,
+            anchorV: 'top' as const,
+          }
+        : {}),
     });
     // The created layer is already in the replica; just select it.
     useEditorStore.getState().selectComposeLayer(created.id);
   } catch (e) {
     alert(e instanceof Error ? e.message : 'Failed to add layer');
   }
+}
+
+/** The compose layer kind that shows an asset of this kind, or null when no
+ *  layer can (models, animations, …). */
+export function assetLayerKind(
+  assetKind: string
+): 'image' | 'video' | 'audio' | null {
+  return assetKind === 'image' || assetKind === 'video' || assetKind === 'audio'
+    ? assetKind
+    : null;
+}
+
+/** Drop an asset from the bottom drawer onto the compose tree or preview.
+ *
+ *  Dropped ONTO a layer of the matching kind (an image on an image layer), it
+ *  replaces that layer's asset — unless `add` (Shift held), which adds a new
+ *  layer next to it instead. Dropped onto a group it becomes a child of the
+ *  group; anywhere else it becomes a new layer in `parentId`'s group. Returns
+ *  false when no layer can show the asset. */
+export async function dropAssetIntoCompose(
+  asset: { id: string; kind: string; name: string },
+  composeSceneId: string,
+  opts: {
+    /** The layer the asset was dropped onto, if any. */
+    onto?: { id: string; kind: string; parentId: string | null } | null;
+    /** Group a new layer goes into when there is no `onto` layer. */
+    parentId?: string | null;
+    add?: boolean;
+    at?: { x: number; y: number };
+  } = {}
+): Promise<boolean> {
+  const kind = assetLayerKind(asset.kind);
+  if (!kind) return false;
+  const onto = opts.onto ?? null;
+  if (onto && onto.kind === kind && !opts.add) {
+    commitLayerPath(onto.id, 'assetId', asset.id);
+    useEditorStore.getState().selectComposeLayer(onto.id);
+    return true;
+  }
+  const parentId = onto
+    ? onto.kind === 'group'
+      ? onto.id
+      : onto.parentId
+    : (opts.parentId ?? null);
+  await createLayer(composeSceneId, kind, parentId, {
+    assetId: asset.id,
+    name: asset.name,
+    at: opts.at,
+  });
+  return true;
 }

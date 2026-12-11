@@ -4,6 +4,8 @@ import {
   keyAfter,
   keyBefore,
   keysBetween,
+  compareOrderKey,
+  compareByOrder,
 } from '../src/fracIndex.js';
 
 /** The whole contract: generated keys sort lexicographically into the intended
@@ -93,5 +95,34 @@ describe('keysBetween', () => {
   it('respects explicit bounds', () => {
     const ks = keysBetween('a', 'z', 5);
     expect(ks.every((k) => k > 'a' && k < 'z')).toBe(true);
+  });
+});
+
+describe('compareOrderKey / compareByOrder', () => {
+  it('sorts by byte order, not locale (mixed case)', () => {
+    const ks = keysBetween(null, null, 4); // spans upper and lower case
+    const shuffled = [...ks].reverse();
+    expect(shuffled.sort(compareOrderKey)).toEqual(ks);
+    expect(['k', 'V', 's', 'F'].sort(compareOrderKey)).toEqual([
+      'F',
+      'V',
+      'k',
+      's',
+    ]);
+  });
+
+  it('appending after the byte-largest key never repeats a key', () => {
+    const sibs = ['V', 'k'];
+    const last = [...sibs].sort(compareOrderKey).at(-1)!;
+    expect(sibs).not.toContain(keyAfter(last));
+  });
+
+  it('breaks key ties by id', () => {
+    const rows = [
+      { orderKey: 'k', id: 'b' },
+      { orderKey: 'V', id: 'z' },
+      { orderKey: 'k', id: 'a' },
+    ];
+    expect(rows.sort(compareByOrder).map((r) => r.id)).toEqual(['z', 'a', 'b']);
   });
 });
