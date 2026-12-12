@@ -8,8 +8,10 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 |------|-----------|---------|
 | `/` | Home | Project list and selection |
 | `/editor/:projectId` | Editor | Main workspace |
+| `/viewer/:projectId/compose/:composeSceneId` | Viewer | A compose scene's output (OBS browser source / output window) |
 | `/viewer/:projectId/:nodeId` | Viewer | Read-only 3D view |
 | `/media-input/:projectId` | MediaInput | Mic + camera capture page |
+| `/docs`, `/docs/:topic` | DocsPage | The help pages as a full page |
 | `/audio/:projectId` | AudioPage | Audio-only page of a project (audio modes `web` / `app`); see [audio-output.md](audio-output.md) |
 
 ## State — `store/editorStore.ts`

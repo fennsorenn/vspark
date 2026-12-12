@@ -25,7 +25,7 @@ Dependencies added: `i18next`, `react-i18next`, `i18next-browser-languagedetecto
 
 One namespace per component area. Namespace names match the component area they cover:
 
-`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`.
+`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`, `connections`, `kinds`.
 
 Plugin strings are **not** in these files: each plugin ships its own `locales/<lng>/*.json`, registered at runtime as namespace `plugin-<id>` (and its help pages as topics `plugin-<id>` / `plugin-<id>-<page>`) — see [plugins.md](plugins.md).
 

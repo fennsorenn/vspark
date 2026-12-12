@@ -82,7 +82,7 @@ Key backend files:
 
 Key frontend files:
 
-- [packages/frontend/src/App.tsx](packages/frontend/src/App.tsx) — router (Home `/` + Editor `/:projectId`)
+- [packages/frontend/src/App.tsx](packages/frontend/src/App.tsx) — router (Home `/`, Editor `/editor/:projectId`, viewers, audio page, docs)
 - [packages/frontend/src/store/editorStore.ts](packages/frontend/src/store/editorStore.ts) — Zustand store (scene graph, VRM skeletons, VMC state)
 - [packages/frontend/src/components/editor/Viewport.tsx](packages/frontend/src/components/editor/Viewport.tsx) — Three.js canvas, VRM loader + per-frame pose application (`setNormalizedPose`)
 - [packages/frontend/src/hooks/useWsSync.ts](packages/frontend/src/hooks/useWsSync.ts) — WebSocket sync with auto-reconnect
