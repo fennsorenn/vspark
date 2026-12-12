@@ -80,6 +80,9 @@ export interface MeshPeerConfig {
   ackTimeoutMs?: number;
   /** Outgoing-subscription handshake timeout (ms). */
   subscribeTimeoutMs?: number;
+  /** How long a new link waits for its first clock sample before we
+   *  subscribe over it anyway (ms, default 1000). */
+  clockHandshakeTimeoutMs?: number;
   /** Wall-clock source for the peer-clock sampler (tests inject skew). */
   now?: () => number;
   /** Undo/redo log config. `depth` caps the per-peer stack (default 100);
@@ -194,11 +197,19 @@ interface ClockState {
   samples: { offset: number; rtt: number }[];
   offset: number;
   rtt: number | undefined;
+  /** The link took part in the connect handshake: its first clock sample
+   *  landed (or the wait for it timed out). Only then do we subscribe over
+   *  it, so the first snapshot's clock fields are translated with a measured
+   *  offset instead of the 0 fallback. */
+  ready: boolean;
   timers: (ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>)[];
 }
 
 /** Connect-time convergence burst: N extra pings, this many ms apart. */
 const CLOCK_BURST = 4;
+/** How long a new link waits for its first clock sample before subscribing
+ *  anyway (a peer that never answers pings must still get data). */
+const CLOCK_HANDSHAKE_TIMEOUT_MS = 1000;
 const CLOCK_BURST_MS = 250;
 /** Steady-state drift-tracking cadence. */
 const CLOCK_INTERVAL_MS = 10_000;
@@ -513,6 +524,8 @@ export class MeshPeer implements PeerCore {
       if (!grantOverlapsSubscription(g, sub, this.isDescendantOrWas)) continue;
       for (const peer of this.links.keys()) {
         if (peer === this.id) continue;
+        // Not before the link's first clock sample (see ClockState.ready).
+        if (!this.clocks.get(peer)?.ready) continue;
         if (peer === g.grantor) out.add(peer);
         else if (
           participantServer(peer) === g.grantor &&
@@ -878,6 +891,7 @@ export class MeshPeer implements PeerCore {
       samples: [],
       offset: 0,
       rtt: undefined,
+      ready: false,
       timers: [],
     };
     this.clocks.set(peerId, state);
@@ -889,6 +903,12 @@ export class MeshPeer implements PeerCore {
     // Convergence burst, then steady-state drift tracking.
     for (let i = 1; i <= CLOCK_BURST; i++)
       state.timers.push(setTimeout(ping, i * CLOCK_BURST_MS));
+    state.timers.push(
+      setTimeout(
+        () => this.clockReady(peerId, state),
+        this.cfg.clockHandshakeTimeoutMs ?? CLOCK_HANDSHAKE_TIMEOUT_MS
+      )
+    );
     const interval = setInterval(ping, CLOCK_INTERVAL_MS);
     state.timers.push(interval);
     // Don't hold a Node process open for drift tracking (no-op in browsers).
@@ -915,6 +935,14 @@ export class MeshPeer implements PeerCore {
     for (const s of state.samples) if (s.rtt < best.rtt) best = s;
     state.offset = best.offset;
     state.rtt = best.rtt;
+    this.clockReady(senderId, state);
+  }
+
+  /** The handshake's clock step is done for a link: subscribe over it. */
+  private clockReady(peerId: string, state: ClockState): void {
+    if (state.ready || this.clocks.get(peerId) !== state) return;
+    state.ready = true;
+    this.reconcileInterests();
   }
 
   onStatus(cb: (s: MeshStatus) => void): () => void {
