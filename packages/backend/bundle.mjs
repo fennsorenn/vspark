@@ -27,6 +27,7 @@ const SHARED_ALIAS = {
   '@vspark/shared/fracIndex': '../shared/src/fracIndex.ts',
   '@vspark/shared/clipPlayback': '../shared/src/clipPlayback.ts',
   '@vspark/shared/mediaPlayback': '../shared/src/mediaPlayback.ts',
+  '@vspark/shared/audioOutput': '../shared/src/audioOutput.ts',
   '@vspark/shared/idMap': '../shared/src/idMap.ts',
   '@vspark/shared/style_rig': '../shared/src/style_rig.ts',
   '@vspark/shared/blendshapeLimits': '../shared/src/blendshapeLimits.ts',

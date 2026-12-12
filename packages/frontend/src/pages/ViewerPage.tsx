@@ -1,3 +1,4 @@
+import { useAudioOutput } from '../audio/output';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
@@ -77,8 +78,16 @@ function ViewerContent() {
   }>();
   const { setProject, setActiveScene, selectComposeScene, assets } =
     useEditorStore();
-  // One-shot sounds (Play sound): the viewer is always audible.
-  useSoundCues(projectId, true);
+  // Project audio output: say what this page is, and play what the
+  // project's audio route gives it (audio/output.ts).
+  useAudioOutput(
+    projectId,
+    composeSceneId ? 'compose' : 'camera',
+    composeSceneId ?? nodeId ?? null
+  );
+  // One-shot sounds (Play sound): only on the page the route plays them on.
+  const cuesAudible = useEditorStore((s) => s.outputAudio.cues);
+  useSoundCues(projectId, cuesAudible);
   const nodes = useSceneNodes();
   // The camera with its live transform, so the output follows a camera drag.
   const liveCamNode = useSceneNode(nodeId);

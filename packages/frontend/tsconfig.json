@@ -42,7 +42,8 @@
       "@vspark/shared/composites": ["../shared/src/composites.ts"],
       "@vspark/shared/variables": ["../shared/src/variables.ts"],
       "@vspark/shared/visemes": ["../shared/src/visemes.ts"],
-      "@vspark/shared/mediaPlayback": ["../shared/src/mediaPlayback.ts"]
+      "@vspark/shared/mediaPlayback": ["../shared/src/mediaPlayback.ts"],
+      "@vspark/shared/audioOutput": ["../shared/src/audioOutput.ts"]
     }
   },
   "include": ["src"]

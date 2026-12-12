@@ -97,6 +97,12 @@ import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
 import { isClientParticipant } from '@vspark/shared/sync';
 import { MODELS } from '@vspark/shared/models';
+import {
+  AUDIO_MODES,
+  audioSettingsId,
+  type AudioMode,
+} from '@vspark/shared/audioOutput';
+import { initAudioOutput, resetAudioOutput } from '../audio_output/manager.js';
 import '../sync/resources.js'; // side effect: register the descriptors
 
 type Dto = Record<string, unknown>;
@@ -564,7 +570,36 @@ const BINDINGS: RtypeBinding[] = [
         ? rowExists('compose_layers', d.targetId)
         : rowExists('scene_nodes', d.targetId),
   },
+  {
+    // A project's audio output settings (Settings → Audio), edited by tabs;
+    // the audio output manager routes from them (audio_output/manager.ts).
+    rtype: 'audio_settings',
+    clients: TAB_AUTHORED,
+    table: 'audio_settings',
+    validate: (data) => guardAudioSettings(data as Dto),
+    persists: (d) => ownProject(d.projectId),
+  },
 ];
+
+/** Audio settings as any writer may put them: of an existing project, under
+ *  its derived id, with a known mode and a list of scene ids. */
+export function guardAudioSettings(d: Dto): Dto {
+  if (typeof d.projectId !== 'string' || !rowExists('projects', d.projectId))
+    throw new Error('Unknown project.');
+  if (d.id !== audioSettingsId(d.projectId))
+    throw new Error('Audio settings id does not match its project.');
+  if (!AUDIO_MODES.includes(d.mode as AudioMode))
+    throw new Error('Unknown audio mode.');
+  const scenes = Array.isArray(d.scenes)
+    ? d.scenes.filter((x): x is string => typeof x === 'string')
+    : [];
+  const device =
+    typeof d.device === 'string' && d.device !== '' ? d.device : null;
+  return scenes.length === (d.scenes as unknown[] | undefined)?.length &&
+    device === d.device
+    ? d
+    : { ...d, scenes, device };
+}
 
 /** An emotion profile as any writer may put it: of a project, with captures in
  *  their stored form (well-formed frames only, thinned and rounded, one capture
@@ -737,6 +772,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshObsCommands(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
+  initAudioOutput(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
   // store once a fetched blob lands.
   const animCol = COLLECTIONS.get('animation_clip');
@@ -770,6 +806,7 @@ export function resetBackendMesh(): void {
   resetMeshObsCommands();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
+  resetAudioOutput();
 }
 
 /** Epoch reset: forget deletion markers for the given ids — replica AND the

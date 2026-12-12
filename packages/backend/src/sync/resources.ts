@@ -981,6 +981,70 @@ defineResource({
   },
 });
 
+interface AudioSettingsRow {
+  id: string;
+  project_id: string;
+  mode: string;
+  scenes: string;
+  device: string | null;
+}
+
+/** A project's audio output settings (migration 055,
+ *  @vspark/shared/audioOutput). `scenes` is stored as JSON. */
+defineResource({
+  rtype: 'audio_settings',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM audio_settings WHERE id = ?')
+      .get(id) as unknown as AudioSettingsRow | undefined;
+    if (!r) return undefined;
+    let scenes: unknown = [];
+    try {
+      scenes = JSON.parse(r.scenes);
+    } catch {
+      /* corrupt list → none */
+    }
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      mode: r.mode,
+      scenes: Array.isArray(scenes) ? scenes : [],
+      device: r.device,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      projectId: string;
+      mode?: string;
+      scenes?: string[];
+      device?: string | null;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO audio_settings (id, project_id, mode, scenes, device)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id = excluded.project_id,
+           mode       = excluded.mode,
+           scenes     = excluded.scenes,
+           device     = excluded.device,
+           updated_at = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.projectId,
+        d.mode ?? 'auto',
+        JSON.stringify(d.scenes ?? []),
+        d.device ?? null
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM audio_settings WHERE id = ?').run(id);
+  },
+});
+
 interface VariableRow {
   id: string;
   project_id: string;

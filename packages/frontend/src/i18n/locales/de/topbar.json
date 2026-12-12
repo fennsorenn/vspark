@@ -41,11 +41,12 @@
   },
   "settings": {
     "label": "Einstellungen",
-    "buttonTitle": "Einstellungen: Konten, Updates, Plugins",
+    "buttonTitle": "Einstellungen: Audio, Konten, Updates, Plugins",
     "title": "Einstellungen",
     "close": "Einstellungen schließen",
     "help": "Was die Einstellungs-Tabs enthalten",
     "tab": {
+      "audio": "Audio",
       "accounts": "Konten",
       "updates": "Updates",
       "plugins": "Plugins"

@@ -1,0 +1,179 @@
+/**
+ * Project audio output: decides which open page plays a project's sound.
+ *
+ * Viewers and audio pages publish a `viewer_presence` document each (a mesh
+ * presence model: the mesh removes it when the page's link drops). From those,
+ * the project's `audio_settings` and what OBS has on air, this manager works
+ * out the route (`routeAudio`, @vspark/shared/audioOutput) and publishes it as
+ * the project's `audio_route` document; every page plays only what the route
+ * gives it. In `app` mode it also asks for the transparent audio window of
+ * the output-window app (output_window/manager.ts).
+ */
+import type { Collection, MeshPeer } from '@vspark/mesh';
+import {
+  audioRouteId,
+  audioSettingsId,
+  defaultAudioSettings,
+  routeAudio,
+  viewerPresenceId,
+  type AudioRouteDoc,
+  type AudioSettingsDoc,
+  type OnAirScenes,
+  type ViewerPresenceDoc,
+} from '@vspark/shared/audioOutput';
+import { getDb } from '../db/index.js';
+import { getMeshCollection } from '../mesh/index.js';
+import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
+
+export const VIEWER_PRESENCE_RTYPE = 'viewer_presence';
+export const AUDIO_ROUTE_RTYPE = 'audio_route';
+const RUNTIME = 'runtime';
+
+type PresenceDoc = ViewerPresenceDoc & Record<string, unknown>;
+type RouteDoc = AudioRouteDoc & Record<string, unknown>;
+
+let _presence: Collection<PresenceDoc> | null = null;
+let _routes: Collection<RouteDoc> | null = null;
+const unsubs: (() => void)[] = [];
+let scheduled = false;
+/** What OBS has on air, per project (obs-websocket); null = unknown. */
+let onAirOf: (projectId: string) => OnAirScenes = onAirScenes;
+/** Told the projects that want an audio window (mode `app`). */
+let audioWindowsOf: ((projectIds: string[]) => void) | null = null;
+let lastWindows = '';
+
+/** A tab may only publish its own presence: `vp:<its participant id>`. */
+export function guardPresence(
+  doc: unknown,
+  ctx: { origin: string }
+): PresenceDoc {
+  const d = doc as PresenceDoc;
+  if (d.id !== viewerPresenceId(ctx.origin) && ctx.origin !== _ownId)
+    throw new Error('A page publishes only its own presence.');
+  if (typeof d.projectId !== 'string' || d.projectId === '')
+    throw new Error('Presence needs a project.');
+  return d;
+}
+let _ownId = '';
+
+/** Open the collections, grant our tabs, and route on every change. */
+export function initAudioOutput(peer: MeshPeer): void {
+  if (_presence) return;
+  _ownId = peer.id;
+  _presence = peer.collection<PresenceDoc>(VIEWER_PRESENCE_RTYPE, {
+    validate: guardPresence as never,
+  });
+  _routes = peer.collection<RouteDoc>(AUDIO_ROUTE_RTYPE);
+  for (const [rtype, rights] of [
+    // Pages publish their own presence (guardPresence); the editor lists them.
+    [
+      VIEWER_PRESENCE_RTYPE,
+      { read: true, create: true, update: true, delete: true },
+    ],
+    [AUDIO_ROUTE_RTYPE, { read: true }],
+  ] as const)
+    peer.grants.grant({
+      grantee: peer.id,
+      entityRtype: rtype,
+      entityId: '*',
+      includeDescendants: false,
+      pathPrefix: '',
+      rights,
+    });
+  unsubs.push(_presence.observe('**', () => scheduleRoute()));
+  unsubs.push(onOnAirChange(() => scheduleRoute()));
+  const settings = getMeshCollection('audio_settings');
+  if (settings) unsubs.push(settings.observe('**', () => scheduleRoute()));
+  scheduleRoute();
+}
+
+/** Where on-air information comes from (obs/onAir.ts). */
+export function setOnAirSource(fn: (projectId: string) => OnAirScenes): void {
+  onAirOf = fn;
+  scheduleRoute();
+}
+
+/** Who opens the audio windows (index.ts → output-window manager). */
+export function setAudioWindowSink(fn: (projectIds: string[]) => void): void {
+  audioWindowsOf = fn;
+  lastWindows = '';
+  scheduleRoute();
+}
+
+/** Something the route depends on changed: route again (batched). */
+export function scheduleRoute(): void {
+  if (scheduled) return;
+  scheduled = true;
+  queueMicrotask(() => {
+    scheduled = false;
+    routeAll();
+  });
+}
+
+/** A project's audio settings (the defaults when none were saved). */
+export function audioSettingsOf(projectId: string): AudioSettingsDoc {
+  const doc = getMeshCollection('audio_settings')?.get(
+    audioSettingsId(projectId)
+  ) as AudioSettingsDoc | undefined;
+  return doc ?? defaultAudioSettings(projectId);
+}
+
+/** Route every project of ours now. Returns the routes (tests). */
+export function routeAll(): AudioRouteDoc[] {
+  if (!_presence || !_routes) return [];
+  const projects = (
+    getDb()
+      .prepare('SELECT id FROM projects WHERE owner_peer_id IS NULL')
+      .all() as { id: string }[]
+  ).map((r) => r.id);
+  const byProject = new Map<string, ViewerPresenceDoc[]>();
+  for (const p of _presence.all()) {
+    const list = byProject.get(p.projectId) ?? [];
+    list.push(p);
+    byProject.set(p.projectId, list);
+  }
+  const out: AudioRouteDoc[] = [];
+  const windows: string[] = [];
+  for (const projectId of projects) {
+    const settings = audioSettingsOf(projectId);
+    if (settings.mode === 'app') windows.push(projectId);
+    const prev = _routes.get(audioRouteId(projectId)) ?? null;
+    const next = routeAudio(
+      settings,
+      byProject.get(projectId) ?? [],
+      onAirOf(projectId),
+      prev
+    );
+    out.push(next);
+    if (!prev || JSON.stringify(prev) !== JSON.stringify(next))
+      _routes.set(next.id, '', next as RouteDoc, { channel: RUNTIME });
+  }
+  const key = windows.sort().join(',');
+  if (audioWindowsOf && key !== lastWindows) {
+    lastWindows = key;
+    audioWindowsOf(windows);
+  }
+  return out;
+}
+
+/** The route collection (tests), or null before init. */
+export function audioRouteCollection(): Collection<RouteDoc> | null {
+  return _routes;
+}
+
+/** The presence collection (tests), or null before init. */
+export function viewerPresenceCollection(): Collection<PresenceDoc> | null {
+  return _presence;
+}
+
+/** Test seam — the next init rebuilds against a fresh peer. */
+export function resetAudioOutput(): void {
+  for (const u of unsubs.splice(0)) u();
+  _presence = null;
+  _routes = null;
+  _ownId = '';
+  scheduled = false;
+  lastWindows = '';
+  onAirOf = onAirScenes;
+  audioWindowsOf = null;
+}

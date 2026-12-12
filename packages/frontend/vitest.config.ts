@@ -74,6 +74,10 @@ export default defineConfig({
         find: '@vspark/shared/mediaPlayback',
         replacement: shared('mediaPlayback.ts'),
       },
+      {
+        find: '@vspark/shared/audioOutput',
+        replacement: shared('audioOutput.ts'),
+      },
       { find: '@vspark/shared', replacement: shared('types.ts') },
     ],
   },

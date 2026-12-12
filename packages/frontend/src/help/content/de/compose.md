@@ -30,8 +30,11 @@ Arten:
 - **Bild** — ein Standbild aus deinen Assets. Verwende es für Rahmen, Logos
   oder andere statische Grafiken, die über dem 3D-Bild liegen.
 - **Video** — eine Videodatei, die im Layout abgespielt wird. Unterstützt
-  Autostart (startet, sobald die Ebene sichtbar wird), Wiederholen und
-  Chroma-Key (Greenscreen-Entfernung). Jeder Viewer zeigt denselben Moment.
+  Autostart (startet, sobald die Ebene sichtbar wird — mit OBS-Verbindung,
+  sobald OBS zu einer Szene wechselt, die sie zeigt), Wiederholen und
+  Chroma-Key (Greenscreen-Entfernung). Jeder Viewer zeigt denselben Moment;
+  welche Seite ihren Ton spielt, legst du unter
+  [Tonausgabe](topic:audio#audio) fest.
 - **Browserquelle** — eine Live-Webseite, die innerhalb einer Ebene dargestellt
   wird. Nützlich für Benachrichtigungsboxen, Spendenanzeigen oder webbasierte
   Overlay-Tools.

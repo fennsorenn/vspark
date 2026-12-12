@@ -28,6 +28,9 @@ export interface DocModel {
   clockFields?: string[];
   /** Checks every peer can run on the composed document (no database). */
   validate?: (doc: unknown, ctx: { origin: string; prev: unknown }) => Dto;
+  /** Presence: each document lasts while the page that wrote it is
+   *  connected (the mesh removes it when the page's link drops). */
+  presence?: boolean;
 }
 
 const RUNTIME = 'runtime';
@@ -144,6 +147,13 @@ export const MODELS = {
     parent: scopedTo('targetKind', 'targetId'),
     clockFields: ['startEpoch'],
   },
+  // Project audio output (@vspark/shared/audioOutput): each open viewer or
+  // audio page says what it is (a presence document, gone with the page), the
+  // project's audio settings pick a mode, and the server publishes the route
+  // that says which page plays.
+  viewer_presence: { channels: [RUNTIME], presence: true },
+  audio_settings: {},
+  audio_route: { channels: [RUNTIME] },
   // A one-shot sound for a whole project (no entity to hang off; there is no
   // `project` rtype). A copy for the peers that mount one of the project's
   // shared scenes hangs off that scene, so the scene's collab grant carries it.
@@ -224,6 +234,9 @@ export const TAB_MODELS: readonly ModelName[] = [
   'runtime_override',
   'data_field',
   'media_playback',
+  'viewer_presence',
+  'audio_settings',
+  'audio_route',
   'sound_cue',
   'server_status',
   // Graph variables: widgets show and control the timers and counts kept in

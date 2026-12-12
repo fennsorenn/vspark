@@ -55,6 +55,7 @@ const TOPIC_ORDER = [
   'composites',
   'streaming',
   'obs',
+  'audio',
   'multiplayer',
   'assistant',
   'plugins',

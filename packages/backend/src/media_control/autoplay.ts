@@ -11,6 +11,10 @@
  * is not hidden by visibility, so an autoplay audio entity starts when it
  * appears.
  *
+ * With an OBS connection, a compose layer counts as shown only while OBS has
+ * its compose scene on air (obs/onAir.ts), so its video starts at the moment
+ * OBS switches to a scene showing it (D3). Without one, visibility alone.
+ *
  * A document that already exists is left alone at boot: it was persisted
  * with its anchor, so a looping video carries on in phase across a restart.
  * Only entities of our own projects: a collaborator's server anchors its own.
@@ -23,6 +27,7 @@ import {
 import type { MediaTargetKind } from '@vspark/shared';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
+import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
 import { overrideCollection, overrideKey } from '../mesh/runtime.js';
 import { mediaPlaybackOf, putMediaPlayback } from './manager.js';
 
@@ -160,6 +165,16 @@ export function evaluateAutoplay(now = Date.now()): void {
     if (v === undefined) owned.set(projectId, (v = ownProject(projectId)));
     return v;
   };
+  // With an OBS connection a compose layer is shown only while OBS has its
+  // scene on air, so a video starts when OBS switches to it (D3).
+  const airs = new Map<string, Set<string> | null>();
+  const onAirOk = (kind: MediaTargetKind, doc: Dto): boolean => {
+    if (kind !== 'compose_layer') return true;
+    const projectId = String(doc.projectId);
+    if (!airs.has(projectId)) airs.set(projectId, onAirScenes(projectId));
+    const set = airs.get(projectId);
+    return !set || set.has(String(doc.rootComposeSceneId));
+  };
   for (const { rtype } of KINDS) {
     const col = getMeshCollection(rtype);
     if (!col) continue;
@@ -170,7 +185,9 @@ export function evaluateAutoplay(now = Date.now()): void {
       if (!isOwn(doc.projectId)) continue;
       seen.add(id);
       const state: AnchorState = {
-        shown: spec.followsVisibility ? isShown(rtype, id) : true,
+        shown: spec.followsVisibility
+          ? isShown(rtype, id) && onAirOk(rtype, doc)
+          : true,
         autoplay: spec.autoplay,
         source: spec.source,
       };
@@ -211,6 +228,7 @@ export function startAutoplayAnchor(): void {
     const col = getMeshCollection(rtype);
     if (col) stops.push(col.observe('**', queue));
   }
+  stops.push(onOnAirChange(queue));
   const ov = overrideCollection();
   if (ov)
     stops.push(

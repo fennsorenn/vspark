@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import type { Express } from 'express';
+import { makeTestApp } from './helpers/testApp.js';
+import { getMeshCollection } from '../src/mesh/index.js';
+import { getDb } from '../src/db/index.js';
+import {
+  audioRouteCollection,
+  guardPresence,
+  routeAll,
+  setAudioWindowSink,
+  setOnAirSource,
+  viewerPresenceCollection,
+} from '../src/audio_output/manager.js';
+import {
+  audioRouteId,
+  audioSettingsId,
+  type ViewerPresenceDoc,
+} from '@vspark/shared/audioOutput';
+
+/**
+ * Project audio output (workstream I, dev-notes/plans/setup-session-fixes.md):
+ * pages publish presence, the project's settings pick a mode, the server
+ * publishes the route.
+ */
+describe('audio output', () => {
+  let app: Express;
+  let projectId: string;
+  beforeEach(async () => {
+    ({ app } = await makeTestApp({ mesh: true }));
+    projectId = (await request(app).post('/api/projects').send({ name: 'P' }))
+      .body.data.id as string;
+  });
+
+  const present = (
+    id: string,
+    source: ViewerPresenceDoc['source'],
+    sceneId: string | null = 'S1'
+  ) =>
+    viewerPresenceCollection()!.set(
+      `vp:${id}`,
+      '',
+      {
+        id: `vp:${id}`,
+        projectId,
+        page: sceneId === null ? 'audio' : 'compose',
+        sceneId,
+        source,
+        obsActive: null,
+      },
+      { channel: 'runtime' }
+    );
+  const route = () => {
+    routeAll();
+    return audioRouteCollection()!.get(audioRouteId(projectId));
+  };
+
+  it('routes to one page, and follows pages coming and going', () => {
+    present('tab', 'browser');
+    expect(route()).toMatchObject({ media: ['vp:tab'], cues: 'vp:tab' });
+    present('win', 'window');
+    expect(route()?.media).toEqual(['vp:win']);
+    viewerPresenceCollection()!.remove('vp:win', { channel: 'runtime' });
+    expect(route()?.media).toEqual(['vp:tab']);
+  });
+
+  it('settings are persisted and checked; app mode asks for the audio window', async () => {
+    const windows: string[][] = [];
+    setAudioWindowSink((ids) => windows.push(ids));
+    present('aw', 'window', null);
+    const settings = getMeshCollection('audio_settings')!;
+    const id = audioSettingsId(projectId);
+    await settings.create({
+      id,
+      projectId,
+      mode: 'app',
+      scenes: ['S1'],
+      device: 'Cable',
+    }).ack;
+    expect(route()).toMatchObject({ media: ['vp:aw'], device: 'Cable' });
+    expect(windows.at(-1)).toEqual([projectId]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(
+      getDb().prepare('SELECT * FROM audio_settings WHERE id = ?').get(id)
+    ).toMatchObject({ mode: 'app', scenes: '["S1"]', device: 'Cable' });
+    expect(
+      (await settings.create({ id, projectId, mode: 'loud', scenes: [] }).ack)
+        .status
+    ).toBe('rejected');
+  });
+
+  it('prefers the page OBS has on air', () => {
+    present('a', 'obs', 'S1');
+    present('b', 'obs', 'S2');
+    setOnAirSource(() => new Set(['S2']));
+    expect(route()).toMatchObject({ media: ['vp:b'], note: null });
+  });
+
+  it('a page may only publish its own presence', () => {
+    const doc = { id: 'vp:tab-1', projectId: 'p' };
+    expect(guardPresence(doc, { origin: 'tab-1' })).toBe(doc);
+    expect(() => guardPresence(doc, { origin: 'tab-2' })).toThrow();
+  });
+});
