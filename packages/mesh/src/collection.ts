@@ -79,6 +79,12 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
    *  (using the measured offset to the peer that sent it), so every peer reads
    *  them against its own `Date.now()`. */
   clockFields?: string[];
+  /** Presence documents: each one belongs to the participant that wrote it
+   *  and lasts only while that participant is connected. The collection's
+   *  authority removes a participant's documents when its link drops (or the
+   *  link to the server it belongs to); the writer keeps its own and
+   *  publishes them again once it is back. Not for persisted data. */
+  presence?: boolean;
 }
 
 export interface CollectionConfig<T extends object> extends ModelDecl<T> {
