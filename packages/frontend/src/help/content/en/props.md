@@ -33,7 +33,9 @@ A video plane plays a video file in the scene. The plane geometry works identica
 
 ### Playback {#video-playback}
 
-**Autoplay** — when enabled, the video starts playing as soon as the scene loads. Default: on. Disable to start playback from a Logic automation or track clip.
+**Autoplay** — when enabled, the video starts when it becomes visible, and starts again each time it is shown again. Default: on. Disable to start playback from a Logic automation or track clip.
+
+Every viewer shows the same moment of the video: playback is shared, so a viewer you open later (or reload) joins in where the others are instead of starting over.
 
 **Loop** — when enabled, the video restarts from the beginning when it reaches the end. Default: on.
 
@@ -82,7 +84,7 @@ An audio node plays a sound file in the scene. It has no visible geometry.
 
 ### Playback
 
-**Autoplay** — when enabled, playback begins as soon as the scene loads. Default: on.
+**Autoplay** — when enabled, playback begins as soon as the sound is added (or its file changes). Default: on. Playback is shared: every viewer plays the same moment.
 
 **Loop** — when enabled, the audio restarts when it reaches the end. Default: off.
 

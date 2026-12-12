@@ -5,7 +5,6 @@ import App from './App';
 import i18n from './i18n';
 import { initMeshPeer, pluginsSubscribed } from './mesh/peer';
 import { startPreviewSmoothing } from './previewSmoother';
-import { startMediaCommands } from './mesh/mediaCommands';
 import { loadPlugins } from './plugins/loader';
 import type { PluginDoc } from '@vspark/shared/types';
 // Registers the dev-only `dev_facecal()` console command (face heuristic calibration).
@@ -31,7 +30,6 @@ async function boot(): Promise<void> {
         observe: (cb) => plugins.observe('**', cb),
       });
       startPreviewSmoothing(peer);
-      startMediaCommands(peer);
       root.render(
         <React.StrictMode>
           <MeshProvider peer={peer}>

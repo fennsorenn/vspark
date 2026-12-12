@@ -27,8 +27,9 @@ A layer is one flat element in your Compose Scene. Among the kinds:
 
 - **Image** — a still picture from your assets. Use it for frames, logos, or
   any static graphic that sits over the 3D render.
-- **Video** — a video file that plays back in the layout. Supports autoplay,
-  looping, and chroma-key (green-screen removal).
+- **Video** — a video file that plays back in the layout. Supports autoplay
+  (starts when the layer becomes visible), looping, and chroma-key
+  (green-screen removal). Every viewer shows the same moment of it.
 - **Browser source** — a live webpage rendered inside a layer. Useful for
   alert boxes, donation tickers, or any web-based overlay tool.
 - **Template / feed** — a dynamic layer powered by data from your stream (see

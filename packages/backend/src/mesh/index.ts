@@ -551,6 +551,18 @@ const BINDINGS: RtypeBinding[] = [
     // field, translated onto our clock by the mesh.
     persists: (d) => rowExists('track_clips', d.clipId),
   },
+  {
+    // A video/audio entity's shared playback state, written by the server
+    // (media/playback.ts: commands, clip event lanes, autoplay). Kept only
+    // for entities we store: a spawned instance's playback lives in memory.
+    rtype: 'media_playback',
+    clients: TAB_READ_DELETE,
+    table: 'media_playback',
+    persists: (d) =>
+      d.targetKind === 'compose_layer'
+        ? rowExists('compose_layers', d.targetId)
+        : rowExists('scene_nodes', d.targetId),
+  },
 ];
 
 /** An emotion profile as any writer may put it: of a project, with captures in

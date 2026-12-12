@@ -45,6 +45,8 @@ import {
   setIkStreamForwarder,
 } from './signal/nodes/ik_broadcast.js';
 import { startClipLifecycle } from './track_clips/lifecycle.js';
+import { startMediaEvents } from './track_clips/mediaEvents.js';
+import { startAutoplayAnchor } from './media_control/autoplay.js';
 import { runtimeOverrideManager } from './runtime_overrides/manager.js';
 import { dataChannelManager } from './data_channels/manager.js';
 import { spawnManager } from './spawn/manager.js';
@@ -304,6 +306,8 @@ async function start() {
   // for ones that have run past their duration. Collab peers get transport
   // through the document itself, so nothing relays it by hand any more.
   startClipLifecycle();
+  startMediaEvents();
+  startAutoplayAnchor();
 
   // Runtime override bus — graph-driven, parallel to track-clip overrides.
   // The persist hook is left unset until set_*_param nodes land in Phase 1.5;

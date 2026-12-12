@@ -24,6 +24,7 @@ import {
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { stopClip, triggerClip } from './playbackDoc.js';
+import { tickMediaEvents } from './mediaEvents.js';
 
 export type ClipFinishedListener = (clipId: string) => void;
 
@@ -87,6 +88,8 @@ export function finishedClips(
 export function sweepFinished(now = Date.now()): string[] {
   const col = getMeshCollection('clip_playback');
   if (!col) return [];
+  // A clip about to be stopped still fires the markers before its end.
+  tickMediaEvents(now);
   const done = finishedClips(
     col.all() as unknown as ClipPlaybackDoc[],
     durationOf,

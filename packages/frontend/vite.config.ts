@@ -172,6 +172,10 @@ export default defineConfig({
         replacement: shared('variables.ts'),
       },
       { find: '@vspark/shared/visemes', replacement: shared('visemes.ts') },
+      {
+        find: '@vspark/shared/mediaPlayback',
+        replacement: shared('mediaPlayback.ts'),
+      },
       { find: '@vspark/shared', replacement: shared('types.ts') },
     ],
   },

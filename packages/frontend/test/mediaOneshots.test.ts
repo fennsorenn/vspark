@@ -1,7 +1,7 @@
 /**
  * Media one-shots on the client: a sound cue plays the collection asset on a
- * transient audio element; a play command carrying an asset swaps that video
- * into the target's player (playSource) instead of plain play.
+ * transient audio element. (A play command carrying an asset now swaps the
+ * video through the entity's shared playback: mediaFollower.test.ts.)
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
@@ -10,11 +10,6 @@ import {
   playSoundCue,
   stopSoundCue,
 } from '../src/mesh/soundCues';
-import {
-  dispatchMediaCommand,
-  registerMedia,
-  type MediaHandle,
-} from '../src/components/editor/mediaRegistry';
 import type { AssetFile } from '../src/api/client';
 
 const asset = (id: string, kind: AssetFile['kind']): AssetFile => ({
@@ -143,39 +138,5 @@ describe('sound cues', () => {
     play.mockRestore();
     pause.mockRestore();
     load.mockRestore();
-  });
-});
-
-describe('video swap', () => {
-  const handle = (): MediaHandle & {
-    playSource: ReturnType<typeof vi.fn>;
-  } => ({
-    play: vi.fn(),
-    pause: vi.fn(),
-    stop: vi.fn(),
-    restart: vi.fn(),
-    seek: vi.fn(),
-    setVolume: vi.fn(),
-    mute: vi.fn(),
-    unmute: vi.fn(),
-    playSource: vi.fn(),
-  });
-
-  it('a play with an asset plays that video instead', () => {
-    const h = handle();
-    const off = registerMedia('v1', h);
-    dispatchMediaCommand('v1', { action: 'play', assetId: 'clip' });
-    expect(h.playSource).toHaveBeenCalledWith('/assets/clip');
-    expect(h.play).not.toHaveBeenCalled();
-    off();
-  });
-
-  it('an unknown asset falls back to the plain action', () => {
-    const h = handle();
-    const off = registerMedia('v1', h);
-    dispatchMediaCommand('v1', { action: 'restart', assetId: 'nope' });
-    expect(h.restart).toHaveBeenCalled();
-    expect(h.playSource).not.toHaveBeenCalled();
-    off();
   });
 });

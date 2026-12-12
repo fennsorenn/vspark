@@ -90,11 +90,6 @@ vi.mock('../src/ikTargetStore', () => ({
   setIkTargets: vi.fn(),
 }));
 
-// dispatchMediaCommand stub.
-vi.mock('../src/components/editor/mediaRegistry', () => ({
-  dispatchMediaCommand: vi.fn(),
-}));
-
 // api/client — stub only what the hooks call.
 vi.mock('../src/api/client', () => ({
   mapBehavior: (p: unknown) => p,
