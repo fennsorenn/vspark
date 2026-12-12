@@ -23,6 +23,7 @@ import {
 } from '@vspark/shared/audioOutput';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
+import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
 
 export const VIEWER_PRESENCE_RTYPE = 'viewer_presence';
 export const AUDIO_ROUTE_RTYPE = 'audio_route';
@@ -36,7 +37,7 @@ let _routes: Collection<RouteDoc> | null = null;
 const unsubs: (() => void)[] = [];
 let scheduled = false;
 /** What OBS has on air, per project (obs-websocket); null = unknown. */
-let onAirOf: (projectId: string) => OnAirScenes = () => null;
+let onAirOf: (projectId: string) => OnAirScenes = onAirScenes;
 /** Told the projects that want an audio window (mode `app`). */
 let audioWindowsOf: ((projectIds: string[]) => void) | null = null;
 let lastWindows = '';
@@ -80,6 +81,7 @@ export function initAudioOutput(peer: MeshPeer): void {
       rights,
     });
   unsubs.push(_presence.observe('**', () => scheduleRoute()));
+  unsubs.push(onOnAirChange(() => scheduleRoute()));
   const settings = getMeshCollection('audio_settings');
   if (settings) unsubs.push(settings.observe('**', () => scheduleRoute()));
   scheduleRoute();
@@ -172,6 +174,6 @@ export function resetAudioOutput(): void {
   _ownId = '';
   scheduled = false;
   lastWindows = '';
-  onAirOf = () => null;
+  onAirOf = onAirScenes;
   audioWindowsOf = null;
 }
