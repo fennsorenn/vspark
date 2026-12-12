@@ -1,6 +1,6 @@
 # Plan: setup-session fixes (big pass)
 
-> **Status:** design-only
+> **Status:** in progress (see per-workstream status below)
 
 > Branches: one per workstream, `feature/<name>` / `bugfix/<name>` off `dev` (named
 > below). This plan seeds the work; each workstream can be picked up on its own and
