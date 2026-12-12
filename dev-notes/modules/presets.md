@@ -58,8 +58,8 @@ Ships with a Three-Point Lighting rig and an Organizer Group scaffold, plus:
   each released alert. The media triggers are **no longer `media_control` graph
   nodes**: the "Alert Fade" clip carries event markers at `t=0` that `restart` the
   hidden `audio` "Sound" layer (and, for `-video` variants, the `video` badge). Since
-  the clip plays on each released alert (via `start_clip`), the markers fire
-  client-side through the media registry (see [media.md](media.md)). Each event ships
+  the clip plays on each released alert (via `start_clip`), the backend fires
+  the markers into the layers' shared playback documents (see [media.md](media.md)). Each event ships
   **two variants** — an image badge (`builtin:alert-<event>`) and a video badge
   (`builtin:alert-<event>-video`) — so there are 8 alert presets
   (Donation/Tip/Sub/Raid × image/video), 18 built-ins total.

@@ -182,6 +182,11 @@ reordering inside a group, dropping a drawer asset, and replace versus add.
 
 ### D. Shared media clock — `feature/media-sync` (part of I step 2, decided 2026-12-11)
 
+*(**done** — merged to `dev` as 21accb9f; see
+[media.md § Shared media playback](../modules/media.md#shared-media-playback).
+Shipped: D1, D2, D4, and D3's visibility anchor. Not part of the merge: D3's OBS
+program-scene anchor and D5, which come with the audio output, I step 2.)*
+
 **Decided by the user (2026-12-11):** media sync is done together with the audio
 output (I step 2), because the audio output plays layer audio next to muted
 viewers.
@@ -203,6 +208,11 @@ viewers.
 **Mesh clock (proposed, awaiting the user's choice):** (1) hold clock-field data on
 a link until its first clock sample; (2) re-localize and re-deliver docs when a
 link's offset estimate jumps (> ~10 ms), keeping the sender's raw timestamps.
+
+*Done: (1), as a connect-time clock handshake — a link subscribes only after its
+first clock sample or a 1 s timeout (`clockHandshakeTimeoutMs`); see
+[mesh.md § Clock fields](../modules/mesh.md#clock-fields). **Decided** (user): the
+backend is the clock reference; (2) is a possible later follow-up, not built.*
 
 Original design notes:
 
@@ -277,8 +287,12 @@ content moves in unchanged.
 Shipped with tabs Accounts / Updates / Plugins (`SettingsWindow.tsx`; the Audio
 tab arrives with step 2). See [frontend.md](../modules/frontend.md#settings-window--componentseditorsettingswindowtsx).
 
-**Step 2 — Audio output** *(planned, not started; modes decided by the user; details marked "proposed"
-still need confirmation)*. A project setting on the Audio tab:
+**Step 2 — Audio output** *(WIP: groundwork done, the output itself not started; modes decided by the user; details marked "proposed"
+still need confirmation)*. Groundwork done (merged to `dev` as 397e5f2d): mesh
+**presence documents** (`ModelDecl.presence`), see
+[mesh.md § Presence documents](../modules/mesh.md#presence-documents). Next: viewers
+publish a `viewer_presence` document and the backend picks the audio output from
+them. A project setting on the Audio tab:
 
 - **Viewer: auto** — picks the outputs automatically: one Electron output window if
   any exist, otherwise browser sources. *Decided (for now):* not all browser sources (that

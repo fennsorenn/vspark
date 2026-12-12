@@ -431,7 +431,8 @@ collection.canWrite(): boolean  // false while ack authority is known down
 Document types are declared once and handed to every peer:
 `createMeshPeer({ models, channels })`. A `ModelDecl`
 (`packages/mesh/src/collection.ts`) holds what every peer knows about a type:
-`parent`, `validate`, `channels`, `clockFields`. vspark's declarations live in
+`parent`, `validate`, `channels`, `clockFields`, `presence` (see
+[Presence documents](#presence-documents)). vspark's declarations live in
 `@vspark/shared/models` (`MODELS`, plus `TAB_MODELS`, the types a tab opens),
 so backend and frontend can't disagree on a parent or a channel list.
 `peer.collection(rtype, local)` opens a declared type, and `local` adds what
@@ -442,6 +443,11 @@ its result.
 explicit override of who decides writes. Normally it is left out and derived
 (see [Authority](#authority)). What other participants may do is not
 collection config at all: it is grants (see [Grants](#grants)).
+
+Peer-wide config (`MeshPeerConfig` in `peer.ts`) includes
+`clockHandshakeTimeoutMs` (see [Clock fields](#clock-fields)) and `now`, the
+wall-clock source. `now` drives both the peer-clock sampler and the HLC write
+stamps, so a test can give a peer a skewed clock.
 
 ## Undo / redo (per peer)
 
@@ -778,9 +784,49 @@ the writer's frame. A browser tab translates too: it reads `startEpoch`
 against its own `Date.now()`, whatever the clock of the machine its server
 runs on.
 
+**Connect handshake.** A new link subscribes only after its first clock
+sample has landed (`ClockState.ready` in `peer.ts`; `sourcesFor` skips links
+that are not ready), or after `clockHandshakeTimeoutMs` (default 1000 ms) for a
+peer that never answers pings. So the clock fields in the first snapshot over a
+link are translated with a measured offset, not the 0 fallback used before.
+After that, a document already delivered is not translated again when the
+offset estimate moves. **Decided** (user, 2026-12-11): the backend's clock is
+the reference for shared playback (`startEpoch` written in backend time).
+Re-translating documents when a link's offset estimate jumps is a possible
+later follow-up, not built.
+
 This used to live inside the backend's `validate` hooks. Run on the composed
 document, that would have translated again on every field edit, and it used
 the author's id, which has no measured offset when the op was relayed.
+
+### Presence documents
+
+A model declared `presence: true` (`ModelDecl.presence`, `collection.ts`)
+holds per-participant documents that last only while their writer is
+connected. Implemented in `peer.ts`; tests in
+`packages/mesh/test/presence.test.ts`.
+
+- **Authority side.** The peer that decides the collection records each
+  presence document's writer (the op's `origin`, from retained-channel ops
+  only; previews don't count) in `presenceOwners`. When the link to that
+  writer drops, or the link to the server the writer belongs to
+  (`participantServer(owner)`), it removes those documents
+  (`dropPresenceOf`).
+- **Writer side.** The writer keeps its own presence documents
+  (`heldPresence`), including whole documents written while it had no link to
+  the authority. Once the authority link has its grants and a finished clock
+  handshake, it publishes them again, once per link (`republishPresence`).
+  Before doing so it moves its HLC up to the authority's measured time, so a
+  removal the authority made while the writer was away cannot win LWW over
+  the republished document.
+- Works on any retained channel (`committed` or `runtime`). Presence writes
+  never enter undo.
+- Not meant for persisted data (the declaration's comment says so).
+
+No vspark model declares `presence` yet. Its first planned user is the audio
+output: each viewer publishes a `viewer_presence` document and the backend
+picks the audio output from them — see
+[plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I.
 
 ## Grants
 

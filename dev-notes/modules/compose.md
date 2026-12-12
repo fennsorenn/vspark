@@ -93,14 +93,14 @@ Reordering UI: **drag-and-drop in the compose tree is primary** (see "Tree drag-
 >
 > Model 1's residue outlived model 1 by at least the whole span of the current git history, and produced two live bugs, both fixed on 2026-08-12. The DELETE route "re-anchored" camera layers that shared the deleted layer's `scene_order` (`d4155da`); under model 2 those integers were assigned per *sibling group*, so every group started at 1 and deleting a layer in one group silently moved an unrelated `camera_view` layer in another. And `layersAtClientPoint` sorted ascending while calling the result front-first (`035ab5a`) — true only under the signed model, so after the flip clicking overlapping layers picked the back-most one. An unused `SCENE_RENDER_SLOT = 0` constant survived in `shared/types.ts` until the same commit.
 
-## Video layer (finished) + media-command bus
+## Video layer (finished) + shared media playback
 
 The `video` compose layer is now a **config-driven `VideoLayer`** (was a hardcoded
 autoplay/muted/loop `<video>`). `ComposeLayerStack.tsx` reads playback fields
 (`autoplay`/`loop`/`onEnd`/`muted`/`volume`, surfaced as Playback controls in
-`ComposeLayerProperties.tsx`) and registers a `MediaHandle` in the media registry
-keyed by `layer.id`, so the media-command bus and the track-clip event lane can drive
-play/pause/stop/seek against it.
+`ComposeLayerProperties.tsx`) and follows the layer's shared `media_playback`
+document (`useMediaFollower`), which media commands and the track-clip event lane
+write on the backend.
 
 The render **`mode` (`'editor' | 'viewer'`)** is now threaded through
 `ComposeLayerStack` → `LayerView` → `LayerContent` → `SceneIncludeLayer` so video
@@ -115,7 +115,7 @@ kind; the video layer additionally chroma-keys via a WebGL2 `ChromaVideoCanvas` 
 `ComposeLayerProperties`. See [media.md](media.md) (Video FX).
 
 There is also a non-visual **`audio` layer kind** (`ComposeLayerStack.AudioLayer`):
-a `<audio>` element that registers a `MediaHandle` and keeps playing even when the
+a `<audio>` element that follows the layer's playback document and keeps playing even when the
 layer is `visible:false` (the stack uses CSS `visibility:hidden`). Same playback
 config (`autoplay`/`loop`/`muted`/`volume`) and audibility gate as video. See
 [media.md](media.md) (Audio — 2D compose layer).
