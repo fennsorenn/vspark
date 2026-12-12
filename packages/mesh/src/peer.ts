@@ -1331,7 +1331,7 @@ export class MeshPeer implements PeerCore {
     const guarded = ch.ack === 'authority' && !w.hydrateV;
     const holds =
       col.cfg.presence === true &&
-      guarded &&
+      !w.hydrateV &&
       authority !== 'self' &&
       w.channel === col.retainedChannel;
     // Our presence is published again when its authority is back, so a
@@ -1382,6 +1382,7 @@ export class MeshPeer implements PeerCore {
     // the write still replicates, persists and acks like any other.
     const loggable =
       w.undo !== false &&
+      !col.cfg.presence &&
       this.replayMode === 'none' &&
       guarded &&
       w.channel === col.retainedChannel;
@@ -1466,6 +1467,15 @@ export class MeshPeer implements PeerCore {
   }
 
   // --- presence ---------------------------------------------------------------------
+
+  /** We decide `env`'s document and just applied it: remember who wrote a
+   *  presence document (its retained state; previews don't count). */
+  private notePresenceOwner(col: AnyCollection, env: OpEnvelope): void {
+    if (!col.cfg.presence || env.ch !== col.retainedChannel) return;
+    const key = `${col.rtype}\0${env.id}`;
+    if (env.op === 'remove') this.presenceOwners.delete(key);
+    else this.presenceOwners.set(key, env.origin);
+  }
 
   /** `peer` is gone: remove the presence documents it wrote here, and those
    *  of the participants it served (a server we link to took its own
@@ -1837,11 +1847,7 @@ export class MeshPeer implements PeerCore {
         rtype: env.rtype,
         id: env.id,
       });
-      if (change && col.cfg.presence) {
-        const key = `${col.rtype}\0${env.id}`;
-        if (env.op === 'remove') this.presenceOwners.delete(key);
-        else this.presenceOwners.set(key, env.origin);
-      }
+      if (change) this.notePresenceOwner(col, env);
       if (change) {
         const fwd: OpEnvelope = corrected
           ? { ...env, data, v, origin: this.id, ack: undefined }
@@ -1855,6 +1861,7 @@ export class MeshPeer implements PeerCore {
       dropProvisional();
       return;
     }
+    if (decides) this.notePresenceOwner(col, env);
     // Non-authority peers persist remote committed state through taps too
     // (the symmetric-mount case); failures here can't nack, so they log.
     try {

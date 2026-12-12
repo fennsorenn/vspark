@@ -16,6 +16,8 @@ interface Here {
 const MODELS: Record<string, ModelDecl<any>> = {
   here: { presence: true },
   note: {},
+  // Presence on the runtime channel (retained, no ack): no undo, no ack.
+  live: { presence: true, channels: ['runtime'] },
 };
 
 const RUCD = { read: true, update: true, create: true, delete: true };
@@ -52,11 +54,13 @@ async function pair(skewB = 0) {
   const na = a.collection<Here>('note', { authority: 'self' });
   const hb = b.collection<Here>('here', { authority: 'A' });
   const nb = b.collection<Here>('note', { authority: 'A' });
-  for (const rtype of ['here', 'note'])
+  const la = a.collection<Here>('live', { authority: 'self' });
+  const lb2 = b.collection<Here>('live', { authority: 'A' });
+  for (const rtype of ['here', 'note', 'live'])
     a.grants.grant({ grantee: 'B', ...ALL(rtype), rights: RUCD });
   await settle(lb.flush, 300);
   const close = () => [a, b].forEach((p: MeshPeer) => p.close());
-  return { lb, a, b, ha, na, hb, nb, close };
+  return { lb, a, b, ha, na, hb, nb, la, lb2, close };
 }
 
 describe('presence documents', () => {
@@ -64,8 +68,10 @@ describe('presence documents', () => {
     const t = await pair();
     try {
       await t.hb.create({ id: 'h1', scene: 'S' }).ack;
-      await t.nb.create({ id: 'n1', scene: 'S' }).ack;
       expect(t.ha.get('h1')).toMatchObject({ scene: 'S' });
+      // Presence is not a document edit: nothing to undo.
+      expect(t.b.undoStatus().canUndo).toBe(false);
+      await t.nb.create({ id: 'n1', scene: 'S' }).ack;
       t.lb.disconnect();
       expect(t.ha.get('h1')).toBeUndefined();
       // Ordinary documents stay.
@@ -104,6 +110,22 @@ describe('presence documents', () => {
       await settle(t.lb.flush, 300);
       expect(t.ha.get('h2')).toMatchObject({ scene: 'S' });
       expect(t.ha.get('gone')).toBeUndefined();
+    } finally {
+      t.close();
+    }
+  });
+
+  it('works on an unacked retained channel (runtime)', async () => {
+    const t = await pair();
+    try {
+      t.lb2.create({ id: 'v1', scene: 'S' }, { channel: 'runtime' });
+      await settle(t.lb.flush);
+      expect(t.la.get('v1')).toMatchObject({ scene: 'S' });
+      t.lb.disconnect();
+      expect(t.la.get('v1')).toBeUndefined();
+      t.lb.connect();
+      await settle(t.lb.flush, 300);
+      expect(t.la.get('v1')).toMatchObject({ scene: 'S' });
     } finally {
       t.close();
     }
