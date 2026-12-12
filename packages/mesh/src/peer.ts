@@ -83,7 +83,8 @@ export interface MeshPeerConfig {
   /** How long a new link waits for its first clock sample before we
    *  subscribe over it anyway (ms, default 1000). */
   clockHandshakeTimeoutMs?: number;
-  /** Wall-clock source for the peer-clock sampler (tests inject skew). */
+  /** Wall-clock source for the peer-clock sampler and write stamps (tests
+   *  inject skew). */
   now?: () => number;
   /** Undo/redo log config. `depth` caps the per-peer stack (default 100);
    *  `policy` 'guarded' (default) skips an inverse when the doc's current
@@ -272,6 +273,17 @@ export class MeshPeer implements PeerCore {
   private readonly transports: MeshTransport[];
   /** Per-link clock-sync state (offset/rtt estimates + sampler timers). */
   private readonly clocks = new Map<string, ClockState>();
+  /** Presence documents we decide, by `rtype\0id`: the participant that
+   *  wrote each (see ModelDecl.presence). */
+  private readonly presenceOwners = new Map<string, string>();
+  /** Our own presence documents, by `rtype\0id`: what we publish again when
+   *  the link to their authority comes back. */
+  private readonly heldPresence = new Map<
+    string,
+    { col: AnyCollection; id: string; doc: unknown }
+  >();
+  /** Links our held presence was published over since they came up. */
+  private readonly presenceSent = new Set<string>();
   private readonly now: () => number;
 
   /** Unstamped-op identity: this instance's epoch + a running sequence. */
@@ -318,7 +330,7 @@ export class MeshPeer implements PeerCore {
   constructor(cfg: MeshPeerConfig) {
     this.cfg = cfg;
     this.id = cfg.identity.peerId;
-    this.clock = new HlcClock(this.id);
+    this.clock = new HlcClock(this.id, () => this.now());
     this.now = cfg.now ?? (() => Date.now());
     this.undoDepth = cfg.undo?.depth ?? 100;
     this.undoPolicy = cfg.undo?.policy ?? 'guarded';
@@ -943,6 +955,7 @@ export class MeshPeer implements PeerCore {
     if (state.ready || this.clocks.get(peerId) !== state) return;
     state.ready = true;
     this.reconcileInterests();
+    this.republishPresence(peerId);
   }
 
   onStatus(cb: (s: MeshStatus) => void): () => void {
@@ -1256,6 +1269,7 @@ export class MeshPeer implements PeerCore {
       this.revalidateInSubs();
     }
     this.reconcileInterests();
+    this.republishPresence(senderId);
   }
 
   localWrite<T extends object>(c: Collection<T>, w: LocalWrite): WriteHandle {
@@ -1315,6 +1329,23 @@ export class MeshPeer implements PeerCore {
 
     const authority = this.authorityFor(col, w.id);
     const guarded = ch.ack === 'authority' && !w.hydrateV;
+    const holds =
+      col.cfg.presence === true &&
+      !w.hydrateV &&
+      authority !== 'self' &&
+      w.channel === col.retainedChannel;
+    // Our presence is published again when its authority is back, so a
+    // whole document written while offline still goes out then.
+    if (holds) {
+      const key = `${col.rtype}\0${w.id}`;
+      if (w.op === 'remove') this.heldPresence.delete(key);
+      else if (w.op === 'upsert' && w.path === undefined)
+        this.heldPresence.set(key, {
+          col,
+          id: w.id,
+          doc: structuredClone(data),
+        });
+    }
     if (guarded && authority !== 'self') {
       if (!this.links.has(authority))
         return done({ status: 'rejected', reason: 'authority-offline' });
@@ -1351,6 +1382,7 @@ export class MeshPeer implements PeerCore {
     // the write still replicates, persists and acks like any other.
     const loggable =
       w.undo !== false &&
+      !col.cfg.presence &&
       this.replayMode === 'none' &&
       guarded &&
       w.channel === col.retainedChannel;
@@ -1365,6 +1397,12 @@ export class MeshPeer implements PeerCore {
 
     const change = col.applyOp(w.op, w.id, w.path, data, v, meta);
     if (!change) return done({ status: 'unguarded' }); // LWW no-op (stale hydrate)
+    if (holds && w.op !== 'remove')
+      this.heldPresence.set(`${col.rtype}\0${w.id}`, {
+        col,
+        id: w.id,
+        doc: col.get(w.id),
+      });
 
     const undoEntry = loggable
       ? makeUndoEntry(col.rtype, w.id, before, col.replica.raw(w.id))
@@ -1428,6 +1466,66 @@ export class MeshPeer implements PeerCore {
     return { ack };
   }
 
+  // --- presence ---------------------------------------------------------------------
+
+  /** We decide `env`'s document and just applied it: remember who wrote a
+   *  presence document (its retained state; previews don't count). */
+  private notePresenceOwner(col: AnyCollection, env: OpEnvelope): void {
+    if (!col.cfg.presence || env.ch !== col.retainedChannel) return;
+    const key = `${col.rtype}\0${env.id}`;
+    if (env.op === 'remove') this.presenceOwners.delete(key);
+    else this.presenceOwners.set(key, env.origin);
+  }
+
+  /** `peer` is gone: remove the presence documents it wrote here, and those
+   *  of the participants it served (a server we link to took its own
+   *  participants with it). */
+  private dropPresenceOf(peer: string): void {
+    for (const [key, owner] of [...this.presenceOwners]) {
+      if (owner !== peer && participantServer(owner) !== peer) continue;
+      this.presenceOwners.delete(key);
+      const [rtype, id] = key.split('\0') as [string, string];
+      const col = this.collections.get(rtype);
+      if (!col?.replica.has(id) || !col.retainedChannel) continue;
+      this.localWrite(col, {
+        op: 'remove',
+        id,
+        channel: col.retainedChannel,
+        undo: false,
+      });
+    }
+  }
+
+  /** The link to `peer` is ready (its grants arrived and the clock handshake
+   *  is done): publish our presence documents it decides, once per link. Our
+   *  stamps first move up to `peer`'s clock, so a document it removed while
+   *  we were away comes back even if our clock runs behind its own. */
+  private republishPresence(peer: string): void {
+    if (this.heldPresence.size === 0 || this.presenceSent.has(peer)) return;
+    if (!this.links.has(peer) || !this.received.has(peer)) return;
+    if (!this.clocks.get(peer)?.ready) return;
+    this.presenceSent.add(peer);
+    let bumped = false;
+    for (const { col, id, doc } of [...this.heldPresence.values()]) {
+      if (this.authorityFor(col, id) !== peer || !col.retainedChannel) continue;
+      if (!bumped) {
+        this.clock.observe({
+          t: Math.round(this.toPeerTime(peer, this.now())),
+          c: 0,
+          n: '',
+        });
+        bumped = true;
+      }
+      this.localWrite(col, {
+        op: 'upsert',
+        id,
+        data: structuredClone(doc),
+        channel: col.retainedChannel,
+        undo: false,
+      });
+    }
+  }
+
   // --- transport events ---------------------------------------------------------------
 
   /** A link came up: tell the peer what it may do here. Our subscriptions
@@ -1470,6 +1568,8 @@ export class MeshPeer implements PeerCore {
       this.notifyWanted();
     this.sendRosters();
     this.stopClockSync(peerId);
+    this.presenceSent.delete(peerId);
+    this.dropPresenceOf(peerId);
     this.blobService.peerGone(peerId);
     for (const leg of [...this.outSubs.values()])
       if (leg.peer === peerId) this.dropLeg(leg, false);
@@ -1747,6 +1847,7 @@ export class MeshPeer implements PeerCore {
         rtype: env.rtype,
         id: env.id,
       });
+      if (change) this.notePresenceOwner(col, env);
       if (change) {
         const fwd: OpEnvelope = corrected
           ? { ...env, data, v, origin: this.id, ack: undefined }
@@ -1760,6 +1861,7 @@ export class MeshPeer implements PeerCore {
       dropProvisional();
       return;
     }
+    if (decides) this.notePresenceOwner(col, env);
     // Non-authority peers persist remote committed state through taps too
     // (the symmetric-mount case); failures here can't nack, so they log.
     try {

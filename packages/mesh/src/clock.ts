@@ -12,7 +12,10 @@ export class HlcClock {
   private lastT = 0;
   private lastC = 0;
 
-  constructor(readonly peerId: string) {}
+  constructor(
+    readonly peerId: string,
+    private readonly now: () => number = Date.now
+  ) {}
 
   /** Fold a remote stamp in so subsequent local stamps order after it. */
   observe(v: HLC): void {
@@ -26,7 +29,7 @@ export class HlcClock {
 
   /** Mint a stamp strictly greater than every stamp minted or observed. */
   tick(): HLC {
-    const now = Date.now();
+    const now = this.now();
     if (now > this.lastT) {
       this.lastT = now;
       this.lastC = 0;
