@@ -1,57 +1,119 @@
 # Media (Video & Audio)
 
 First-class **video** and **audio** in vspark: a 3D `video` scene-node kind, an
-`audio` scene-node kind, the finished `video` compose layer, a fire-and-forget
-**media-command bus** (graph → frontend), the `media_control` signal node, the
-imperative frontend **media registry**, and a track-clip **event/marker lane** for
+`audio` scene-node kind, the `video` / `audio` compose layers, **shared media
+playback** (one `media_playback` document per entity that every player follows),
+the `media_control` signal node, and a track-clip **event/marker lane** for
 timed triggers.
 
-**Status: Implemented** (including [media one-shots](#media-one-shots)).
+**Status: Implemented** (including [media one-shots](#media-one-shots) and
+[shared media playback](#shared-media-playback), workstream D of
+[plans/setup-session-fixes.md](../plans/setup-session-fixes.md)).
 
-The defining design choice: media playback is **command-based**, not state-based.
-Play / pause / stop / restart / seek can't be expressed as a held scalar value
-re-applied every frame, so media deliberately does NOT live in the paramPath
-registry ([paramPaths.md](paramPaths.md), which is scalar-state-only) and is not
-carried by the runtime-override or track-clip *scalar* lanes. Instead, commands flow
-through a dedicated bus and a dedicated track-clip event lane. Continuous *spatial*
-transform of a video plane / positional audio source still flows through
-`components.transform` and `useTransformWithOverride`, so clips/overrides animate
-position for free — only the playback actions are command-based.
+Media playback does not live in the paramPath registry
+([paramPaths.md](paramPaths.md), scalar-state-only) and is not carried by the
+runtime-override or track-clip *scalar* lanes. Commands (play / pause / stop /
+restart / seek / volume / mute) update a per-entity playback document instead.
+Continuous *spatial* transform of a video plane / positional audio source still
+flows through `components.transform` and `useTransformWithOverride`, so
+clips/overrides animate position for free.
 
-## Media-command bus
+## Shared media playback
 
-A fourth frontend-facing bus, sibling of broadcast, runtime-overrides, and
-data-channels. Backend manager → WS message → `useWsSync` handler → imperative
-registry call.
+Every video/audio entity (a scene node's video or audio, a compose layer's video
+or audio) has at most one **playback document**. Each player derives its
+position from the document and its own clock, so every viewer, the editor
+preview and late-loading OBS sources play the same frame. Before this, media
+commands were fire-and-forget `media_control` events each tab applied at its
+own moment, lost for clients that joined later.
 
-### Backend — `packages/backend/src/media_control/manager.ts`
+**Decided** (user, 2026-12-11; plan D1–D4):
 
-`MediaControlManager` (singleton `mediaControlManager`) is a thin
-`dispatch(targetKind, targetId, command)` that publishes into the mesh
-`media_control` collection (`packages/backend/src/mesh/runtime.ts`), keyed by
-target id and parented to the target. Empty `targetId` is a no-op; so is a
-dispatch before the mesh is up.
+- Playback state is persisted in SQLite, like `clip_playback` (D1).
+- Only the backend writes playback state for clip event lanes (it fires the
+  clips' media events); tabs only follow (D2). As implemented, the backend is
+  the only writer of all playback documents (tabs hold read / delete rights).
+- Autoplay media anchors to the moment its entity became visible, written once
+  by the backend and again after hide/show (D3).
+- The backend's clock is the reference: `startEpoch` is written in backend time
+  and the mesh's per-link clock translation maps it to each peer (D4; see
+  [mesh.md § Clock fields](mesh.md#clock-fields)).
 
-**Stateless by design**, and the channel is what enforces it: commands ride the
-`control` channel — reliable but unstamped and **unretained** — not the retained
-`runtime` channel the override and data-field buses use. A subscription snapshot
-carries only a collection's retained channel, so a `play` from an hour ago
-cannot fire on a tab that opens now. Nothing reaches SQLite.
+Not built yet from D3/D5: anchoring autoplay to the moment OBS switched to a
+scene showing the entity, and the audio output playing on-air media (part of
+the audio-output step, workstream I).
 
-One publish reaches local tabs, collab peers and object-share subscribers, since
-the command is parented to its target and rides the same subtree grants as
-everything else on that entity. The `media_control` WS kind and the collab
-`runtime_control` tap that used to carry it a second time are deleted.
+### Shared module — `packages/shared/src/mediaPlayback.ts` (`@vspark/shared/mediaPlayback`)
 
-### Shared types — `packages/shared/src/types.ts`
+The arithmetic lives here once, for the backend (writer) and the players
+(followers), like `clipPlayback.ts`.
 
-- `MediaTargetKind = 'scene_node' | 'compose_layer'`.
-- `MediaAction = 'play' | 'pause' | 'stop' | 'restart' | 'seek' | 'setVolume' | 'mute' | 'unmute'`.
-- `MediaCommand = { action: MediaAction; t?: number; volume?: number; assetId?: string }`
-  (`t` only for `seek`, `volume` only for `setVolume`, `assetId` only for `play` /
-  `restart` — see [Media one-shots](#media-one-shots)).
-- `MediaControlMessage = { targetKind, targetId, command }` — the shape the
-  `media_control` document carries.
+- `MediaPlaybackDoc { id, targetKind, targetId, state: 'playing'|'paused'|'stopped', startEpoch, pausedAtT, sourceAssetId, volume, muted, origin: 'command'|'autoplay' }`.
+  `startEpoch` is wall-clock ms at which position 0 played; `sourceAssetId` is a
+  swapped-in collection video (see [Media one-shots](#play-a-collection-video-on-an-existing-video-entity));
+  `volume` / `muted` are null when the entity's own setting applies.
+- `mediaPlaybackDocId(targetId)` → `mp:<targetId>`: derived, not minted, so two
+  writers starting one entity race on one document.
+- `emptyMediaPlayback`, `mediaPositionAt`, `applyMediaCommand(cur, cmd, now)`
+  (pure; returns `cur` itself when nothing changes so callers skip the write),
+  `autoplayFrom(cur, now)`.
+- `mediaTargetAt(doc, now, duration, loop)` → `{t, playing, ended, stopped}` or
+  null without a document (the player holds its first frame). A swapped-in
+  video never loops.
+- `driftCorrection(current, target, duration, loop)` → seek above
+  `MEDIA_SEEK_THRESHOLD` (0.1 s), normal rate below `MEDIA_DRIFT_DEADBAND`
+  (0.02 s), otherwise a `playbackRate` nudge of at most ±`MEDIA_MAX_NUDGE`
+  (0.05). Looping drift is measured the short way round.
+
+### Mesh model + persistence
+
+- `media_playback` in `@vspark/shared/models`: parented to its target
+  (`scopedTo('targetKind', 'targetId')`, so it is removed with the target),
+  `clockFields: ['startEpoch']`, retained.
+- Backend collection (`backend/src/mesh/index.ts`): tabs read and delete only
+  (`TAB_READ_DELETE`), table `media_playback` (migration `054_media_playback`),
+  persisted only for entities stored in `scene_nodes` / `compose_layers`; a
+  spawned instance's playback stays in memory. Row mapping in
+  `backend/src/sync/resources.ts`.
+- `media_control` stays declared in the shared models, unused, only so an older
+  collab peer's commands are accepted and ignored rather than refused as an
+  unknown type.
+
+### Writers (backend only)
+
+- **Commands** — `media_control/manager.ts`: `MediaControlManager.dispatch(targetKind, targetId, command, now = Date.now())`
+  applies `applyMediaCommand` and writes via `putMediaPlayback` (never
+  undoable — playback is a view action, like clip transport). No-op without a
+  target, before the mesh is up, or when nothing changes. Callers: the
+  `media_control` graph node, clip event lanes, plugins.
+- **Clip event lanes** — `track_clips/mediaEvents.ts`: `tickMediaEvents` runs
+  every 50 ms (`startMediaEvents`, started in `index.ts`) and also from the
+  finished-clip sweep (`lifecycle.ts`) so markers before a clip's end still
+  fire. Crossings are computed in the clip's raw (unwrapped) time, so a looping
+  clip's n-th pass is `marker + n × duration`; each command is dispatched
+  stamped with the moment its marker was crossed, so the media is in phase with
+  the clip however late the tick runs.
+- **Autoplay anchor** — `media_control/autoplay.ts` (`startAutoplayAnchor`):
+  an autoplay video starts when shown (its own flag or a graph `visible`
+  override, and every parent's), restarts each time it is shown again, and when
+  its source or autoplay setting changes. Audio is not hidden by visibility, so
+  autoplay audio starts when it appears. An existing document is left alone at
+  boot, so a looping video carries on in phase across a restart. Only entities
+  of the server's own projects: a collaborator's server anchors its own.
+
+### Followers (frontend) — `components/editor/mediaFollower.ts`
+
+- `useMediaPlayback(targetId)` reads the entity's document live.
+- `useMediaFollower(ref, playback, loop, src)` runs `followStep` every
+  `FOLLOW_INTERVAL_MS` (100 ms) on an `HTMLMediaElement`: seek when far,
+  nudge `playbackRate` when close; returns `{stopped, ended}`. Used by the
+  compose `VideoLayer` / `AudioLayer` (`ComposeLayerStack.tsx`) and the 3D
+  `VideoNode` (`Viewport.tsx`).
+- The 3D `AudioNode` (WebAudio, no seekable position) follows the same target
+  with its own loop: it records where it started the buffer on the audio
+  clock and restarts from the target when off.
+- Players never write the document. The old per-tab `mediaRegistry` /
+  `MediaHandle` / `dispatchMediaCommand` and `mediaCommands` are removed.
 
 ### Signal node — `media_control`
 
@@ -64,40 +126,37 @@ colour `#7a3a6a`):
   `config.action`), `@valueIn('assetId', 'String')` (falls back to
   `config.assetId`; forwarded only on `play` / `restart` — see
   [Media one-shots](#media-one-shots)).
-- `@eventIn('fire', 'Trigger')` → dispatches `config.action` (default `play`) to the
-  target. Target id resolves from the wired `target` input, else `config.targetId`;
-  `config.targetKind` (default `scene_node`) is informational only — the frontend
-  registry is keyed by id alone.
+- `@eventIn('fire', 'Trigger')` → `mediaControlManager.dispatch` with
+  `config.action` (default `play`). Target id resolves from the wired `target`
+  input, else `config.targetId`; `config.targetKind` (default `scene_node`)
+  becomes the document's `targetKind` (parent and persistence check).
 - `@eventIn('spawnRef', 'SpawnRef')` → a `SpawnRef` event from `spawn_clip` retargets
   the command to the spawned instance (`ref.tmpNodeId`) for that fire, mirroring the
   `set_*_param` spawnRef pattern. See [spawn.md](spawn.md).
 
 Ports are static (no dynamic ports), so no `infer_nodes.ts` entry is needed.
 
-### Frontend media registry — `packages/frontend/src/components/editor/mediaRegistry.ts`
+### Shared types — `packages/shared/src/types.ts`
 
-Module-level `Map<id, MediaHandle>` keyed by scene-node / compose-layer id. Commands
-are imperative (no React re-render).
+- `MediaTargetKind = 'scene_node' | 'compose_layer'`.
+- `MediaAction = 'play' | 'pause' | 'stop' | 'restart' | 'seek' | 'setVolume' | 'mute' | 'unmute'`.
+- `MediaCommand = { action: MediaAction; t?: number; volume?: number; assetId?: string }`
+  (`t` only for `seek`, `volume` only for `setVolume`, `assetId` only for `play` /
+  `restart`).
+- `MediaControlMessage = { targetKind, targetId, command }` — the shape of the
+  retired `media_control` document.
 
-- `MediaHandle = { play, pause, stop, restart, seek(t), setVolume(v), mute, unmute, playSource?(url) }`.
-  `stop` resets to start (and, for a video node with `onEnd:'hide'`, hides it);
-  `restart` seeks to 0 and plays. `playSource` is optional and implemented only by
-  the video entities (see [Media one-shots](#media-one-shots)).
-- `registerMedia(id, handle)` returns an unregister fn safe for effect cleanup (only
-  removes the handle if it's still the current one). `VideoNode`, the compose
-  `VideoLayer`, and `AudioNode` each register on mount, unregister on unmount.
-- `dispatchMediaCommand(id, cmd)` looks up the handle and calls the matching method;
-  no-op when absent (entity not mounted on this client). A `play` / `restart`
-  carrying an `assetId` resolves the asset's URL from the editor store's `assets`
-  and calls `playSource(url)` instead; if the asset is unknown on this tab or the
-  handle has no `playSource`, it falls through to the plain action.
-- `sync/meshStoreFeeder.ts`'s `media_control` observer calls `dispatchMediaCommand`; the
-  track-clip event evaluator calls it directly (client-side firing).
+### Tests
+
+- `packages/shared/test/mediaPlayback.test.ts` — playhead maths, commands, drift correction
+- `packages/frontend/test/mediaFollower.test.ts` — `followStep`
+- `packages/backend/test/media.playback.test.ts` — backend writers
+- `e2e/tests/media-sync.spec.ts` — two viewers opened apart play the same video frame
 
 ## Media one-shots
 
 **Status: Implemented** (on `feature/media-oneshots`, based on
-`feature/actions`). Two additions next to the media-command bus: playing a
+`feature/actions`). Two additions next to the media commands: playing a
 sound with no entity in the scene, and playing an arbitrary collection video on
 an existing video node / layer, temporarily.
 
@@ -226,25 +285,21 @@ v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
 - `MediaCommand.assetId` (only meaningful on `play` / `restart`). The
   `media_control` node forwards its `assetId` input (config fallback) only for
   those two actions.
-- `dispatchMediaCommand` turns such a command into `MediaHandle.playSource(url)`
-  (see [Frontend media registry](#frontend-media-registry--packagesfrontendsrccomponentseditormediaregistryts)).
-- `Viewport.tsx` `VideoNode` and `ComposeLayerStack.tsx` `VideoLayer` implement
-  `playSource` with a `swapUrl` state that overrides the entity's own source:
-  - the swapped video plays from the start, once (loop off), then the entity's
-    own `onEnd` applies (`hide` hides it; otherwise it stays on the last frame);
-  - `playSource` with the URL already loaded restarts it from 0;
-  - `stop` drops the swap and returns to the entity's own video, paused and not
-    autoplayed (and hidden if `onEnd` is `hide`);
-  - a change of the entity's own source clears the swap;
-  - `restart` while swapped restarts the swapped video — inferred from the code
-    (the `restart` handler seeks/plays the current element), not separately
-    specified.
-  - Nothing is written: the entity's saved settings are unchanged and a reload
-    shows its configured video. `VideoLayer` now drives autoplay from an effect
-    instead of the `autoPlay` attribute, so that the own video returning after
-    a `stop` is not autoplayed.
-- Audio entities (`AudioNode`) have no `playSource`, so an `assetId` on them
-  falls back to the plain action.
+- The command sets `sourceAssetId` on the entity's playback document
+  (`applyMediaCommand`); a `stop`, or a `play` from stopped without `assetId`,
+  clears it. Each player resolves the asset's URL from the editor store's
+  `assets` and plays it instead of the entity's own source (`swapUrl` in
+  `Viewport.tsx` `VideoNode` and `ComposeLayerStack.tsx` `VideoLayer`):
+  - the swapped video plays from the start, once (`mediaTargetAt` never loops
+    it), then the entity's own `onEnd` applies (`hide` hides it; otherwise it
+    stays on the last frame);
+  - `restart` while swapped restarts the swapped video (it keeps
+    `sourceAssetId`);
+  - the entity's saved settings are unchanged and its configured video returns
+    after a `stop`. The swap itself is part of the persisted playback document.
+- Audio players ignore `sourceAssetId` (only the video players swap), so an
+  `assetId` on an audio entity acts as the plain action — inferred from the
+  code, not separately specified.
 
 ### Exposure as Action responses
 
@@ -268,17 +323,19 @@ it is **flat-mounted** (rendered at the top level, not nested in the React tree 
 `components.video` config: `assetId`/`sourceUrl`, `facing` (`screen`|`world`),
 `backface` (`none`|`mirror`), `width`/`height`/`alpha`, and playback:
 `autoplay`, `loop`, `onEnd` (`'freeze'` last frame | `'hide'`), `muted`, `volume`.
-The element registers a `MediaHandle` keyed by `node.id`. Registered in
+The element follows the node's playback document (`useMediaFollower`). Registered in
 `createKinds.ts` (`NODE_KIND_DEFS` + `createSceneNode`), `SceneGraph` `KIND_ICONS`,
 and a Video block in `PropertiesPanel`. A spawned (`spawn_clip`) video with
-`autoplay:true` auto-starts on mount — "autostart when spawned" for free.
+`autoplay:true` auto-starts when it appears — "autostart when spawned". Since autoplay
+moved to the backend anchor (`media_control/autoplay.ts`) this is not re-checked for
+spawned instances.
 
 ## Video — 2D compose layer (`video` kind)
 
 Finished (was a hardcoded autoplay/muted/loop `<video>`). `ComposeLayerStack.tsx`
 now has a config-driven `VideoLayer` with the same playback fields, surfaced in
-`ComposeLayerProperties.tsx` (Playback controls). It registers a `MediaHandle` keyed
-by `layer.id`. See [compose.md](compose.md).
+`ComposeLayerProperties.tsx` (Playback controls). It follows the layer's playback
+document (`useMediaFollower`). See [compose.md](compose.md).
 
 The render `mode` (`'editor' | 'viewer'`) is threaded through
 `ComposeLayerStack` → `LayerView` → `LayerContent` → `SceneIncludeLayer` so video
@@ -288,8 +345,8 @@ audible in the viewer, subject to the layer's own `muted` flag).
 ## Audio — 2D compose layer (`audio` kind)
 
 `ComposeLayerStack.tsx` `AudioLayer`: a non-visual `<audio>` element that registers
-a `MediaHandle` (via `registerMedia`, keyed by `layer.id`) so the media-command bus
-and track-clip event lane can play/pause/restart it. It renders nothing visible and
+and follows the layer's playback document (`useMediaFollower`) so media commands
+and the track-clip event lane can play/pause/restart it. It renders nothing visible and
 keeps playing even when the layer is `visible:false` (the stack uses CSS
 `visibility:hidden`, which doesn't stop playback). Honours the same audibility gate
 as video (`mode==='viewer' || editorAudioPreviewEnabled`, plus its own `muted`
@@ -347,7 +404,7 @@ CSS can't chroma-key a `<video>`, so DOM-layer keying needs a **WebGL2 canvas**.
 `ChromaVideoCanvas` renders a playing `<video>` element to a chroma-keyed canvas per
 `requestAnimationFrame` (resizes to the video's intrinsic dimensions, uploads the
 frame via `texImage2D(... video)`, draws a full-screen quad with `CHROMA_GLSL`). The
-`<video>` stays the source of truth and the registered `MediaHandle` target; the
+`<video>` stays the source of truth and the element the follower drives; the
 canvas only displays the keyed copy. `ComposeLayerStack.tsx` `VideoLayer` mounts it
 **only when `config.chromaKey.enabled`** and renders the plain `<video>` otherwise.
 `config.chromaKey` holds the same `ChromaKeyConfig` shape.
@@ -379,7 +436,8 @@ by all audio nodes).
   `coneOuterGain`).
 - Shared playback config: `autoplay`, `loop`, `volume`.
 
-Registers a `MediaHandle` keyed by `node.id`. Registered in `createKinds.ts`,
+Follows the node's playback document with its own WebAudio loop (see
+[Followers](#followers-frontend--componentseditormediafollowerts)). Registered in `createKinds.ts`,
 `SceneGraph` `KIND_ICONS`, and an Audio block in `PropertiesPanel` (spatial params
 shown only for `directional`).
 
@@ -424,12 +482,10 @@ lane evaluator untouched.
 - `api/client.ts`: `TrackClipEventRecord` + `mapTrackClipEvent` +
   `api.replaceTrackClipEvents`. Store: `replaceTrackClipEvents`; `useWsSync` handler
   for the clip document's `events` map.
-- `useTrackClipEvaluator.ts`: fires markers when the playhead crosses them. A
-  module-level `lastTByClip` map + a `crossedMarker(prevT, t, markerT, duration, loop)`
-  helper (handles loop wrap, re-armed per loop) drive firing. **Playing-only** (paused
-  clips don't fire); each crossed marker dispatches via `dispatchMediaCommand`. The
-  evaluator clears `lastTByClip` when nothing is playing and deletes per-clip entries
-  on stop, so markers don't double-fire on pause / scrub-backward.
+- Markers no longer fire in the tabs: the backend fires them
+  (`track_clips/mediaEvents.ts`, see
+  [Shared media playback](#writers-backend-only)). **Decided** (user,
+  2026-12-11).
 - `TrackClipTimeline.tsx`: an `EventLane` editor — a marker strip on the ruler + a
   list editor — targeting video/audio scene nodes and video compose layers.
 - `ClipsSection` copy/paste carries events.
@@ -437,8 +493,8 @@ lane evaluator untouched.
 The built-in **event-alert presets** drive their sound/video through this lane rather
 than a `media_control` graph node: each alert's "Alert Fade" track clip carries
 markers at `t=0` that `restart` the bundled hidden `audio` "Sound" layer (and the
-`video` badge for `-video` variants), firing client-side via the media registry on
-each released alert. See [presets.md](presets.md).
+`video` badge for `-video` variants), fired by the backend into the target's playback
+document on each released alert. See [presets.md](presets.md).
 
 ## Asset support
 
@@ -460,28 +516,32 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 ## Files
 
 **Backend:**
-- `media_control/manager.ts` — `MediaControlManager` (stateless command bus)
+- `media_control/manager.ts` — `MediaControlManager.dispatch` (command → playback document), `mediaPlaybackOf` / `putMediaPlayback`
+- `media_control/autoplay.ts` — autoplay anchor (`startAutoplayAnchor`, `mediaSpecOf`)
+- `track_clips/mediaEvents.ts` — clip event lanes fired by the backend (`tickMediaEvents`, `crossings`, `startMediaEvents`); `track_clips/lifecycle.ts` also ticks it from the finished-clip sweep
+- `mesh/index.ts` — the `media_playback` collection (tab rights, table, `persists`); `sync/resources.ts` — its row mapping
+- `db/migrations/054_media_playback.{sql,ts}`
 - `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — per-link copies addressed to collaborators
 - `mesh/runtime.ts` `meshBlobs()` — the backend peer's blob store
-- `mesh/runtime.ts` — the `control` channel + the `media_control` and `sound_cue` collections
+- `mesh/runtime.ts` — the `control` channel, the `sound_cue` collection, and the retired `media_control` declarations (`MEDIA_CONTROL_RTYPE`, `MediaControlDoc`)
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
 - `db/migrations/021_track_clip_events.{sql,ts}` (registered in `db/index.ts`)
 - `routes/track-clips.ts` — event load + `PUT /track-clips/:id/events`
 - `routes/shared.ts` — video/audio ext + MIME maps
 - `spawn/manager.ts` — event-marker clone/retarget
-- `index.ts` — `mediaControlManager.init(ws)`
+- `index.ts` — starts `startMediaEvents()` and `startAutoplayAnchor()`
 
 **Shared:**
 - `types.ts` — `MediaTargetKind`, `MediaAction`, `MediaCommand` (incl. `assetId`), `SoundCue`,
   `MediaControlMessage`, `TrackClipEvent`, `TrackClip.events`, `WSMessageKind`
   `MediaCommand` / `MediaControlMessage`, `NodeKind` (`video`/`audio`)
 - `schema.ts` — `sceneNodeKindSchema` (`video`/`audio`/`billboard`)
-- `models.ts` — `media_control` and `sound_cue` mesh models
+- `mediaPlayback.ts` (`@vspark/shared/mediaPlayback`) — `MediaPlaybackDoc` and the playback / drift arithmetic
+- `models.ts` — `media_playback` and `sound_cue` mesh models; `media_control` kept declared for older collab peers
 - `actions.ts` — `play_sound` / `play_video` in `RESPONSE_TYPES`
 
 **Frontend:**
-- `components/editor/mediaRegistry.ts` — `MediaHandle` registry + `dispatchMediaCommand`
-  (incl. the `assetId` → `playSource` path)
+- `components/editor/mediaFollower.ts` — `useMediaPlayback`, `useMediaFollower`, `followStep`
 - `mesh/soundCues.ts` — `useSoundCues` (mounted in `pages/ViewerPage.tsx` and `pages/Editor.tsx`)
 - `components/editor/videoFx.ts` — shared chroma GLSL + `ShaderMaterial` factory +
   3D blend mapping + `CSS_BLEND_MODES`
@@ -500,8 +560,6 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `components/editor/SceneGraph.tsx` — `KIND_ICONS` for video/audio
 - `components/editor/AssetManager.tsx` + `AssetThumb.tsx` — Videos/Audio tabs + thumbs
 - `components/editor/TrackClipTimeline.tsx` — `EventLane` editor
-- `sync/meshStoreFeeder.ts` — the `media_control` observer; clip events arrive with the clip document
-- `hooks/useTrackClipEvaluator.ts` — marker firing (`lastTByClip` / `crossedMarker`)
 - `api/client.ts` — asset kinds + `TrackClipEventRecord` + `replaceTrackClipEvents`
 - `store/editorStore.ts` — `editorAudioPreviewEnabled`, `BottomDockTab`,
   `replaceTrackClipEvents`
@@ -513,9 +571,9 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - [track-clips.md](track-clips.md) — the event/marker lane alongside scalar lanes.
 - [signal-graph.md](signal-graph.md) — the `media_control` and `play_sound` nodes.
 - [actions.md](actions.md) — the `play_sound` / `play_video` response types.
-- [paramPaths.md](paramPaths.md) — why media playback is command-based and
-  deliberately NOT in the (scalar-state-only) paramPath registry.
+- [paramPaths.md](paramPaths.md) — the scalar-state-only paramPath registry media
+  playback is not part of.
+- [mesh.md](mesh.md#clock-fields) — clock fields and the connect-time clock
+  handshake that put `startEpoch` on each peer's clock.
 - [spawn.md](spawn.md) — `spawnRef` retargeting on `media_control`; event-marker
   cloning for spawned clips.
-</content>
-</invoke>

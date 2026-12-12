@@ -4,8 +4,8 @@
 
 > **Event/marker lane (implemented).** Besides scalar keyframe lanes, a clip carries
 > discrete timed **event markers** (`track_clip_events` table, migration 021) that
-> fire fire-and-forget media commands at marker times, dispatched client-side to the
-> media registry. See [Event/Marker Lane](#eventmarker-lane) below and [media.md](media.md).
+> fire media commands at marker times. The backend fires them
+> (`track_clips/mediaEvents.ts`) into the target's shared `media_playback` document. See [Event/Marker Lane](#eventmarker-lane) below and [media.md](media.md).
 
 Timeline-based parameter animation. A **track clip** is a short, triggerable, optionally-looping clip that animates scalar parameters on scene nodes or compose layers. Authored in the bottom-dock tab whose `bottomTab` id is `'clips'` (UI label is **Timeline** after the vocab rename; the tab-id string was kept); played back from a synced transport document (`clip_playback`) that every peer derives its own playhead from, so the editor and `ViewerPage` stay in sync without anyone streaming a playhead. Supports play / pause / resume / stop / seek (scrub).
 
@@ -198,8 +198,8 @@ When a clip stops or is cleared, the override entries go away and the target sna
 
 A second lane *flavour* carrying **discrete timed markers** instead of interpolated
 scalar keyframes. Markers fire fire-and-forget **media commands** (play/pause/stop/
-restart/seek/setVolume/mute) at a given playhead `t`, dispatched client-side to the
-media registry. Distinct from the scalar lanes — it reuses none of their evaluator.
+restart/seek/setVolume/mute) at a given playhead `t`. The backend fires them into
+the target's shared playback document (see [media.md § Shared media playback](media.md#shared-media-playback)). Distinct from the scalar lanes — it reuses none of their evaluator.
 Full media model in [media.md](media.md).
 
 **DB — migration 021 (`track_clip_events`):** flat per-clip table
@@ -218,12 +218,12 @@ evaluator untouched.
 document. `spawn/manager.ts` clones + retargets event markers when
 spawning a clip (see [spawn.md](spawn.md)).
 
-**Evaluator** (`useTrackClipEvaluator.ts`): a module-level `lastTByClip` map plus a
-`crossedMarker(prevT, t, markerT, duration, loop)` helper fire each marker once when
-the playhead crosses it. **Playing-only** (paused clips don't fire); the helper
-handles loop wrap so a marker re-arms each loop. Crossed markers dispatch via
-`dispatchMediaCommand`. `lastTByClip` is cleared when nothing is playing and the
-per-clip entry deleted on stop, so markers don't double-fire on pause / scrub.
+**Firing** (`backend/src/track_clips/mediaEvents.ts`): **Decided** (user,
+2026-12-11): markers fire on the backend, not in every tab. `tickMediaEvents` runs
+every 50 ms and from the finished-clip sweep (`lifecycle.ts`). `crossings` works in
+the clip's raw (unwrapped) time, so a looping clip crosses each marker once per
+pass; each command is dispatched (`mediaControlManager.dispatch`) stamped with the
+moment the marker was crossed. The frontend evaluator no longer fires markers.
 
 **UI** (`TrackClipTimeline.tsx`): an `EventLane` — a marker strip on the ruler plus a
 list editor — targeting video/audio scene nodes and video compose layers.
@@ -302,7 +302,7 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 - `packages/frontend/src/mesh/playbackWrites.ts` — transport writes (`undo: false`)
 - `packages/frontend/src/sync/meshStoreFeeder.ts` — mirrors clip documents into the store through `mapTrackClip`
 - `packages/frontend/src/components/editor/trackClipEvaluator.ts` — pure `evaluateLane` + `resolveClipTime`
-- `packages/frontend/src/hooks/useTrackClipEvaluator.ts` — rAF loop; honours paused entries (no wall-clock advance, no auto-complete, still re-evaluates each frame); fires event markers via `lastTByClip` + `crossedMarker` → `dispatchMediaCommand`
+- `packages/frontend/src/hooks/useTrackClipEvaluator.ts` — rAF loop; honours paused entries (no wall-clock advance, no auto-complete, still re-evaluates each frame)
 - `packages/frontend/src/hooks/useTrackClipRecorder.ts` — **new**; `canRecord`, `currentPlayhead`, lane-find-or-create + keyframe upsert
 - `packages/frontend/src/components/editor/Viewport.tsx` — `useTransformWithOverride` per-node hook
 - `packages/frontend/src/components/editor/ComposeLayerStack.tsx` — `LayerView` per-layer override subscription merged into `layerStyle`
@@ -316,6 +316,6 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 
 - [compose.md](compose.md) — compose layers are one of the two target kinds; `LayerView` reads `composeLayerOverrides[layer.id]` per-render.
 - [signal-graph.md](signal-graph.md) — the `track_clip_trigger` node lives alongside other input-source / trigger nodes.
-- [media.md](media.md) — the event/marker lane fires media commands through the media registry; video/audio nodes and video compose layers are its targets.
+- [media.md](media.md) — the event/marker lane's media commands land in the target's shared playback document; video/audio nodes and video compose layers are its targets.
 - [animation.md](animation.md) — distinguishes the two clip systems; track clips do **not** go through `AnimationMixer` or the retargeting pipeline.
 - [frontend.md](modules/frontend.md) — `bottomTab` is one of the lifted-to-store dock selectors; the Properties panel gates the ◆ recorder buttons on it.

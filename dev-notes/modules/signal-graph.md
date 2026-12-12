@@ -4,8 +4,8 @@ The reactive execution engine at the core of vspark. Defined in `packages/backen
 
 > **Implemented — `media_control` node.** A single node (`action`/`targetKind`/`targetId`
 > config + `SceneEntity` `target` input + optional `t`/`volume` inputs + a `spawnRef`
-> retarget) dispatches fire-and-forget play/pause/stop/restart/seek/setVolume/mute/unmute
-> onto the media-command bus. See [media.md](media.md) and the Output table below.
+> retarget) applies play/pause/stop/restart/seek/setVolume/mute/unmute to the target's
+> shared `media_playback` document. See [media.md](media.md) and the Output table below.
 
 ## Node model — class-instance / decorator (Phase 2)
 
@@ -165,7 +165,7 @@ Organized by role:
 | `set_compose_layer_param` (label "Set Layer Property") | Same shape, compose-layer target. |
 | `set_text` | Convenience over the set-param nodes for the `text.content` paramPath; `spawnRef.kind` overrides `targetKind` when triggered via that port. |
 | `set_data` | Generic sibling of `set_text`: on `fire`, publishes the wired `data` (Any) payload to the named `channel` (String) on the data-channel bus → frontend `feed` layer. See [data-channels.md](data-channels.md). |
-| `media_control` | Fire-and-forget media command (play/pause/stop/restart/seek/setVolume/mute/unmute) onto the media-command bus. Config `action`/`targetKind`/`targetId`; inputs `target` (SceneEntity, picker-or-wired), `t` (Float, for seek), `volume` (Float, for setVolume), `action` (String, falls back to config), `assetId` (String, falls back to config; forwarded only on play/restart — plays that collection video on the target temporarily); a `spawnRef` event retargets to a spawned instance for that fire. tags `['media','output']`. See [media.md](media.md). |
+| `media_control` | Media command (play/pause/stop/restart/seek/setVolume/mute/unmute) applied to the target's shared `media_playback` document. Config `action`/`targetKind`/`targetId`; inputs `target` (SceneEntity, picker-or-wired), `t` (Float, for seek), `volume` (Float, for setVolume), `action` (String, falls back to config), `assetId` (String, falls back to config; forwarded only on play/restart — plays that collection video on the target temporarily); a `spawnRef` event retargets to a spawned instance for that fire. tags `['media','output']`. See [media.md](media.md). |
 | `set_behavior_enabled` (label "Set Behavior Enabled") | Switches a behavior on or off by writing its saved `enabled` flag (the behavior mesh document field, `getMeshCollection('behavior').set(id, 'enabled', next, { undo: false })` — the same flag as the editor checkbox / `PUT /api/behaviors/:id`; managers react as for the checkbox). Value inputs `behaviorId` (String, so the internal `behavior_id` "This Behavior" node's String output fits) and `mode` (String: `toggle` default / `on` / `off`; unknown → toggle); event input `fire`. Unknown behavior or unchanged value → no write. tags scene. Sink of the Actions step Turn behavior on/off — see [actions.md](actions.md#built-in-steps). Branch `feature/toggle-behavior-step` (2026-12-09, not yet in `dev`). |
 | `play_sound` | Plays a collection sound once in every audible tab of the project, without an audio entity (`MediaControlManager.playSound` → `sound_cue` mesh model). Event in `fire`; value inputs `assetId` (String), `volume` (Float 0..1); both fall back to config. Uses the injected `_projectId`. tags `['output']`. See [media.md](media.md#media-one-shots). |
 
