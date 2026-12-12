@@ -69,6 +69,7 @@ import {
   FeedErrorBoundary,
 } from '../../lib/feedTemplate';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
+import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
 import type {
@@ -2032,6 +2033,9 @@ class FrozenPose {
   }
 }
 
+/** Scratch vector for the spring-bone jump check (avatar root, world). */
+const _springRoot = new THREE.Vector3();
+
 function AvatarNode({
   node,
   children,
@@ -2089,6 +2093,8 @@ function AvatarNode({
   // Which slot the composition currently treats as its animation source.
   const activeSlotRef = useRef<ClipSlotName>('idle');
   const vrmRef = useRef<VRM | null>(null);
+  // Fast-forwards spring bones on load, first pose and jumps (springSettle.ts).
+  const springSettleRef = useRef(new SpringSettler());
   const corrAxesRef = useRef<THREE.Object3D[]>([]);
   const vmcCompRef = useRef<Behavior | null>(null);
   const lipsyncCompRef = useRef<Behavior | null>(null);
@@ -2339,6 +2345,7 @@ function AvatarNode({
       const vrmScene = gltf.scene;
 
       vrmRef.current = vrm ?? null;
+      springSettleRef.current.loaded();
       groupRef.current.clear();
       groupRef.current.add(vrmScene);
       // Disable frustum culling on every mesh. A SkinnedMesh is culled against
@@ -3680,7 +3687,16 @@ function AvatarNode({
       prevMorphKeysRef.current = appliedMorph;
 
       v['nodeConstraintManager']?.update(delta);
-      vrm.springBoneManager?.update(delta);
+      const springs = vrm.springBoneManager;
+      if (springs) {
+        const settle = springSettleRef.current.next(
+          vrm.scene.getWorldPosition(_springRoot),
+          trackingActiveRef.current || Object.keys(slotsRef.current).length > 0,
+          delta
+        );
+        if (settle) settleSpringBones(springs, settle);
+        else springs.update(delta);
+      }
       vrm.materials?.forEach((m) =>
         (m as unknown as { update?: (d: number) => void }).update?.(delta)
       );
