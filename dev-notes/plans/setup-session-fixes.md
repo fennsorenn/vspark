@@ -184,8 +184,9 @@ reordering inside a group, dropping a drawer asset, and replace versus add.
 
 *(**done** — merged to `dev` as 21accb9f; see
 [media.md § Shared media playback](../modules/media.md#shared-media-playback).
-Shipped: D1, D2, D4, and D3's visibility anchor. Not part of the merge: D3's OBS
-program-scene anchor and D5, which come with the audio output, I step 2.)*
+Shipped: D1, D2, D4, and D3's visibility anchor. D3's OBS program-scene anchor and
+D5 shipped later with the audio output, I step 2 (**done**, merged from
+`feature/audio-output`; see [audio-output.md](../modules/audio-output.md)).)*
 
 **Decided by the user (2026-12-11):** media sync is done together with the audio
 output (I step 2), because the audio output plays layer audio next to muted
@@ -287,8 +288,13 @@ content moves in unchanged.
 Shipped with tabs Accounts / Updates / Plugins (`SettingsWindow.tsx`; the Audio
 tab arrives with step 2). See [frontend.md](../modules/frontend.md#settings-window--componentseditorsettingswindowtsx).
 
-**Step 2 — Audio output** *(WIP: groundwork done, the output itself not started; modes decided by the user; details marked "proposed"
-still need confirmation)*. Groundwork done (merged to `dev` as 397e5f2d): mesh
+**Step 2 — Audio output** *(**done** — merged to `dev` from `feature/audio-output`,
+together with D3's OBS anchor and D5; see
+[audio-output.md](../modules/audio-output.md). Not verified yet (needs the user's
+OBS): `obsSourceActiveChanged` at the default page permission level, and OBS
+Application Audio Capture of the Electron app on Windows. Claude's choices, not
+confirmed by the user: 3D audio plays non-positionally on the audio page; the
+German terms listed in i18n-help.md's vocabulary.)* Groundwork done (merged to `dev` as 397e5f2d): mesh
 **presence documents** (`ModelDecl.presence`), see
 [mesh.md § Presence documents](../modules/mesh.md#presence-documents). Next: viewers
 publish a `viewer_presence` document and the backend picks the audio output from
@@ -313,6 +319,8 @@ them. A project setting on the Audio tab:
 Notes:
 - *Decided:* media sync (D) is part of this step; the audio output also plays the
   audio of video/audio layers (D5), viewers show them muted.
+- *Decided:* on-air detection falls back from the OBS websocket to browser-source
+  events (`obsSourceActiveChanged`) to "page loaded".
 - The editor plays sound only as a local monitor (audio preview on) in every mode.
 - The output-window process must also start when the audio window is needed (today
   only when a scene has OBS window capture on).

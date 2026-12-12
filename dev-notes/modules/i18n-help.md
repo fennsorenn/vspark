@@ -25,13 +25,15 @@ Dependencies added: `i18next`, `react-i18next`, `i18next-browser-languagedetecto
 
 One namespace per component area. Namespace names match the component area they cover:
 
-`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`.
+`common`, `help`, `topbar`, `update`, `editor`, `home`, `sceneGraph`, `assets`, `properties`, `compose`, `signalGraph`, `clips`, `accounts`, `presets`, `media`, `assistant`, `misc`, `actions`, `composites`, `plugins`, `audio`.
 
 Plugin strings are **not** in these files: each plugin ships its own `locales/<lng>/*.json`, registered at runtime as namespace `plugin-<id>` (and its help pages as topics `plugin-<id>` / `plugin-<id>-<page>`) — see [plugins.md](plugins.md).
 
 The `composites` namespace covers composite settings, tags and the Dissolve menu items (`components/editor/composites/`); its help page is `help/content/{en,de}/composites.md` (anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` — with per-widget sub-anchors `{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`, targeted by the per-type `HelpButton` in each composite's Settings header (`TYPE_ANCHOR` in `CompositeSettings.tsx`) — `{#parts}` `{#dissolve}`, `'composites'` in `TOPIC_ORDER` after `presets`). See [composites.md](composites.md).
 
 The `actions` namespace covers the Actions panel (left-dock tab, `components/editor/actions/`); its help page is `help/content/{en,de}/actions.md` (anchors `{#overview}` `{#add}` `{#steps}` `{#inputs}` `{#hotkey}` `{#chat_command}` `{#chat_message}` `{#chat_keyword}` `{#keyword_combo}` `{#redemption}` `{#named_trigger}` `{#reply}` `{#trigger}` `{#placeholders}` `{#patterns}` `{#cooldown}` `{#counter}` `{#account}` `{#media}` `{#behavior}` `{#value-shape}` `{#modified}` `{#reset}` `{#graph}` — the trigger anchors equal the built-in trigger type ids because the trigger card's `HelpButton` targets `anchor={type}`; `{#chat_message}` replaced `{#chat_pattern}`; `'actions'` in `TOPIC_ORDER` after `logic`). See [actions.md](actions.md).
+
+The `audio` namespace covers the Audio tab of the Settings window (`components/editor/AudioPanel.tsx`) and the audio page; help page `help/content/{en,de}/audio.md` (anchors `{#audio}` `{#modes}` `{#device}` `{#on-air}`, `'audio'` in `TOPIC_ORDER` after `obs`). See [audio-output.md](audio-output.md).
 
 The `plugins` namespace covers the Plugins tab of the Settings window (`components/editor/PluginsPanel.tsx`, formerly `PluginsWindow.tsx`); the plugin block in the Accounts tab uses `accounts:plugins.*`, the missing-kind note `signalGraph:missingKind.*`. Help page `help/content/{en,de}/plugins.md` (anchors `{#overview}` `{#manage}` `{#registries}` `{#accounts}` `{#missing}`, `'plugins'` in `TOPIC_ORDER` after `assistant`). See [plugins.md](plugins.md).
 
@@ -136,8 +138,15 @@ carried the original copy; this table is the durable source of truth.)
 | Trigger (event source; also an Action's trigger) | Auslöser |
 | Modified (a graph that differs from its template) | Geändert |
 | Reset (rebuild a graph from its template) | Zurücksetzen |
+| Audio output | Tonausgabe |
+| Audio page | Tonseite |
+| Output window | Ausgabefenster |
+| Output device | Ausgabegerät |
+| On air | Auf Sendung |
 
 *Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user. So was *Design* for a widget's Template setting (chosen by Claude, 2026-12-06): *Vorlage* already means Preset, so it is not used here.
+
+The audio-output rows (*Tonausgabe*, *Tonseite*, *Ausgabefenster*, *Ausgabegerät*, *Auf Sendung*) were chosen by Claude on `feature/audio-output` and are not yet confirmed by the user.
 
 When you introduce a new recurring domain term, add it here so future
 translations stay consistent.
@@ -198,7 +207,7 @@ Custom rehype plugin. Converts a `{#id}` marker at the end of a heading into tha
 
 ### Content — `help/content/<lng>/<topic>.md`
 
-Markdown files for each topic in each supported language. Current topics (22, `en` + `de` in lockstep): `actions`, `assets`, `assistant`, `avatar`, `behaviors`, `camera`, `camera-effects`, `compose`, `lighting`, `live2d`, `logic`, `materials`, `multiplayer`, `obs`, `overview`, `particles`, `presets`, `props`, `scene`, `streaming`, `track-clips`, `transform`. Each contains `{#anchor}` markers on section headings that serve as deep-link targets.
+Markdown files for each topic in each supported language. Current topics (25, `en` + `de` in lockstep): `actions`, `assets`, `assistant`, `audio`, `avatar`, `behaviors`, `camera`, `camera-effects`, `compose`, `composites`, `lighting`, `live2d`, `logic`, `materials`, `multiplayer`, `obs`, `overview`, `particles`, `plugins`, `presets`, `props`, `scene`, `streaming`, `track-clips`, `transform`. Each contains `{#anchor}` markers on section headings that serve as deep-link targets.
 
 Available anchors per topic:
 
@@ -210,6 +219,7 @@ Available anchors per topic:
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `api` |
 | `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers` |
 | `actions` | `overview`, `add`, `steps`, `inputs`, `hotkey`, `chat_command`, `chat_message`, `chat_keyword`, `keyword_combo`, `redemption`, `named_trigger`, `reply`, `trigger`, `placeholders`, `patterns`, `cooldown`, `counter`, `account`, `media`, `behavior`, `value-shape`, `modified`, `reset`, `graph` |
+| `audio` | `audio`, `modes`, `device`, `on-air` |
 
 ### docs.ts — `help/docs.ts`
 

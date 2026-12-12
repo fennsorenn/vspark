@@ -823,10 +823,9 @@ connected. Implemented in `peer.ts`; tests in
   never enter undo.
 - Not meant for persisted data (the declaration's comment says so).
 
-No vspark model declares `presence` yet. Its first planned user is the audio
-output: each viewer publishes a `viewer_presence` document and the backend
-picks the audio output from them — see
-[plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I.
+User: `viewer_presence` (runtime channel) — each viewer and audio page
+publishes one, and the backend routes the project's audio from them; a tab may
+publish only its own (`guardPresence`). See [audio-output.md](audio-output.md).
 
 ## Grants
 
