@@ -6,13 +6,12 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
 import { useSceneNode } from '../../mesh/hooks';
-import { registerMedia } from './mediaRegistry';
+import { useMediaFollower, useMediaPlayback } from './mediaFollower';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
 import type {
@@ -229,9 +228,11 @@ function SceneIncludeLayer({
   );
 }
 
-/** A compose-layer <video>, driven by config (autoplay/loop/onEnd/muted/volume)
- *  and registered in the media registry so the command bus / clip event lane can
- *  control it. Audio plays in the viewer; in the editor only when preview is on. */
+/** A compose-layer <video>. It follows the layer's shared playback state
+ *  (mediaFollower.ts) — started by the backend's autoplay anchor, commands
+ *  and clip event lanes — so every viewer shows the same frame. Its config
+ *  sets loop / onEnd / muted / volume (a command may override the last two).
+ *  Audio plays in the viewer; in the editor only when preview is on. */
 function VideoLayer({
   layer,
   url,
@@ -246,34 +247,21 @@ function VideoLayer({
   const ref = useRef<HTMLVideoElement | null>(null);
   const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
   const cfg = layer.config as Record<string, unknown>;
-  const autoplay = cfg.autoplay !== false;
   const loop = cfg.loop !== false;
   const onEnd = (cfg.onEnd as string) ?? 'freeze';
-  const muted = cfg.muted !== false;
-  const volume = typeof cfg.volume === 'number' ? cfg.volume : 1;
-  const [hidden, setHidden] = useState(false);
-  // A collection video swapped in by a media command (`playSource`): played
-  // once, not saved. `stop` and a change of the layer's own source end it.
-  const [swapUrl, setSwapUrl] = useState<string | null>(null);
+  const playback = useMediaPlayback(layer.id);
+  const muted = playback?.muted ?? cfg.muted !== false;
+  const volume =
+    playback?.volume ?? (typeof cfg.volume === 'number' ? cfg.volume : 1);
+  // A collection video swapped in by a command plays instead, once.
+  const swapUrl = useEditorStore((s) =>
+    playback?.sourceAssetId
+      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
+      : null
+  );
   const src = swapUrl ?? url;
-  const playsLoop = swapUrl ? false : loop;
-  /** Play the next source (the swapped-in video). */
-  const playNextRef = useRef(false);
-  /** Don't autoplay the next source (the own video, after a `stop`). */
-  const holdNextRef = useRef(false);
-  useEffect(() => setSwapUrl(null), [url]);
-
-  // Reset hidden + apply autoplay when the source changes; a swapped-in video
-  // always plays, and the own video coming back after a `stop` stays stopped.
-  useEffect(() => {
-    const hold = holdNextRef.current;
-    const play = playNextRef.current || (autoplay && !hold);
-    playNextRef.current = false;
-    holdNextRef.current = false;
-    if (!hold) setHidden(false);
-    const el = ref.current;
-    if (el && play) void el.play().catch(() => {});
-  }, [src, autoplay]);
+  const { stopped, ended } = useMediaFollower(ref, playback, loop, src);
+  const hidden = onEnd === 'hide' && (stopped || ended);
 
   // Audibility + volume.
   useEffect(() => {
@@ -284,57 +272,6 @@ function VideoLayer({
     el.volume = Math.max(0, Math.min(1, volume));
   }, [mode, audioPreview, muted, volume, src]);
 
-  // Media handle for command bus / clip events.
-  useEffect(() => {
-    return registerMedia(layer.id, {
-      play: () => void ref.current?.play().catch(() => {}),
-      pause: () => ref.current?.pause(),
-      stop: () => {
-        const el = ref.current;
-        if (!el) return;
-        el.pause();
-        el.currentTime = 0;
-        // A swapped-in video ends here: back to the layer's own, not playing.
-        setSwapUrl((cur) => {
-          if (cur !== null) holdNextRef.current = true;
-          return null;
-        });
-        if (onEnd === 'hide') setHidden(true);
-      },
-      playSource: (src: string) => {
-        setHidden(false);
-        const el = ref.current;
-        if (el && el.src === new URL(src, location.href).href) {
-          // Already loaded: play it again from the start.
-          el.currentTime = 0;
-          void el.play().catch(() => {});
-          return;
-        }
-        playNextRef.current = true;
-        setSwapUrl(src);
-      },
-      restart: () => {
-        const el = ref.current;
-        if (!el) return;
-        setHidden(false);
-        el.currentTime = 0;
-        void el.play().catch(() => {});
-      },
-      seek: (t: number) => {
-        if (ref.current) ref.current.currentTime = Math.max(0, t);
-      },
-      setVolume: (v: number) => {
-        if (ref.current) ref.current.volume = Math.max(0, Math.min(1, v));
-      },
-      mute: () => {
-        if (ref.current) ref.current.muted = true;
-      },
-      unmute: () => {
-        if (ref.current) ref.current.muted = false;
-      },
-    });
-  }, [layer.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const chroma = readChroma(cfg.chromaKey as Record<string, unknown>);
 
   return (
@@ -342,15 +279,12 @@ function VideoLayer({
       <video
         ref={ref}
         src={src}
-        // Autoplay is the effect above (it must skip the own video coming
-        // back after a stop), not the attribute.
-        loop={playsLoop}
+        // Playing, position and looping follow the shared playback state
+        // (useMediaFollower); the attribute only makes a loop gapless.
+        loop={loop && !swapUrl}
         muted
         playsInline
         crossOrigin="anonymous"
-        onEnded={() => {
-          if (!playsLoop && onEnd === 'hide') setHidden(true);
-        }}
         style={{
           width: '100%',
           height: '100%',
@@ -375,11 +309,11 @@ function VideoLayer({
   );
 }
 
-/** An audio-only compose layer: a non-visual `<audio>` element registered in the
- *  media registry so the command bus / clip event lane can play it. Renders
- *  nothing visible (the layer can be `visible:false` and still play, since the
- *  stack uses `visibility:hidden`, which doesn't stop playback). Audible in the
- *  viewer; in the editor only when audio preview is on, and never if `muted`. */
+/** An audio-only compose layer: a non-visual `<audio>` element following the
+ *  layer's shared playback state (mediaFollower.ts). Renders nothing visible
+ *  (the layer can be `visible:false` and still play, since the stack uses
+ *  `visibility:hidden`, which doesn't stop playback). Audible in the viewer;
+ *  in the editor only when audio preview is on, and never if muted. */
 function AudioLayer({
   layer,
   url,
@@ -393,16 +327,12 @@ function AudioLayer({
   const ref = useRef<HTMLAudioElement | null>(null);
   const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
   const cfg = layer.config as Record<string, unknown>;
-  const autoplay = cfg.autoplay === true; // default off — usually command-driven
   const loop = cfg.loop === true;
-  const muted = cfg.muted === true;
-  const volume = typeof cfg.volume === 'number' ? cfg.volume : 1;
-
-  // Apply autoplay when the source changes.
-  useEffect(() => {
-    const el = ref.current;
-    if (el && autoplay && url) void el.play().catch(() => {});
-  }, [url, autoplay]);
+  const playback = useMediaPlayback(layer.id);
+  const muted = playback?.muted ?? cfg.muted === true;
+  const volume =
+    playback?.volume ?? (typeof cfg.volume === 'number' ? cfg.volume : 1);
+  useMediaFollower(ref, playback, loop, url);
 
   // Audibility + volume.
   useEffect(() => {
@@ -413,44 +343,11 @@ function AudioLayer({
     el.volume = Math.max(0, Math.min(1, volume));
   }, [mode, audioPreview, muted, volume, url]);
 
-  // Media handle for the command bus / clip event lane.
-  useEffect(() => {
-    return registerMedia(layer.id, {
-      play: () => void ref.current?.play().catch(() => {}),
-      pause: () => ref.current?.pause(),
-      stop: () => {
-        const el = ref.current;
-        if (!el) return;
-        el.pause();
-        el.currentTime = 0;
-      },
-      restart: () => {
-        const el = ref.current;
-        if (!el) return;
-        el.currentTime = 0;
-        void el.play().catch(() => {});
-      },
-      seek: (t: number) => {
-        if (ref.current) ref.current.currentTime = Math.max(0, t);
-      },
-      setVolume: (v: number) => {
-        if (ref.current) ref.current.volume = Math.max(0, Math.min(1, v));
-      },
-      mute: () => {
-        if (ref.current) ref.current.muted = true;
-      },
-      unmute: () => {
-        if (ref.current) ref.current.muted = false;
-      },
-    });
-  }, [layer.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!url) return <Placeholder text={t('stack.noAudio')} />;
   return (
     <audio
       ref={ref}
       src={url}
-      autoPlay={autoplay}
       loop={loop}
       crossOrigin="anonymous"
       style={{ display: 'none' }}

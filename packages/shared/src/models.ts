@@ -130,9 +130,19 @@ export const MODELS = {
     parent: scopedTo('targetKind', 'targetId'),
   },
   data_field: { channels: [RUNTIME], parent: scopedTo('scopeKind', 'scope') },
+  // Unused since media playback became shared state (`media_playback`
+  // below); kept declared so an older collab peer's commands are still
+  // accepted (and ignored) rather than refused as an unknown type.
   media_control: {
     channels: [CONTROL],
     parent: scopedTo('targetKind', 'targetId'),
+  },
+  // A video/audio entity's shared playback state (@vspark/shared/
+  // mediaPlayback), hanging off the entity; the backend writes it, every
+  // player follows it. startEpoch is on the writer's clock.
+  media_playback: {
+    parent: scopedTo('targetKind', 'targetId'),
+    clockFields: ['startEpoch'],
   },
   // A one-shot sound for a whole project (no entity to hang off; there is no
   // `project` rtype). A copy for the peers that mount one of the project's
@@ -213,7 +223,7 @@ export const TAB_MODELS: readonly ModelName[] = [
   'action',
   'runtime_override',
   'data_field',
-  'media_control',
+  'media_playback',
   'sound_cue',
   'server_status',
   // Graph variables: widgets show and control the timers and counts kept in

@@ -892,6 +892,95 @@ defineResource({
   },
 });
 
+interface MediaPlaybackRow {
+  id: string;
+  target_kind: string;
+  target_id: string;
+  state: string;
+  start_epoch: number | null;
+  paused_at_t: number | null;
+  source_asset_id: string | null;
+  volume: number | null;
+  muted: number | null;
+  origin: string;
+  created_at: string;
+}
+
+/** A video/audio entity's shared playback state (migration 054,
+ *  @vspark/shared/mediaPlayback). */
+defineResource({
+  rtype: 'media_playback',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM media_playback WHERE id = ?')
+      .get(id) as unknown as MediaPlaybackRow | undefined;
+    if (!r) return undefined;
+    return {
+      id: r.id,
+      targetKind: r.target_kind,
+      targetId: r.target_id,
+      state: r.state,
+      startEpoch: r.start_epoch,
+      pausedAtT: r.paused_at_t,
+      sourceAssetId: r.source_asset_id,
+      volume: r.volume,
+      muted: r.muted === null ? null : r.muted === 1,
+      origin: r.origin,
+      createdAt: r.created_at,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      targetKind: string;
+      targetId: string;
+      state?: string;
+      startEpoch?: number | null;
+      pausedAtT?: number | null;
+      sourceAssetId?: string | null;
+      volume?: number | null;
+      muted?: boolean | null;
+      origin?: string;
+      createdAt?: string;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO media_playback
+           (id, target_kind, target_id, state, start_epoch, paused_at_t,
+            source_asset_id, volume, muted, origin, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+         ON CONFLICT(id) DO UPDATE SET
+           target_kind     = excluded.target_kind,
+           target_id       = excluded.target_id,
+           state           = excluded.state,
+           start_epoch     = excluded.start_epoch,
+           paused_at_t     = excluded.paused_at_t,
+           source_asset_id = excluded.source_asset_id,
+           volume          = excluded.volume,
+           muted           = excluded.muted,
+           origin          = excluded.origin,
+           updated_at      = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.targetKind,
+        d.targetId,
+        d.state ?? 'stopped',
+        d.startEpoch ?? null,
+        d.pausedAtT ?? null,
+        d.sourceAssetId ?? null,
+        d.volume ?? null,
+        d.muted == null ? null : d.muted ? 1 : 0,
+        d.origin ?? 'command',
+        d.createdAt ?? null
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM media_playback WHERE id = ?').run(id);
+  },
+});
+
 interface VariableRow {
   id: string;
   project_id: string;

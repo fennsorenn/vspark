@@ -122,7 +122,12 @@ import type { VmcCalibration } from '../../calibration';
 import { VRM_BONE_NAMES } from '@vspark/shared/signal';
 import type { TrackingMix } from '@vspark/shared';
 import { ANIMATION_SOURCE, boneWeight } from '@vspark/shared/trackingMix';
-import { registerMedia } from './mediaRegistry';
+import {
+  FOLLOW_INTERVAL_MS,
+  useMediaFollower,
+  useMediaPlayback,
+} from './mediaFollower';
+import { driftCorrection, mediaTargetAt } from '@vspark/shared/mediaPlayback';
 import {
   stackBoneRotation,
   composeHipsPosition,
@@ -4463,21 +4468,21 @@ function VideoNode({
 
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const textureRef = useRef<THREE.VideoTexture | null>(null);
-  const [hidden, setHidden] = useState(false);
-  // A collection video swapped in by a media command (`playSource`): played
-  // once, not saved. `stop` and a change of the node's own source end it.
-  const [swapUrl, setSwapUrl] = useState<string | null>(null);
+  // The node's shared playback state (mediaFollower.ts): started by the
+  // backend's autoplay anchor, commands and clip event lanes.
+  const playback = useMediaPlayback(node.id);
+  // A collection video swapped in by a command plays instead, once.
+  const swapUrl = useEditorStore((s) =>
+    playback?.sourceAssetId
+      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
+      : null
+  );
   const src = swapUrl ?? vc.sourceUrl;
-  /** Play the next element created (the swapped-in video). */
-  const playNextRef = useRef(false);
-  /** Don't autoplay the next element (the own video, after a `stop`). */
-  const holdNextRef = useRef(false);
-  useEffect(() => setSwapUrl(null), [vc.sourceUrl]);
+  const muted = playback?.muted ?? vc.muted;
+  const volume = playback?.volume ?? vc.volume;
 
-  // (Re)create the <video> element + texture when the source changes. (Not
-  // un-hidden when a `stop` with onEnd 'hide' brings the own video back.)
+  // (Re)create the <video> element + texture when the source changes.
   useEffect(() => {
-    if (!holdNextRef.current) setHidden(false);
     if (!src) {
       videoElRef.current?.pause();
       videoElRef.current = null;
@@ -4491,6 +4496,7 @@ function VideoNode({
     el.src = src;
     el.crossOrigin = 'anonymous';
     el.playsInline = true;
+    // Gapless loops; position and play state follow the shared playback.
     // A swapped-in video plays once; then the node's onEnd applies.
     el.loop = swapUrl ? false : vc.loop;
     el.preload = 'auto';
@@ -4501,18 +4507,21 @@ function VideoNode({
     frontMat.uniforms.map.value = tex;
     backMat.uniforms.map.value = tex;
 
-    const onEnded = () => {
-      if (el.loop) return;
-      if (vc.onEnd === 'hide') setHidden(true);
-      // 'freeze' leaves the element paused on its last frame (default).
-    };
-    el.addEventListener('ended', onEnded);
     return () => {
-      el.removeEventListener('ended', onEnded);
       el.pause();
       tex.dispose();
     };
-  }, [src, vc.loop, vc.onEnd, frontMat, backMat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [src, vc.loop, frontMat, backMat]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Declared after the element is created above, so it follows the new one.
+  const { stopped, ended } = useMediaFollower(
+    videoElRef,
+    playback,
+    vc.loop,
+    src
+  );
+  // 'freeze' leaves the element paused on its last frame (default).
+  const hidden = vc.onEnd === 'hide' && (stopped || ended);
 
   // Push chroma / opacity / blend / mirror into the materials.
   useEffect(() => {
@@ -4544,76 +4553,10 @@ function VideoNode({
   useEffect(() => {
     const el = videoElRef.current;
     if (!el) return;
-    const audible = (viewerMode || audioPreview) && !vc.muted;
+    const audible = (viewerMode || audioPreview) && !muted;
     el.muted = !audible;
-    el.volume = Math.max(0, Math.min(1, vc.volume));
-  }, [viewerMode, audioPreview, vc.muted, vc.volume, src]);
-
-  // Autoplay on (re)mount / source change; a swapped-in video always plays,
-  // and the own video coming back after a `stop` stays stopped.
-  useEffect(() => {
-    const el = videoElRef.current;
-    const play = playNextRef.current || (vc.autoplay && !holdNextRef.current);
-    playNextRef.current = false;
-    holdNextRef.current = false;
-    if (!el || !play) return;
-    void el.play().catch(() => {
-      /* autoplay may be blocked until a user gesture; ignore */
-    });
-  }, [vc.autoplay, src]);
-
-  // Imperative playback handle for the media-command bus + clip event lane.
-  useEffect(() => {
-    return registerMedia(node.id, {
-      play: () => void videoElRef.current?.play().catch(() => {}),
-      pause: () => videoElRef.current?.pause(),
-      stop: () => {
-        const el = videoElRef.current;
-        if (!el) return;
-        el.pause();
-        el.currentTime = 0;
-        // A swapped-in video ends here: back to the node's own, not playing.
-        setSwapUrl((cur) => {
-          if (cur !== null) holdNextRef.current = true;
-          return null;
-        });
-        if (vc.onEnd === 'hide') setHidden(true);
-      },
-      playSource: (url: string) => {
-        setHidden(false);
-        const el = videoElRef.current;
-        if (el && el.src === new URL(url, location.href).href) {
-          // Already loaded: play it again from the start.
-          el.currentTime = 0;
-          void el.play().catch(() => {});
-          return;
-        }
-        playNextRef.current = true;
-        setSwapUrl(url);
-      },
-      restart: () => {
-        const el = videoElRef.current;
-        if (!el) return;
-        setHidden(false);
-        el.currentTime = 0;
-        void el.play().catch(() => {});
-      },
-      seek: (sec: number) => {
-        const el = videoElRef.current;
-        if (el) el.currentTime = Math.max(0, sec);
-      },
-      setVolume: (v: number) => {
-        const el = videoElRef.current;
-        if (el) el.volume = Math.max(0, Math.min(1, v));
-      },
-      mute: () => {
-        if (videoElRef.current) videoElRef.current.muted = true;
-      },
-      unmute: () => {
-        if (videoElRef.current) videoElRef.current.muted = false;
-      },
-    });
-  }, [node.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    el.volume = Math.max(0, Math.min(1, volume));
+  }, [viewerMode, audioPreview, muted, volume, src]);
 
   useEffect(() => {
     if (!outerRef.current) return;
@@ -4717,10 +4660,14 @@ function AudioNode({
   const soundRef = useRef<THREE.Audio | THREE.PositionalAudio | null>(null);
   // Desired loudness inputs; the effective gain is their product gated on
   // audibility, applied through applyVolume so play/mute/preview all compose.
+  // The node's shared playback state (mediaFollower.ts); a command may
+  // override volume and mute.
+  const playback = useMediaPlayback(node.id);
   const desiredVolRef = useRef(ac.volume);
   const mutedRef = useRef(false);
   const audibleRef = useRef(false);
-  desiredVolRef.current = ac.volume;
+  desiredVolRef.current = playback?.volume ?? ac.volume;
+  mutedRef.current = playback?.muted ?? false;
   audibleRef.current = viewerMode === true || audioPreview;
 
   const applyVolume = () => {
@@ -4772,11 +4719,8 @@ function AudioNode({
       sound.setBuffer(buffer);
       sound.setLoop(ac.loop);
       applyVolume();
-      if (ac.autoplay) {
-        // Resume a suspended context (editor may be suspended pre-gesture).
-        void listener.context.resume?.().catch(() => {});
-        if (!sound.isPlaying) sound.play();
-      }
+      // Playing is the follow loop's (below), from the shared state.
+      followAudio();
     });
 
     return () => {
@@ -4802,54 +4746,47 @@ function AudioNode({
   useEffect(() => {
     applyVolume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerMode, audioPreview, ac.volume]);
+  }, [viewerMode, audioPreview, ac.volume, playback?.volume, playback?.muted]);
 
-  // Media handle for the command bus / clip event lane.
+  // Follow the shared playback state. WebAudio has no seekable position, so
+  // this keeps its own: where it started the buffer and when (audio clock).
+  const startedRef = useRef<{ ctx: number; offset: number } | null>(null);
+  const playbackRef = useRef(playback);
+  playbackRef.current = playback;
+  const loopRef = useRef(ac.loop);
+  loopRef.current = ac.loop;
+  const followAudio = () => {
+    const s = soundRef.current;
+    if (!s || !s.buffer) return;
+    const dur = s.buffer.duration;
+    const loop = loopRef.current;
+    const target = mediaTargetAt(playbackRef.current, Date.now(), dur, loop);
+    const ctx = (s as THREE.Audio).context;
+    const startAt = (t: number) => {
+      if (s.isPlaying) s.stop();
+      s.offset = Math.max(0, t);
+      void ctx.resume?.().catch(() => {});
+      s.play();
+      startedRef.current = { ctx: ctx.currentTime, offset: s.offset };
+    };
+    if (!target?.playing) {
+      if (s.isPlaying) s.stop();
+      startedRef.current = null;
+      return;
+    }
+    const st = startedRef.current;
+    if (!s.isPlaying || !st) return startAt(target.t);
+    let pos = st.offset + (ctx.currentTime - st.ctx);
+    if (loop && dur > 0) pos %= dur;
+    if (driftCorrection(pos, target.t, dur, loop).seek !== null)
+      startAt(target.t);
+  };
   useEffect(() => {
-    return registerMedia(node.id, {
-      play: () => {
-        const s = soundRef.current;
-        if (!s || !s.buffer) return;
-        void (s as THREE.Audio).context.resume?.().catch(() => {});
-        if (!s.isPlaying) s.play();
-      },
-      pause: () => {
-        const s = soundRef.current;
-        if (s?.isPlaying) s.pause();
-      },
-      stop: () => {
-        const s = soundRef.current;
-        if (s?.isPlaying) s.stop();
-      },
-      restart: () => {
-        const s = soundRef.current;
-        if (!s || !s.buffer) return;
-        if (s.isPlaying) s.stop();
-        s.play();
-      },
-      seek: (sec: number) => {
-        const s = soundRef.current;
-        if (!s || !s.buffer) return;
-        const wasPlaying = s.isPlaying;
-        if (wasPlaying) s.stop();
-        s.offset = Math.max(0, sec);
-        if (wasPlaying) s.play();
-      },
-      setVolume: (v: number) => {
-        desiredVolRef.current = Math.max(0, Math.min(1, v));
-        applyVolume();
-      },
-      mute: () => {
-        mutedRef.current = true;
-        applyVolume();
-      },
-      unmute: () => {
-        mutedRef.current = false;
-        applyVolume();
-      },
-    });
+    followAudio();
+    const timer = setInterval(followAudio, FOLLOW_INTERVAL_MS);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [node.id]);
+  }, [playback, ac.loop, ac.sourceUrl]);
 
   const iconColor = ac.audioType === 'directional' ? '#22dd88' : '#22bbdd';
 

@@ -30,7 +30,8 @@ Arten:
 - **Bild** — ein Standbild aus deinen Assets. Verwende es für Rahmen, Logos
   oder andere statische Grafiken, die über dem 3D-Bild liegen.
 - **Video** — eine Videodatei, die im Layout abgespielt wird. Unterstützt
-  Autostart, Wiederholen und Chroma-Key (Greenscreen-Entfernung).
+  Autostart (startet, sobald die Ebene sichtbar wird), Wiederholen und
+  Chroma-Key (Greenscreen-Entfernung). Jeder Viewer zeigt denselben Moment.
 - **Browserquelle** — eine Live-Webseite, die innerhalb einer Ebene dargestellt
   wird. Nützlich für Benachrichtigungsboxen, Spendenanzeigen oder webbasierte
   Overlay-Tools.

@@ -24,6 +24,7 @@
     "./models": "./src/models.ts",
     "./fracIndex": "./src/fracIndex.ts",
     "./clipPlayback": "./src/clipPlayback.ts",
+    "./mediaPlayback": "./src/mediaPlayback.ts",
     "./idMap": "./src/idMap.ts",
     "./live2d": "./src/live2d.ts",
     "./actions": "./src/actions.ts",
