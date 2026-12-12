@@ -152,6 +152,20 @@ AddToObsSection (compose scene settings)
   `xcomposite_input`, but Electron 44 defaults to native Wayland there, so the
   window is not found.
 
+### 4. On air — `packages/backend/src/obs/onAir.ts`
+
+Which compose scenes OBS has on air, per project (`onAirScenes`; `null` = no
+connection). `programComposeScenes` walks the program scene (nested scenes,
+groups, enabled items only) for vspark viewer browser sources (URL
+`/viewer/<project>/compose/<id>`) and output-window captures (window title
+`vspark – <name>`; Windows `window_capture`, Linux `xcomposite_input`);
+`withIncludes` adds `scene_include` targets. `ws_manager.ts` re-reads it (100 ms
+debounce) on connect and on `CurrentProgramSceneChanged`, `SceneItem*`,
+`InputSettingsChanged` and renames, and `onOnAirChange` listeners are told.
+Users: the audio output's routing and the autoplay anchor (an autoplay video
+starts when OBS switches to its scene). Details, the fallback chain without OBS
+and tests: [audio-output.md](audio-output.md#on-air--packagesbackendsrcobsonairts).
+
 ## Event mapping
 
 Inbound obs-websocket events are translated in `_onObsEvent` into the payload
@@ -178,7 +192,8 @@ and had no browser-bridge equivalent either, so they are dropped rather than
 widening a payload shape graphs match on.
 
 `EVENT_SUB` bit flags live in `ws_client.ts`; `DEFAULT_SUBSCRIPTIONS` is
-`Inputs | Scenes | Outputs` — the three families the source nodes need.
+`Inputs | Scenes | Outputs` — the three families the source nodes need — plus
+`SceneItems`, for the on-air detection (flow 4).
 
 ## Signal node kinds
 
@@ -286,7 +301,11 @@ obsManager.handleClientGone(ws))`. The WS `onMessage` dispatcher handles
   vspark logic graphs are **project-scoped, not per-client**, and WS sockets are
   ephemeral/anonymous — per-source identity has nothing stable to bind to. The
   useful lifecycle primitive is instead the vspark-native `client_lifecycle` node,
-  scoped by the persistent `target` marker.
+  scoped by the persistent `target` marker. (Separate from graphs: the audio
+  output's presence documents now carry a browser source's
+  `obsSourceActiveChanged` state as `obsActive`, as an on-air fallback without
+  an OBS connection — see [audio-output.md](audio-output.md). Whether OBS fires
+  it at the default page permission level is not yet verified.)
 
 - **Password at rest is plaintext.** Tracked project-wide; it is one of three
   plaintext credential stores (see the ARCHITECTURE.md multi-user note).
@@ -344,4 +363,6 @@ with `sendObsCommand`. Add to OBS returns its failures as typed
   fake OBS model (browser/window modes, reuse, errors, canvas fit), incl. a real
   tab → server mesh request round trip over a loopback pair.
 - `packages/frontend/test/components.addToObs.test.tsx` — the settings section.
+- `packages/backend/test/obs.onAir.test.ts` — the program-scene walk and
+  `scene_include` expansion (flow 4).
 - No e2e yet (it would need a fake obs-websocket server).

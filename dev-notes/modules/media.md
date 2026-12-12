@@ -39,9 +39,10 @@ own moment, lost for clients that joined later.
   and the mesh's per-link clock translation maps it to each peer (D4; see
   [mesh.md § Clock fields](mesh.md#clock-fields)).
 
-Not built yet from D3/D5: anchoring autoplay to the moment OBS switched to a
-scene showing the entity, and the audio output playing on-air media (part of
-the audio-output step, workstream I).
+D3's OBS anchor and D5 shipped with the audio output (workstream I step 2):
+with an OBS connection, autoplay anchors to the moment OBS switched to a scene
+showing the entity, and the audio output plays on-air media. See
+[audio-output.md](audio-output.md).
 
 ### Shared module — `packages/shared/src/mediaPlayback.ts` (`@vspark/shared/mediaPlayback`)
 
@@ -100,6 +101,9 @@ The arithmetic lives here once, for the backend (writer) and the players
   autoplay audio starts when it appears. An existing document is left alone at
   boot, so a looping video carries on in phase across a restart. Only entities
   of the server's own projects: a collaborator's server anchors its own.
+  With an OBS connection, a compose layer counts as shown only while its
+  compose scene is on air (`obs/onAir.ts`), so an autoplay video starts when OBS
+  switches to its scene (D3). See [audio-output.md § On air](audio-output.md#on-air--packagesbackendsrcobsonairts).
 
 ### Followers (frontend) — `components/editor/mediaFollower.ts`
 
@@ -201,9 +205,10 @@ an existing video node / layer, temporarily.
   arrives before the blob's bytes cancels the play.
   Playing elements are kept in a per-tab map by `cueId` until `ended` / `error`,
   so `stopSoundCue` can find them. Autoplay rejections are
-  swallowed. Mounted in `ViewerPage` (always audible) and `Editor` (audible only
-  with `editorAudioPreviewEnabled`) — the same gate as the media entities (see
-  [Audibility gate](#audibility-gate)).
+  swallowed. Mounted in `ViewerPage` (audible only when the project's audio route gives
+  that page the cues — see [audio-output.md](audio-output.md)) and `Editor`
+  (audible only with `editorAudioPreviewEnabled`). The page's output device
+  (`setSinkId`) applies to these elements too.
 - The sound is **not positional**: a plain `HTMLAudioElement`, outside the
   three.js `AudioListener` graph.
 
@@ -443,8 +448,12 @@ shown only for `directional`).
 
 ### Audibility gate
 
-`shouldHear = viewerMode || editorAudioPreviewEnabled`. Audio is audible in the
-viewer (`ViewerPage` passes `viewerMode`) but **muted in the editor** unless the
+In a viewer (and on the audio page), media audio is audible only where the
+project's audio route says so: `useMediaAudible(viewer)` from
+`frontend/src/audio/output.ts` replaced the former "viewer always audible" rule in
+`ComposeLayerStack` (`VideoLayer` / `AudioLayer`) and `Viewport` (`VideoNode` /
+`AudioNode`); other viewers show the media muted. See
+[audio-output.md](audio-output.md). Audio is **muted in the editor** unless the
 session-only `editorAudioPreviewEnabled` store flag is on (not persisted). It is
 toggled by the labelled "Sound on / Sound off" `AudioPreviewToggle` button in the
 editor top bar (`TopBar.tsx`, handle `vs-topbar-audio-preview`, `aria-pressed`
@@ -573,6 +582,9 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - [actions.md](actions.md) — the `play_sound` / `play_video` response types.
 - [paramPaths.md](paramPaths.md) — the scalar-state-only paramPath registry media
   playback is not part of.
+- [audio-output.md](audio-output.md) — which page plays a project's sound
+  (route-driven audibility, output device, audio page), the OBS on-air set the
+  autoplay anchor uses.
 - [mesh.md](mesh.md#clock-fields) — clock fields and the connect-time clock
   handshake that put `startEpoch` on each peer's clock.
 - [spawn.md](spawn.md) — `spawnRef` retargeting on `media_control`; event-marker

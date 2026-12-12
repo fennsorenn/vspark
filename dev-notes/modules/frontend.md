@@ -10,6 +10,7 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 | `/editor/:projectId` | Editor | Main workspace |
 | `/viewer/:projectId/:nodeId` | Viewer | Read-only 3D view |
 | `/media-input/:projectId` | MediaInput | Mic + camera capture page |
+| `/audio/:projectId` | AudioPage | Audio-only page of a project (audio modes `web` / `app`); see [audio-output.md](audio-output.md) |
 
 ## State — `store/editorStore.ts`
 
@@ -57,6 +58,9 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 
 **Clipboard**
 - `clipboardPayload: ClipboardPayload | null` — sync mirror of the OS clipboard for context-menu gating; see [clipboard.md](clipboard.md).
+
+**Audio output**
+- `outputAudio: {media, cues, sinkId}` — what this page plays according to the project's audio route, written by `useAudioOutput` (`src/audio/output.ts`); see [audio-output.md](audio-output.md)
 
 **Camera effects**
 - `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/hooks.ts`)
@@ -171,21 +175,22 @@ TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sou
 
 ## Settings window — `components/editor/SettingsWindow.tsx`
 
-One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
+One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
 
 | Tab | Panel | Formerly |
 | --- | --- | --- |
+| Audio | `AudioPanel.tsx` (`AudioPanel`) — mode, scenes, audio page URL, app status, output device, "Playing now"; see [audio-output.md](audio-output.md) | (new, step 2) |
 | Accounts | `AccountsPanel.tsx` (`AccountsPanel`; still exports the shared row/button styles other files import) | `OverliveAccountsModal.tsx` |
 | Updates | `UpdatesPanel.tsx` (`UpdatesPanel`, prop `onBusyChange`) | `UpdateDialog.tsx` |
 | Plugins | `PluginsPanel.tsx` (`PluginsPanel`) | `PluginsWindow.tsx` |
 
-An **Audio** tab is planned (step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I).
+The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md).
 
-Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
+Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
 
 Esc / backdrop close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted.
 
-Assistant / MCP: the `open_window` names `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
+Assistant / MCP: the `open_window` names `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
 
 ### Updates tab (`UpdatesPanel`)
 - Displays current version, latest version, and scrollable release notes.
