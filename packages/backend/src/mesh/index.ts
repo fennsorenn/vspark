@@ -553,7 +553,8 @@ const BINDINGS: RtypeBinding[] = [
   },
   {
     // A video/audio entity's shared playback state, written by the server
-    // (media/playback.ts: commands, clip event lanes, autoplay). Kept only
+    // (media_control/manager.ts commands, track_clips/mediaEvents.ts clip
+    // event lanes, media_control/autoplay.ts autoplay). Kept only
     // for entities we store: a spawned instance's playback lives in memory.
     rtype: 'media_playback',
     clients: TAB_READ_DELETE,

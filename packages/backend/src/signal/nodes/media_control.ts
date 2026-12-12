@@ -17,7 +17,8 @@ interface MediaControlConfig {
  * setVolume / mute / unmute) at a video or audio entity through the
  * media-control bus. The target is a scene-node or compose-layer id — taken
  * from the wired `target` input when present, else `config.targetId`. The
- * frontend media registry is keyed by id alone, so `targetKind` is informational.
+ * command lands in the entity's shared `media_playback` document, where
+ * `targetKind` decides its parent and whether it is persisted.
  *
  * `action` is a value input (wired, e.g. from an Action's `settings` node, or
  * the inline literal — the engine falls back to `config.action`, so graphs
