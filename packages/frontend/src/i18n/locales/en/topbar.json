@@ -41,11 +41,12 @@
   },
   "settings": {
     "label": "Settings",
-    "buttonTitle": "Settings: accounts, updates, plugins",
+    "buttonTitle": "Settings: audio, accounts, updates, plugins",
     "title": "Settings",
     "close": "Close settings",
     "help": "What the settings tabs hold",
     "tab": {
+      "audio": "Audio",
       "accounts": "Accounts",
       "updates": "Updates",
       "plugins": "Plugins"

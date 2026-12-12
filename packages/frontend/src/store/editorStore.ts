@@ -16,6 +16,13 @@ import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
 
 /** One entry on an avatar's animation timeline (a scheduled_animation doc). */
+/** What a viewer or audio page may play (see EditorState.outputAudio). */
+export interface OutputAudio {
+  media: boolean;
+  cues: boolean;
+  sinkId: string | null;
+}
+
 export interface ScheduledAnimation {
   id: string;
   avatarNodeId: string;
@@ -102,9 +109,10 @@ export type RuntimeOverrideMap = Record<string, RuntimeOverrideValue>;
 
 export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
 /** Tabs of the Settings window (top bar → settings). */
-export type SettingsTab = 'accounts' | 'updates' | 'plugins';
+export type SettingsTab = 'audio' | 'accounts' | 'updates' | 'plugins';
 /** The assistant's `open_window` names that open a Settings tab. */
 const SETTINGS_TAB_FOR_WINDOW = {
+  audio: 'audio',
   accounts: 'accounts',
   update: 'updates',
   plugins: 'plugins',
@@ -363,6 +371,11 @@ export interface EditorState {
    *  viewport. Off by default so authoring isn't noisy; the viewer/output page
    *  always plays audio regardless. Session-only, not persisted. */
   editorAudioPreviewEnabled: boolean;
+  /** What a viewer or audio page may play, from the project's audio route
+   *  (audio/output.ts): media audio, project sounds, and the output device
+   *  (an id of this page's, output windows only). Audible until a route says
+   *  otherwise, so a server without one plays as before. */
+  outputAudio: OutputAudio;
   /** Compose editor: snap layers to their parent's edges/centre while dragging
    *  or resizing. Persisted to localStorage. */
   composeSnapEnabled: boolean;
@@ -466,6 +479,7 @@ export interface EditorState {
   requestFocusName: () => void;
   setBottomDockHeight: (h: number) => void;
   setEditorAudioPreviewEnabled: (on: boolean) => void;
+  setOutputAudio: (o: OutputAudio) => void;
   setComposeSnapEnabled: (on: boolean) => void;
   setComposeAttachEnabled: (on: boolean) => void;
   setClipboard: (
@@ -558,6 +572,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   focusNameNonce: 0,
   bottomDockHeight: initialBottomDockHeight(),
   editorAudioPreviewEnabled: false,
+  outputAudio: { media: true, cues: true, sinkId: null },
   composeSnapEnabled: initialComposeSnap(),
   composeAttachEnabled: initialComposeAttach(),
   clipboardPayload: null,
@@ -740,6 +755,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ bottomDockHeight: clamped });
   },
   setEditorAudioPreviewEnabled: (on) => set({ editorAudioPreviewEnabled: on }),
+  setOutputAudio: (o) => {
+    const cur = get().outputAudio;
+    if (cur.media !== o.media || cur.cues !== o.cues || cur.sinkId !== o.sinkId)
+      set({ outputAudio: o });
+  },
   setComposeSnapEnabled: (on) => {
     lsSet(LS.composeSnap, on ? '1' : '0');
     set({ composeSnapEnabled: on });
@@ -812,6 +832,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           if (a.open === false) as.closeAssistant();
           else as.openAssistant();
         } else if (
+          a.window === 'audio' ||
           a.window === 'accounts' ||
           a.window === 'update' ||
           a.window === 'plugins'

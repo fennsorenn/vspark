@@ -58,6 +58,8 @@ gespeichert.
 
 **Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:
 
+- **Audio** — welche Seite den Ton deines Projekts spielt (siehe
+  [Tonausgabe](topic:audio#audio)).
 - **Konten** — deine Twitch- und StreamElements-Konten und OBS-Verbindungen
   (siehe [Streaming](topic:streaming#what)).
 - **Updates** — die installierte Version, der Release-Kanal und Updates.

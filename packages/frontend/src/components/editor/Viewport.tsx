@@ -127,6 +127,12 @@ import {
   useMediaFollower,
   useMediaPlayback,
 } from './mediaFollower';
+import {
+  applySink,
+  useElementSink,
+  useMediaAudible,
+  useSinkId,
+} from '../../audio/output';
 import { driftCorrection, mediaTargetAt } from '@vspark/shared/mediaPlayback';
 import {
   stackBoneRotation,
@@ -4448,7 +4454,7 @@ function VideoNode({
   const outerRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(viewerMode === true);
   const vc: VideoConfig = {
     ...VIDEO_DEFAULTS,
     ...((node.components?.video ?? {}) as Partial<VideoConfig>),
@@ -4553,10 +4559,11 @@ function VideoNode({
   useEffect(() => {
     const el = videoElRef.current;
     if (!el) return;
-    const audible = (viewerMode || audioPreview) && !muted;
+    const audible = outputAudible && !muted;
     el.muted = !audible;
     el.volume = Math.max(0, Math.min(1, volume));
-  }, [viewerMode, audioPreview, muted, volume, src]);
+  }, [outputAudible, muted, volume, src]);
+  useElementSink(videoElRef, src);
 
   useEffect(() => {
     if (!outerRef.current) return;
@@ -4651,7 +4658,7 @@ function AudioNode({
   const groupRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
   const { camera } = useThree();
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(viewerMode === true);
   const ac: AudioCfg = {
     ...AUDIO_DEFAULTS,
     ...((node.components?.audio ?? {}) as Partial<AudioCfg>),
@@ -4668,7 +4675,7 @@ function AudioNode({
   const audibleRef = useRef(false);
   desiredVolRef.current = playback?.volume ?? ac.volume;
   mutedRef.current = playback?.muted ?? false;
-  audibleRef.current = viewerMode === true || audioPreview;
+  audibleRef.current = outputAudible;
 
   const applyVolume = () => {
     const s = soundRef.current;
@@ -4746,7 +4753,14 @@ function AudioNode({
   useEffect(() => {
     applyVolume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerMode, audioPreview, ac.volume, playback?.volume, playback?.muted]);
+  }, [outputAudible, ac.volume, playback?.volume, playback?.muted]);
+
+  // The output device chosen for this page (output windows): the listener's
+  // AudioContext plays there.
+  const sinkId = useSinkId();
+  useEffect(() => {
+    if (sinkId !== null) applySink(getAudioListener(camera).context, sinkId);
+  }, [sinkId, camera]);
 
   // Follow the shared playback state. WebAudio has no seekable position, so
   // this keeps its own: where it started the buffer and when (audio clock).

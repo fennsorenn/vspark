@@ -211,6 +211,9 @@ async function start() {
         }, 250);
       });
       resync();
+      // Audio mode `app`: the project's transparent audio window.
+      const { setAudioWindowSink } = await import('./audio_output/manager.js');
+      setAudioWindowSink((ids) => outputWindows?.setAudioProjects(ids));
     }
   }
   // Connect to the rendezvous. Defaults to the public instance (see

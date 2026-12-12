@@ -203,6 +203,12 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-topbar-update-available',
   ],
   settings: [
+    'vs-settings-tab-audio',
+    'vs-audio-mode-auto',
+    'vs-audio-mode-manual',
+    'vs-audio-mode-web',
+    'vs-audio-mode-app',
+    'vs-audio-device',
     'vs-settings-tab-accounts',
     'vs-settings-tab-updates',
     'vs-settings-tab-plugins',
@@ -1345,6 +1351,7 @@ export function buildToolSpecs(): ToolSpec[] {
       name: 'ui_open_window',
       description:
         'Open or close a window in the user’s editor. window is one of: "assistant" (this chat), ' +
+        '"audio" (Settings window, Audio tab: which page plays the project’s sound), ' +
         '"accounts" (Settings window, Accounts tab: Twitch/StreamElements accounts — where the user ' +
         'connects an account via OAuth, which you cannot do yourself), "media" (mic/camera input ' +
         'window), "connections" (multiplayer/peer connections), "update" (Settings window, Updates ' +
@@ -1354,6 +1361,7 @@ export function buildToolSpecs(): ToolSpec[] {
         sessionId: z.string(),
         window: z.enum([
           'assistant',
+          'audio',
           'accounts',
           'media',
           'connections',

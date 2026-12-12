@@ -1,0 +1,68 @@
+{
+  "unknownScene": "Unbekannte Szene",
+  "mode": {
+    "title": "Wer den Ton abspielt",
+    "help": "Wie vspark wählt, wo der Ton deines Projekts läuft",
+    "auto": {
+      "label": "Viewer: automatisch",
+      "hint": "Ein Ausgabefenster, falls eines offen ist, sonst eine OBS-Browserquelle (die gerade gesendete, wenn OBS es mitteilt), sonst ein Browser-Tab."
+    },
+    "manual": {
+      "label": "Viewer: Szenen wählen",
+      "hint": "Die Viewer der unten gewählten Kompositions-Szenen spielen den Ton."
+    },
+    "web": {
+      "label": "Eigene Tonquelle: Browserquelle",
+      "hint": "Füge die Tonseite in OBS als eigene Browserquelle hinzu. Die Viewer bleiben stumm."
+    },
+    "app": {
+      "label": "Eigene Tonquelle: Anwendungsaufnahme",
+      "hint": "Ein verstecktes vspark-Fenster spielt den Ton. Nimm es in OBS mit „Anwendungsaudioaufnahme“ auf oder gib es auf einem Ausgabegerät aus. Die Viewer bleiben stumm."
+    }
+  },
+  "scenes": {
+    "manual": "Szenen, die den Ton spielen",
+    "dedicated": "Szenen, deren Medien die Tonseite spielt",
+    "none": "Dieses Projekt hat noch keine Kompositions-Szenen.",
+    "severalWarning": "Mehrere Szenen spielen gleichzeitig. Zeigt OBS mehr als eine davon, hört man ihre Videos und Klänge doppelt. Projekt-Sounds laufen nur einmal, in der ersten Szene.",
+    "dedicatedHint": "Mit einer OBS-Verbindung spielt die Tonseite stattdessen die gesendeten Szenen. Ist keine gewählt, spielt sie die Szenen, die in einem Viewer offen sind."
+  },
+  "web": {
+    "title": "Tonseite",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "hint": "Füge in OBS eine Browserquelle mit dieser Adresse hinzu und hake „Audio über OBS steuern“ an."
+  },
+  "app": {
+    "title": "Tonfenster",
+    "hint": "Füge in OBS eine „Anwendungsaudioaufnahme“ hinzu und wähle die vspark-Ausgabefenster-App.",
+    "downloading": "Ausgabefenster-App wird vorbereitet … {{progress}} %",
+    "unavailable": "Die Ausgabefenster-App ist in dieser Installation nicht verfügbar."
+  },
+  "device": {
+    "title": "Ausgabegerät",
+    "help": "Wo vspark-Fenster ihren Ton ausgeben",
+    "default": "Systemstandard",
+    "missing": "{{label}} (nicht gefunden)",
+    "noWindow": "Die Geräte erscheinen, sobald ein vspark-Ausgabefenster offen ist."
+  },
+  "source": {
+    "window": "Ausgabefenster",
+    "obs": "OBS-Browserquelle",
+    "browser": "Browser-Tab"
+  },
+  "playing": {
+    "title": "Spielt gerade",
+    "viewer": "{{scene}} ({{where}})",
+    "audioPage": "Tonseite ({{where}})",
+    "gone": "Eine gerade geschlossene Seite",
+    "sounds": "spielt auch die Projekt-Sounds",
+    "nothing": "Gerade spielt nichts den Ton des Projekts.",
+    "editor": "Der Editor spielt Ton nur mit eingeschalteter Audio-Vorschau, zum Mithören für dich."
+  },
+  "note": {
+    "no-output": "Für diesen Modus ist kein Viewer und keine Tonseite offen.",
+    "auto-guess": "Mehrere Seiten kämen infrage und OBS teilt nicht mit, welche gesendet wird: Eine wurde gewählt. Verbinde OBS oder wähle Szenen.",
+    "no-scene": "Keine der gewählten Szenen ist in einem Viewer offen."
+  }
+}

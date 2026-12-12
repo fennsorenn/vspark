@@ -49,6 +49,7 @@ Use the language selector in the top bar to switch between **English** and
 
 **Settings** in the top bar opens one window with a tab for each area:
 
+- **Audio** — which page plays your project's sound (see [Audio output](topic:audio#audio)).
 - **Accounts** — your Twitch and StreamElements accounts and OBS connections
   (see [Streaming](topic:streaming#what)).
 - **Updates** — the installed version, the release channel and updates.

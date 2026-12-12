@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
 import { useSceneNode } from '../../mesh/hooks';
 import { useMediaFollower, useMediaPlayback } from './mediaFollower';
+import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
 import type {
@@ -245,7 +246,7 @@ function VideoLayer({
   mode: 'editor' | 'viewer';
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(mode === 'viewer');
   const cfg = layer.config as Record<string, unknown>;
   const loop = cfg.loop !== false;
   const onEnd = (cfg.onEnd as string) ?? 'freeze';
@@ -267,10 +268,11 @@ function VideoLayer({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const audible = (mode === 'viewer' || audioPreview) && !muted;
+    const audible = outputAudible && !muted;
     el.muted = !audible;
     el.volume = Math.max(0, Math.min(1, volume));
-  }, [mode, audioPreview, muted, volume, src]);
+  }, [outputAudible, muted, volume, src]);
+  useElementSink(ref, src);
 
   const chroma = readChroma(cfg.chromaKey as Record<string, unknown>);
 
@@ -325,7 +327,7 @@ function AudioLayer({
 }) {
   const { t } = useTranslation('compose');
   const ref = useRef<HTMLAudioElement | null>(null);
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(mode === 'viewer');
   const cfg = layer.config as Record<string, unknown>;
   const loop = cfg.loop === true;
   const playback = useMediaPlayback(layer.id);
@@ -338,10 +340,11 @@ function AudioLayer({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const audible = (mode === 'viewer' || audioPreview) && !muted;
+    const audible = outputAudible && !muted;
     el.muted = !audible;
     el.volume = Math.max(0, Math.min(1, volume));
-  }, [mode, audioPreview, muted, volume, url]);
+  }, [outputAudible, muted, volume, url]);
+  useElementSink(ref, url);
 
   if (!url) return <Placeholder text={t('stack.noAudio')} />;
   return (
