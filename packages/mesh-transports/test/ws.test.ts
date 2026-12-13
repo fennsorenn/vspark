@@ -4,7 +4,12 @@
  */
 import { createServer, type Server } from 'http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createMeshPeer, type Collection, type MeshPeer } from '@vspark/mesh';
+import {
+  blobSource,
+  createMeshPeer,
+  type Collection,
+  type MeshPeer,
+} from '@vspark/mesh';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { WsServerTransport } from '../src/wsServer.js';
 import { WsBackendTransport } from '../src/wsClient.js';
@@ -146,6 +151,26 @@ describe('ws transport blobs', () => {
     const back = await backend.blobs.fetch(upRef);
     expect(back.bytes).toEqual(up);
   });
+
+  it('streams a blob past the old 64 MB cap from a tab to the server', async () => {
+    const size = 64 * 1024 * 1024 + 12345;
+    const bytes = new Uint8Array(size);
+    for (let i = 0; i < size; i += 4096) bytes[i] = (i / 4096) & 0xff;
+    const upRef = await tab.blobs.putStream(
+      blobSource(new Blob([bytes])),
+      'application/zip'
+    );
+    await tabNodes.update('n1', { pack: upRef }).ack;
+    const t0 = performance.now();
+    const st = await backend.blobs.ensure(upRef);
+    const ms = performance.now() - t0;
+    console.log(
+      `ws blob ${(size / 1e6).toFixed(0)} MB in ${ms.toFixed(0)} ms = ${(size / 1e3 / ms).toFixed(0)} MB/s`
+    );
+    expect(st.size).toBe(size);
+    const tail = await backend.blobs.read(upRef.$blob, size - 5000, 5000);
+    expect(tail).toEqual(bytes.subarray(size - 5000));
+  }, 60_000);
 });
 
 describe('ws transport authentication', () => {

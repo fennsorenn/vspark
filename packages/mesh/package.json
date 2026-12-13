@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.0",
     "@vspark/shared": "workspace:*"
   },
   "devDependencies": {
