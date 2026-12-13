@@ -51,7 +51,7 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     });
   });
 
-  it('publishes a cue carrying a mesh blob reference to the audio', () => {
+  it('publishes a cue carrying a mesh blob reference to the audio', async () => {
     const m = new MediaControlManager();
     const cueId = m.playAudio('p1', wav, 'audio/wav', 3);
     expect(cueId).toBeTruthy();

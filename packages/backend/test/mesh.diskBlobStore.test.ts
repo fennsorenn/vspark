@@ -1,12 +1,16 @@
 /**
  * The backend's disk-backed mesh blob store (streaming blobs).
  */
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createSha256 } from '@vspark/mesh';
-import { DiskBlobStore, nodeSha256 } from '../src/mesh/diskBlobStore.js';
+import {
+  DiskBlobStore,
+  nodeSha256,
+  removeStaleBlobDirs,
+} from '../src/mesh/diskBlobStore.js';
 
 const dir = () => join(mkdtempSync(join(tmpdir(), 'vspark-blobs-')), 'c');
 const bytesOf = (n: number, seed = 1) => {
@@ -73,6 +77,19 @@ describe('DiskBlobStore', () => {
     a.put('a', bytesOf(BIG), 'x', 60_000);
     const b = new DiskBlobStore(d);
     expect(b.files()).toEqual([]);
+  });
+
+  it('removes the folders of processes that are gone', () => {
+    const base = mkdtempSync(join(tmpdir(), 'vspark-blobs-'));
+    // pid 2^22+ is above Linux's pid_max default; nothing runs there.
+    const dead = join(base, '4194999');
+    const mine = join(base, String(process.pid));
+    const other = join(base, 'not-a-pid');
+    for (const d of [dead, mine, other]) mkdirSync(d);
+    removeStaleBlobDirs(base);
+    expect(existsSync(dead)).toBe(false);
+    expect(existsSync(mine)).toBe(true);
+    expect(existsSync(other)).toBe(true);
   });
 
   it('nodeSha256 matches the portable hasher', () => {

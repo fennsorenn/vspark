@@ -189,3 +189,30 @@ export function nodeSha256(): Hasher {
     digestHex: () => h.digest('hex'),
   };
 }
+
+/** Remove the per-process cache folders under `base` whose process is no
+ *  longer running (a crash or kill leaves its folder behind). */
+export function removeStaleBlobDirs(base: string): void {
+  let names: string[];
+  try {
+    names = readdirSync(base);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const pid = Number(name);
+    if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) continue;
+    if (processAlive(pid)) continue;
+    rmSync(join(base, name), { recursive: true, force: true });
+  }
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    // EPERM: it exists but belongs to someone else.
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
