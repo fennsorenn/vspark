@@ -18,6 +18,13 @@
  * restart re-derives the same deterministic ordering.
  */
 import type { IncomingMessage } from 'http';
+import {
+  DiskBlobStore,
+  nodeSha256,
+  DEFAULT_BLOB_CACHE_BYTES,
+} from './diskBlobStore.js';
+import { getInstallDir } from '../routes/update.js';
+import { join as joinPath } from 'node:path';
 import type { Duplex } from 'stream';
 import {
   createMeshPeer,
@@ -732,6 +739,20 @@ export function grantTabs(
 }
 
 /** Create + hydrate the backend mesh peer. Idempotent. */
+/** Where the blob cache lives: `<install dir>/blob-cache`, or
+ *  VSPARK_BLOBS_DIR (tests, custom installs). */
+function blobCacheDir(): string {
+  return (
+    process.env.VSPARK_BLOBS_DIR ?? joinPath(getInstallDir(), 'blob-cache')
+  );
+}
+
+/** Cap of the blob cache in bytes (VSPARK_BLOB_CACHE_BYTES overrides). */
+function blobCacheBytes(): number {
+  const v = Number(process.env.VSPARK_BLOB_CACHE_BYTES);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_BLOB_CACHE_BYTES;
+}
+
 export function initBackendMesh(): MeshPeer {
   if (_peer) return _peer;
   const { peerId } = getIdentity();
@@ -750,6 +771,10 @@ export function initBackendMesh(): MeshPeer {
     identity: { peerId },
     models: MODELS,
     transports: [_transport],
+    // Blobs on disk, hashed with node:crypto (streaming blobs; project
+    // export / import moves files of any size up to the 4 GiB default cap).
+    blobStore: new DiskBlobStore(blobCacheDir(), blobCacheBytes()),
+    hasher: nodeSha256,
   });
 
   for (const b of BINDINGS) bindCollection(peer, peerId, b);

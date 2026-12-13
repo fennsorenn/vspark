@@ -239,8 +239,9 @@ export function bytesSource(bytes: Uint8Array): BlobSource {
   };
 }
 
-/** Shared LRU / TTL bookkeeping of the in-process stores. */
-abstract class LruStore<E extends { size: number; mime: string }> {
+/** Shared LRU / TTL bookkeeping of the stores (the backend's disk store
+ *  extends it too). */
+export abstract class LruStore<E extends { size: number; mime: string }> {
   protected readonly entries = new Map<string, E & { expiresAt: number }>();
   protected bytes = 0;
   /** Bytes promised to writers that have not committed yet. */
@@ -313,7 +314,11 @@ abstract class LruStore<E extends { size: number; mime: string }> {
   private drop(hash: string, e: E): void {
     this.entries.delete(hash);
     this.bytes -= e.size;
+    this.dropped(hash, e);
   }
+
+  /** An entry left the store (expired or evicted). */
+  protected dropped(_hash: string, _e: E): void {}
 }
 
 /** In-memory store: entries expire after their TTL; past `maxBytes` the

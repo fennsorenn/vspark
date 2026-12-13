@@ -56,6 +56,7 @@ export type {
 export {
   BlobError,
   BlobObjectStore,
+  LruStore,
   MemoryBlobStore,
   blobSource,
   bytesSource,

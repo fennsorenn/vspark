@@ -16,7 +16,12 @@ export default defineConfig({
     // assistant endpoint, key and update channel with test values.
     env: {
       VSPARK_DB_PATH: ':memory:',
-      VSPARK_CONFIG_PATH: join(tmpdir(), `vspark-test-config-${process.pid}.json`),
+      VSPARK_CONFIG_PATH: join(
+        tmpdir(),
+        `vspark-test-config-${process.pid}.json`
+      ),
+      // The mesh blob cache (emptied on start) — never the dev install's.
+      VSPARK_BLOBS_DIR: join(tmpdir(), `vspark-test-blobs-${process.pid}`),
     },
     // Engine/API tests boot real subsystems (WASM SQLite, signal graphs);
     // keep them in a single process to avoid cross-worker DB/socket contention.
