@@ -299,6 +299,8 @@ participant id and the roster cover them.
 > **Remaining:** uploads, preset thumbnails, screenshots, local sound assets (still
 > on `/uploads`), peer asset transfer (`_blob_*`, removed in W7), a disk-backed
 > blob store, and the viewport loaders' hash → `blob:` URL resolver.
+> **WIP:** the disk-backed, streaming blob store, see
+> [project-export-import.md](./project-export-import.md) Part 1.
 
 Asset upload and download, peer transfer (`_blob_*`), preset thumbnails, screenshots.
 Viewport loaders take a hash → `blob:` URL resolver.

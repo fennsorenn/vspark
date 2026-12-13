@@ -945,6 +945,14 @@ timeout per source 15 s (`BLOB_IDLE_TIMEOUT_MS`), then the next source.
 `MeshPeerConfig.blobStore` (`BlobStore` interface). Max blob 64 MB
 (`MAX_BLOB_BYTES`). There is no disk-backed store yet.
 
+**WIP: streaming, disk-backed blobs** (branch `feature/streaming-blobs-export`, plan
+[plans/project-export-import.md](../plans/project-export-import.md) Part 1). Not
+built yet. **Decided (user, 2026-12-13):** a ranged / streaming `BlobStore`, a
+backend disk store, browser blobs kept as `Blob` / `File` objects (not OPFS),
+incremental SHA-256 via `@noble/hashes`, windowed flow control, and a 4 GB
+configurable cap with a free-space check before receiving. First consumer:
+project export / import.
+
 **Wire.** JSON `blob_get {rid, hash}` / `blob_err {rid, reason}` plus binary
 frames `[u32 BE header length][JSON header {t:'blob_chunk', rid, i, n, size, mime}][payload]`
 (`encodeFrame` / `decodeFrame`), 32 KB chunks (`BLOB_CHUNK_BYTES`, under the
