@@ -104,7 +104,9 @@ describe('plugin field controls', () => {
       audio: { $blob: hash, mime: 'audio/wav', size: wav.length },
       volume: 1,
     });
-    expect(Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(wav)).toBe(true);
+    expect(
+      Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(wav)
+    ).toBe(true);
   });
 
   it('replies with the command error, a thrown message, or unknown_command', async () => {

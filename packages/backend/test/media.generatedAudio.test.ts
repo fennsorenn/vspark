@@ -64,7 +64,9 @@ describe('MediaControlManager.playAudio / stopCue', () => {
       volume: 1,
       audio: { $blob: hash, mime: 'audio/wav', size: wav.length },
     });
-    expect(Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(wav)).toBe(true);
+    expect(
+      Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(wav)
+    ).toBe(true);
   });
 
   it('stops a cue by id', () => {
