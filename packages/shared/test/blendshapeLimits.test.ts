@@ -15,6 +15,8 @@ import {
   matchesAnyPattern,
   normalizeBlendshapeLimits,
   DEFAULT_BLENDSHAPE_LIMITS,
+  DEFAULT_EMOTION_PATTERNS,
+  type ShapeOverlapTable,
   type BlendshapeLimitsConfig,
   type ExclusiveGroup,
 } from '../src/blendshapeLimits.js';
@@ -377,6 +379,7 @@ describe('normalizeBlendshapeLimits', () => {
     expect(normalizeBlendshapeLimits(undefined)).toEqual({
       enabled: true,
       groups: [],
+      overlap: { enabled: true },
       clamps: [],
     });
   });
@@ -488,5 +491,82 @@ describe('shipped defaults', () => {
   it('does not touch a neutral frame', () => {
     const raw = { aa: 0.8, blink: 1, happy: 0 };
     expect(applyBlendshapeLimits(raw, defaults())).toEqual(raw);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Emotion overlap (workstream H): an emotion caps the shapes it already shows
+// ─────────────────────────────────────────────────────────────────────────────
+describe('emotion overlap', () => {
+  // A VRoid-like table: joy already shows most of an open mouth and part of a
+  // blink; surprise shows some open mouth too.
+  const table: ShapeOverlapTable = {
+    happy: { jawOpen: 0.8, blink: 0.5, Fcl_ALL_Joy: 1 },
+    surprised: { jawOpen: 0.3 },
+  };
+  const only = (overlap: BlendshapeLimitsConfig['overlap']) => ({
+    overlap,
+  });
+
+  it('caps a tracked shape by what the active emotion already shows', () => {
+    const out = applyBlendshapeLimits(
+      { happy: 1, jawOpen: 0.9, blink: 0.2, mouthPucker: 0.7 },
+      only({}),
+      table
+    );
+    expect(out.jawOpen).toBeCloseTo(0.2); // 1 − 0.8
+    expect(out.blink).toBe(0.2); // under its cap 0.5: untouched
+    expect(out.mouthPucker).toBe(0.7); // not in the table
+    expect(out.happy).toBe(1); // the emotion itself is never capped
+  });
+
+  it('scales with the emotion weight and adds up over emotions', () => {
+    expect(
+      applyBlendshapeLimits({ happy: 0.5, jawOpen: 1 }, only({}), table).jawOpen
+    ).toBeCloseTo(0.6);
+    expect(
+      applyBlendshapeLimits(
+        { happy: 0.5, surprised: 1, jawOpen: 1 },
+        only({}),
+        table
+      ).jawOpen
+    ).toBeCloseTo(0.3); // 1 − (0.4 + 0.3)
+  });
+
+  it('strength, the switch, the emotion list and a missing table', () => {
+    const frame = { happy: 1, jawOpen: 1 };
+    expect(
+      applyBlendshapeLimits(frame, only({ strength: 0.5 }), table).jawOpen
+    ).toBeCloseTo(0.6);
+    expect(
+      applyBlendshapeLimits(frame, only({ enabled: false }), table).jawOpen
+    ).toBe(1);
+    expect(
+      applyBlendshapeLimits(frame, only({ emotions: ['sad'] }), table).jawOpen
+    ).toBe(1);
+    expect(applyBlendshapeLimits(frame, only({}), null).jawOpen).toBe(1);
+    expect(applyBlendshapeLimits(frame, only({})).jawOpen).toBe(1);
+  });
+
+  it('runs after the groups: a suppressed emotion holds back less', () => {
+    const out = applyBlendshapeLimits(
+      { happy: 0.5, angry: 1, jawOpen: 1 },
+      defaultBlendshapeLimits(),
+      table
+    );
+    // angry wins the emotion group → happy 0.5 × (1 − 1) = 0 → no cap from it
+    expect(out.happy).toBe(0);
+    expect(out.jawOpen).toBeGreaterThan(0.5);
+  });
+
+  it('is on for configs saved before it existed, and parses tolerantly', () => {
+    expect(normalizeBlendshapeLimits({}).overlap).toEqual({ enabled: true });
+    expect(
+      normalizeBlendshapeLimits({
+        overlap: { enabled: false, strength: 0.4, emotions: ['joy', 3] },
+      }).overlap
+    ).toEqual({ enabled: false, strength: 0.4, emotions: ['joy'] });
+    expect(DEFAULT_EMOTION_PATTERNS).toContain('Fcl_ALL_Joy');
+    expect(defaultBlendshapeLimits().overlap?.enabled).toBe(true);
   });
 });

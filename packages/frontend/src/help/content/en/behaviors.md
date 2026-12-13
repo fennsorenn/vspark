@@ -432,6 +432,19 @@ only be one thing at a time. *Normalise sum* is the gentler alternative: nothing
 wins outright, but if the group's expressions add up past 1 they are all scaled
 back until they fit.
 
+**Emotion overlap.** An emotion already shows part of other shapes: on many
+models a happy face has the mouth open and the eyes half closed. When face
+tracking then opens the mouth or blinks on top, the two add up and the face
+breaks — on a perfect-sync model the teeth can come out through the chin. With
+emotion overlap on (the default), an active emotion holds back every other
+shape by as much as it already shows of it: at full joy, tracking may only add
+the bit of mouth opening the joy face doesn't have yet, and talking or
+blinking still comes through on top. How much each emotion already shows is
+measured from the avatar's model file, once, when the behavior first runs, so
+there is nothing to calibrate. *Strength* scales the effect down; the list
+names which expressions count as emotions (all five presets by default; add
+your own custom emotion expressions here).
+
 **Clamp rules.** While a driver expression is active, a set of target shapes is
 capped into a reduced range. The two shipped rules both use joy as the driver:
 one holds back the eye-close and blink shapes, the other the mouth-open shapes

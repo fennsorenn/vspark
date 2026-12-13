@@ -17,6 +17,7 @@ import {
 } from '../../particleTextures';
 import { ARKIT_TO_FCL, ARKIT_TO_VRM, ARKIT_SHAPES } from '@vspark/shared/arkit';
 import {
+  DEFAULT_EMOTION_PATTERNS,
   defaultBlendshapeLimits,
   normalizeBlendshapeLimits,
   type BlendshapeLimitsConfig,
@@ -4768,6 +4769,7 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   );
   const groups = limits.groups ?? [];
   const clamps = limits.clamps ?? [];
+  const overlap = limits.overlap ?? {};
 
   const save = (next: BlendshapeLimitsConfig) => {
     const config = { ...comp.config, limits: next };
@@ -5007,6 +5009,56 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
         >
           + {t('blendshapeLimits.addGroup')}
         </button>
+      </CollapsibleSection>
+
+      {/* ── Emotion overlap ──────────────────────────────────────────────── */}
+      <CollapsibleSection
+        title={t('blendshapeLimits.overlapHeader')}
+        defaultCollapsed={false}
+      >
+        <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
+          {t('blendshapeLimits.overlapHint')}
+        </div>
+        <div style={{ ...limitCardStyle, marginTop: 6 }}>
+          <div style={limitRowStyle}>
+            <label style={{ ...limitRowStyle, flex: 1, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                className="vs-bslimits-overlap-enabled"
+                checked={overlap.enabled !== false}
+                onChange={(e) =>
+                  patch({ overlap: { ...overlap, enabled: e.target.checked } })
+                }
+              />
+              <span style={{ fontSize: 12, color: '#aaa' }}>
+                {t('blendshapeLimits.overlapEnabled')}
+              </span>
+            </label>
+            <span style={{ ...limitLabelStyle, width: 'auto' }}>
+              {t('blendshapeLimits.strength')}
+            </span>
+            <NumInput
+              className="vs-bslimits-overlap-strength"
+              value={overlap.strength ?? 1}
+              step={0.05}
+              min={0}
+              max={1}
+              style={{ width: 70 }}
+              onCommit={(v) => patch({ overlap: { ...overlap, strength: v } })}
+            />
+          </div>
+          <div style={{ fontSize: 10, color: '#666' }}>
+            {t('blendshapeLimits.overlapEmotions')}
+          </div>
+          <NameListEditor
+            values={overlap.emotions ?? [...DEFAULT_EMOTION_PATTERNS]}
+            listId={listId}
+            placeholder={t('blendshapeLimits.addName')}
+            onChange={(emotions) =>
+              patch({ overlap: { ...overlap, emotions } })
+            }
+          />
+        </div>
       </CollapsibleSection>
 
       {/* ── Clamp rules ──────────────────────────────────────────────────── */}

@@ -93,10 +93,38 @@ export interface ClampRule {
   max?: number;
 }
 
+/**
+ * How much of each shape an expression already contains, per model file
+ * (measured from its morph data, backend vrm/shapeOverlap.ts):
+ * `table[expression][shape]` in (0, 1].
+ */
+export type ShapeOverlapTable = Record<string, Record<string, number>>;
+
+/**
+ * While an emotion expression is on, other shapes may only add what the
+ * emotion doesn't already show: shape S is capped at
+ * `1 − strength × Σ overlap(E, S) × weight(E)` over the active emotions E.
+ * The overlap comes from the avatar's model file (`ShapeOverlapTable`); without
+ * one the rule does nothing.
+ */
+export interface OverlapRule {
+  /** Default `true`. */
+  enabled?: boolean;
+  /** How hard the rule bites, 0..1. Default 1. */
+  strength?: number;
+  /**
+   * Name patterns of the emotion expressions. Default: every emotion preset
+   * spelling (`DEFAULT_EMOTION_PATTERNS`).
+   */
+  emotions?: string[];
+}
+
 export interface BlendshapeLimitsConfig {
   /** Master switch. Default `true`. */
   enabled?: boolean;
   groups?: ExclusiveGroup[];
+  /** Emotion overlap; runs after the groups, before the clamps. */
+  overlap?: OverlapRule;
   clamps?: ClampRule[];
 }
 
@@ -106,6 +134,19 @@ export interface BlendshapeLimitsConfig {
 
 /** Every spelling of each emotion preset we know about, across VRM 1.0 / 0.x / VRoid. */
 const JOY_PATTERNS = ['happy', 'joy', 'Fcl_ALL_Joy'];
+const ANGRY_PATTERNS = ['angry', 'Fcl_ALL_Angry'];
+const SAD_PATTERNS = ['sad', 'sorrow', 'Fcl_ALL_Sorrow'];
+const RELAXED_PATTERNS = ['relaxed', 'fun', 'Fcl_ALL_Fun'];
+const SURPRISED_PATTERNS = ['surprised', 'Fcl_ALL_Surprised'];
+
+/** Every spelling of the five emotion presets (the overlap rule's default). */
+export const DEFAULT_EMOTION_PATTERNS: readonly string[] = [
+  ...JOY_PATTERNS,
+  ...ANGRY_PATTERNS,
+  ...SAD_PATTERNS,
+  ...RELAXED_PATTERNS,
+  ...SURPRISED_PATTERNS,
+];
 
 /**
  * Shipped defaults: the five emotion presets are mutually exclusive, and a full
@@ -124,25 +165,26 @@ export const DEFAULT_BLENDSHAPE_LIMITS: BlendshapeLimitsConfig = {
       strength: 1,
       members: [
         { id: 'joy', label: 'Joy / Happy', patterns: JOY_PATTERNS },
-        { id: 'angry', label: 'Angry', patterns: ['angry', 'Fcl_ALL_Angry'] },
+        { id: 'angry', label: 'Angry', patterns: ANGRY_PATTERNS },
         {
           id: 'sad',
           label: 'Sad / Sorrow',
-          patterns: ['sad', 'sorrow', 'Fcl_ALL_Sorrow'],
+          patterns: SAD_PATTERNS,
         },
         {
           id: 'relaxed',
           label: 'Relaxed / Fun',
-          patterns: ['relaxed', 'fun', 'Fcl_ALL_Fun'],
+          patterns: RELAXED_PATTERNS,
         },
         {
           id: 'surprised',
           label: 'Surprised',
-          patterns: ['surprised', 'Fcl_ALL_Surprised'],
+          patterns: SURPRISED_PATTERNS,
         },
       ],
     },
   ],
+  overlap: { enabled: true, strength: 1 },
   clamps: [
     {
       id: 'joy-eyes',
@@ -352,18 +394,55 @@ function _applyClamp(
 }
 
 /**
+ * The emotion overlap rule in place over `out`: every shape that isn't an
+ * emotion is capped by what the active emotions already show of it.
+ */
+function _applyOverlap(
+  rule: OverlapRule,
+  table: ShapeOverlapTable,
+  out: Record<string, number>,
+  names: readonly string[]
+): void {
+  if (rule.enabled === false) return;
+  const strength = _clamp01(_num(rule.strength, 1));
+  if (strength <= 0) return;
+  const emotionPatterns = rule.emotions ?? DEFAULT_EMOTION_PATTERNS;
+  const emotions: Array<{ row: Record<string, number>; weight: number }> = [];
+  const isEmotion = new Set<string>();
+  for (const n of matchNames(names, emotionPatterns)) {
+    isEmotion.add(n);
+    const weight = _clamp01(out[n] ?? 0);
+    const row = table[n];
+    if (row && weight > 0) emotions.push({ row, weight });
+  }
+  if (emotions.length === 0) return;
+  for (const n of names) {
+    if (isEmotion.has(n)) continue;
+    const v = out[n] ?? 0;
+    if (v <= 0) continue;
+    let shown = 0;
+    for (const e of emotions) shown += (e.row[n] ?? 0) * e.weight;
+    if (shown <= 0) continue;
+    const cap = Math.max(0, 1 - strength * shown);
+    if (v > cap) out[n] = cap;
+  }
+}
+
+/**
  * Run the limit rules over a blendshape frame and return the corrected weights.
  *
- * Exclusive groups run first (in declaration order), then clamp rules — so a
- * clamp's driver reads the weight the driver *ends up with* after losing or
- * winning its group, rather than the raw incoming value.
+ * Exclusive groups run first (in declaration order), then the emotion overlap
+ * rule (only with the avatar's `overlap` table), then clamp rules — so the
+ * overlap and a clamp's driver read the weight an emotion *ends up with* after
+ * losing or winning its group, rather than the raw incoming value.
  *
  * Only shapes present in `values` are ever touched; a rule naming a shape the
  * model doesn't drive is a silent no-op. The input is never mutated.
  */
 export function applyBlendshapeLimits(
   values: Readonly<Record<string, number>>,
-  config: BlendshapeLimitsConfig | null | undefined
+  config: BlendshapeLimitsConfig | null | undefined,
+  overlap?: ShapeOverlapTable | null
 ): Record<string, number> {
   const out: Record<string, number> = { ...values };
   if (!config || config.enabled === false) return out;
@@ -374,6 +453,8 @@ export function applyBlendshapeLimits(
   for (const group of config.groups ?? []) {
     if (group) _applyGroup(group, out, names);
   }
+  if (overlap && config.overlap)
+    _applyOverlap(config.overlap, overlap, out, names);
   for (const rule of config.clamps ?? []) {
     if (rule) _applyClamp(rule, out, names);
   }
@@ -451,9 +532,21 @@ export function normalizeBlendshapeLimits(
     }
   }
 
+  // Emotion overlap: on unless switched off — configs saved before the rule
+  // existed get it too.
+  const o = (
+    src.overlap && typeof src.overlap === 'object' ? src.overlap : {}
+  ) as Record<string, unknown>;
+  const overlap: OverlapRule = {
+    enabled: o.enabled !== false,
+    ...(typeof o.strength === 'number' ? { strength: o.strength } : {}),
+    ...(Array.isArray(o.emotions) ? { emotions: _strArray(o.emotions) } : {}),
+  };
+
   return {
     enabled: src.enabled !== false,
     groups,
+    overlap,
     clamps,
   };
 }
