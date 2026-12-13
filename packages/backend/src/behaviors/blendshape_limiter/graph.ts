@@ -7,6 +7,9 @@ import type { GraphDescriptor } from '@vspark/shared/signal';
  *
  *   Intercept Blendshapes → Expression Limits → Send Intercepted Blendshapes
  *
+ * The avatar's model overlap table (This Entity → Model Shape Overlap) feeds the
+ * emotion overlap rule.
+ *
  * The rule set is exposed as a `settings` (Settings) node
  * reading the behavior's `limits` field and wired into the Expression Limits
  * node — so the input is visible on the graph, not pulled from config behind the
@@ -33,6 +36,16 @@ export const BLENDSHAPE_LIMITER_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       kind: 'settings',
       position: { x: -300, y: 160 },
       defaultConfig: { field: 'limits', defaultValue: {} },
+    },
+    {
+      id: 'entity',
+      kind: 'scene_entity',
+      position: { x: -300, y: 300 },
+    },
+    {
+      id: 'overlap',
+      kind: 'model_shape_overlap',
+      position: { x: -60, y: 300 },
     },
     {
       id: 'limits',
@@ -67,6 +80,21 @@ export const BLENDSHAPE_LIMITER_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       fromPort: 'blendshapes',
       toNodeId: 'limits',
       toPort: 'blendshapes',
+      kind: 'value',
+    },
+    // The avatar's model file → its overlap table → limits node
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'overlap',
+      toPort: 'nodeId',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'overlap',
+      fromPort: 'overlap',
+      toNodeId: 'limits',
+      toPort: 'overlap',
       kind: 'value',
     },
     // Behavior settings: the rule set → limits node

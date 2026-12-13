@@ -262,7 +262,9 @@ Tests: playhead maths and drift correction as unit tests; e2e with two pages
 - It comes with a create-palette tile, settings, en/de translations, a help section
   and an e2e test.
 
-### H. Expression limits — `bugfix/expression-limits` (needs the user's input, O3)
+### H. Expression limits — `bugfix/expression-limits` (WIP)
+
+*Status: WIP (started 2026-12-13 on `bugfix/expression-limits`).*
 
 Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
 - no smoothing, so the winner of an exclusive group flips and the face pops;
@@ -270,7 +272,25 @@ Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
 - no ARKit perfect-sync names in the default patterns;
 - `defaultExpressions` bypass it.
 
-What to fix depends on which of these the user sees.
+**The user's problem (O3, answered 2026-12-13):** with a perfect-sync (ARKit) model, an
+emotion expression (e.g. happy) already has the mouth open in its own pose, and the
+face-tracking shapes that produced the emotion open it again on top. The sum distorts
+the face (teeth through the chin). The existing Expression Limits clamps do not
+address this.
+
+**Decided** (user, 2026-12-13):
+- **Overlap table per model file.** For each emotion expression and each other
+  expression / morph target, measure how much of that shape the emotion already
+  contains: the projection of the emotion's vertex deltas onto the shape's vertex
+  deltas, over all meshes. Measured in the **backend** from the VRM file (glTF morph
+  data) and stored per model file — not in the browser.
+- **New rule "emotion overlap"** in the Expression Limits behavior, running in the
+  backend, **on by default**: a tracked shape is capped at
+  1 − Σ(overlap × emotion weight).
+- **Deferred:** the other weaknesses listed above (no smoothing, hard ceiling instead
+  of scaling, no ARKit names in the defaults, the `defaultExpressions` bypass).
+
+Implementation details are not settled yet.
 
 ### I. Settings window and audio output — `feature/settings-window`, `feature/audio-output`
 
@@ -338,6 +358,9 @@ Notes:
 - **O3** Expression limits: which problem shows — popping between emotions, blinks
   blocked while smiling, or the mouth stuck while talking and smiling? Is the model a
   perfect-sync (ARKit) model?
+  *Answered (user, 2026-12-13):* a perfect-sync (ARKit) model; the mouth opens twice
+  (emotion pose + tracked shapes) and distorts the face. See
+  [H](#h-expression-limits--bugfixexpression-limits-wip).
 - **O4** Release: a minor release per finished workstream, or one release at the end
   of the pass?
 
