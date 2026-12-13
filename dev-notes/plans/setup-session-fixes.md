@@ -262,9 +262,11 @@ Tests: playhead maths and drift correction as unit tests; e2e with two pages
 - It comes with a create-palette tile, settings, en/de translations, a help section
   and an e2e test.
 
-### H. Expression limits — `bugfix/expression-limits` (WIP)
+### H. Expression limits — `bugfix/expression-limits` (done)
 
-*Status: WIP (started 2026-12-13 on `bugfix/expression-limits`).*
+*Status: done — merged into `dev` as `2da170a2` (feature commit `f774b5ef`), 2026-12-13.
+Pending: the user's live check with their perfect-sync model (not on disk in the
+implementing session, so only the user's VRoid models were measured).*
 
 Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
 - no smoothing, so the winner of an exclusive group flips and the face pops;
@@ -289,8 +291,35 @@ address this.
   1 − Σ(overlap × emotion weight).
 - **Deferred:** the other weaknesses listed above (no smoothing, hard ceiling instead
   of scaling, no ARKit names in the defaults, the `defaultExpressions` bypass).
+- **No shipped VRoid default table.** The user first asked for a built-in overlap
+  table for VRoid models; accepting measurement in the backend from the model file
+  made it unnecessary, so none ships.
+- **On by default** also for existing behaviors: configs saved before the rule
+  existed get it switched on (`normalizeBlendshapeLimits` treats a missing
+  `overlap` as enabled).
 
-Implementation details are not settled yet.
+**What shipped** (descriptive — see
+[component-managers.md](../modules/component-managers.md#blendshapelimitermanager--blendshape_limitermanagerts)
+for detail):
+- `packages/backend/src/vrm/shapeOverlap.ts` measures a `ShapeOverlapTable`
+  (`table[expression][shape]`) from the GLB's morph data; the new signal node
+  `model_shape_overlap` feeds it into `blendshape_limits`' new `overlap` input.
+  The `BLENDSHAPE_LIMITER_TEMPLATE` gained `scene_entity → model_shape_overlap`.
+  The table is cached in memory per file (path + size + mtime) and measured off the
+  frame path; it is not persisted, so it is re-measured after a backend restart
+  (~90–160 ms per VRoid model).
+- Rule (in `@vspark/shared/blendshapeLimits`): every non-emotion shape S is capped at
+  `max(0, 1 − strength · Σ_E overlap(E,S) · weight(E))`; runs after the groups,
+  before the clamps. Emotions themselves are untouched.
+- Overlap is a per-vertex projection clamped per vertex. Implementer's note: a plain
+  global projection was tried first and saturated at 1 for VRoid's whole-face
+  emotions.
+- Editor "Emotion overlap" section in the Expression Limits panel (switch, strength,
+  emotion name list); help paragraph in `#expression-limits`.
+- Measured on the user's VRoid model (Fenn.vrm): happy shows `aa` 0.93 and blink
+  0.65; surprised `aa` 0.77, blink 0; relaxed / sad / angry little mouth. The old
+  hand-tuned joy clamps (blink 0.5, mouth 0.6) are unchanged and still apply after
+  the overlap rule.
 
 ### I. Settings window and audio output — `feature/settings-window`, `feature/audio-output`
 
@@ -360,7 +389,7 @@ Notes:
   perfect-sync (ARKit) model?
   *Answered (user, 2026-12-13):* a perfect-sync (ARKit) model; the mouth opens twice
   (emotion pose + tracked shapes) and distorts the face. See
-  [H](#h-expression-limits--bugfixexpression-limits-wip).
+  [H](#h-expression-limits--bugfixexpression-limits-done).
 - **O4** Release: a minor release per finished workstream, or one release at the end
   of the pass?
 
