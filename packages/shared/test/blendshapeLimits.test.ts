@@ -16,6 +16,7 @@ import {
   normalizeBlendshapeLimits,
   DEFAULT_BLENDSHAPE_LIMITS,
   DEFAULT_EMOTION_PATTERNS,
+  DEFAULT_OVERLAP_EMOTIONS,
   DEFAULT_SHIFT_PATTERNS,
   nnls,
   type ShapeOverlapTable,
@@ -547,10 +548,34 @@ describe('emotion overlap', () => {
       applyBlendshapeLimits(frame, only({ enabled: false }), model).jawOpen
     ).toBe(1);
     expect(
-      applyBlendshapeLimits(frame, only({ emotions: ['sad'] }), model).jawOpen
+      applyBlendshapeLimits(
+        frame,
+        only({ emotions: [{ id: 's', patterns: ['sad'] }] }),
+        model
+      ).jawOpen
     ).toBe(1);
     expect(applyBlendshapeLimits(frame, only({}), null).jawOpen).toBe(1);
     expect(applyBlendshapeLimits(frame, only({})).jawOpen).toBe(1);
+  });
+
+  it('each emotion’s own strength scales what it holds back', () => {
+    const emotions = [
+      { id: 'joy', patterns: ['happy'], strength: 0.5 },
+      { id: 'surprised', patterns: ['surprised'], strength: 0 },
+    ];
+    // happy at 1, own strength ½ → like happy at ½: cap 1 − 0.4.
+    expect(
+      applyBlendshapeLimits({ happy: 1, jawOpen: 1 }, only({ emotions }), model)
+        .jawOpen
+    ).toBeCloseTo(0.6);
+    // Strength 0: holds back nothing, but is still an emotion (never capped).
+    const out = applyBlendshapeLimits(
+      { surprised: 1, happy: 0, jawOpen: 1 },
+      only({ emotions }),
+      model
+    );
+    expect(out.jawOpen).toBe(1);
+    expect(out.surprised).toBe(1);
   });
 
   it('runs after the groups: a suppressed emotion holds back less', () => {
@@ -570,7 +595,31 @@ describe('emotion overlap', () => {
       normalizeBlendshapeLimits({
         overlap: { enabled: false, strength: 0.4, emotions: ['joy', 3] },
       }).overlap
-    ).toEqual({ enabled: false, strength: 0.4, emotions: ['joy'] });
+    ).toEqual({
+      enabled: false,
+      strength: 0.4,
+      // A list saved before emotions had their own strength: one entry each.
+      emotions: [{ id: 'emotion-0', patterns: ['joy'] }],
+    });
+    expect(
+      normalizeBlendshapeLimits({
+        overlap: {
+          emotions: [
+            { id: 'joy', label: 'Joy', patterns: ['happy', 1], strength: 0.3 },
+            7,
+          ],
+        },
+      }).overlap?.emotions
+    ).toEqual([
+      { id: 'joy', label: 'Joy', patterns: ['happy'], strength: 0.3 },
+    ]);
+    expect(DEFAULT_OVERLAP_EMOTIONS.map((e) => e.id)).toEqual([
+      'joy',
+      'angry',
+      'sad',
+      'relaxed',
+      'surprised',
+    ]);
     expect(
       normalizeBlendshapeLimits({ overlap: { shift: ['aa', null] } }).overlap
     ).toEqual({ enabled: true, shift: ['aa'] });
@@ -616,6 +665,15 @@ describe('emotion overlap', () => {
       expect(out.Fcl_MTH_E).toBeCloseTo(-0.2);
       expect(out.blink).toBeCloseTo(0.4); // not a mouth shape: capped, 1 − 0.6
       expect(out.happy).toBe(1);
+    });
+
+    it('an emotion’s own strength scales its shift', () => {
+      const out = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_A: 0 },
+        only({ emotions: [{ id: 'joy', patterns: ['happy'], strength: 0.5 }] }),
+        m
+      );
+      expect(out.Fcl_MTH_A).toBeCloseTo(-0.4);
     });
 
     it('scales with the emotion weight and the strength', () => {
