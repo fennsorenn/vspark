@@ -266,8 +266,9 @@ Tests: playhead maths and drift correction as unit tests; e2e with two pages
 
 *Status: done — merged into `dev` as `2da170a2` (feature commit `f774b5ef`), 2026-12-13.
 Follow-up "shift instead of cap" (below) merged as `d92664a5` (fix commit `7903e2c7`),
-2026-12-13. Pending: the user's live check of the shift. The user's models are VRoid
-models.*
+2026-12-13. Follow-up "per-emotion strength" (below) merged as `fe52d0e9` (feature commit
+`dd5ef653`), 2026-12-13. Pending: the user's live check of the shift. The user's models
+are VRoid models.*
 
 > Correction (2026-12-13): earlier versions of this section said the user's model is a
 > perfect-sync (ARKit) model. That was wrong — the user does not have a perfect-sync
@@ -369,6 +370,34 @@ What shipped (descriptive — detail in
   + 0.29·`Fcl_MTH_O` (the rest is smile that no vowel covers).
 - Panel: a second name list "Shifted shapes" in the Emotion overlap section; en/de
   strings (`overlapShift`) and the help text updated.
+
+**Follow-up: per-emotion strength** (feature commit `dd5ef653`, merged into `dev` as
+`fe52d0e9`, 2026-12-13).
+
+Problem: renders showed surprised losing its open mouth entirely under the shift (on
+VRoid its mouth is almost all vowel shapes). User's request: "add a slider per
+expression to reduce the limiting effect".
+
+**Decided** (user, 2026-12-13, chosen from two layouts): one row per emotion with one
+strength slider, not one slider per spelling.
+
+What shipped (descriptive — detail in
+[component-managers.md](../modules/component-managers.md#blendshapelimitermanager--blendshape_limitermanagerts)):
+- `OverlapRule.emotions` is now `OverlapEmotion[]` (`{ id, label?, patterns, strength? }`,
+  was `string[]`), default `DEFAULT_OVERLAP_EMOTIONS` (joy, angry, sad, relaxed,
+  surprised with their spellings); `DEFAULT_EMOTION_PATTERNS` remains as the flattened
+  list. A row's strength (0..1, default 1) multiplies the emotion's weight, so it
+  scales both the shift and the cap, on top of the rule's overall strength. A name
+  matched by two rows belongs to the first. Strength 0 holds back nothing, but the
+  expression still counts as an emotion (it is never shifted or capped itself).
+- `normalizeBlendshapeLimits` converts an old saved `emotions: string[]` into one row
+  per name.
+- Panel: emotion rows (name, spellings, strength slider, remove ×) and "+ Add emotion";
+  handles `vs-bslimits-overlap-emotion-label` / `-emotion-strength` /
+  `-emotion-remove` / `-add-emotion`, blessed and covered in
+  `e2e/tests/cov-expression-limits.spec.ts`. en/de strings (`addEmotion`,
+  `newEmotion`, updated `overlapEmotions`); help `#expression-limits` explains the
+  slider (e.g. keeping more of surprised's open mouth).
 
 ### I. Settings window and audio output — `feature/settings-window`, `feature/audio-output`
 

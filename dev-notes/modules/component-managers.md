@@ -518,9 +518,24 @@ template mechanism; hand-edited ones show "template update available".
   - **Capped** (everything else, e.g. the eyes): `max(0, 1 − strength ·
     Σ_E overlap(E,S) · weight(E))`, as before.
 
-  `emotions` are name patterns, defaulting to `DEFAULT_EMOTION_PATTERNS` (every
-  spelling of the five emotion presets). Needs the avatar's `ShapeModel` (see
-  below); without one the rule is a no-op.
+  `emotions` is a list of `OverlapEmotion { id, label?, patterns, strength? }`
+  rows, defaulting to `DEFAULT_OVERLAP_EMOTIONS` (joy / angry / sad / relaxed /
+  surprised, each with its spellings); `DEFAULT_EMOTION_PATTERNS` is still
+  exported as the flattened pattern list. `weight(E)` above is the expression's
+  frame weight times its row's `strength` (0..1, default 1), so a row's strength
+  scales both its shift and its cap, on top of the rule's overall `strength`. A
+  name matched by two rows belongs to the first. A row at strength 0 holds back
+  nothing, but its expressions still count as emotions, so they are never
+  shifted or capped themselves. `normalizeBlendshapeLimits` converts an old
+  saved `emotions: string[]` into one row per name (`{ id: 'emotion-<i>',
+  patterns: [name] }`). Needs the avatar's `ShapeModel` (see below); without one
+  the rule is a no-op.
+
+  **Decided** (user, 2026-12-13, chosen from two layouts): the per-emotion
+  strength is one value per emotion row, not one per spelling. Motivation: renders
+  showed surprised losing its open mouth entirely under the shift (on VRoid its
+  mouth is almost all vowel shapes), and the user asked for "a slider per
+  expression to reduce the limiting effect".
 
   **Negative values reach the viewer as morphs.** three-vrm clamps expression
   weights to 0..1 (`setValue` → saturate), so a lowered expression (e.g. `aa`)
@@ -613,12 +628,12 @@ partially-typed JSON document degrades to "fewer rules" instead of a crashed
 graph. The frontend uses the same function to render the panel.
 
 **BehaviorKind**: `@BehaviorKind({ kind: 'blendshape_limiter', label: 'Expression Limits', icon: '🚦', applicableTo: ['avatar'] })`.
-Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)); its "Emotion overlap" section uses handles `vs-bslimits-overlap-enabled` / `vs-bslimits-overlap-strength` and the shared `NameListEditor` for the emotion names and the "Shifted shapes" list (`overlap.shift`).
+Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)); its "Emotion overlap" section uses handles `vs-bslimits-overlap-enabled` / `vs-bslimits-overlap-strength`, one row per emotion (name input `vs-bslimits-overlap-emotion-label`, a `NameListEditor` for its spellings, strength slider `vs-bslimits-overlap-emotion-strength`, remove `vs-bslimits-overlap-emotion-remove`), an "+ Add emotion" button `vs-bslimits-overlap-add-emotion`, and the shared `NameListEditor` for the "Shifted shapes" list (`overlap.shift`).
 
 Tests: `packages/shared/test/blendshapeLimits.test.ts` (emotion overlap block),
 `packages/backend/test/vrm.shapeOverlap.test.ts` (synthetic GLB incl. sparse
 accessor, VRM 0.x, compressed → null, async cache, node, template),
-`e2e/tests/cov-expression-limits.spec.ts` (overlap switch + strength).
+`e2e/tests/cov-expression-limits.spec.ts` (overlap switch + strength, emotion rows: label, strength, add, remove).
 
 ## EmotionDetectionManager — `emotion_detection/manager.ts`
 
