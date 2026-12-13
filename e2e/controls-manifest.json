@@ -54,7 +54,7 @@
   "components/LanguageSwitcher.tsx": "d586bfbab528",
   "components/LearnedPreviewWindow.tsx": "60b97517bce4",
   "components/MediaInputWindow.tsx": "8117a46eaf4a",
-  "components/ProjectArchive.tsx": "fe5b53461243",
+  "components/ProjectArchive.tsx": "ca00d38912a2",
   "components/Toasts.tsx": "5238672a38e7",
   "help/DocViewer.tsx": "f02318b50cef",
   "help/HelpButton.tsx": "38c771dcd466",

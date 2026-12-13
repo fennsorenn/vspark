@@ -73,7 +73,7 @@ function Switch(props: {
     >
       <input
         type="checkbox"
-        className={props.className}
+        className={`vs-project-export-switch ${props.className}`}
         checked={props.checked}
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.target.checked)}
