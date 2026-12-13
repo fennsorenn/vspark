@@ -169,6 +169,8 @@ export const createProjectSchema = z
   .object({
     name: z.string().min(1),
     description: z.string().optional(),
+    /** Start switched on (default) or off. */
+    active: z.boolean().optional(),
   })
   .openapi('CreateProject');
 
@@ -176,6 +178,8 @@ export const updateProjectSchema = z
   .object({
     name: z.string().min(1).optional(),
     description: z.string().nullable().optional(),
+    /** Switch the project on or off: an inactive project runs nothing. */
+    active: z.boolean().optional(),
   })
   .openapi('UpdateProject');
 

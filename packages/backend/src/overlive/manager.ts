@@ -21,6 +21,7 @@
  * (JSON). Encryption-at-rest is required before multi-user — flagged in
  * ARCHITECTURE.md.
  */
+import { isProjectActive } from '../projects/activation.js';
 import { OverliveKit, type AdapterStateSnapshot } from '@overlive/core';
 import { TwitchAdapter } from '@overlive/twitch';
 import { SEAdapter } from '@overlive/se';
@@ -180,9 +181,10 @@ export class OverliveManager {
     // Drop the cached default and warn state so subsequent events re-query.
     this.defaultAccountByProject.delete(projectId);
     this.warnedNoDefault.delete(projectId);
-    const rows = this.loadAccounts(projectId);
+    // An inactive project connects nothing (projects/activation.ts).
+    const rows = isProjectActive(projectId) ? this.loadAccounts(projectId) : [];
     if (rows.length === 0) {
-      // No accounts → tear down kit if it exists.
+      // No accounts (or switched off) → tear down kit if it exists.
       const entry = this.projects.get(projectId);
       if (entry) {
         await entry.kit.disconnect();

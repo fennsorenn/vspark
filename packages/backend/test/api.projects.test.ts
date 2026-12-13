@@ -12,7 +12,7 @@ describe('projects API', () => {
   let app: Express;
 
   beforeEach(async () => {
-    ({ app } = await makeTestApp());
+    ({ app } = await makeTestApp({ mesh: true }));
   });
 
   it('starts with no projects', async () => {

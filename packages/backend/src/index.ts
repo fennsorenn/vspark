@@ -375,12 +375,24 @@ async function start() {
   const { actionLifecycle } = await import('./actions/lifecycle.js');
   actionLifecycle.bootSync();
   logicManager.startAllEnabled();
+  // A project switched on or off: its graphs, chat and OBS connections and
+  // autoplay clips follow (behavior managers and plugins are handled in
+  // projects/activation.ts itself).
+  const { onProjectActivation } = await import('./projects/activation.js');
+  onProjectActivation((projectId) => logicManager.reconcileProject(projectId));
+  const { reconcileProjectClips } = await import('./track_clips/lifecycle.js');
+  onProjectActivation((projectId, active) =>
+    reconcileProjectClips(projectId, active)
+  );
+  const { evaluateAutoplay } = await import('./media_control/autoplay.js');
+  onProjectActivation(() => evaluateAutoplay());
 
   // Overlive integration — one shared kit per project with configured accounts.
   // See dev-notes/modules/overlive.md.
   const { initOverliveManager } = await import('./overlive/manager.js');
   const overliveManager = initOverliveManager(wsSync);
   await overliveManager.startAll();
+  onProjectActivation((projectId) => overliveManager.refreshProject(projectId));
 
   // Render-client lifecycle — client_hello / disconnect → client_lifecycle
   // nodes. vspark-native: works for a plain browser tab, no OBS needed.
@@ -398,6 +410,7 @@ async function start() {
   const { initObsWsManager } = await import('./obs/ws_manager.js');
   const obsWsManager = initObsWsManager(wsSync);
   obsWsManager.startAll();
+  onProjectActivation((projectId) => obsWsManager.refreshProject(projectId));
   // "Add to OBS" in the compose scene settings: obs_command requests from tabs.
   {
     const { setObsCommandHandler } = await import('./mesh/obsCommands.js');

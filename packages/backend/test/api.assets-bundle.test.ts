@@ -43,7 +43,7 @@ describe('Live2D bundle upload', () => {
   let projectId: string;
 
   beforeEach(async () => {
-    ({ app } = await makeTestApp());
+    ({ app } = await makeTestApp({ mesh: true }));
     const res = await request(app)
       .post('/api/projects')
       .send({ name: 'Live2DProject' });
