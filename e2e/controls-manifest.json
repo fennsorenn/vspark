@@ -54,10 +54,11 @@
   "components/LanguageSwitcher.tsx": "d586bfbab528",
   "components/LearnedPreviewWindow.tsx": "60b97517bce4",
   "components/MediaInputWindow.tsx": "8117a46eaf4a",
+  "components/ProjectArchive.tsx": "fe5b53461243",
   "components/Toasts.tsx": "5238672a38e7",
   "help/DocViewer.tsx": "f02318b50cef",
   "help/HelpButton.tsx": "38c771dcd466",
   "help/HelpWindow.tsx": "def345aefb39",
   "pages/DocsPage.tsx": "38c771dcd466",
-  "pages/Home.tsx": "cd80249be772"
+  "pages/Home.tsx": "fd580e68de58"
 }
