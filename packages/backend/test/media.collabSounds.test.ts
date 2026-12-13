@@ -155,7 +155,9 @@ describe('collab sound sharing', () => {
       audio: { $blob: hash, mime: 'audio/wav', size: bytes.length },
     });
     expect(sent[0].doc).not.toHaveProperty('assetId');
-    expect(Buffer.from(meshBlobs()!.get(hash)!.bytes).equals(bytes)).toBe(true);
+    expect(
+      Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(bytes)
+    ).toBe(true);
 
     cues.length = 0;
     sent.length = 0;

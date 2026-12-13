@@ -18,6 +18,14 @@
  * restart re-derives the same deterministic ordering.
  */
 import type { IncomingMessage } from 'http';
+import {
+  DiskBlobStore,
+  nodeSha256,
+  DEFAULT_BLOB_CACHE_BYTES,
+  removeStaleBlobDirs,
+} from './diskBlobStore.js';
+import { getInstallDir } from '../routes/update.js';
+import { join as joinPath } from 'node:path';
 import type { Duplex } from 'stream';
 import {
   createMeshPeer,
@@ -58,6 +66,10 @@ import {
   resetMeshPluginCatalog,
 } from './pluginCatalog.js';
 import { initMeshObsCommands, resetMeshObsCommands } from './obsCommands.js';
+import {
+  initMeshProjectArchive,
+  resetMeshProjectArchive,
+} from './projectArchiveCommands.js';
 import {
   initMeshHotkeyCommands,
   resetMeshHotkeyCommands,
@@ -732,6 +744,23 @@ export function grantTabs(
 }
 
 /** Create + hydrate the backend mesh peer. Idempotent. */
+/** Where the blob cache lives: `<install dir>/blob-cache/<pid>`, or under
+ *  VSPARK_BLOBS_DIR (tests, custom installs). One folder per process, so two
+ *  backends on one install (or parallel test workers) never empty each
+ *  other's; folders of processes that are gone are removed. */
+function blobCacheDir(): string {
+  const base =
+    process.env.VSPARK_BLOBS_DIR ?? joinPath(getInstallDir(), 'blob-cache');
+  removeStaleBlobDirs(base);
+  return joinPath(base, String(process.pid));
+}
+
+/** Cap of the blob cache in bytes (VSPARK_BLOB_CACHE_BYTES overrides). */
+function blobCacheBytes(): number {
+  const v = Number(process.env.VSPARK_BLOB_CACHE_BYTES);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_BLOB_CACHE_BYTES;
+}
+
 export function initBackendMesh(): MeshPeer {
   if (_peer) return _peer;
   const { peerId } = getIdentity();
@@ -750,6 +779,10 @@ export function initBackendMesh(): MeshPeer {
     identity: { peerId },
     models: MODELS,
     transports: [_transport],
+    // Blobs on disk, hashed with node:crypto (streaming blobs; project
+    // export / import moves files of any size up to the 4 GiB default cap).
+    blobStore: new DiskBlobStore(blobCacheDir(), blobCacheBytes()),
+    hasher: nodeSha256,
   });
 
   for (const b of BINDINGS) bindCollection(peer, peerId, b);
@@ -770,6 +803,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshPlugins(peer);
   initMeshPluginCatalog(peer);
   initMeshObsCommands(peer);
+  initMeshProjectArchive(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
   initAudioOutput(peer);
@@ -804,6 +838,7 @@ export function resetBackendMesh(): void {
   resetMeshPlugins();
   resetMeshPluginCatalog();
   resetMeshObsCommands();
+  resetMeshProjectArchive();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetAudioOutput();

@@ -620,7 +620,8 @@ App-level users (each a tab → own-server command, answered by the server, gran
 the server's own tabs only): `plugin_command` (Settings → Plugins tab, see
 [plugins.md](plugins.md)) and `obs_command` (Add to OBS, see
 [obs.md](obs.md#3-tab--obs-commands--obs_command); branch
-`feature/obs-add-compose-scene`, not yet in `dev`).
+`feature/obs-add-compose-scene`, not yet in `dev`) and `project_archive` (project
+export / import, see [project-archive.md](project-archive.md)).
 
 ### Subscriptions and grant delivery
 
@@ -911,7 +912,9 @@ reference the blob, at egress — see [Blobs](#blobs).
 
 **Status: Implemented** (released in vspark v0.17.0; W5 core of
 [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md), plan
-[plans/mesh-blobs.md](../plans/mesh-blobs.md)). Code: `packages/mesh/src/blobs.ts`
+[plans/mesh-blobs.md](../plans/mesh-blobs.md)). Streaming, disk-backed blobs
+implemented on branch `feature/streaming-blobs-export` (plan
+[plans/project-export-import.md](../plans/project-export-import.md) Part 1). Code: `packages/mesh/src/blobs.ts`
 (`BlobService`), wired into `MeshPeer` (`peer.ts`) and the wire (`wire.ts`).
 
 Content-addressed bytes on the mesh links. A document references bytes with a
@@ -920,11 +923,17 @@ Content-addressed bytes on the mesh links. A document references bytes with a
 `packages/shared/src/types.ts`).
 
 ```ts
-peer.blobs.put(bytes, mime, { ttlMs })            // async: hashes with crypto.subtle → BlobRef
-peer.blobs.putHashed(hash, bytes, mime, { ttlMs }) // sync: caller already hashed (e.g. node:crypto)
-peer.blobs.fetch(ref | hash): Promise<StoredBlob>  // local store, else over the mesh
-peer.blobs.get(hash): StoredBlob | undefined       // local store only
+peer.blobs.put(bytes, mime, { ttlMs })             // async: hashes → BlobRef (small blobs)
+peer.blobs.putHashed(hash, bytes, mime, { ttlMs })  // sync: caller already hashed (e.g. node:crypto)
+peer.blobs.putStream(source, mime, { ttlMs, onProgress }) // large: reads `source` in ranges, hashes as it goes
+peer.blobs.ensure(ref | hash, { onProgress }): Promise<BlobStat> // stream into the local store, no whole-buffer load
+peer.blobs.fetch(ref | hash): Promise<StoredBlob>   // whole bytes, ≤ 256 MB (MAX_INLINE_BLOB_BYTES)
+peer.blobs.stat(hash): BlobStat | undefined         // local only
+peer.blobs.read(hash, offset, length): Promise<Uint8Array> // a range of a local blob
 ```
+
+The synchronous `get()` was removed (stores may be async / disk-backed).
+`blobSource(Blob)` / `bytesSource(Uint8Array)` build a `BlobSource`.
 
 **Access — derived at egress.** **Decided (user, 2026-12-07).** In
 `MeshPeer.transmit`, after projection, a non-lossy message whose content
@@ -940,15 +949,48 @@ own name and serves it from its cache (**pull-through**), so bytes only pass the
 two endpoints' servers (principle 8). The hash is verified before caching. Idle
 timeout per source 15 s (`BLOB_IDLE_TIMEOUT_MS`), then the next source.
 
-**Store.** `MemoryBlobStore`: TTL per entry (default 10 min,
-`DEFAULT_BLOB_TTL_MS`) and a 256 MB LRU cap; pluggable via
-`MeshPeerConfig.blobStore` (`BlobStore` interface). Max blob 64 MB
-(`MAX_BLOB_BYTES`). There is no disk-backed store yet.
+**Hashing.** Incremental SHA-256 (`createSha256`, `@noble/hashes`, a dependency
+of `@vspark/mesh`), updated chunk by chunk; injectable via `MeshPeerConfig.hasher`.
+The backend passes `node:crypto` (`nodeSha256`).
 
-**Wire.** JSON `blob_get {rid, hash}` / `blob_err {rid, reason}` plus binary
-frames `[u32 BE header length][JSON header {t:'blob_chunk', rid, i, n, size, mime}][payload]`
+**Stores.** `BlobStore` is ranged: `stat` / `read(offset, len)` / `put` (small) /
+`writer(size, mime)` → `BlobWriter` (`write` / `commit` / `abort`). Bytes are
+written as they arrive, never preallocated. `LruStore` is the exported base
+(TTL per entry, default 10 min `DEFAULT_BLOB_TTL_MS`, LRU cap, `dropped()` hook).
+Pluggable via `MeshPeerConfig.blobStore`.
+- `MemoryBlobStore` — default, 256 MB cap.
+- `BlobObjectStore` — holds `Blob` / `File` objects (the browser keeps big Blobs
+  on disk itself); `putBlob`, `blobOf`. Tabs use it, exposed as
+  `MeshHandles.blobStore` (`frontend/src/mesh/peer.ts`).
+- `DiskBlobStore` (backend, `packages/backend/src/mesh/diskBlobStore.ts`) —
+  `<install>/blob-cache/<pid>/` (base overridable with `VSPARK_BLOBS_DIR`; vitest
+  points it at a tmp dir), one folder per process. On start it empties its own
+  folder and removes folders of dead pids (`removeStaleBlobDirs`). Blobs ≤ 1 MB
+  stay in memory; larger ones go to a temp file renamed on commit. LRU cap 16 GiB
+  (`VSPARK_BLOB_CACHE_BYTES`); `writer()` refuses a blob that would leave less than
+  512 MB of free disk. `blob-cache/` is gitignored.
+
+**Limits.** `MAX_BLOB_BYTES` 4 GiB, configurable (`MeshPeerConfig.maxBlobBytes`).
+A store without room throws `too_large` from `writer()`; that fetch does not
+retry other sources.
+
+**Decided (user, 2026-12-13)** ([plans/project-export-import.md](../plans/project-export-import.md)):
+a ranged / streaming `BlobStore`, a backend disk store, browser blobs as `Blob` /
+`File` objects (not OPFS), incremental hashing via `@noble/hashes` (Node may use
+`node:crypto`), windowed flow control, a 4 GB configurable cap with a free-space
+check before receiving.
+
+**Wire.** JSON `blob_get {rid, hash, offset, window}` / `blob_more {rid, upTo}` /
+`blob_cancel {rid}` / `blob_err {rid, reason}` plus binary frames
+`[u32 BE header length][JSON header {t:'blob_chunk', rid, i, n, size, mime}][payload]`
 (`encodeFrame` / `decodeFrame`), 32 KB chunks (`BLOB_CHUNK_BYTES`, under the
 WebRTC 64 KB message limit).
+
+**Flow control.** The receiver grants a window of chunks (`BLOB_WINDOW_CHUNKS` =
+64, 2 MB) and re-grants credit with `blob_more` after half a window is written, so
+the sender never queues the whole blob. `offset` lets a fetch resume from where it
+stopped. A `blob_get` without `window` (older peers) gets every chunk at once.
+Measured: 67 MB tab → server over ws at ~93 MB/s (`mesh-transports` ws test).
 
 **Transport SPI.** `PeerLink.sendBinary?(frame)` and
 `TransportHandlers.binary?(peerId, frame)` (`transport.ts`). Implemented in the
@@ -962,12 +1004,16 @@ blob protocol doesn't depend on that ordering.
 
 **Consumers.** Generated audio on sound cues
 ([media.md](media.md#generated-audio-plugin-generated-sound)), including the
-scene-scoped copies for collaborators. Not yet on blobs: uploads, thumbnails,
-screenshots, local sound assets (still `/uploads`), the legacy `_blob_*` asset
-transfer (W7).
+scene-scoped copies for collaborators; project export / import (the `.vspark`
+file travels as one streaming blob, see [project-archive.md](project-archive.md)).
 
-Tests: `packages/mesh/test/blobs.test.ts`, `packages/mesh-transports/test/{ws,webrtc,pacing}.test.ts`,
-`packages/backend/test/multiplayer.meshBinary.test.ts`.
+**Remaining gaps.** Pull-through still fetches a blob fully before serving it (not
+progressive). Uploads, thumbnails, screenshots and local sound assets are still on
+`/uploads`, and the legacy `_blob_*` asset transfer remains (W7).
+
+Tests: `packages/mesh/test/blobs.test.ts` (incl. streaming, flow control, compat),
+`packages/mesh-transports/test/{ws,webrtc,pacing}.test.ts`,
+`packages/backend/test/multiplayer.meshBinary.test.ts`, `packages/backend/test/mesh.diskBlobStore.test.ts`.
 
 ## Tab authentication
 
@@ -1621,6 +1667,7 @@ lost to its own copy of the document.
 - `packages/backend/src/mesh/status.ts` — the `server_status` collection and its `publishStatus` / `publishTracking` / `clearStatus` / `clearStatusOf` helpers.
 - `packages/backend/src/mesh/variables.ts` — the `runtime_variable` collection (short-lived graph variables); read/write through `variables/store.ts`.
 - `packages/backend/src/auth/clients.ts`, `auth/routes.ts` — tab credentials, pairing code, enrollment routes.
+- `packages/backend/src/mesh/diskBlobStore.ts` — the backend's disk-backed `BlobStore` (see [Blobs](#blobs)).
 - `packages/backend/src/mesh/assets.ts` — `initMeshAssets()`: mid-session asset fetch for mesh docs with unresolvable file paths (COLLAB + PLACE paths; inert without multiplayer).
 - `packages/frontend/src/mesh/peer.ts` — frontend peer creation + wiring, the containment schema (`PARENTS`) and the subscribed rtype list (`RTYPES`), plus `meshUndo` / `meshRedo` / `meshBatch`.
 - `packages/frontend/src/mesh/docs.ts` — imperative primitives over the tab's collections (`collectionOf`, `readDoc`, `setField`, `previewField`, `patchDoc`, `createDoc`, `removeDoc`).

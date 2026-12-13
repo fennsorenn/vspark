@@ -45,6 +45,34 @@ generated speech. Viewers always play audio, whatever the button says.
 Use the language selector in the top bar to switch between **English** and
 **Deutsch**. Your choice is remembered the next time you open vspark.
 
+## Exporting and importing projects {#export-import}
+
+To move a project to another computer, keep a backup, or give a copy to
+someone, click **Export…** on its card on the start page. Choose what goes into
+the file, then click **Export**. vspark saves a `.vspark` file:
+
+- **Project data** — scenes, objects, behaviors, logic, actions, presets and
+  settings.
+- **Asset files** — the models, sounds, animations and images of the project.
+- **Logins and passwords** — account tokens, app secrets and the OBS password.
+  This is off unless you turn it on. Without it, your accounts and connections
+  are still in the file, but you log in again after importing. Only include
+  logins if you keep the file to yourself.
+
+A file without project data is an **asset pack**: just the files, for sharing
+models and sounds.
+
+To import, click **Import…** at the top of the start page and pick a `.vspark`
+file. A project file becomes a **new project**. You can import it next to the
+project it came from, and as often as you like. When you import an asset pack,
+vspark asks which project the files should go into.
+
+All behaviors of an imported project start straight away, just like your other
+projects' behaviors. If you import a copy next to its original, both may try to
+receive tracking on the same port: turn the receivers off in one of them.
+
+A file from a newer vspark version can't be imported. Update vspark first.
+
 ## Settings {#settings}
 
 **Settings** in the top bar opens one window with a tab for each area:

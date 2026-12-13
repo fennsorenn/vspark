@@ -6,6 +6,10 @@ import type { Project } from '../api/client';
 import { HelpButton } from '../help/HelpButton';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useConfirm } from '../components/DialogProvider';
+import {
+  ExportProjectPanel,
+  ImportProjectButton,
+} from '../components/ProjectArchive';
 
 export function Home() {
   const navigate = useNavigate();
@@ -18,6 +22,8 @@ export function Home() {
   const [newDesc, setNewDesc] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -142,6 +148,16 @@ export function Home() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <LanguageSwitcher />
+          <ImportProjectButton
+            projects={projects}
+            onImported={(_reply, message) => {
+              setNotice(message);
+              api
+                .getProjects()
+                .then(setProjects)
+                .catch((e) => setError(e.message));
+            }}
+          />
           <button
             style={btnStyle}
             onClick={() => setShowNewForm(true)}
@@ -165,6 +181,36 @@ export function Home() {
             }}
           >
             {error}
+          </div>
+        )}
+
+        {notice && (
+          <div
+            className="vs-project-notice"
+            style={{
+              background: '#14301e',
+              border: '1px solid #2a6a3a',
+              borderRadius: 6,
+              padding: '10px 16px',
+              color: '#8e8',
+              marginBottom: 24,
+              display: 'flex',
+              justifyContent: 'space-between',
+            }}
+          >
+            <span>{notice}</span>
+            <button
+              className="vs-project-notice-dismiss"
+              onClick={() => setNotice(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#8e8',
+                cursor: 'pointer',
+              }}
+            >
+              ×
+            </button>
           </div>
         )}
 
@@ -269,6 +315,15 @@ export function Home() {
                     {t('card.open')}
                   </button>
                   <button
+                    style={{ ...btnStyle, background: '#2a2a2a' }}
+                    onClick={() =>
+                      setExporting((cur) => (cur === p.id ? null : p.id))
+                    }
+                    className="vs-project-export"
+                  >
+                    {t('card.export')}
+                  </button>
+                  <button
                     style={{
                       ...btnStyle,
                       background: '#3a1a1a',
@@ -279,6 +334,12 @@ export function Home() {
                     {t('card.delete')}
                   </button>
                 </div>
+                {exporting === p.id && (
+                  <ExportProjectPanel
+                    project={p}
+                    onClose={() => setExporting(null)}
+                  />
+                )}
               </div>
             ))}
           </div>

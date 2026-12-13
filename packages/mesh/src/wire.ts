@@ -183,6 +183,24 @@ export interface BlobGetMsg {
   t: 'blob_get';
   rid: string;
   hash: string;
+  /** Byte offset to start from (a multiple of the chunk size); default 0. */
+  offset?: number;
+  /** Chunks the sender may send before it waits for a {@link BlobMoreMsg}.
+   *  Absent (an older receiver): send every chunk at once. */
+  window?: number;
+}
+
+/** Receiver → sender: chunks below `upTo` (absolute index) may be sent. */
+export interface BlobMoreMsg {
+  t: 'blob_more';
+  rid: string;
+  upTo: number;
+}
+
+/** Receiver → sender: stop this transfer. */
+export interface BlobCancelMsg {
+  t: 'blob_cancel';
+  rid: string;
 }
 
 export interface BlobErrMsg {
@@ -193,6 +211,8 @@ export interface BlobErrMsg {
 
 export type MeshMessage =
   | BlobGetMsg
+  | BlobMoreMsg
+  | BlobCancelMsg
   | BlobErrMsg
   | RosterMsg
   | SignalMsg

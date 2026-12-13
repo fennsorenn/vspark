@@ -64,6 +64,7 @@ import {
   BlobService,
   MemoryBlobStore,
   type BlobStore,
+  type Hasher,
   type MeshBlobs,
 } from './blobs.js';
 
@@ -93,6 +94,11 @@ export interface MeshPeerConfig {
   undo?: { depth?: number; policy?: UndoPolicy };
   /** Where this peer keeps blob bytes (default: in memory, 256 MB, LRU). */
   blobStore?: BlobStore;
+  /** Largest blob this peer stores or fetches (default 4 GiB). */
+  maxBlobBytes?: number;
+  /** Incremental SHA-256 for streamed blobs (default: @noble/hashes; a Node
+   *  host may pass node:crypto). */
+  hasher?: () => Hasher;
 }
 
 export type UndoPolicy = 'guarded' | 'naive';
@@ -355,7 +361,8 @@ export class MeshPeer implements PeerCore {
         now: () => this.now(),
         uuid,
       },
-      cfg.blobStore ?? new MemoryBlobStore()
+      cfg.blobStore ?? new MemoryBlobStore(),
+      { maxBlobBytes: cfg.maxBlobBytes, hasher: cfg.hasher }
     );
     for (const [name, props] of Object.entries(cfg.channels ?? {}))
       this.channels.define(name, props);
@@ -1587,6 +1594,10 @@ export class MeshPeer implements PeerCore {
         return this.blobService.handleGet(senderId, msg);
       case 'blob_err':
         return this.blobService.handleErr(senderId, msg);
+      case 'blob_more':
+        return this.blobService.handleMore(senderId, msg);
+      case 'blob_cancel':
+        return this.blobService.handleCancel(senderId, msg);
       case 'links':
         this.directLinks.set(senderId, new Set(msg.peers));
         return;

@@ -54,6 +54,38 @@ Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
 **Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
 gespeichert.
 
+## Projekte exportieren und importieren {#export-import}
+
+Um ein Projekt auf einen anderen Computer zu bringen, eine Sicherung anzulegen
+oder jemandem eine Kopie zu geben, klicke auf der Startseite in seiner Karte auf
+**Exportieren…**. Wähle, was in die Datei soll, und klicke auf
+**Exportieren**. vspark speichert eine `.vspark`-Datei:
+
+- **Projektdaten** — Szenen, Objekte, Verhalten, Logik, Aktionen, Vorlagen und
+  Einstellungen.
+- **Asset-Dateien** — die Modelle, Sounds, Animationen und Bilder des Projekts.
+- **Logins und Passwörter** — Konto-Tokens, App-Geheimnisse und das
+  OBS-Passwort. Das ist aus, solange du es nicht einschaltest. Ohne sie sind
+  deine Konten und Verbindungen trotzdem in der Datei, du meldest dich nach dem
+  Import aber neu an. Nimm Logins nur mit, wenn du die Datei für dich behältst.
+
+Eine Datei ohne Projektdaten ist ein **Asset-Paket**: nur die Dateien, um
+Modelle und Sounds weiterzugeben.
+
+Zum Importieren klicke oben auf der Startseite auf **Importieren…** und wähle
+eine `.vspark`-Datei. Eine Projektdatei wird zu einem **neuen Projekt**. Du
+kannst sie neben dem Projekt importieren, aus dem sie stammt, und so oft du
+willst. Bei einem Asset-Paket fragt vspark, zu welchem Projekt die Dateien
+hinzugefügt werden sollen.
+
+Alle Verhalten eines importierten Projekts starten sofort, genau wie die deiner
+anderen Projekte. Importierst du eine Kopie neben ihrem Original, wollen
+womöglich beide Tracking auf demselben Port empfangen: Schalte die Empfänger in
+einem der beiden aus.
+
+Eine Datei aus einer neueren vspark-Version lässt sich nicht importieren.
+Aktualisiere vspark zuerst.
+
 ## Einstellungen {#settings}
 
 **Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:

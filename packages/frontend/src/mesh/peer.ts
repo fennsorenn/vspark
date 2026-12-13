@@ -12,6 +12,7 @@
  * `tabUuid`). Subscriptions re-arm automatically after reconnects.
  */
 import {
+  BlobObjectStore,
   createMeshPeer,
   type Collection,
   type MeshPeer,
@@ -28,6 +29,9 @@ export interface MeshHandles {
   peer: MeshPeer;
   serverPeerId: string;
   collections: Record<string, Collection<Dto>>;
+  /** This tab's blob store: Blob objects the browser may keep on disk
+   *  (streaming blobs; `blobOf` hands one out to save or play). */
+  blobStore: BlobObjectStore;
 }
 
 /** Document types this tab opens; their parents, channels and clock fields
@@ -217,9 +221,11 @@ async function doInit(): Promise<MeshHandles> {
   const wsProto = window.location.protocol === 'https:' ? 'wss' : 'ws';
   // A tab's own server decides its writes and delivers its grants; the mesh
   // derives that from the participant id, so nothing here configures it.
+  const blobStore = new BlobObjectStore();
   const peer = createMeshPeer({
     identity: { peerId: participantId },
     models: MODELS,
+    blobStore,
     transports: [
       new WsBackendTransport({
         url: `${wsProto}://${window.location.host}/mesh`,
@@ -270,6 +276,6 @@ async function doInit(): Promise<MeshHandles> {
 
   // The app renders only once this resolves (main.tsx), so everything reads a
   // peer that exists.
-  _handles = { peer, serverPeerId, collections };
+  _handles = { peer, serverPeerId, collections, blobStore };
   return _handles;
 }
