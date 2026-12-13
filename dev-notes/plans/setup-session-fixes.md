@@ -265,8 +265,13 @@ Tests: playhead maths and drift correction as unit tests; e2e with two pages
 ### H. Expression limits — `bugfix/expression-limits` (done)
 
 *Status: done — merged into `dev` as `2da170a2` (feature commit `f774b5ef`), 2026-12-13.
-Pending: the user's live check with their perfect-sync model (not on disk in the
-implementing session, so only the user's VRoid models were measured).*
+Follow-up "shift instead of cap" (below) merged as `d92664a5` (fix commit `7903e2c7`),
+2026-12-13. Pending: the user's live check of the shift. The user's models are VRoid
+models.*
+
+> Correction (2026-12-13): earlier versions of this section said the user's model is a
+> perfect-sync (ARKit) model. That was wrong — the user does not have a perfect-sync
+> model; their models are VRoid.
 
 Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
 - no smoothing, so the winner of an exclusive group flips and the face pops;
@@ -274,7 +279,7 @@ Weaknesses found in `packages/shared/src/blendshapeLimits.ts`:
 - no ARKit perfect-sync names in the default patterns;
 - `defaultExpressions` bypass it.
 
-**The user's problem (O3, answered 2026-12-13):** with a perfect-sync (ARKit) model, an
+**The user's problem (O3, answered 2026-12-13):** on the user's (VRoid) model, an
 emotion expression (e.g. happy) already has the mouth open in its own pose, and the
 face-tracking shapes that produced the emotion open it again on top. The sum distorts
 the face (teeth through the chin). The existing Expression Limits clamps do not
@@ -288,7 +293,8 @@ address this.
   data) and stored per model file — not in the browser.
 - **New rule "emotion overlap"** in the Expression Limits behavior, running in the
   backend, **on by default**: a tracked shape is capped at
-  1 − Σ(overlap × emotion weight).
+  1 − Σ(overlap × emotion weight). *(Superseded for the mouth shapes by the shift,
+  see the follow-up below; other shapes keep this cap.)*
 - **Deferred:** the other weaknesses listed above (no smoothing, hard ceiling instead
   of scaling, no ARKit names in the defaults, the `defaultExpressions` bypass).
 - **No shipped VRoid default table.** The user first asked for a built-in overlap
@@ -320,6 +326,49 @@ for detail):
   0.65; surprised `aa` 0.77, blink 0; relaxed / sad / angry little mouth. The old
   hand-tuned joy clamps (blink 0.5, mouth 0.6) are unchanged and still apply after
   the overlap rule.
+
+**Follow-up: shift the tracked mouth instead of capping it** (fix commit `7903e2c7`,
+merged into `dev` as `d92664a5`, 2026-12-13; pending the user's live check).
+
+Problem with the cap: on VRoid, happy already holds ~99% of a full `aa`, so the cap
+froze the tracked mouth while the emotion was on — talking did nothing.
+
+**Decided** (user, 2026-12-13, after comparing renders of several options):
+- The tracked **mouth** shapes are **shifted** instead of capped. User's framing:
+  "shift the scale of aa ... 0..1 range mapped to -1..0". Values go negative: a
+  closed tracked mouth cancels the emotion's open mouth (the smile remains), a fully
+  open one gives it back.
+- The emotion's movement is **fitted** out of the shifted shapes present in the frame
+  (non-negative least squares) and each shape is lowered by its fitted share. A naive
+  per-shape shift (each shape lowered by its own overlap) was rejected: it subtracts
+  the emotion several times, and the renders showed collapsed mouths.
+- Shapes **not** in the shift list keep the old cap, so the emotion's eyes stay.
+- The default shift list holds the mouth-opening shapes and vowels, deliberately
+  **not** the emotions' own mouth parts (e.g. `Fcl_MTH_Joy`), which would take the
+  smile away.
+
+What shipped (descriptive — detail in
+[component-managers.md](../modules/component-managers.md#blendshapelimitermanager--blendshape_limitermanagerts)):
+- Rule: each shift-list shape S is lowered by `strength · Σ_E c(E,S) · weight(E)`,
+  where `c(E,·)` is the Lawson–Hanson `nnls` fit of E over the shift shapes in the
+  frame (Gram matrix of shape dot products). Fits are cached per (emotion, shape
+  set); the rule costs ~10 µs per frame. New `OverlapRule.shift?: string[]`, default
+  `DEFAULT_SHIFT_PATTERNS`.
+- Lowered expressions are rewritten to their bound morphs by name (e.g. `aa` →
+  `Fcl_MTH_A`), because three-vrm clamps expression weights to 0..1; the viewer writes
+  morphs directly. Each such morph gets every frame expression's share of it, since
+  the direct morph write overwrites what expressions wrote. Verified: nothing after
+  the interceptor chain clamps blendshape values (the bus clamps when composing
+  slots, before the interceptors).
+- Clamp rules: the floor only applies when a rule sets `min > 0`, so the shipped
+  "joy limits mouth open" clamp no longer raises shifted values back to 0.
+- Measurement: `measureShapeOverlap` returns a `ShapeModel` (overlap table + fit
+  data); ~350 ms on the Final Streaming Model (was ~150 ms), still once per file in
+  the background. Port names unchanged, so the graph template did not change.
+- Measured on the Final Streaming Model: happy ≈ 0.77·`Fcl_MTH_A` + 1.015·`Fcl_MTH_E`
+  + 0.29·`Fcl_MTH_O` (the rest is smile that no vowel covers).
+- Panel: a second name list "Shifted shapes" in the Emotion overlap section; en/de
+  strings (`overlapShift`) and the help text updated.
 
 ### I. Settings window and audio output — `feature/settings-window`, `feature/audio-output`
 
@@ -387,8 +436,9 @@ Notes:
 - **O3** Expression limits: which problem shows — popping between emotions, blinks
   blocked while smiling, or the mouth stuck while talking and smiling? Is the model a
   perfect-sync (ARKit) model?
-  *Answered (user, 2026-12-13):* a perfect-sync (ARKit) model; the mouth opens twice
-  (emotion pose + tracked shapes) and distorts the face. See
+  *Answered (user, 2026-12-13):* the mouth opens twice
+  (emotion pose + tracked shapes) and distorts the face. The model is a VRoid model,
+  not a perfect-sync (ARKit) one (corrected 2026-12-13). See
   [H](#h-expression-limits--bugfixexpression-limits-done).
 - **O4** Release: a minor release per finished workstream, or one release at the end
   of the pass?
