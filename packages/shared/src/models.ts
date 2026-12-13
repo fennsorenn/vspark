@@ -211,6 +211,8 @@ export const MODELS = {
   obs_command: { channels: [CONTROL] },
   // The editor's Retry for the global keyboard hook, on the control channel.
   hotkey_command: { channels: [CONTROL] },
+  // Project export / import requests (the file travels as a mesh blob).
+  project_archive: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -252,4 +254,5 @@ export const TAB_MODELS: readonly ModelName[] = [
   'plugin_status',
   'obs_command',
   'hotkey_command',
+  'project_archive',
 ];
