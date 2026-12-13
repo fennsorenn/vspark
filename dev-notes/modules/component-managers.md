@@ -470,8 +470,13 @@ kept per behavior for teardown.
 **Graph descriptor** (`blendshape_limiter/graph.ts`):
 ```
 on_blendshapes_broadcast (priority 5) → blendshape_limits → blendshapes_interceptor_broadcast
-settings (field: limits) ──────┘ (→ limits input)
+settings (field: limits) ──────┤ (→ limits input)
+scene_entity → model_shape_overlap ┘ (→ overlap input)
 ```
+
+`scene_entity` + `model_shape_overlap` were added with the emotion overlap rule
+(2026-12-13). Unmodified stored graphs are regenerated at boot by the existing
+template mechanism; hand-edited ones show "template update available".
 
 **Rule model** — the whole rule set is one JSON document under behavior config
 `limits`. The engine is the pure `applyBlendshapeLimits` in
@@ -493,9 +498,21 @@ settings (field: limits) ──────┘ (→ limits input)
   `[min, max]`. With `ramp` (default) the effective bounds lerp from the
   untouched `[0, 1]` toward the configured range as the driver grows.
 
-Ordering matters and is deliberate: **all groups run first, then all clamps**, so
-a clamp's driver reads the weight its driver *ends up with* after winning or
-losing its group. Group order is declaration order, so overlapping groups
+- **Emotion overlap** (`config.limits.overlap: { enabled?, strength?, emotions? }`)
+  — an emotion expression often already shows part of other shapes in its own
+  pose (VRoid "happy" opens the mouth), so the tracked shape that produced the
+  emotion stacks on top of it. Every non-emotion shape S present in the frame is
+  capped at `max(0, 1 − strength · Σ_E overlap(E,S) · weight(E))` over the
+  emotions E; the emotions themselves are untouched. `emotions` are name
+  patterns, defaulting to `DEFAULT_EMOTION_PATTERNS` (every spelling of the five
+  emotion presets). Needs the avatar's `ShapeOverlapTable` (see below); without
+  one the rule is a no-op. **Decided** (user, 2026-12-13): on by default —
+  `normalizeBlendshapeLimits` always yields `overlap` with `enabled: true` unless
+  it is explicitly `false`, so configs saved before the rule existed get it too.
+
+Ordering matters and is deliberate: **all groups run first, then the emotion
+overlap rule, then all clamps**, so the overlap rule and a clamp's driver read
+the weight an emotion *ends up with* after winning or losing its group. Group order is declaration order, so overlapping groups
 compose predictably.
 
 **Name matching**: case-insensitive, fully anchored, `*` as a wildcard
@@ -527,13 +544,39 @@ vowels at 0.6, each from a 0.3 threshold with ramping.
 >   while speaking is the case it governs. Tune it against actual speech, not a
 >   static expression slider.
 
+**Overlap table** — `packages/backend/src/vrm/shapeOverlap.ts`:
+
+- `measureShapeOverlap(file)` reads the GLB's morph data (plain and sparse float
+  `VEC3` position accessors; Draco / meshopt / quantized data → `null`) and
+  builds `ShapeOverlapTable` (`table[expression][shape]` in (0, 1]; entries below
+  0.01 dropped). Rows are the model's expressions; columns are every other frame
+  name. Names resolve like the viewer (`Viewport.tsx`): a morph-target name drives
+  that morph directly and wins over an expression of the same name; otherwise it
+  is an expression; VRM 0.x presets appear under three-vrm's VRM 1.0 names, with
+  weights /100.
+- Overlap(E,S) = Σ_v |dS_v|² · clamp(dE_v·dS_v / |dS_v|², 0, 1) / Σ_v |dS_v|² — a
+  per-vertex projection, clamped per vertex. (Implementer's note: a plain global
+  projection was tried first and saturated at 1 for VRoid's whole-face emotions.)
+- `shapeOverlapOf` caches per file in memory, keyed by path + size + mtime;
+  `shapeOverlapSoon` returns the cached table or schedules the measurement on
+  `setImmediate`, so it stays off the frame path (~90–160 ms on VRoid models).
+  Not persisted: re-measured after a backend restart.
+- Signal node `model_shape_overlap` (input `nodeId`, output `overlap`): looks up
+  the `scene_node` mesh doc's `filePath` and returns the table — nothing until it
+  is measured, nothing for a node without a model file.
+
 **Tolerant parsing**: the node runs its config through
 `normalizeBlendshapeLimits` before applying it, so a hand-edited or
 partially-typed JSON document degrades to "fewer rules" instead of a crashed
 graph. The frontend uses the same function to render the panel.
 
 **BehaviorKind**: `@BehaviorKind({ kind: 'blendshape_limiter', label: 'Expression Limits', icon: '🚦', applicableTo: ['avatar'] })`.
-Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)).
+Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)); its "Emotion overlap" section uses handles `vs-bslimits-overlap-enabled` / `vs-bslimits-overlap-strength` and the shared `NameListEditor` for the emotion names.
+
+Tests: `packages/shared/test/blendshapeLimits.test.ts` (emotion overlap block),
+`packages/backend/test/vrm.shapeOverlap.test.ts` (synthetic GLB incl. sparse
+accessor, VRM 0.x, compressed → null, async cache, node, template),
+`e2e/tests/cov-expression-limits.spec.ts` (overlap switch + strength).
 
 ## EmotionDetectionManager — `emotion_detection/manager.ts`
 

@@ -143,10 +143,13 @@ carried the original copy; this table is the durable source of truth.)
 | Output window | Ausgabefenster |
 | Output device | Ausgabegerät |
 | On air | Auf Sendung |
+| Emotion overlap (Expression Limits rule) | Emotionsüberlappung |
 
 *Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user. So was *Design* for a widget's Template setting (chosen by Claude, 2026-12-06): *Vorlage* already means Preset, so it is not used here.
 
 The audio-output rows (*Tonausgabe*, *Tonseite*, *Ausgabefenster*, *Ausgabegerät*, *Auf Sendung*) were chosen by Claude on `feature/audio-output` and are not yet confirmed by the user.
+
+*Emotionsüberlappung* (Emotion overlap) was chosen by Claude on `bugfix/expression-limits` (2026-12-13) and is not yet confirmed by the user.
 
 When you introduce a new recurring domain term, add it here so future
 translations stay consistent.
