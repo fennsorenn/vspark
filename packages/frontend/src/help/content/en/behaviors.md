@@ -444,9 +444,11 @@ smile and eyes, and every vowel still looks like itself. Every other shape —
 a blink, say — may only add what the emotion doesn't show of it yet. How much
 each emotion shows is measured from the avatar's model file, once, when the
 behavior first runs, so there is nothing to calibrate. *Strength* scales the
-effect down; the first list names which expressions count as emotions (all
-five presets by default; add your own custom emotion expressions here), the
-second which shapes are shifted (the mouth-opening shapes and vowels by
+effect down for all emotions. Below it, each emotion has its own row: its
+spellings, and a slider for how much that emotion holds back — turn it down
+to keep more of, say, the surprised open mouth (all five presets by default;
+add your own custom emotion expressions as extra rows). The last list names
+which shapes are shifted (the mouth-opening shapes and vowels by
 default).
 
 **Clamp rules.** While a driver expression is active, a set of target shapes is

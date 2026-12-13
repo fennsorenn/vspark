@@ -135,16 +135,29 @@ export interface ShapeModel {
  * The overlap and fit come from the avatar's model file (`ShapeModel`);
  * without one the rule does nothing.
  */
+/** One emotion of the overlap rule (e.g. joy), possibly spelled several ways. */
+export interface OverlapEmotion {
+  id: string;
+  label?: string;
+  /** Name patterns (`*` allowed). */
+  patterns: string[];
+  /**
+   * How much this emotion holds back, 0..1, on top of the rule's strength.
+   * Default 1.
+   */
+  strength?: number;
+}
+
 export interface OverlapRule {
   /** Default `true`. */
   enabled?: boolean;
   /** How hard the rule bites, 0..1. Default 1. */
   strength?: number;
   /**
-   * Name patterns of the emotion expressions. Default: every emotion preset
-   * spelling (`DEFAULT_EMOTION_PATTERNS`).
+   * The emotion expressions, one entry per emotion with its spellings and its
+   * own strength. Default: the five presets (`DEFAULT_OVERLAP_EMOTIONS`).
    */
-  emotions?: string[];
+  emotions?: OverlapEmotion[];
   /**
    * Name patterns of the shapes that are shifted rather than capped. Default:
    * the mouth-opening shapes (`DEFAULT_SHIFT_PATTERNS`).
@@ -172,14 +185,18 @@ const SAD_PATTERNS = ['sad', 'sorrow', 'Fcl_ALL_Sorrow'];
 const RELAXED_PATTERNS = ['relaxed', 'fun', 'Fcl_ALL_Fun'];
 const SURPRISED_PATTERNS = ['surprised', 'Fcl_ALL_Surprised'];
 
-/** Every spelling of the five emotion presets (the overlap rule's default). */
-export const DEFAULT_EMOTION_PATTERNS: readonly string[] = [
-  ...JOY_PATTERNS,
-  ...ANGRY_PATTERNS,
-  ...SAD_PATTERNS,
-  ...RELAXED_PATTERNS,
-  ...SURPRISED_PATTERNS,
+/** The five emotion presets in every spelling (the overlap rule's default). */
+export const DEFAULT_OVERLAP_EMOTIONS: readonly OverlapEmotion[] = [
+  { id: 'joy', label: 'Joy / Happy', patterns: JOY_PATTERNS },
+  { id: 'angry', label: 'Angry', patterns: ANGRY_PATTERNS },
+  { id: 'sad', label: 'Sad / Sorrow', patterns: SAD_PATTERNS },
+  { id: 'relaxed', label: 'Relaxed / Fun', patterns: RELAXED_PATTERNS },
+  { id: 'surprised', label: 'Surprised', patterns: SURPRISED_PATTERNS },
 ];
+
+/** Every spelling of the five emotion presets. */
+export const DEFAULT_EMOTION_PATTERNS: readonly string[] =
+  DEFAULT_OVERLAP_EMOTIONS.flatMap((e) => e.patterns);
 
 /**
  * The mouth-opening shapes face tracking and lipsync drive, in every spelling
@@ -464,13 +481,18 @@ function _applyOverlap(
   if (rule.enabled === false) return;
   const strength = _clamp01(_num(rule.strength, 1));
   if (strength <= 0) return;
-  const emotionPatterns = rule.emotions ?? DEFAULT_EMOTION_PATTERNS;
+  // An emotion's own strength scales its weight, so it holds back less
+  // everywhere; a name two entries match belongs to the first.
   const emotions: Array<{ name: string; weight: number }> = [];
   const isEmotion = new Set<string>();
-  for (const n of matchNames(names, emotionPatterns)) {
-    isEmotion.add(n);
-    const weight = _clamp01(out[n] ?? 0);
-    if (weight > 0) emotions.push({ name: n, weight });
+  for (const em of rule.emotions ?? DEFAULT_OVERLAP_EMOTIONS) {
+    const own = _clamp01(_num(em.strength, 1));
+    for (const n of matchNames(names, em.patterns ?? [])) {
+      if (isEmotion.has(n)) continue;
+      isEmotion.add(n);
+      const weight = _clamp01(out[n] ?? 0) * own;
+      if (weight > 0) emotions.push({ name: n, weight });
+    }
   }
   if (emotions.length === 0) return;
 
@@ -678,6 +700,29 @@ export function applyBlendshapeLimits(
 // Tolerant parsing — behavior config is free-form JSON the user can hand-edit
 // ──────────────────────────────────────────────────────────────────────────────
 
+/**
+ * The overlap rule's emotion entries. A bare name (how the list was saved
+ * before emotions had their own strength) becomes an entry of its own.
+ */
+function _overlapEmotions(list: unknown[]): OverlapEmotion[] {
+  const out: OverlapEmotion[] = [];
+  list.forEach((e, i) => {
+    if (typeof e === 'string') {
+      out.push({ id: `emotion-${i}`, patterns: [e] });
+      return;
+    }
+    if (!e || typeof e !== 'object') return;
+    const r = e as Record<string, unknown>;
+    out.push({
+      id: typeof r.id === 'string' ? r.id : `emotion-${i}`,
+      ...(typeof r.label === 'string' ? { label: r.label } : {}),
+      patterns: _strArray(r.patterns),
+      ...(typeof r.strength === 'number' ? { strength: r.strength } : {}),
+    });
+  });
+  return out;
+}
+
 function _strArray(v: unknown): string[] {
   return Array.isArray(v)
     ? v.filter((s): s is string => typeof s === 'string')
@@ -753,7 +798,9 @@ export function normalizeBlendshapeLimits(
   const overlap: OverlapRule = {
     enabled: o.enabled !== false,
     ...(typeof o.strength === 'number' ? { strength: o.strength } : {}),
-    ...(Array.isArray(o.emotions) ? { emotions: _strArray(o.emotions) } : {}),
+    ...(Array.isArray(o.emotions)
+      ? { emotions: _overlapEmotions(o.emotions) }
+      : {}),
     ...(Array.isArray(o.shift) ? { shift: _strArray(o.shift) } : {}),
   };
 

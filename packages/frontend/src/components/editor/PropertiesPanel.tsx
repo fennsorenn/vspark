@@ -17,7 +17,7 @@ import {
 } from '../../particleTextures';
 import { ARKIT_TO_FCL, ARKIT_TO_VRM, ARKIT_SHAPES } from '@vspark/shared/arkit';
 import {
-  DEFAULT_EMOTION_PATTERNS,
+  DEFAULT_OVERLAP_EMOTIONS,
   DEFAULT_SHIFT_PATTERNS,
   defaultBlendshapeLimits,
   normalizeBlendshapeLimits,
@@ -25,6 +25,7 @@ import {
   type ClampRule,
   type ExclusiveGroup,
   type ExclusiveMember,
+  type OverlapEmotion,
 } from '@vspark/shared/blendshapeLimits';
 import { VRM_BONE_NAMES } from '@vspark/shared/signal';
 import {
@@ -4771,6 +4772,9 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   const groups = limits.groups ?? [];
   const clamps = limits.clamps ?? [];
   const overlap = limits.overlap ?? {};
+  const overlapEmotions: OverlapEmotion[] =
+    overlap.emotions ??
+    DEFAULT_OVERLAP_EMOTIONS.map((e) => ({ ...e, patterns: [...e.patterns] }));
 
   const save = (next: BlendshapeLimitsConfig) => {
     const config = { ...comp.config, limits: next };
@@ -4786,6 +4790,15 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
       members: groups[gi].members.map((m, i) =>
         i === mi ? { ...m, ...p } : m
       ),
+    });
+  const patchOverlapEmotion = (idx: number, p: Partial<OverlapEmotion>) =>
+    patch({
+      overlap: {
+        ...overlap,
+        emotions: overlapEmotions.map((e, i) =>
+          i === idx ? { ...e, ...p } : e
+        ),
+      },
     });
   const patchClamp = (idx: number, p: Partial<ClampRule>) =>
     patch({ clamps: clamps.map((c, i) => (i === idx ? { ...c, ...p } : c)) });
@@ -5051,14 +5064,76 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
           <div style={{ fontSize: 10, color: '#666' }}>
             {t('blendshapeLimits.overlapEmotions')}
           </div>
-          <NameListEditor
-            values={overlap.emotions ?? [...DEFAULT_EMOTION_PATTERNS]}
-            listId={listId}
-            placeholder={t('blendshapeLimits.addName')}
-            onChange={(emotions) =>
-              patch({ overlap: { ...overlap, emotions } })
+          {overlapEmotions.map((em, ei) => (
+            <div
+              key={em.id}
+              style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+            >
+              <div
+                style={{ ...limitRowStyle, alignItems: 'flex-start', gap: 6 }}
+              >
+                <input
+                  className="vs-bslimits-overlap-emotion-label"
+                  value={em.label ?? em.id}
+                  onChange={(e) =>
+                    patchOverlapEmotion(ei, { label: e.target.value })
+                  }
+                  style={{ ...limitTextInputStyle, flex: '0 0 90px' }}
+                />
+                <NameListEditor
+                  values={em.patterns}
+                  listId={listId}
+                  placeholder={t('blendshapeLimits.addName')}
+                  onChange={(patterns) => patchOverlapEmotion(ei, { patterns })}
+                />
+                <button
+                  className="vs-bslimits-overlap-emotion-remove"
+                  onClick={() =>
+                    patch({
+                      overlap: {
+                        ...overlap,
+                        emotions: overlapEmotions.filter((_, i) => i !== ei),
+                      },
+                    })
+                  }
+                  style={resetBtnStyle}
+                >
+                  ×
+                </button>
+              </div>
+              <SliderInput
+                className="vs-bslimits-overlap-emotion-strength"
+                label={t('blendshapeLimits.strength')}
+                value={em.strength ?? 1}
+                min={0}
+                max={1}
+                step={0.05}
+                precision={2}
+                onCommit={(strength) => patchOverlapEmotion(ei, { strength })}
+              />
+            </div>
+          ))}
+          <button
+            className="vs-bslimits-overlap-add-emotion"
+            onClick={() =>
+              patch({
+                overlap: {
+                  ...overlap,
+                  emotions: [
+                    ...overlapEmotions,
+                    {
+                      id: `emotion-${Date.now()}`,
+                      label: t('blendshapeLimits.newEmotion'),
+                      patterns: [],
+                    },
+                  ],
+                },
+              })
             }
-          />
+            style={limitSmallBtnStyle}
+          >
+            + {t('blendshapeLimits.addEmotion')}
+          </button>
           <div style={{ fontSize: 10, color: '#666' }}>
             {t('blendshapeLimits.overlapShift')}
           </div>

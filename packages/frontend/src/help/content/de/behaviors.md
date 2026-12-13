@@ -477,10 +477,13 @@ Emotion behält ihr Lächeln und ihre Augen, und jeder Vokal sieht weiter wie er
 selbst aus. Jede andere Form – etwa ein Blinzeln – darf nur noch hinzufügen,
 was die Emotion davon noch nicht zeigt. Wie viel jede Emotion zeigt, wird
 einmal aus der Modelldatei des Avatars gemessen, wenn das Verhalten zum ersten
-Mal läuft – es gibt nichts zu kalibrieren. *Stärke* schwächt die Wirkung ab;
-die erste Liste legt fest, welche Mimiken als Emotionen zählen (standardmäßig
-alle fünf Vorgaben; eigene Emotions-Mimiken kannst du hier ergänzen), die
-zweite, welche Formen verschoben werden (standardmäßig die Mundöffnungsformen
+Mal läuft – es gibt nichts zu kalibrieren. *Stärke* schwächt die Wirkung für
+alle Emotionen ab. Darunter hat jede Emotion eine eigene Zeile: ihre
+Schreibweisen und einen Regler, wie stark diese Emotion zurückhält – dreh ihn
+herunter, um etwa mehr vom offenen Mund bei Überraschung zu behalten
+(standardmäßig alle fünf Vorgaben; eigene Emotions-Mimiken kannst du als
+weitere Zeilen ergänzen). Die letzte Liste legt fest, welche Formen verschoben
+werden (standardmäßig die Mundöffnungsformen
 und Vokale).
 
 **Begrenzungsregeln.** Solange eine auslösende Mimik aktiv ist, wird eine Menge
