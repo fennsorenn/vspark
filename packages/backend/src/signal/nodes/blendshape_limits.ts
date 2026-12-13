@@ -4,14 +4,15 @@ import { valueIn, valueOut } from '@vspark/shared/node_decorators';
 import {
   applyBlendshapeLimits,
   normalizeBlendshapeLimits,
-  type ShapeOverlapTable,
+  type ShapeModel,
 } from '@vspark/shared/blendshapeLimits';
 
 /**
  * Applies expression-limit rules to a blendshape frame: exclusive groups (only
  * the strongest of a set of competing expressions survives), the emotion
- * overlap rule (an emotion caps the shapes it already shows — needs the
- * model's `overlap` table, from a Model Shape Overlap node), then clamp rules
+ * overlap rule (an emotion lowers the tracked mouth shapes by what it already
+ * shows of them and caps the others — needs the model's shape data, from a
+ * Model Shape Overlap node), then clamp rules
  * (a driver expression caps the range of a set of target shapes).
  *
  * The rule engine itself is the pure `applyBlendshapeLimits` in
@@ -28,7 +29,7 @@ import {
 @SignalNode({
   label: 'Expression Limits',
   description:
-    "Keeps expressions from stacking into broken faces: exclusive groups suppress competing expressions, emotions cap the shapes they already show (with the model's overlap), clamp rules cap target shapes while a driver expression is active.",
+    "Keeps expressions from stacking into broken faces: exclusive groups suppress competing expressions, emotions hold back the shapes they already show (with the model's shape data), clamp rules cap target shapes while a driver expression is active.",
   tags: ['calibration'],
   color: '#9f4a7a',
 })
@@ -40,7 +41,7 @@ export class BlendshapeLimits extends Node {
   // The rule set, wired in from a `settings` node reading the behavior's
   // `limits` field. Read live on each pull so UI edits apply immediately.
   @valueIn('limits', 'Any') limitsIn!: () => unknown;
-  // The avatar model's overlap table (Model Shape Overlap). Optional: without
+  // The avatar model's shape data (Model Shape Overlap). Optional: without
   // it the emotion overlap rule does nothing.
   @valueIn('overlap', 'Any') overlapIn!: () => unknown;
 
@@ -63,8 +64,8 @@ export class BlendshapeLimits extends Node {
       applyBlendshapeLimits(
         input.toRecord(),
         config,
-        overlap && typeof overlap === 'object'
-          ? (overlap as ShapeOverlapTable)
+        overlap && typeof overlap === 'object' && 'overlap' in overlap
+          ? (overlap as ShapeModel)
           : null
       )
     );

@@ -120,7 +120,7 @@ afterEach(() => resetShapeOverlapCache());
 
 describe('measuring the overlap', () => {
   it('per vertex, in the shape’s direction, capped where the expression moves further', () => {
-    const t = measureShapeOverlap(glb(vrm1))!;
+    const t = measureShapeOverlap(glb(vrm1))!.overlap;
     // jawOpen: v0 covered fully (joy moves it 2, jaw 1), v2 not at all → ½.
     expect(t.happy.jawOpen).toBeCloseTo(0.5);
     // Opposite movement (joy right, mouthL left) counts as none.
@@ -146,8 +146,22 @@ describe('measuring the overlap', () => {
           },
         },
       })
-    )!;
+    )!.overlap;
     expect(t.happy.jawOpen).toBeCloseTo(0.5);
+  });
+
+  it('keeps every shape’s dot products and each expression’s morphs', () => {
+    const fit = measureShapeOverlap(glb(vrm1))!.fit!;
+    const at = (a: string, b: string) =>
+      fit.gram[fit.names.indexOf(a)][fit.names.indexOf(b)];
+    // Joy·Joy 5 (the largest, scaled to 1), Joy·jaw 2, Joy·mouthL −1, jaw·jaw 2.
+    expect(at('Joy', 'Joy')).toBeCloseTo(1);
+    expect(at('happy', 'jawOpen')).toBeCloseTo(0.4);
+    expect(at('jawOpen', 'happy')).toBeCloseTo(0.4);
+    expect(at('happy', 'mouthL')).toBeCloseTo(-0.2);
+    expect(at('halfJoy', 'jawOpen')).toBeCloseTo(0.1);
+    expect(fit.binds.happy).toEqual([['Joy', 1]]);
+    expect(fit.binds.halfJoy).toEqual([['Joy', 0.25]]);
   });
 
   it('no table for compressed meshes or a file that is not a GLB', () => {
@@ -165,18 +179,45 @@ describe('measuring the overlap', () => {
     const file = glb(vrm1);
     expect(shapeOverlapSoon(file)).toBeUndefined();
     await new Promise((r) => setImmediate(r));
-    expect(shapeOverlapSoon(file)?.happy.jawOpen).toBeCloseTo(0.5);
+    expect(shapeOverlapSoon(file)?.overlap.happy.jawOpen).toBeCloseTo(0.5);
   });
 });
 
 describe('Expression Limits with the model’s overlap', () => {
-  it('the limits node caps tracked shapes by the active emotion', () => {
+  it('without fit data the limits node only caps, by the overlap table', () => {
     const out = pullValue('blendshape_limits', 'blendshapes', {
       blendshapes: Blendshapes.fromRecord({ happy: 1, jawOpen: 1 }),
       limits: {},
-      overlap: { happy: { jawOpen: 0.5 } },
+      overlap: { overlap: { happy: { mouthL: 0.5 } } },
     }) as Blendshapes;
-    expect(out.get('jawOpen')).toBeCloseTo(0.5);
+    expect(out.get('jawOpen')).toBe(1); // no fit data: nothing to shift
+    const capped = pullValue('blendshape_limits', 'blendshapes', {
+      blendshapes: Blendshapes.fromRecord({ happy: 1, mouthL: 1 }),
+      limits: {},
+      overlap: { overlap: { happy: { mouthL: 0.5 } } },
+    }) as Blendshapes;
+    expect(capped.get('mouthL')).toBeCloseTo(0.5);
+  });
+
+  it('the limits node shifts the tracked mouth by the emotion, measured from the file', () => {
+    // happy (Joy) fits onto jawOpen with c = Joy·jaw / jaw·jaw = 1.
+    const model = measureShapeOverlap(glb(vrm1))!;
+    const out = pullValue('blendshape_limits', 'blendshapes', {
+      blendshapes: Blendshapes.fromRecord({ happy: 1, jawOpen: 0.3 }),
+      limits: {},
+      overlap: model,
+    }) as Blendshapes;
+    expect(out.get('jawOpen')).toBeCloseTo(-0.7);
+    expect(out.get('happy')).toBe(1);
+  });
+
+  it('ignores a value that is not the model’s shape data', () => {
+    const out = pullValue('blendshape_limits', 'blendshapes', {
+      blendshapes: Blendshapes.fromRecord({ happy: 1, mouthL: 1 }),
+      limits: {},
+      overlap: { happy: { mouthL: 0.5 } },
+    }) as Blendshapes;
+    expect(out.get('mouthL')).toBe(1);
   });
 
   it('the behavior template feeds it the avatar model’s table', () => {
