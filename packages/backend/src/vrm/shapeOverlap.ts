@@ -16,8 +16,8 @@
  *
  * — "E already moves the face as far as `overlap` of S does". Opposite
  * movement counts as none, and a vertex E moves further than S does counts
- * once, so one strongly moved spot can't stand for the whole shape. Expression Limits uses it to cap S while E is on
- * (`applyShapeOverlap`, @vspark/shared/blendshapeLimits).
+ * once, so one strongly moved spot can't stand for the whole shape. Expression
+ * Limits uses it to cap S while E is on (@vspark/shared/blendshapeLimits).
  *
  * Shapes are named as the avatar's blendshape frame names them, resolved the
  * way the viewer resolves them (Viewport.tsx): a morph target name drives every
@@ -26,9 +26,17 @@
  *
  * Reads plain and sparse float accessors from a GLB. Compressed meshes
  * (Draco, meshopt, quantized morphs) are not read: no table (null).
+ *
+ * Alongside the table it keeps the dot products of all shapes (`ShapeFit`),
+ * so Expression Limits can fit an emotion out of whichever tracked shapes a
+ * frame carries and lower those instead of capping them.
  */
 import { readFileSync, statSync } from 'fs';
-import type { ShapeOverlapTable } from '@vspark/shared/blendshapeLimits';
+import type {
+  ShapeFit,
+  ShapeModel,
+  ShapeOverlapTable,
+} from '@vspark/shared/blendshapeLimits';
 
 interface Accessor {
   bufferView?: number;
@@ -244,13 +252,12 @@ function shapesOf(json: Gltf): {
 }
 
 /**
- * Measure the overlap table of a GLB/VRM file. Rows are the model's
- * expressions; columns every other frame name. Null when the file can't be
- * read (not a GLB, compressed meshes).
+ * Measure a GLB/VRM file's shapes: the overlap table (rows the model's
+ * expressions, columns every other frame name) and the fit data (every
+ * shape's dot product with every other, each expression's morphs by name).
+ * Null when the file can't be read (not a GLB, compressed meshes).
  */
-export function measureShapeOverlap(
-  filePath: string
-): ShapeOverlapTable | null {
+export function measureShapeOverlap(filePath: string): ShapeModel | null {
   let glb: Glb;
   try {
     glb = readGlb(filePath);
@@ -334,19 +341,68 @@ export function measureShapeOverlap(
     }
     if (Object.keys(row).length) table[name] = row;
   }
-  return table;
+  return { overlap: table, fit: fitOf(json, expressions, columns) };
 }
 
-const measured = new Map<
-  string,
-  { stamp: string; table: ShapeOverlapTable | null }
->();
+/**
+ * Every shape's dot product with every other (`ShapeFit`), from the measured
+ * movements. Only the moved vertices are visited.
+ */
+function fitOf(
+  json: Gltf,
+  expressions: Map<string, Bind[]>,
+  columns: Map<string, { move: Map<string, Float32Array>; norm: number }>
+): ShapeFit {
+  const names = [...columns.keys()];
+  const sparse = names.map((n) => {
+    const parts = new Map<string, { at: Uint32Array; d: Float32Array }>();
+    for (const [key, d] of columns.get(n)!.move) {
+      const at: number[] = [];
+      for (let i = 0; i < d.length; i++) if (d[i] !== 0) at.push(i);
+      if (at.length) parts.set(key, { at: Uint32Array.from(at), d });
+    }
+    return parts;
+  });
+  const scale = Math.max(...names.map((n) => columns.get(n)!.norm));
+  const gram = names.map(() => new Array<number>(names.length).fill(0));
+  for (let i = 0; i < names.length; i++) {
+    gram[i][i] = columns.get(names[i])!.norm / scale;
+    for (let j = i + 1; j < names.length; j++) {
+      // Walk whichever of the two moves fewer vertices.
+      let dot = 0;
+      for (const [key, a] of sparse[i]) {
+        const b = sparse[j].get(key);
+        if (!b) continue;
+        const [few, other] = a.at.length <= b.at.length ? [a, b] : [b, a];
+        for (const k of few.at) dot += few.d[k] * other.d[k];
+      }
+      gram[i][j] = gram[j][i] = dot / scale;
+    }
+  }
+  const binds: ShapeFit['binds'] = {};
+  for (const [name, bs] of expressions) {
+    const named: Array<[string, number]> = [];
+    for (const b of bs) {
+      const morph = targetNames(json.meshes?.[b.mesh] ?? {})[b.index];
+      // A morph without a name can't be sent: leave the expression as it is.
+      if (morph === undefined) {
+        named.length = 0;
+        break;
+      }
+      named.push([morph, b.weight]);
+    }
+    if (named.length) binds[name] = named;
+  }
+  return { names, gram, binds };
+}
+
+const measured = new Map<string, { stamp: string; table: ShapeModel | null }>();
 
 /**
- * The overlap table of a model file, measured once per file version (path,
+ * What a model file's shapes measure (`ShapeModel`), measured once per file version (path,
  * size, modification time) and kept in memory.
  */
-export function shapeOverlapOf(absPath: string): ShapeOverlapTable | null {
+export function shapeOverlapOf(absPath: string): ShapeModel | null {
   let stamp: string;
   try {
     const st = statSync(absPath);
@@ -364,14 +420,14 @@ export function shapeOverlapOf(absPath: string): ShapeOverlapTable | null {
 const pending = new Set<string>();
 
 /**
- * The overlap table of a model file without blocking: what is measured
+ * The measured shapes of a model file without blocking: what is measured
  * already, else undefined while it is measured on the next turn of the event
  * loop (a large model takes a few hundred milliseconds — not on a frame's
- * path). Null: the file has no table.
+ * path). Null: the file can't be measured.
  */
 export function shapeOverlapSoon(
   absPath: string
-): ShapeOverlapTable | null | undefined {
+): ShapeModel | null | undefined {
   const hit = measured.get(absPath);
   if (hit) {
     // Re-measure in the background when the file changed.

@@ -101,11 +101,39 @@ export interface ClampRule {
 export type ShapeOverlapTable = Record<string, Record<string, number>>;
 
 /**
- * While an emotion expression is on, other shapes may only add what the
- * emotion doesn't already show: shape S is capped at
- * `1 − strength × Σ overlap(E, S) × weight(E)` over the active emotions E.
- * The overlap comes from the avatar's model file (`ShapeOverlapTable`); without
- * one the rule does nothing.
+ * The model's shapes as vectors (every vertex's movement), for fitting an
+ * emotion out of the tracked shapes: `gram[i][j]` is the dot product of
+ * shape `names[i]` and `names[j]` (scaled so the largest diagonal is 1).
+ */
+export interface ShapeFit {
+  names: string[];
+  gram: number[][];
+  /** Expression → the morph targets it binds, by name, with their weights. */
+  binds: Record<string, Array<[string, number]>>;
+}
+
+/** What Expression Limits knows about the avatar's model file. */
+export interface ShapeModel {
+  overlap: ShapeOverlapTable;
+  fit?: ShapeFit;
+}
+
+/**
+ * While an emotion expression is on, the tracked shapes must not add on top of
+ * what the emotion already shows:
+ *
+ * - **Shifted shapes** (`shift`, default the mouth): the emotion's movement is
+ *   fitted out of the shifted shapes present in the frame — the non-negative
+ *   mix `c` that comes closest to it — and each shifted shape S is lowered by
+ *   `strength × Σ c(E, S) × weight(E)`. A closed tracked mouth then cancels
+ *   the emotion's open mouth, a fully open one gives it back: tracking decides
+ *   how far the mouth is open, the emotion keeps the rest (the smile).
+ *   Values go negative; an expression that would is sent as its morphs, since
+ *   VRM expressions only take 0..1.
+ * - **Every other shape**: capped at `1 − strength × Σ overlap(E, S) × weight(E)`.
+ *
+ * The overlap and fit come from the avatar's model file (`ShapeModel`);
+ * without one the rule does nothing.
  */
 export interface OverlapRule {
   /** Default `true`. */
@@ -117,6 +145,11 @@ export interface OverlapRule {
    * spelling (`DEFAULT_EMOTION_PATTERNS`).
    */
   emotions?: string[];
+  /**
+   * Name patterns of the shapes that are shifted rather than capped. Default:
+   * the mouth-opening shapes (`DEFAULT_SHIFT_PATTERNS`).
+   */
+  shift?: string[];
 }
 
 export interface BlendshapeLimitsConfig {
@@ -146,6 +179,28 @@ export const DEFAULT_EMOTION_PATTERNS: readonly string[] = [
   ...SAD_PATTERNS,
   ...RELAXED_PATTERNS,
   ...SURPRISED_PATTERNS,
+];
+
+/**
+ * The mouth-opening shapes face tracking and lipsync drive, in every spelling
+ * (the overlap rule's default shifted shapes). Not the emotions' own mouth
+ * parts (`Fcl_MTH_Joy` …): fitting an emotion onto those would take its smile
+ * away along with the open mouth.
+ */
+export const DEFAULT_SHIFT_PATTERNS: readonly string[] = [
+  'aa',
+  'ih',
+  'ou',
+  'ee',
+  'oh',
+  'Fcl_MTH_A',
+  'Fcl_MTH_I',
+  'Fcl_MTH_U',
+  'Fcl_MTH_E',
+  'Fcl_MTH_O',
+  'jawOpen',
+  'mouthFunnel',
+  'mouthPucker',
 ];
 
 /**
@@ -389,17 +444,20 @@ function _applyClamp(
 
   for (const n of targets) {
     const v = out[n] ?? 0;
-    out[n] = v < minEff ? minEff : v > maxEff ? maxEff : v;
+    // The floor only applies when the rule sets one: a negative value is the
+    // overlap rule's shift, which a default floor of 0 would undo.
+    out[n] = minEff > 0 && v < minEff ? minEff : v > maxEff ? maxEff : v;
   }
 }
 
 /**
- * The emotion overlap rule in place over `out`: every shape that isn't an
- * emotion is capped by what the active emotions already show of it.
+ * The emotion overlap rule in place over `out` (see `OverlapRule`): shifted
+ * shapes lose the emotion's fitted share, every other non-emotion shape is
+ * capped by what the active emotions already show of it.
  */
 function _applyOverlap(
   rule: OverlapRule,
-  table: ShapeOverlapTable,
+  model: ShapeModel,
   out: Record<string, number>,
   names: readonly string[]
 ): void {
@@ -407,32 +465,188 @@ function _applyOverlap(
   const strength = _clamp01(_num(rule.strength, 1));
   if (strength <= 0) return;
   const emotionPatterns = rule.emotions ?? DEFAULT_EMOTION_PATTERNS;
-  const emotions: Array<{ row: Record<string, number>; weight: number }> = [];
+  const emotions: Array<{ name: string; weight: number }> = [];
   const isEmotion = new Set<string>();
   for (const n of matchNames(names, emotionPatterns)) {
     isEmotion.add(n);
     const weight = _clamp01(out[n] ?? 0);
-    const row = table[n];
-    if (row && weight > 0) emotions.push({ row, weight });
+    if (weight > 0) emotions.push({ name: n, weight });
   }
   if (emotions.length === 0) return;
+
+  // Shifted shapes: those of the frame the fit knows, minus the emotions.
+  const fit = model.fit;
+  const shifted = fit
+    ? matchNames(names, rule.shift ?? DEFAULT_SHIFT_PATTERNS).filter(
+        (n) => !isEmotion.has(n) && fit.names.includes(n)
+      )
+    : [];
+  const isShifted = new Set(shifted);
+
+  if (fit && shifted.length > 0) {
+    const shift = new Array<number>(shifted.length).fill(0);
+    for (const e of emotions) {
+      const c = _fitShapes(fit, e.name, shifted);
+      if (c) for (let i = 0; i < c.length; i++) shift[i] += c[i] * e.weight;
+    }
+    const lowered: string[] = [];
+    shifted.forEach((n, i) => {
+      if (shift[i] <= 0) return;
+      out[n] = (out[n] ?? 0) - strength * shift[i];
+      lowered.push(n);
+    });
+    _expressionsToMorphs(fit, lowered, out);
+  }
+
   for (const n of names) {
-    if (isEmotion.has(n)) continue;
+    if (isEmotion.has(n) || isShifted.has(n)) continue;
     const v = out[n] ?? 0;
     if (v <= 0) continue;
     let shown = 0;
-    for (const e of emotions) shown += (e.row[n] ?? 0) * e.weight;
+    for (const e of emotions)
+      shown += (model.overlap[e.name]?.[n] ?? 0) * e.weight;
     if (shown <= 0) continue;
     const cap = Math.max(0, 1 - strength * shown);
     if (v > cap) out[n] = cap;
   }
 }
 
+/** Fits per model, keyed by emotion and shifted-shape set. */
+const _fitCache = new WeakMap<ShapeFit, Map<string, number[] | null>>();
+
+/**
+ * The non-negative mix of `shapes` closest to `emotion`'s movement, or null
+ * when the model has no data for the emotion.
+ */
+function _fitShapes(
+  fit: ShapeFit,
+  emotion: string,
+  shapes: readonly string[]
+): number[] | null {
+  let cache = _fitCache.get(fit);
+  if (!cache) _fitCache.set(fit, (cache = new Map()));
+  const key = `${emotion}\u0000${shapes.join('\u0000')}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const e = fit.names.indexOf(emotion);
+  let c: number[] | null = null;
+  if (e >= 0) {
+    const idx = shapes.map((n) => fit.names.indexOf(n));
+    c = nnls(
+      idx.map((i) => idx.map((j) => fit.gram[i][j])),
+      idx.map((i) => fit.gram[i][e])
+    );
+  }
+  cache.set(key, c);
+  return c;
+}
+
+/**
+ * Non-negative least squares from the normal equations (Lawson–Hanson):
+ * the `x ≥ 0` minimising `|A x − b|²`, given `G = AᵀA` and `h = Aᵀb`.
+ * Exported for tests.
+ */
+export function nnls(G: number[][], h: number[]): number[] {
+  const n = h.length;
+  const x = new Array<number>(n).fill(0);
+  let scale = 0;
+  for (let i = 0; i < n; i++) scale = Math.max(scale, Math.abs(G[i][i]));
+  if (scale === 0) return x;
+  const tol = 1e-10 * scale;
+  const passive = new Set<number>();
+  for (let iter = 0; iter < 3 * n + 10; iter++) {
+    let best = -1;
+    let bestW = tol;
+    for (let i = 0; i < n; i++) {
+      if (passive.has(i)) continue;
+      let w = h[i];
+      for (let j = 0; j < n; j++) w -= G[i][j] * x[j];
+      if (w > bestW) {
+        bestW = w;
+        best = i;
+      }
+    }
+    if (best < 0) break;
+    passive.add(best);
+    for (let inner = 0; inner < 3 * n + 10; inner++) {
+      const p = [...passive];
+      const z = _solve(
+        p.map((i) => p.map((j) => G[i][j] + (i === j ? tol : 0))),
+        p.map((i) => h[i])
+      );
+      if (z.every((v) => v > 0)) {
+        x.fill(0);
+        p.forEach((i, k) => (x[i] = z[k]));
+        break;
+      }
+      // Step back towards z until the first passive coefficient hits 0.
+      let alpha = Infinity;
+      p.forEach((i, k) => {
+        if (z[k] <= 0) alpha = Math.min(alpha, x[i] / (x[i] - z[k]));
+      });
+      p.forEach((i, k) => {
+        x[i] += alpha * (z[k] - x[i]);
+        if (x[i] <= tol) {
+          x[i] = 0;
+          passive.delete(i);
+        }
+      });
+      if (passive.size === 0) break;
+    }
+  }
+  return x;
+}
+
+/** Solve `A y = b` (small, symmetric positive) by Gaussian elimination. */
+function _solve(A: number[][], b: number[]): number[] {
+  const n = b.length;
+  const M = A.map((row, i) => [...row, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++)
+      if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    const d = M[c][c] || 1e-300;
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / d;
+      if (f !== 0) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((row, i) => row[n] / (row[i] || 1e-300));
+}
+
+/**
+ * Send the lowered expressions as their morphs: three-vrm clamps expression
+ * weights to 0..1, a morph value it writes as given. The viewer writes a morph
+ * named in the frame over what expressions put there, so each morph gets every
+ * expression's share of it, not only the lowered one's.
+ */
+function _expressionsToMorphs(
+  fit: ShapeFit,
+  lowered: readonly string[],
+  out: Record<string, number>
+): void {
+  const moved = lowered.filter((n) => (fit.binds[n]?.length ?? 0) > 0);
+  if (moved.length === 0) return;
+  const isMoved = new Set(moved);
+  const morphs = new Map<string, number>();
+  for (const n of moved)
+    for (const [m] of fit.binds[n]) morphs.set(m, out[m] ?? 0);
+  for (const [name, v] of Object.entries(out)) {
+    const binds = fit.binds[name];
+    if (!binds || v === 0) continue;
+    for (const [m, w] of binds)
+      if (morphs.has(m)) morphs.set(m, morphs.get(m)! + v * w);
+  }
+  for (const n of isMoved) out[n] = 0;
+  for (const [m, v] of morphs) out[m] = v;
+}
+
 /**
  * Run the limit rules over a blendshape frame and return the corrected weights.
  *
  * Exclusive groups run first (in declaration order), then the emotion overlap
- * rule (only with the avatar's `overlap` table), then clamp rules — so the
+ * rule (only with the avatar's `model` data), then clamp rules — so the
  * overlap and a clamp's driver read the weight an emotion *ends up with* after
  * losing or winning its group, rather than the raw incoming value.
  *
@@ -442,7 +656,7 @@ function _applyOverlap(
 export function applyBlendshapeLimits(
   values: Readonly<Record<string, number>>,
   config: BlendshapeLimitsConfig | null | undefined,
-  overlap?: ShapeOverlapTable | null
+  model?: ShapeModel | null
 ): Record<string, number> {
   const out: Record<string, number> = { ...values };
   if (!config || config.enabled === false) return out;
@@ -453,8 +667,7 @@ export function applyBlendshapeLimits(
   for (const group of config.groups ?? []) {
     if (group) _applyGroup(group, out, names);
   }
-  if (overlap && config.overlap)
-    _applyOverlap(config.overlap, overlap, out, names);
+  if (model && config.overlap) _applyOverlap(config.overlap, model, out, names);
   for (const rule of config.clamps ?? []) {
     if (rule) _applyClamp(rule, out, names);
   }
@@ -541,6 +754,7 @@ export function normalizeBlendshapeLimits(
     enabled: o.enabled !== false,
     ...(typeof o.strength === 'number' ? { strength: o.strength } : {}),
     ...(Array.isArray(o.emotions) ? { emotions: _strArray(o.emotions) } : {}),
+    ...(Array.isArray(o.shift) ? { shift: _strArray(o.shift) } : {}),
   };
 
   return {

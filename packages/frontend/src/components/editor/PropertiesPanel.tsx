@@ -18,6 +18,7 @@ import {
 import { ARKIT_TO_FCL, ARKIT_TO_VRM, ARKIT_SHAPES } from '@vspark/shared/arkit';
 import {
   DEFAULT_EMOTION_PATTERNS,
+  DEFAULT_SHIFT_PATTERNS,
   defaultBlendshapeLimits,
   normalizeBlendshapeLimits,
   type BlendshapeLimitsConfig,
@@ -5057,6 +5058,15 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
             onChange={(emotions) =>
               patch({ overlap: { ...overlap, emotions } })
             }
+          />
+          <div style={{ fontSize: 10, color: '#666' }}>
+            {t('blendshapeLimits.overlapShift')}
+          </div>
+          <NameListEditor
+            values={overlap.shift ?? [...DEFAULT_SHIFT_PATTERNS]}
+            listId={listId}
+            placeholder={t('blendshapeLimits.addName')}
+            onChange={(shift) => patch({ overlap: { ...overlap, shift } })}
           />
         </div>
       </CollapsibleSection>

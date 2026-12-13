@@ -40,7 +40,7 @@
   "components/editor/PluginFieldExtras.tsx": "8e5a05844e9d",
   "components/editor/PluginsPanel.tsx": "dffb75d9f153",
   "components/editor/PresetLibrary.tsx": "5e213dcc738a",
-  "components/editor/PropertiesPanel.tsx": "a2b652db605b",
+  "components/editor/PropertiesPanel.tsx": "187e5e641bf1",
   "components/editor/SceneGraph.tsx": "2aca143057c7",
   "components/editor/SettingsWindow.tsx": "7a80ebad8516",
   "components/editor/signal/NodePalette.tsx": "758b37aa1035",
