@@ -1,6 +1,6 @@
 # Plan: Streaming mesh blobs, then project export / import
 
-> **Status:** design-only
+> **Status:** shipped on `feature/streaming-blobs-export` (2026-12-13)
 
 > Branch: `feature/streaming-blobs-export`
 
@@ -89,6 +89,13 @@ learns to stream large blobs to and from disk, and export / import sit on top.
 - **[decided]** The browser keeps big blobs as `Blob` / `File` objects, not in OPFS.
 - **[decided]** The blob cap is 4 GB and configurable, with a free-space check before
   receiving.
+- **[decided]** Import writes every row as exported in one SQL transaction (all or
+  nothing). It then mirrors the bound documents into the mesh (`mirrorIntoMesh`) and
+  starts the runtimes explicitly. It does not write through the mesh store, whose
+  lifecycles would regenerate graphs while the import is running.
+- **[decided]** Behaviors are imported as exported, enabled state included.
+  - **[observed]** Behavior managers run the behaviors of every project, so a copy
+    imported next to its original also starts that original's network receivers.
 
 ## Out of scope
 
