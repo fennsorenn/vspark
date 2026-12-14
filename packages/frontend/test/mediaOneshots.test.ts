@@ -3,6 +3,7 @@
  * transient audio element. (A play command carrying an asset now swaps the
  * video through the entity's shared playback: mediaFollower.test.ts.)
  */
+import { seedEditor } from './helpers/mesh';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useEditorStore } from '../src/store/editorStore';
 import {
@@ -24,7 +25,8 @@ const asset = (id: string, kind: AssetFile['kind']): AssetFile => ({
 });
 
 beforeEach(() => {
-  useEditorStore.setState({
+  seedEditor({
+    projectId: 'p1',
     assets: [asset('ding', 'audio'), asset('clip', 'video')],
   });
 });

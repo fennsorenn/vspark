@@ -1,4 +1,5 @@
 import type { Live2dBundleReport, Live2dFileRef } from '@vspark/shared/live2d';
+import { guessAssetKind } from '../assetKind';
 import { itemsOf, type IdMap } from '@vspark/shared/idMap';
 import { toGraphDescriptor } from '@vspark/shared/signal';
 
@@ -143,18 +144,6 @@ function parseAssetMetadata(
   } catch {
     return null;
   }
-}
-
-function guessAssetKind(name: string): AssetKind {
-  // Live2D manifests carry a compound extension; match before the simple-ext logic.
-  if (name.toLowerCase().endsWith('.model3.json')) return 'live2d';
-  const ext = name.split('.').pop()?.toLowerCase() ?? '';
-  if (['fbx', 'bvh'].includes(ext)) return 'animation';
-  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext))
-    return 'image';
-  if (['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)) return 'video';
-  if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext)) return 'audio';
-  return 'model';
 }
 
 export interface SceneRuntimeSettings {

@@ -153,6 +153,16 @@ export const MODELS = {
   // that says which page plays.
   viewer_presence: { channels: [RUNTIME], presence: true },
   audio_settings: {},
+  // A file of a project (uploads, files found in its uploads folder, preset
+  // and archive imports): name, path, type, size, hash, model metadata.
+  // Written by the server only; it hangs off its project, so removing the
+  // project removes its files' documents.
+  asset_file: {
+    parent: (d) =>
+      typeof d.projectId === 'string' && d.projectId !== ''
+        ? { rtype: 'project', id: d.projectId }
+        : null,
+  },
   // A project of this install: name, description and the active switch
   // (an inactive project runs nothing on the server).
   project: {},
@@ -247,6 +257,7 @@ export const TAB_MODELS: readonly ModelName[] = [
   'viewer_presence',
   'audio_settings',
   'audio_route',
+  'asset_file',
   'video_settings',
   'video_route',
   'sound_cue',

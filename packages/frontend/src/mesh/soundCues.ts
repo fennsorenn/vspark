@@ -19,12 +19,11 @@ import { useMesh } from '@vspark/mesh-react';
 import type { BlobRefValue, SoundCue } from '@vspark/shared/types';
 import { useEditorStore } from '../store/editorStore';
 import { applySink } from '../audio/output';
+import { assetNow } from './assets';
 
 /** The URL of a collection asset, or null when this tab doesn't know it. */
 export function assetUrl(assetId: string): string | null {
-  return (
-    useEditorStore.getState().assets.find((a) => a.id === assetId)?.url ?? null
-  );
+  return assetNow(assetId)?.url ?? null;
 }
 
 /** Cues still playing in this tab, by cue id (so a `stop` cue can find them). */

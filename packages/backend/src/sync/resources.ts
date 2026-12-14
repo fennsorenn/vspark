@@ -1385,3 +1385,96 @@ defineResource({
     getDb().prepare('DELETE FROM projects WHERE id = ?').run(id);
   },
 });
+
+interface AssetFileRow {
+  id: string;
+  project_id: string;
+  original_name: string;
+  stored_path: string;
+  mime_type: string;
+  size: number;
+  hash: string;
+  is_deduplicated: number;
+  created_at: string;
+  metadata: string | null;
+}
+
+/** An `asset_files` row as its document (assets/store.ts). `file_mtime` is
+ *  the folder scan's freshness gate and stays a server-only column. */
+export function assetRowToDoc(r: AssetFileRow): Record<string, unknown> {
+  let metadata: unknown = null;
+  if (r.metadata) {
+    try {
+      metadata = JSON.parse(r.metadata);
+    } catch {
+      /* corrupt metadata → none */
+    }
+  }
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    originalName: r.original_name,
+    storedPath: r.stored_path,
+    mimeType: r.mime_type,
+    size: r.size,
+    hash: r.hash,
+    isDeduplicated: !!r.is_deduplicated,
+    createdAt: r.created_at,
+    metadata,
+  };
+}
+
+/** A project's file (uploads, the folder scan, preset / archive imports). */
+defineResource({
+  rtype: 'asset_file',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM asset_files WHERE id = ?')
+      .get(id) as unknown as AssetFileRow | undefined;
+    return r ? assetRowToDoc(r) : undefined;
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      projectId: string;
+      originalName: string;
+      storedPath: string;
+      mimeType?: string;
+      size?: number;
+      hash?: string;
+      isDeduplicated?: boolean;
+      createdAt?: string;
+      metadata?: unknown;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash, is_deduplicated, created_at, metadata)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id      = excluded.project_id,
+           original_name   = excluded.original_name,
+           stored_path     = excluded.stored_path,
+           mime_type       = excluded.mime_type,
+           size            = excluded.size,
+           hash            = excluded.hash,
+           is_deduplicated = excluded.is_deduplicated,
+           metadata        = excluded.metadata`
+      )
+      .run(
+        d.id,
+        d.projectId,
+        d.originalName,
+        d.storedPath,
+        d.mimeType ?? 'application/octet-stream',
+        d.size ?? 0,
+        d.hash ?? '',
+        d.isDeduplicated ? 1 : 0,
+        d.createdAt ?? null,
+        d.metadata == null ? null : JSON.stringify(d.metadata)
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM asset_files WHERE id = ?').run(id);
+  },
+});

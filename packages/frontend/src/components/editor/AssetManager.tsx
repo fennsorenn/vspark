@@ -50,6 +50,7 @@ import type { Relocation, AmbiguousRelocation } from '../../lib/live2dBundle';
 import { useCameraEffects, useNodeBehaviors } from '../../mesh/hooks';
 import { useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
+import { useAssets } from '../../mesh/assets';
 
 /** Per-tab contextual help target — one consistent `?` follows the active tab. */
 const tabHelp: Partial<
@@ -73,15 +74,9 @@ const tabHelp: Partial<
 
 export function AssetManager() {
   const { t } = useTranslation('assets');
-  const {
-    assets,
-    addAsset,
-    deleteAsset,
-    activeSceneId,
-    projectId,
-    selectedNodeId,
-    behaviorKinds,
-  } = useEditorStore();
+  const { activeSceneId, projectId, selectedNodeId, behaviorKinds } =
+    useEditorStore();
+  const assets = useAssets();
   const nodes = useSceneNodes();
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEffects = useCameraEffects(selectedNode?.id);
@@ -240,7 +235,6 @@ export function AssetManager() {
         rootName,
         files
       );
-      addAsset(asset);
       setTab('models');
       setLive2dReport(
         missingOptional.length === 0
@@ -360,7 +354,6 @@ export function AssetManager() {
     for (const file of list) {
       try {
         const asset = await api.uploadAsset(projectId, file);
-        addAsset(asset);
         if (firstKind == null) firstKind = asset.kind;
       } catch {
         failures.push(file.name);
@@ -770,7 +763,6 @@ export function AssetManager() {
   const handleDelete = async (asset: AssetFile) => {
     try {
       await api.deleteAsset(asset.id);
-      deleteAsset(asset.id);
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : t('alerts.deleteFailed'));
     }

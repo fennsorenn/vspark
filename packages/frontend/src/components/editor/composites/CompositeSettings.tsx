@@ -46,6 +46,7 @@ import {
   setCompositeDemo,
   owningCompositeId,
 } from './compositeModel';
+import { useAssets } from '../../../mesh/assets';
 
 const sectionHeader: CSSProperties = {
   fontSize: 10,
@@ -399,7 +400,7 @@ function SettingControl({
   ctx: SettingCtx;
 }) {
   const { t } = useTranslation('composites');
-  const assets = useEditorStore((st) => st.assets);
+  const assets = useAssets();
   const names = useNameSuggestions(
     s.suggest === 'variable'
       ? { kind: 'variable', scope: '' }

@@ -81,7 +81,6 @@ export function Editor() {
   const {
     setProject,
     setActiveScene,
-    setAssets,
     setBehaviorKinds,
     selectComposeScene,
     setOverliveAccounts,
@@ -244,14 +243,10 @@ export function Editor() {
     if (!projectId) return;
 
     api
-      .getAssets(projectId)
-      .then(setAssets)
-      .catch(() => {});
-    api
       .getOverliveAccounts(projectId)
       .then(setOverliveAccounts)
       .catch(() => {});
-  }, [projectId, setProject, setActiveScene, setAssets, setOverliveAccounts]);
+  }, [projectId, setProject, setActiveScene, setOverliveAccounts]);
 
   // The project's name, live from its document (renames follow).
   const projectDoc = useProjectDoc(projectId);

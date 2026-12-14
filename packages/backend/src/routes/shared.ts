@@ -3,7 +3,9 @@ import { mkdirSync, readdirSync, statSync, existsSync, readFileSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { getDb } from '../db/index.js';
 import { extractVrmMetadata } from '../vrm/metadata.js';
+import { putAsset, setAssetMtime, updateAsset } from '../assets/store.js';
 import type { WSSync } from '../ws/index.js';
+import type { VrmAssetMetadata } from '@vspark/shared';
 // Behavior managers live in behaviors/refresh.ts (the mesh tap needs them and
 // cannot import a routes module). Re-exported here so existing importers of
 // routes/shared keep working.
@@ -148,6 +150,16 @@ const MODEL_EXTS = new Set(['.vrm', '.glb', '.gltf']);
  * Extract metadata JSON for a model file, or null for non-model / unparseable
  * files. Returns a JSON string ready to store in asset_files.metadata.
  */
+/** The metadata JSON as the document holds it (an object, or null). */
+function parseMetadata(json: string | null): VrmAssetMetadata | null {
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as VrmAssetMetadata;
+  } catch {
+    return null;
+  }
+}
+
 function modelMetadataJson(absPath: string, ext: string): string | null {
   if (!MODEL_EXTS.has(ext)) return null;
   const meta = extractVrmMetadata(absPath);
@@ -179,17 +191,15 @@ function registerLive2dBundles(
       const absPath = join(bundleDir, manifest);
       const stat = statSync(absPath);
       if (!stat.isFile()) continue;
-      db.prepare(
-        'INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).run(
-        randomUUID(),
+      putAsset({
+        id: randomUUID(),
         projectId,
-        manifest,
+        originalName: manifest,
         storedPath,
-        LIVE2D_MODEL_MIME,
-        stat.size,
-        sha256File(absPath)
-      );
+        mimeType: LIVE2D_MODEL_MIME,
+        size: stat.size,
+        hash: sha256File(absPath),
+      });
     } catch {
       /* skip unreadable */
     }
@@ -227,19 +237,17 @@ export function discoverAssets(projectId: string): void {
         const stat = statSync(absPath);
         if (!stat.isFile()) continue;
         const ext = extname(file).toLowerCase();
-        db.prepare(
-          'INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash, metadata, file_mtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        ).run(
-          randomUUID(),
+        const { id } = putAsset({
+          id: randomUUID(),
           projectId,
-          file,
+          originalName: file,
           storedPath,
-          MIME_BY_EXT[ext] ?? 'application/octet-stream',
-          stat.size,
-          sha256File(absPath),
-          modelMetadataJson(absPath, ext),
-          stat.mtimeMs.toString()
-        );
+          mimeType: MIME_BY_EXT[ext] ?? 'application/octet-stream',
+          size: stat.size,
+          hash: sha256File(absPath),
+          metadata: parseMetadata(modelMetadataJson(absPath, ext)),
+        });
+        setAssetMtime(id, stat.mtimeMs.toString());
       } catch {
         /* skip unreadable */
       }
@@ -257,8 +265,7 @@ export function discoverAssets(projectId: string): void {
     .all(projectId) as { id: string; stored_path: string }[];
   for (const r of unhashed) {
     const h = sha256File(join(UPLOADS_DIR, '..', r.stored_path));
-    if (h)
-      db.prepare('UPDATE asset_files SET hash = ? WHERE id = ?').run(h, r.id);
+    if (h) updateAsset(r.id, { hash: h });
   }
 
   // Freshness self-heal: re-hash + re-extract metadata for files whose content
@@ -296,23 +303,23 @@ export function discoverAssets(projectId: string): void {
     const h = sha256File(absPath);
     if (sizeMtimeUnchanged && metadataMissing) {
       // Content is unchanged — only the metadata column needs backfilling.
-      db.prepare(
-        'UPDATE asset_files SET metadata = ?, file_mtime = ? WHERE id = ?'
-      ).run(modelMetadataJson(absPath, ext), mtime, r.id);
+      updateAsset(r.id, {
+        metadata: parseMetadata(modelMetadataJson(absPath, ext)),
+      });
+      setAssetMtime(r.id, mtime);
       continue;
     }
     // Content (or stat) changed: refresh size/mtime/hash, and re-extract
     // metadata when the hash actually moved (or it was never populated).
     const contentChanged = h !== r.hash;
-    db.prepare(
-      'UPDATE asset_files SET size = ?, file_mtime = ?, hash = ?' +
-        (contentChanged || metadataMissing ? ', metadata = ?' : '') +
-        ' WHERE id = ?'
-    ).run(
+    updateAsset(r.id, {
+      size: st.size,
+      hash: h,
       ...(contentChanged || metadataMissing
-        ? [st.size, mtime, h, modelMetadataJson(absPath, ext), r.id]
-        : [st.size, mtime, h, r.id])
-    );
+        ? { metadata: parseMetadata(modelMetadataJson(absPath, ext)) }
+        : {}),
+    });
+    setAssetMtime(r.id, mtime);
   }
 }
 

@@ -35,6 +35,7 @@ import {
 import { useComposeLayers } from '../../mesh/compose';
 import { useFeedFields, useRuntimeOverrides } from '../../mesh/runtime';
 import { useFeedDemo } from '../../mesh/composites';
+import { useAssetUrl } from '../../mesh/assets';
 
 interface ComposeLayerStackProps {
   layers: ComposeLayerRecord[];
@@ -255,11 +256,7 @@ function VideoLayer({
   const volume =
     playback?.volume ?? (typeof cfg.volume === 'number' ? cfg.volume : 1);
   // A collection video swapped in by a command plays instead, once.
-  const swapUrl = useEditorStore((s) =>
-    playback?.sourceAssetId
-      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
-      : null
-  );
+  const swapUrl = useAssetUrl(playback?.sourceAssetId);
   const src = swapUrl ?? url;
   const { stopped, ended } = useMediaFollower(ref, playback, loop, src);
   const hidden = onEnd === 'hide' && (stopped || ended);

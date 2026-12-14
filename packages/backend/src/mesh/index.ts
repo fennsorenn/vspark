@@ -596,6 +596,16 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => ownProject(d.projectId),
   },
   {
+    // A project's files, written by the server only (assets/store.ts: the
+    // asset routes, the uploads-folder scan, preset and archive imports, peer
+    // file transfers). Tabs read them; they upload and delete through the
+    // REST routes, which also handle the files on disk.
+    rtype: 'asset_file',
+    clients: { read: true },
+    table: 'asset_files',
+    persists: (d) => rowExists('projects', d.projectId),
+  },
+  {
     // A project's video output settings (Settings → Video), edited by tabs;
     // the video output manager routes from them (video_output/manager.ts).
     rtype: 'video_settings',

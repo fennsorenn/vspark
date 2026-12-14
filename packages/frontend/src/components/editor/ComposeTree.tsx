@@ -45,6 +45,7 @@ import {
   refusePartMove,
 } from '../../mesh/composites';
 import { CompositeTag } from './composites/CompositeTag';
+import { assetNow } from '../../mesh/assets';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
 // applies — unlike the coloured emoji they replace, which ignore CSS colour.
@@ -481,9 +482,7 @@ function LayerRow({
           // its asset (Shift adds a new layer instead); otherwise a new layer.
           const assetId = e.dataTransfer.getData(DND_ASSET);
           if (assetId) {
-            const asset = useEditorStore
-              .getState()
-              .assets.find((a) => a.id === assetId);
+            const asset = assetNow(assetId);
             if (!asset) return;
             void dropAssetIntoCompose(
               asset,
@@ -907,9 +906,7 @@ function ComposeSceneRoot({
         if (assetId) {
           e.preventDefault();
           e.stopPropagation();
-          const asset = useEditorStore
-            .getState()
-            .assets.find((a) => a.id === assetId);
+          const asset = assetNow(assetId);
           if (asset) void dropAssetIntoCompose(asset, scene.id);
           return;
         }

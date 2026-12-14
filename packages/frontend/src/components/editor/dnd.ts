@@ -12,6 +12,7 @@ import {
   type NodeKindDef,
 } from './createKinds';
 import { sceneNodesNow } from '../../mesh/nodes';
+import { assetNow } from '../../mesh/assets';
 
 /** True if the drag carries OS files (an image dropped from the desktop). */
 export function isFileDrag(e: React.DragEvent): boolean {
@@ -38,7 +39,6 @@ export async function handleSceneFileDrop(
   for (const file of files) {
     try {
       const asset = await api.uploadAsset(projectId, file);
-      store.addAsset(asset);
       const node = await createBillboardFromImageAsset(asset, sceneId, null);
       lastId = node.id;
     } catch (err) {
@@ -132,7 +132,7 @@ export async function handleSceneNodeDrop(
 
   const assetId = e.dataTransfer.getData(DND_ASSET);
   if (assetId) {
-    const asset = store.assets.find((a) => a.id === assetId);
+    const asset = assetNow(assetId);
     if (!asset) return true;
 
     // Phase 6: a shared object is owned by a remote peer that can't resolve our

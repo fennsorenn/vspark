@@ -12,6 +12,7 @@
  * forward/apply and reconnect reconciliation build on top (see the plan).
  * See dev-notes/plans/collaborative-scene-share.md.
  */
+import { putAsset } from '../assets/store.js';
 import { randomUUID } from 'crypto';
 import { basename } from 'path';
 import { getDb } from '../db/index.js';
@@ -257,11 +258,16 @@ export function recordCollabAsset(
       .get(projectId, hash)
   )
     return;
-  db.prepare(
-    `INSERT INTO asset_files
-       (id, project_id, original_name, stored_path, mime_type, size, hash, is_deduplicated)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1)`
-  ).run(randomUUID(), projectId, originalName, url, mime, size, hash);
+  putAsset({
+    id: randomUUID(),
+    projectId,
+    originalName,
+    storedPath: url,
+    mimeType: mime,
+    size,
+    hash,
+    isDeduplicated: true,
+  });
 }
 
 export async function persistCollabAssets(

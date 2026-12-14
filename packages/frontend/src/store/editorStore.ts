@@ -315,7 +315,6 @@ export interface EditorState {
   selectedNodeId: string | null;
   sceneSelected: boolean;
   selectedBehaviorId: string | null;
-  assets: AssetFile[];
   vrmBonesByNode: Record<string, string[]>; // nodeId → VRM humanoid bone names
   vrmExpressionsByNode: Record<string, string[]>; // nodeId → VRM expression names
   vrmMorphTargetsByNode: Record<string, string[]>; // nodeId → mesh morph target names
@@ -419,9 +418,6 @@ export interface EditorState {
   setLiveNode: (id: string, fields: Record<string, number> | null) => void;
   selectNode: (id: string | null) => void;
   selectBehavior: (id: string | null) => void;
-  setAssets: (assets: AssetFile[]) => void;
-  addAsset: (asset: AssetFile) => void;
-  deleteAsset: (id: string) => void;
   setVrmBonesForNode: (nodeId: string, bones: string[]) => void;
   clearVrmBonesForNode: (nodeId: string) => void;
   setVrmExpressionsForNode: (nodeId: string, expressions: string[]) => void;
@@ -548,7 +544,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectedNodeId: null,
   sceneSelected: false,
   selectedBehaviorId: null,
-  assets: [],
   vrmBonesByNode: {},
   vrmExpressionsByNode: {},
   live2dParamsByNode: {},
@@ -618,10 +613,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedEffect: null,
     })),
   selectBehavior: (id) => set({ selectedBehaviorId: id, selectedEffect: null }),
-  setAssets: (assets) => set({ assets }),
-  addAsset: (asset) => set((s) => ({ assets: [...s.assets, asset] })),
-  deleteAsset: (id) =>
-    set((s) => ({ assets: s.assets.filter((a) => a.id !== id) })),
 
   setVrmBonesForNode: (nodeId, bones) =>
     set((s) => ({ vrmBonesByNode: { ...s.vrmBonesByNode, [nodeId]: bones } })),

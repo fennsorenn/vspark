@@ -11,6 +11,7 @@ import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneNodesNow } from '../../mesh/nodes';
 
 import { randomUUID } from '@vspark/shared/sync';
+import { assetNow } from '../../mesh/assets';
 /** Placement for a node sent from a 2D compose layer into a camera's 3D scene:
  *  a world position + the billboard/video quad size (world units) chosen so the
  *  node projects to the same rect the 2D layer occupies in the camera's view. */
@@ -239,9 +240,7 @@ export async function sendComposeLayerTo3D(
         },
       });
     } else {
-      const asset = source.assetId
-        ? store.assets.find((a) => a.id === source.assetId)
-        : null;
+      const asset = source.assetId ? (assetNow(source.assetId) ?? null) : null;
       node = draft({
         kind: 'billboard',
         filePath: asset?.url ?? null,
