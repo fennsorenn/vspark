@@ -1240,3 +1240,55 @@ defineResource({
     getDb().prepare('DELETE FROM plugin_apps WHERE id = ?').run(id);
   },
 });
+
+interface ProjectRow {
+  id: string;
+  name: string;
+  description: string | null;
+  active: number;
+  created_at: string;
+  owner_peer_id: string | null;
+}
+
+/** A project of this install (plan: dev-notes/plans/project-activation.md):
+ *  name, description and the active switch. Peer-owned rows (holders of
+ *  mounted collab scenes) are not documents — they are not the user's. */
+defineResource({
+  rtype: 'project',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM projects WHERE id = ?')
+      .get(id) as unknown as ProjectRow | undefined;
+    if (!r || r.owner_peer_id) return undefined;
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description ?? '',
+      active: r.active !== 0,
+      createdAt: r.created_at,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      name: string;
+      description?: string;
+      active?: boolean;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO projects (id, name, description, active)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name        = excluded.name,
+           description = excluded.description,
+           active      = excluded.active,
+           updated_at  = datetime('now')`
+      )
+      .run(d.id, d.name, d.description || null, d.active === false ? 0 : 1);
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM projects WHERE id = ?').run(id);
+  },
+});

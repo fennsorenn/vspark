@@ -19,7 +19,10 @@
   "card": {
     "open": "Open",
     "delete": "Delete",
-    "export": "Export…"
+    "export": "Export…",
+    "active": "Active",
+    "inactive": "Inactive",
+    "activeHint": "Switch the project on or off. An inactive project keeps its data, but nothing in it runs."
   },
   "confirm": {
     "delete": "Delete project \"{{name}}\"? This cannot be undone."
@@ -30,7 +33,8 @@
   },
   "help": {
     "overview": "Learn how vspark projects work and how to get started.",
-    "archive": "How project export and import work."
+    "archive": "How project export and import work.",
+    "active": "What active and inactive projects are."
   },
   "defaultSceneName": "Main Scene",
   "archive": {

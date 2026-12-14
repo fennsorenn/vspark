@@ -39,7 +39,6 @@ import {
   discoverAssets,
   isSafeRelPath,
 } from '../routes/shared.js';
-import { emitProjectCreated } from '../plugins/projectEvents.js';
 import { mirrorIntoMesh } from '../mesh/index.js';
 import { refreshAllBehaviorManagers } from '../behaviors/refresh.js';
 import { logicLifecycle } from '../logic/lifecycle.js';
@@ -404,7 +403,10 @@ function importProject(
 
   let rows = remapRows(tables, map);
   if (pathRewrites.size) rows = rewritePaths(rows, pathRewrites);
-  // Connection state of the install that wrote the file does not carry over.
+  // Connection state of the install that wrote the file does not carry over,
+  // and the project arrives switched off. Applied whether or not the row has
+  // the column (a file from before a migration lacks it); the insert below
+  // keeps only columns this install's table has.
   for (const spec of TABLES) {
     const list = rows[spec.table];
     if (!list) continue;
@@ -413,7 +415,7 @@ function importProject(
       ...(manifest.contents.secrets ? {} : (spec.resetWithoutSecrets ?? {})),
     };
     if (Object.keys(reset).length)
-      rows[spec.table] = list.map((r) => ({ ...r, ...pickColumns(reset, r) }));
+      rows[spec.table] = list.map((r) => ({ ...r, ...reset }));
   }
 
   // One transaction: the project arrives whole or not at all.
@@ -450,7 +452,6 @@ function importProject(
   }
 
   mirrorImported(rows);
-  emitProjectCreated(newProjectId);
   discoverAssets(newProjectId);
   const name = String(rows.projects[0].name ?? '');
   return {

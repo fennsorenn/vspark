@@ -16,6 +16,7 @@
  * vspark is self-hosted, so the backend is co-located with OBS and reaches
  * `ws://localhost:4455` directly. See dev-notes/modules/obs.md.
  */
+import { isProjectActive } from '../projects/activation.js';
 import { mkEvent } from '@vspark/shared/signal';
 import type {
   ObsConnectionStatus,
@@ -147,7 +148,8 @@ export class ObsWsManager {
   /** Reconcile a project's connection with its (single) enabled row: reconnect
    *  on config change, tear down when disabled/removed. Called after CRUD. */
   refreshProject(projectId: string): void {
-    const row = this._loadRow(projectId);
+    // An inactive project connects nothing (projects/activation.ts).
+    const row = isProjectActive(projectId) ? this._loadRow(projectId) : null;
     this._teardown(projectId);
     if (row) this._connect(row);
   }

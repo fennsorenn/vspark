@@ -23,6 +23,7 @@ import {
 import { usePrompt } from '../components/DialogProvider';
 import { startMeshProjection } from '../sync/meshProjection';
 import { TopBar } from '../components/editor/TopBar';
+import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
@@ -266,6 +267,7 @@ export function Editor() {
       }}
     >
       <TopBar />
+      {projectId && <InactiveProjectBanner projectId={projectId} />}
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         <SceneGraph />
         {/* The main view is bound to the active left-dock tab: Scene → 3D

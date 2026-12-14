@@ -35,7 +35,15 @@ export interface TableSpec {
 
 /** In insert order (foreign keys are deferred during an import anyway). */
 export const TABLES: TableSpec[] = [
-  { table: 'projects', where: 'id = ?', reset: { owner_peer_id: null } },
+  // An imported project arrives switched off (decided by the user,
+  // 2026-12-14): a copy next to its original must not start the same
+  // receivers.
+  {
+    table: 'projects',
+    where: 'id = ?',
+    reset: { owner_peer_id: null, active: 0 },
+    rtype: 'project',
+  },
   { table: 'asset_files', where: 'project_id = ?' },
   { table: 'scene_nodes', where: 'project_id = ?', rtype: 'scene_node' },
   {

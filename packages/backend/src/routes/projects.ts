@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { emitProjectCreated, emitProjectDeleted } from '../plugins/projectEvents.js';
+import { getMeshCollection } from '../mesh/index.js';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 
@@ -49,24 +49,34 @@ router.get('/projects', (_req, res) => {
  *       201: { description: Project created }
  *       400: { description: Missing name, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
  */
-router.post('/projects', (req, res) => {
-  const { name, description } = req.body;
+router.post('/projects', async (req, res) => {
+  const { name, description, active } = req.body;
   if (!name)
+    return res.status(400).json({
+      ok: false,
+      error: {
+        status: 400,
+        message: 'name is required',
+        code: 'VALIDATION_ERROR',
+      },
+    });
+  const col = getMeshCollection('project');
+  if (!col)
+    return res
+      .status(500)
+      .json({ ok: false, error: { message: 'store not ready' } });
+  // Through the store, like a tab's create (plugins hear of it in the tap).
+  const id = randomUUID();
+  const outcome = await col.set(id, '', {
+    id,
+    name,
+    description: description ?? '',
+    active: active !== false,
+  }).ack;
+  if (outcome.status === 'rejected')
     return res
       .status(400)
-      .json({
-        ok: false,
-        error: {
-          status: 400,
-          message: 'name is required',
-          code: 'VALIDATION_ERROR',
-        },
-      });
-  const id = randomUUID();
-  getDb()
-    .prepare('INSERT INTO projects (id, name, description) VALUES (?, ?, ?)')
-    .run(id, name, description ?? null);
-  emitProjectCreated(id);
+      .json({ ok: false, error: { message: outcome.reason } });
   res.status(201).json({ ok: true, data: { id, name, description } });
 });
 
@@ -90,20 +100,28 @@ router.post('/projects', (req, res) => {
  *       200: { description: Updated }
  *       404: { description: Project not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
  */
-router.put('/projects/:id', (req, res) => {
-  const { name, description } = req.body;
-  const db = getDb();
-  if (!db.prepare('SELECT 1 FROM projects WHERE id = ?').get(req.params.id)) {
-    return res
-      .status(404)
-      .json({
-        ok: false,
-        error: { status: 404, message: 'not found', code: 'NOT_FOUND' },
-      });
+router.put('/projects/:id', async (req, res) => {
+  const { name, description, active } = req.body;
+  const col = getMeshCollection('project');
+  const cur = col?.get(req.params.id) as Record<string, unknown> | undefined;
+  if (!col || !cur) {
+    return res.status(404).json({
+      ok: false,
+      error: { status: 404, message: 'not found', code: 'NOT_FOUND' },
+    });
   }
-  db.prepare(
-    `UPDATE projects SET name = COALESCE(?, name), description = ?, updated_at = datetime('now') WHERE id = ?`
-  ).run(name ?? null, description ?? null, req.params.id);
+  // `active` switches the project on or off (projects/activation.ts runs
+  // from the store's tap).
+  const outcome = await col.set(req.params.id, '', {
+    ...cur,
+    ...(name != null ? { name } : {}),
+    ...(description !== undefined ? { description: description ?? '' } : {}),
+    ...(typeof active === 'boolean' ? { active } : {}),
+  }).ack;
+  if (outcome.status === 'rejected')
+    return res
+      .status(400)
+      .json({ ok: false, error: { message: outcome.reason } });
   res.json({ ok: true, data: { id: req.params.id } });
 });
 
@@ -121,9 +139,10 @@ router.put('/projects/:id', (req, res) => {
  *     responses:
  *       200: { description: Deleted, content: { application/json: { schema: { $ref: '#/components/schemas/EmptyOk' } } } }
  */
-router.delete('/projects/:id', (req, res) => {
-  getDb().prepare('DELETE FROM projects WHERE id = ?').run(req.params.id);
-  emitProjectDeleted(req.params.id);
+router.delete('/projects/:id', async (req, res) => {
+  const col = getMeshCollection('project');
+  if (col?.get(req.params.id)) await col.remove(req.params.id).ack;
+  else getDb().prepare('DELETE FROM projects WHERE id = ?').run(req.params.id);
   res.json({ ok: true, data: {} });
 });
 

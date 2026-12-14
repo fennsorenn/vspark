@@ -1,8 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
-import type { Project } from '../api/client';
+import { useMesh, useMeshStatus } from '@vspark/mesh-react';
+import {
+  createProject,
+  deleteProject,
+  setProjectActive,
+  useProjects,
+} from '../mesh/projects';
 import { HelpButton } from '../help/HelpButton';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useConfirm } from '../components/DialogProvider';
@@ -15,8 +21,10 @@ export function Home() {
   const navigate = useNavigate();
   const { t } = useTranslation('home');
   const confirm = useConfirm();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const projects = useProjects();
+  // Until the tab reaches the backend the list is simply not known yet.
+  const loading =
+    useMeshStatus(useMesh()).peers.length === 0 && !projects.length;
   const [showNewForm, setShowNewForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -25,22 +33,11 @@ export function Home() {
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
 
-  useEffect(() => {
-    api
-      .getProjects()
-      .then(setProjects)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
-
   const handleCreate = async () => {
     if (!newName.trim()) return;
     setCreating(true);
     try {
-      const project = await api.createProject(
-        newName.trim(),
-        newDesc.trim() || undefined
-      );
+      const project = await createProject(newName.trim(), newDesc.trim());
       // Give new projects a ready-to-use starting scene so the editor opens onto
       // something instead of an empty void with no obvious next step. This is the
       // ONLY caller that opts into seeding (`populate`) — scenes are otherwise
@@ -53,7 +50,6 @@ export function Home() {
       } catch {
         /* non-fatal */
       }
-      setProjects((prev) => [...prev, project]);
       setShowNewForm(false);
       setNewName('');
       setNewDesc('');
@@ -74,8 +70,7 @@ export function Home() {
     )
       return;
     try {
-      await api.deleteProject(id);
-      setProjects((prev) => prev.filter((p) => p.id !== id));
+      if (!(await deleteProject(id))) setError(t('error.deleteFailed'));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t('error.deleteFailed'));
     }
@@ -150,13 +145,7 @@ export function Home() {
           <LanguageSwitcher />
           <ImportProjectButton
             projects={projects}
-            onImported={(_reply, message) => {
-              setNotice(message);
-              api
-                .getProjects()
-                .then(setProjects)
-                .catch((e) => setError(e.message));
-            }}
+            onImported={(_reply, message) => setNotice(message)}
           />
           <button
             style={btnStyle}
@@ -293,8 +282,49 @@ export function Home() {
           >
             {projects.map((p) => (
               <div key={p.id} style={cardStyle} className="vs-project-card">
-                <div style={{ fontWeight: 600, fontSize: 16, color: '#fff' }}>
-                  {p.name}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      fontSize: 16,
+                      color: p.active ? '#fff' : '#888',
+                    }}
+                  >
+                    {p.name}
+                  </div>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12,
+                      color: p.active ? '#7c7' : '#888',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={t('card.activeHint')}
+                  >
+                    <input
+                      type="checkbox"
+                      className="vs-project-active"
+                      checked={p.active}
+                      onChange={(e) => setProjectActive(p.id, e.target.checked)}
+                    />
+                    {p.active ? t('card.active') : t('card.inactive')}
+                  </label>
+                  <HelpButton
+                    topic="overview"
+                    anchor="active"
+                    tip={t('help.active')}
+                    size={12}
+                  />
                 </div>
                 {p.description && (
                   <div style={{ fontSize: 13, color: '#888', lineHeight: 1.5 }}>
@@ -302,9 +332,10 @@ export function Home() {
                   </div>
                 )}
                 <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>
-                  {t('list.created', {
-                    date: new Date(p.createdAt).toLocaleDateString(),
-                  })}
+                  {p.createdAt &&
+                    t('list.created', {
+                      date: new Date(p.createdAt).toLocaleDateString(),
+                    })}
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                   <button

@@ -70,6 +70,9 @@ With secrets off, `TableSpec.secrets` columns are blanked: OBS password, overliv
 `client_secret` / `credentials`, `plugin_accounts.credentials`, `plugin_apps.secrets`.
 `reset` columns (connection status) are reset on import either way;
 `resetWithoutSecrets` additionally marks overlive accounts `needs_reauth`.
+The project row is reset to `{ owner_peer_id: null, active: 0 }` always, so every
+import (including archives from before migration 056) arrives **inactive**
+(user decision, 2026-12-14; see [projects.md](projects.md)).
 
 ## Asset packs (data off)
 
@@ -87,7 +90,8 @@ get `-2`, `-3`…, Live2D bundles are renamed as a whole; then `discoverAssets`.
 3. All rows in one SQL transaction with deferred foreign keys.
 4. `mirrorIntoMesh` per bound rtype (scene nodes and compose layers by depth),
    `refreshAllBehaviorManagers`, `logicLifecycle.onCommitted` for non-behavior
-   graphs, `emitProjectCreated`, `discoverAssets`.
+   graphs, `discoverAssets`. The project is inactive, so its runtimes do not start
+   until the user activates it.
 
 ## Mesh command
 

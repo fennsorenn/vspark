@@ -105,7 +105,9 @@ Writers:
 - `packages/backend/src/track_clips/playbackDoc.ts` — the same writes for the
   REST control routes and signal-graph triggers.
 - `packages/backend/src/track_clips/lifecycle.ts` — a 250ms sweep that moves a
-  finished non-looping clip to `stopped`, plus autoplay at boot and the
+  finished non-looping clip to `stopped`, plus autoplay at boot (active
+  projects only; `reconcileProjectClips(projectId, active)` on activation, see
+  [projects.md](projects.md)) and the
   `onClipFinished` listeners the spawn manager uses for tmp-entity cleanup.
 
 Late joiners need no snapshot: they subscribe to the collection and receive the

@@ -153,6 +153,9 @@ export const MODELS = {
   // that says which page plays.
   viewer_presence: { channels: [RUNTIME], presence: true },
   audio_settings: {},
+  // A project of this install: name, description and the active switch
+  // (an inactive project runs nothing on the server).
+  project: {},
   audio_route: { channels: [RUNTIME] },
   // A one-shot sound for a whole project (no entity to hang off; there is no
   // `project` rtype). A copy for the peers that mount one of the project's
@@ -223,6 +226,7 @@ export type ModelName = keyof typeof MODELS;
 
 /** The document types a browser tab opens. */
 export const TAB_MODELS: readonly ModelName[] = [
+  'project',
   'scene_node',
   'behavior',
   'camera_effect',

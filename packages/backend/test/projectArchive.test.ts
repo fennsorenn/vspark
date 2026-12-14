@@ -138,6 +138,10 @@ describe('project export / import', () => {
     const np = res.projectId;
     expect(np).not.toBe(pid);
     expect(res.projectName).toBe('Stream: Main');
+    // An import arrives switched off: nothing in it runs until activated.
+    expect(
+      rowsOf('SELECT active FROM projects WHERE id = ?', np)[0].active
+    ).toBe(0);
 
     const nodes = rowsOf('SELECT * FROM scene_nodes WHERE project_id = ?', np);
     expect(nodes).toHaveLength(2);

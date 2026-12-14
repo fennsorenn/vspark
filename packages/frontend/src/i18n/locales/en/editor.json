@@ -1,5 +1,10 @@
 {
   "logic": {
     "emptyCanvas": "Select or create a logic graph from the Logic panel."
+  },
+  "inactive": {
+    "message": "This project is switched off. You can edit it, but nothing in it runs: no behaviors, logic, hotkeys, autoplay or connections.",
+    "activate": "Activate",
+    "help": "What an inactive project is."
   }
 }

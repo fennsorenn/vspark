@@ -7,7 +7,6 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectArchiveReply } from '@vspark/shared/types';
 import type { BlobRef } from '@vspark/mesh';
-import type { Project } from '../api/client';
 import { HelpButton } from '../help/HelpButton';
 import {
   exportProjectFile,
@@ -15,6 +14,9 @@ import {
   offerFile,
   saveBlob,
 } from '../mesh/projectArchive';
+
+/** All the archive UI needs of a project. */
+type ProjectRef = { id: string; name: string };
 
 const KNOWN_ERRORS = new Set([
   'offline',
@@ -92,7 +94,7 @@ export function ExportProjectPanel({
   project,
   onClose,
 }: {
-  project: Project;
+  project: ProjectRef;
   onClose: () => void;
 }) {
   const { t } = useTranslation('home');
@@ -216,7 +218,7 @@ export function ImportProjectButton({
   onImported,
   style,
 }: {
-  projects: Project[];
+  projects: ProjectRef[];
   onImported: (reply: ProjectArchiveReply, message: string) => void;
   style?: React.CSSProperties;
 }) {

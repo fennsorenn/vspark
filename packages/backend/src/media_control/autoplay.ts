@@ -26,6 +26,7 @@ import {
 } from '@vspark/shared/mediaPlayback';
 import type { MediaTargetKind } from '@vspark/shared';
 import { getDb } from '../db/index.js';
+import { isProjectActive } from '../projects/activation.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
 import { overrideCollection, overrideKey } from '../mesh/runtime.js';
@@ -160,6 +161,16 @@ export function evaluateAutoplay(now = Date.now()): void {
   // Passes run on every burst of edits (a drag): ask the database once per
   // project per pass.
   const owned = new Map<unknown, boolean>();
+  const active = new Map<unknown, boolean>();
+  const isActive = (projectId: unknown) => {
+    let v = active.get(projectId);
+    if (v === undefined)
+      active.set(
+        projectId,
+        (v = typeof projectId === 'string' && isProjectActive(projectId))
+      );
+    return v;
+  };
   const isOwn = (projectId: unknown) => {
     let v = owned.get(projectId);
     if (v === undefined) owned.set(projectId, (v = ownProject(projectId)));
@@ -184,10 +195,14 @@ export function evaluateAutoplay(now = Date.now()): void {
       const id = String(doc.id);
       if (!isOwn(doc.projectId)) continue;
       seen.add(id);
+      // An inactive project counts as not shown: its media stops, and starts
+      // again when it is switched on (projects/activation.ts).
       const state: AnchorState = {
-        shown: spec.followsVisibility
-          ? isShown(rtype, id) && onAirOk(rtype, doc)
-          : true,
+        shown:
+          isActive(doc.projectId) &&
+          (spec.followsVisibility
+            ? isShown(rtype, id) && onAirOk(rtype, doc)
+            : true),
         autoplay: spec.autoplay,
         source: spec.source,
       };

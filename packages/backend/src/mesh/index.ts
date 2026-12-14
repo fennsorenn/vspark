@@ -66,6 +66,8 @@ import {
   resetMeshPluginCatalog,
 } from './pluginCatalog.js';
 import { initMeshObsCommands, resetMeshObsCommands } from './obsCommands.js';
+import { emitProjectLoaded } from '../plugins/projectEvents.js';
+import { projectActivationChanged } from '../projects/activation.js';
 import {
   initMeshProjectArchive,
   resetMeshProjectArchive,
@@ -591,7 +593,46 @@ const BINDINGS: RtypeBinding[] = [
     validate: (data) => guardAudioSettings(data as Dto),
     persists: (d) => ownProject(d.projectId),
   },
+  {
+    // A project of this install: name, description and the active switch
+    // (plan: dev-notes/plans/project-activation.md). Switching it brings every
+    // runtime in line; a new active project is announced to plugins; a removed
+    // one stops whatever of it ran.
+    rtype: 'project',
+    clients: TAB_AUTHORED,
+    table: 'projects',
+    withPrev: true,
+    validate: (data) => guardProject(data as Dto),
+    onSaved: (d, prev) => {
+      if (!prev) {
+        if (d.active !== false) emitProjectLoaded(d.id as string);
+      } else if ((prev.active !== false) !== (d.active !== false))
+        projectActivationChanged(d.id as string);
+    },
+    onRemoved: (id) => projectActivationChanged(id),
+  },
 ];
+
+/** A project as any writer may put it: a name, a description, the switch.
+ *  A peer-owned project (a mounted scene's holder) is not writable here. */
+export function guardProject(d: Dto): Dto {
+  const id = d.id;
+  if (typeof id !== 'string' || !id) throw new Error('A project needs an id.');
+  const row = getDb()
+    .prepare('SELECT owner_peer_id FROM projects WHERE id = ?')
+    .get(id) as { owner_peer_id: string | null } | undefined;
+  if (row?.owner_peer_id) throw new Error('That project belongs to a peer.');
+  const name = typeof d.name === 'string' ? d.name.trim().slice(0, 200) : '';
+  if (!name) throw new Error('A project needs a name.');
+  return {
+    id,
+    name,
+    description:
+      typeof d.description === 'string' ? d.description.slice(0, 2000) : '',
+    active: d.active !== false,
+    ...(typeof d.createdAt === 'string' ? { createdAt: d.createdAt } : {}),
+  };
+}
 
 /** Audio settings as any writer may put them: of an existing project, under
  *  its derived id, with a known mode and a list of scene ids. */

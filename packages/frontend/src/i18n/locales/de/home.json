@@ -19,7 +19,10 @@
   "card": {
     "open": "Öffnen",
     "delete": "Löschen",
-    "export": "Exportieren…"
+    "export": "Exportieren…",
+    "active": "Aktiv",
+    "inactive": "Inaktiv",
+    "activeHint": "Schaltet das Projekt ein oder aus. Ein inaktives Projekt behält seine Daten, aber nichts darin läuft."
   },
   "confirm": {
     "delete": "Projekt „{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden."
@@ -30,7 +33,8 @@
   },
   "help": {
     "overview": "Erfahre, wie vspark-Projekte funktionieren und wie du loslegen kannst.",
-    "archive": "So funktionieren Export und Import von Projekten."
+    "archive": "So funktionieren Export und Import von Projekten.",
+    "active": "Was aktive und inaktive Projekte sind."
   },
   "defaultSceneName": "Hauptszene",
   "archive": {

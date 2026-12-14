@@ -24,7 +24,7 @@ describe('obs-connections API', () => {
   let projectId: string;
 
   beforeEach(async () => {
-    ({ app } = await makeTestApp());
+    ({ app } = await makeTestApp({ mesh: true }));
     // Idempotent — first call wins; supplies the fake factory for the file.
     initObsWsManager(undefined, () => new FakeClient() as never);
     const p = await request(app)

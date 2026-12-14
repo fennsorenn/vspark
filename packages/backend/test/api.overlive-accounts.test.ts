@@ -5,8 +5,8 @@ import { makeTestApp } from './helpers/testApp.js';
 
 /**
  * Overlive-accounts + overlive-app-credentials REST surface.
- * Both resources are backed by direct SQLite writes (no mesh store), so the
- * plain makeTestApp() harness (no mesh) is sufficient.
+ * Both resources are backed by direct SQLite writes (no mesh store); the mesh
+ * harness is still needed because projects are created through the store.
  *
  * Note: `getOverliveManager().refreshProject()` is called on mutation paths but
  * the manager is a no-op stub in the test harness — the async promise it
@@ -17,7 +17,7 @@ describe('overlive-accounts API', () => {
   let projectId: string;
 
   beforeEach(async () => {
-    ({ app } = await makeTestApp());
+    ({ app } = await makeTestApp({ mesh: true }));
     projectId = (
       await request(app).post('/api/projects').send({ name: 'P' })
     ).body.data.id as string;
