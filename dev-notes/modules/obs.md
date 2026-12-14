@@ -168,6 +168,17 @@ Users: the audio output's routing, the off-air throttle
 starts when OBS switches to its scene). Details, the fallback chain without OBS
 and tests: [audio-output.md](audio-output.md#on-air--packagesbackendsrcobsonairts).
 
+### 5. Output-window capture refresh — `packages/backend/src/obs/windowCapture.ts`
+
+When an output window opens (`ws_manager.ts` `windowOpened(projectId, title)`,
+after `WINDOW_LOOKUP_DELAY_MS` = 500 ms) and when a project's connection
+identifies (all of its compose-scene window titles), the backend re-applies the
+unchanged settings of the `xcomposite_input` inputs capturing those titles
+(`GetInputList` → `GetInputSettings` → `SetInputSettings`, overlay `true`), so
+OBS's X11 capture finds a new window while its source is off air. Linux only.
+**Decided (user, 2026-12-14).** Why and measurements:
+[compose.md § OBS window capture output](compose.md#obs-window-capture-output).
+
 ## Event mapping
 
 Inbound obs-websocket events are translated in `_onObsEvent` into the payload
@@ -367,4 +378,6 @@ with `sendObsCommand`. Add to OBS returns its failures as typed
 - `packages/frontend/test/components.addToObs.test.tsx` — the settings section.
 - `packages/backend/test/obs.onAir.test.ts` — the program-scene walk and
   `scene_include` expansion (flow 4).
+- `packages/backend/test/obs.windowCapture.test.ts` — the capture refresh;
+  `obs.ws_manager.test.ts` covers `windowOpened` (flow 5).
 - No e2e yet (it would need a fake obs-websocket server).

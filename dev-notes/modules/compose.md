@@ -396,23 +396,41 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   vblank for windows on no monitor) is inferred, not verified. Not tested on Windows.
   **Decided (user, 2026-12-14):** keep the 0 fps off-air option and fix the Linux pacing
   with `--disable-gpu-vsync`. See [video-output.md](video-output.md).
-- **Reopened windows and OBS on Linux X11 (open issue, 2026-12-14, fix not chosen):**
-  measured with OBS 32.2: its X11 window capture (`xcomposite_input`) does not re-find a
-  window that was closed and reopened (new XID) while its source is not on air.
-  `GetSourceScreenshot` on the source fails (no picture) for the whole time it is off air
-  (12 s tested); after the source goes on air OBS finds the window about 2 s later, so the
-  program shows an empty picture for ~2 s. This happens with the off-air throttle setting off
-  too (it is independent of the off-air cap, see
-  [video-output.md § Current limitations](video-output.md#current-limitations)). It affects
-  every case where an output window is newly created: vspark startup (all windows are new)
-  and toggling a scene's OBS window capture off and on. Resize is different: `update()` in
-  `main.cjs` keeps the same `BrowserWindow` and only hides and re-shows it (unmap/map), so
-  the XID presumably stays the same — inferred, not verified; whether OBS loses the window on
-  resize was not tested.
-  Tested workaround (not adopted; the user has not decided): after the window reopens,
-  re-apply the source's unchanged settings via obs-websocket (`GetInputSettings` →
-  `SetInputSettings` with the same `capture_window`, overlay `true`). OBS then finds the window
-  at once while off air, and switching it on air showed a picture within 0.2 s.
+- **Reopened windows and OBS on Linux X11 (resolved 2026-12-14):** measured with OBS
+  32.2: its X11 window capture (`xcomposite_input`) does not re-find a window that was
+  closed and reopened (new XID) while its source is not on air. Before the fix, the source
+  had no picture for the whole time it was off air (12 s tested) and OBS found the window
+  about 2 s after the source went on air, so the program showed an empty picture for ~2 s,
+  with the off-air throttle setting off too. Every newly created output window was affected:
+  vspark startup (all windows are new) and toggling a scene's OBS window capture off and on.
+  **Decided (user, 2026-12-14):** vspark re-applies OBS window-capture settings when an
+  output window opens. Mechanism:
+  - `main.cjs` sends `{ opened: <scene id> }` over the Node IPC channel after `create()` has
+    shown a new window. `update()` (resize etc.) keeps the same `BrowserWindow` and sends
+    nothing; that the XID stays the same there is inferred, not verified, and whether OBS
+    loses the window on resize was not tested.
+  - `output_window/manager.ts`: `OutputProcess.onMessage?` (the Electron launcher forwards
+    the child's `message` events); option `onWindowOpened(window, projectId)`, called for
+    compose-scene windows only (not the audio window).
+  - `index.ts` connects it to the OBS manager through a late-bound `onOutputWindowOpened`
+    hook, since the output windows are created before the OBS managers.
+  - `obs/ws_manager.ts` `windowOpened(projectId, title)` waits `WINDOW_LOOKUP_DELAY_MS`
+    (500 ms, for the window manager to take the window on), then refreshes if the project's
+    OBS connection is identified. On `identified` it refreshes all of the project's
+    compose-scene window titles (windows shown before the connection existed, e.g. vspark
+    started while OBS was already running).
+  - `obs/windowCapture.ts` `refreshWindowCaptures(request, titles)`: `GetInputList`
+    (`inputKind: xcomposite_input`), `GetInputSettings` per input, and for inputs whose
+    `capture_window` title is in `titles`, `SetInputSettings` with the unchanged settings
+    (`overlay: true`), which makes OBS look the window up at once. Linux only; Windows
+    `window_capture` was not tested and is left alone.
+
+  Measured 2026-12-14 (OBS 32.2, Linux X11): after the change OBS had a live picture ~3 s
+  after a reopen while still off air, and switching on air showed ~24 distinct pictures/s
+  from the first second (off-air setting off, and at 0 fps). After a vspark start with OBS
+  already running, the off-air source had a picture without having been on air. Tests:
+  `packages/backend/test/obs.windowCapture.test.ts`, `obs.ws_manager.test.ts`
+  (`windowOpened`), `output_window.manager.test.ts` (`onWindowOpened`).
 - **Linux X11 verification:** 2026-12-10 on GNOME (X11) with OBS 32.2 (isolated OBS
   config): the window on another workspace stays mapped, xcomposite capture set up via Add
   to OBS gets live frames with alpha, and nothing is visible on the user's current
