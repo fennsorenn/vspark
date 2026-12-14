@@ -3,7 +3,8 @@
  * `video_settings` document (not undoable), and a page listed off air in the
  * server's `video_route` caps its frame loop at the route's rate.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { create } from 'zustand';
 import { renderHook } from '@testing-library/react';
 import { MeshProvider } from '@vspark/mesh-react';
 import type { ReactNode } from 'react';
@@ -17,13 +18,19 @@ import {
   type VideoSettingsDoc,
 } from '@vspark/shared/videoOutput';
 
+// The page's asset-loading state (drei's useProgress, fed by THREE's loading
+// manager), driven by hand here.
+const progress = create(() => ({ active: false }));
+vi.mock('@react-three/drei', () => ({ useProgress: () => progress() }));
+
 const setFrameCap = vi.fn();
 vi.mock('../src/components/frameBudget', async (orig) => ({
   ...(await orig<object>()),
   setFrameCap: (fps: number | null) => setFrameCap(fps),
 }));
 const { VideoPanel } = await import('../src/components/editor/VideoPanel');
-const { offAirCap, useOffAirFrameCap } = await import('../src/video/offAir');
+const { offAirCap, useOffAirFrameCap, NOTHING_LOADING_MS, WARM_MS } =
+  await import('../src/video/offAir');
 
 const P = 'proj-video';
 
@@ -57,20 +64,63 @@ describe('off-air frame cap', () => {
     expect(offAirCap(undefined, 'vp:me')).toBeNull();
   });
 
-  it('follows the route and lifts the cap on unmount', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Mount the hook on a fresh peer, listed off air at 3 fps. */
+  function mountOffAir() {
     setFrameCap.mockClear();
     const peer = testPeer();
-    const routes = peer.collection<VideoRouteDoc>('video_route');
     const wrapper = ({ children }: { children: ReactNode }) => (
       <MeshProvider peer={peer}>{children}</MeshProvider>
     );
-    const { unmount } = renderHook(() => useOffAirFrameCap(P), { wrapper });
-    expect(setFrameCap).toHaveBeenLastCalledWith(null);
+    const hook = renderHook(() => useOffAirFrameCap(P), { wrapper });
     act(() => {
-      routes.create(route([`vp:${peer.id}`], 3));
+      peer
+        .collection<VideoRouteDoc>('video_route')
+        .create(route([`vp:${peer.id}`], 3));
     });
+    return hook;
+  }
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const loading = (active: boolean) =>
+    act(() => {
+      progress.setState({ active });
+    });
+
+  it('follows the route once the page has loaded, and lifts the cap on unmount', () => {
+    vi.useFakeTimers();
+    progress.setState({ active: false });
+    const { unmount } = mountOffAir();
+    expect(setFrameCap).toHaveBeenLastCalledWith(null);
+    advance(NOTHING_LOADING_MS);
     expect(setFrameCap).toHaveBeenLastCalledWith(3);
     unmount();
     expect(setFrameCap).toHaveBeenLastCalledWith(null);
+  });
+
+  it('renders at full rate while loading and for a moment after', () => {
+    vi.useFakeTimers();
+    progress.setState({ active: false });
+    const { unmount } = mountOffAir();
+    loading(true);
+    advance(10_000); // however long the load takes: no cap
+    expect(setFrameCap).not.toHaveBeenCalledWith(3);
+    loading(false);
+    advance(WARM_MS - 1);
+    expect(setFrameCap).not.toHaveBeenCalledWith(3);
+    advance(1);
+    expect(setFrameCap).toHaveBeenLastCalledWith(3);
+    // A later load (an avatar added while off air) lifts the cap again.
+    loading(true);
+    expect(setFrameCap).toHaveBeenLastCalledWith(null);
+    loading(false);
+    advance(WARM_MS);
+    expect(setFrameCap).toHaveBeenLastCalledWith(3);
+    unmount();
   });
 });
