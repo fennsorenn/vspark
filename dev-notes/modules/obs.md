@@ -97,8 +97,8 @@ are gone.
 
 ### 3. Tab → OBS commands — `obs_command`
 
-Status: **implemented** on branch `feature/obs-add-compose-scene` (commit
-c35056ca), not yet merged into `dev`. First (and so far only) command: **Add to
+Status: **implemented**, merged into `dev` (branch
+`feature/obs-add-compose-scene`, commit c35056ca; merge d2f689d0). First (and so far only) command: **Add to
 OBS** for a compose scene.
 
 ```

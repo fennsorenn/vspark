@@ -216,7 +216,7 @@ Available anchors per topic:
 
 | Topic | Anchors |
 |-------|---------|
-| `overview` | `pieces`, `first-session`, `language` |
+| `overview` | `overview`, `pieces`, `first-session`, `editor-audio`, `language`, `active`, `export-import`, `colours` (the colour picker, `ColorPicker.tsx`), `settings`, `updates` |
 | `avatar` | `loading`, `animation`, `expressions`, `materials`, `calibration` |
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `api` |

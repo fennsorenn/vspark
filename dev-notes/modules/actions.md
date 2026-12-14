@@ -127,7 +127,7 @@ No migration was added for the remodel: the stored rows are converted at boot
 ### Mesh model `action`
 
 DTO `{ id, projectId, kind, name, enabled, settings, templateFingerprint,
-createdAt }`. No parent (there is no `project` rtype, same as project Logic).
+createdAt }`. No parent (not hung off the `project` document, same as project Logic).
 In `TAB_MODELS`; tabs have full rights (`TAB_AUTHORED`). The backend
 `validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
 and a project that is not this server's; it refuses a missing name for every

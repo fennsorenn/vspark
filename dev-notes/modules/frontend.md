@@ -19,11 +19,13 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 Zustand store for the editor session's **view and UI state**. Synced documents
 are not in it: since step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)
 the tab's mesh replica is the document store, read through the hooks in
-`src/mesh/` (`hooks.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`) and written
+`src/mesh/` (`hooks.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written
 through `src/mesh/*Writes.ts` — see [mesh.md](mesh.md#the-replica-is-the-store).
 The slices that were removed are nodes, scenes, behaviors, camera effects,
 compose layers/scenes, track clips, logic, clip playback, schedules, animation
-clips, statuses, runtime overrides and data channels. View-only slices layered
+clips, statuses, runtime overrides, data channels and project files
+(`assets` + `setAssets` / `addAsset` / `deleteAsset`, removed with
+`feature/assets-on-mesh`). View-only slices layered
 over the replica: `liveNodes` / `liveLayers` (gesture + preview tween overlay)
 and `projectedNodes` (placed remote objects, until W7). Key slices:
 
@@ -63,6 +65,9 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 
 **Audio output**
 - `outputAudio: {media, cues, sinkId}` — what this page plays according to the project's audio route, written by `useAudioOutput` (`src/audio/output.ts`); see [audio-output.md](audio-output.md)
+
+**Project files** (`asset_file` documents; see [asset-management.md](asset-management.md#frontend--project-files-from-the-replica))
+- the open project's files: replica (`useAssets()`, `assetsNow()`, `assetNow(id)`, `useAssetUrl(id)` in `mesh/assets.ts`); no page loads them over REST
 
 **Camera effects**
 - `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/hooks.ts`)
@@ -263,6 +268,8 @@ Inspector for the selected node. Sections:
 **Base Animation picker (implemented)**:
 - New **Base Animation** control in the avatar Animation section — an animation picker (`vs-base-anim-url`), a clear button (`vs-base-anim-clear`), and a speed input (`vs-base-anim-speed`) plus a `HelpButton`. Persists `properties.animation.base = {url?, clipId?, speed?}` (distinct from `idle`): the base drives the anim layer while tracking is live, idle when tracking is absent. i18n keys `properties.avatar.baseAnimation` + `properties.help.baseAnimation` (EN/DE); help `{#base-animation}` in `avatar.md`. See [animation.md](animation.md).
 
+**Colour fields (implemented)**: every colour input (20 call sites) uses the shared `components/ColorPicker.tsx` — see [Colour picker](#colour-picker--componentscolorpickertsx) below.
+
 **Numeric inputs (implemented)**: `numericInputs.tsx` caps displayed precision at 3 decimals everywhere (`MAX_DISPLAY_DECIMALS`; an explicit `precision` prop is honoured but clamped to ≤3). Only the shown/editable text is rounded — the stored value keeps full precision. The mouse wheel steps a number field only while that field has focus; otherwise the wheel scrolls the panel. **Decided** (user, 2026-12-10): wheel-on-focus only, no setting.
 
 ### `AssetManager.tsx` (bottom dock)
@@ -304,6 +311,36 @@ formerly labelled "Components" and "Clips"). File upload sends base64 to
 - **Pickers** — `PropertiesPanel` "Pick…" buttons (animation / texture /
   background) flash the relevant asset tab (flash-only; the tab's existing
   "Apply to <node>" buttons do the assignment).
+
+### Colour picker — `components/ColorPicker.tsx`
+
+One picker for all colour inputs. **Decided** (user, 2026-12-14): one library
+picker (`react-colorful`, dependency approved) with an eyedropper, for all
+colour inputs, with transparency.
+
+- **Swatch** over a checkerboard, always shown (an empty value draws a red
+  diagonal). Clicking opens a popover (portal) with `HexAlphaColorPicker` or
+  `HexColorPicker`, a hex field, an eyedropper button (`window.EyeDropper`;
+  hidden where the browser lacks it) and a help button → `overview#colours`.
+- **Props:** `value`, `onChange` (settled pick only: pointer release, Enter,
+  eyedropper pick, popover close), `onPreview` (live, while dragging), `alpha`
+  (default `false`), `fallback`, `className`, `title`, `width`, `height`.
+  Also exports `parseColor` / `formatColor`.
+- **Output:** `#rrggbb` when opaque or when `alpha` is off, otherwise
+  `#rrggbbaa`.
+- **Where alpha is on:** CSS consumers — compose text colour, compose
+  background, frame `color` / `color2`, feed node colour, composite look
+  colours. Off for THREE.Color / troika / chroma-key shader / 3D text consumers
+  and, by default, for plugin `SchemaForm` fields (they opt in with
+  `FieldExtras.alpha`, see [plugins.md](plugins.md)).
+- **Writes happen on release.** Only material base/emissive and light colours
+  use `onPreview` for a live preview; other colour fields no longer update the
+  scene while dragging. This is a behaviour change from the old native inputs
+  and is pending user feedback (not a decision).
+- Handles: the usage's own `className` on the swatch (`ColorPicker` is in the
+  e2e `COMPONENTS` set), plus fixed `vs-color-picker-hex` / `-eyedropper` /
+  `-area` inside the popover; see [testing.md](testing.md). Strings in
+  `common:colorPicker.*` (en/de).
 
 ### `signal/SignalGraphCanvas.tsx`
 Visual graph editor. Renders `SignalNodeCard` components connected by bezier edges. Node palette via `NodePalette`. Supports node drag, edge drawing, and live port value display (via `/api/signal/graphs/:id/node-states` polling).
