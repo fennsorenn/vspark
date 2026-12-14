@@ -77,6 +77,8 @@ seam for the on-air source.
   in `pages/ViewerPage.tsx`. Sets the page-wide frame cap
   (`setFrameCap(route.fps)`) while the page's own presence id is in
   `route.offAir`, and lifts it (`setFrameCap(null)`) otherwise and on unmount.
+  The cap applies only once the page has loaded (see
+  [Load gate](#load-gate-cap-only-after-load) below).
 - `components/frameBudget.tsx` — `setFrameCap(fps | null)`: a page-wide cap on
   the shared render loop; 0 means no frames. `frameResumes()` is a counter
   bumped each time a cap is lifted (`setFrameCap(null)` after a cap). See
@@ -91,6 +93,23 @@ seam for the on-air source.
   mentions the Video tab. See [i18n-help.md](i18n-help.md).
 - Assistant: MCP `ui_open_window` accepts `video`. See
   [mcp-assistant.md](mcp-assistant.md).
+
+## Load gate: cap only after load
+
+**Decided (user, 2026-12-14):** cap an off-air page only after it has loaded.
+Reason: finishing a load takes rendered frames (first render, GPU upload, the
+400 ms fade-in), so a page capped at 0 fps right after it opened (e.g. an output
+window just (re)opened while another scene is on air) stayed unloaded until it
+went on air.
+
+Implementation (`video/offAir.ts`): `useLoadSettled()` reads drei's
+`useProgress` (THREE's loading manager, which every GLTF/VRM/FBX/texture loader
+here goes through). It is false while anything is loading and for `WARM_MS`
+(1000 ms) after a load ends; if nothing ever starts loading it turns true after
+`NOTHING_LOADING_MS` (1500 ms) (an empty scene). A later load, e.g. an avatar
+added while the page is off air, makes it false again, so the cap lifts until
+that load settles too. `useOffAirFrameCap` applies `offAirCap(route, myId)` only
+while `useLoadSettled()` is true.
 
 ## Resume: spring-bone settle
 
@@ -117,12 +136,16 @@ once the 0 fps off-air cap stopped one window and the on-air one dropped to
 
 ## Current limitations
 
-- **Open issue (2026-12-14, fix not chosen):** an output page that is capped at
-  0 fps right after it opens, before it has rendered (e.g. the output window was
-  just (re)opened while another scene is on air), does not finish loading
-  without frames; when it is then switched on air, OBS shows an empty picture
-  for about 2 s. With the setting off, or for windows that were open and
-  rendering before the cap, switches are clean.
+- **Resolved (2026-12-14):** a page capped at 0 fps right after it opened, before
+  it had rendered, did not finish loading, and OBS showed an empty picture for
+  about 2 s when it went on air. The load gate above fixes the loading part.
+- **Open issue (2026-12-14, fix not chosen):** the ~2 s blank had a second,
+  independent cause in OBS's X11 window capture: it does not re-find an output
+  window that was closed and reopened while its source is not on air. This
+  happens with the off-air setting off too. Details, the affected cases and a
+  tested workaround in
+  [compose.md § OBS window capture output](compose.md#obs-window-capture-output)
+  (Reopened windows and OBS on Linux X11).
 
 - Only the R3F canvases (3D / camera views) slow down, since the cap acts on the
   shared R3F render loop. DOM compose layers (videos, text, alerts) keep running
@@ -131,7 +154,10 @@ once the 0 fps off-air cap stopped one window and the on-air one dropped to
 ## Tests
 
 - `packages/backend/test/video.output.test.ts` — manager, route writes.
-- `packages/frontend/test/videoOutput.test.tsx` — the hook following the route.
+- `packages/frontend/test/videoOutput.test.tsx` — the hook following the route
+  and the load gate. drei's `useProgress` is mocked with a zustand store: in
+  vitest, drei's progress store does not see `DefaultLoadingManager.itemStart`
+  (apparently a different `three` instance — inferred, not verified).
 - `packages/frontend/test/frameBudget.test.ts` — the cap (incl. 0 = no frames)
   and the `frameResumes()` counter.
 - `packages/frontend/test/springSettle.test.ts` — includes `resumed()`.
