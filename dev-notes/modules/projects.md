@@ -98,7 +98,7 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 - `ViewerPage`, `AccountsPanel` and `Editor` still read the project list over
   REST (`api.getProjects`).
 - Frontend `api/client` `createProject` / `deleteProject` / `updateProject` are no
-  longer used by Home (possibly unused overall; not checked).
+  longer used anywhere in the frontend (checked 2026-12-14).
 - Out of scope in the plan: making `project` the parent document of scenes and
   project graphs, so removing a project also removes its documents from the mesh
   replica (today they linger until a restart).
