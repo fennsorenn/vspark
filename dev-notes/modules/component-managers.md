@@ -715,7 +715,9 @@ interceptor, a blendshape interceptor, or both.
    teardown / rebuild (see `storedGraph.ts`)
 5. Instantiate and register the manager in `packages/backend/src/index.ts`, add
    `set<Kind>Manager()` + `refresh<Kind>()` in `behaviors/refresh.ts` (the mesh
-   tap calls `refreshAllBehaviorManagers()`), and add the graph id prefix to
+   tap calls `refreshAllBehaviorManagers()`; the queries there filter by
+   `ACTIVE_PROJECT_NODES`, so behaviors of inactive projects do not run — see
+   [projects.md](projects.md)), and add the graph id prefix to
    `routes/signal.ts`
 6. Add a `@BehaviorKind` entry (decorator renamed from `@ComponentKind`; surfaced via `getAllBehaviorKindMeta`) in the shared metadata so the UI knows about it
 

@@ -67,7 +67,8 @@ Credentials live in the Accounts UI (an **OBS Connections** section in
 `AccountsPanel`, the Settings → Accounts tab; formerly `OverliveAccountsModal`), persisted in the `obs_connections` table (migration
 035). `packages/backend/src/routes/obs-connections.ts` is CRUD + `/test`
 reconnect + a `GET /projects/:id/obs/inputs` picker proxy; mutations call
-`refreshProject`.
+`refreshProject`. `refreshProject` tears the connection down while the project is
+inactive, and runs again when it is activated ([projects.md](projects.md)).
 
 ### 2. Render-client lifecycle — `packages/backend/src/obs/manager.ts`
 

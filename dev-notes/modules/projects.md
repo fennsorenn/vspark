@@ -1,0 +1,104 @@
+# Projects: the `project` document and activation
+
+**Status:** implemented (branch `feature/project-activation`, 2026-12-14). Plan:
+[plans/project-activation.md](../plans/project-activation.md).
+
+A project is the top-level workspace (`projects` table). Since migration 056 it
+carries an `active` flag: an inactive project keeps its data and stays editable,
+but none of its server-side runtimes run.
+
+## User decisions (2026-12-14)
+
+- **Decided:** any number of projects can be active at once; the switch is per
+  project.
+- **Decided:** inactive stops everything that runs on the server. Data and
+  editing stay. Viewers still show the scene, but nothing in it moves or reacts.
+- **Decided:** opening an inactive project in the editor shows a banner with an
+  **Activate** button. Nothing switches on automatically.
+- **Decided:** existing projects are active after the update, new projects start
+  active, imported projects start inactive.
+- **Decided:** the switch travels as a `project` mesh document bound to the
+  `projects` table, and Home's project list moves onto the mesh.
+
+## Data
+
+- Migration `056`: `projects.active INTEGER NOT NULL DEFAULT 1`.
+- Import: `projectArchive/tables.ts` resets `{ owner_peer_id: null, active: 0 }` on
+  the project row, applied always, so archives made before 056 also import
+  inactive. See [project-archive.md](project-archive.md).
+- Peer-owned projects (`owner_peer_id` set, mounted collab scenes) keep the
+  default and stay active; they are not loaded into the `project` collection.
+
+## `project` mesh document
+
+- Model in `shared/src/models.ts`, first entry of `TAB_MODELS`. Resource in
+  backend `sync/resources.ts`; binding in backend `mesh/index.ts`.
+- `guardProject`: `name` required, at most 200 chars; `description` at most 2000
+  chars; writes to peer-owned projects are refused, and peer-owned rows are not
+  mirrored.
+- REST `POST` / `PUT` / `DELETE /api/projects` write through the collection; `PUT`
+  accepts `active`. They remain for outside callers. Backend tests that create
+  projects over REST need `makeTestApp({ mesh: true })`.
+- See [mesh.md](mesh.md) for the per-rtype write table.
+
+## Activation — `backend/src/projects/`
+
+- `activation.ts`:
+  - `isProjectActive(id)`;
+  - `activeProjectIds()` — active and not peer-owned;
+  - `onProjectActivation(fn(projectId, active))` — reconciler registry;
+  - `projectActivationChanged(id)` — refreshes all behavior managers, runs the
+    reconcilers, emits the plugin `loaded` / `unloaded` event.
+- `activeSql.ts` — `ACTIVE_PROJECT_NODES`, the SQL fragment runtimes use to
+  restrict their queries to nodes of active projects.
+- Reconcilers are registered in `backend/src/index.ts`.
+
+What filters on activation today:
+
+| Runtime | Where |
+|---|---|
+| Behaviors | `behaviors/refresh.ts` queries filter by `ACTIVE_PROJECT_NODES` ([component-managers.md](component-managers.md)) |
+| Logic graphs | `logic/manager.ts` `start()` skips inactive projects; `reconcileProject(projectId)` ([project-graphs.md](project-graphs.md)) |
+| Autoplay track clips | `track_clips/lifecycle.ts` `startAutoplayClips` filter; `reconcileProjectClips(projectId, active)` ([track-clips.md](track-clips.md)) |
+| Media autoplay | `media_control/autoplay.ts` ([media.md](media.md)) |
+| Overlive, OBS WebSocket | `refreshProject` tears down when inactive ([overlive.md](overlive.md), [obs.md](obs.md)) |
+| Plugins | `projects.loaded()` returns active projects; `onLoaded` / `onUnloaded` follow activation ([plugins.md](plugins.md)) |
+
+### Adding a new per-project runtime
+
+Inferred from the existing runtimes, not a stated rule: filter the runtime's
+start-up query on active projects (`isProjectActive` / `activeProjectIds` /
+`ACTIVE_PROJECT_NODES`), and register a reconciler with `onProjectActivation` in
+`index.ts` that starts or stops the project's instances.
+
+## Frontend
+
+- `frontend/src/mesh/projects.ts`: `useProjects`, `useProjectDoc`,
+  `createProject`, `setProjectActive`, `deleteProject`.
+- **Implementation choice (not confirmed by the user):** project writes are
+  `undo: false` — they are not edits inside a project, and the tab's undo stack
+  spans pages.
+- Home (`pages/Home.tsx`) lists, creates and deletes projects through the
+  collection; each card has an Active checkbox (`vs-project-active`).
+- Editor: `components/editor/InactiveProjectBanner.tsx`
+  (`vs-inactive-project-banner`, `vs-project-activate`).
+- i18n: home `card.active` / `card.inactive` / `card.activeHint`, `help.active`;
+  editor `inactive.*`; misc `write.subject.project`. Help: `overview.md`
+  `{#active}` (en + de); the export-import section says imports start inactive.
+
+## Tests
+
+- Backend `test/projects.activation.test.ts`; `projectArchive.test.ts` asserts
+  imports are inactive.
+- Frontend `test/projects.activation.test.tsx`.
+- e2e `tests/cov-project-activation.spec.ts`.
+
+## Open follow-ups
+
+- `ViewerPage`, `AccountsPanel` and `Editor` still read the project list over
+  REST (`api.getProjects`).
+- Frontend `api/client` `createProject` / `deleteProject` / `updateProject` are no
+  longer used by Home (possibly unused overall; not checked).
+- Out of scope in the plan: making `project` the parent document of scenes and
+  project graphs, so removing a project also removes its documents from the mesh
+  replica (today they linger until a restart).

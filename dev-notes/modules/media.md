@@ -100,7 +100,8 @@ The arithmetic lives here once, for the backend (writer) and the players
   its source or autoplay setting changes. Audio is not hidden by visibility, so
   autoplay audio starts when it appears. An existing document is left alone at
   boot, so a looping video carries on in phase across a restart. Only entities
-  of the server's own projects: a collaborator's server anchors its own.
+  of the server's own, active projects: a collaborator's server anchors its own
+  ([projects.md](projects.md)).
   With an OBS connection, a compose layer counts as shown only while its
   compose scene is on air (`obs/onAir.ts`), so an autoplay video starts when OBS
   switches to its scene (D3). See [audio-output.md § On air](audio-output.md#on-air--packagesbackendsrcobsonairts).

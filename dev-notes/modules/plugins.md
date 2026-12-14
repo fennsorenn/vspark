@@ -174,7 +174,12 @@ The Spotify plugin's `package.json` depends on `@vspark/plugin-sdk` `^0.2.0`
   Overlive routing, empty = any) and `hasConsumers`, `data.publish` (data fields in the
   project's scope `project:<id>` — **decided (user, 2026-11-27): plugin data is not
   shared between projects**) and `isReferenced`, `storage` (JSON file in `<plugins>/<id>/data/`, plus
-  per-project prefix), `projects` (from `projectEvents`, emitted by the project routes),
+  per-project prefix), `projects` (from `plugins/projectEvents.ts`, events `loaded` / `unloaded` via
+  `emitProjectLoaded` / `emitProjectUnloaded`; `projects.loaded()` returns the
+  **active** projects, and `onLoaded` / `onUnloaded` fire on activation and
+  deactivation, on creating an active project, and on deletion — see
+  [projects.md](projects.md); `emitProjectCreated` / `emitProjectDeleted` were
+  removed),
   `http.router()` (mounted at `/api/plugin/<id>/` — for outside callers only), `log`,
   `config` (config.json `plugins.settings[<id>]`), `onDispose`, `media` and
   `dataDir` (below).

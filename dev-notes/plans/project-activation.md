@@ -1,6 +1,6 @@
 # Plan: Active and inactive projects
 
-> **Status:** in progress
+> **Status:** done (2026-12-14; commits `b6c2fcc2`, `2b0370b8`, `4cec944c`). See [modules/projects.md](../modules/projects.md).
 
 > Branch: `feature/project-activation`
 
@@ -74,3 +74,12 @@ behaviors, graphs and connections run at once, even with no tab open.
 - Making `project` the parent document of scenes and project-owned graphs, so
   that a project's removal also removes its documents from the mesh. Worth doing
   later; it changes containment and the collab grants.
+
+## Follow-ups (open)
+
+- `ViewerPage`, `AccountsPanel` and `Editor` still read the project list over
+  REST (`api.getProjects`).
+- Frontend `api/client` `createProject` / `deleteProject` / `updateProject` are no
+  longer used by Home.
+- Project writes are `undo: false`; an implementation choice, not yet confirmed
+  by the user.
