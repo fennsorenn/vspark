@@ -95,7 +95,12 @@ async function create(spec) {
   await place(entry);
   win.loadURL(spec.url).catch((e) => log('load failed', spec.id, e.message));
   await show(entry);
-  log('opened', spec.id, `${spec.width}x${spec.height}`, JSON.stringify(spec.title));
+  log(
+    'opened',
+    spec.id,
+    `${spec.width}x${spec.height}`,
+    JSON.stringify(spec.title)
+  );
 }
 
 /** Show without focus; on Linux X11 on a workspace the user isn't on —
@@ -111,9 +116,19 @@ async function toOtherWorkspace(entry, mapped) {
     const xid = entry.win.getNativeWindowHandle().readUInt32LE(0);
     const ws = await moveToOtherDesktop(xid, mapped);
     if (ws === null && mapped)
-      log('only one workspace: window', entry.spec.id, 'stays on the current one, visible');
+      log(
+        'only one workspace: window',
+        entry.spec.id,
+        'stays on the current one, visible'
+      );
   } catch (e) {
-    if (mapped) log('could not move window', entry.spec.id, 'to another workspace:', e.message);
+    if (mapped)
+      log(
+        'could not move window',
+        entry.spec.id,
+        'to another workspace:',
+        e.message
+      );
   }
 }
 
@@ -158,7 +173,9 @@ app.whenReady().then(() => {
   let queue = Promise.resolve();
   process.on('message', (msg) => {
     if (!msg || !Array.isArray(msg.windows)) return;
-    queue = queue.then(() => sync(msg.windows)).catch((e) => log('sync failed', e.message));
+    queue = queue
+      .then(() => sync(msg.windows))
+      .catch((e) => log('sync failed', e.message));
   });
   process.on('disconnect', () => app.quit());
   log('ready');
