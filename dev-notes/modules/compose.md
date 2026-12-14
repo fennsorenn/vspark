@@ -361,7 +361,8 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
 
   Chromium throttling is disabled (`CalculateNativeWinOcclusion`,
   `disable-backgrounding-occluded-windows`, `disable-renderer-backgrounding`,
-  `backgroundThrottling: false`). Driven over the **Node IPC channel**, because Electron's
+  `backgroundThrottling: false`). On Linux X11 GPU vsync is also off
+  (`--disable-gpu-vsync`, see below). Driven over the **Node IPC channel**, because Electron's
   main process reads EOF from stdin on Windows; it quits on `disconnect`.
 - **Why Linux X11 differs:** `focusable: false` makes Electron create override-redirect X11
   windows. The window manager does not manage those, so they never appear in
@@ -382,6 +383,19 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   (DISPLAY parsing, Xauthority cookie lookup).
   **Decided (user, 2026-12-10):** a hand-written X11 sender with no dependency, chosen over
   the `x11` npm package and over shelling out to `wmctrl`.
+- **Linux X11 frame pacing (`--disable-gpu-vsync`):** measured 2026-12-14 on GNOME/Mutter
+  on Xorg with Electron 44: a window on a workspace the user isn't on is WM_STATE Iconic and
+  on no monitor, and Chromium's GPU vsync wait for it returns about once a second, so a lone
+  output window drew ~1 fps (seen with a plain WebGL page and with the real compose viewer
+  page). Two windows in one Electron process that both keep drawing held each other at full
+  rate, which hid it until the off-air throttle's 0 fps cap stopped one window and the
+  on-air one dropped to ~1 fps. With `--disable-gpu-vsync` (set only when `LINUX_X11`)
+  Chromium paces frames with its own 60 Hz timer: steady 60 fps in all measured cases. Real
+  OBS 32.2 recordings (30 fps): a lone window gave 22–24 distinct pictures/s; with 0 fps
+  off-air and 8 scene switches, 22–27/s. The Xorg-side cause (presumably a fake ~1 Hz
+  vblank for windows on no monitor) is inferred, not verified. Not tested on Windows.
+  **Decided (user, 2026-12-14):** keep the 0 fps off-air option and fix the Linux pacing
+  with `--disable-gpu-vsync`. See [video-output.md](video-output.md).
 - **Linux X11 verification:** 2026-12-10 on GNOME (X11) with OBS 32.2 (isolated OBS
   config): the window on another workspace stays mapped, xcomposite capture set up via Add
   to OBS gets live frames with alpha, and nothing is visible on the user's current

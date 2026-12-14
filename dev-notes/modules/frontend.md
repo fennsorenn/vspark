@@ -138,7 +138,7 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 
 **Forearm twist bones**: after the IK solve + pose application (`setNormalizedPose`/`update`) and before the spring updates, `driveForearmTwist(node.id)` (from `components/editor/twistBones.ts`) routes the `lowerArm` roll onto a forearm twist bone so it spreads along the forearm instead of pinching at the elbow. Setup/teardown run in an `AvatarNode` effect keyed on VRM load + the `node.properties.forceTwistBone` flag; the drive is a no-op when no twist bone is set up. Frontend-only, additive over the backend's `ARM_ROLL_UPPER_SHARE` split. See [twist-bones.md](twist-bones.md).
 
-**Spring-bone settling** (implemented; `components/editor/springSettle.ts`, used in `Viewport.tsx` `AvatarNode`): instead of the normal `springBoneManager.update(delta)`, a `SpringSettler` per avatar decides once per frame whether to fast-forward the spring bones (hair, clothes) with `settleSpringBones` — `SETTLE_SECONDS` (2 s) of physics in fixed `SETTLE_STEP` (1/60 s) steps — so they don't visibly fall and swing into place. It settles (a) on the first frame after a VRM loads, (b) again on the first pose (animation or tracking) within `POSE_WAIT` (3 s) of the load — later the hair is already moving and a settle would be a visible snap, and (c) with a reset to rest first when the model root moves more than `JUMP_DISTANCE` (0.5 m) in one frame, so the tails don't whip across the distance. Tests: `packages/frontend/test/springSettle.test.ts`.
+**Spring-bone settling** (implemented; `components/editor/springSettle.ts`, used in `Viewport.tsx` `AvatarNode`): instead of the normal `springBoneManager.update(delta)`, a `SpringSettler` per avatar decides once per frame whether to fast-forward the spring bones (hair, clothes) with `settleSpringBones` — `SETTLE_SECONDS` (2 s) of physics in fixed `SETTLE_STEP` (1/60 s) steps — so they don't visibly fall and swing into place. It settles (a) on the first frame after a VRM loads, (b) again on the first pose (animation or tracking) within `POSE_WAIT` (3 s) of the load — later the hair is already moving and a settle would be a visible snap, and (c) with a reset to rest first when the model root moves more than `JUMP_DISTANCE` (0.5 m) in one frame, so the tails don't whip across the distance, and (d) on the first frame after the page's frame cap is lifted: `useFrame` compares `frameResumes()` (from `components/frameBudget.tsx`) with the last value seen and calls `SpringSettler.resumed()`, so the next frame settles (with the reset if the avatar jumped) instead of taking the whole capped rest as one physics step (see [video-output.md](video-output.md)). Tests: `packages/frontend/test/springSettle.test.ts`.
 
 **Client-side pose watchdog**: `POSE_TIMEOUT_MS = Math.max(0.1, node.properties?.trackingGracePeriod ?? 2) * 1000`. It exists only to cover the **server→client leg** — pose updates that stop arriving without a matching transition message (e.g. a WS reconnect mid-deactivation); the tracking sources hold their own grace period server-side. Reading the node property rather than a hardcoded 2s is load-bearing: at a fixed window any longer server-side setting was overruled before it had elapsed, dropping the avatar to idle early. See [animation.md](animation.md) (Tracking-loss grace period).
 
@@ -167,7 +167,9 @@ before it, another tab's drag previews arrived in bursts with stalls up to
 timer's median delay 94ms → 0ms.
 
 `setFrameCap(fps | null)` puts a page-wide cap on the same loop (at most `fps`
-frames per second; 0 = no frames; `null` lifts it). Used by the off-air
+frames per second; 0 = no frames; `null` lifts it). `frameResumes()` counts how
+often a cap has been lifted (`setFrameCap(null)` after a cap); the avatar spring
+settle uses it to notice a resume. Used by the off-air
 throttle (`video/offAir.ts`, viewer page only); see
 [video-output.md](video-output.md).
 
