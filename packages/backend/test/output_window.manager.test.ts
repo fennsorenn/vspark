@@ -25,6 +25,13 @@ class FakeProcess implements OutputProcess {
   lines: { windows: { id: string; title: string; width: number }[] }[] = [];
   killed = false;
   private exitCb: ((code: number | null) => void) | null = null;
+  private messageCb: ((msg: unknown) => void) | null = null;
+  onMessage(cb: (msg: unknown) => void) {
+    this.messageCb = cb;
+  }
+  message(msg: unknown) {
+    this.messageCb?.(msg);
+  }
   send(msg: { windows: { id: string; title: string; width: number }[] }) {
     this.lines.push(JSON.parse(JSON.stringify(msg)));
   }
@@ -92,6 +99,33 @@ describe('OutputWindowManager', () => {
   afterEach(() => {
     mgr.stop();
     vi.useRealTimers();
+  });
+
+  it('reports a shown scene window with its project, not the audio window', () => {
+    const opened = vi.fn();
+    const m = new OutputWindowManager({
+      viewerOrigin: ORIGIN,
+      launcher: () => {
+        const p = new FakeProcess();
+        procs.push(p);
+        return p;
+      },
+      log,
+      onWindowOpened: opened,
+    });
+    m.setScenes([scene('a', { projectId: 'p7' })]);
+    m.setAudioProjects(['p7']);
+    procs[0].message({ opened: 'a' });
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(opened).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'a', title: 'vspark – Scene a' }),
+      'p7'
+    );
+    procs[0].message({ opened: 'audio:p7' });
+    procs[0].message({ opened: 'gone' });
+    procs[0].message('noise');
+    expect(opened).toHaveBeenCalledTimes(1);
+    m.stop();
   });
 
   it('does not start the output process while no scene has it enabled', () => {

@@ -130,6 +130,11 @@ function resolveViewerOrigin(): string {
 
 // Off-screen OBS window-capture outputs; created in start(), stopped on exit.
 let outputWindows: OutputWindowManager | null = null;
+/** Set once the OBS connections are up: asks OBS to look for a newly shown
+ *  output window (obs/windowCapture.ts). A window shown before that is covered
+ *  when the connection identifies. */
+let onOutputWindowOpened: ((projectId: string, title: string) => void) | null =
+  null;
 
 server.on('upgrade', (req, socket, head) => {
   if (!upgradeAllowed(req, socket)) return;
@@ -195,6 +200,8 @@ async function start() {
               ),
         onStatus: (status) =>
           publishStatus('output_window', 'main', { ...status }),
+        onWindowOpened: (window, projectId) =>
+          onOutputWindowOpened?.(projectId, window.title),
       });
       outputWindows = mgr;
       publishStatus('output_window', 'main', { ...mgr.status });
@@ -410,6 +417,8 @@ async function start() {
   const { initObsWsManager } = await import('./obs/ws_manager.js');
   const obsWsManager = initObsWsManager(wsSync);
   obsWsManager.startAll();
+  onOutputWindowOpened = (projectId, title) =>
+    obsWsManager.windowOpened(projectId, title);
   onProjectActivation((projectId) => obsWsManager.refreshProject(projectId));
   // "Add to OBS" in the compose scene settings: obs_command requests from tabs.
   {

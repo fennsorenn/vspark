@@ -32,6 +32,8 @@ export interface OutputWindowSpec {
 export interface OutputProcess {
   send(msg: { windows: OutputWindowSpec[] }): void;
   onExit(cb: (code: number | null) => void): void;
+  /** Messages from the process: `{ opened: id }` once a new window is shown. */
+  onMessage?(cb: (msg: unknown) => void): void;
   kill(): void;
 }
 
@@ -113,6 +115,8 @@ export type OutputRuntimeStatus =
 export class OutputWindowManager {
   private desired: OutputWindowSpec[] = [];
   private sceneWindows: OutputWindowSpec[] = [];
+  /** Compose scene id → its project, for `onWindowOpened`. */
+  private projectOf = new Map<string, string>();
   private audio: OutputWindowSpec[] = [];
   private lastSent = '';
   private proc: OutputProcess | null = null;
@@ -136,6 +140,9 @@ export class OutputWindowManager {
        */
       prepareLauncher?: (onProgress: (fraction: number) => void) => Promise<OutputLauncher>;
       onStatus?: (status: OutputRuntimeStatus) => void;
+      /** A compose scene's window was (re)created and shown (not the audio
+       *  windows): OBS can be asked to look for it (obs/windowCapture.ts). */
+      onWindowOpened?: (window: OutputWindowSpec, projectId: string) => void;
       log?: (msg: string) => void;
       restartDelayMs?: number;
     }
@@ -203,6 +210,7 @@ export class OutputWindowManager {
   /** Replace the known compose scenes; opens/updates/closes windows to match. */
   setScenes(docs: readonly ComposeSceneDoc[]): void {
     this.sceneWindows = desiredWindows(docs, this.opts.viewerOrigin);
+    this.projectOf = new Map(docs.map((d) => [d.id, d.projectId]));
     this.desired = [...this.sceneWindows, ...this.audio];
     this.apply();
   }
@@ -245,6 +253,13 @@ export class OutputWindowManager {
     }
     this.proc = proc;
     this.lastSent = '';
+    proc.onMessage?.((msg) => {
+      if (this.proc !== proc) return;
+      const id = (msg as { opened?: unknown } | null)?.opened;
+      const window = this.sceneWindows.find((w) => w.id === id);
+      const projectId = window && this.projectOf.get(window.id);
+      if (window && projectId) this.opts.onWindowOpened?.(window, projectId);
+    });
     proc.onExit((code) => {
       if (this.proc !== proc) return; // superseded or deliberately killed
       this.proc = null;
@@ -301,6 +316,9 @@ export function createElectronLauncher(
       },
       onExit: (cb) => {
         child.on('exit', (code) => cb(code));
+      },
+      onMessage: (cb) => {
+        child.on('message', cb);
       },
       kill: () => {
         if (child.connected) child.disconnect();
