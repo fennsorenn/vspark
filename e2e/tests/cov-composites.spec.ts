@@ -11,8 +11,8 @@ import type { APIRequestContext } from '@playwright/test';
  *      its Trigger to a named trigger (graph head node), set the Gap (show
  *      sequencer), switch a plugin's section on and off (and the add-on
  *      settings), then Dissolve (marker gone).
- *   2. Scene: place a 3D Chat Overlay and dissolve it from the tree's
- *      right-click menu.
+ *   2. Scene: place a 3D Chat Overlay, set a transparent bubble colour with
+ *      the colour picker, and dissolve it from the tree's right-click menu.
  */
 
 type Doc = Record<string, unknown>;
@@ -220,6 +220,24 @@ test('cov-composites: place a 3D chat overlay and dissolve it from the tree', as
   await expect(page.locator('.vs-composite-setting-maxMessages')).toHaveValue(
     '24'
   );
+
+  // A look colour (a CSS variable): the swatch always shows and its picker
+  // takes a transparent colour.
+  await page.locator('button.vs-composite-setting-bubbleColor').click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#11223380');
+  await hex.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(
+    page.locator('input.vs-composite-setting-bubbleColor')
+  ).toHaveValue('#11223380');
+  await expect
+    .poll(async () =>
+      JSON.stringify(await listNodes(request, sceneId)).includes(
+        '--chat-bubble: #11223380'
+      )
+    )
+    .toBe(true);
 
   await page
     .locator('.vs-node-row')

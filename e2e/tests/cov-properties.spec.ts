@@ -18,7 +18,8 @@ import { seedProjectScene, seedNode, listNodes } from '../fixtures/seed';
  *   vs-transform-cast-shadow  — cast-shadow checkbox (persists)
  *   vs-transform-receive-shadow — receive-shadow checkbox (persists)
  *   vs-light-type             — light type select (persists components.light)
- *   vs-light-color            — light color input
+ *   vs-light-color            — light colour swatch → picker hex field (persists)
+ *   vs-color-picker-hex       — the colour popover's hex field
  *   vs-light-intensity        — light intensity NumInput (persists)
  *   vs-light-cast-shadow      — light cast-shadow checkbox (persists)
  *   vs-camera-projection      — camera projection select (persists components.camera)
@@ -306,10 +307,25 @@ test('cov-properties: light controls (type/color/intensity/cast-shadow) persist 
     )
     .toBe('directional');
 
-  // Color input — exercise the handle (value committed on blur).
-  const color = page.locator('.vs-light-color');
-  await color.fill('#ff0000');
-  await color.blur();
+  // Colour: the swatch opens the picker; a hex code commits on Enter. A
+  // light colour has no transparency, so an alpha part is dropped.
+  await page.locator('.vs-light-color').click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#ff000080');
+  await hex.press('Enter');
+  await expect
+    .poll(
+      async () => {
+        const l = components(await getNode(request, sceneId, nodeId)).light as
+          | { color?: string }
+          | undefined;
+        return l?.color;
+      },
+      { timeout: 10_000 }
+    )
+    .toBe('#ff0000');
+  await page.keyboard.press('Escape');
+  await expect(hex).toHaveCount(0);
 
   // Intensity NumInput.
   const intensity = page.locator('.vs-light-intensity input');
