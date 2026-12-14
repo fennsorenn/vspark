@@ -1,4 +1,5 @@
 import { useAudioOutput } from '../audio/output';
+import { useOffAirFrameCap } from '../video/offAir';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
@@ -79,6 +80,8 @@ function ViewerContent() {
   }>();
   const { setProject, setActiveScene, selectComposeScene, assets } =
     useEditorStore();
+  // Slowed while OBS doesn't show it, if the project asks (Settings → Video).
+  useOffAirFrameCap(projectId);
   // Project audio output: say what this page is, and play what the
   // project's audio route gives it (audio/output.ts).
   useAudioOutput(

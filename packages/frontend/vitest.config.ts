@@ -33,17 +33,35 @@ export default defineConfig({
         replacement: shared('idMap.ts'),
       },
       { find: /^@cubism\/framework\/(.*)/, replacement: cubism('$1') },
-      { find: '@vspark/shared/signal_types', replacement: shared('signal_types.ts') },
+      {
+        find: '@vspark/shared/signal_types',
+        replacement: shared('signal_types.ts'),
+      },
       { find: '@vspark/shared/signal', replacement: shared('signal.ts') },
-      { find: '@vspark/shared/node_decorators', replacement: shared('node_decorators.ts') },
+      {
+        find: '@vspark/shared/node_decorators',
+        replacement: shared('node_decorators.ts'),
+      },
       { find: '@vspark/shared/node', replacement: shared('node.ts') },
       { find: '@vspark/shared/inference', replacement: shared('inference.ts') },
-      { find: '@vspark/shared/infer_nodes', replacement: shared('infer_nodes.ts') },
+      {
+        find: '@vspark/shared/infer_nodes',
+        replacement: shared('infer_nodes.ts'),
+      },
       { find: '@vspark/shared/schema', replacement: shared('schema.ts') },
       { find: '@vspark/shared/arkit', replacement: shared('arkit_tables.ts') },
-      { find: '@vspark/shared/paramPaths', replacement: shared('paramPaths.ts') },
-      { find: '@vspark/shared/cameraEffects', replacement: shared('cameraEffects.ts') },
-      { find: '@vspark/shared/feedValidation', replacement: shared('feedValidation.ts') },
+      {
+        find: '@vspark/shared/paramPaths',
+        replacement: shared('paramPaths.ts'),
+      },
+      {
+        find: '@vspark/shared/cameraEffects',
+        replacement: shared('cameraEffects.ts'),
+      },
+      {
+        find: '@vspark/shared/feedValidation',
+        replacement: shared('feedValidation.ts'),
+      },
       { find: '@vspark/shared/style_rig', replacement: shared('style_rig.ts') },
       {
         find: '@vspark/shared/blendshapeLimits',
@@ -77,6 +95,10 @@ export default defineConfig({
       {
         find: '@vspark/shared/audioOutput',
         replacement: shared('audioOutput.ts'),
+      },
+      {
+        find: '@vspark/shared/videoOutput',
+        replacement: shared('videoOutput.ts'),
       },
       { find: '@vspark/shared', replacement: shared('types.ts') },
     ],

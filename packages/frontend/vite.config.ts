@@ -180,6 +180,10 @@ export default defineConfig({
         find: '@vspark/shared/audioOutput',
         replacement: shared('audioOutput.ts'),
       },
+      {
+        find: '@vspark/shared/videoOutput',
+        replacement: shared('videoOutput.ts'),
+      },
       { find: '@vspark/shared', replacement: shared('types.ts') },
     ],
   },

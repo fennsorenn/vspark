@@ -133,7 +133,10 @@ export type OnAirScenes = ReadonlySet<string> | null;
 
 /** Is page `p` on air: by obs-websocket when connected, else by its own OBS
  *  browser-source event; null when unknown. */
-function onAirOf(p: ViewerPresenceDoc, onAir: OnAirScenes): boolean | null {
+export function onAirOf(
+  p: ViewerPresenceDoc,
+  onAir: OnAirScenes
+): boolean | null {
   if (onAir) return p.sceneId !== null && onAir.has(p.sceneId);
   if (p.source === 'obs') return p.obsActive;
   return null;

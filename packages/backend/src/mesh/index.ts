@@ -117,6 +117,8 @@ import {
   type AudioMode,
 } from '@vspark/shared/audioOutput';
 import { initAudioOutput, resetAudioOutput } from '../audio_output/manager.js';
+import { clampOffAirFps, videoSettingsId } from '@vspark/shared/videoOutput';
+import { initVideoOutput, resetVideoOutput } from '../video_output/manager.js';
 import '../sync/resources.js'; // side effect: register the descriptors
 
 type Dto = Record<string, unknown>;
@@ -594,6 +596,15 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => ownProject(d.projectId),
   },
   {
+    // A project's video output settings (Settings → Video), edited by tabs;
+    // the video output manager routes from them (video_output/manager.ts).
+    rtype: 'video_settings',
+    clients: TAB_AUTHORED,
+    table: 'video_settings',
+    validate: (data) => guardVideoSettings(data as Dto),
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
     // A project of this install: name, description and the active switch
     // (plan: dev-notes/plans/project-activation.md). Switching it brings every
     // runtime in line; a new active project is announced to plugins; a removed
@@ -652,6 +663,20 @@ export function guardAudioSettings(d: Dto): Dto {
     device === d.device
     ? d
     : { ...d, scenes, device };
+}
+
+/** Video settings as any writer may put them: of a known project, under its
+ *  derived id, with the off-air rate clamped to 0…MAX_OFF_AIR_FPS. */
+export function guardVideoSettings(d: Dto): Dto {
+  if (typeof d.projectId !== 'string' || !rowExists('projects', d.projectId))
+    throw new Error('Unknown project.');
+  if (d.id !== videoSettingsId(d.projectId))
+    throw new Error('Video settings id does not match its project.');
+  const offAirThrottle = d.offAirThrottle === true;
+  const offAirFps = clampOffAirFps(d.offAirFps);
+  return offAirThrottle === d.offAirThrottle && offAirFps === d.offAirFps
+    ? d
+    : { ...d, offAirThrottle, offAirFps };
 }
 
 /** An emotion profile as any writer may put it: of a project, with captures in
@@ -848,6 +873,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
   initAudioOutput(peer);
+  initVideoOutput(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
   // store once a fetched blob lands.
   const animCol = COLLECTIONS.get('animation_clip');
@@ -883,6 +909,7 @@ export function resetBackendMesh(): void {
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetAudioOutput();
+  resetVideoOutput();
 }
 
 /** Epoch reset: forget deletion markers for the given ids — replica AND the

@@ -26,6 +26,7 @@
     "./clipPlayback": "./src/clipPlayback.ts",
     "./mediaPlayback": "./src/mediaPlayback.ts",
     "./audioOutput": "./src/audioOutput.ts",
+    "./videoOutput": "./src/videoOutput.ts",
     "./idMap": "./src/idMap.ts",
     "./live2d": "./src/live2d.ts",
     "./actions": "./src/actions.ts",

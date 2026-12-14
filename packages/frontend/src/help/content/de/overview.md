@@ -107,6 +107,9 @@ Aktualisiere vspark zuerst.
 
 **Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:
 
+- **Video** — wie deine Ausgabeseiten gezeichnet werden, etwa Szenen, die
+  nicht auf Sendung sind, zu verlangsamen (siehe
+  [Szenen, die nicht auf Sendung sind](topic:obs#off-air)).
 - **Audio** — welche Seite den Ton deines Projekts spielt (siehe
   [Tonausgabe](topic:audio#audio)).
 - **Konten** — deine Twitch- und StreamElements-Konten und OBS-Verbindungen

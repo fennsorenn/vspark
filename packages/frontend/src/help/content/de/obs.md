@@ -1,6 +1,6 @@
 # OBS-Integration {#obs}
 
-vspark kann sowohl *auf* OBS reagieren als auch OBS *steuern* — alles über den
+vspark kann sowohl _auf_ OBS reagieren als auch OBS _steuern_ — alles über den
 **Logik**-Tab. Szenen zeitgesteuert wechseln, den Wiederholungspuffer starten,
 wenn ein Zuschauer erscheint, die Musik absenken, während du sprichst, oder
 einen gespeicherten Clip feiern.
@@ -48,7 +48,7 @@ Diese Knoten weisen OBS an, beim Auslösen etwas zu tun:
 - **OBS Szene setzen** / **OBS Übergang setzen** — die aktive Programmszene oder
   den aktiven Szenenübergang per Namen wechseln.
 - **OBS Steuerung** — Streaming, Aufnahme (samt Pause/Fortsetzen), den
-  Wiederholungspuffer (einschließlich *Speichern*) oder die virtuelle Kamera
+  Wiederholungspuffer (einschließlich _Speichern_) oder die virtuelle Kamera
   starten/stoppen.
 - **OBS Lautstärke setzen** / **OBS Stumm** — die Lautstärke eines Audio-Eingangs
   setzen (in dB oder als linearer Multiplikator) oder ihn stummschalten /
@@ -64,6 +64,30 @@ Diese Knoten weisen OBS an, beim Auslösen etwas zu tun:
 > Inzwischen läuft alles über obs-websocket, das keine solche Sperre kennt und
 > jeden Fehlschlag meldet. Die Seitenberechtigungen der Browserquelle kannst du
 > unangetastet lassen.
+
+## Szenen, die nicht auf Sendung sind {#off-air}
+
+Jede Compose-Szene, die du zu OBS hinzufügst, wird weiter gezeichnet, auch
+während OBS eine andere Szene zeigt. Bei mehreren Szenen summiert sich das.
+Schalte unter **Einstellungen → Video** **Szenen verlangsamen, die nicht auf
+Sendung sind** ein: Diese Szenen bleiben geladen, damit OBS sofort zu ihnen
+wechseln kann, werden aber viel seltener gezeichnet, solange OBS sie nicht
+zeigt.
+
+- **Bildrate, solange nicht auf Sendung** — standardmäßig 2 fps. Eine niedrige
+  Bildrate hält die Vorschau in OBS und das erste Bild nach einem Wechsel
+  nahezu aktuell. **0** hält das Zeichnen ganz an; nach einem Wechsel zeigt OBS
+  dann kurz ein altes Bild, bis wieder gezeichnet wird.
+- **Was als auf Sendung gilt** — mit einer [OBS-Verbindung](#obs-websocket)
+  das, was OBS in seiner Programmszene hat, verschachtelte Szenen
+  eingeschlossen. Das gilt für Browserquellen und Ausgabefenster. Ohne
+  Verbindung weiß eine Browserquelle trotzdem von OBS selbst, ob sie gezeigt
+  wird; ein Ausgabefenster wird dann normal gezeichnet.
+- **Wenn nichts bekannt ist** — keine Verbindung, OBS antwortet nicht, eine
+  Seite in einem normalen Browser-Tab: Die Seite wird normal gezeichnet.
+
+Nur die 3D- und Kameraansichten werden langsamer. Videos und animierte Texte
+oder Alerts in einer Szene laufen weiter.
 
 ## Auf erscheinende Clients reagieren {#lifecycle}
 
