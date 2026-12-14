@@ -182,6 +182,8 @@ To add a control to the exercised set:
 
 To opt out a control that can't be meaningfully e2e-tested, add it to `e2e/coverage-ignore.json` (by handle, file path, or glob). Never put opt-out metadata in the `src/` markup.
 
+**Reusable input components** are listed in the `COMPONENTS` set in `e2e/scripts/controls.mjs` (`NumInput`, `VecInput`, `SliderInput`, `DraftText`, `DraftNumber`, `SettingCheck`, `ColorPicker`). Each usage site counts as its own control, identified by the `vs-` handle passed in through `className`; the component's own internal controls are opted out in `coverage-ignore.json` (the `numericInputs.tsx` / `draftInputs.tsx` files, and the `vs-color-picker` handle). `ColorPicker`'s popover has fixed handles `vs-color-picker-hex`, `vs-color-picker-eyedropper` and `vs-color-picker-area`; the colour specs (`cov-properties`, `cov-compose`, `cov-composites`) drive them, mocking `window.EyeDropper` for the eyedropper.
+
 **Staleness gate:** `node e2e/scripts/controls.mjs check` prints STALE for files whose control surface changed without a bless. Wire `controls:check --strict` into CI or a pre-commit hook to prevent unblessed changes from slipping through.
 
 ### 4b — E2E code coverage (Istanbul, trend signal)

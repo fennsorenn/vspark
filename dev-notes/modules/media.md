@@ -178,7 +178,7 @@ an existing video node / layer, temporarily.
   `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
   `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
   `control` (unretained), listed in `TAB_MODELS`. A project cue has no parent —
-  there is no `project` rtype to hang it off; a cue with `sceneId` is parented to
+  it is not hung off the `project` document; a cue with `sceneId` is parented to
   that scene (`scene_node`).
 - **Backend:** `mesh/runtime.ts` registers the `sound_cue` collection with the
   same tab read grant as the other runtime collections, exposed as

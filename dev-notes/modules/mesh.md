@@ -854,7 +854,9 @@ concern by [grant delivery](#subscriptions-and-grant-delivery).
   for `animation_clip` and `scheduled_animation` (servers write them; a tab
   removes them only as part of deleting their node via `removeTree`), and
   `{ read: true }` for `variable` (persistent graph variables, written only by
-  graphs — see [variables.md](variables.md)). The runtime collections
+  graphs — see [variables.md](variables.md)) and `asset_file` (a project's
+  files, written only by the server — see
+  [asset-management.md](asset-management.md)). The runtime collections
   (`runtime_override`, `data_field`, `media_control`, `server_status`,
   `runtime_variable`) get `{ read: true }` where they are created. `node_stream`
   and `runtime_control` get none — they are server-to-server only. There is no
@@ -1210,6 +1212,7 @@ Location: `packages/backend/src/mesh/index.ts`.
 - `compose_layer` (parent: owning scene)
 - `track_clip` (parent: owning scene)
 - `scheduled_animation` (parent: owning avatar `scene_node`) — per-avatar clip timeline; see [animation.md](animation.md). `startEpoch` is a declared clock field, translated onto each receiver's clock (see [Clock fields](#clock-fields)).
+- `asset_file` (parent: its `project` document) — a project's files, server-written (`assets/store.ts`), tabs read only; `file_mtime` stays a server-only column outside the document. See [asset-management.md](asset-management.md#the-file-list-is-a-mesh-document-type-asset_file).
 
 **Hydration (boot):**
 ```ts

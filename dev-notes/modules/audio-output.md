@@ -134,7 +134,12 @@ page counts.
   collects the video/audio layers of the route's scenes, of their
   `scene_include`s, and the 3D video/audio nodes of scenes their camera views
   show. 3D audio plays non-positionally on this page (Claude's choice, not
-  confirmed by the user).
+  confirmed by the user). File URLs come from the project's `asset_file`
+  documents (`useAssets` / `useAssetUrl`, `mesh/assets.ts`), not a one-time
+  REST load, so a sound uploaded while the page runs (e.g. an Alert widget's
+  sound with mode `web` in OBS) plays there. Until `feature/assets-on-mesh`
+  the page loaded the file list once and never played such a sound; see
+  [asset-management.md](asset-management.md#the-file-list-is-a-mesh-document-type-asset_file).
 - Settings → **Audio** tab — `components/editor/AudioPanel.tsx`: mode radios,
   scene checkboxes (multi-scene warning in manual), the audio page URL to copy
   (web), runtime status (app), the device picker (shown when an output window is

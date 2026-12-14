@@ -97,4 +97,7 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 
 - Out of scope in the plan: making `project` the parent document of scenes and
   project graphs, so removing a project also removes its documents from the mesh
-  replica (today they linger until a restart).
+  replica (today they linger until a restart). The first document type parented
+  to `project` is `asset_file` (a project's files, see
+  [asset-management.md](asset-management.md)), so a project's file documents do
+  go with it.

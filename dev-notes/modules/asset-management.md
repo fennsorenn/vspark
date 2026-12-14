@@ -1,6 +1,62 @@
 # Asset Management
 
-Covers file upload, storage, discovery, and placement into scenes.
+Covers file upload, storage, discovery, the file list as mesh documents, and
+placement into scenes.
+
+## The file list is a mesh document type (`asset_file`)
+
+A project's files are `asset_file` mesh documents. Every open page (editor,
+viewers, output windows, the audio page) reads them from its replica, so a file
+uploaded, changed or removed while a page is open reaches that page at once.
+
+Before (until `feature/assets-on-mesh`, commit f907e707), each page loaded the
+list once over REST (`api.getAssets`), and a file uploaded later was unknown to
+an open page: an Alert widget's sound uploaded while the OBS audio browser
+source (audio mode `web`) was running never played there (reproduced and
+confirmed fixed 2026-12-14).
+
+**Decided** (user, 2026-12-14): the file list is a full persisted mesh document
+type, and every writer goes through the mesh — chosen over a backend-published
+runtime projection of the table.
+
+- **Model** (`packages/shared/src/models.ts`): `asset_file`, parent = its
+  `project` document (removing the project removes its file documents); in
+  `TAB_MODELS`. Document shape = the shared `AssetFile` type: `id`,
+  `projectId`, `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
+  `isDeduplicated`, `createdAt`, `metadata` (object or null).
+- **Binding** (`BINDINGS` in `packages/backend/src/mesh/index.ts`): table
+  `asset_files`, `clients: { read: true }` (tabs read; only the server writes),
+  `persists` = the project row exists. Resource descriptor in
+  `sync/resources.ts` (`assetRowToDoc` exported).
+- **`file_mtime` is not in the document.** It stays a server-only column, the
+  folder scan's freshness gate, written with `setAssetMtime`.
+- **Writer API** — `packages/backend/src/assets/store.ts`:
+  - `putAsset(a)` — add a file (or replace its document); fills defaults
+  - `updateAsset(id, fields)` — sets whole fields, not a merge: new `metadata`
+    replaces the old object; no-op for an unknown id
+  - `removeAsset(id)` — removes the document (and row); deleting the file on
+    disk is the caller's job
+  - `assetDoc(id)` — current document (mesh, else the row)
+  - `setAssetMtime(id, mtime)` — the server-only freshness column
+  - All writes pass `undo: false`. Without a mesh (scripts, tests without one)
+    they fall back to the resource's direct save/remove.
+- **Every writer goes through the store:** `routes/assets.ts` (upload, Live2D
+  bundle, delete), `routes/shared.ts` `discoverAssets` (uploads-folder scan,
+  hash backfill, freshness self-heal), `presets/assets.ts`,
+  `multiplayer/collabScene.ts` `recordCollabAsset`. Project import:
+  the `asset_files` entry in `projectArchive/tables.ts` has `rtype:
+  'asset_file'`, so imported rows are mirrored into the mesh (see
+  [project-archive.md](project-archive.md)). Per the decision
+  above, new code that writes `asset_files` goes through the store too; a
+  direct SQL write would not reach open pages.
+- **Startup scan:** `index.ts` runs `discoverAssets` for every own project
+  (`owner_peer_id IS NULL`) at startup, because pages no longer trigger it
+  through the REST list.
+- **Known limitation (not a decision, pending user input):** a file dropped
+  into the uploads folder by hand while vspark runs appears only after a
+  restart (before: after the editor reloaded).
+
+See [mesh.md](mesh.md) for the mesh machinery.
 
 ## Backend — `routes/assets.ts`
 
@@ -47,27 +103,48 @@ POST   /projects/:projectId/assets    body: { name, data (base64), mimeType }
 DELETE /assets/:assetId
 ```
 
-**GET** runs `discoverAssets()` before returning — scans `uploads/<projectId>/` subdirs and inserts DB records for any files found on disk but not yet registered. This is the recovery mechanism if files are placed manually or restored from backup.
+**GET** runs `discoverAssets()` before returning — scans `uploads/<projectId>/` subdirs and registers any files found on disk but not yet known. The route still exists for API users, but no page calls it any more (pages read `asset_file` documents), so the scan that matters for pages is the one at startup (see above).
+
+`POST /projects/:projectId/assets/bundle` uploads a Live2D model folder; it registers the `.model3.json` manifest as the asset.
 
 **POST** flow:
 1. `sanitizeStem()` — strip path traversal, spaces, special chars
 2. `allocateFilename()` — find non-colliding name (e.g., `model_2.vrm` if `model.vrm` exists)
 3. `writeFileSync()` base64-decoded data to disk
 4. `extractVrmMetadata()` (`vrm/metadata.ts`) on VRM/GLB → `metadata` JSON + record `file_mtime` (non-fatal; non-VRM `.glb` stores partial/empty metadata, never throws)
-5. `INSERT INTO asset_files`
+5. `putAsset(...)` (document + row) and `setAssetMtime`
 6. Return asset record
 
-**DELETE** removes the DB record and deletes the file from disk.
+**DELETE** deletes the file (and its cached thumbnail) from disk, then `removeAsset`.
 
 ### Key functions
 
 - `sanitizeStem(name)` — removes path separators, spaces, and non-safe chars from the filename stem
 - `allocateFilename(dir, stem, ext)` — increments suffix until a free name is found
-- `discoverAssets(projectId)` — scans all subdirs under `uploads/<projectId>/` and upserts missing DB records. Extracts `metadata` for newly-discovered VRM/GLB files and runs a freshness/self-heal loop — `statSync` size+mtime gate trusts stored `hash`+`metadata`; on a mismatch it recomputes sha256 and, if the hash drifted, updates `hash`+`size`+`file_mtime`+`metadata` together. Also closes the existing gap where a file overwritten in place kept a stale hash (which broke preset re-linking by hash). See [backend-api.md](backend-api.md).
+- `discoverAssets(projectId)` (`routes/shared.ts`) — scans all subdirs under `uploads/<projectId>/` and adds missing files through `putAsset`. Extracts `metadata` for newly-discovered VRM/GLB files and runs a freshness/self-heal loop — `statSync` size+mtime gate trusts stored `hash`+`metadata`; on a mismatch it recomputes sha256 and, if the hash drifted, updates `hash`+`size`+`metadata` (`updateAsset`) and `file_mtime` (`setAssetMtime`) together. Also closes the existing gap where a file overwritten in place kept a stale hash (which broke preset re-linking by hash). See [backend-api.md](backend-api.md).
+
+## Frontend — project files from the replica
+
+`packages/frontend/src/mesh/assets.ts`:
+
+- `useAssets()` — the open project's files, newest first (as the REST list
+  was); one stable view object per document version (WeakMap), so unchanged
+  files keep their identity across renders
+- `assetsNow()` / `assetNow(id)` — imperative reads for handlers and callbacks
+- `useAssetUrl(id)` — one file's URL, or null
+- `assetFromDoc(doc)` — document → the editor's `AssetFile` view (`name`,
+  `url`, `kind`, `metadata`, ...)
+
+The editor store has no `assets` slice any more (`setAssets` / `addAsset` /
+`deleteAsset` removed); `Editor`, `ViewerPage` and `AudioPage` no longer call
+`api.getAssets`. After an upload or delete, the list updates from the document
+the server writes. Tests seed files with `seedEditor({ assets })`, which seeds
+`asset_file` documents. Tests: backend `test/mesh.assetFile.test.ts`, frontend
+`test/meshAssets.test.tsx`.
 
 ## Frontend — `AssetManager.tsx`
 
-Tabbed panel. Reads from `useEditorStore`: `assets`, `activeSceneId`, `selectedNodeId`, `nodes`, `behaviors`, `cameraEffects`.
+Tabbed panel. Reads files with `useAssets()`; other state (`activeSceneId`, `selectedNodeId`, ...) from `useEditorStore` and the replica hooks.
 
 Upload `<input>`s (and the drop zone) accept **multiple** files: `handleUploadFiles(FileList | File[])` iterates and POSTs each, reporting any failures together. The same upload path backs OS image-file drag-and-drop onto the compose viewport (see [compose.md](compose.md)).
 
@@ -124,12 +201,13 @@ and how playback is driven.
 
 ## Asset kinds (frontend classification)
 
-Assets in the store carry a `kind` field derived from MIME type (`AssetKind` union
-in `api/client.ts`, classified by `guessAssetKind`):
+Asset views carry a `kind` field derived from the file name's extension (`AssetKind` union
+in `api/client.ts`, classified by `guessAssetKind` in `src/assetKind.ts`):
 - `model` — VRM/GLB/GLTF
 - `animation` — FBX/BVH
 - `image` — raster images
 - `video` — `.mp4 .webm .mov .m4v .ogv` (`video/*`)
 - `audio` — `.mp3 .wav .ogg .m4a .aac .flac` (`audio/*`)
+- `live2d` — a `.model3.json` manifest
 
-This is set client-side from the MIME type; it is not stored in the DB.
+This is set client-side from the file name; it is not stored in the DB or the document.
