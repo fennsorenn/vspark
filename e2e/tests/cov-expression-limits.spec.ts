@@ -22,6 +22,12 @@ import { seedProjectScene, seedNode } from '../fixtures/seed';
  *   vs-bslimits-name-add       — adds a name pattern chip (persists)
  *   vs-bslimits-name-remove    — removes a name pattern chip (persists)
  *   vs-bslimits-reset          — restores the shipped defaults (persists)
+ *   vs-bslimits-overlap-enabled  — emotion overlap switch (persists)
+ *   vs-bslimits-overlap-strength — emotion overlap strength (persists)
+ *   vs-bslimits-overlap-emotion-strength — one emotion's own strength (persists)
+ *   vs-bslimits-overlap-emotion-label    — an emotion row's name (persists)
+ *   vs-bslimits-overlap-add-emotion      — appends an emotion row (persists)
+ *   vs-bslimits-overlap-emotion-remove   — removes an emotion row (persists)
  *   vs-bslimits-json           — raw JSON textarea
  *   vs-bslimits-json-apply     — applies the edited JSON (persists)
  *   vs-bslimits-json-revert    — discards the JSON draft (local state only)
@@ -34,6 +40,11 @@ import { seedProjectScene, seedNode } from '../fixtures/seed';
 
 type Limits = {
   enabled?: boolean;
+  overlap?: {
+    enabled?: boolean;
+    strength?: number;
+    emotions?: { id: string; label?: string; strength?: number }[];
+  };
   groups?: { id: string; members: { id: string; patterns: string[] }[] }[];
   clamps?: {
     id: string;
@@ -70,10 +81,9 @@ async function openPanel(
 ) {
   const { projectId, sceneId } = await seedProjectScene(request);
   const nodeId = await seedNode(request, sceneId, 'LimitedAvatar', 'avatar');
-  const created = await request.post(
-    `/api/scene-nodes/${nodeId}/behaviors`,
-    { data: { kind: 'blendshape_limiter' } }
-  );
+  const created = await request.post(`/api/scene-nodes/${nodeId}/behaviors`, {
+    data: { kind: 'blendshape_limiter' },
+  });
   expect(created.ok()).toBe(true);
 
   await page.goto(`/editor/${projectId}`);
@@ -157,6 +167,76 @@ test('expression limits: master switch and clamp-rule edits persist', async ({
       timeout: 10_000,
     })
     .toBeCloseTo(0.25, 5);
+});
+
+// ---------------------------------------------------------------------------
+// Emotion overlap (the model-measured cap; the cap itself is unit-tested)
+// ---------------------------------------------------------------------------
+test('expression limits: the emotion overlap switch and strength persist', async ({
+  page,
+  request,
+}) => {
+  const { nodeId } = await openPanel(page, request);
+  await expect(page.locator('.vs-bslimits-overlap-enabled')).toBeChecked();
+
+  const strength = page.locator('.vs-bslimits-overlap-strength input');
+  await strength.fill('0.5');
+  await strength.blur();
+  await expect
+    .poll(async () => (await readLimits(request, nodeId)).overlap?.strength, {
+      timeout: 10_000,
+    })
+    .toBeCloseTo(0.5, 5);
+
+  await page.locator('.vs-bslimits-overlap-enabled').click();
+  await expect
+    .poll(async () => (await readLimits(request, nodeId)).overlap?.enabled, {
+      timeout: 10_000,
+    })
+    .toBe(false);
+});
+
+test('expression limits: each emotion has its own strength, rows can be added and removed', async ({
+  page,
+  request,
+}) => {
+  const { nodeId } = await openPanel(page, request);
+  const emotions = async () =>
+    (await readLimits(request, nodeId)).overlap?.emotions ?? [];
+
+  // Surprised (the last of the five default rows) down to 0.4, through the
+  // slider's click-to-edit readout (a range drag is unreliable headless).
+  const slider = page.locator('.vs-bslimits-overlap-emotion-strength').nth(4);
+  await slider.getByText('1.00', { exact: true }).dblclick();
+  const editor = slider.locator('input[type="text"]');
+  await expect(editor).toBeVisible({ timeout: 5_000 });
+  await editor.fill('0.4');
+  await editor.press('Enter');
+  await expect
+    .poll(async () => (await emotions()).map((e) => [e.id, e.strength]), {
+      timeout: 10_000,
+    })
+    .toEqual([
+      ['joy', undefined],
+      ['angry', undefined],
+      ['sad', undefined],
+      ['relaxed', undefined],
+      ['surprised', 0.4],
+    ]);
+
+  await page.locator('.vs-bslimits-overlap-add-emotion').click();
+  await expect.poll(async () => (await emotions()).length).toBe(6);
+  await page.locator('.vs-bslimits-overlap-emotion-label').nth(5).fill('Smug');
+  await expect
+    .poll(async () => (await emotions())[5]?.label, { timeout: 10_000 })
+    .toBe('Smug');
+
+  await page.locator('.vs-bslimits-overlap-emotion-remove').first().click();
+  await expect
+    .poll(async () => (await emotions()).map((e) => e.id)[0], {
+      timeout: 10_000,
+    })
+    .toBe('angry');
 });
 
 // ---------------------------------------------------------------------------

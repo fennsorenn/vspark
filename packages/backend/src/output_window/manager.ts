@@ -72,6 +72,32 @@ export function desiredWindows(
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/** The audio page of a project, for the output-window app (audio mode
+ *  `app`, @vspark/shared/audioOutput): `window` makes it an output window's. */
+export function audioPageUrl(
+  viewerOrigin: string,
+  projectId: string,
+  window = false
+): string {
+  return `${viewerOrigin}/audio/${projectId}${window ? '?output=window' : ''}`;
+}
+
+/** The audio window of each project in audio mode `app`: a small, fully
+ *  transparent window that plays the audio page, so OBS Application Audio
+ *  Capture (per process) hears the project's sound. */
+export function audioWindows(
+  projectIds: readonly string[],
+  viewerOrigin: string
+): OutputWindowSpec[] {
+  return [...projectIds].sort().map((projectId) => ({
+    id: `audio:${projectId}`,
+    url: audioPageUrl(viewerOrigin, projectId, true),
+    width: 64,
+    height: 64,
+    title: 'vspark audio',
+  }));
+}
+
 const MAX_RESTART_MS = 30_000;
 const RETRY_AFTER_ERROR_MS = 30_000;
 
@@ -86,6 +112,8 @@ export type OutputRuntimeStatus =
 
 export class OutputWindowManager {
   private desired: OutputWindowSpec[] = [];
+  private sceneWindows: OutputWindowSpec[] = [];
+  private audio: OutputWindowSpec[] = [];
   private lastSent = '';
   private proc: OutputProcess | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
@@ -137,7 +165,7 @@ export class OutputWindowManager {
     if (!this.opts.prepareLauncher) {
       if (this._status.state !== 'unavailable') {
         this.log(
-          'OBS window capture is enabled for a compose scene, but the output-window runtime (Electron) is not available in this install.'
+          'An output window is wanted (OBS window capture or the audio window), but the output-window runtime (Electron) is not available in this install.'
         );
         this.setStatus({ state: 'unavailable' });
       }
@@ -174,7 +202,16 @@ export class OutputWindowManager {
 
   /** Replace the known compose scenes; opens/updates/closes windows to match. */
   setScenes(docs: readonly ComposeSceneDoc[]): void {
-    this.desired = desiredWindows(docs, this.opts.viewerOrigin);
+    this.sceneWindows = desiredWindows(docs, this.opts.viewerOrigin);
+    this.desired = [...this.sceneWindows, ...this.audio];
+    this.apply();
+  }
+
+  /** Replace the projects that want an audio window (audio mode `app`). The
+   *  process also starts for these alone. */
+  setAudioProjects(projectIds: readonly string[]): void {
+    this.audio = audioWindows(projectIds, this.opts.viewerOrigin);
+    this.desired = [...this.sceneWindows, ...this.audio];
     this.apply();
   }
 

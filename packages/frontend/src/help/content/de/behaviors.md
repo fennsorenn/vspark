@@ -464,6 +464,28 @@ immer nur eines davon sein. „Summe normalisieren“ ist die sanftere Alternati
 Niemand gewinnt, aber wenn die Mimiken der Gruppe zusammen über 1 kommen, werden
 sie alle so weit zurückgenommen, bis es passt.
 
+**Emotionsüberlappung.** Eine Emotion zeigt schon einen Teil anderer Formen:
+Bei vielen Modellen hat ein fröhliches Gesicht den Mund offen und die Augen halb
+geschlossen. Öffnet das Face-Tracking dann zusätzlich den Mund, addiert sich
+beides und das Gesicht bricht – die Zähne können durchs Kinn kommen. Mit
+eingeschalteter Emotionsüberlappung (Standard) verschiebt eine aktive Emotion
+stattdessen die getrackten Mundformen: Sie werden um das abgesenkt, was die
+Emotion schon davon zeigt. Ein geschlossener getrackter Mund hebt den offenen
+Mund der Emotion auf und lässt ihr Lächeln stehen; ein ganz offener gibt den
+offenen Mund zurück. Das Tracking bestimmt, wie weit der Mund offen ist, die
+Emotion behält ihr Lächeln und ihre Augen, und jeder Vokal sieht weiter wie er
+selbst aus. Jede andere Form – etwa ein Blinzeln – darf nur noch hinzufügen,
+was die Emotion davon noch nicht zeigt. Wie viel jede Emotion zeigt, wird
+einmal aus der Modelldatei des Avatars gemessen, wenn das Verhalten zum ersten
+Mal läuft – es gibt nichts zu kalibrieren. *Stärke* schwächt die Wirkung für
+alle Emotionen ab. Darunter hat jede Emotion eine eigene Zeile: ihre
+Schreibweisen und einen Regler, wie stark diese Emotion zurückhält – dreh ihn
+herunter, um etwa mehr vom offenen Mund bei Überraschung zu behalten
+(standardmäßig alle fünf Vorgaben; eigene Emotions-Mimiken kannst du als
+weitere Zeilen ergänzen). Die letzte Liste legt fest, welche Formen verschoben
+werden (standardmäßig die Mundöffnungsformen
+und Vokale).
+
 **Begrenzungsregeln.** Solange eine auslösende Mimik aktiv ist, wird eine Menge
 von Zielformen in einen kleineren Bereich gedeckelt. Die beiden mitgelieferten
 Regeln nutzen beide Freude als Auslöser: Die eine hält die Augenschluss- und

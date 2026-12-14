@@ -22,8 +22,10 @@ import {
   type ClipPlaybackDoc,
 } from '@vspark/shared/clipPlayback';
 import { getDb } from '../db/index.js';
+import { ACTIVE_PROJECT_NODES } from '../projects/activeSql.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { stopClip, triggerClip } from './playbackDoc.js';
+import { tickMediaEvents } from './mediaEvents.js';
 
 export type ClipFinishedListener = (clipId: string) => void;
 
@@ -87,6 +89,8 @@ export function finishedClips(
 export function sweepFinished(now = Date.now()): string[] {
   const col = getMeshCollection('clip_playback');
   if (!col) return [];
+  // A clip about to be stopped still fires the markers before its end.
+  tickMediaEvents(now);
   const done = finishedClips(
     col.all() as unknown as ClipPlaybackDoc[],
     durationOf,
@@ -110,8 +114,11 @@ export function sweepFinished(now = Date.now()): string[] {
 export function startAutoplayClips(): void {
   const col = getMeshCollection('clip_playback');
   if (!col) return;
+  // Only clips of active projects (projects/activation.ts).
   const rows = getDb()
-    .prepare('SELECT id, loop FROM track_clips WHERE autoplay = 1 AND loop = 1')
+    .prepare(
+      `SELECT id, loop FROM track_clips WHERE autoplay = 1 AND loop = 1 AND (${ACTIVE_CLIP_OWNER})`
+    )
     .all() as { id: string; loop: number }[];
   for (const r of rows) {
     const doc = col.get(playbackDocId(r.id)) as unknown as
@@ -119,6 +126,41 @@ export function startAutoplayClips(): void {
       | undefined;
     if (doc?.state === 'playing' && doc.startEpoch != null) continue;
     triggerClip(r.id, true);
+  }
+}
+
+/** The clips of one project (owned by its nodes or compose layers). */
+const PROJECT_CLIPS = `SELECT id, autoplay, loop FROM track_clips
+  WHERE owner_node_id IN (SELECT id FROM scene_nodes WHERE project_id = ?)
+     OR owner_layer_id IN (SELECT id FROM compose_layers WHERE project_id = ?)`;
+
+/** A clip's owner belongs to an active project. */
+const ACTIVE_CLIP_OWNER = `owner_node_id IN (${ACTIVE_PROJECT_NODES})
+  OR owner_layer_id IN (SELECT l.id FROM compose_layers l JOIN projects p ON p.id = l.project_id WHERE p.active = 1)`;
+
+/**
+ * A project was switched on or off. Off: every clip of it that plays stops
+ * (nothing of an inactive project moves). On: its autoplay clips start.
+ */
+export function reconcileProjectClips(projectId: string, active: boolean): void {
+  const col = getMeshCollection('clip_playback');
+  const rows = getDb()
+    .prepare(PROJECT_CLIPS)
+    .all(projectId, projectId) as {
+    id: string;
+    autoplay: number;
+    loop: number;
+  }[];
+  for (const r of rows) {
+    const doc = col?.get(playbackDocId(r.id)) as unknown as
+      | ClipPlaybackDoc
+      | undefined;
+    const playing = doc?.state === 'playing' && doc.startEpoch != null;
+    if (!active) {
+      if (playing) stopClip(r.id);
+    } else if (r.autoplay === 1 && r.loop === 1 && !playing) {
+      triggerClip(r.id, true);
+    }
   }
 }
 

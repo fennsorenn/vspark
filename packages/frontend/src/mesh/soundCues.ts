@@ -5,8 +5,9 @@
  * scene. Like media commands these are events, not state: the collection keeps
  * nothing, so a tab that connects later never replays an old sound.
  *
- * Mounted by the viewer page (always audible) and the editor (audible only with
- * audio preview on) — the same audibility gate as video and audio entities.
+ * Mounted by the viewer page and the audio page (audible where the project's
+ * audio route plays sounds — one page, see audio/output.ts) and the editor
+ * (audible only with audio preview on).
  *
  * A cue plays a collection asset (`assetId`) or generated audio (`audio`, a
  * mesh blob — e.g. a plugin's text-to-speech), whose bytes this tab fetches
@@ -17,6 +18,7 @@ import { useEffect, useRef } from 'react';
 import { useMesh } from '@vspark/mesh-react';
 import type { BlobRefValue, SoundCue } from '@vspark/shared/types';
 import { useEditorStore } from '../store/editorStore';
+import { applySink } from '../audio/output';
 
 /** The URL of a collection asset, or null when this tab doesn't know it. */
 export function assetUrl(assetId: string): string | null {
@@ -51,6 +53,9 @@ export function playSoundCue(
   const ref = !cue.assetId && isBlobRef(cue.audio) ? cue.audio : null;
   if (!assetSrc && !(ref && fetchBlob)) return null;
   const el = new Audio();
+  // An output window plays to the device the audio settings chose.
+  const sinkId = useEditorStore.getState().outputAudio.sinkId;
+  if (sinkId !== null) applySink(el, sinkId);
   el.volume =
     typeof cue.volume === 'number' ? Math.max(0, Math.min(1, cue.volume)) : 1;
   playing.set(cue.cueId, el);

@@ -1,3 +1,4 @@
+import { AudioPage } from './pages/AudioPage';
 import './App.css';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Home } from './pages/Home';
@@ -21,6 +22,7 @@ export default function App() {
           />
           <Route path="/viewer/:projectId/:nodeId" element={<ViewerPage />} />
           <Route path="/media-input/:projectId" element={<MediaInputPage />} />
+          <Route path="/audio/:projectId" element={<AudioPage />} />
           <Route path="/docs" element={<DocsPage />} />
           <Route path="/docs/:topic" element={<DocsPage />} />
         </Routes>

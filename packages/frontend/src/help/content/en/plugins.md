@@ -10,7 +10,7 @@ you trust.
 
 ## Installing and managing plugins {#manage}
 
-Open **Plugins** in the top bar.
+Open **Settings → Plugins** in the top bar.
 
 - **Available** lists what your registries offer. **Install** shows which
   outside services the plugin will contact, then downloads it, checks that it

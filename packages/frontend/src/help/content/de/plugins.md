@@ -11,7 +11,7 @@ Plugins, denen du vertraust.
 
 ## Plugins installieren und verwalten {#manage}
 
-Öffne **Plugins** in der oberen Leiste.
+Öffne **Einstellungen → Plugins** in der oberen Leiste.
 
 - **Verfügbar** zeigt, was deine Quellen anbieten. **Installieren** zeigt, mit
   welchen externen Diensten das Plugin sprechen wird, lädt es dann herunter,

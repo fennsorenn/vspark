@@ -16,7 +16,7 @@ vi.mock('../src/mesh/pluginCommands', () => ({
   }),
 }));
 
-const { PluginsWindow, updateAvailable, localized } = await import('../src/components/editor/PluginsWindow');
+const { PluginsPanel, updateAvailable, localized } = await import('../src/components/editor/PluginsPanel');
 
 const v = (n: number) => ({ v: { t: n, c: 0, n: 'seed' } });
 const base = (over: Partial<PluginCatalogDoc>): PluginCatalogDoc => ({
@@ -48,7 +48,7 @@ const seed = (docs: PluginCatalogDoc[], status: Record<string, unknown> = {}) =>
 const render = () =>
   renderWithProviders(
     <DialogProvider>
-      <PluginsWindow onClose={() => {}} />
+      <PluginsPanel />
     </DialogProvider>
   );
 

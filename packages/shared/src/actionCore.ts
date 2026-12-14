@@ -383,14 +383,32 @@ export function formatHotkeyCombo(c: Partial<HotkeyComboSettings>): string {
 // edited by the form.
 
 /** Chat ranks, lowest first (the `chat_rank` node's ranks). */
-export const CHAT_RANKS = ['everyone', 'sub', 'mod', 'broadcaster'] as const;
+/** Lowest first. A VIP outranks a sub, a mod outranks a VIP. */
+export const CHAT_RANKS = [
+  'everyone',
+  'sub',
+  'vip',
+  'mod',
+  'broadcaster',
+] as const;
 export type ChatRank = (typeof CHAT_RANKS)[number];
 
-export const strOf = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
+export const strOf = (v: unknown, d = ''): string =>
+  typeof v === 'string' ? v : d;
 export const boolOf = (v: unknown, d: boolean): boolean =>
   typeof v === 'boolean' ? v : d;
-export function numOf(v: unknown, d: number, min = -Infinity, max = Infinity): number {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+export function numOf(
+  v: unknown,
+  d: number,
+  min = -Infinity,
+  max = Infinity
+): number {
+  const n =
+    typeof v === 'number'
+      ? v
+      : typeof v === 'string' && v.trim() !== ''
+        ? Number(v)
+        : NaN;
   if (!Number.isFinite(n)) return d;
   return Math.min(max, Math.max(min, n));
 }
@@ -434,9 +452,7 @@ export function keywordList(keywords: unknown): string[] {
 /** Regex (flags `i`) matching exactly one of the command names, or '' (which
  *  the regex node treats as "never matches") when there are none. */
 export function commandPattern(names: string[]): string {
-  return names.length
-    ? `^(?:${names.map(escapeRegExp).join('|')})$`
-    : '';
+  return names.length ? `^(?:${names.map(escapeRegExp).join('|')})$` : '';
 }
 
 /** Regex (flags `iu`) finding any keyword as a whole word: not preceded or
@@ -463,7 +479,10 @@ export interface CooldownSettings {
   seconds: number;
   group: string;
 }
-export function normalizeCooldown(v: unknown, seconds: number): CooldownSettings {
+export function normalizeCooldown(
+  v: unknown,
+  seconds: number
+): CooldownSettings {
   const c = isObj(v) ? v : {};
   return {
     seconds: numOf(c.seconds, seconds, 0),
@@ -478,6 +497,8 @@ export interface CounterSettings {
   name: string;
   step: number;
   persistent: boolean;
+  /** Count each chatter separately (triggers that know the chatter). */
+  perUser: boolean;
 }
 export function normalizeCounter(v: unknown): CounterSettings {
   const c = isObj(v) ? v : {};
@@ -486,6 +507,7 @@ export function normalizeCounter(v: unknown): CounterSettings {
     name: strOf(c.name).trim(),
     step: numOf(c.step, 1),
     persistent: boolOf(c.persistent, true),
+    perUser: boolOf(c.perUser, false),
   };
 }
 /** The counter's variable name and scope template (see the builder). */
@@ -493,8 +515,16 @@ export function counterDerived(c: CounterSettings) {
   return {
     counterName: c.name || 'count',
     // Rendered by a `text_format` whose `id` field is the graph's id
-    // (`logic_id`): an unnamed counter is graph-local, a named one shared.
-    counterScope: c.name ? '' : '${id}',
+    // (`logic_id`) and `user` the chatter: an unnamed counter is graph-local,
+    // a named one shared; per user, each chatter gets their own count (a named
+    // one under scope `user:<login>`, readable by any graph).
+    counterScope: c.perUser
+      ? c.name
+        ? 'user:${user}'
+        : '${id}:${user}'
+      : c.name
+        ? ''
+        : '${id}',
   };
 }
 
@@ -603,7 +633,12 @@ export function qualifyForm(
     label: pluginKey(pluginId, f.label),
     ...(f.hint ? { hint: pluginKey(pluginId, f.hint) } : {}),
     ...(f.buttons
-      ? { buttons: f.buttons.map((b) => ({ ...b, label: pluginKey(pluginId, b.label) })) }
+      ? {
+          buttons: f.buttons.map((b) => ({
+            ...b,
+            label: pluginKey(pluginId, b.label),
+          })),
+        }
       : {}),
     ...(f.fields ? { fields: qualifyForm(pluginId, f.fields) } : {}),
     ...(f.itemLabel ? { itemLabel: pluginKey(pluginId, f.itemLabel) } : {}),
@@ -611,4 +646,3 @@ export function qualifyForm(
     plugin: pluginId,
   }));
 }
-

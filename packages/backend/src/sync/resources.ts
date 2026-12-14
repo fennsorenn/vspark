@@ -892,6 +892,159 @@ defineResource({
   },
 });
 
+interface MediaPlaybackRow {
+  id: string;
+  target_kind: string;
+  target_id: string;
+  state: string;
+  start_epoch: number | null;
+  paused_at_t: number | null;
+  source_asset_id: string | null;
+  volume: number | null;
+  muted: number | null;
+  origin: string;
+  created_at: string;
+}
+
+/** A video/audio entity's shared playback state (migration 054,
+ *  @vspark/shared/mediaPlayback). */
+defineResource({
+  rtype: 'media_playback',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM media_playback WHERE id = ?')
+      .get(id) as unknown as MediaPlaybackRow | undefined;
+    if (!r) return undefined;
+    return {
+      id: r.id,
+      targetKind: r.target_kind,
+      targetId: r.target_id,
+      state: r.state,
+      startEpoch: r.start_epoch,
+      pausedAtT: r.paused_at_t,
+      sourceAssetId: r.source_asset_id,
+      volume: r.volume,
+      muted: r.muted === null ? null : r.muted === 1,
+      origin: r.origin,
+      createdAt: r.created_at,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      targetKind: string;
+      targetId: string;
+      state?: string;
+      startEpoch?: number | null;
+      pausedAtT?: number | null;
+      sourceAssetId?: string | null;
+      volume?: number | null;
+      muted?: boolean | null;
+      origin?: string;
+      createdAt?: string;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO media_playback
+           (id, target_kind, target_id, state, start_epoch, paused_at_t,
+            source_asset_id, volume, muted, origin, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+         ON CONFLICT(id) DO UPDATE SET
+           target_kind     = excluded.target_kind,
+           target_id       = excluded.target_id,
+           state           = excluded.state,
+           start_epoch     = excluded.start_epoch,
+           paused_at_t     = excluded.paused_at_t,
+           source_asset_id = excluded.source_asset_id,
+           volume          = excluded.volume,
+           muted           = excluded.muted,
+           origin          = excluded.origin,
+           updated_at      = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.targetKind,
+        d.targetId,
+        d.state ?? 'stopped',
+        d.startEpoch ?? null,
+        d.pausedAtT ?? null,
+        d.sourceAssetId ?? null,
+        d.volume ?? null,
+        d.muted == null ? null : d.muted ? 1 : 0,
+        d.origin ?? 'command',
+        d.createdAt ?? null
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM media_playback WHERE id = ?').run(id);
+  },
+});
+
+interface AudioSettingsRow {
+  id: string;
+  project_id: string;
+  mode: string;
+  scenes: string;
+  device: string | null;
+}
+
+/** A project's audio output settings (migration 055,
+ *  @vspark/shared/audioOutput). `scenes` is stored as JSON. */
+defineResource({
+  rtype: 'audio_settings',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM audio_settings WHERE id = ?')
+      .get(id) as unknown as AudioSettingsRow | undefined;
+    if (!r) return undefined;
+    let scenes: unknown = [];
+    try {
+      scenes = JSON.parse(r.scenes);
+    } catch {
+      /* corrupt list → none */
+    }
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      mode: r.mode,
+      scenes: Array.isArray(scenes) ? scenes : [],
+      device: r.device,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      projectId: string;
+      mode?: string;
+      scenes?: string[];
+      device?: string | null;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO audio_settings (id, project_id, mode, scenes, device)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id = excluded.project_id,
+           mode       = excluded.mode,
+           scenes     = excluded.scenes,
+           device     = excluded.device,
+           updated_at = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.projectId,
+        d.mode ?? 'auto',
+        JSON.stringify(d.scenes ?? []),
+        d.device ?? null
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM audio_settings WHERE id = ?').run(id);
+  },
+});
+
 interface VariableRow {
   id: string;
   project_id: string;
@@ -1085,5 +1238,57 @@ defineResource({
   },
   remove: (id) => {
     getDb().prepare('DELETE FROM plugin_apps WHERE id = ?').run(id);
+  },
+});
+
+interface ProjectRow {
+  id: string;
+  name: string;
+  description: string | null;
+  active: number;
+  created_at: string;
+  owner_peer_id: string | null;
+}
+
+/** A project of this install (plan: dev-notes/plans/project-activation.md):
+ *  name, description and the active switch. Peer-owned rows (holders of
+ *  mounted collab scenes) are not documents — they are not the user's. */
+defineResource({
+  rtype: 'project',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM projects WHERE id = ?')
+      .get(id) as unknown as ProjectRow | undefined;
+    if (!r || r.owner_peer_id) return undefined;
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description ?? '',
+      active: r.active !== 0,
+      createdAt: r.created_at,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      name: string;
+      description?: string;
+      active?: boolean;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO projects (id, name, description, active)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name        = excluded.name,
+           description = excluded.description,
+           active      = excluded.active,
+           updated_at  = datetime('now')`
+      )
+      .run(d.id, d.name, d.description || null, d.active === false ? 0 : 1);
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM projects WHERE id = ?').run(id);
   },
 });

@@ -18,6 +18,14 @@
  * restart re-derives the same deterministic ordering.
  */
 import type { IncomingMessage } from 'http';
+import {
+  DiskBlobStore,
+  nodeSha256,
+  DEFAULT_BLOB_CACHE_BYTES,
+  removeStaleBlobDirs,
+} from './diskBlobStore.js';
+import { getInstallDir } from '../routes/update.js';
+import { join as joinPath } from 'node:path';
 import type { Duplex } from 'stream';
 import {
   createMeshPeer,
@@ -53,10 +61,29 @@ import {
   resetServerStatus,
 } from './status.js';
 import { initMeshPlugins, resetMeshPlugins } from './plugins.js';
-import { initMeshPluginCatalog, resetMeshPluginCatalog } from './pluginCatalog.js';
+import {
+  initMeshPluginCatalog,
+  resetMeshPluginCatalog,
+} from './pluginCatalog.js';
 import { initMeshObsCommands, resetMeshObsCommands } from './obsCommands.js';
-import { guardPluginAccount, guardPluginApp } from '../plugins/accounts/guards.js';
-import { appFieldsOf, pluginAccountLifecycle } from '../plugins/accounts/store.js';
+import { emitProjectLoaded } from '../plugins/projectEvents.js';
+import { projectActivationChanged } from '../projects/activation.js';
+import {
+  initMeshProjectArchive,
+  resetMeshProjectArchive,
+} from './projectArchiveCommands.js';
+import {
+  initMeshHotkeyCommands,
+  resetMeshHotkeyCommands,
+} from './hotkeyCommands.js';
+import {
+  guardPluginAccount,
+  guardPluginApp,
+} from '../plugins/accounts/guards.js';
+import {
+  appFieldsOf,
+  pluginAccountLifecycle,
+} from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
 import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
 import {
@@ -84,6 +111,12 @@ import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
 import { isClientParticipant } from '@vspark/shared/sync';
 import { MODELS } from '@vspark/shared/models';
+import {
+  AUDIO_MODES,
+  audioSettingsId,
+  type AudioMode,
+} from '@vspark/shared/audioOutput';
+import { initAudioOutput, resetAudioOutput } from '../audio_output/manager.js';
 import '../sync/resources.js'; // side effect: register the descriptors
 
 type Dto = Record<string, unknown>;
@@ -505,7 +538,11 @@ const BINDINGS: RtypeBinding[] = [
     clients: { read: true, update: true, delete: true },
     table: 'plugin_accounts',
     validate: (data, { origin, prev }) =>
-      guardPluginAccount(data as Dto, prev as Dto | undefined, isClientParticipant(origin)),
+      guardPluginAccount(
+        data as Dto,
+        prev as Dto | undefined,
+        isClientParticipant(origin)
+      ),
     onSaved: (d) => pluginAccountLifecycle.onSaved(d),
     onRemoving: (id) => pluginAccountLifecycle.onRemoving(id),
     persists: (d) => ownProject(d.projectId),
@@ -534,7 +571,88 @@ const BINDINGS: RtypeBinding[] = [
     // field, translated onto our clock by the mesh.
     persists: (d) => rowExists('track_clips', d.clipId),
   },
+  {
+    // A video/audio entity's shared playback state, written by the server
+    // (media_control/manager.ts commands, track_clips/mediaEvents.ts clip
+    // event lanes, media_control/autoplay.ts autoplay). Kept only
+    // for entities we store: a spawned instance's playback lives in memory.
+    rtype: 'media_playback',
+    clients: TAB_READ_DELETE,
+    table: 'media_playback',
+    persists: (d) =>
+      d.targetKind === 'compose_layer'
+        ? rowExists('compose_layers', d.targetId)
+        : rowExists('scene_nodes', d.targetId),
+  },
+  {
+    // A project's audio output settings (Settings → Audio), edited by tabs;
+    // the audio output manager routes from them (audio_output/manager.ts).
+    rtype: 'audio_settings',
+    clients: TAB_AUTHORED,
+    table: 'audio_settings',
+    validate: (data) => guardAudioSettings(data as Dto),
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
+    // A project of this install: name, description and the active switch
+    // (plan: dev-notes/plans/project-activation.md). Switching it brings every
+    // runtime in line; a new active project is announced to plugins; a removed
+    // one stops whatever of it ran.
+    rtype: 'project',
+    clients: TAB_AUTHORED,
+    table: 'projects',
+    withPrev: true,
+    validate: (data) => guardProject(data as Dto),
+    onSaved: (d, prev) => {
+      if (!prev) {
+        if (d.active !== false) emitProjectLoaded(d.id as string);
+      } else if ((prev.active !== false) !== (d.active !== false))
+        projectActivationChanged(d.id as string);
+    },
+    onRemoved: (id) => projectActivationChanged(id),
+  },
 ];
+
+/** A project as any writer may put it: a name, a description, the switch.
+ *  A peer-owned project (a mounted scene's holder) is not writable here. */
+export function guardProject(d: Dto): Dto {
+  const id = d.id;
+  if (typeof id !== 'string' || !id) throw new Error('A project needs an id.');
+  const row = getDb()
+    .prepare('SELECT owner_peer_id FROM projects WHERE id = ?')
+    .get(id) as { owner_peer_id: string | null } | undefined;
+  if (row?.owner_peer_id) throw new Error('That project belongs to a peer.');
+  const name = typeof d.name === 'string' ? d.name.trim().slice(0, 200) : '';
+  if (!name) throw new Error('A project needs a name.');
+  return {
+    id,
+    name,
+    description:
+      typeof d.description === 'string' ? d.description.slice(0, 2000) : '',
+    active: d.active !== false,
+    ...(typeof d.createdAt === 'string' ? { createdAt: d.createdAt } : {}),
+  };
+}
+
+/** Audio settings as any writer may put them: of an existing project, under
+ *  its derived id, with a known mode and a list of scene ids. */
+export function guardAudioSettings(d: Dto): Dto {
+  if (typeof d.projectId !== 'string' || !rowExists('projects', d.projectId))
+    throw new Error('Unknown project.');
+  if (d.id !== audioSettingsId(d.projectId))
+    throw new Error('Audio settings id does not match its project.');
+  if (!AUDIO_MODES.includes(d.mode as AudioMode))
+    throw new Error('Unknown audio mode.');
+  const scenes = Array.isArray(d.scenes)
+    ? d.scenes.filter((x): x is string => typeof x === 'string')
+    : [];
+  const device =
+    typeof d.device === 'string' && d.device !== '' ? d.device : null;
+  return scenes.length === (d.scenes as unknown[] | undefined)?.length &&
+    device === d.device
+    ? d
+    : { ...d, scenes, device };
+}
 
 /** An emotion profile as any writer may put it: of a project, with captures in
  *  their stored form (well-formed frames only, thinned and rounded, one capture
@@ -667,6 +785,23 @@ export function grantTabs(
 }
 
 /** Create + hydrate the backend mesh peer. Idempotent. */
+/** Where the blob cache lives: `<install dir>/blob-cache/<pid>`, or under
+ *  VSPARK_BLOBS_DIR (tests, custom installs). One folder per process, so two
+ *  backends on one install (or parallel test workers) never empty each
+ *  other's; folders of processes that are gone are removed. */
+function blobCacheDir(): string {
+  const base =
+    process.env.VSPARK_BLOBS_DIR ?? joinPath(getInstallDir(), 'blob-cache');
+  removeStaleBlobDirs(base);
+  return joinPath(base, String(process.pid));
+}
+
+/** Cap of the blob cache in bytes (VSPARK_BLOB_CACHE_BYTES overrides). */
+function blobCacheBytes(): number {
+  const v = Number(process.env.VSPARK_BLOB_CACHE_BYTES);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_BLOB_CACHE_BYTES;
+}
+
 export function initBackendMesh(): MeshPeer {
   if (_peer) return _peer;
   const { peerId } = getIdentity();
@@ -685,6 +820,10 @@ export function initBackendMesh(): MeshPeer {
     identity: { peerId },
     models: MODELS,
     transports: [_transport],
+    // Blobs on disk, hashed with node:crypto (streaming blobs; project
+    // export / import moves files of any size up to the 4 GiB default cap).
+    blobStore: new DiskBlobStore(blobCacheDir(), blobCacheBytes()),
+    hasher: nodeSha256,
   });
 
   for (const b of BINDINGS) bindCollection(peer, peerId, b);
@@ -705,7 +844,10 @@ export function initBackendMesh(): MeshPeer {
   initMeshPlugins(peer);
   initMeshPluginCatalog(peer);
   initMeshObsCommands(peer);
+  initMeshProjectArchive(peer);
+  initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
+  initAudioOutput(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
   // store once a fetched blob lands.
   const animCol = COLLECTIONS.get('animation_clip');
@@ -737,7 +879,10 @@ export function resetBackendMesh(): void {
   resetMeshPlugins();
   resetMeshPluginCatalog();
   resetMeshObsCommands();
+  resetMeshProjectArchive();
+  resetMeshHotkeyCommands();
   resetRuntimeVariables();
+  resetAudioOutput();
 }
 
 /** Epoch reset: forget deletion markers for the given ids — replica AND the

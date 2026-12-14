@@ -39,7 +39,7 @@ import {
   secondaryBtnStyle,
   sectionHeaderStyle,
   sectionStyle,
-} from './OverliveAccountsModal';
+} from './AccountsPanel';
 
 const STATUS_COLOR: Record<string, string> = {
   connected: '#4ade80',

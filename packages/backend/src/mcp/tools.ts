@@ -31,7 +31,12 @@ function withListDescriptor(record: unknown): unknown {
   if (!record || typeof record !== 'object') return record;
   const r = record as { descriptor?: unknown };
   if (r.descriptor === undefined) return record;
-  return { ...r, descriptor: toGraphDescriptor(r.descriptor as Parameters<typeof toGraphDescriptor>[0]) };
+  return {
+    ...r,
+    descriptor: toGraphDescriptor(
+      r.descriptor as Parameters<typeof toGraphDescriptor>[0]
+    ),
+  };
 }
 
 /** scene_node → /api/scene-nodes/:id, compose_layer → /api/compose-layers/:id */
@@ -72,7 +77,7 @@ export function isToolMediaResult(x: unknown): x is ToolMediaResult {
 
 const SCENE_NODE_KINDS =
   'avatar, model, light, camera, group, particle, billboard, video, audio, text_troika, text_canvas, feed';
-const LAYER_KINDS = 'image, video, audio, browser, text, feed, group';
+const LAYER_KINDS = 'image, video, audio, browser, text, feed, frame, group';
 
 /** Canonical shapes for the scene-node `components` bag (flat fields). Surfaced
  *  via lookup_component_schema so create/update_scene_node descriptions stay lean. */
@@ -142,10 +147,14 @@ function componentWarnings(
   if (!components) return [];
   const out: string[] = [];
   for (const [name, raw] of Object.entries(components)) {
-    const schema = COMPONENT_SCHEMAS[name] as Record<string, unknown> | undefined;
+    const schema = COMPONENT_SCHEMAS[name] as
+      | Record<string, unknown>
+      | undefined;
     if (!schema || typeof raw !== 'object' || raw === null) continue;
     const known = Object.keys(schema);
-    for (const [field, value] of Object.entries(raw as Record<string, unknown>)) {
+    for (const [field, value] of Object.entries(
+      raw as Record<string, unknown>
+    )) {
       if (!known.includes(field)) {
         out.push(
           `${name}.${field} is not a known field (expected one of: ${known.join(', ')})`
@@ -189,10 +198,21 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-topbar-home',
     'vs-topbar-media',
     'vs-topbar-connections',
-    'vs-topbar-accounts',
     'vs-topbar-assistant',
     'vs-topbar-settings',
     'vs-topbar-update-available',
+  ],
+  settings: [
+    'vs-settings-tab-audio',
+    'vs-audio-mode-auto',
+    'vs-audio-mode-manual',
+    'vs-audio-mode-web',
+    'vs-audio-mode-app',
+    'vs-audio-device',
+    'vs-settings-tab-accounts',
+    'vs-settings-tab-updates',
+    'vs-settings-tab-plugins',
+    'vs-settings-close',
   ],
   uploads: [
     'vs-upload-model',
@@ -219,7 +239,12 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-clip-add',
     'vs-clip-add-lane',
   ],
-  presets: ['vs-preset-save', 'vs-preset-use', 'vs-preset-import', 'vs-preset-export'],
+  presets: [
+    'vs-preset-save',
+    'vs-preset-use',
+    'vs-preset-import',
+    'vs-preset-export',
+  ],
   tabs: [
     'vs-tab-models',
     'vs-tab-animations',
@@ -239,9 +264,24 @@ export interface ToolAnnotations {
   openWorldHint: boolean;
 }
 
-const READ_ONLY_VERBS = ['list', 'get', 'lookup', 'view', 'render', 'screenshot'];
+const READ_ONLY_VERBS = [
+  'list',
+  'get',
+  'lookup',
+  'view',
+  'render',
+  'screenshot',
+];
 /** Verbs that only add or play something; nothing existing is overwritten. */
-const ADDITIVE_VERBS = ['create', 'add', 'attach', 'instantiate', 'play', 'control', 'ui'];
+const ADDITIVE_VERBS = [
+  'create',
+  'add',
+  'attach',
+  'instantiate',
+  'play',
+  'control',
+  'ui',
+];
 
 /**
  * Behaviour hints for MCP clients, derived from the tool's leading verb so a new
@@ -286,7 +326,9 @@ export function buildToolSpecs(): ToolSpec[] {
       handler: (c, a) =>
         c.post('/api/projects', {
           name: a.name,
-          ...(a.description !== undefined ? { description: a.description } : {}),
+          ...(a.description !== undefined
+            ? { description: a.description }
+            : {}),
         }),
     },
     {
@@ -499,7 +541,13 @@ export function buildToolSpecs(): ToolSpec[] {
         'then set border-image-slice from how deep the ornament runs from each edge (a chunky corner frame ' +
         'wants a large slice like 100–130, a thin rule wants ~15–30) and give the element enough ' +
         'border-width/padding for the art to show; use `round`/`repeat` for tiling edges, `stretch` for a ' +
-        'single corner frame. render_feed_template lets you preview the result before applying.',
+        'single corner frame. render_feed_template lets you preview the result before applying.\n' +
+        'A "frame" layer draws only a frame around its box. config.mode "css" (default): config.style one of ' +
+        'solid, dashed, double, glow, gradient (config.color, config.color2 for the gradient, config.thickness ' +
+        'px, config.radius px) or custom (config.css: CSS declarations for the box, e.g. "border: 6px solid ' +
+        '#fff; border-radius: 12px"). config.mode "image": a 9-slice image from assetId with config.slice ' +
+        '[top, right, bottom, left] px of the image, config.width px drawn, config.repeat stretch|repeat|round|' +
+        'space, config.fill to draw the middle.',
       inputShape: {
         composeSceneId: z.string(),
         name: z.string(),
@@ -511,8 +559,8 @@ export function buildToolSpecs(): ToolSpec[] {
         width: z.number().optional(),
         height: z.number().optional(),
         rotation: z.number().optional(),
-        anchorH: z.enum(['left', 'right']).optional(),
-        anchorV: z.enum(['top', 'bottom']).optional(),
+        anchorH: z.enum(['left', 'center', 'right']).optional(),
+        anchorV: z.enum(['top', 'center', 'bottom']).optional(),
       },
       handler: (c, a) => {
         const { composeSceneId, ...body } = a;
@@ -601,7 +649,9 @@ export function buildToolSpecs(): ToolSpec[] {
         }>;
         const m = data.find((x) => x.kind === a.kind);
         if (!m) return { error: `unknown node kind: ${a.kind}` };
-        const fmt = (p?: { name: string; typeTag?: string; transport?: string }[]) =>
+        const fmt = (
+          p?: { name: string; typeTag?: string; transport?: string }[]
+        ) =>
           (p ?? []).map((x) => ({
             name: x.name,
             type: x.typeTag,
@@ -923,11 +973,13 @@ export function buildToolSpecs(): ToolSpec[] {
             `asset ${String(a.assetId)} is not an image (mime: ${mime || 'unknown'})`
           );
         const rel = String(row.stored_path ?? '').replace(/^\/?uploads\//, '');
-        if (!rel) throw new Error(`asset ${String(a.assetId)} has no stored file`);
+        if (!rel)
+          throw new Error(`asset ${String(a.assetId)} has no stored file`);
         const buf = await readFile(join(process.cwd(), 'uploads', rel));
-        return mediaResult(`Loaded image asset "${String(row.original_name)}".`, [
-          { mimeType: mime, base64: buf.toString('base64') },
-        ]);
+        return mediaResult(
+          `Loaded image asset "${String(row.original_name)}".`,
+          [{ mimeType: mime, base64: buf.toString('base64') }]
+        );
       },
     },
     {
@@ -1021,9 +1073,7 @@ export function buildToolSpecs(): ToolSpec[] {
         '`reported` is false if the avatar has not been loaded in a viewport yet.',
       inputShape: { projectId: z.string(), nodeId: z.string() },
       handler: (c, a) =>
-        c.get(
-          `/api/projects/${a.projectId}/nodes/${a.nodeId}/expressions`
-        ),
+        c.get(`/api/projects/${a.projectId}/nodes/${a.nodeId}/expressions`),
     },
     {
       name: 'list_avatar_animations',
@@ -1165,7 +1215,7 @@ export function buildToolSpecs(): ToolSpec[] {
       description:
         'List the project’s connected streaming accounts (Twitch / StreamElements): {id, platform, label, ' +
         'status, isDefault}. Use an account id when wiring a chat/event feed. You cannot CONNECT one ' +
-        '(OAuth is user-only) — if none are connected, open the Accounts dialog (ui_open_window ' +
+        '(OAuth is user-only) — if none are connected, open Settings → Accounts (ui_open_window ' +
         'window:"accounts") and ask the user to connect.',
       inputShape: { projectId: z.string() },
       // Exactly the fields the description promises. Tool results land in the
@@ -1290,21 +1340,28 @@ export function buildToolSpecs(): ToolSpec[] {
       handler: (c, a) =>
         c.post('/api/ui-actions', {
           sessionId: a.sessionId,
-          action: { type: 'open_help', topic: a.topic, anchor: a.anchor ?? null },
+          action: {
+            type: 'open_help',
+            topic: a.topic,
+            anchor: a.anchor ?? null,
+          },
         }),
     },
     {
       name: 'ui_open_window',
       description:
         'Open or close a window in the user’s editor. window is one of: "assistant" (this chat), ' +
-        '"accounts" (Twitch/StreamElements Accounts dialog — where the user connects an account via ' +
-        'OAuth, which you cannot do yourself), "media" (mic/camera input window), "connections" ' +
-        '(multiplayer/peer connections), "update" (app update dialog), or "plugins" (install / manage ' +
-        'plugins — installing is the user’s decision). `open` true/false (default true).',
+        '"audio" (Settings window, Audio tab: which page plays the project’s sound), ' +
+        '"accounts" (Settings window, Accounts tab: Twitch/StreamElements accounts — where the user ' +
+        'connects an account via OAuth, which you cannot do yourself), "media" (mic/camera input ' +
+        'window), "connections" (multiplayer/peer connections), "update" (Settings window, Updates ' +
+        'tab), or "plugins" (Settings window, Plugins tab: install / manage plugins — installing is ' +
+        'the user’s decision). `open` true/false (default true).',
       inputShape: {
         sessionId: z.string(),
         window: z.enum([
           'assistant',
+          'audio',
           'accounts',
           'media',
           'connections',
@@ -1316,7 +1373,11 @@ export function buildToolSpecs(): ToolSpec[] {
       handler: (c, a) =>
         c.post('/api/ui-actions', {
           sessionId: a.sessionId,
-          action: { type: 'open_window', window: a.window, open: a.open !== false },
+          action: {
+            type: 'open_window',
+            window: a.window,
+            open: a.open !== false,
+          },
         }),
     },
     {

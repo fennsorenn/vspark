@@ -3,7 +3,8 @@
  * properties. Three building blocks:
  *
  *   NumInput     — one scalar; optional prefix label (e.g. "X"), suffix unit,
- *                  inline ◆ keyframe button, drag-to-scrub + wheel-to-scrub.
+ *                  inline ◆ keyframe button, drag-to-scrub + wheel-to-scrub
+ *                  (wheel only while the field has focus).
  *                  Fires `onChange` live (drag / typing) and `onCommit` on
  *                  blur / Enter / drag-release / wheel-idle.
  *
@@ -215,11 +216,16 @@ export function NumInput({
   // Native non-passive wheel listener — React's synthetic onWheel is registered
   // passive by default, so preventDefault() inside it is ignored. Attach our own
   // so we can both scroll the value and stop the page from scrolling.
+  //
+  // **Decided** (user, 2026-12-10): the wheel changes the value only while the
+  // field has focus. Over an unfocused field the event is left alone, so the
+  // panel scrolls instead of whatever number happens to be under the cursor.
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return;
     const handler = (e: WheelEvent) => {
       if (disabledRef.current) return;
+      if (!el.contains(document.activeElement)) return;
       e.preventDefault();
       const dir = e.deltaY > 0 ? -1 : 1;
       const s = stepRef.current;

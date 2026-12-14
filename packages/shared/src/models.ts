@@ -28,6 +28,9 @@ export interface DocModel {
   clockFields?: string[];
   /** Checks every peer can run on the composed document (no database). */
   validate?: (doc: unknown, ctx: { origin: string; prev: unknown }) => Dto;
+  /** Presence: each document lasts while the page that wrote it is
+   *  connected (the mesh removes it when the page's link drops). */
+  presence?: boolean;
 }
 
 const RUNTIME = 'runtime';
@@ -130,10 +133,30 @@ export const MODELS = {
     parent: scopedTo('targetKind', 'targetId'),
   },
   data_field: { channels: [RUNTIME], parent: scopedTo('scopeKind', 'scope') },
+  // Unused since media playback became shared state (`media_playback`
+  // below); kept declared so an older collab peer's commands are still
+  // accepted (and ignored) rather than refused as an unknown type.
   media_control: {
     channels: [CONTROL],
     parent: scopedTo('targetKind', 'targetId'),
   },
+  // A video/audio entity's shared playback state (@vspark/shared/
+  // mediaPlayback), hanging off the entity; the backend writes it, every
+  // player follows it. startEpoch is on the writer's clock.
+  media_playback: {
+    parent: scopedTo('targetKind', 'targetId'),
+    clockFields: ['startEpoch'],
+  },
+  // Project audio output (@vspark/shared/audioOutput): each open viewer or
+  // audio page says what it is (a presence document, gone with the page), the
+  // project's audio settings pick a mode, and the server publishes the route
+  // that says which page plays.
+  viewer_presence: { channels: [RUNTIME], presence: true },
+  audio_settings: {},
+  // A project of this install: name, description and the active switch
+  // (an inactive project runs nothing on the server).
+  project: {},
+  audio_route: { channels: [RUNTIME] },
   // A one-shot sound for a whole project (no entity to hang off; there is no
   // `project` rtype). A copy for the peers that mount one of the project's
   // shared scenes hangs off that scene, so the scene's collab grant carries it.
@@ -189,6 +212,10 @@ export const MODELS = {
   // The editor's requests to its server to act on the project's OBS
   // connection (add a compose scene to OBS), on the control channel.
   obs_command: { channels: [CONTROL] },
+  // The editor's Retry for the global keyboard hook, on the control channel.
+  hotkey_command: { channels: [CONTROL] },
+  // Project export / import requests (the file travels as a mesh blob).
+  project_archive: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -199,6 +226,7 @@ export type ModelName = keyof typeof MODELS;
 
 /** The document types a browser tab opens. */
 export const TAB_MODELS: readonly ModelName[] = [
+  'project',
   'scene_node',
   'behavior',
   'camera_effect',
@@ -211,7 +239,10 @@ export const TAB_MODELS: readonly ModelName[] = [
   'action',
   'runtime_override',
   'data_field',
-  'media_control',
+  'media_playback',
+  'viewer_presence',
+  'audio_settings',
+  'audio_route',
   'sound_cue',
   'server_status',
   // Graph variables: widgets show and control the timers and counts kept in
@@ -226,4 +257,6 @@ export const TAB_MODELS: readonly ModelName[] = [
   'plugin_command',
   'plugin_status',
   'obs_command',
+  'hotkey_command',
+  'project_archive',
 ];

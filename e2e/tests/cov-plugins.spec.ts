@@ -6,10 +6,10 @@ import { seedProjectScene } from '../fixtures/seed';
  * e2e stack loads from a dev folder (fixtures/pluginFixture.ts).
  *
  * Targeted `vs-` handles:
- *   vs-topbar-plugins, vs-plugins-tab-*, vs-plugin-details, vs-plugins-refresh,
+ *   vs-topbar-settings, vs-settings-tab-*, vs-settings-close, vs-plugins-tab-*, vs-plugin-details, vs-plugins-refresh,
  *   vs-plugins-registries-toggle, vs-plugins-registry-url,
  *   vs-plugins-registry-add, vs-plugins-registry-trusted,
- *   vs-plugins-registry-remove, vs-plugins-registry-reset, vs-plugins-close,
+ *   vs-plugins-registry-remove, vs-plugins-registry-reset,
  *   vs-plugin-app-field, vs-plugin-account-connect, vs-plugin-account-setup,
  *   vs-action-schema-field, vs-action-drawer-mode-steps, vs-action-card-steps-*, vs-action-drawer-tab-*,
  *   vs-action-drawer-search, vs-plugin-apikey-new / -form / -label / -field-* /
@@ -27,7 +27,8 @@ test('Plugins window lists the running dev plugin and edits registries', async (
   expect(plugins.data).toEqual([expect.objectContaining({ id: 'hello', status: 'active', source: 'dev' })]);
 
   await page.goto(`/editor/${projectId}`);
-  await page.locator('.vs-topbar-plugins').click();
+  await page.locator('.vs-topbar-settings').click();
+  await page.locator('.vs-settings-tab-plugins').click();
   const win = page.locator('.vs-plugins-window');
   await expect(win.locator('.vs-plugin-row-hello')).toContainText('Running');
   await win.locator('.vs-plugin-row-hello .vs-plugin-details').click();
@@ -48,14 +49,15 @@ test('Plugins window lists the running dev plugin and edits registries', async (
   await expect(win.locator('.vs-plugins-registry')).toHaveCount(1);
   await win.locator('.vs-plugins-registry-reset').click();
   await expect(win.locator('.vs-plugins-registry').first()).toContainText('raw.githubusercontent.com');
-  await win.locator('.vs-plugins-close').click();
-  await expect(win).toHaveCount(0);
+  await page.locator('.vs-settings-close').click();
+  await expect(page.locator('.vs-settings-window')).toHaveCount(0);
 });
 
 test('a plugin provider in the Accounts window; plugin step in the action drawer and editor', async ({ page, request }) => {
   const { projectId } = await seedProjectScene(request);
   await page.goto(`/editor/${projectId}`);
-  await page.locator('.vs-topbar-accounts').click();
+  await page.locator('.vs-topbar-settings').click();
+  await page.locator('.vs-settings-tab-accounts').click();
   const block = page.locator('.vs-plugin-accounts-hello-svc');
   await expect(block).toBeVisible();
   await expect(block.locator('.vs-plugin-account-connect')).toBeDisabled();
@@ -130,7 +132,8 @@ test('a plugin provider in the Accounts window; plugin step in the action drawer
 test('an api_key plugin provider: add, edit and check an account in the Accounts window', async ({ page, request }) => {
   const { projectId } = await seedProjectScene(request);
   await page.goto(`/editor/${projectId}`);
-  await page.locator('.vs-topbar-accounts').click();
+  await page.locator('.vs-topbar-settings').click();
+  await page.locator('.vs-settings-tab-accounts').click();
   const block = page.locator('.vs-plugin-accounts-hello-key');
   await expect(block).toBeVisible();
   await block.locator('.vs-plugin-apikey-new').click();

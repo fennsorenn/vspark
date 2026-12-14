@@ -470,8 +470,13 @@ kept per behavior for teardown.
 **Graph descriptor** (`blendshape_limiter/graph.ts`):
 ```
 on_blendshapes_broadcast (priority 5) → blendshape_limits → blendshapes_interceptor_broadcast
-settings (field: limits) ──────┘ (→ limits input)
+settings (field: limits) ──────┤ (→ limits input)
+scene_entity → model_shape_overlap ┘ (→ overlap input)
 ```
+
+`scene_entity` + `model_shape_overlap` were added with the emotion overlap rule
+(2026-12-13). Unmodified stored graphs are regenerated at boot by the existing
+template mechanism; hand-edited ones show "template update available".
 
 **Rule model** — the whole rule set is one JSON document under behavior config
 `limits`. The engine is the pure `applyBlendshapeLimits` in
@@ -491,11 +496,71 @@ settings (field: limits) ──────┘ (→ limits input)
 - **Clamp rules** — while a *driver* (`when`, strongest match; empty ⇒
   unconditional) is above `threshold`, the `targets` are clamped into
   `[min, max]`. With `ramp` (default) the effective bounds lerp from the
-  untouched `[0, 1]` toward the configured range as the driver grows.
+  untouched `[0, 1]` toward the configured range as the driver grows. The
+  floor only applies when a rule sets `min > 0`, so a clamp does not raise
+  values the overlap rule shifted below 0 (e.g. the shipped "joy limits mouth
+  open" clamp).
 
-Ordering matters and is deliberate: **all groups run first, then all clamps**, so
-a clamp's driver reads the weight its driver *ends up with* after winning or
-losing its group. Group order is declaration order, so overlapping groups
+- **Emotion overlap** (`config.limits.overlap: { enabled?, strength?, emotions?, shift? }`)
+  — an emotion expression often already shows part of other shapes in its own
+  pose (VRoid "happy" holds ~99% of a full `aa`), so the tracked shape that
+  produced the emotion stacks on top of it. The emotions themselves are
+  untouched; every other shape S present in the frame is handled one of two ways:
+  - **Shifted** (S matches `shift`, default `DEFAULT_SHIFT_PATTERNS`: `aa ih ou
+    ee oh`, `Fcl_MTH_A/I/U/E/O`, `jawOpen`, `mouthFunnel`, `mouthPucker`): for
+    each emotion E the emotion's movement is fitted out of the shift shapes in
+    the frame by non-negative least squares (`nnls`, Lawson–Hanson, over the
+    model's Gram matrix of shape dot products), giving coefficients `c(E,S)`;
+    S is lowered by `strength · Σ_E c(E,S) · weight(E)`. Values go **negative**:
+    a closed tracked mouth cancels the emotion's open mouth (the smile remains),
+    a fully open one gives it back. Fits are cached per (emotion, shape set);
+    the rule costs ~10 µs per frame.
+  - **Capped** (everything else, e.g. the eyes): `max(0, 1 − strength ·
+    Σ_E overlap(E,S) · weight(E))`, as before.
+
+  `emotions` is a list of `OverlapEmotion { id, label?, patterns, strength? }`
+  rows, defaulting to `DEFAULT_OVERLAP_EMOTIONS` (joy / angry / sad / relaxed /
+  surprised, each with its spellings); `DEFAULT_EMOTION_PATTERNS` is still
+  exported as the flattened pattern list. `weight(E)` above is the expression's
+  frame weight times its row's `strength` (0..1, default 1), so a row's strength
+  scales both its shift and its cap, on top of the rule's overall `strength`. A
+  name matched by two rows belongs to the first. A row at strength 0 holds back
+  nothing, but its expressions still count as emotions, so they are never
+  shifted or capped themselves. `normalizeBlendshapeLimits` converts an old
+  saved `emotions: string[]` into one row per name (`{ id: 'emotion-<i>',
+  patterns: [name] }`). Needs the avatar's `ShapeModel` (see below); without one
+  the rule is a no-op.
+
+  **Decided** (user, 2026-12-13, chosen from two layouts): the per-emotion
+  strength is one value per emotion row, not one per spelling. Motivation: renders
+  showed surprised losing its open mouth entirely under the shift (on VRoid its
+  mouth is almost all vowel shapes), and the user asked for "a slider per
+  expression to reduce the limiting effect".
+
+  **Negative values reach the viewer as morphs.** three-vrm clamps expression
+  weights to 0..1 (`setValue` → saturate), so a lowered expression (e.g. `aa`)
+  is rewritten to the morphs it binds, by name (`Fcl_MTH_A`), using
+  `ShapeFit.binds`; the viewer writes morph-target names directly. Each such
+  morph gets every frame expression's share of it, because the viewer's direct
+  morph write overwrites what the expressions wrote. Nothing after the
+  interceptor chain clamps blendshape values (the bus clamps when composing
+  slots, before the interceptors) — verified on 2026-12-13; a future clamp
+  downstream would silently undo the shift.
+
+  **Decided** (user, 2026-12-13, after comparing renders of several options):
+  shift the tracked mouth instead of capping it ("shift the scale of aa ... 0..1
+  range mapped to -1..0"); the cap froze the mouth while an emotion was on. A
+  naive per-shape shift (each shape lowered by its own overlap) was rejected
+  because it subtracts the emotion several times (renders showed collapsed
+  mouths) — hence the joint fit. Non-shift shapes keep the cap so the emotion's
+  eyes stay. The default shift list deliberately leaves out the emotions' own
+  mouth parts (e.g. `Fcl_MTH_Joy`), which would take the smile away. **Decided** (user, 2026-12-13): on by default —
+  `normalizeBlendshapeLimits` always yields `overlap` with `enabled: true` unless
+  it is explicitly `false`, so configs saved before the rule existed get it too.
+
+Ordering matters and is deliberate: **all groups run first, then the emotion
+overlap rule, then all clamps**, so the overlap rule and a clamp's driver read
+the weight an emotion *ends up with* after winning or losing its group. Group order is declaration order, so overlapping groups
 compose predictably.
 
 **Name matching**: case-insensitive, fully anchored, `*` as a wildcard
@@ -527,13 +592,48 @@ vowels at 0.6, each from a 0.3 threshold with ramping.
 >   while speaking is the case it governs. Tune it against actual speech, not a
 >   static expression slider.
 
+**Shape model** — `packages/backend/src/vrm/shapeOverlap.ts` (types
+`ShapeModel` / `ShapeFit` / `ShapeOverlapTable` in `@vspark/shared/blendshapeLimits`):
+
+- `measureShapeOverlap(file)` reads the GLB's morph data (plain and sparse float
+  `VEC3` position accessors; Draco / meshopt / quantized data → `null`) and
+  returns a `ShapeModel { overlap, fit }`. `fit: ShapeFit { names, gram, binds }`
+  holds every shape's dot products (`gram`, scaled so the largest diagonal entry
+  is 1) and each expression's bound morphs (`binds`: expression →
+  `[morphName, weight][]`), used by the shift fit and the morph rewrite above.
+  `overlap` is the `ShapeOverlapTable` (`table[expression][shape]` in (0, 1]; entries below
+  0.01 dropped). Rows are the model's expressions; columns are every other frame
+  name. Names resolve like the viewer (`Viewport.tsx`): a morph-target name drives
+  that morph directly and wins over an expression of the same name; otherwise it
+  is an expression; VRM 0.x presets appear under three-vrm's VRM 1.0 names, with
+  weights /100.
+- Overlap(E,S) = Σ_v |dS_v|² · clamp(dE_v·dS_v / |dS_v|², 0, 1) / Σ_v |dS_v|² — a
+  per-vertex projection, clamped per vertex. (Implementer's note: a plain global
+  projection was tried first and saturated at 1 for VRoid's whole-face emotions.)
+- `shapeOverlapOf` caches per file in memory, keyed by path + size + mtime;
+  `shapeOverlapSoon` returns the cached table or schedules the measurement on
+  `setImmediate`, so it stays off the frame path (~350 ms on the Final
+  Streaming Model since the fit data was added; was ~150 ms).
+  Not persisted: re-measured after a backend restart.
+- Example (Final Streaming Model): happy ≈ 0.77·`Fcl_MTH_A` + 1.015·`Fcl_MTH_E`
+  + 0.29·`Fcl_MTH_O`; the rest is smile that no vowel covers.
+- Signal node `model_shape_overlap` (input `nodeId`, output `overlap`): looks up
+  the `scene_node` mesh doc's `filePath` and returns the `ShapeModel` (port names
+  unchanged from the table-only version, so the graph template did not change) — nothing until it
+  is measured, nothing for a node without a model file.
+
 **Tolerant parsing**: the node runs its config through
 `normalizeBlendshapeLimits` before applying it, so a hand-edited or
 partially-typed JSON document degrades to "fewer rules" instead of a crashed
 graph. The frontend uses the same function to render the panel.
 
 **BehaviorKind**: `@BehaviorKind({ kind: 'blendshape_limiter', label: 'Expression Limits', icon: '🚦', applicableTo: ['avatar'] })`.
-Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)).
+Frontend UI is `BlendshapeLimiterProps` in `PropertiesPanel.tsx` (see [frontend.md](frontend.md)); its "Emotion overlap" section uses handles `vs-bslimits-overlap-enabled` / `vs-bslimits-overlap-strength`, one row per emotion (name input `vs-bslimits-overlap-emotion-label`, a `NameListEditor` for its spellings, strength slider `vs-bslimits-overlap-emotion-strength`, remove `vs-bslimits-overlap-emotion-remove`), an "+ Add emotion" button `vs-bslimits-overlap-add-emotion`, and the shared `NameListEditor` for the "Shifted shapes" list (`overlap.shift`).
+
+Tests: `packages/shared/test/blendshapeLimits.test.ts` (emotion overlap block),
+`packages/backend/test/vrm.shapeOverlap.test.ts` (synthetic GLB incl. sparse
+accessor, VRM 0.x, compressed → null, async cache, node, template),
+`e2e/tests/cov-expression-limits.spec.ts` (overlap switch + strength, emotion rows: label, strength, add, remove).
 
 ## EmotionDetectionManager — `emotion_detection/manager.ts`
 
@@ -615,7 +715,9 @@ interceptor, a blendshape interceptor, or both.
    teardown / rebuild (see `storedGraph.ts`)
 5. Instantiate and register the manager in `packages/backend/src/index.ts`, add
    `set<Kind>Manager()` + `refresh<Kind>()` in `behaviors/refresh.ts` (the mesh
-   tap calls `refreshAllBehaviorManagers()`), and add the graph id prefix to
+   tap calls `refreshAllBehaviorManagers()`; the queries there filter by
+   `ACTIVE_PROJECT_NODES`, so behaviors of inactive projects do not run — see
+   [projects.md](projects.md)), and add the graph id prefix to
    `routes/signal.ts`
 6. Add a `@BehaviorKind` entry (decorator renamed from `@ComponentKind`; surfaced via `getAllBehaviorKindMeta`) in the shared metadata so the UI knows about it
 

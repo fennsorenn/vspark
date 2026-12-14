@@ -1,0 +1,94 @@
+/**
+ * Projects as `project` documents: Home lists them from the store with an
+ * active switch per card, the editor shows a banner with Activate while the
+ * open project is off, and project writes stay off the undo stack.
+ */
+import { describe, expect, it } from 'vitest';
+import { renderWithProviders, screen, userEvent, act } from './helpers/render';
+import { testPeer } from './helpers/mesh';
+import { DialogProvider } from '../src/components/DialogProvider';
+import { Home } from '../src/pages/Home';
+import { InactiveProjectBanner } from '../src/components/editor/InactiveProjectBanner';
+import {
+  createProject,
+  deleteProject,
+  setProjectActive,
+  type ProjectDoc,
+} from '../src/mesh/projects';
+
+const projects = () => testPeer().collection<ProjectDoc>('project');
+
+function seed(doc: Partial<ProjectDoc> & { id: string }) {
+  projects().create({
+    name: doc.id,
+    description: '',
+    active: true,
+    ...doc,
+  } as ProjectDoc);
+}
+
+describe('project writes', () => {
+  it('create, switch and delete never land on the undo stack', async () => {
+    const p = await createProject('Main', 'desc');
+    expect(projects().get(p.id)).toMatchObject({
+      name: 'Main',
+      description: 'desc',
+      active: true,
+    });
+    setProjectActive(p.id, false);
+    expect(projects().get(p.id)?.active).toBe(false);
+    expect(testPeer().undo()).toBe(false);
+    expect(await deleteProject(p.id)).toBe(true);
+    expect(projects().get(p.id)).toBeUndefined();
+    expect(testPeer().undo()).toBe(false);
+  });
+});
+
+describe('Home', () => {
+  it('lists the projects newest first, with their switch', async () => {
+    seed({ id: 'old', name: 'Old', createdAt: '2026-01-01T00:00:00Z' });
+    seed({
+      id: 'new',
+      name: 'New',
+      active: false,
+      createdAt: '2026-06-01T00:00:00Z',
+    });
+    renderWithProviders(
+      <DialogProvider>
+        <Home />
+      </DialogProvider>
+    );
+    const cards = document.querySelectorAll('.vs-project-card');
+    expect([...cards].map((c) => c.textContent)).toEqual([
+      expect.stringContaining('New'),
+      expect.stringContaining('Old'),
+    ]);
+    const switches = [
+      ...document.querySelectorAll<HTMLInputElement>('.vs-project-active'),
+    ];
+    expect(switches.map((s) => s.checked)).toEqual([false, true]);
+    expect(screen.getByText('Inactive')).toBeTruthy();
+
+    await userEvent.click(switches[0]);
+    expect(projects().get('new')?.active).toBe(true);
+  });
+});
+
+describe('InactiveProjectBanner', () => {
+  it('shows only while the project is off, and Activate switches it on', async () => {
+    seed({ id: 'p1', active: false });
+    renderWithProviders(<InactiveProjectBanner projectId="p1" />);
+    expect(screen.getByRole('status').textContent).toMatch(/switched off/);
+    await userEvent.click(screen.getByRole('button', { name: 'Activate' }));
+    expect(projects().get('p1')?.active).toBe(true);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('is absent for an active project', () => {
+    seed({ id: 'p2' });
+    renderWithProviders(<InactiveProjectBanner projectId="p2" />);
+    expect(screen.queryByRole('status')).toBeNull();
+    act(() => setProjectActive('p2', false));
+    expect(screen.getByRole('status')).toBeTruthy();
+  });
+});

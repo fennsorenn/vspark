@@ -21,15 +21,20 @@ export const EVENT_SUB = {
   Inputs: 1 << 3,
   Transitions: 1 << 4,
   Outputs: 1 << 6,
+  SceneItems: 1 << 7,
 } as const;
 
 /**
  * Inputs for volume/mute, Scenes for the active-program-scene change, Outputs
  * for stream / record / replay-buffer / virtualcam run-state changes — the
- * three families the OBS source nodes are fed from.
+ * three families the OBS source nodes are fed from — and SceneItems for items
+ * shown or hidden, which change what is on air (onAir.ts).
  */
 const DEFAULT_SUBSCRIPTIONS =
-  EVENT_SUB.Inputs | EVENT_SUB.Scenes | EVENT_SUB.Outputs;
+  EVENT_SUB.Inputs |
+  EVENT_SUB.Scenes |
+  EVENT_SUB.Outputs |
+  EVENT_SUB.SceneItems;
 
 const OP = {
   Hello: 0,

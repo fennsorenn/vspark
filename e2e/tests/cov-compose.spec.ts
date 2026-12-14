@@ -35,6 +35,7 @@ interface ComposeLayer {
   cameraOrder: number;
   anchorH: string;
   anchorV: string;
+  assetId?: string | null;
   config: Record<string, unknown>;
 }
 
@@ -95,14 +96,14 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
   await page.getByRole('button', { name: 'Compose', exact: true }).click();
 
   // The compose tree header must appear.
-  await expect(
-    page.getByText('Compose Scenes', { exact: true })
-  ).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText('Compose Scenes', { exact: true })).toBeVisible({
+    timeout: 5_000,
+  });
 
   // The seeded compose scene must appear in the tree.
-  await expect(
-    page.getByText('CovScene', { exact: true }).first()
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('CovScene', { exact: true }).first()).toBeVisible(
+    { timeout: 10_000 }
+  );
 
   // ---- 3. Exercise ComposeTree controls -------------------------------------
 
@@ -127,9 +128,27 @@ test('cov-compose: exercise ComposeTree and layer-property controls', async ({
     return scenes.find((s) => s.id === composeSceneId)?.config ?? {};
   };
   await obsWindow.click();
-  await expect.poll(async () => (await sceneConfig()).obsWindowCapture).toBe(true);
+  await expect
+    .poll(async () => (await sceneConfig()).obsWindowCapture)
+    .toBe(true);
   await obsWindow.click();
-  await expect.poll(async () => (await sceneConfig()).obsWindowCapture).toBe(false);
+  await expect
+    .poll(async () => (await sceneConfig()).obsWindowCapture)
+    .toBe(false);
+
+  // vs-compose-scene-name — rename the compose scene from its settings.
+  const sceneName = page.locator('.vs-compose-scene-name');
+  await sceneName.fill('CovSceneRenamed');
+  await sceneName.blur();
+  await expect
+    .poll(async () => {
+      const res = await request.get(
+        `/api/projects/${projectId}/compose-scenes`
+      );
+      const scenes = ((await res.json()).data ?? []) as ComposeLayer[];
+      return scenes.find((s) => s.id === composeSceneId)?.name;
+    })
+    .toBe('CovSceneRenamed');
 
   // ---- 4. Select the layer to show its properties --------------------------
 
@@ -296,9 +315,11 @@ test('cov-compose: duplicate a compose scene from its context menu', async ({
 
   // REST read-back: a second scene named "… (copy)" with its own copy of the layer.
   const scenes = async () =>
-    ((await (
-      await request.get(`/api/projects/${projectId}/compose-scenes`)
-    ).json()).data ?? []) as ComposeLayer[];
+    ((
+      await (
+        await request.get(`/api/projects/${projectId}/compose-scenes`)
+      ).json()
+    ).data ?? []) as ComposeLayer[];
   await expect
     .poll(async () => (await scenes()).map((s) => s.name).sort())
     .toEqual(['DupScene', 'DupScene (copy)']);
@@ -310,4 +331,244 @@ test('cov-compose: duplicate a compose scene from its context menu', async ({
   await expect(
     page.getByText('DupScene (copy)', { exact: true }).first()
   ).toBeVisible();
+});
+
+// vs-text-fontsize-unit — switching a text layer's font size to % of its
+// height converts the value so the text keeps its size (20 px in a 100 px
+// layer → 20 %), and back.
+test('cov-compose: text font size in % of the layer height', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneRes = await request.post(
+    `/api/projects/${projectId}/compose-scenes`,
+    { data: { name: 'FontScene' } }
+  );
+  const composeSceneId = (await sceneRes.json()).data.id as string;
+  const layerRes = await request.post(
+    `/api/compose-scenes/${composeSceneId}/layers`,
+    {
+      data: {
+        name: 'FontText',
+        kind: 'text',
+        width: 400,
+        height: 100,
+        config: { content: 'Hi', fontSize: 20 },
+      },
+    }
+  );
+  expect(layerRes.status()).toBe(201);
+  const layerId = (await layerRes.json()).data.id as string;
+  const config = async () =>
+    (await getComposeLayer(request, layerId, composeSceneId))?.config ?? {};
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page.locator('.vs-layer-row', { hasText: 'FontText' }).first().click();
+
+  const unit = page.locator('.vs-text-fontsize-unit');
+  await expect(unit).toBeVisible({ timeout: 10_000 });
+  await unit.selectOption('%');
+  await expect
+    .poll(async () => {
+      const c = await config();
+      return [c.fontSizeUnit, c.fontSize];
+    })
+    .toEqual(['%', 20]);
+  // Rendered through container query units: 20 % of the 100 px layer.
+  const text = page.getByText('Hi', { exact: true }).first();
+  await expect
+    .poll(() => text.evaluate((el) => getComputedStyle(el).fontSize))
+    .toBe('20px');
+
+  const hInput = page.locator('.vs-layer-size input').nth(1);
+  await hInput.fill('50');
+  await hInput.blur();
+  await expect
+    .poll(
+      async () =>
+        (await getComposeLayer(request, layerId, composeSceneId))?.height
+    )
+    .toBe(50);
+  await unit.selectOption('px');
+  await expect
+    .poll(async () => {
+      const c = await config();
+      return [c.fontSizeUnit, c.fontSize];
+    })
+    .toEqual(['px', 10]);
+});
+
+// vs-frame-* — a frame layer's settings: the CSS styles with their colour,
+// thickness and corners, custom CSS, then the 9-slice image mode.
+test('cov-compose: frame layer settings', async ({ page, request }) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneRes = await request.post(
+    `/api/projects/${projectId}/compose-scenes`,
+    { data: { name: 'FrameScene' } }
+  );
+  const composeSceneId = (await sceneRes.json()).data.id as string;
+  const assetId = (
+    await (
+      await request.post(`/api/projects/${projectId}/assets`, {
+        data: {
+          name: 'Border.png',
+          mimeType: 'image/png',
+          data: Buffer.from(
+            '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489' +
+              '0000000a49444154789c6260000000020001e221bc330000000049454e44ae426082',
+            'hex'
+          ).toString('base64'),
+        },
+      })
+    ).json()
+  ).data.id as string;
+  const layerRes = await request.post(
+    `/api/compose-scenes/${composeSceneId}/layers`,
+    { data: { name: 'MyFrame', kind: 'frame', config: { mode: 'css' } } }
+  );
+  expect(layerRes.status()).toBe(201);
+  const layerId = (await layerRes.json()).data.id as string;
+  const layer = async () =>
+    (await getComposeLayer(request, layerId, composeSceneId))!;
+  const cfg = async () => (await layer()).config;
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page.locator('.vs-layer-row', { hasText: 'MyFrame' }).first().click();
+
+  const style = page.locator('.vs-frame-style');
+  await expect(style).toBeVisible({ timeout: 10_000 });
+  await style.selectOption('dashed');
+  await expect.poll(async () => (await cfg()).style).toBe('dashed');
+
+  await page.locator('.vs-frame-color').fill('#ff0000');
+  await expect.poll(async () => (await cfg()).color).toBe('#ff0000');
+
+  const thickness = page.locator('.vs-frame-thickness input');
+  await thickness.fill('5');
+  await thickness.blur();
+  await expect.poll(async () => (await cfg()).thickness).toBe(5);
+
+  const radius = page.locator('.vs-frame-radius input');
+  await radius.fill('10');
+  await radius.blur();
+  await expect.poll(async () => (await cfg()).radius).toBe(10);
+
+  await style.selectOption('gradient');
+  await page.locator('.vs-frame-color2').fill('#00ff00');
+  await expect.poll(async () => (await cfg()).color2).toBe('#00ff00');
+
+  await style.selectOption('custom');
+  const css = page.locator('.vs-frame-css');
+  await css.fill('border: 3px solid blue');
+  await css.blur();
+  await expect
+    .poll(async () => (await cfg()).css)
+    .toBe('border: 3px solid blue');
+
+  await page.locator('.vs-frame-mode').selectOption('image');
+  await expect.poll(async () => (await cfg()).mode).toBe('image');
+  await page.locator('.vs-frame-image').selectOption(assetId);
+  await expect.poll(async () => (await layer()).assetId).toBe(assetId);
+
+  const sliceTop = page.locator('.vs-frame-slice input').first();
+  await sliceTop.fill('12');
+  await sliceTop.blur();
+  await expect
+    .poll(async () => ((await cfg()).slice as number[] | undefined)?.[0])
+    .toBe(12);
+
+  const width = page.locator('.vs-frame-width input');
+  await width.fill('20');
+  await width.blur();
+  await expect.poll(async () => (await cfg()).width).toBe(20);
+
+  await page.locator('.vs-frame-repeat').selectOption('round');
+  await expect.poll(async () => (await cfg()).repeat).toBe('round');
+
+  await page.locator('.vs-frame-fill').click();
+  await expect.poll(async () => (await cfg()).fill).toBe(true);
+});
+
+// Percent is relative to the parent: switching a nested layer's width to %
+// converts against its group's box, not the compose frame. A centre anchor
+// keeps the layer where it is (only the numbers change).
+test('cov-compose: % against the parent, centre anchors', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const composeSceneId = (
+    await (
+      await request.post(`/api/projects/${projectId}/compose-scenes`, {
+        data: { name: 'AnchorScene' },
+      })
+    ).json()
+  ).data.id as string;
+  const groupId = (
+    await (
+      await request.post(`/api/compose-scenes/${composeSceneId}/layers`, {
+        data: {
+          name: 'Box',
+          kind: 'group',
+          x: 100,
+          y: 100,
+          width: 500,
+          height: 400,
+        },
+      })
+    ).json()
+  ).data.id as string;
+  const childId = (
+    await (
+      await request.post(`/api/compose-scenes/${composeSceneId}/layers`, {
+        data: {
+          name: 'Inner',
+          kind: 'image',
+          parentId: groupId,
+          x: 50,
+          y: 20,
+          width: 100,
+          height: 80,
+        },
+      })
+    ).json()
+  ).data.id as string;
+  const child = async () =>
+    (await getComposeLayer(request, childId, composeSceneId))!;
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page.locator('.vs-layer-row', { hasText: 'Inner' }).first().click();
+  await expect(page.locator('.vs-layer-w-unit')).toBeVisible({
+    timeout: 10_000,
+  });
+
+  await page.locator('.vs-layer-w-unit').selectOption('%');
+  await expect
+    .poll(async () => {
+      const c = await child();
+      return [c.config.widthUnit, c.width];
+    })
+    .toEqual(['%', 20]); // 100 of the group's 500 px
+
+  // Centre: box 50..150 of 500 → centre 100, parent centre 250 → x = -150;
+  // 20..100 of 400 → centre 60, parent centre 200 → y = -140.
+  await page.locator('.vs-layer-anchor-center-center').click();
+  await expect
+    .poll(async () => {
+      const c = await child();
+      return [c.anchorH, c.anchorV, c.x, c.y];
+    })
+    .toEqual(['center', 'center', -150, -140]);
+
+  await page.locator('.vs-layer-anchor-left-top').click();
+  await expect
+    .poll(async () => {
+      const c = await child();
+      return [c.anchorH, c.anchorV, c.x, c.y];
+    })
+    .toEqual(['left', 'top', 50, 20]);
 });

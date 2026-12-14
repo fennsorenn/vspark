@@ -16,6 +16,7 @@
  * vspark is self-hosted, so the backend is co-located with OBS and reaches
  * `ws://localhost:4455` directly. See dev-notes/modules/obs.md.
  */
+import { isProjectActive } from '../projects/activation.js';
 import { mkEvent } from '@vspark/shared/signal';
 import type {
   ObsConnectionStatus,
@@ -28,6 +29,7 @@ import { logicManager } from '../logic/manager.js';
 import { ObsWsClient, type ObsWsClientOptions } from './ws_client.js';
 import type { WSSync } from '../ws/index.js';
 import { publishStatus } from '../mesh/status.js';
+import { programComposeScenes, setOnAir, windowTitles } from './onAir.js';
 
 interface ObsConnectionRow {
   id: string;
@@ -47,7 +49,21 @@ interface Conn {
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   /** OBS base canvas size, read once per connection (see `_loadCanvasSize`). */
   canvas: { width: number; height: number };
+  /** Pending re-read of what is on air (onAir.ts), batching event bursts. */
+  onAirTimer: ReturnType<typeof setTimeout> | null;
 }
+
+/** OBS events that can change which compose scenes are on air. */
+const ON_AIR_EVENTS = new Set([
+  'CurrentProgramSceneChanged',
+  'SceneItemEnableStateChanged',
+  'SceneItemCreated',
+  'SceneItemRemoved',
+  'InputSettingsChanged',
+  'SceneNameChanged',
+  'InputNameChanged',
+]);
+const ON_AIR_DEBOUNCE_MS = 100;
 
 /** Delay before retrying a dropped connection (fixed; OBS is local). */
 const RECONNECT_MS = 5_000;
@@ -132,7 +148,8 @@ export class ObsWsManager {
   /** Reconcile a project's connection with its (single) enabled row: reconnect
    *  on config change, tear down when disabled/removed. Called after CRUD. */
   refreshProject(projectId: string): void {
-    const row = this._loadRow(projectId);
+    // An inactive project connects nothing (projects/activation.ts).
+    const row = isProjectActive(projectId) ? this._loadRow(projectId) : null;
     this._teardown(projectId);
     if (row) this._connect(row);
   }
@@ -165,6 +182,7 @@ export class ObsWsManager {
       status: 'connecting',
       reconnectTimer: null,
       canvas: { width: 0, height: 0 },
+      onAirTimer: null,
     };
     this._byProject.set(row.project_id, conn);
     this._setStatus(conn, 'connecting');
@@ -172,16 +190,19 @@ export class ObsWsManager {
     client.on('identified', () => {
       this._setStatus(conn, 'connected');
       void this._loadCanvasSize(conn);
+      this._scheduleOnAir(conn);
     });
-    client.on('obsEvent', (type: string, data: Record<string, unknown>) =>
-      this._onObsEvent(conn.projectId, type, data)
-    );
+    client.on('obsEvent', (type: string, data: Record<string, unknown>) => {
+      if (ON_AIR_EVENTS.has(type)) this._scheduleOnAir(conn);
+      this._onObsEvent(conn.projectId, type, data);
+    });
     client.on('error', (err: Error) =>
       this._setStatus(conn, 'error', 'connect_error', err.message)
     );
     client.on('close', () => {
       // Only act if this conn is still the active one for the project.
       if (this._byProject.get(conn.projectId) !== conn) return;
+      setOnAir(conn.projectId, null);
       this._setStatus(conn, 'reconnecting', 'closed');
       this._scheduleReconnect(conn.projectId);
     });
@@ -203,6 +224,8 @@ export class ObsWsManager {
     const conn = this._byProject.get(projectId);
     if (!conn) return;
     if (conn.reconnectTimer) clearTimeout(conn.reconnectTimer);
+    if (conn.onAirTimer) clearTimeout(conn.onAirTimer);
+    setOnAir(projectId, null);
     conn.client.removeAllListeners();
     conn.client.close();
     this._byProject.delete(projectId);
@@ -312,6 +335,29 @@ export class ObsWsManager {
       state,
       active: data.outputActive === true,
     } satisfies Extract<ObsEvent, { type: 'output_state' }>);
+  }
+
+  /** Re-read which compose scenes OBS has on air, once a burst of events
+   *  has settled. A failed read leaves what was known. */
+  private _scheduleOnAir(conn: Conn): void {
+    if (conn.onAirTimer) clearTimeout(conn.onAirTimer);
+    conn.onAirTimer = setTimeout(() => {
+      conn.onAirTimer = null;
+      if (this._byProject.get(conn.projectId) !== conn) return;
+      programComposeScenes(
+        (type, data) => conn.client.request(type, data),
+        conn.projectId,
+        windowTitles(conn.projectId)
+      ).then(
+        (scenes) => {
+          if (this._byProject.get(conn.projectId) === conn)
+            setOnAir(conn.projectId, scenes);
+        },
+        () => {
+          /* OBS busy or a request refused: keep the last known set */
+        }
+      );
+    }, ON_AIR_DEBOUNCE_MS);
   }
 
   /** Read OBS's base canvas size once per connection, so `obs_scene_changed`

@@ -113,6 +113,33 @@ describe('composites — listing and placing', () => {
     );
   });
 
+  it('builds the alert in % of its box, with the font in % too', async () => {
+    const target = await seed(app);
+    const rootId = await place(app, 'builtin:composite-alert', target);
+    const marker = compositeMarkerOf('compose_layer', layers().get(rootId))!;
+    const root = layers().get(rootId) as Doc;
+    // The alert's own box stays in px — it is what the user resizes.
+    expect((root.config as Doc).widthUnit).toBeUndefined();
+    for (const role of ['badgeImage', 'badgeVideo', 'caption']) {
+      const cfg = (layers().get(marker.parts[role]) as Doc).config as Doc;
+      for (const k of ['xUnit', 'yUnit', 'widthUnit', 'heightUnit'])
+        expect(cfg[k], `${role}.${k}`).toBe('%');
+    }
+    const caption = layers().get(marker.parts.caption) as Doc;
+    expect((caption.config as Doc).fontSizeUnit).toBe('%');
+    expect(caption.width).toBe(100);
+    const fontSize = ALERT_COMPOSITE.settings.find(
+      (s) => s.key === 'fontSize'
+    )!;
+    const view: CompositeView = {
+      rtype: 'compose_layer',
+      rootId,
+      marker,
+      get: (rtype, id) => getMeshCollection(rtype)!.get(id),
+    };
+    expect(fontSize.unit?.(view)).toBe('%');
+  });
+
   it('every trigger leaves a graph the engine accepts', async () => {
     const target = await seed(app);
     const rootId = await place(app, 'builtin:composite-alert', target);
@@ -161,10 +188,7 @@ describe('composites — listing and placing', () => {
                   ? 'overlive_raid'
                   : 'overlive_redemption'
       );
-      expect(
-        readSetting(view(), ALERT_COMPOSITE, trigger),
-        next
-      ).toBe(next);
+      expect(readSetting(view(), ALERT_COMPOSITE, trigger), next).toBe(next);
     }
   });
 
@@ -211,9 +235,7 @@ describe('composites — listing and placing', () => {
             (w) => getMeshCollection(w.rtype)!.set(w.id, w.path, w.value).ack
           );
           for (const o of await Promise.all(acks))
-            expect(o.status, `${type}.${s.key}=${String(value)}`).toBe(
-              'acked'
-            );
+            expect(o.status, `${type}.${s.key}=${String(value)}`).toBe('acked');
           expect(running(), `${type}.${s.key}=${String(value)}`).toBe(true);
           expect(readSetting(view(), def, s), `${type}.${s.key}`).toBe(value);
         }

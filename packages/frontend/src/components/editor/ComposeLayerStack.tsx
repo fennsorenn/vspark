@@ -1,3 +1,4 @@
+import { compareByOrder } from '@vspark/shared/fracIndex';
 import {
   createContext,
   useContext,
@@ -5,13 +6,13 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
 import { useSceneNode } from '../../mesh/hooks';
-import { registerMedia } from './mediaRegistry';
+import { useMediaFollower, useMediaPlayback } from './mediaFollower';
+import { useElementSink, useMediaAudible } from '../../audio/output';
 import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
 import type {
@@ -19,6 +20,8 @@ import type {
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
+import { frameStyle } from './composeFrame';
+import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
@@ -121,12 +124,21 @@ function layerStyle(
     // via `config.clipContents` (e.g. a framed image window).
     overflow: cfg.clipContents === true ? 'hidden' : 'visible',
   };
-  const xLen = cssLen(x, cfg, 'xUnit');
-  const yLen = cssLen(y, cfg, 'yUnit');
-  if (layer.anchorH === 'left') style.left = xLen;
-  if (layer.anchorH === 'right') style.right = xLen;
-  if (layer.anchorV === 'top') style.top = yLen;
-  if (layer.anchorV === 'bottom') style.bottom = yLen;
+  Object.assign(
+    style,
+    anchorCss(
+      'h',
+      layer.anchorH,
+      cssLen(x, cfg, 'xUnit'),
+      style.width as string
+    ),
+    anchorCss(
+      'v',
+      layer.anchorV,
+      cssLen(y, cfg, 'yUnit'),
+      style.height as string
+    )
+  );
   return style;
 }
 
@@ -217,9 +229,11 @@ function SceneIncludeLayer({
   );
 }
 
-/** A compose-layer <video>, driven by config (autoplay/loop/onEnd/muted/volume)
- *  and registered in the media registry so the command bus / clip event lane can
- *  control it. Audio plays in the viewer; in the editor only when preview is on. */
+/** A compose-layer <video>. It follows the layer's shared playback state
+ *  (mediaFollower.ts) — started by the backend's autoplay anchor, commands
+ *  and clip event lanes — so every viewer shows the same frame. Its config
+ *  sets loop / onEnd / muted / volume (a command may override the last two).
+ *  Audio plays in the viewer; in the editor only when preview is on. */
 function VideoLayer({
   layer,
   url,
@@ -232,96 +246,33 @@ function VideoLayer({
   mode: 'editor' | 'viewer';
 }) {
   const ref = useRef<HTMLVideoElement | null>(null);
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(mode === 'viewer');
   const cfg = layer.config as Record<string, unknown>;
-  const autoplay = cfg.autoplay !== false;
   const loop = cfg.loop !== false;
   const onEnd = (cfg.onEnd as string) ?? 'freeze';
-  const muted = cfg.muted !== false;
-  const volume = typeof cfg.volume === 'number' ? cfg.volume : 1;
-  const [hidden, setHidden] = useState(false);
-  // A collection video swapped in by a media command (`playSource`): played
-  // once, not saved. `stop` and a change of the layer's own source end it.
-  const [swapUrl, setSwapUrl] = useState<string | null>(null);
+  const playback = useMediaPlayback(layer.id);
+  const muted = playback?.muted ?? cfg.muted !== false;
+  const volume =
+    playback?.volume ?? (typeof cfg.volume === 'number' ? cfg.volume : 1);
+  // A collection video swapped in by a command plays instead, once.
+  const swapUrl = useEditorStore((s) =>
+    playback?.sourceAssetId
+      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
+      : null
+  );
   const src = swapUrl ?? url;
-  const playsLoop = swapUrl ? false : loop;
-  /** Play the next source (the swapped-in video). */
-  const playNextRef = useRef(false);
-  /** Don't autoplay the next source (the own video, after a `stop`). */
-  const holdNextRef = useRef(false);
-  useEffect(() => setSwapUrl(null), [url]);
-
-  // Reset hidden + apply autoplay when the source changes; a swapped-in video
-  // always plays, and the own video coming back after a `stop` stays stopped.
-  useEffect(() => {
-    const hold = holdNextRef.current;
-    const play = playNextRef.current || (autoplay && !hold);
-    playNextRef.current = false;
-    holdNextRef.current = false;
-    if (!hold) setHidden(false);
-    const el = ref.current;
-    if (el && play) void el.play().catch(() => {});
-  }, [src, autoplay]);
+  const { stopped, ended } = useMediaFollower(ref, playback, loop, src);
+  const hidden = onEnd === 'hide' && (stopped || ended);
 
   // Audibility + volume.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const audible = (mode === 'viewer' || audioPreview) && !muted;
+    const audible = outputAudible && !muted;
     el.muted = !audible;
     el.volume = Math.max(0, Math.min(1, volume));
-  }, [mode, audioPreview, muted, volume, src]);
-
-  // Media handle for command bus / clip events.
-  useEffect(() => {
-    return registerMedia(layer.id, {
-      play: () => void ref.current?.play().catch(() => {}),
-      pause: () => ref.current?.pause(),
-      stop: () => {
-        const el = ref.current;
-        if (!el) return;
-        el.pause();
-        el.currentTime = 0;
-        // A swapped-in video ends here: back to the layer's own, not playing.
-        setSwapUrl((cur) => {
-          if (cur !== null) holdNextRef.current = true;
-          return null;
-        });
-        if (onEnd === 'hide') setHidden(true);
-      },
-      playSource: (src: string) => {
-        setHidden(false);
-        const el = ref.current;
-        if (el && el.src === new URL(src, location.href).href) {
-          // Already loaded: play it again from the start.
-          el.currentTime = 0;
-          void el.play().catch(() => {});
-          return;
-        }
-        playNextRef.current = true;
-        setSwapUrl(src);
-      },
-      restart: () => {
-        const el = ref.current;
-        if (!el) return;
-        setHidden(false);
-        el.currentTime = 0;
-        void el.play().catch(() => {});
-      },
-      seek: (t: number) => {
-        if (ref.current) ref.current.currentTime = Math.max(0, t);
-      },
-      setVolume: (v: number) => {
-        if (ref.current) ref.current.volume = Math.max(0, Math.min(1, v));
-      },
-      mute: () => {
-        if (ref.current) ref.current.muted = true;
-      },
-      unmute: () => {
-        if (ref.current) ref.current.muted = false;
-      },
-    });
-  }, [layer.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [outputAudible, muted, volume, src]);
+  useElementSink(ref, src);
 
   const chroma = readChroma(cfg.chromaKey as Record<string, unknown>);
 
@@ -330,15 +281,12 @@ function VideoLayer({
       <video
         ref={ref}
         src={src}
-        // Autoplay is the effect above (it must skip the own video coming
-        // back after a stop), not the attribute.
-        loop={playsLoop}
+        // Playing, position and looping follow the shared playback state
+        // (useMediaFollower); the attribute only makes a loop gapless.
+        loop={loop && !swapUrl}
         muted
         playsInline
         crossOrigin="anonymous"
-        onEnded={() => {
-          if (!playsLoop && onEnd === 'hide') setHidden(true);
-        }}
         style={{
           width: '100%',
           height: '100%',
@@ -363,11 +311,11 @@ function VideoLayer({
   );
 }
 
-/** An audio-only compose layer: a non-visual `<audio>` element registered in the
- *  media registry so the command bus / clip event lane can play it. Renders
- *  nothing visible (the layer can be `visible:false` and still play, since the
- *  stack uses `visibility:hidden`, which doesn't stop playback). Audible in the
- *  viewer; in the editor only when audio preview is on, and never if `muted`. */
+/** An audio-only compose layer: a non-visual `<audio>` element following the
+ *  layer's shared playback state (mediaFollower.ts). Renders nothing visible
+ *  (the layer can be `visible:false` and still play, since the stack uses
+ *  `visibility:hidden`, which doesn't stop playback). Audible in the viewer;
+ *  in the editor only when audio preview is on, and never if muted. */
 function AudioLayer({
   layer,
   url,
@@ -379,66 +327,30 @@ function AudioLayer({
 }) {
   const { t } = useTranslation('compose');
   const ref = useRef<HTMLAudioElement | null>(null);
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(mode === 'viewer');
   const cfg = layer.config as Record<string, unknown>;
-  const autoplay = cfg.autoplay === true; // default off — usually command-driven
   const loop = cfg.loop === true;
-  const muted = cfg.muted === true;
-  const volume = typeof cfg.volume === 'number' ? cfg.volume : 1;
-
-  // Apply autoplay when the source changes.
-  useEffect(() => {
-    const el = ref.current;
-    if (el && autoplay && url) void el.play().catch(() => {});
-  }, [url, autoplay]);
+  const playback = useMediaPlayback(layer.id);
+  const muted = playback?.muted ?? cfg.muted === true;
+  const volume =
+    playback?.volume ?? (typeof cfg.volume === 'number' ? cfg.volume : 1);
+  useMediaFollower(ref, playback, loop, url);
 
   // Audibility + volume.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const audible = (mode === 'viewer' || audioPreview) && !muted;
+    const audible = outputAudible && !muted;
     el.muted = !audible;
     el.volume = Math.max(0, Math.min(1, volume));
-  }, [mode, audioPreview, muted, volume, url]);
-
-  // Media handle for the command bus / clip event lane.
-  useEffect(() => {
-    return registerMedia(layer.id, {
-      play: () => void ref.current?.play().catch(() => {}),
-      pause: () => ref.current?.pause(),
-      stop: () => {
-        const el = ref.current;
-        if (!el) return;
-        el.pause();
-        el.currentTime = 0;
-      },
-      restart: () => {
-        const el = ref.current;
-        if (!el) return;
-        el.currentTime = 0;
-        void el.play().catch(() => {});
-      },
-      seek: (t: number) => {
-        if (ref.current) ref.current.currentTime = Math.max(0, t);
-      },
-      setVolume: (v: number) => {
-        if (ref.current) ref.current.volume = Math.max(0, Math.min(1, v));
-      },
-      mute: () => {
-        if (ref.current) ref.current.muted = true;
-      },
-      unmute: () => {
-        if (ref.current) ref.current.muted = false;
-      },
-    });
-  }, [layer.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [outputAudible, muted, volume, url]);
+  useElementSink(ref, url);
 
   if (!url) return <Placeholder text={t('stack.noAudio')} />;
   return (
     <audio
       ref={ref}
       src={url}
-      autoPlay={autoplay}
       loop={loop}
       crossOrigin="anonymous"
       style={{ display: 'none' }}
@@ -511,6 +423,13 @@ function LayerContent({
   if (layer.kind === 'feed') {
     return <FeedLayer layer={layer} mode={mode} />;
   }
+  if (layer.kind === 'frame') {
+    const url =
+      layer.config.mode === 'image' ? resolveAssetUrl(layer, assets) : null;
+    if (layer.config.mode === 'image' && !url)
+      return <Placeholder text={t('stack.noFrameImage')} mode={mode} />;
+    return <div style={frameStyle(layer.config, url)} />;
+  }
   const url = (layer.config.url as string | undefined) ?? '';
   if (!url) return <Placeholder text={t('stack.noUrl')} mode={mode} />;
   // Iframes swallow pointer events, so they stay pointer-events:none in every
@@ -549,17 +468,23 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
     content?: string;
     fontFamily?: string;
     fontSize?: number;
+    fontSizeUnit?: string;
     color?: string;
     weight?: number | string;
     align?: 'left' | 'center' | 'right';
     allowHtml?: boolean;
   };
+  // '%' sizes the text in percent of the layer's own height (container query
+  // units against a wrapper), so it scales when the layer — or the group it
+  // is sized in percent of — is resized.
+  const relative = cfg.fontSizeUnit === '%';
+  const size = typeof cfg.fontSize === 'number' ? cfg.fontSize : null;
   const content = overrideContent ?? cfg.content ?? '';
   const style: CSSProperties = {
     width: '100%',
     height: '100%',
     fontFamily: cfg.fontFamily ?? 'inherit',
-    fontSize: typeof cfg.fontSize === 'number' ? `${cfg.fontSize}px` : 16,
+    fontSize: size === null ? 16 : relative ? `${size}cqh` : `${size}px`,
     color: cfg.color ?? '#ffffff',
     fontWeight: cfg.weight ?? 'normal',
     textAlign: cfg.align ?? 'left',
@@ -575,12 +500,27 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
     wordBreak: 'break-word',
     overflow: 'hidden',
   };
-  if (cfg.allowHtml) {
-    const safe = DOMPurify.sanitize(content, TEXT_SANITIZE_OPTS);
-    return <div style={style} dangerouslySetInnerHTML={{ __html: safe }} />;
-  }
-  return <div style={style}>{content}</div>;
+  const inner = cfg.allowHtml ? (
+    <div
+      style={style}
+      dangerouslySetInnerHTML={{
+        __html: DOMPurify.sanitize(content, TEXT_SANITIZE_OPTS),
+      }}
+    />
+  ) : (
+    <div style={style}>{content}</div>
+  );
+  if (!relative) return inner;
+  return <div style={TEXT_CONTAINER}>{inner}</div>;
 }
+
+/** The query container a '%' font size measures against: the layer's box. */
+const TEXT_CONTAINER: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  containerType: 'size',
+  pointerEvents: 'none',
+};
 
 /**
  * Generic, data-shape-independent feed/template layer. Renders the data-channel
@@ -680,9 +620,7 @@ function Placeholder({
  *  orderKey: lowest first (back), highest last (front). This matches the
  *  tree, where the top row is the front-most layer. */
 function orderSiblings(layers: ComposeLayerRecord[]): ComposeLayerRecord[] {
-  return [...layers].sort(
-    (a, b) => a.orderKey.localeCompare(b.orderKey) || a.id.localeCompare(b.id)
-  );
+  return [...layers].sort(compareByOrder);
 }
 
 /** In the editor, a selected layer (and its container ancestors) is forced to at

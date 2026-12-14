@@ -63,6 +63,17 @@ out. Alerts that arrive at once wait in a queue and play one after another.
   a **Named trigger**. A named trigger is
   sent by an Action's _send trigger_ option or by a _Send Trigger_ node in any
   logic graph; set the same **Trigger name** here.
+- **Sub filters** — for a **Sub** alert: the **Tier**, **Gifted** (Sub alerts
+  leave gifted subs out, existing ones included, because a gift already has its
+  own **Gift subs** event; otherwise each gifted sub would show a Sub alert as
+  well), **New or
+  resub**, and **At least months**. Twitch only reports a resub when the viewer
+  shares their resub message in chat. A resub alert can show `${months}` and
+  `${streak}` in its message.
+- **Gift filters** — for a **Gift subs** alert: **Gift size** (a single gifted
+  sub, or a gift bomb of 2 or more), **At least subs** and the **Tier**. A new
+  Gift subs alert shows gift bombs; for single gifted subs, add a second alert
+  and set its gift size to single. The message can use `${count}`.
 - **Message** — the text, with placeholders such as `${displayName}` filled from
   the event (for a raid also `${viewerCount}`; for a named trigger any field of
   what was sent with it, or `${payload}` for plain text).
@@ -70,6 +81,11 @@ out. Alerts that arrive at once wait in a queue and play one after another.
 - **Sound** and **Volume** — played each time the alert shows.
 - **Show for** — how long the alert stays up, fades included.
 - **Gap between** — how long the queue waits before the next alert.
+
+A new alert is built in percent of its own box: resize the alert (or the group
+it sits in, if that group is sized in percent) and the badge, the message and
+its font size scale with it. Its **Font size** is then in **%** of the
+message's height. Alerts placed before this keep their pixel sizes.
 
 ### Add-ons {#extensions}
 
@@ -157,6 +173,21 @@ The latest follows, subs, gifted subs, bits, tips and raids, newest first. Turn
 each kind on or off, change the text shown with it, and how many **Entries** are
 shown. **Keep** clears the list when the stream starts, or keeps it across
 streams.
+
+The **Template** picks the look: a list, a ticker, the newest entry large
+(**Latest only**) or on one line, or **Latest of each kind** — one row per kind
+that is on, such as the latest follower and the latest sub. To show only the
+latest follower, turn every other kind off. The list keeps the newest
+**Entries**, so for **Latest of each kind** raise it if a rarer kind drops out.
+
+Under **Look**: the **Font** (pick from the list, or type any font installed
+where the overlay runs — on the streaming PC for OBS), size and colours, and the
+rows' **background**, **corners**, **space between rows**, **padding**, **name
+weight** and **text shadow**. Corners, space and padding take CSS sizes such as
+`8px` or `6px 10px`.
+
+The list is kept across restarts of vspark; events from before it was set up
+are not loaded.
 
 ### Top supporters {#top}
 

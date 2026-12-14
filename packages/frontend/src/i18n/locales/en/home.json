@@ -1,6 +1,7 @@
 {
   "header": {
-    "newProject": "+ New Project"
+    "newProject": "+ New Project",
+    "import": "Import…"
   },
   "form": {
     "title": "New Project",
@@ -17,7 +18,11 @@
   },
   "card": {
     "open": "Open",
-    "delete": "Delete"
+    "delete": "Delete",
+    "export": "Export…",
+    "active": "Active",
+    "inactive": "Inactive",
+    "activeHint": "Switch the project on or off. An inactive project keeps its data, but nothing in it runs."
   },
   "confirm": {
     "delete": "Delete project \"{{name}}\"? This cannot be undone."
@@ -27,7 +32,46 @@
     "deleteFailed": "Failed to delete project"
   },
   "help": {
-    "overview": "Learn how vspark projects work and how to get started."
+    "overview": "Learn how vspark projects work and how to get started.",
+    "archive": "How project export and import work.",
+    "active": "What active and inactive projects are."
   },
-  "defaultSceneName": "Main Scene"
+  "defaultSceneName": "Main Scene",
+  "archive": {
+    "export": {
+      "title": "Export “{{name}}”",
+      "data": "Project data",
+      "dataHint": "Scenes, objects, behaviors, logic, actions, presets and settings",
+      "assets": "Asset files",
+      "assetsHint": "Models, sounds, animations and images",
+      "secrets": "Logins and passwords",
+      "secretsHint": "Account tokens, app secrets and the OBS password. Only include them if you keep the file to yourself.",
+      "assetPackNote": "Without project data the file is an asset pack: importing it adds the files to a project.",
+      "start": "Export",
+      "cancel": "Cancel",
+      "packing": "Packing…",
+      "downloading": "Downloading… {{percent}}%",
+      "done": "Saved “{{filename}}”."
+    },
+    "import": {
+      "reading": "Reading file… {{percent}}%",
+      "importing": "Importing…",
+      "done": "Imported “{{name}}”.",
+      "doneAssets_one": "Added {{count}} file to “{{name}}”.",
+      "doneAssets_other": "Added {{count}} files to “{{name}}”.",
+      "pickTarget": "This file only contains asset files. Add them to which project?",
+      "addAssets": "Add files",
+      "cancel": "Cancel"
+    },
+    "error": {
+      "offline": "Not connected to the vspark server.",
+      "not_found": "The project was not found.",
+      "nothing_selected": "Choose project data, asset files or both.",
+      "not_an_archive": "This is not a vspark project file.",
+      "newer_version": "This file was made with a newer vspark. Update vspark to import it.",
+      "no_target_project": "Choose a project for the asset files.",
+      "too_large": "The file is too large, or there is not enough free disk space.",
+      "failed": "Something went wrong: {{message}}"
+    }
+  }
 }

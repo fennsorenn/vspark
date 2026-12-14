@@ -20,23 +20,40 @@ Maustaste auf die Szene und wähle **Szene duplizieren**. Die Kopie bekommt alle
 Ebenen der Szene, auch Widgets wie Alerts mit ihrer Logik und ihren Animationen,
 und ist eigenständig: Änderungen an der Kopie betreffen das Original nicht.
 
+Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf ihren Namen.
+
 ## Ebenen {#layers}
 
-Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Es gibt
-vier Arten:
+Eine Ebene ist ein einzelnes flaches Element in deiner Compose-Szene. Unter den
+Arten:
 
 - **Bild** — ein Standbild aus deinen Assets. Verwende es für Rahmen, Logos
   oder andere statische Grafiken, die über dem 3D-Bild liegen.
 - **Video** — eine Videodatei, die im Layout abgespielt wird. Unterstützt
-  Autostart, Wiederholen und Chroma-Key (Greenscreen-Entfernung).
+  Autostart (startet, sobald die Ebene sichtbar wird — mit OBS-Verbindung,
+  sobald OBS zu einer Szene wechselt, die sie zeigt), Wiederholen und
+  Chroma-Key (Greenscreen-Entfernung). Jeder Viewer zeigt denselben Moment;
+  welche Seite ihren Ton spielt, legst du unter
+  [Tonausgabe](topic:audio#audio) fest.
 - **Browserquelle** — eine Live-Webseite, die innerhalb einer Ebene dargestellt
   wird. Nützlich für Benachrichtigungsboxen, Spendenanzeigen oder webbasierte
   Overlay-Tools.
 - **Vorlage / Feed** — eine dynamische Ebene, die durch Daten aus deinem Stream
   gespeist wird (siehe [Feed-Ebenen](#feed) unten).
+- **Rahmen** — nur ein Rahmen um den Kasten der Ebene (siehe
+  [Rahmen](#frames) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
-rechts zu bearbeiten.
+rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
+Namen.
+
+Um ein Bild, ein Video oder einen Sound hinzuzufügen, ziehe ihn aus der
+Asset-Leiste unten (oder vom Desktop) auf den Ebenenbaum oder die Vorschau.
+Legst du ihn **auf** einer Ebene derselben Art ab — ein Bild auf einer
+Bildebene —, **ersetzt** er deren Datei; halte die **Umschalttaste**, um ihn
+stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er in
+der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
+Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
 
 ## Reihenfolge der Ebenen {#ordering}
 
@@ -71,10 +88,21 @@ Größe und Drehung festzulegen. Alle Werte sind standardmäßig in Pixel, du
 kannst aber auf Prozentangaben umstellen, damit sich die Ebene an die
 Ausgabeauflösung anpasst.
 
-Der **Ankerpunkt** legt fest, welche Ecke oder Kante der Ebene als Referenzpunkt
-für die eingegebene Position gilt. Wenn du beispielsweise den Ankerpunkt auf die
-untere rechte Ecke setzt und X/Y auf null stellst, rastet die Ebene an der
-unteren rechten Ecke des Ausgabebereichs ein.
+Prozent beziehen sich immer auf das übergeordnete Element: Eine Ebene der
+obersten Stufe misst am Ausgabebereich, eine Ebene in einer Gruppe am Rahmen der
+Gruppe und wächst deshalb mit, wenn du die Gruppe vergrößerst. Beim Wechsel
+zwischen px und % bleibt die Ebene, wo sie ist. Auch die Schriftgröße einer
+**Text**-Ebene kann in **%** sein – Prozent der Ebenenhöhe –, dann wächst und
+schrumpft der Text mit seiner Ebene.
+
+Der **Ankerpunkt** legt fest, von welcher Ecke, Kante oder der Mitte des
+übergeordneten Elements (bei einer Ebene der obersten Stufe: des
+Ausgabebereichs) X/Y gemessen werden. Setzt du den Ankerpunkt zum Beispiel auf
+die untere rechte Ecke und X/Y auf null, liegt die Ebene in der unteren rechten
+Ecke. Mit dem Ankerpunkt **Mitte** sind X/Y der Abstand von der Mitte des
+übergeordneten Elements zur Mitte der Ebene: X/Y = 0 zentriert die Ebene, und
+sie bleibt zentriert, wenn sich dessen Größe ändert. Beim Wechsel des
+Ankerpunkts bleibt die Ebene, wo sie ist; nur die Zahlen ändern sich.
 
 Wenn du eine Ebene in der Vorschau ziehst **oder ihre Größe änderst**, **rastet**
 sie an der Mitte und den Kanten ihres übergeordneten Elements ein (bei einer Ebene
@@ -146,7 +174,26 @@ Statische visuelle Stile können im Feld **Stile (CSS)** hinzugefügt werden;
 dynamische Stile (Farben oder Größen, die sich mit den Daten ändern) werden direkt
 im Vorlagen-Markup selbst inline angegeben.
 
-## OBS-Fensteraufnahme {#obs-window-capture}
+## Rahmen {#frames}
+
+Eine **Rahmen**-Ebene zeichnet nur einen Rahmen um ihren Kasten – lege sie über
+eine Kameraansicht oder ein Bild, um es einzurahmen. Füge sie über die
+Erstellen-Palette hinzu und gib ihr eine Größe wie jeder anderen Ebene. Sie hat
+zwei Modi:
+
+- **Stil (CSS)** – wähle **Durchgezogen**, **Gestrichelt**, **Doppelt**,
+  **Leuchten** oder **Verlauf**, dann die **Farbe** (zwei bei einem Verlauf),
+  die **Stärke** und die **Ecken** (Rundung; ein Verlaufsrahmen hat immer
+  eckige Ecken). Mit **Eigenes CSS** schreibst du das CSS des Rahmens selbst,
+  zum Beispiel `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
+- **9-Slice-Bild** – verwende ein Bild eines Rahmens. **Aufteilung** gibt an,
+  wie viele Pixel vom oberen, rechten, unteren und linken Bildrand die Ecken und
+  Seiten sind: Die Ecken behalten ihre Form, die Seiten werden gestreckt (oder
+  unter **Seiten** wiederholt), damit der Rahmen in jeder Größe passt.
+  **Breite** ist, wie breit der Rahmen gezeichnet wird. Ziehe ein Bild aus der
+  Asset-Leiste auf den Rahmen, um es zu verwenden.
+
+
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein
 (der Link zum Broadcast-Viewer). Das funktioniert gut, aber alle

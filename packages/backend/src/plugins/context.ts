@@ -23,6 +23,7 @@ import {
   mediaControlManager,
 } from '../media_control/manager.js';
 import { projectEvents } from './projectEvents.js';
+import { activeProjectIds } from '../projects/activation.js';
 import type { PluginAccountsApi } from './accounts/api.js';
 import type { PluginFieldStatus } from '@vspark/shared/actions';
 import {
@@ -255,12 +256,10 @@ export function createContext(opts: {
       project: (projectId) => storageOf(store, `project:${projectId}:`),
     },
     projects: {
-      loaded: () =>
-        (
-          getDb().prepare('SELECT id FROM projects').all() as { id: string }[]
-        ).map((r) => r.id),
-      onLoaded: (fn) => subscribe('created', fn),
-      onUnloaded: (fn) => subscribe('deleted', fn),
+      // Loaded = exists and is active (projects/activation.ts).
+      loaded: () => activeProjectIds(),
+      onLoaded: (fn) => subscribe('loaded', fn),
+      onUnloaded: (fn) => subscribe('unloaded', fn),
     },
     http: {
       router() {

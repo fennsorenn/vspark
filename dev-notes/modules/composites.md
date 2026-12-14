@@ -151,6 +151,19 @@ Code-defined settings:
   sub → `overlive_subscription`, gift → `overlive_gift_bomb`, follow →
   `overlive_follow`, raid → `overlive_raid`, named → `on_trigger`. Bits is its own
   trigger, so the donation trigger's currency options no longer list bits.
+- **Trigger filters (sub / gift)** — the sub trigger has a resub filter (New /
+  Resub / Any) and a minimum months, the gift trigger a size (single / multiple
+  gift bomb), minimum count and tier; they write the head node's filter config
+  (see [overlive.md](overlive.md) node table). The builtin Sub alert defaults
+  `isGift: false`. **Decided** (user, 2026-12-10): resubs are a filter on the Sub
+  alert, not a separate trigger; gifted subs don't fire Sub alerts by default.
+  A new Gift alert defaults to size `multiple` (gift bombs; `ALERT_TRIGGER_SPECS` in
+  `packages/shared/src/composites.ts`). Migration `053_sub_alerts_skip_gifts` sets
+  `isGift: 'false'` on `overlive_subscription` nodes whose `isGift` is unset or `''`
+  in logic graphs owned by a compose layer (alerts); explicit values and graphs not
+  owned by a layer are left alone. **Decided** (user, 2026-12-11, O1 in
+  [plans/setup-session-fixes.md](../plans/setup-session-fixes.md)): gift bombs by
+  default, existing Sub alerts switched to not gifted.
 - **Show for** — sets the fade clip's duration and moves the fade-out keyframes; the
   fades keep their length.
 - **Gap** — the pause after each alert: the `show_sequencer`'s `gap`. In an alert
@@ -164,13 +177,29 @@ Code-defined settings:
   clip's video restart marker.
 - **Scrolling chat Crossing time** — clip duration plus keyframe move.
 
+### Percent alerts {#percent-alerts}
+
+New alerts (the builtin composite alert payload and the builtin alerts in
+`alerts.ts`) build the badge, video and message in percent of the alert's box
+(`PCT_BOX` helper in `presets/builtin_presets/helpers.ts`), with the text font in
+`%` (`config.fontSizeUnit`, see [compose.md](compose.md#text-font-size-unit)), so an
+alert scales when its box is resized. Alerts placed earlier keep their px sizes —
+**Decided** (user, 2026-12-11, O2): existing alerts are not converted to percent. `CompositeSetting.unit` shows
+a unit after a number setting. **Decided** (user, 2026-12-10): alerts scale through
+percent-sized parts; groups do not get a scale transform.
+
 ### Stream widgets (batch 2)
 
 Each widget is one `feed` compose layer — the root, playing `panel` — whose template
 renders data published by its logic graph through `set_data` (scoped to the root
 layer). The look is CSS custom properties `--w-font`, `--w-size`, `--w-color`,
 `--w-accent`, `--w-track` in the layer's CSS, addressed by the shared `widgetLook`
-settings. Timers keep their state in a `deadline` node's variable and publish its
+settings. List widgets also have list-style variables `--w-row`, `--w-radius`,
+`--w-gap`, `--w-pad`, `--w-weight`, `--w-shadow`, each with a setting. Font settings
+suggest fonts (`fonts/fontList.ts`, plus local fonts through `queryLocalFonts` where
+the browser allows it). `SettingLink.cssDefault` together with `declareCssVar` lets a
+setting work on a widget placed before its CSS variable existed: the variable is
+declared on first write. Timers keep their state in a `deadline` node's variable and publish its
 `state` on `changed`; the template counts down with `<Countdown>`.
 
 | Type | Graph (as built) | Settings |
@@ -359,7 +388,7 @@ feed widgets:
 | `chatLooks(size)` | bubbles, cards, plain | `chat_overlay` (2D, `config.template` / `config.css`) and `chat_overlay_3d` (scene node, `components.feed.template` / `.css`) |
 | `GOAL_LOOKS` | bar, slim, ring | `goal` |
 | `timerLooks(cls)` | big, pill, box | `countdown`, `subathon` |
-| `RECENT_LOOKS` | list, ticker, latest | `recent_events` |
+| `RECENT_LOOKS` | list, ticker, latest, latestLine, latestEach | `recent_events` |
 | `TOP_LOOKS` | list, podium, ticker | `top_supporters` |
 | `AD_LOOKS` | banner, pill, minimal | `ad_break` |
 

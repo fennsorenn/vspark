@@ -42,7 +42,7 @@ describe('overlive_subscription', () => {
     n.deliver('event', sub);
     expect(
       pullValue('overlive_subscription', 'data', {}, n.state())
-    ).toEqual(sub.data);
+    ).toEqual({ ...sub.data, streak: 0, gifterDisplayName: '' });
   });
 
   it('an undefined payload emits without setting state', () => {

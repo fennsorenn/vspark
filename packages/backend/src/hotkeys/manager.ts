@@ -4,73 +4,127 @@
  * graph.
  *
  * Responsibilities:
- *  - Lazily start an OS-level global keyboard listener (via the optional
- *    `node-global-key-listener` dependency) the first time a `system_hotkey`
- *    node appears in any running graph, and stop it once none remain.
+ *  - Lazily start an OS-level global keyboard hook (`uiohook-napi`, a native
+ *    addon running in this process) the first time a `system_hotkey` node
+ *    appears in any running graph, and stop it once none remain.
  *  - On each key-DOWN, walk every running graph and fire the `event` port of
  *    any `system_hotkey` node whose key + modifiers match the keystroke. The
  *    combo is resolved like any value input (wired port, else inline config),
- *    so an Action's hotkey reads its shortcut from a `settings` node. Mirrors OverliveManager.routeEvent — per-node config filters
- *    are evaluated here, the node body just reacts.
+ *    so an Action's hotkey reads its shortcut from a `settings` node. Mirrors
+ *    OverliveManager.routeEvent — per-node config filters are evaluated here,
+ *    the node body just reacts.
+ *  - Publish the hook's state as the `hotkeys:main` status document, so the
+ *    editor can say why hotkeys don't fire and offer a Retry
+ *    (`hotkey_command`, mesh/hotkeyCommands.ts).
  *
- * The dependency ships per-platform server binaries and needs OS-level access
- * (low-level hooks on Windows, Event Taps on macOS, an X server on Linux). It
- * is loaded with a guarded dynamic import: if the package is unavailable, the
- * platform is unsupported, or the hook can't be installed (e.g. a headless
- * server), the manager logs once and degrades gracefully — the rest of vspark
- * is unaffected and `system_hotkey` nodes simply never fire.
+ * Decided (user, 2026-12-10): the hook runs in-process. The previous
+ * `node-global-key-listener` spawned a separate `WinKeyServer.exe`, which
+ * Windows Defender quarantined, so hotkeys silently never fired.
+ *
+ * The addon is loaded with a guarded dynamic import: if it is unavailable,
+ * the platform is unsupported, or the hook can't be installed (e.g. a
+ * headless server), the manager reports `failed` and the rest of vspark is
+ * unaffected. On Linux it hooks X11; under Wayland it only sees keys typed
+ * into X11 (XWayland) windows.
  *
  * Like overlive routing, this assumes a single trusted local user: a global
  * keyboard hook observes every keystroke on the machine while active.
  */
 import { mkEvent } from '@vspark/shared/signal';
 import { logicManager } from '../logic/manager.js';
+import { publishStatus } from '../mesh/status.js';
 import type { HotkeyEventPayload } from '../signal/nodes/system_hotkey.js';
+import { buildKeyNames } from './keymap.js';
 
 const HOTKEY_KIND = 'system_hotkey';
 
-/** Minimal shape of the bits of `node-global-key-listener` we depend on. */
-interface GlobalKeyEvent {
-  name?: string;
-  state: 'DOWN' | 'UP';
+/** The parts of `uiohook-napi` we use. */
+export interface UiohookKeyEvent {
+  keycode: number;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
 }
-type GlobalKeyDownMap = Record<string, boolean | undefined>;
-interface GlobalKeyboardListener {
-  addListener(
-    cb: (e: GlobalKeyEvent, down: GlobalKeyDownMap) => void
-  ): Promise<void> | void;
-  kill(): void;
+export interface UiohookLike {
+  on(event: 'keydown' | 'keyup', cb: (e: UiohookKeyEvent) => void): unknown;
+  removeAllListeners(event?: string): unknown;
+  start(): void;
+  stop(): void;
+}
+export interface UiohookModule {
+  uIOhook: UiohookLike;
+  UiohookKey: Readonly<Record<string, number>>;
 }
 
-function modifierHeld(
-  down: GlobalKeyDownMap,
-  left: string,
-  right: string
-): boolean {
-  return down[left] === true || down[right] === true;
+/** The hook's state, as published in the `hotkeys:main` status document.
+ *  `idle`: no hotkey is set up, so nothing is hooked. */
+export type HotkeyHookState = 'idle' | 'starting' | 'running' | 'failed';
+
+export interface HotkeyStatus {
+  state: HotkeyHookState;
+  /** Why it failed (the error text). */
+  message?: string;
+  /** Running, but limited: `wayland` — only X11 windows are seen. */
+  warning?: 'wayland';
 }
+
+const loadUiohook = async (): Promise<UiohookModule> =>
+  (await import('uiohook-napi')) as unknown as UiohookModule;
 
 export class HotkeyManager {
-  private listener: GlobalKeyboardListener | null = null;
+  private hook: UiohookLike | null = null;
+  private keyNames = new Map<number, string>();
   /** Promise guard so concurrent ensureRunning calls share one startup. */
   private starting: Promise<void> | null = null;
-  /** Once we've failed to load/start, don't keep retrying every sync(). */
+  /** Once we've failed to load/start, don't keep retrying every sync() —
+   *  `retry()` clears it. */
   private failed = false;
-  /** Key names currently held — debounces OS auto-repeat to one fire/press. */
-  private readonly heldKeys = new Set<string>();
+  /** Key codes currently held — debounces OS auto-repeat to one fire/press. */
+  private readonly heldKeys = new Set<number>();
+  private _status: HotkeyStatus = { state: 'idle' };
+
+  constructor(
+    private readonly load: () => Promise<UiohookModule> = loadUiohook,
+    private readonly env: { platform: string; sessionType?: string } = {
+      platform: process.platform,
+      sessionType: process.env.XDG_SESSION_TYPE,
+    }
+  ) {}
+
+  get status(): HotkeyStatus {
+    return this._status;
+  }
+
+  private setStatus(s: HotkeyStatus): void {
+    this._status = s;
+    publishStatus('hotkeys', 'main', {
+      state: s.state,
+      message: s.message ?? null,
+      warning: s.warning ?? null,
+    });
+  }
 
   /**
    * Re-evaluate whether the global hook should be running. Started lazily the
    * first time a `system_hotkey` node exists; stopped once none remain.
    * Wired to LogicManager reconciles so runtime graph edits are picked up.
    */
-  sync(): void {
+  sync(): Promise<void> {
     const wanted = this.hasHotkeyNode();
-    if (wanted && !this.listener && !this.starting && !this.failed) {
-      void this.start();
-    } else if (!wanted && this.listener) {
-      this.stop();
+    if (wanted && !this.hook && !this.starting && !this.failed) {
+      return this.start();
     }
+    if (!wanted && this.hook) this.stop();
+    else if (!wanted && !this.hook && this._status.state !== 'idle')
+      this.setStatus({ state: 'idle' });
+    return this.starting ?? Promise.resolve();
+  }
+
+  /** Try again after a failure (the editor's Retry). */
+  retry(): Promise<void> {
+    this.failed = false;
+    return this.sync();
   }
 
   /** Tear the hook down (server shutdown). */
@@ -85,26 +139,38 @@ export class HotkeyManager {
     return false;
   }
 
-  private async start(): Promise<void> {
-    if (this.listener || this.starting) return;
+  private start(): Promise<void> {
+    if (this.hook) return Promise.resolve();
+    if (this.starting) return this.starting;
+    this.setStatus({ state: 'starting' });
     this.starting = (async () => {
       try {
-        // Optional dependency — kept out of the bundle (see bundle.mjs) and
+        // Optional native addon — kept out of the bundle (see bundle.mjs) and
         // loaded lazily so an absent package / unsupported platform degrades
         // gracefully instead of crashing the server.
-        const mod = (await import('node-global-key-listener')) as {
-          GlobalKeyboardListener: new () => GlobalKeyboardListener;
-        };
-        const listener = new mod.GlobalKeyboardListener();
-        await listener.addListener((e, down) => this.onKey(e, down));
-        this.listener = listener;
+        const mod = await this.load();
+        const hook = mod.uIOhook;
+        this.keyNames = buildKeyNames(mod.UiohookKey);
+        hook.on('keydown', (e) => this.onKey(e, true));
+        hook.on('keyup', (e) => this.onKey(e, false));
+        hook.start();
+        this.hook = hook;
+        const wayland =
+          this.env.platform === 'linux' && this.env.sessionType === 'wayland';
+        this.setStatus(
+          wayland
+            ? { state: 'running', warning: 'wayland' }
+            : { state: 'running' }
+        );
         console.log('[Hotkeys] Global keyboard hook installed.');
       } catch (err) {
         this.failed = true;
+        const message = err instanceof Error ? err.message : String(err);
+        this.setStatus({ state: 'failed', message });
         console.warn(
           '[Hotkeys] System-wide hotkeys unavailable — global keyboard hook could not be installed. ' +
             'system_hotkey nodes will not fire. Reason:',
-          err instanceof Error ? err.message : err
+          message
         );
       } finally {
         this.starting = null;
@@ -115,37 +181,36 @@ export class HotkeyManager {
 
   private stop(): void {
     this.heldKeys.clear();
-    if (!this.listener) return;
+    if (!this.hook) return;
     try {
-      this.listener.kill();
+      this.hook.stop();
+      this.hook.removeAllListeners('keydown');
+      this.hook.removeAllListeners('keyup');
     } catch {
       /* best-effort */
     }
-    this.listener = null;
+    this.hook = null;
+    this.setStatus({ state: 'idle' });
     console.log('[Hotkeys] Global keyboard hook removed.');
   }
 
-  private onKey(e: GlobalKeyEvent, down: GlobalKeyDownMap): void {
-    const name = (e.name ?? '').toUpperCase();
-    if (!name) return;
-
-    if (e.state === 'UP') {
-      this.heldKeys.delete(name);
+  private onKey(e: UiohookKeyEvent, down: boolean): void {
+    if (!down) {
+      this.heldKeys.delete(e.keycode);
       return;
     }
-    if (e.state !== 'DOWN') return;
-    // OS hooks repeat DOWN while a key is held — fire only on the press edge.
-    if (this.heldKeys.has(name)) return;
-    this.heldKeys.add(name);
-
-    const payload: HotkeyEventPayload = {
-      key: name,
-      ctrl: modifierHeld(down, 'LEFT CTRL', 'RIGHT CTRL'),
-      shift: modifierHeld(down, 'LEFT SHIFT', 'RIGHT SHIFT'),
-      alt: modifierHeld(down, 'LEFT ALT', 'RIGHT ALT'),
-      meta: modifierHeld(down, 'LEFT META', 'RIGHT META'),
-    };
-    this.dispatch(payload);
+    // OS hooks repeat key-down while a key is held — fire only on the press.
+    if (this.heldKeys.has(e.keycode)) return;
+    this.heldKeys.add(e.keycode);
+    const key = this.keyNames.get(e.keycode);
+    if (!key) return; // a modifier alone, or a key no shortcut can name
+    this.dispatch({
+      key,
+      ctrl: e.ctrlKey,
+      shift: e.shiftKey,
+      alt: e.altKey,
+      meta: e.metaKey,
+    });
   }
 
   /** Fire the keystroke into every matching system_hotkey node. Exposed for

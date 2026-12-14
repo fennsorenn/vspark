@@ -16,8 +16,8 @@ von diesem Dienst empfangen — neue Follower, Abonnements, Chat-Befehle,
 Kanalpunkte-Einlösungen und mehr — und sie an deine Logik-Automatisierungen
 weitergeben.
 
-Du verwaltest Konten im Panel **Stream-Konten** (das Konto-Symbol in der
-oberen Leiste). Du kannst beliebig viele Konten verbinden; eines wird als
+Du verwaltest Konten unter **Einstellungen → Konten** (der Button
+**Einstellungen** in der oberen Leiste). Du kannst beliebig viele Konten verbinden; eines wird als
 **Standard**-Konto festgelegt und verwendet, wenn in einem Logik-Knoten kein
 bestimmtes Konto ausgewählt ist.
 
@@ -27,7 +27,7 @@ Für die Twitch-Verbindung musst du zunächst eine kostenlose Entwickler-App
 bei Twitch registrieren. Das dauert etwa zwei Minuten und muss nur einmal pro
 Projekt erledigt werden.
 
-1. Öffne das Panel **Stream-Konten** und klicke auf **+ App registrieren**.
+1. Öffne **Einstellungen → Konten** und klicke auf **+ App registrieren**.
 2. Folge der Schritt-für-Schritt-Anleitung — du wirst aufgefordert,
    `dev.twitch.tv/console/apps` aufzurufen, dort eine App zu erstellen und die
    **Client ID** sowie das **Client Secret** in vspark einzufügen.
@@ -48,7 +48,7 @@ StreamElements verwendet anstelle eines OAuth-Flusses einen JWT-Token.
 
 1. Gehe zu `streamelements.com/dashboard/account/channels` und kopiere deinen
    **JWT-Token** und deine **Kanal-ID**.
-2. Öffne in vspark **Stream-Konten** und klicke auf **+ StreamElements**.
+2. Öffne in vspark **Einstellungen → Konten** und klicke auf **+ StreamElements**.
 3. Füge JWT und Kanal-ID in das Formular ein, gib dem Konto eine Bezeichnung
    und klicke auf **Speichern**.
 

@@ -296,9 +296,14 @@ participant id and the roster cover them.
 > egress, pull-through at servers. First consumers: generated (TTS) audio on sound
 > cues (the HTTP route `GET /api/media/transient/<id>` is removed) and the
 > scene-scoped sound-cue copies for collaborators.
+> **Done** (branch `feature/streaming-blobs-export`, 2026-12-13): streaming, ranged
+> blob stores with windowed flow control and a backend disk-backed store
+> (`DiskBlobStore`), see [project-export-import.md](./project-export-import.md) Part 1.
+> First large consumer: project export / import.
 > **Remaining:** uploads, preset thumbnails, screenshots, local sound assets (still
-> on `/uploads`), peer asset transfer (`_blob_*`, removed in W7), a disk-backed
-> blob store, and the viewport loaders' hash → `blob:` URL resolver.
+> on `/uploads`), peer asset transfer (`_blob_*`, removed in W7), the viewport
+> loaders' hash → `blob:` URL resolver, and progressive pull-through (a server still
+> fetches a blob fully before serving it).
 
 Asset upload and download, peer transfer (`_blob_*`), preset thumbnails, screenshots.
 Viewport loaders take a hash → `blob:` URL resolver.

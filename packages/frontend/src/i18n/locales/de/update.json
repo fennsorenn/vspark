@@ -19,7 +19,6 @@
     "downloaded": "{{downloaded}} geladen"
   },
   "actions": {
-    "later": "Später",
     "updateNow": "Jetzt aktualisieren",
     "downloadingPct": "Wird geladen {{pct}} %",
     "downloading": "Wird geladen…"

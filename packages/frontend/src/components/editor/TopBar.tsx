@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Mic, Settings, Circle, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Mic, Settings, Volume2, VolumeX } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
@@ -8,12 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { MediaInputWindow } from '../MediaInputWindow';
 import { LearnedPreviewWindow } from '../LearnedPreviewWindow';
 import { ConnectionsWindow } from '../ConnectionsWindow';
-import { UpdateDialog } from './UpdateDialog';
-import { OverliveAccountsModal } from './OverliveAccountsModal';
-import { PluginsWindow, updateAvailable as pluginUpdateAvailable } from './PluginsWindow';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
-import type { PluginCatalogDoc } from '@vspark/shared/types';
-import { useServerStatus } from '../../mesh/runtime';
+import { SettingsWindow, usePluginBadge } from './SettingsWindow';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { HelpButton } from '../../help/HelpButton';
 import { useAssistantStore } from '../../store/assistantStore';
@@ -86,19 +81,10 @@ export function TopBar() {
       })
       .catch(() => {});
   }, [setMpMeta, setMpPeers]);
-  const updateOpen = useEditorStore((s) => s.updateDialogOpen);
-  const setUpdateOpen = useEditorStore((s) => s.setUpdateDialogOpen);
-  // Store-driven so the assistant can open it via a ui_action (open_window).
-  const accountsOpen = useEditorStore((s) => s.accountsModalOpen);
-  const setAccountsOpen = useEditorStore((s) => s.setAccountsModalOpen);
-  const pluginsOpen = useEditorStore((s) => s.pluginsModalOpen);
-  const setPluginsOpen = useEditorStore((s) => s.setPluginsModalOpen);
-  // Badge: an update is offered, or a change waits for a restart.
-  const pluginCatalog = useMeshAll(useCollection<PluginCatalogDoc>('plugin_catalog'));
-  const pluginHost = useServerStatus('plugins', 'main') as { restartRequired?: boolean } | undefined;
-  const pluginBadge = pluginHost?.restartRequired || pluginCatalog.some(pluginUpdateAvailable);
-  // Anchor the Updates popover under whichever control opened it.
-  const updateAnchorRef = useRef<HTMLButtonElement>(null);
+  const settingsOpen = useEditorStore((s) => s.settingsOpen);
+  const openSettings = useEditorStore((s) => s.openSettings);
+  // Badge on the settings button: plugin updates or a pending restart.
+  const pluginBadge = usePluginBadge();
 
   useEffect(() => {
     const ws = new WebSocket(
@@ -315,55 +301,10 @@ export function TopBar() {
             <span style={{ fontSize: 10 }}>{connected ? '●' : '○'}</span>
             {connected ? t('status.connected') : t('status.disconnected')}
           </div>
-          <button
-            className="vs-topbar-accounts"
-            style={{
-              background: '#2a2a2a',
-              border: '1px solid #3a3a3a',
-              color: '#ccc',
-              borderRadius: 5,
-              padding: '3px 10px',
-              cursor: 'pointer',
-              fontSize: 12,
-            }}
-            onClick={() => setAccountsOpen(true)}
-            title={t('accounts.title')}
-          >
-            <Circle
-              size={10}
-              fill="#a970ff"
-              color="#a970ff"
-              style={{ verticalAlign: '-1px', marginRight: 5 }}
-            />
-            {t('accounts.label')}
-          </button>
-          <button
-            className="vs-topbar-plugins"
-            style={{
-              background: '#2a2a2a',
-              border: '1px solid #3a3a3a',
-              color: '#ccc',
-              borderRadius: 5,
-              padding: '3px 10px',
-              cursor: 'pointer',
-              fontSize: 12,
-              position: 'relative',
-            }}
-            onClick={() => setPluginsOpen(true)}
-            title={t('plugins.title')}
-          >
-            {t('plugins.label')}
-            {pluginBadge && (
-              <span
-                aria-label={t('plugins.badge')}
-                style={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, borderRadius: 4, background: '#facc15' }}
-              />
-            )}
-          </button>
           {updateAvailable && (
             <button
               className="vs-topbar-update-available"
-              onClick={() => setUpdateOpen(true)}
+              onClick={() => openSettings('updates')}
               style={{
                 background: '#2a1a00',
                 border: '1px solid #f59e0b',
@@ -380,23 +321,38 @@ export function TopBar() {
           )}
           <button
             className="vs-topbar-settings"
-            ref={updateAnchorRef}
-            onClick={() => setUpdateOpen(true)}
+            onClick={() => openSettings()}
             style={{
-              background: 'none',
-              border: 'none',
-              color: '#555',
+              background: '#2a2a2a',
+              border: '1px solid #3a3a3a',
+              color: '#ccc',
+              borderRadius: 5,
+              padding: '3px 10px',
               cursor: 'pointer',
-              fontSize: 11,
-              padding: '0 2px',
+              fontSize: 12,
+              position: 'relative',
             }}
-            title={t('update.settingsTitle')}
+            title={t('settings.buttonTitle')}
           >
             <Settings
               size={13}
-              style={{ verticalAlign: '-2px', marginRight: 4 }}
+              style={{ verticalAlign: '-2px', marginRight: 5 }}
             />
-            {t('update.versionLabel')}
+            {t('settings.label')}
+            {pluginBadge && (
+              <span
+                aria-label={t('plugins.badge')}
+                style={{
+                  position: 'absolute',
+                  top: -3,
+                  right: -3,
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  background: '#facc15',
+                }}
+              />
+            )}
           </button>
           <AssistantToggle />
           <LanguageSwitcher compact />
@@ -411,16 +367,7 @@ export function TopBar() {
         />
       )}
       {connectionsMounted && <ConnectionsWindow visible={connectionsOpen} />}
-      {updateOpen && (
-        <UpdateDialog
-          onClose={() => setUpdateOpen(false)}
-          anchorRef={updateAnchorRef}
-        />
-      )}
-      {accountsOpen && (
-        <OverliveAccountsModal onClose={() => setAccountsOpen(false)} />
-      )}
-      {pluginsOpen && <PluginsWindow onClose={() => setPluginsOpen(false)} />}
+      {settingsOpen && <SettingsWindow />}
     </>
   );
 }

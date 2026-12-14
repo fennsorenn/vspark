@@ -54,12 +54,76 @@ Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
 **Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
 gespeichert.
 
+## Aktive und inaktive Projekte {#active}
+
+Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Es können
+beliebig viele Projekte gleichzeitig aktiv sein.
+
+Ein **inaktives** Projekt behält alles: Du kannst es öffnen, bearbeiten und
+exportieren. Aber nichts darin läuft: keine Verhalten (Tracking-Empfänger,
+Atmung, Lippensynchronisation …), keine Logikgraphen, Aktionen oder Hotkeys,
+keine Autoplay-Clips oder Medien und keine Verbindungen zu Twitch,
+StreamElements oder OBS. Viewer zeigen seine Szene weiterhin, aber nichts darin
+bewegt sich.
+
+Schalte ein Projekt aus, wenn du es gerade nicht nutzt – dann belastet es deinen
+Computer nicht und belegt keine Ports und Konten. Öffnest du ein inaktives
+Projekt, weist ein Streifen unter der oberen Leiste darauf hin; klicke dort auf
+**Aktivieren**, um es einzuschalten.
+
+## Projekte exportieren und importieren {#export-import}
+
+Um ein Projekt auf einen anderen Computer zu bringen, eine Sicherung anzulegen
+oder jemandem eine Kopie zu geben, klicke auf der Startseite in seiner Karte auf
+**Exportieren…**. Wähle, was in die Datei soll, und klicke auf
+**Exportieren**. vspark speichert eine `.vspark`-Datei:
+
+- **Projektdaten** — Szenen, Objekte, Verhalten, Logik, Aktionen, Vorlagen und
+  Einstellungen.
+- **Asset-Dateien** — die Modelle, Sounds, Animationen und Bilder des Projekts.
+- **Logins und Passwörter** — Konto-Tokens, App-Geheimnisse und das
+  OBS-Passwort. Das ist aus, solange du es nicht einschaltest. Ohne sie sind
+  deine Konten und Verbindungen trotzdem in der Datei, du meldest dich nach dem
+  Import aber neu an. Nimm Logins nur mit, wenn du die Datei für dich behältst.
+
+Eine Datei ohne Projektdaten ist ein **Asset-Paket**: nur die Dateien, um
+Modelle und Sounds weiterzugeben.
+
+Zum Importieren klicke oben auf der Startseite auf **Importieren…** und wähle
+eine `.vspark`-Datei. Eine Projektdatei wird zu einem **neuen Projekt**. Du
+kannst sie neben dem Projekt importieren, aus dem sie stammt, und so oft du
+willst. Bei einem Asset-Paket fragt vspark, zu welchem Projekt die Dateien
+hinzugefügt werden sollen.
+
+Ein importiertes Projekt startet **inaktiv** (siehe [Aktive und inaktive Projekte](#active)):
+Nichts darin läuft, bis du es einschaltest. Aktivierst du eine Kopie neben ihrem
+Original, wollen womöglich beide Tracking auf demselben Port empfangen: Schalte
+die Empfänger in einem der beiden aus oder lass eines der beiden inaktiv.
+
+Eine Datei aus einer neueren vspark-Version lässt sich nicht importieren.
+Aktualisiere vspark zuerst.
+
+## Einstellungen {#settings}
+
+**Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:
+
+- **Audio** — welche Seite den Ton deines Projekts spielt (siehe
+  [Tonausgabe](topic:audio#audio)).
+- **Konten** — deine Twitch- und StreamElements-Konten und OBS-Verbindungen
+  (siehe [Streaming](topic:streaming#what)).
+- **Updates** — die installierte Version, der Release-Kanal und Updates.
+- **Plugins** — Plugins installieren, aktualisieren und verwalten (siehe
+  [Plugins](topic:plugins#manage)).
+
+Ein gelber Punkt am Button oder an einem Tab zeigt, dass dort etwas auf dich
+wartet, zum Beispiel ein Plugin-Update.
+
 ## vspark aktualisieren {#updates}
 
 vspark sucht automatisch im Hintergrund nach Updates. Sobald eine neue Version
-verfügbar ist, erscheint eine Benachrichtigung in der oberen Leiste. Öffne das
-**Updates**-Panel (klicke auf die Versionsnummer oder die Benachrichtigungsmarke),
-um die Änderungen einzusehen und das Update zu installieren.
+verfügbar ist, erscheint eine Benachrichtigung in der oberen Leiste. Klicke darauf
+oder öffne **Einstellungen → Updates**, um die Änderungen einzusehen und das
+Update zu installieren.
 
 **Wie es funktioniert.** vspark lädt die neue Version im Hintergrund herunter,
 während du weiterarbeitest. Wenn der Download abgeschlossen ist, klicke auf

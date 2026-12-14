@@ -1,4 +1,3 @@
-import { type CSSProperties } from 'react';
 import { useLayerField } from '../../hooks/useMeshField';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,7 +14,7 @@ import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
-import { keyBetween } from '@vspark/shared/fracIndex';
+import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import { commitLayerPatch, commitLayerPath } from '../../mesh/layerWrites';
 import {
   DEFAULT_COMPOSE_WIDTH,
@@ -23,6 +22,30 @@ import {
   type PreviewBg,
 } from './ComposeView';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
+import { convertFontSize, layerPxSize, parentPxSize } from './composeHitTest';
+import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
+
+/** The anchor grid's symbols, by `<vertical>-<horizontal>`. */
+const ANCHOR_ICON: Record<string, string> = {
+  'top-left': '◰',
+  'top-center': '⬒',
+  'top-right': '◳',
+  'center-left': '◧',
+  'center-center': '▣',
+  'center-right': '◨',
+  'bottom-left': '◱',
+  'bottom-center': '⬓',
+  'bottom-right': '◲',
+};
+import {
+  textInput,
+  titleInput,
+  sectionHeader,
+  row,
+  label,
+  select,
+} from './composePropStyles';
+import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -33,58 +56,6 @@ import { compositeOf } from '../../mesh/composites';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
-
-const textInput: CSSProperties = {
-  width: '100%',
-  background: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '5px 8px',
-  fontSize: 13,
-  outline: 'none',
-  boxSizing: 'border-box',
-};
-
-const sectionHeader: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  color: '#888',
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  marginBottom: 8,
-  marginTop: 16,
-};
-
-const row: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-  marginBottom: 6,
-};
-
-const label: CSSProperties = {
-  fontSize: 12,
-  color: '#bbb',
-  width: 56,
-  flexShrink: 0,
-};
-
-const select: CSSProperties = {
-  background: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  color: '#e0e0e0',
-  borderRadius: 4,
-  padding: '3px 6px',
-  fontSize: 12,
-  outline: 'none',
-  // Fill the control column so selects share consistent left/right edges with
-  // the other fields instead of sizing to their text. In rows that hold two
-  // selects (units, anchor) each one takes an equal half.
-  flex: 1,
-  minWidth: 0,
-  boxSizing: 'border-box',
-};
 
 /** One stack-order step. Reordering is primarily drag-and-drop in the compose
  *  tree; these give a precise nudge without dragging. */
@@ -170,9 +141,7 @@ export function ComposeLayerProperties({
         l.rootComposeSceneId === layer.rootComposeSceneId &&
         (l.parentId ?? null) === (layer.parentId ?? null)
     )
-    .sort(
-      (a, b) => a.orderKey.localeCompare(b.orderKey) || a.id.localeCompare(b.id)
-    );
+    .sort(compareByOrder);
   const orderIdx = siblings.findIndex((l) => l.id === layer.id);
 
   /** Re-key this layer so it sits at `target` in the back→front sequence. */
@@ -221,8 +190,12 @@ export function ComposeLayerProperties({
   const unitOf = (key: UnitKey): 'px' | '%' =>
     layer.config[key] === '%' ? '%' : 'px';
 
+  /** The box this layer's '%' values and anchors measure against, in px: its
+   *  parent layer's, or the compose frame's for a top-level layer. */
+  const parentBox = () => parentPxSize(layer, composeLayers, frameW, frameH);
+
   /** Toggle a field's unit, converting the stored value so the on-screen size
-   *  stays the same (relative to the compose frame). */
+   *  stays the same (relative to the parent's box). */
   const setUnit = (
     field: 'x' | 'y' | 'width' | 'height',
     unitKey: UnitKey,
@@ -230,7 +203,9 @@ export function ComposeLayerProperties({
   ) => {
     const current = unitOf(unitKey);
     if (current === unit) return;
-    const basis = field === 'x' || field === 'width' ? frameW : frameH;
+    const box = parentBox();
+    const basis = field === 'x' || field === 'width' ? box.w : box.h;
+    if (basis <= 0) return;
     const value = layer[field];
     const converted =
       unit === '%'
@@ -240,6 +215,19 @@ export function ComposeLayerProperties({
       [field]: converted,
       config: { ...layer.config, [unitKey]: unit },
     } as Partial<ComposeLayerRecord>);
+  };
+
+  /** Switch the text's font size between px and % of the layer's height,
+   *  converting the value so the text keeps its size on screen. */
+  const setFontSizeUnit = (unit: 'px' | '%') => {
+    const current = layer.config.fontSizeUnit === '%' ? '%' : 'px';
+    if (current === unit) return;
+    const size =
+      typeof layer.config.fontSize === 'number' ? layer.config.fontSize : 16;
+    const { h } = layerPxSize(layer, composeLayers, frameW, frameH);
+    if (h <= 0) return;
+    const fontSize = convertFontSize(size, h, unit);
+    commit({ config: { ...layer.config, fontSize, fontSizeUnit: unit } });
   };
 
   // Compact unit toggle rendered inside a numeric field (right edge), so units
@@ -275,6 +263,40 @@ export function ComposeLayerProperties({
 
   // One of the four layer corners. Highlights the active anchor and sets both
   // axes at once.
+  /** Switch the anchor, converting x / y so the layer stays where it is. */
+  const setAnchor = (h: ComposeAnchorH, v: ComposeAnchorV) => {
+    if (layer.anchorH === h && layer.anchorV === v) return;
+    const box = parentBox();
+    const { w, h: hPx } = layerPxSize(layer, composeLayers, frameW, frameH);
+    const cfg = layer.config;
+    const toPx = (val: number, key: string, basis: number) =>
+      cfg[key] === '%' ? (val / 100) * basis : val;
+    const fromPx = (px: number, key: string, basis: number) =>
+      cfg[key] === '%'
+        ? basis > 0
+          ? Math.round((px / basis) * 10000) / 100
+          : px
+        : Math.round(px);
+    const left = edgeFromAnchor(
+      layer.anchorH,
+      toPx(layer.x, 'xUnit', box.w),
+      w,
+      box.w
+    );
+    const top = edgeFromAnchor(
+      layer.anchorV,
+      toPx(layer.y, 'yUnit', box.h),
+      hPx,
+      box.h
+    );
+    commit({
+      anchorH: h,
+      anchorV: v,
+      x: fromPx(anchorFromEdge(h, left, w, box.w), 'xUnit', box.w),
+      y: fromPx(anchorFromEdge(v, top, hPx, box.h), 'yUnit', box.h),
+    });
+  };
+
   const anchorBtn = (
     h: ComposeAnchorH,
     v: ComposeAnchorV,
@@ -285,9 +307,10 @@ export function ComposeLayerProperties({
     const active = layer.anchorH === h && layer.anchorV === v;
     return (
       <button
+        key={vsHandle}
         type="button"
         className={vsHandle}
-        onClick={() => commit({ anchorH: h, anchorV: v })}
+        onClick={() => setAnchor(h, v)}
         title={title}
         style={{
           width: 26,
@@ -338,12 +361,24 @@ export function ComposeLayerProperties({
             return <I size={18} />;
           })()}
         </span>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>{layer.name}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <input
+            type="text"
+            className="vs-layer-name title-input"
+            aria-label={t('properties.sectionName')}
+            title={t('properties.renameTitle')}
+            {...nameField.bind()}
+            style={titleInput}
+          />
           <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
             {scopeLabel}
           </div>
         </div>
+        <HelpButton
+          topic="compose"
+          anchor="layers"
+          tip={t('help.layerProperties')}
+        />
       </div>
 
       <CompositePartNote rtype="compose_layer" id={layer.id} />
@@ -388,28 +423,6 @@ export function ComposeLayerProperties({
           </label>
         )}
       </div>
-
-      <div
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        {t('properties.sectionName')}
-        <HelpButton
-          topic="compose"
-          anchor="layers"
-          tip={t('help.layerProperties')}
-        />
-      </div>
-      <input
-        type="text"
-        className="vs-layer-name"
-        {...nameField.bind()}
-        style={textInput}
-      />
 
       {layer.kind === 'camera_view' && (
         <>
@@ -529,37 +542,20 @@ export function ComposeLayerProperties({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, auto)',
+            gridTemplateColumns: 'repeat(3, auto)',
             gap: 3,
           }}
         >
-          {anchorBtn(
-            'left',
-            'top',
-            '◰',
-            t('properties.anchorTopLeft'),
-            'vs-layer-anchor-left-top'
-          )}
-          {anchorBtn(
-            'right',
-            'top',
-            '◳',
-            t('properties.anchorTopRight'),
-            'vs-layer-anchor-right-top'
-          )}
-          {anchorBtn(
-            'left',
-            'bottom',
-            '◱',
-            t('properties.anchorBottomLeft'),
-            'vs-layer-anchor-left-bottom'
-          )}
-          {anchorBtn(
-            'right',
-            'bottom',
-            '◲',
-            t('properties.anchorBottomRight'),
-            'vs-layer-anchor-right-bottom'
+          {(['top', 'center', 'bottom'] as const).flatMap((v) =>
+            (['left', 'center', 'right'] as const).map((h) =>
+              anchorBtn(
+                h,
+                v,
+                ANCHOR_ICON[`${v}-${h}`],
+                t(`properties.anchor.${v}-${h}`),
+                `vs-layer-anchor-${h}-${v}`
+              )
+            )
           )}
         </div>
       </div>
@@ -983,6 +979,15 @@ export function ComposeLayerProperties({
         </>
       )}
 
+      {layer.kind === 'frame' && (
+        <ComposeFrameProperties
+          layer={layer}
+          assets={assets}
+          commit={commit}
+          pickButton={pickBtn('images')}
+        />
+      )}
+
       {layer.kind === 'text' && (
         <>
           <div style={sectionHeader}>{t('properties.sectionText')}</div>
@@ -1002,12 +1007,22 @@ export function ComposeLayerProperties({
               }
               min={1}
               step={1}
-              precision={0}
+              precision={layer.config.fontSizeUnit === '%' ? 1 : 0}
               onChange={(v) =>
                 commit({ config: { ...layer.config, fontSize: v } })
               }
               style={{ flex: 1, minWidth: 0 }}
             />
+            <select
+              className="vs-text-fontsize-unit"
+              value={layer.config.fontSizeUnit === '%' ? '%' : 'px'}
+              onChange={(e) => setFontSizeUnit(e.target.value as 'px' | '%')}
+              title={t('properties.fontSizeUnitTitle')}
+              style={{ ...select, width: 52, marginLeft: 4 }}
+            >
+              <option value="px">px</option>
+              <option value="%">%</option>
+            </select>
           </div>
           <div style={row}>
             <span style={label}>{t('properties.labelColor')}</span>
@@ -1208,6 +1223,7 @@ export function ComposeSceneProperties({
     const config = { ...scene.config, previewBg: { ...pb, ...patch } };
     commitLayerPath(scene.id, 'config', config);
   };
+  const nameField = useLayerField<string>(scene.id, 'name', '');
   const obsWindow = scene.config?.obsWindowCapture === true;
   const runtime = useServerStatus('output_window', 'main') as
     | OutputWindowStatus
@@ -1219,6 +1235,15 @@ export function ComposeSceneProperties({
 
   return (
     <div style={{ padding: '4px 2px' }}>
+      <input
+        type="text"
+        className="vs-compose-scene-name title-input"
+        aria-label={t('properties.sectionName')}
+        title={t('properties.renameTitle')}
+        {...nameField.bind()}
+        style={{ ...titleInput, marginBottom: 6 }}
+      />
+
       <div style={sectionHeader}>{t('sceneProps.resolution')}</div>
       <VecInput
         className="vs-compose-resolution"

@@ -1,3 +1,4 @@
+import { useAudioOutput } from '../audio/output';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
@@ -30,6 +31,7 @@ import { useSceneFadeIn } from '../hooks/useSceneFadeIn';
 import { FrameBudget, FrameBudgetContext } from '../components/frameBudget';
 import { useComposeLayers, useComposeScenes } from '../mesh/compose';
 import { useSceneNode, useSceneNodes, useScenes } from '../mesh/nodes';
+import { useProjectDoc } from '../mesh/projects';
 
 function getT(components: Record<string, unknown> | undefined) {
   const t = components?.transform as
@@ -77,8 +79,16 @@ function ViewerContent() {
   }>();
   const { setProject, setActiveScene, selectComposeScene, assets } =
     useEditorStore();
-  // One-shot sounds (Play sound): the viewer is always audible.
-  useSoundCues(projectId, true);
+  // Project audio output: say what this page is, and play what the
+  // project's audio route gives it (audio/output.ts).
+  useAudioOutput(
+    projectId,
+    composeSceneId ? 'compose' : 'camera',
+    composeSceneId ?? nodeId ?? null
+  );
+  // One-shot sounds (Play sound): only on the page the route plays them on.
+  const cuesAudible = useEditorStore((s) => s.outputAudio.cues);
+  useSoundCues(projectId, cuesAudible);
   const nodes = useSceneNodes();
   // The camera with its live transform, so the output follows a camera drag.
   const liveCamNode = useSceneNode(nodeId);
@@ -112,18 +122,16 @@ function ViewerContent() {
     if (!projectId) return;
 
     api
-      .getProjects()
-      .then((projects) => {
-        const project = projects.find((p) => p.id === projectId);
-        if (project) setProject(project.id, project.name);
-      })
-      .catch(() => {});
-
-    api
       .getAssets(projectId)
       .then((rows) => useEditorStore.getState().setAssets(rows))
       .catch(() => {});
-  }, [projectId, composeSceneId, nodeId, setProject]);
+  }, [projectId, composeSceneId, nodeId]);
+
+  // The project's name, live from its document.
+  const projectDoc = useProjectDoc(projectId);
+  useEffect(() => {
+    if (projectDoc) setProject(projectDoc.id, projectDoc.name);
+  }, [projectDoc?.id, projectDoc?.name, setProject]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Activate the scene this link actually targets — for a single-camera link
   // that's the camera's own scene, not blindly the first one. Compose links

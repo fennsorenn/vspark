@@ -1,6 +1,11 @@
 import { SignalNode, type Event } from '@vspark/shared/signal';
 import { Node, type Emitter } from '@vspark/shared/node';
-import { eventIn, valueIn, valueOut, eventOut } from '@vspark/shared/node_decorators';
+import {
+  eventIn,
+  valueIn,
+  valueOut,
+  eventOut,
+} from '@vspark/shared/node_decorators';
 import type { ChatCommandEvent } from '@overlive/core';
 
 interface ChatCommandOut {
@@ -12,6 +17,8 @@ interface ChatCommandOut {
   isMod: boolean;
   isSub: boolean;
   isBroadcaster: boolean;
+  /** Holds the VIP badge (Twitch). */
+  isVip: boolean;
 }
 
 const EMPTY: ChatCommandOut = {
@@ -23,6 +30,7 @@ const EMPTY: ChatCommandOut = {
   isMod: false,
   isSub: false,
   isBroadcaster: false,
+  isVip: false,
 };
 
 /**
@@ -35,7 +43,7 @@ const EMPTY: ChatCommandOut = {
   label: 'Overlive Chat Command',
   description:
     'Fires when a chat message starts with the command prefix. Set "command" to filter to a single command name.',
-  tags: ["overlive"],
+  tags: ['overlive'],
   color: '#9146ff',
 })
 export class OverliveChatCommand extends Node {
@@ -48,13 +56,16 @@ export class OverliveChatCommand extends Node {
   @eventOut('event', 'Trigger') event!: Emitter<void>;
 
   @valueOut('username', 'String') username = (): string => this._out().username;
-  @valueOut('displayName', 'String') displayName = (): string => this._out().displayName;
+  @valueOut('displayName', 'String') displayName = (): string =>
+    this._out().displayName;
   @valueOut('command', 'String') commandOut = (): string => this._out().command;
   @valueOut('args', 'String') args = (): string => this._out().args; // space-joined
   @valueOut('text', 'String') text = (): string => this._out().text;
   @valueOut('isMod', 'Bool') isMod = (): boolean => this._out().isMod;
   @valueOut('isSub', 'Bool') isSub = (): boolean => this._out().isSub;
-  @valueOut('isBroadcaster', 'Bool') isBroadcaster = (): boolean => this._out().isBroadcaster;
+  @valueOut('isBroadcaster', 'Bool') isBroadcaster = (): boolean =>
+    this._out().isBroadcaster;
+  @valueOut('isVip', 'Bool') isVip = (): boolean => this._out().isVip;
 
   @eventIn('event', 'Any')
   onEvent(ev: Event<unknown>): void {
@@ -65,7 +76,8 @@ export class OverliveChatCommand extends Node {
       this.event.emit(undefined);
       return;
     }
-    if (wantCommand && payload.data.command.toLowerCase() !== wantCommand) return;
+    if (wantCommand && payload.data.command.toLowerCase() !== wantCommand)
+      return;
 
     this.setState({
       username: payload.data.username,
@@ -76,6 +88,7 @@ export class OverliveChatCommand extends Node {
       isMod: payload.data.isMod,
       isSub: payload.data.isSub,
       isBroadcaster: payload.data.isBroadcaster,
+      isVip: (payload.data.badges ?? []).some((b) => b.id === 'vip'),
     } satisfies ChatCommandOut);
     this.event.emit(undefined);
   }

@@ -28,6 +28,8 @@ test-assets/.cache/
 packages/frontend/vite.config.b.ts
 # runtime config written by the config route at the install dir
 packages/backend/config.json
+# mesh blob cache (emptied on every start)
+blob-cache/
 config.json
 # Learned Tracking runtime downloaded in dev (install dir = packages/backend)
 packages/backend/runtime/

@@ -8,8 +8,11 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 |------|-----------|---------|
 | `/` | Home | Project list and selection |
 | `/editor/:projectId` | Editor | Main workspace |
+| `/viewer/:projectId/compose/:composeSceneId` | Viewer | A compose scene's output (OBS browser source / output window) |
 | `/viewer/:projectId/:nodeId` | Viewer | Read-only 3D view |
 | `/media-input/:projectId` | MediaInput | Mic + camera capture page |
+| `/docs`, `/docs/:topic` | DocsPage | The help pages as a full page |
+| `/audio/:projectId` | AudioPage | Audio-only page of a project (audio modes `web` / `app`); see [audio-output.md](audio-output.md) |
 
 ## State — `store/editorStore.ts`
 
@@ -57,6 +60,9 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 
 **Clipboard**
 - `clipboardPayload: ClipboardPayload | null` — sync mirror of the OS clipboard for context-menu gating; see [clipboard.md](clipboard.md).
+
+**Audio output**
+- `outputAudio: {media, cues, sinkId}` — what this page plays according to the project's audio route, written by `useAudioOutput` (`src/audio/output.ts`); see [audio-output.md](audio-output.md)
 
 **Camera effects**
 - `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/hooks.ts`)
@@ -132,6 +138,8 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 
 **Forearm twist bones**: after the IK solve + pose application (`setNormalizedPose`/`update`) and before the spring updates, `driveForearmTwist(node.id)` (from `components/editor/twistBones.ts`) routes the `lowerArm` roll onto a forearm twist bone so it spreads along the forearm instead of pinching at the elbow. Setup/teardown run in an `AvatarNode` effect keyed on VRM load + the `node.properties.forceTwistBone` flag; the drive is a no-op when no twist bone is set up. Frontend-only, additive over the backend's `ARM_ROLL_UPPER_SHARE` split. See [twist-bones.md](twist-bones.md).
 
+**Spring-bone settling** (implemented; `components/editor/springSettle.ts`, used in `Viewport.tsx` `AvatarNode`): instead of the normal `springBoneManager.update(delta)`, a `SpringSettler` per avatar decides once per frame whether to fast-forward the spring bones (hair, clothes) with `settleSpringBones` — `SETTLE_SECONDS` (2 s) of physics in fixed `SETTLE_STEP` (1/60 s) steps — so they don't visibly fall and swing into place. It settles (a) on the first frame after a VRM loads, (b) again on the first pose (animation or tracking) within `POSE_WAIT` (3 s) of the load — later the hair is already moving and a settle would be a visible snap, and (c) with a reset to rest first when the model root moves more than `JUMP_DISTANCE` (0.5 m) in one frame, so the tails don't whip across the distance. Tests: `packages/frontend/test/springSettle.test.ts`.
+
 **Client-side pose watchdog**: `POSE_TIMEOUT_MS = Math.max(0.1, node.properties?.trackingGracePeriod ?? 2) * 1000`. It exists only to cover the **server→client leg** — pose updates that stop arriving without a matching transition message (e.g. a WS reconnect mid-deactivation); the tracking sources hold their own grace period server-side. Reading the node property rather than a hardcoded 2s is load-bearing: at a fixed window any longer server-side setting was overruled before it had elapsed, dropping the avatar to idle early. See [animation.md](animation.md) (Tracking-loss grace period).
 
 **Animation retargeting**: FBX/BVH bone names → VRM bone names. Supports Mixamo and UE4 rig conventions. World-space delta retargeting (not local-space — see memory `feedback_fbx_retargeting.md`).
@@ -161,17 +169,37 @@ timer's median delay 94ms → 0ms.
 Hidden nodes skip their per-frame work entirely (`components/editor/nodeActive.tsx`:
 a node is active only while it and every ancestor are visible).
 
-## TopBar + UpdateDialog — `components/editor/TopBar.tsx` + `components/editor/UpdateDialog.tsx`
+## TopBar — `components/editor/TopBar.tsx`
 
-TopBar checks update status on mount (`GET /api/update-status`). When an update is available it shows an amber "↑ Update" badge. A "⚙ ver" button is always visible and opens `UpdateDialog`.
+TopBar checks update status on mount (`GET /api/update-status`). When an update is available it shows an amber "↑ Update" badge (`vs-topbar-update-available`) that opens the Settings window on the Updates tab. The Settings button (`vs-topbar-settings`, labelled "Settings") is always visible and opens the Settings window on its last tab; it carries the plugin badge (`usePluginBadge()`). The former Accounts and Plugins top-bar buttons are gone (`vs-topbar-accounts` removed); Connections, media pickers, undo/redo, the assistant toggle and the audio preview switch stay in the top bar (**Decided (user):** Connections stays out of Settings).
 
 TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sound off", `vs-topbar-audio-preview`), which flips the session-only `editorAudioPreviewEnabled` store flag; see [media.md](media.md#audibility-gate).
 
-`UpdateDialog` is a floating panel (top-right, dark style matching MediaInputWindow):
+## Settings window — `components/editor/SettingsWindow.tsx`
+
+One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
+
+| Tab | Panel | Formerly |
+| --- | --- | --- |
+| Audio | `AudioPanel.tsx` (`AudioPanel`) — mode, scenes, audio page URL, app status, output device, "Playing now"; see [audio-output.md](audio-output.md) | (new, step 2) |
+| Accounts | `AccountsPanel.tsx` (`AccountsPanel`; still exports the shared row/button styles other files import) | `OverliveAccountsModal.tsx` |
+| Updates | `UpdatesPanel.tsx` (`UpdatesPanel`, prop `onBusyChange`) | `UpdateDialog.tsx` |
+| Plugins | `PluginsPanel.tsx` (`PluginsPanel`) | `PluginsWindow.tsx` |
+
+The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md).
+
+Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
+
+Esc / backdrop close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted.
+
+Assistant / MCP: the `open_window` names `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
+
+### Updates tab (`UpdatesPanel`)
 - Displays current version, latest version, and scrollable release notes.
 - **Channel selector**: dropdown for `stable` / `recent` / `experimental`; saves to `config.json` via `PUT /api/config`.
 - **Update Now flow**: `POST /api/update/download` → polls `GET /api/update-status` until `downloadReady` → `POST /api/update/apply` (server exits; client reloads on reconnect via `pendingReloadRef`).
-- **Later**: dismisses the dialog without downloading.
+
+Tests: `packages/frontend/test/settingsWindow.test.tsx`, `plugins.panel.test.tsx` (renamed from `plugins.window.test.tsx`); e2e `cov-preset-topbar`, `editor-overlive`, `cov-plugins`.
 
 ## Editor panels
 
@@ -205,7 +233,7 @@ Inspector for the selected node. Sections:
 
 **Manual calibration panel (implemented)**: `ManualCalibrationProps` (dispatcher case `manual_calibration`) lists ALL VRM bones (`VRM_BONE_NAMES`), each a collapsible section with **Multiplier** (X/Y/Z, default 1) and **Offset** (X/Y/Z, in degrees, default 0) `VecInput`s, a per-bone reset, a **Reset all** button, and a modified-bone marker (●) + count. Persists only non-default bone entries into behavior config `calibrations`. See [component-managers.md](component-managers.md) ManualCalibrationManager.
 
-**Expression limits panel (implemented)**: `BlendshapeLimiterProps` (dispatcher case `blendshape_limiter`) edits the behavior's `limits` rule set. Layout: a master **Limits active** switch + **Reset to defaults**, an *Exclusive groups* section (per-group card: enable, label, mode `suppress`/`normalize`, strength, then one row per member with its name patterns), a *Clamp rules* section (per-rule card: enable, label, driver, targets, min/max, threshold, ramp), and a collapsed *Raw JSON* section with **Apply**/**Discard** for copying a tuned configuration between avatars. Name patterns are edited with `NameListEditor` — removable chips plus an add-field backed by a shared `<datalist>` of the loaded avatar's real expression + morph-target names (via `assetMetaForNode` / `liveOrMetaList`, so it populates before the viewport loads the model), while still accepting a typed `*` wildcard the model list can't offer. The panel renders through `normalizeBlendshapeLimits`, so a malformed stored document shows as "fewer rules" rather than blowing up, and the JSON editor keeps its draft in local state until Apply so half-typed documents are never written. Controls carry `vs-bslimits-*` handles. See [component-managers.md](component-managers.md) BlendshapeLimiterManager.
+**Expression limits panel (implemented)**: `BlendshapeLimiterProps` (dispatcher case `blendshape_limiter`) edits the behavior's `limits` rule set. Layout: a master **Limits active** switch + **Reset to defaults**, an *Exclusive groups* section (per-group card: enable, label, mode `suppress`/`normalize`, strength, then one row per member with its name patterns), a *Clamp rules* section (per-rule card: enable, label, driver, targets, min/max, threshold, ramp), an *Emotion overlap* section (switch, strength, one row per emotion with a name, its spellings, a strength slider and remove ×, an **+ Add emotion** button, then the "Shifted shapes" names), and a collapsed *Raw JSON* section with **Apply**/**Discard** for copying a tuned configuration between avatars. Name patterns are edited with `NameListEditor` — removable chips plus an add-field backed by a shared `<datalist>` of the loaded avatar's real expression + morph-target names (via `assetMetaForNode` / `liveOrMetaList`, so it populates before the viewport loads the model), while still accepting a typed `*` wildcard the model list can't offer. The panel renders through `normalizeBlendshapeLimits`, so a malformed stored document shows as "fewer rules" rather than blowing up, and the JSON editor keeps its draft in local state until Apply so half-typed documents are never written. Controls carry `vs-bslimits-*` handles. See [component-managers.md](component-managers.md) BlendshapeLimiterManager.
 
 **Avatar section (implemented)**:
 - The inline animation-asset list (the grid of clickable animation buttons) was removed. Animations are picked via the bottom-dock **Animations** tab; the Avatar section's **Pick…** button only flashes that tab. The idle picker now writes a content-addressed `properties.animation.idle = { clipId, speed }` (it reads either the new shape or the legacy `components.animation.idleUrl`, but editing always writes the legacy shape + clears the migrated idle so the frontend lazy migration re-derives a fresh clip id — a single edit path). The offset input and the local pause/seek/stop transport were dropped; playback is driven by the synced `scheduled_animation` timeline. See [animation.md](animation.md).
@@ -227,7 +255,7 @@ Inspector for the selected node. Sections:
 **Base Animation picker (implemented)**:
 - New **Base Animation** control in the avatar Animation section — an animation picker (`vs-base-anim-url`), a clear button (`vs-base-anim-clear`), and a speed input (`vs-base-anim-speed`) plus a `HelpButton`. Persists `properties.animation.base = {url?, clipId?, speed?}` (distinct from `idle`): the base drives the anim layer while tracking is live, idle when tracking is absent. i18n keys `properties.avatar.baseAnimation` + `properties.help.baseAnimation` (EN/DE); help `{#base-animation}` in `avatar.md`. See [animation.md](animation.md).
 
-**Numeric inputs (implemented)**: `numericInputs.tsx` caps displayed precision at 3 decimals everywhere (`MAX_DISPLAY_DECIMALS`; an explicit `precision` prop is honoured but clamped to ≤3). Only the shown/editable text is rounded — the stored value keeps full precision.
+**Numeric inputs (implemented)**: `numericInputs.tsx` caps displayed precision at 3 decimals everywhere (`MAX_DISPLAY_DECIMALS`; an explicit `precision` prop is honoured but clamped to ≤3). Only the shown/editable text is rounded — the stored value keeps full precision. The mouse wheel steps a number field only while that field has focus; otherwise the wheel scrolls the panel. **Decided** (user, 2026-12-10): wheel-on-focus only, no setting.
 
 ### `AssetManager.tsx` (bottom dock)
 The bottom dock. Tabs (`BottomDockTab` in the store, persisted to localStorage

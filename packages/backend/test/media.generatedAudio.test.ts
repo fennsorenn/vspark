@@ -51,7 +51,7 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     });
   });
 
-  it('publishes a cue carrying a mesh blob reference to the audio', () => {
+  it('publishes a cue carrying a mesh blob reference to the audio', async () => {
     const m = new MediaControlManager();
     const cueId = m.playAudio('p1', wav, 'audio/wav', 3);
     expect(cueId).toBeTruthy();
@@ -64,7 +64,9 @@ describe('MediaControlManager.playAudio / stopCue', () => {
       volume: 1,
       audio: { $blob: hash, mime: 'audio/wav', size: wav.length },
     });
-    expect(Buffer.from(meshBlobs()!.get(hash)!.bytes).equals(wav)).toBe(true);
+    expect(
+      Buffer.from((await meshBlobs()!.fetch(hash)).bytes).equals(wav)
+    ).toBe(true);
   });
 
   it('stops a cue by id', () => {

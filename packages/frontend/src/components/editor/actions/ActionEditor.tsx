@@ -284,6 +284,7 @@ function ComposedForm({
           <CounterField
             value={options.counter}
             onSetting={scoped(onSetting, 'options')}
+            perUserAvailable={hasUserCooldown(tdef)}
           />
         </Section>
       )}

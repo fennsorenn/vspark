@@ -169,6 +169,8 @@ export const createProjectSchema = z
   .object({
     name: z.string().min(1),
     description: z.string().optional(),
+    /** Start switched on (default) or off. */
+    active: z.boolean().optional(),
   })
   .openapi('CreateProject');
 
@@ -176,6 +178,8 @@ export const updateProjectSchema = z
   .object({
     name: z.string().min(1).optional(),
     description: z.string().nullable().optional(),
+    /** Switch the project on or off: an inactive project runs nothing. */
+    active: z.boolean().optional(),
   })
   .openapi('UpdateProject');
 
@@ -248,7 +252,9 @@ export const createAssetBundleSchema = z
           relPath: z
             .string()
             .min(1)
-            .describe('Path within the bundle, e.g. "model.moc3" or "textures/00.png"'),
+            .describe(
+              'Path within the bundle, e.g. "model.moc3" or "textures/00.png"'
+            ),
           data: z.string().describe('Base64-encoded file contents'),
         })
       )
@@ -307,13 +313,14 @@ export const composeLayerKindSchema = z
     'group',
     'text',
     'feed',
+    'frame',
   ])
   .openapi('ComposeLayerKind');
 export const composeAnchorHSchema = z
-  .enum(['left', 'right'])
+  .enum(['left', 'center', 'right'])
   .openapi('ComposeAnchorH');
 export const composeAnchorVSchema = z
-  .enum(['top', 'bottom'])
+  .enum(['top', 'center', 'bottom'])
   .openapi('ComposeAnchorV');
 
 export const createComposeLayerSchema = z

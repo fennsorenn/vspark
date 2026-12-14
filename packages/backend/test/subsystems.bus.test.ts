@@ -30,8 +30,6 @@ import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
   dataFieldCollection,
   initMeshRuntime,
-  mediaControlCollection,
-  mediaControlParent,
   overrideCollection,
   soundCueCollection,
   overrideParent,
@@ -429,91 +427,35 @@ describe('MediaControlManager.playSound', () => {
 });
 
 describe('MediaControlManager', () => {
-  /** Commands seen by a peer holding the target. The collection is UNRETAINED,
-   *  so this observes rather than reads back a stored value — a command that is
-   *  still readable an hour later would be a command a late joiner replays. */
-  let seen: { targetId: string; command: unknown }[];
-
+  // Commands now update the target's shared playback document
+  // (media_playback); its behaviour is covered in media.playback.test.ts.
+  // These pin what is left of the old bus: no target, no mesh, no harm.
   beforeEach(() => {
     resetMeshRuntime();
-    initMeshRuntime(
-      createMeshPeer({
-        identity: { peerId: 'test-peer' },
-        models: MODELS,
-        transports: [],
-      })
-    );
-    seen = [];
-    mediaControlCollection()!.observe('**', (c) => {
-      const d = c.doc as { targetId: string; command: unknown } | undefined;
-      if (d) seen.push({ targetId: d.targetId, command: d.command });
-    });
-  });
-
-  it('publishes a command addressed to its target', () => {
-    const manager = new MediaControlManager();
-    manager.dispatch('compose_layer', 'layer-123', {
-      type: 'play',
-    } as import('@vspark/shared').MediaCommand);
-
-    expect(seen).toEqual([
-      { targetId: 'layer-123', command: { type: 'play' } },
-    ]);
-  });
-
-  it('parents the command to its target', () => {
-    // So a subtree grant on the scene routes it, exactly like the override and
-    // data-field documents on the same entity.
-    const manager = new MediaControlManager();
-    manager.dispatch('scene_node', 'node-9', {
-      type: 'play',
-    } as import('@vspark/shared').MediaCommand);
-    expect(
-      mediaControlParent({ targetKind: 'scene_node', targetId: 'node-9' })
-    ).toEqual({ rtype: 'scene_node', id: 'node-9' });
-  });
-
-  it('is not replayed to a peer that subscribes later', () => {
-    // The point of the UNRETAINED channel. A subscription snapshot carries
-    // only a collection's retained channel, so `play` an hour ago cannot fire
-    // on a tab that opens now — which is why media commands do NOT live on the
-    // `runtime` channel the overrides and data fields use.
-    expect(mediaControlCollection()!.retainedChannel).toBeUndefined();
   });
 
   it('dispatch is a no-op when targetId is an empty string', () => {
     const manager = new MediaControlManager();
-    manager.dispatch('compose_layer', '', {
-      type: 'stop',
-    } as import('@vspark/shared').MediaCommand);
-    expect(seen).toHaveLength(0);
-  });
-
-  it('dispatch without a store does not throw', () => {
-    resetMeshRuntime();
-    const manager = new MediaControlManager();
     expect(() =>
-      manager.dispatch('compose_layer', 'x', {
-        type: 'pause',
-      } as import('@vspark/shared').MediaCommand)
+      manager.dispatch('compose_layer', '', { action: 'stop' })
     ).not.toThrow();
   });
 
-  it('delivers every command type, in order', () => {
+  it('dispatch without a mesh does not throw', () => {
     const manager = new MediaControlManager();
-    const commands = [
-      { type: 'pause' },
-      { type: 'stop' },
-      { type: 'restart' },
-      { type: 'setVolume', value: 0.5 },
-      { type: 'mute', muted: true },
-    ] as import('@vspark/shared').MediaCommand[];
+    expect(() =>
+      manager.dispatch('compose_layer', 'x', { action: 'pause' })
+    ).not.toThrow();
+  });
 
-    for (const cmd of commands) manager.dispatch('compose_layer', 'tgt', cmd);
-
-    // Repeated commands to one target are a sequence, not an LWW collapse —
-    // the key is the target, and the channel is unstamped.
-    expect(seen.map((s) => s.command)).toEqual(commands);
+  it('the playback document hangs off its target, like overrides do', () => {
+    // So a subtree grant on the scene routes it to every peer holding it.
+    expect(
+      MODELS.media_playback.parent({
+        targetKind: 'scene_node',
+        targetId: 'node-9',
+      })
+    ).toEqual({ rtype: 'scene_node', id: 'node-9' });
   });
 });
 

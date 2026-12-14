@@ -12,6 +12,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
  *   vs-action-args-pattern, vs-action-min-rank, vs-action-cooldown-seconds,
  *   vs-action-cooldown-group, vs-action-user-cooldown, vs-action-counter-enabled,
  *   vs-action-counter-name, vs-action-counter-step, vs-action-counter-persistent,
+ *   vs-action-counter-per-user,
  *   vs-action-input, vs-action-placeholder, vs-action-account, vs-action-pattern,
  *   vs-action-keywords, vs-action-trigger, vs-action-payload-add,
  *   vs-action-payload-key, vs-action-payload-value, vs-action-payload-forward,
@@ -110,6 +111,8 @@ test('Actions: chat command trigger, options, reply step (REST-verified)', async
     .toMatchObject({ command: '!hug', aliases: 'cuddle snuggle', argsPattern: '^@?(?<target>\\w+)$', account: 'acc-bot' });
 
   // Options (values).
+  await editor.locator('.vs-action-min-rank').selectOption('vip');
+  await expect.poll(async () => (await read())?.settings.options?.minRank).toBe('vip');
   await editor.locator('.vs-action-min-rank').selectOption('mod');
   await commit(editor.locator('.vs-action-cooldown-seconds'), '30');
   await commit(editor.locator('.vs-action-cooldown-group'), 'fun');
@@ -119,13 +122,14 @@ test('Actions: chat command trigger, options, reply step (REST-verified)', async
   await commit(editor.locator('.vs-action-counter-name'), 'hugs');
   await commit(editor.locator('.vs-action-counter-step'), '2');
   await editor.locator('.vs-action-counter-persistent').click();
+  await editor.locator('.vs-action-counter-per-user').click();
   await expect
     .poll(async () => (await read())?.settings.options)
     .toMatchObject({
       minRank: 'mod',
       cooldown: { seconds: 30, group: 'fun' },
       userCooldown: { seconds: 60 },
-      counter: { enabled: true, name: 'hugs', step: 2, persistent: false },
+      counter: { enabled: true, name: 'hugs', step: 2, persistent: false, perUser: true },
     });
 
   // Reply step (values).

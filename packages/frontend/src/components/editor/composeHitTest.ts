@@ -1,4 +1,6 @@
+import { compareByOrder } from '@vspark/shared/fracIndex';
 import type { ComposeLayerRecord } from '../../store/editorStore';
+import { edgeFromAnchor } from './composeAnchor';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
  *  can resolve the stage's current (on-screen, already-scaled) bounding rect
@@ -73,8 +75,8 @@ function childFrame(parent: LayerFrame, layer: ComposeLayerRecord): LayerFrame {
 
   // Anchored offset → top-left within the parent box (origin at parent's
   // top-left corner, in the parent's un-rotated local coordinates).
-  const left = layer.anchorH === 'left' ? x : pw - x - w;
-  const top = layer.anchorV === 'top' ? y : ph - y - h;
+  const left = edgeFromAnchor(layer.anchorH, x, w, pw);
+  const top = edgeFromAnchor(layer.anchorV, y, h, ph);
 
   // Offset of this layer's centre from the parent's centre, in parent-local px.
   const ox = left + w / 2 - pw / 2;
@@ -185,17 +187,90 @@ export function layersAtClientPoint(
   const vh = viewportRect.height / s;
   if (px < 0 || py < 0 || px > vw || py > vh) return [];
   const byId = new Map(layers.map((l) => [l.id, l] as const));
-  // Descending orderKey → front-most first, which is what a "topmost hit"
-  // caller wants. (This sorted ASCENDING while the paint order was ascending
-  // too, so it used to return the BACK-most layer first — a leftover from the
-  // signed model, where the more-negative sceneOrder really was in front.)
-  const ordered = [...layers].sort(
-    (a, b) => b.orderKey.localeCompare(a.orderKey) || b.id.localeCompare(a.id)
-  );
+  // Front-most first, which is what a "topmost hit" caller wants. Siblings
+  // paint by (orderKey, id), and a group's children paint inside the group's
+  // own slot — so rank by the whole (orderKey, id) path from the root, not one
+  // flat sort across nesting levels (a back group's child is still behind a
+  // front sibling of that group). A layer paints over its own ancestors.
+  const pathOf = (l: ComposeLayerRecord): ComposeLayerRecord[] => {
+    const path: ComposeLayerRecord[] = [];
+    for (
+      let cur: ComposeLayerRecord | undefined = l, guard = 0;
+      cur && guard < 64;
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined, guard++
+    )
+      path.unshift(cur);
+    return path;
+  };
+  const paths = new Map(layers.map((l) => [l.id, pathOf(l)] as const));
+  const comparePaths = (a: ComposeLayerRecord, b: ComposeLayerRecord) => {
+    const pa = paths.get(a.id)!;
+    const pb = paths.get(b.id)!;
+    for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+      const c = compareByOrder(pa[i]!, pb[i]!);
+      if (c) return c;
+    }
+    return pa.length - pb.length;
+  };
+  const ordered = [...layers].sort((a, b) => comparePaths(b, a));
   const out: string[] = [];
   const viewport = { width: vw, height: vh };
   for (const l of ordered) {
     if (pointInLayer(viewport, l, px, py, byId)) out.push(l.id);
   }
   return out;
+}
+
+/** A layer's box size in px: its width/height resolved through the '%' units
+ *  of it and its ancestors, down from the compose frame (`frameW` × `frameH`). */
+export function layerPxSize(
+  layer: ComposeLayerRecord,
+  layers: readonly ComposeLayerRecord[],
+  frameW: number,
+  frameH: number
+): { w: number; h: number } {
+  const chain: ComposeLayerRecord[] = [];
+  const seen = new Set<string>();
+  let cur: ComposeLayerRecord | undefined = layer;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    chain.unshift(cur);
+    const pid: string | null | undefined = cur.parentId;
+    cur = pid ? layers.find((l) => l.id === pid) : undefined;
+  }
+  let w = frameW;
+  let h = frameH;
+  for (const l of chain) {
+    w = toPx(l.width, l.config, 'widthUnit', w);
+    h = toPx(l.height, l.config, 'heightUnit', h);
+  }
+  return { w, h };
+}
+
+/** A font size converted between px and % of a box `height` px tall, keeping
+ *  the same size on screen (% to one decimal, px whole and at least 1). */
+export function convertFontSize(
+  size: number,
+  height: number,
+  to: 'px' | '%'
+): number {
+  return to === '%'
+    ? Math.round((size / height) * 1000) / 10
+    : Math.max(1, Math.round((size / 100) * height));
+}
+
+/** The px size of the box a layer's '%' values and anchors measure against:
+ *  its parent layer's box, or the compose frame for a top-level layer. */
+export function parentPxSize(
+  layer: ComposeLayerRecord,
+  layers: readonly ComposeLayerRecord[],
+  frameW: number,
+  frameH: number
+): { w: number; h: number } {
+  const parent = layer.parentId
+    ? layers.find((l) => l.id === layer.parentId)
+    : undefined;
+  if (!parent || parent.kind === 'compose_scene')
+    return { w: frameW, h: frameH };
+  return layerPxSize(parent, layers, frameW, frameH);
 }

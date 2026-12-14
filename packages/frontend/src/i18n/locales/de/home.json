@@ -1,6 +1,7 @@
 {
   "header": {
-    "newProject": "+ Neues Projekt"
+    "newProject": "+ Neues Projekt",
+    "import": "Importieren…"
   },
   "form": {
     "title": "Neues Projekt",
@@ -17,7 +18,11 @@
   },
   "card": {
     "open": "Öffnen",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "export": "Exportieren…",
+    "active": "Aktiv",
+    "inactive": "Inaktiv",
+    "activeHint": "Schaltet das Projekt ein oder aus. Ein inaktives Projekt behält seine Daten, aber nichts darin läuft."
   },
   "confirm": {
     "delete": "Projekt „{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden."
@@ -27,7 +32,46 @@
     "deleteFailed": "Projekt konnte nicht gelöscht werden"
   },
   "help": {
-    "overview": "Erfahre, wie vspark-Projekte funktionieren und wie du loslegen kannst."
+    "overview": "Erfahre, wie vspark-Projekte funktionieren und wie du loslegen kannst.",
+    "archive": "So funktionieren Export und Import von Projekten.",
+    "active": "Was aktive und inaktive Projekte sind."
   },
-  "defaultSceneName": "Hauptszene"
+  "defaultSceneName": "Hauptszene",
+  "archive": {
+    "export": {
+      "title": "„{{name}}“ exportieren",
+      "data": "Projektdaten",
+      "dataHint": "Szenen, Objekte, Verhalten, Logik, Aktionen, Vorlagen und Einstellungen",
+      "assets": "Asset-Dateien",
+      "assetsHint": "Modelle, Sounds, Animationen und Bilder",
+      "secrets": "Logins und Passwörter",
+      "secretsHint": "Konto-Tokens, App-Geheimnisse und das OBS-Passwort. Nimm sie nur mit, wenn du die Datei für dich behältst.",
+      "assetPackNote": "Ohne Projektdaten ist die Datei ein Asset-Paket: Beim Import kommen die Dateien in ein Projekt.",
+      "start": "Exportieren",
+      "cancel": "Abbrechen",
+      "packing": "Wird gepackt…",
+      "downloading": "Wird heruntergeladen… {{percent}} %",
+      "done": "„{{filename}}“ gespeichert."
+    },
+    "import": {
+      "reading": "Datei wird gelesen… {{percent}} %",
+      "importing": "Wird importiert…",
+      "done": "„{{name}}“ importiert.",
+      "doneAssets_one": "{{count}} Datei zu „{{name}}“ hinzugefügt.",
+      "doneAssets_other": "{{count}} Dateien zu „{{name}}“ hinzugefügt.",
+      "pickTarget": "Diese Datei enthält nur Asset-Dateien. Zu welchem Projekt sollen sie hinzugefügt werden?",
+      "addAssets": "Dateien hinzufügen",
+      "cancel": "Abbrechen"
+    },
+    "error": {
+      "offline": "Keine Verbindung zum vspark-Server.",
+      "not_found": "Das Projekt wurde nicht gefunden.",
+      "nothing_selected": "Wähle Projektdaten, Asset-Dateien oder beides.",
+      "not_an_archive": "Das ist keine vspark-Projektdatei.",
+      "newer_version": "Diese Datei stammt aus einer neueren vspark-Version. Aktualisiere vspark, um sie zu importieren.",
+      "no_target_project": "Wähle ein Projekt für die Asset-Dateien.",
+      "too_large": "Die Datei ist zu groß oder es ist nicht genug Speicherplatz frei.",
+      "failed": "Etwas ist schiefgelaufen: {{message}}"
+    }
+  }
 }

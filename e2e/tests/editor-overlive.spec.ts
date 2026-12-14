@@ -9,7 +9,7 @@ import type { APIRequestContext } from '@playwright/test';
  *   Seed a project, open the editor, click the Accounts TopBar button, and
  *   assert the OverliveAccountsModal renders with its title ("Stream Accounts"),
  *   both section headings ("TWITCH APPS", "ACCOUNTS"), and the empty-state text
- *   for each section.  Close the modal via the × button and assert it disappears.
+ *   for each section.  Close the Settings window via the × button and assert it disappears.
  *
  * Flow 2 — Register App sub-dialog (local UI only, no external call)
  *   From within the open modal click "+ Register App" and assert the
@@ -44,12 +44,11 @@ import type { APIRequestContext } from '@playwright/test';
 // Helper: open the Accounts modal (assumes the editor is already loaded)
 // ---------------------------------------------------------------------------
 async function openAccountsModal(page: import('@playwright/test').Page) {
-  // Its handle, not its label: the button's purple dot used to be a 🟣 in the
-  // text (which this matched on) and is now an SVG icon, so the accessible name
-  // is plain "Accounts".
-  const btn = page.locator('.vs-topbar-accounts');
+  // Accounts is a tab of the Settings window.
+  const btn = page.locator('.vs-topbar-settings');
   await expect(btn).toBeVisible();
   await btn.click();
+  await page.locator('.vs-settings-tab-accounts').click();
 
   // The modal title is the i18n key accounts.title = "Stream Accounts".
   // The <h2> also contains a HelpButton child so its full text is
@@ -100,8 +99,8 @@ test('overlive: modal opens, shows empty-state sections, and closes', async ({
     })
   ).toBeVisible();
 
-  // Close via × button (title="Close")
-  const closeBtn = page.locator('button[title="Close"]');
+  // Close the Settings window via its × button
+  const closeBtn = page.locator('.vs-settings-close');
   await expect(closeBtn).toBeVisible();
   await closeBtn.click();
 

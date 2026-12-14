@@ -45,12 +45,68 @@ generated speech. Viewers always play audio, whatever the button says.
 Use the language selector in the top bar to switch between **English** and
 **Deutsch**. Your choice is remembered the next time you open vspark.
 
+## Active and inactive projects {#active}
+
+Each project on the start page has an **Active** switch. Any number of projects
+can be active at once.
+
+An **inactive** project keeps everything: you can open it, edit it and export
+it. But nothing in it runs: no behaviors (tracking receivers, breathing, lip
+sync…), no logic graphs, actions or hotkeys, no autoplay clips or media, and no
+Twitch, StreamElements or OBS connections. Viewers still show its scene, but
+nothing in it moves.
+
+Switch a project off when you are not using it, so it doesn't use your computer
+or hold on to ports and accounts. When you open an inactive project, a strip
+under the top bar says so; click **Activate** there to switch it on.
+
+## Exporting and importing projects {#export-import}
+
+To move a project to another computer, keep a backup, or give a copy to
+someone, click **Export…** on its card on the start page. Choose what goes into
+the file, then click **Export**. vspark saves a `.vspark` file:
+
+- **Project data** — scenes, objects, behaviors, logic, actions, presets and
+  settings.
+- **Asset files** — the models, sounds, animations and images of the project.
+- **Logins and passwords** — account tokens, app secrets and the OBS password.
+  This is off unless you turn it on. Without it, your accounts and connections
+  are still in the file, but you log in again after importing. Only include
+  logins if you keep the file to yourself.
+
+A file without project data is an **asset pack**: just the files, for sharing
+models and sounds.
+
+To import, click **Import…** at the top of the start page and pick a `.vspark`
+file. A project file becomes a **new project**. You can import it next to the
+project it came from, and as often as you like. When you import an asset pack,
+vspark asks which project the files should go into.
+
+An imported project starts **inactive** (see [Active and inactive projects](#active)):
+nothing in it runs until you switch it on. If you activate a copy next to its
+original, both may try to receive tracking on the same port: turn the receivers
+off in one of them, or keep one of the two inactive.
+
+A file from a newer vspark version can't be imported. Update vspark first.
+
+## Settings {#settings}
+
+**Settings** in the top bar opens one window with a tab for each area:
+
+- **Audio** — which page plays your project's sound (see [Audio output](topic:audio#audio)).
+- **Accounts** — your Twitch and StreamElements accounts and OBS connections
+  (see [Streaming](topic:streaming#what)).
+- **Updates** — the installed version, the release channel and updates.
+- **Plugins** — install, update and manage plugins (see [Plugins](topic:plugins#manage)).
+
+A yellow dot on the button or a tab means something waits for you there, such as
+a plugin update.
+
 ## Updating vspark {#updates}
 
 vspark checks for updates automatically in the background. When a new version
-is available, a notification appears in the top bar. Open the **Updates** panel
-(click the version number or the notification badge) to see what has changed and
-install the update.
+is available, a notification appears in the top bar. Click it, or open
+**Settings → Updates**, to see what has changed and install the update.
 
 **How it works.** vspark downloads the new version in the background while you
 keep working. When the download is complete, click **Update Now** to apply it.

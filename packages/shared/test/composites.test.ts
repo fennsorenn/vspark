@@ -291,11 +291,31 @@ describe('alert settings', () => {
     expect(w.write(ALERT_COMPOSITE, 'fontFamily', 'serif')).toHaveLength(1);
   });
 
+  it('shows the font size unit the caption uses', () => {
+    const w = alertWorld();
+    const fontSize = ALERT_COMPOSITE.settings.find(
+      (s) => s.key === 'fontSize'
+    )!;
+    expect(fontSize.unit?.(w.view())).toBe('px');
+    w.docs.cap.config = { ...(w.docs.cap.config as Doc), fontSizeUnit: '%' };
+    expect(fontSize.unit?.(w.view())).toBe('%');
+    delete w.docs.cap;
+    expect(fontSize.unit?.(w.view())).toBeUndefined();
+  });
+
   it('shows a setting as unavailable when its part is gone, and skips it on write', () => {
     const w = alertWorld();
     delete w.docs.snd;
     expect(w.read(ALERT_COMPOSITE, 'volume')).toBeUndefined();
     expect(w.write(ALERT_COMPOSITE, 'volume', 0.5)).toEqual([]);
+  });
+
+  it('a new Gift alert shows gift bombs, a new Sub alert skips gifted subs', () => {
+    const w = alertWorld();
+    w.write(ALERT_COMPOSITE, 'trigger', 'gift');
+    expect(w.read(ALERT_COMPOSITE, 'giftSize')).toBe('multiple');
+    w.write(ALERT_COMPOSITE, 'trigger', 'sub');
+    expect(w.read(ALERT_COMPOSITE, 'gift')).toBe('false');
   });
 
   it('switches the trigger by replacing the head node and its edges', () => {
@@ -1164,6 +1184,63 @@ describe('demo data', () => {
     const live = { label: 'Subs' };
     expect(feedFieldsWithDemo(goal, { type: 'goal', parts: {} }, live)).toBe(
       live
+    );
+  });
+});
+
+describe('look settings added after a widget was placed', () => {
+  // A recent-events panel placed before the row look settings existed: the
+  // list look's code without the --w-row … declarations.
+  const preset = RECENT_EVENTS_COMPOSITE.settings
+    .find((s) => s.control === 'template')!
+    .presets!.find((p) => p.id === 'list')!;
+  const oldCss = preset.css.replace(
+    /--w-(row|radius|gap|pad|weight|shadow)\s*:[^;}]*;\s*/g,
+    ''
+  );
+  const panel = () => ({
+    root: {
+      id: 'root',
+      config: {
+        template: preset.template,
+        css: writeCssVar(oldCss, '--w-accent', '#ff00ff'),
+        composite: {
+          type: 'recent_events',
+          parts: { panel: 'root', flow: 'g' },
+        },
+      },
+    },
+    g: { id: 'g', descriptor: { nodes: {}, edges: {} } },
+  });
+
+  it('reads the default and still matches its look', () => {
+    const w = world(panel(), 'root', 'compose_layer');
+    expect(readCssVar(oldCss, '--w-row')).toBeUndefined();
+    expect(w.read(RECENT_EVENTS_COMPOSITE, 'rowColor')).toBe('#0000008c');
+    expect(
+      matchTemplatePreset([preset], {
+        template: preset.template,
+        css: oldCss,
+      })?.id
+    ).toBe('list');
+  });
+
+  it('writing one brings the widget up to the look, keeping its values', () => {
+    const w = world(panel(), 'root', 'compose_layer');
+    w.write(RECENT_EVENTS_COMPOSITE, 'rowColor', '#123456');
+    const css = (w.docs.root!.config as Doc).css as string;
+    expect(readCssVar(css, '--w-row')).toBe('#123456');
+    expect(readCssVar(css, '--w-accent')).toBe('#ff00ff');
+    expect(css).toContain('background:var(--w-row)');
+  });
+
+  it('custom code gets the declaration added', () => {
+    const docs = panel();
+    (docs.root.config as Doc).css = '.mine { color:red; }';
+    const w = world(docs, 'root', 'compose_layer');
+    w.write(RECENT_EVENTS_COMPOSITE, 'rowGap', '12px');
+    expect(readCssVar((w.docs.root!.config as Doc).css, '--w-gap')).toBe(
+      '12px'
     );
   });
 });

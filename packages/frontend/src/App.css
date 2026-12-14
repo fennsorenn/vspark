@@ -43,3 +43,17 @@ html, body, #root {
     outline: 2px solid rgba(99, 179, 255, 0.9);
   }
 }
+
+/* A name shown as a heading that edits in place (compose layer / scene
+   settings): frameless until hovered or focused. */
+.title-input {
+  background: transparent;
+  border: 1px solid transparent;
+}
+.title-input:hover {
+  border-color: #3a3a3a;
+}
+.title-input:focus {
+  border-color: #4a7fbf;
+  background: #2a2a2a;
+}

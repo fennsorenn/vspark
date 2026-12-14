@@ -260,9 +260,12 @@ export type ComposeLayerKind =
   | 'browser'
   | 'text'
   | 'feed'
+  | 'frame'
   | 'group';
-export type ComposeAnchorH = 'left' | 'right';
-export type ComposeAnchorV = 'top' | 'bottom';
+/** Which edge of the parent x / y measure from; `center`: the offset of the
+ *  layer's centre from the parent's centre. */
+export type ComposeAnchorH = 'left' | 'center' | 'right';
+export type ComposeAnchorV = 'top' | 'center' | 'bottom';
 
 export interface ComposeLayer {
   id: string;
@@ -804,6 +807,58 @@ export type ObsCommand = {
   target: 'current' | 'new';
   sceneName?: string;
 };
+
+/**
+ * A request on the `project_archive` collection (control channel), from a tab
+ * to its own server: export a project to a `.vspark` file, or import one
+ * (dev-notes/plans/project-export-import.md). The file travels as a mesh blob
+ * both ways (`BlobRefValue`).
+ *
+ * Export: `data`, `assets` and `secrets` choose what goes in; a file without
+ * data is an asset pack. Import: a project file becomes a new project (fresh
+ * ids); an asset pack adds its files to `targetProjectId`.
+ */
+export type ProjectArchiveCommand =
+  | {
+      action: 'export';
+      projectId: string;
+      data: boolean;
+      assets: boolean;
+      secrets: boolean;
+    }
+  | {
+      action: 'import';
+      file: BlobRefValue;
+      /** Where an asset pack's files go (ignored for a project file). */
+      targetProjectId?: string;
+    };
+
+/** Why a `project_archive` request failed (`home:archive.error.*`). */
+export type ProjectArchiveError =
+  | 'offline'
+  | 'not_found'
+  | 'nothing_selected'
+  | 'not_an_archive'
+  | 'newer_version'
+  | 'no_target_project'
+  | 'too_large'
+  | 'failed';
+
+/** The reply to a `project_archive` request. */
+export interface ProjectArchiveReply {
+  ok: boolean;
+  error?: ProjectArchiveError | string;
+  message?: string;
+  /** Export: the file, and a name to save it under. */
+  file?: BlobRefValue;
+  filename?: string;
+  /** Import: what the file was, and the project it went into. */
+  kind?: 'project' | 'assets';
+  projectId?: string;
+  projectName?: string;
+  /** Import: how many asset files were written. */
+  assetCount?: number;
+}
 
 /** Why an `obs_command` failed (`obs:addToObs.error.*` in the editor). */
 export type ObsCommandError =

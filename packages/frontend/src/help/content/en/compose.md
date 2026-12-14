@@ -19,21 +19,35 @@ To start a new layout from an existing one, right-click the scene and choose
 such as alerts with their logic and animations, and works on its own: changes
 to the copy don't affect the original.
 
+To rename a scene, select it and click its name at the top of its settings.
+
 ## Layers {#layers}
 
-A layer is one flat element in your Compose Scene. There are four kinds:
+A layer is one flat element in your Compose Scene. Among the kinds:
 
 - **Image** — a still picture from your assets. Use it for frames, logos, or
   any static graphic that sits over the 3D render.
-- **Video** — a video file that plays back in the layout. Supports autoplay,
-  looping, and chroma-key (green-screen removal).
+- **Video** — a video file that plays back in the layout. Supports autoplay
+  (starts when the layer becomes visible — with an OBS connection, when OBS
+  switches to a scene showing it), looping, and chroma-key (green-screen
+  removal). Every viewer shows the same moment of it; which page plays its
+  sound is set in [Audio output](topic:audio#audio).
 - **Browser source** — a live webpage rendered inside a layer. Useful for
   alert boxes, donation tickers, or any web-based overlay tool.
 - **Template / feed** — a dynamic layer powered by data from your stream (see
   [Feed layers](#feed) below).
+- **Frame** — only a frame, drawn around the layer's box (see
+  [Frames](#frames) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
-the right.
+the right. To rename it, click its name at the top of the settings.
+
+To add a picture, video or sound, drag it from the asset drawer at the bottom
+(or from your desktop) onto the layer tree or the preview. Dropped **onto** a
+layer of the same kind — an image onto an image layer — it **replaces** that
+layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
+group, it goes into the group. Tiles from the Create palette can be dropped onto
+the preview too, and the new layer appears where you drop it.
 
 ## Layer ordering {#ordering}
 
@@ -64,10 +78,20 @@ Select a layer and use the **Properties** panel to set its position, size, and
 rotation. All values default to pixels, but you can switch to percentage units
 to make a layer scale with the output resolution.
 
-The **Anchor** setting controls which corner or edge of the layer is treated as
-its reference point when you type a position. For example, anchoring to the
-bottom-right corner and setting X/Y to zero snaps the layer to the bottom-right
-of the canvas.
+Percent is always relative to the layer's parent: a top-level layer measures
+against the canvas, a layer nested in a group against the group's box, so it
+scales when the group is resized. Switching a value between px and % keeps the
+layer where it is. A **text** layer's font size can be in **%**
+too — percent of the layer's height — so the text grows and shrinks with its
+layer.
+
+The **Anchor** setting controls which corner, edge or centre of the parent (the
+canvas, for a top-level layer) X/Y measure from. For example, anchoring to the
+bottom-right corner and setting X/Y to zero puts the layer in the bottom-right
+corner. With a **centre** anchor, X/Y are the distance from the parent's centre to
+the layer's centre, so X/Y = 0 centres the layer — and it stays centred when the
+parent changes size. Switching the anchor keeps the layer where it is; only the
+numbers change.
 
 When you drag **or resize** a layer in the preview it **snaps** to the centre and
 edges of its parent (the whole canvas, for a top-level layer): the layer's own
@@ -130,7 +154,24 @@ Static visual styles can be added in the **Styles (CSS)** field; dynamic styles
 (colours or sizes that change with the data) go inline inside the template
 markup itself.
 
-## OBS window capture {#obs-window-capture}
+## Frames {#frames}
+
+A **Frame** layer draws only a frame around its box — put it over a camera view
+or an image to frame it. Add one from the Create palette, then size it like any
+other layer. It has two modes:
+
+- **Style (CSS)** — pick **Solid**, **Dashed**, **Double**, **Glow** or
+  **Gradient**, then the **Colour** (two for a gradient), the **Thickness** and
+  the **Corners** (rounding; a gradient frame always has square corners). With
+  **Custom CSS** you write the frame's CSS yourself, for example
+  `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
+- **9-slice image** — use a picture of a frame. **Slice** says how many pixels
+  of the picture's top, right, bottom and left edge are the corners and sides:
+  the corners keep their shape, the sides stretch (or repeat, under **Sides**)
+  to fit the layer, so the frame works at any size. **Width** is how wide the
+  frame is drawn. Drop an image from the asset drawer onto the frame to use it.
+
+
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast
 viewer link). That works well, but all Browser Sources in OBS share one

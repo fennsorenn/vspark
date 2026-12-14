@@ -29,6 +29,7 @@ import { SignalGraph } from '../signal/engine.js';
 import { NODE_REGISTRY } from '../signal/registry.js';
 import { Clock } from '../signal/nodes/clock.js';
 import { getDb } from '../db/index.js';
+import { isProjectActive } from '../projects/activation.js';
 import { toGraphDescriptor } from '@vspark/shared/signal';
 import { actionRunnable } from '@vspark/shared/actions';
 import type {
@@ -73,6 +74,8 @@ interface RunningGraph {
    *  settings change, so the running graph sees new values without a
    *  restart. */
   owner: { settings: Record<string, unknown> };
+  /** The project it runs under (null when it could not be resolved). */
+  projectId: string | null;
 }
 
 interface ActionOwnerRow {
@@ -161,6 +164,24 @@ export class LogicManager {
     }
   }
 
+  /** Reconcile every graph of a project (it was switched on or off). */
+  reconcileProject(projectId: string): void {
+    const ids = getDb()
+      .prepare(
+        `SELECT id FROM logic WHERE
+           (owner_kind = 'project' AND owner_id = ?)
+        OR (owner_kind = 'scene_node' AND owner_id IN (SELECT id FROM scene_nodes WHERE project_id = ?))
+        OR (owner_kind = 'compose_layer' AND owner_id IN (SELECT id FROM compose_layers WHERE project_id = ?))
+        OR (owner_kind = 'action' AND owner_id IN (SELECT id FROM actions WHERE project_id = ?))`
+      )
+      .all(projectId, projectId, projectId, projectId) as Array<{ id: string }>;
+    for (const { id } of ids) this.reconcile(id);
+    // Graphs of a project that is gone: stop whatever still runs for it.
+    for (const [id, r] of this.running)
+      if (r.projectId === projectId && !ids.some((x) => x.id === id))
+        this.stop(id);
+  }
+
   /** Reconcile every graph an owner has (an action toggled on or off). */
   reconcileOwnedBy(ownerKind: string, ownerId: string): void {
     const rows = getDb()
@@ -190,6 +211,9 @@ export class LogicManager {
     // A behavior's graph is stored as Logic but run by its behavior manager,
     // which feeds it live data (behaviors/storedGraph.ts).
     if (row.owner_kind === 'behavior') return;
+    // Nothing of an inactive project runs (projects/activation.ts).
+    const projectId = this._resolveProjectId(row);
+    if (projectId && !isProjectActive(projectId)) return;
     // An action's graph runs only while its action exists and is enabled.
     const owner = { settings: {} as Record<string, unknown> };
     if (row.owner_kind === 'action') {
@@ -254,6 +278,7 @@ export class LogicManager {
         ownerKind: row.owner_kind,
         ownerId: row.owner_id,
         owner,
+        projectId,
       });
       console.log(
         `[Logic] Started ${row.name} (${id}) — ${descriptor.nodes.length} nodes, ${descriptor.edges.length} edges`

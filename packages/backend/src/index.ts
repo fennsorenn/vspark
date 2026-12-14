@@ -45,6 +45,8 @@ import {
   setIkStreamForwarder,
 } from './signal/nodes/ik_broadcast.js';
 import { startClipLifecycle } from './track_clips/lifecycle.js';
+import { startMediaEvents } from './track_clips/mediaEvents.js';
+import { startAutoplayAnchor } from './media_control/autoplay.js';
 import { runtimeOverrideManager } from './runtime_overrides/manager.js';
 import { dataChannelManager } from './data_channels/manager.js';
 import { spawnManager } from './spawn/manager.js';
@@ -185,7 +187,8 @@ async function start() {
                   version: electronRuntime.version,
                   checksums: electronRuntime.checksums,
                   cacheDir:
-                    process.env.VSPARK_RUNTIME_DIR ?? join(installDir, 'runtime'),
+                    process.env.VSPARK_RUNTIME_DIR ??
+                    join(installDir, 'runtime'),
                   mainScript: join(installDir, 'output-window', 'main.cjs'),
                   onProgress,
                 })
@@ -196,7 +199,9 @@ async function start() {
       outputWindows = mgr;
       publishStatus('output_window', 'main', { ...mgr.status });
       const resync = () =>
-        outputWindows?.setScenes(composeLayers.all() as unknown as ComposeSceneDoc[]);
+        outputWindows?.setScenes(
+          composeLayers.all() as unknown as ComposeSceneDoc[]
+        );
       let pending: ReturnType<typeof setTimeout> | null = null;
       composeLayers.observe('**', () => {
         if (pending) return;
@@ -206,6 +211,9 @@ async function start() {
         }, 250);
       });
       resync();
+      // Audio mode `app`: the project's transparent audio window.
+      const { setAudioWindowSink } = await import('./audio_output/manager.js');
+      setAudioWindowSink((ids) => outputWindows?.setAudioProjects(ids));
     }
   }
   // Connect to the rendezvous. Defaults to the public instance (see
@@ -301,6 +309,8 @@ async function start() {
   // for ones that have run past their duration. Collab peers get transport
   // through the document itself, so nothing relays it by hand any more.
   startClipLifecycle();
+  startMediaEvents();
+  startAutoplayAnchor();
 
   // Runtime override bus — graph-driven, parallel to track-clip overrides.
   // The persist hook is left unset until set_*_param nodes land in Phase 1.5;
@@ -317,7 +327,6 @@ async function start() {
   // write reaches local tabs, collab peers and object-share subscribers.
   // See dev-notes/modules/data-channels.md.
 
-
   // Spawn manager — ephemeral clip-clone spawning. Subscribes to playback
   // completion events so it can tear down tmp entities on clip end.
   // See dev-notes/modules/spawn.md.
@@ -332,8 +341,10 @@ async function start() {
   {
     const { getPluginHost } = await import('./plugins/loader.js');
     const { readConfig } = await import('./routes/config.js');
-    const { applyPendingChanges, PluginManager, setPluginManager } = await import('./plugins/manager.js');
-    const { publishCatalog, setPluginCommandHandler } = await import('./mesh/pluginCatalog.js');
+    const { applyPendingChanges, PluginManager, setPluginManager } =
+      await import('./plugins/manager.js');
+    const { publishCatalog, setPluginCommandHandler } =
+      await import('./mesh/pluginCatalog.js');
     // What the Plugins window scheduled for this start (disable / uninstall /
     // update) happens before anything loads.
     applyPendingChanges();
@@ -364,12 +375,24 @@ async function start() {
   const { actionLifecycle } = await import('./actions/lifecycle.js');
   actionLifecycle.bootSync();
   logicManager.startAllEnabled();
+  // A project switched on or off: its graphs, chat and OBS connections and
+  // autoplay clips follow (behavior managers and plugins are handled in
+  // projects/activation.ts itself).
+  const { onProjectActivation } = await import('./projects/activation.js');
+  onProjectActivation((projectId) => logicManager.reconcileProject(projectId));
+  const { reconcileProjectClips } = await import('./track_clips/lifecycle.js');
+  onProjectActivation((projectId, active) =>
+    reconcileProjectClips(projectId, active)
+  );
+  const { evaluateAutoplay } = await import('./media_control/autoplay.js');
+  onProjectActivation(() => evaluateAutoplay());
 
   // Overlive integration — one shared kit per project with configured accounts.
   // See dev-notes/modules/overlive.md.
   const { initOverliveManager } = await import('./overlive/manager.js');
   const overliveManager = initOverliveManager(wsSync);
   await overliveManager.startAll();
+  onProjectActivation((projectId) => overliveManager.refreshProject(projectId));
 
   // Render-client lifecycle — client_hello / disconnect → client_lifecycle
   // nodes. vspark-native: works for a plain browser tab, no OBS needed.
@@ -387,6 +410,7 @@ async function start() {
   const { initObsWsManager } = await import('./obs/ws_manager.js');
   const obsWsManager = initObsWsManager(wsSync);
   obsWsManager.startAll();
+  onProjectActivation((projectId) => obsWsManager.refreshProject(projectId));
   // "Add to OBS" in the compose scene settings: obs_command requests from tabs.
   {
     const { setObsCommandHandler } = await import('./mesh/obsCommands.js');
@@ -395,7 +419,9 @@ async function start() {
       handleObsCommand(cmd, {
         clientFor: (projectId) => obsWsManager.clientFor(projectId),
         composeLayer: (id) =>
-          getMeshCollection('compose_layer')?.get(id) as Record<string, unknown> | undefined,
+          getMeshCollection('compose_layer')?.get(id) as
+            | Record<string, unknown>
+            | undefined,
         viewerOrigin: resolveViewerOrigin(),
       })
     );
@@ -406,8 +432,15 @@ async function start() {
   // presses into those nodes. Best-effort: degrades gracefully where the OS
   // hook is unavailable. See dev-notes/modules/hotkeys.md.
   const { hotkeyManager } = await import('./hotkeys/manager.js');
-  logicManager.onGraphsChanged(() => hotkeyManager.sync());
-  hotkeyManager.sync();
+  stopHotkeys = () => hotkeyManager.close();
+  const { setHotkeyCommandHandler } = await import('./mesh/hotkeyCommands.js');
+  setHotkeyCommandHandler(async (action) => {
+    if (action !== 'retry') return { ok: false, error: 'unknown_action' };
+    await hotkeyManager.retry();
+    return { ok: true, state: hotkeyManager.status.state };
+  });
+  logicManager.onGraphsChanged(() => void hotkeyManager.sync());
+  void hotkeyManager.sync();
 
   // Client-mesh signaling relay: track each client's participant id + tear it
   // down on disconnect so the roster stays accurate.
@@ -495,9 +528,8 @@ async function start() {
   // Behaviors' stored graphs first: create missing ones and regenerate
   // unmodified ones whose template changed, so the managers below start from
   // current graphs. See dev-notes/modules/component-managers.md.
-  const { behaviorGraphLifecycle } = await import(
-    './behaviors/graphLifecycle.js'
-  );
+  const { behaviorGraphLifecycle } =
+    await import('./behaviors/graphLifecycle.js');
   behaviorGraphLifecycle.bootSync();
 
   // Start receivers for any components that were persisted
@@ -576,10 +608,13 @@ async function start() {
 // Clean shutdown releases the DB lock's PID file so the next start doesn't see
 // a stale holder. Handlers are idempotent; process.exit re-raises the default.
 let shuttingDown = false;
+/** Unhooks the global keyboard hook (set once the hotkey manager is up). */
+let stopHotkeys: (() => void) | null = null;
 function shutdown(signal: NodeJS.Signals): void {
   if (shuttingDown) return;
   shuttingDown = true;
   try {
+    stopHotkeys?.();
     outputWindows?.stop();
     closeDb();
   } finally {

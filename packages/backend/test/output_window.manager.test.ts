@@ -114,6 +114,22 @@ describe('OutputWindowManager', () => {
     expect(procs[0].last.windows[0]).toMatchObject({ title: 'vspark – Renamed', width: 1280 });
   });
 
+  it('runs the audio window alone, and next to scene windows (audio mode app)', () => {
+    mgr.setAudioProjects(['p1']);
+    expect(procs).toHaveLength(1);
+    expect(procs[0].last.windows).toEqual([
+      expect.objectContaining({
+        id: 'audio:p1',
+        url: `${ORIGIN}/audio/p1?output=window`,
+      }),
+    ]);
+    mgr.setScenes([scene('a')]);
+    expect(procs[0].last.windows.map((w) => w.id)).toEqual(['a', 'audio:p1']);
+    mgr.setAudioProjects([]);
+    mgr.setScenes([]);
+    expect(procs[0].killed).toBe(true);
+  });
+
   it('stops the process when the last scene is disabled, and restarts on re-enable', () => {
     mgr.setScenes([scene('a')]);
     mgr.setScenes([scene('a', { config: { obsWindowCapture: false } })]);

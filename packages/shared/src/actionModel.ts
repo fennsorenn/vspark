@@ -90,6 +90,8 @@ export const COUNT_FIELD: TriggerField = { name: 'count', type: 'number' };
 
 export interface RankOuts {
   isSub: Out;
+  /** Optional: a trigger without it never ranks anyone as VIP. */
+  isVip?: Out;
   isMod: Out;
   isBroadcaster: Out;
 }
@@ -427,6 +429,7 @@ const chatFields = (message: Out): Record<string, Out> => ({
 });
 const chatRank = (): RankOuts => ({
   isSub: ['trigger', 'isSub'],
+  isVip: ['trigger', 'isVip'],
   isMod: ['trigger', 'isMod'],
   isBroadcaster: ['trigger', 'isBroadcaster'],
 });
@@ -1302,8 +1305,10 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
   const ob = new PartBuilder(b, 'opt_', 'options.', X, 0);
   if (rank) {
     ob.node('rank', 'chat_rank', 0, 420);
-    for (const p of ['isSub', 'isMod', 'isBroadcaster'] as const) {
-      const o = tb.export(rank[p]);
+    for (const p of ['isSub', 'isVip', 'isMod', 'isBroadcaster'] as const) {
+      const out = rank[p];
+      if (!out) continue;
+      const o = tb.export(out);
       ob.wire(o[0], o[1], 'rank', p);
     }
     ob.setting('minRank', 'rank', 'minRank', -280, 560);
@@ -1343,8 +1348,12 @@ export function assembleAction(shape: ActionSettings): TemplateGraph {
   ob.node('counter_gate', 'if_else', 1400, 200);
   for (const f of fire) ob.wire(f[0], f[1], 'counter_gate', 'in');
   ob.setting('counter.enabled', 'counter_gate', 'condition', 1120, 780);
-  ob.node('counter_scope', 'text_format', 1400, 860, { fields: ['id'] });
+  ob.node('counter_scope', 'text_format', 1400, 860, {
+    fields: ['id', 'user'],
+  });
   ob.wire('this_logic', 'id', 'counter_scope', 'id');
+  if (fields.username)
+    ob.wire(fields.username[0], fields.username[1], 'counter_scope', 'user');
   b.setting(
     'derived.counterScope',
     'opt_counter_scope',
@@ -1459,8 +1468,19 @@ function optionsPreview(
   if (c.enabled)
     out.push(
       c.name
-        ? { t: 'msg', key: 'preview.counter', params: { name: c.name } }
-        : noun('preview.counterOwn')
+        ? {
+            t: 'msg',
+            key:
+              c.perUser && hasUserCooldown(tdef)
+                ? 'preview.counterPerUser'
+                : 'preview.counter',
+            params: { name: c.name },
+          }
+        : noun(
+            c.perUser && hasUserCooldown(tdef)
+              ? 'preview.counterOwnPerUser'
+              : 'preview.counterOwn'
+          )
     );
   return out;
 }

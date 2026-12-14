@@ -123,6 +123,22 @@ ist.
 Um auf derselben Taste zwischen mehreren Reaktionen zu wechseln, gib der Aktion
 mehrere Schritte und wähle *Einer pro Lauf, abwechselnd*.
 
+### Wenn Tastenkürzel nicht auslösen {#hotkey-trouble}
+
+vspark hört selbst auf die Tastatur, ohne ein eigenes Hilfsprogramm. Klappt das
+nicht, zeigen die Einstellungen des Tastenkürzels einen roten Hinweis mit dem
+Grund und eine Schaltfläche **Erneut versuchen**. Häufige Ursachen:
+
+- **Sicherheitssoftware** hat den Tastatur-Hook blockiert. Erlaube vspark dort
+  und klicke dann auf **Erneut versuchen**.
+- **Linux mit Wayland**: vspark sieht nur Tasten, die in X11-(XWayland-)Fenster
+  getippt werden. Ein gelber Hinweis sagt daher, dass Tastenkürzel nicht
+  auslösen, solange eine Wayland-App den Fokus hat. Melde dich in einer
+  X11-Sitzung an, damit Tastenkürzel überall funktionieren.
+- **macOS**: Erlaube vspark unter *Systemeinstellungen → Datenschutz &
+  Sicherheit → Bedienungshilfen* (und *Eingabeüberwachung*) und klicke dann auf
+  **Erneut versuchen**.
+
 ## Chat-Befehl {#chat_command}
 
 Ein **Chat-Befehl** reagiert, wenn jemand einen Befehl wie `!hug` in deinen Chat
@@ -136,8 +152,9 @@ Ein **Chat-Befehl** reagiert, wenn jemand einen Befehl wie `!hug` in deinen Chat
   Text nach dem Befehl passen muss, zum Beispiel `^@?(?<target>\w+)$` für „genau
   ein Name“. Passt er nicht, passiert nichts. Benannte Gruppen werden zu
   [Platzhaltern](#placeholders).
-- **Wer darf ihn nutzen** (eine Option): alle oder nur Abonnenten, Moderatoren
-  oder der Broadcaster (jeder Rang schließt die höheren ein).
+- **Wer darf ihn nutzen** (eine Option): alle oder nur Abonnenten, VIPs,
+  Moderatoren oder der Broadcaster (jeder Rang schließt die höheren ein). Die
+  Optionen stehen im Abschnitt **Optionen** unter dem Auslöser.
 
 Beispiel: Befehl `!hug`, Schritt *Im Chat antworten* mit
 `${user} umarmt ${args}! (${count} Umarmungen bisher)` und eingeschaltetem
@@ -290,6 +307,11 @@ hinzufügt.
   Das Namensfeld schlägt die schon verwendeten geteilten Namen vor.
 - **Nach Neustart behalten** speichert den Zähler, sodass er einen Neustart von
   vspark übersteht.
+- **Jeden Zuschauer einzeln zählen** (Chat-Auslöser) gibt jeder Person im Chat
+  einen eigenen Zähler: `${count}` zeigt, wie oft *diese* Person die Aktion
+  genutzt hat, zum Beispiel „du hast schon 5-mal umarmt“. Einen benannten
+  Zähler pro Zuschauer kann eine Logik mit einem **Get Variable**-Knoten und dem
+  Bereich `user:<Login-Name>` lesen.
 
 ## Konto {#account}
 

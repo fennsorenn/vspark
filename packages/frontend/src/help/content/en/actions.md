@@ -113,6 +113,20 @@ running vspark — even when vspark is not the focused window.
 To switch between several reactions on the same key, give the action several
 steps and choose *One per run, in turn*.
 
+### When hotkeys don't fire {#hotkey-trouble}
+
+vspark listens to the keyboard itself, without a separate helper program. If it
+can't, the hotkey's settings show a red note with the reason and a **Retry**
+button. Common causes:
+
+- **Security software** blocked the keyboard hook. Allow vspark in it, then
+  click **Retry**.
+- **Linux with Wayland**: vspark only sees keys typed into X11 (XWayland)
+  windows, so a yellow note says hotkeys may not fire while a Wayland app has
+  focus. Log in to an X11 session for hotkeys everywhere.
+- **macOS**: allow vspark under *System Settings → Privacy & Security →
+  Accessibility* (and *Input Monitoring*), then click **Retry**.
+
 ## Chat command {#chat_command}
 
 A **Chat command** reacts when someone types a command such as `!hug` in your
@@ -126,8 +140,9 @@ chat (Twitch).
   command has to match, for example `^@?(?<target>\w+)$` for "exactly one name".
   When it does not match, nothing happens. Named groups become
   [placeholders](#placeholders).
-- **Who may use it** (an option): everyone, or only subscribers, moderators or
-  the broadcaster (each rank includes the ones above it).
+- **Who may use it** (an option): everyone, or only subscribers, VIPs,
+  moderators or the broadcaster (each rank includes the ones above it). The
+  options are in the **Options** section below the trigger.
 
 Example: command `!hug`, step *Reply in chat* with
 `${user} hugs ${args}! (${count} hugs so far)` and the counter on.
@@ -270,6 +285,10 @@ a reply shows the number. **Step** is how much each use adds.
   together, and any Logic can read it with a **Get Variable** node. The name
   box suggests the shared names already in use.
 - **Keep after restart** stores the counter, so it survives restarting vspark.
+- **Count each viewer separately** (chat triggers) gives every chatter their
+  own count: `${count}` shows how often *that* viewer used it, for example
+  "you have hugged 5 times". A named per-viewer counter can be read in Logic
+  with a **Get Variable** node and the scope `user:<login name>`.
 
 ## Account {#account}
 

@@ -5,7 +5,9 @@ import type { APIRequestContext } from '@playwright/test';
 /**
  * Control-coverage spec (Phase 4a): exercises vs- handles in
  *   - TopBar.tsx: vs-topbar-home, vs-topbar-media, vs-topbar-connections,
- *     vs-topbar-accounts, vs-topbar-settings, vs-topbar-audio-preview
+ *     vs-topbar-settings, vs-topbar-audio-preview
+ *   - SettingsWindow.tsx: vs-settings-tab-accounts, vs-settings-tab-updates,
+ *     vs-settings-close
  *   - PresetLibrary.tsx: vs-preset-save, vs-preset-save-form-cancel,
  *     vs-preset-save-form-confirm, vs-preset-delete, vs-preset-copy,
  *     vs-preset-paste
@@ -87,9 +89,9 @@ test('topbar: media and connections toggle buttons are clickable', async ({
 });
 
 // ---------------------------------------------------------------------------
-// 2. TopBar: accounts modal via vs-topbar-accounts
+// 2. TopBar: Settings window, Accounts tab
 // ---------------------------------------------------------------------------
-test('topbar: accounts button opens the Overlive Accounts modal', async ({
+test('topbar: settings opens the Accounts tab and closes with ×', async ({
   page,
   request,
 }) => {
@@ -97,52 +99,41 @@ test('topbar: accounts button opens the Overlive Accounts modal', async ({
   await page.goto(`/editor/${projectId}`);
   await waitForEditor(page);
 
-  // Click the Accounts button (vs-topbar-accounts)
-  const accountsBtn = page.locator('.vs-topbar-accounts');
-  await expect(accountsBtn).toBeVisible();
-  await accountsBtn.click();
-
-  // The modal title is the i18n key accounts.title = "Stream Accounts"
-  const title = page.locator('h2').filter({ hasText: 'Stream Accounts' });
-  await expect(title).toBeVisible({ timeout: 10_000 });
-
-  // Close the modal via the × button
-  const closeBtn = page.locator('button[title="Close"]');
-  await expect(closeBtn).toBeVisible();
-  await closeBtn.click();
-
-  await expect(title).not.toBeVisible({ timeout: 5_000 });
-});
-
-// ---------------------------------------------------------------------------
-// 3. TopBar: settings (update/version) button opens the UpdateDialog
-// ---------------------------------------------------------------------------
-test('topbar: settings button opens the update dialog', async ({
-  page,
-  request,
-}) => {
-  const { projectId } = await seedProjectScene(request);
-  await page.goto(`/editor/${projectId}`);
-  await waitForEditor(page);
-
-  // Click the settings/version button (vs-topbar-settings)
   const settingsBtn = page.locator('.vs-topbar-settings');
   await expect(settingsBtn).toBeVisible();
   await settingsBtn.click();
+  await page.locator('.vs-settings-tab-accounts').click();
 
-  // The UpdateDialog renders a fixed popover panel; it has a "Later" dismiss
-  // button (update.actions.later = "Later" in English).
-  // Look for the channel selector which is always rendered in the dialog.
-  const channelSelect = page.locator('select').filter({ has: page.locator('option[value="stable"]') });
+  // The Accounts tab's heading is accounts.title = "Stream Accounts"
+  const title = page.locator('h2').filter({ hasText: 'Stream Accounts' });
+  await expect(title).toBeVisible({ timeout: 10_000 });
+
+  await page.locator('.vs-settings-close').click();
+  await expect(page.locator('.vs-settings-window')).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------
+// 3. TopBar: Settings window, Updates tab
+// ---------------------------------------------------------------------------
+test('topbar: settings shows the Updates tab and closes with Escape', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  await page.goto(`/editor/${projectId}`);
+  await waitForEditor(page);
+
+  await page.locator('.vs-topbar-settings').click();
+  await page.locator('.vs-settings-tab-updates').click();
+
+  // The release channel selector is always rendered on the Updates tab.
+  const channelSelect = page
+    .locator('.vs-updates-panel select')
+    .filter({ has: page.locator('option[value="stable"]') });
   await expect(channelSelect).toBeVisible({ timeout: 5_000 });
 
-  // Dismiss via the "Later" button (actions.later = "Later")
-  const laterBtn = page.getByRole('button', { name: 'Later', exact: true });
-  await expect(laterBtn).toBeVisible({ timeout: 5_000 });
-  await laterBtn.click();
-
-  // The dialog should be gone
-  await expect(channelSelect).not.toBeVisible({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.vs-settings-window')).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------

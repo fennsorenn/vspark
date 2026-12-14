@@ -1,0 +1,68 @@
+{
+  "unknownScene": "Unknown scene",
+  "mode": {
+    "title": "Who plays the sound",
+    "help": "How vspark picks where your project's sound plays",
+    "auto": {
+      "label": "Viewer: automatic",
+      "hint": "One output window if any is open, otherwise one OBS browser source (the one on air, if OBS tells), otherwise one browser tab."
+    },
+    "manual": {
+      "label": "Viewer: pick scenes",
+      "hint": "The viewers of the compose scenes you pick below play the sound."
+    },
+    "web": {
+      "label": "Dedicated audio: browser source",
+      "hint": "Add the audio page to OBS as its own browser source. Viewers stay silent."
+    },
+    "app": {
+      "label": "Dedicated audio: application capture",
+      "hint": "A hidden vspark window plays the sound. Capture it in OBS with Application Audio Capture, or send it to an output device. Viewers stay silent."
+    }
+  },
+  "scenes": {
+    "manual": "Scenes that play the sound",
+    "dedicated": "Scenes whose media the audio page plays",
+    "none": "This project has no compose scenes yet.",
+    "severalWarning": "Several scenes play at once. If OBS shows more than one of them, their videos and sounds are heard twice. Project sounds play only once, in the first scene.",
+    "dedicatedHint": "With an OBS connection the audio page plays the scenes on air instead. With none picked, it plays the scenes that are open in a viewer."
+  },
+  "web": {
+    "title": "Audio page",
+    "copy": "Copy",
+    "copied": "Copied",
+    "hint": "In OBS, add a Browser Source with this address and tick \"Control audio via OBS\"."
+  },
+  "app": {
+    "title": "Audio window",
+    "hint": "In OBS, add Application Audio Capture and pick the vspark output window app.",
+    "downloading": "Preparing the output window app… {{progress}} %",
+    "unavailable": "The output window app is not available in this install."
+  },
+  "device": {
+    "title": "Output device",
+    "help": "Where vspark windows play their sound",
+    "default": "System default",
+    "missing": "{{label}} (not found)",
+    "noWindow": "The devices are listed once a vspark output window is open."
+  },
+  "source": {
+    "window": "output window",
+    "obs": "OBS browser source",
+    "browser": "browser tab"
+  },
+  "playing": {
+    "title": "Playing now",
+    "viewer": "{{scene}} ({{where}})",
+    "audioPage": "Audio page ({{where}})",
+    "gone": "A page that just closed",
+    "sounds": "also plays project sounds",
+    "nothing": "Nothing plays the project's sound right now.",
+    "editor": "The editor plays sound only with audio preview on, as a monitor for you."
+  },
+  "note": {
+    "no-output": "No viewer or audio page for this mode is open.",
+    "auto-guess": "Several pages could play and OBS doesn't tell which is on air: one was picked. Connect OBS or pick scenes to choose.",
+    "no-scene": "None of the picked scenes is open in a viewer."
+  }
+}

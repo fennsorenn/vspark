@@ -39,7 +39,7 @@ describe('secrets stay in the backend', () => {
   let projectId: string;
 
   beforeEach(async () => {
-    ({ app } = await makeTestApp());
+    ({ app } = await makeTestApp({ mesh: true }));
     initObsWsManager(undefined, () => new FakeClient() as never);
     const p = await request(app).post('/api/projects').send({ name: 'P' });
     projectId = p.body.data.id;
@@ -99,7 +99,9 @@ describe('secrets stay in the backend', () => {
       .put(`/api/overlive-app-credentials/${id}`)
       .send({ label: 'Renamed' });
     const row = getDb()
-      .prepare('SELECT client_secret FROM overlive_app_credentials WHERE id = ?')
+      .prepare(
+        'SELECT client_secret FROM overlive_app_credentials WHERE id = ?'
+      )
       .get(id) as { client_secret: string };
     expect(row.client_secret).toBe(SECRET);
   });
@@ -265,7 +267,9 @@ describe('local access guard', () => {
   it('refuses cross-site WebSocket origins', () => {
     expect(originAllowed(undefined, 'localhost:3001')).toBe(true);
     expect(originAllowed('http://localhost:5173', 'localhost:3001')).toBe(true);
-    expect(originAllowed('http://100.64.1.2:5173', '100.64.1.2:5173')).toBe(true);
+    expect(originAllowed('http://100.64.1.2:5173', '100.64.1.2:5173')).toBe(
+      true
+    );
     expect(originAllowed('https://evil.example', 'localhost:3001')).toBe(false);
     expect(originAllowed('not a url', 'localhost:3001')).toBe(false);
   });

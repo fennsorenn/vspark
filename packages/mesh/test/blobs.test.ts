@@ -5,7 +5,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   BLOB_CHUNK_BYTES,
+  BLOB_WINDOW_CHUNKS,
+  BlobObjectStore,
+  BlobService,
   MemoryBlobStore,
+  blobSource,
+  createSha256,
+  type BlobHost,
   UNRETAINED_ACCESS_MS,
   collectBlobRefs,
   decodeFrame,
@@ -40,7 +46,7 @@ async function settle<T>(
   let done = false;
   const out = p.finally(() => (done = true));
   out.catch(() => {});
-  for (let i = 0; i < 200 && !done; i++) {
+  for (let i = 0; i < 5000 && !done; i++) {
     await flush();
     await new Promise((r) => setTimeout(r, 1));
   }
@@ -124,14 +130,14 @@ describe('MemoryBlobStore', () => {
   it('expires entries and evicts the least recently used past its cap', () => {
     let now = 0;
     const st = new MemoryBlobStore(10, () => now);
-    st.put('a', { bytes: bytesOf(4), mime: 'x' }, 1000);
-    st.put('b', { bytes: bytesOf(4), mime: 'x' }, 1000);
-    st.get('a'); // a is now the most recent
-    st.put('c', { bytes: bytesOf(4), mime: 'x' }, 1000);
-    expect(st.get('b')).toBeUndefined();
-    expect(st.get('a')).toBeDefined();
+    st.put('a', bytesOf(4), 'x', 1000);
+    st.put('b', bytesOf(4), 'x', 1000);
+    st.stat('a'); // a is now the most recent
+    st.put('c', bytesOf(4), 'x', 1000);
+    expect(st.stat('b')).toBeUndefined();
+    expect(st.stat('a')).toBeDefined();
     now = 2000;
-    expect(st.get('a')).toBeUndefined();
+    expect(st.stat('a')).toBeUndefined();
     expect(st.size()).toBe(0);
   });
 });
@@ -153,7 +159,7 @@ describe('blobs over the mesh', () => {
     expect(got.mime).toBe('audio/wav');
     expect(got.bytes).toEqual(bytes);
     // Cached on the tab now.
-    expect(tabs.t1.blobs.get(ref.$blob)?.bytes).toEqual(bytes);
+    expect(await tabs.t1.blobs.read(ref.$blob, 0, bytes.length)).toEqual(bytes);
   });
 
   it('an empty blob travels as one empty chunk', async () => {
@@ -215,10 +221,13 @@ describe('blobs over the mesh', () => {
   it('a source with bytes that fail the hash check is rejected', async () => {
     const bytes = bytesOf(100);
     const hash = await sha256Hex(bytes);
+    const mem = new MemoryBlobStore();
     const liar: BlobStore = {
-      get: (h) =>
-        h === hash ? { bytes: bytesOf(100, 7), mime: 'audio/wav' } : undefined,
+      stat: (h) => (h === hash ? { size: 100, mime: 'audio/wav' } : undefined),
+      read: async (h, o, l) =>
+        h === hash ? bytesOf(100, 7).subarray(o, o + l) : mem.read(h, o, l),
       put: () => {},
+      writer: (size, mime) => mem.writer(size, mime),
     };
     const { sCue, tabs, flush, subscribe } = star({ store: liar });
     await subscribe('t1', 'cue');
@@ -280,6 +289,159 @@ describe('blobs over the mesh', () => {
     const got = await settle(t.blobs.fetch(ref), flush);
     expect(got.bytes).toEqual(bytes);
     // B cached it on the way.
-    expect(b.blobs.get(ref.$blob)?.bytes).toEqual(bytes);
+    expect(b.blobs.stat(ref.$blob)?.size).toBe(bytes.length);
+  });
+});
+
+describe('streaming blobs', () => {
+  it('the incremental hasher matches crypto.subtle', async () => {
+    const bytes = bytesOf(100_000);
+    const h = createSha256();
+    h.update(bytes.subarray(0, 12345));
+    h.update(bytes.subarray(12345));
+    expect(h.digestHex()).toBe(await sha256Hex(bytes));
+  });
+
+  it('BlobObjectStore streams a write into a Blob and reads ranges', async () => {
+    const st = new BlobObjectStore();
+    const bytes = bytesOf(9 * 1024 * 1024 + 3);
+    const w = st.writer(bytes.length, 'application/zip');
+    for (let o = 0; o < bytes.length; o += 1_000_000)
+      await w.write(bytes.subarray(o, o + 1_000_000));
+    await w.commit('h1', 1000);
+    expect(st.stat('h1')).toEqual({
+      size: bytes.length,
+      mime: 'application/zip',
+    });
+    expect(await st.read('h1', 5_000_000, 10)).toEqual(
+      bytes.subarray(5_000_000, 5_000_010)
+    );
+    expect(st.blobOf('h1')?.size).toBe(bytes.length);
+  });
+
+  it('a store without room refuses a writer', () => {
+    const st = new MemoryBlobStore(100);
+    expect(() => st.writer(101, 'x')).toThrow(/too_large/);
+  });
+
+  it('a tab uploads a large blob from a Blob and the server streams it in', async () => {
+    const { s, tabs, flush } = star();
+    const sCmd = s.collection<Doc>('cmd', { channels: ['control'] });
+    s.grants.grant({
+      grantee: 'S',
+      entityRtype: 'cmd',
+      ...ALL,
+      rights: { read: true, create: true, update: true },
+    });
+    const progress: number[] = [];
+    let got: Uint8Array | undefined;
+    sCmd.observe('**', (change) => {
+      if (!change.request || !change.doc?.audio) return;
+      const ref = change.doc.audio;
+      void s.blobs
+        .ensure(ref, { onProgress: (g) => progress.push(g) })
+        .then(async (st) => {
+          got = await s.blobs.read(ref.$blob, 0, st.size);
+          sCmd.reply(change, { id: change.id, ok: true });
+        });
+    });
+    const tCmd = tabs.t1.collection<Doc>('cmd', {
+      channels: ['control'],
+      authority: 'S',
+    });
+    // More than one window, not a multiple of the chunk size.
+    const bytes = bytesOf(BLOB_CHUNK_BYTES * (BLOB_WINDOW_CHUNKS + 5) + 999, 3);
+    const ref = await tabs.t1.blobs.putStream(
+      blobSource(new Blob([bytes as Uint8Array<ArrayBuffer>])),
+      'application/zip'
+    );
+    expect(ref.$blob).toBe(await sha256Hex(bytes));
+    const out = await settle(
+      tCmd.request(
+        'c1',
+        { id: 'c1', audio: ref },
+        { to: 'S', timeoutMs: 10_000 }
+      ),
+      flush
+    );
+    expect(out.status).toBe('replied');
+    expect(got).toEqual(bytes);
+    expect(progress.at(-1)).toBe(bytes.length);
+  }, 30_000);
+});
+
+describe('blob flow control', () => {
+  /** A bare BlobService whose sends are recorded. */
+  function bare(store = new MemoryBlobStore()) {
+    const sent: unknown[] = [];
+    const frames: Uint8Array[] = [];
+    const host: BlobHost = {
+      id: 'S',
+      upstream: () => undefined,
+      linked: () => true,
+      send: (_p, m) => void sent.push(m),
+      sendBinary: (_p, f) => (frames.push(f), true),
+      canRead: () => true,
+      retained: () => false,
+      now: () => Date.now(),
+      uuid: () => 'r',
+    };
+    const svc = new BlobService(host, store);
+    return { svc, sent, frames };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+
+  async function servable(n: number) {
+    const b = bare();
+    const bytes = bytesOf(n);
+    const ref = await b.svc.put(bytes, 'x');
+    // Grant 'T' access as an unretained reference would.
+    b.svc.noteEgress('T', {
+      t: 'op',
+      ch: 'control',
+      rtype: 'cue',
+      id: 'c',
+      data: { audio: ref },
+    } as never);
+    return { ...b, ref, bytes };
+  }
+
+  it('sends only the window, then more on blob_more', async () => {
+    const { svc, frames, ref } = await servable(BLOB_CHUNK_BYTES * 100);
+    svc.handleGet('T', {
+      t: 'blob_get',
+      rid: 'r1',
+      hash: ref.$blob,
+      window: 10,
+    });
+    await tick();
+    expect(frames.length).toBe(10);
+    svc.handleMore('T', { t: 'blob_more', rid: 'r1', upTo: 25 });
+    await tick();
+    expect(frames.length).toBe(25);
+    svc.handleCancel('T', { t: 'blob_cancel', rid: 'r1' });
+    svc.handleMore('T', { t: 'blob_more', rid: 'r1', upTo: 100 });
+    await tick();
+    expect(frames.length).toBe(25);
+  });
+
+  it('a receiver without a window (an older peer) gets every chunk', async () => {
+    const { svc, frames, ref } = await servable(BLOB_CHUNK_BYTES * 5 + 1);
+    svc.handleGet('T', { t: 'blob_get', rid: 'r1', hash: ref.$blob });
+    await tick();
+    expect(frames.length).toBe(6);
+  });
+
+  it('serving can start from an offset', async () => {
+    const { svc, frames, ref } = await servable(BLOB_CHUNK_BYTES * 5);
+    svc.handleGet('T', {
+      t: 'blob_get',
+      rid: 'r1',
+      hash: ref.$blob,
+      offset: BLOB_CHUNK_BYTES * 3,
+      window: 64,
+    });
+    await tick();
+    expect(frames.map((f) => decodeFrame(f)!.header.i)).toEqual([3, 4]);
   });
 });

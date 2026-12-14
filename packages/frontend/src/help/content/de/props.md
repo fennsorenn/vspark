@@ -33,7 +33,9 @@ Eine Videoebene spielt eine Videodatei in der Szene ab. Die Ebenengeometrie funk
 
 ### Wiedergabe {#video-playback}
 
-**Autoplay** — wenn aktiviert, beginnt das Video zu spielen, sobald die Szene lädt. Standard: ein. Deaktiviere dies, um die Wiedergabe über eine Logik-Automatisierung oder einen Track-Clip zu starten.
+**Autoplay** — wenn aktiviert, startet das Video, sobald es sichtbar wird, und jedes Mal neu, wenn es wieder eingeblendet wird. Standard: ein. Deaktiviere dies, um die Wiedergabe über eine Logik-Automatisierung oder einen Track-Clip zu starten.
+
+Jeder Viewer zeigt denselben Moment des Videos: Die Wiedergabe ist geteilt, sodass ein Viewer, den du später öffnest (oder neu lädst), dort einsteigt, wo die anderen gerade sind, statt von vorn zu beginnen.
 
 **Schleife** — wenn aktiviert, startet das Video von vorne, wenn es das Ende erreicht. Standard: ein.
 
@@ -82,7 +84,7 @@ Ein Audio-Knoten spielt eine Sounddatei in der Szene ab. Er hat keine sichtbare 
 
 ### Wiedergabe
 
-**Autoplay** — wenn aktiviert, beginnt die Wiedergabe, sobald die Szene lädt. Standard: ein.
+**Autoplay** — wenn aktiviert, beginnt die Wiedergabe, sobald der Sound hinzugefügt wird (oder seine Datei sich ändert). Standard: ein. Die Wiedergabe ist geteilt: Jeder Viewer spielt denselben Moment.
 
 **Schleife** — wenn aktiviert, startet das Audio neu, wenn es das Ende erreicht. Standard: aus.
 

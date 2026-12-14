@@ -11,6 +11,13 @@ import { FrameBudget } from '../frameBudget';
 import { useTranslation } from 'react-i18next';
 import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { isVrm0, vrm0Offset, vrm0Rotation } from './vrmCompat';
+import {
+  attachToBone,
+  detachFromBone,
+  syncBoneAttachmentVisibility,
+  type BoneAttachment,
+} from './boneAttach';
 import {
   OrbitControls,
   Grid,
@@ -62,6 +69,7 @@ import {
   FeedErrorBoundary,
 } from '../../lib/feedTemplate';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
+import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
 import type {
@@ -114,7 +122,18 @@ import type { VmcCalibration } from '../../calibration';
 import { VRM_BONE_NAMES } from '@vspark/shared/signal';
 import type { TrackingMix } from '@vspark/shared';
 import { ANIMATION_SOURCE, boneWeight } from '@vspark/shared/trackingMix';
-import { registerMedia } from './mediaRegistry';
+import {
+  FOLLOW_INTERVAL_MS,
+  useMediaFollower,
+  useMediaPlayback,
+} from './mediaFollower';
+import {
+  applySink,
+  useElementSink,
+  useMediaAudible,
+  useSinkId,
+} from '../../audio/output';
+import { driftCorrection, mediaTargetAt } from '@vspark/shared/mediaPlayback';
 import {
   stackBoneRotation,
   composeHipsPosition,
@@ -406,7 +425,9 @@ function _solveTwoBoneIk(
   midBone.updateWorldMatrix(true, false);
 }
 
-/** Imperatively parents a node's group into a VRM bone so it follows the bone's transform. */
+/** Imperatively parents a node's group into a VRM bone so it follows the bone's
+ *  transform. The group sits in a holder that carries the node's visibility,
+ *  and goes back where it came from on detach — see ./boneAttach.ts. */
 function BoneAttacher({
   avatarNodeId,
   boneName,
@@ -417,6 +438,14 @@ function BoneAttacher({
   nodeId: string;
 }) {
   const { scene } = useThree();
+  const attached = useRef<BoneAttachment | null>(null);
+  const detach = () => {
+    if (attached.current) detachFromBone(attached.current);
+    attached.current = null;
+  };
+
+  // Runs after every render (no deps) because the group and the VRM appear
+  // asynchronously; it only moves anything when the target changed.
   useEffect(() => {
     // Resolve the group AND the bone in *this* canvas only — the node and the
     // avatar are each rendered in every canvas, so using the global registries
@@ -424,18 +453,18 @@ function BoneAttacher({
     // leave a stray flat-mounted copy behind (the "duplicate" bug).
     const group = getNodeGroupForScene(nodeId, scene);
     const vrm = getVrmForScene(avatarNodeId, scene);
-    if (!group || !vrm) return;
-    const bone = vrm.humanoid.getRawBoneNode(boneName as VRMHumanBoneName);
-    if (!bone) return;
-    // Re-parent under the bone without touching the group's local transform:
-    // the node's position/rotation/scale (applied declaratively via props) then
-    // become bone-local, so translation and rotation are relative to bone space
-    // rather than being discarded.
-    bone.add(group);
-    return () => {
-      // Restore to scene root on detach so Three.js doesn't orphan it
-      scene.add(group);
-    };
+    const bone =
+      vrm?.humanoid.getRawBoneNode(boneName as VRMHumanBoneName) ?? null;
+    const a = attached.current;
+    if (a && a.group === group && a.bone === bone) return;
+    detach();
+    if (group && bone)
+      attached.current = attachToBone(group, bone, `bone-attach:${nodeId}`);
+  });
+  useEffect(() => detach, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useFrame(() => {
+    if (attached.current) syncBoneAttachmentVisibility(attached.current);
   });
   return null;
 }
@@ -2015,6 +2044,9 @@ class FrozenPose {
   }
 }
 
+/** Scratch vector for the spring-bone jump check (avatar root, world). */
+const _springRoot = new THREE.Vector3();
+
 function AvatarNode({
   node,
   children,
@@ -2072,6 +2104,8 @@ function AvatarNode({
   // Which slot the composition currently treats as its animation source.
   const activeSlotRef = useRef<ClipSlotName>('idle');
   const vrmRef = useRef<VRM | null>(null);
+  // Fast-forwards spring bones on load, first pose and jumps (springSettle.ts).
+  const springSettleRef = useRef(new SpringSettler());
   const corrAxesRef = useRef<THREE.Object3D[]>([]);
   const vmcCompRef = useRef<Behavior | null>(null);
   const lipsyncCompRef = useRef<Behavior | null>(null);
@@ -2322,6 +2356,7 @@ function AvatarNode({
       const vrmScene = gltf.scene;
 
       vrmRef.current = vrm ?? null;
+      springSettleRef.current.loaded();
       groupRef.current.clear();
       groupRef.current.add(vrmScene);
       // Disable frustum culling on every mesh. A SkinnedMesh is culled against
@@ -2335,9 +2370,11 @@ function AvatarNode({
       vrmScene.traverse((o) => {
         (o as THREE.Mesh).frustumCulled = false;
       });
-      // Yaw the avatar to face the camera (world +Z). VRM 0.x faces +Z while
-      // VRM 1.0 faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
+      // Yaw the avatar to face the camera (world +Z). VRM 1.0 faces +Z while
+      // VRM 0.x faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
       // ever worked for one convention and left the other facing backwards.
+      // (This only turns the model; a VRM 0.x model's bone frames still need
+      // the pose conversion in ./vrmCompat.ts.)
       // Real-world models also don't always honour their version's convention,
       // so rather than branch on metaVersion (e.g. VRMUtils.rotateVRM0) we derive
       // the avatar's actual front from its rest-pose skeleton — the shoulder line
@@ -3224,6 +3261,19 @@ function AvatarNode({
             { rotation: [number, number, number, number] }
           >
         );
+      // Producers speak the VRM 1.0 convention; a VRM 0.x model's bone frames
+      // are turned 180° about Y (./vrmCompat.ts). Converted after the latch, so
+      // a latched replay isn't converted twice.
+      if (isVrm0(vrm))
+        for (const [name, entry] of Object.entries(normalizedPose)) {
+          if (entry?.rotation)
+            normalizedPose[name as VRMHumanBoneName] = {
+              ...entry,
+              rotation: vrm0Rotation(
+                entry.rotation as [number, number, number, number]
+              ),
+            };
+        }
 
       // Arm calibration writes absolute rotations from world-space targets, which
       // only makes sense when broadcast replaces animation. Skip in additive mode.
@@ -3368,8 +3418,9 @@ function AvatarNode({
             modeWeight,
             hipsBone.position
           );
+          const hipOffset = getVmcHipOffset(node.id);
           applyHipShift(
-            getVmcHipOffset(node.id),
+            hipOffset && isVrm0(vrm) ? vrm0Offset(hipOffset) : hipOffset,
             _hipsRestPos,
             hipsBone.position
           );
@@ -3647,7 +3698,16 @@ function AvatarNode({
       prevMorphKeysRef.current = appliedMorph;
 
       v['nodeConstraintManager']?.update(delta);
-      vrm.springBoneManager?.update(delta);
+      const springs = vrm.springBoneManager;
+      if (springs) {
+        const settle = springSettleRef.current.next(
+          vrm.scene.getWorldPosition(_springRoot),
+          trackingActiveRef.current || Object.keys(slotsRef.current).length > 0,
+          delta
+        );
+        if (settle) settleSpringBones(springs, settle);
+        else springs.update(delta);
+      }
       vrm.materials?.forEach((m) =>
         (m as unknown as { update?: (d: number) => void }).update?.(delta)
       );
@@ -4394,7 +4454,7 @@ function VideoNode({
   const outerRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(viewerMode === true);
   const vc: VideoConfig = {
     ...VIDEO_DEFAULTS,
     ...((node.components?.video ?? {}) as Partial<VideoConfig>),
@@ -4414,21 +4474,21 @@ function VideoNode({
 
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const textureRef = useRef<THREE.VideoTexture | null>(null);
-  const [hidden, setHidden] = useState(false);
-  // A collection video swapped in by a media command (`playSource`): played
-  // once, not saved. `stop` and a change of the node's own source end it.
-  const [swapUrl, setSwapUrl] = useState<string | null>(null);
+  // The node's shared playback state (mediaFollower.ts): started by the
+  // backend's autoplay anchor, commands and clip event lanes.
+  const playback = useMediaPlayback(node.id);
+  // A collection video swapped in by a command plays instead, once.
+  const swapUrl = useEditorStore((s) =>
+    playback?.sourceAssetId
+      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
+      : null
+  );
   const src = swapUrl ?? vc.sourceUrl;
-  /** Play the next element created (the swapped-in video). */
-  const playNextRef = useRef(false);
-  /** Don't autoplay the next element (the own video, after a `stop`). */
-  const holdNextRef = useRef(false);
-  useEffect(() => setSwapUrl(null), [vc.sourceUrl]);
+  const muted = playback?.muted ?? vc.muted;
+  const volume = playback?.volume ?? vc.volume;
 
-  // (Re)create the <video> element + texture when the source changes. (Not
-  // un-hidden when a `stop` with onEnd 'hide' brings the own video back.)
+  // (Re)create the <video> element + texture when the source changes.
   useEffect(() => {
-    if (!holdNextRef.current) setHidden(false);
     if (!src) {
       videoElRef.current?.pause();
       videoElRef.current = null;
@@ -4442,6 +4502,7 @@ function VideoNode({
     el.src = src;
     el.crossOrigin = 'anonymous';
     el.playsInline = true;
+    // Gapless loops; position and play state follow the shared playback.
     // A swapped-in video plays once; then the node's onEnd applies.
     el.loop = swapUrl ? false : vc.loop;
     el.preload = 'auto';
@@ -4452,18 +4513,21 @@ function VideoNode({
     frontMat.uniforms.map.value = tex;
     backMat.uniforms.map.value = tex;
 
-    const onEnded = () => {
-      if (el.loop) return;
-      if (vc.onEnd === 'hide') setHidden(true);
-      // 'freeze' leaves the element paused on its last frame (default).
-    };
-    el.addEventListener('ended', onEnded);
     return () => {
-      el.removeEventListener('ended', onEnded);
       el.pause();
       tex.dispose();
     };
-  }, [src, vc.loop, vc.onEnd, frontMat, backMat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [src, vc.loop, frontMat, backMat]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Declared after the element is created above, so it follows the new one.
+  const { stopped, ended } = useMediaFollower(
+    videoElRef,
+    playback,
+    vc.loop,
+    src
+  );
+  // 'freeze' leaves the element paused on its last frame (default).
+  const hidden = vc.onEnd === 'hide' && (stopped || ended);
 
   // Push chroma / opacity / blend / mirror into the materials.
   useEffect(() => {
@@ -4495,76 +4559,11 @@ function VideoNode({
   useEffect(() => {
     const el = videoElRef.current;
     if (!el) return;
-    const audible = (viewerMode || audioPreview) && !vc.muted;
+    const audible = outputAudible && !muted;
     el.muted = !audible;
-    el.volume = Math.max(0, Math.min(1, vc.volume));
-  }, [viewerMode, audioPreview, vc.muted, vc.volume, src]);
-
-  // Autoplay on (re)mount / source change; a swapped-in video always plays,
-  // and the own video coming back after a `stop` stays stopped.
-  useEffect(() => {
-    const el = videoElRef.current;
-    const play = playNextRef.current || (vc.autoplay && !holdNextRef.current);
-    playNextRef.current = false;
-    holdNextRef.current = false;
-    if (!el || !play) return;
-    void el.play().catch(() => {
-      /* autoplay may be blocked until a user gesture; ignore */
-    });
-  }, [vc.autoplay, src]);
-
-  // Imperative playback handle for the media-command bus + clip event lane.
-  useEffect(() => {
-    return registerMedia(node.id, {
-      play: () => void videoElRef.current?.play().catch(() => {}),
-      pause: () => videoElRef.current?.pause(),
-      stop: () => {
-        const el = videoElRef.current;
-        if (!el) return;
-        el.pause();
-        el.currentTime = 0;
-        // A swapped-in video ends here: back to the node's own, not playing.
-        setSwapUrl((cur) => {
-          if (cur !== null) holdNextRef.current = true;
-          return null;
-        });
-        if (vc.onEnd === 'hide') setHidden(true);
-      },
-      playSource: (url: string) => {
-        setHidden(false);
-        const el = videoElRef.current;
-        if (el && el.src === new URL(url, location.href).href) {
-          // Already loaded: play it again from the start.
-          el.currentTime = 0;
-          void el.play().catch(() => {});
-          return;
-        }
-        playNextRef.current = true;
-        setSwapUrl(url);
-      },
-      restart: () => {
-        const el = videoElRef.current;
-        if (!el) return;
-        setHidden(false);
-        el.currentTime = 0;
-        void el.play().catch(() => {});
-      },
-      seek: (sec: number) => {
-        const el = videoElRef.current;
-        if (el) el.currentTime = Math.max(0, sec);
-      },
-      setVolume: (v: number) => {
-        const el = videoElRef.current;
-        if (el) el.volume = Math.max(0, Math.min(1, v));
-      },
-      mute: () => {
-        if (videoElRef.current) videoElRef.current.muted = true;
-      },
-      unmute: () => {
-        if (videoElRef.current) videoElRef.current.muted = false;
-      },
-    });
-  }, [node.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    el.volume = Math.max(0, Math.min(1, volume));
+  }, [outputAudible, muted, volume, src]);
+  useElementSink(videoElRef, src);
 
   useEffect(() => {
     if (!outerRef.current) return;
@@ -4659,7 +4658,7 @@ function AudioNode({
   const groupRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
   const { camera } = useThree();
-  const audioPreview = useEditorStore((s) => s.editorAudioPreviewEnabled);
+  const outputAudible = useMediaAudible(viewerMode === true);
   const ac: AudioCfg = {
     ...AUDIO_DEFAULTS,
     ...((node.components?.audio ?? {}) as Partial<AudioCfg>),
@@ -4668,11 +4667,15 @@ function AudioNode({
   const soundRef = useRef<THREE.Audio | THREE.PositionalAudio | null>(null);
   // Desired loudness inputs; the effective gain is their product gated on
   // audibility, applied through applyVolume so play/mute/preview all compose.
+  // The node's shared playback state (mediaFollower.ts); a command may
+  // override volume and mute.
+  const playback = useMediaPlayback(node.id);
   const desiredVolRef = useRef(ac.volume);
   const mutedRef = useRef(false);
   const audibleRef = useRef(false);
-  desiredVolRef.current = ac.volume;
-  audibleRef.current = viewerMode === true || audioPreview;
+  desiredVolRef.current = playback?.volume ?? ac.volume;
+  mutedRef.current = playback?.muted ?? false;
+  audibleRef.current = outputAudible;
 
   const applyVolume = () => {
     const s = soundRef.current;
@@ -4723,11 +4726,8 @@ function AudioNode({
       sound.setBuffer(buffer);
       sound.setLoop(ac.loop);
       applyVolume();
-      if (ac.autoplay) {
-        // Resume a suspended context (editor may be suspended pre-gesture).
-        void listener.context.resume?.().catch(() => {});
-        if (!sound.isPlaying) sound.play();
-      }
+      // Playing is the follow loop's (below), from the shared state.
+      followAudio();
     });
 
     return () => {
@@ -4753,54 +4753,54 @@ function AudioNode({
   useEffect(() => {
     applyVolume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerMode, audioPreview, ac.volume]);
+  }, [outputAudible, ac.volume, playback?.volume, playback?.muted]);
 
-  // Media handle for the command bus / clip event lane.
+  // The output device chosen for this page (output windows): the listener's
+  // AudioContext plays there.
+  const sinkId = useSinkId();
   useEffect(() => {
-    return registerMedia(node.id, {
-      play: () => {
-        const s = soundRef.current;
-        if (!s || !s.buffer) return;
-        void (s as THREE.Audio).context.resume?.().catch(() => {});
-        if (!s.isPlaying) s.play();
-      },
-      pause: () => {
-        const s = soundRef.current;
-        if (s?.isPlaying) s.pause();
-      },
-      stop: () => {
-        const s = soundRef.current;
-        if (s?.isPlaying) s.stop();
-      },
-      restart: () => {
-        const s = soundRef.current;
-        if (!s || !s.buffer) return;
-        if (s.isPlaying) s.stop();
-        s.play();
-      },
-      seek: (sec: number) => {
-        const s = soundRef.current;
-        if (!s || !s.buffer) return;
-        const wasPlaying = s.isPlaying;
-        if (wasPlaying) s.stop();
-        s.offset = Math.max(0, sec);
-        if (wasPlaying) s.play();
-      },
-      setVolume: (v: number) => {
-        desiredVolRef.current = Math.max(0, Math.min(1, v));
-        applyVolume();
-      },
-      mute: () => {
-        mutedRef.current = true;
-        applyVolume();
-      },
-      unmute: () => {
-        mutedRef.current = false;
-        applyVolume();
-      },
-    });
+    if (sinkId !== null) applySink(getAudioListener(camera).context, sinkId);
+  }, [sinkId, camera]);
+
+  // Follow the shared playback state. WebAudio has no seekable position, so
+  // this keeps its own: where it started the buffer and when (audio clock).
+  const startedRef = useRef<{ ctx: number; offset: number } | null>(null);
+  const playbackRef = useRef(playback);
+  playbackRef.current = playback;
+  const loopRef = useRef(ac.loop);
+  loopRef.current = ac.loop;
+  const followAudio = () => {
+    const s = soundRef.current;
+    if (!s || !s.buffer) return;
+    const dur = s.buffer.duration;
+    const loop = loopRef.current;
+    const target = mediaTargetAt(playbackRef.current, Date.now(), dur, loop);
+    const ctx = (s as THREE.Audio).context;
+    const startAt = (t: number) => {
+      if (s.isPlaying) s.stop();
+      s.offset = Math.max(0, t);
+      void ctx.resume?.().catch(() => {});
+      s.play();
+      startedRef.current = { ctx: ctx.currentTime, offset: s.offset };
+    };
+    if (!target?.playing) {
+      if (s.isPlaying) s.stop();
+      startedRef.current = null;
+      return;
+    }
+    const st = startedRef.current;
+    if (!s.isPlaying || !st) return startAt(target.t);
+    let pos = st.offset + (ctx.currentTime - st.ctx);
+    if (loop && dur > 0) pos %= dur;
+    if (driftCorrection(pos, target.t, dur, loop).seek !== null)
+      startAt(target.t);
+  };
+  useEffect(() => {
+    followAudio();
+    const timer = setInterval(followAudio, FOLLOW_INTERVAL_MS);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [node.id]);
+  }, [playback, ac.loop, ac.sourceUrl]);
 
   const iconColor = ac.audioType === 'directional' ? '#22dd88' : '#22bbdd';
 
@@ -5701,10 +5701,15 @@ function ModelNode({
   useApplyMeshFlags(outerRef, t.opacity, t.castShadow, t.receiveShadow);
   const ext = node.filePath?.split('.').pop()?.toLowerCase();
   const isGlb = Boolean(node.filePath && (ext === 'glb' || ext === 'gltf'));
-  // remote_object is an opaque wrapper around a peer's shared subtree — it has
-  // no model of its own, so skip the no-model placeholder box (it would float
-  // at the container origin alongside the projected content).
-  const isContainer = node.kind === 'remote_object';
+  // Containers have no model of their own, so they get no no-model placeholder
+  // box: a group is an invisible transform container, a scene instance shows
+  // its source scene, and remote_object is an opaque wrapper around a peer's
+  // shared subtree. The box used to show for groups — in the editor, in camera
+  // views and in the stream (decided, user 2026-12-10: hide it).
+  const isContainer =
+    node.kind === 'group' ||
+    node.kind === 'scene_instance' ||
+    node.kind === 'remote_object';
 
   useEffect(() => {
     if (!outerRef.current) return;

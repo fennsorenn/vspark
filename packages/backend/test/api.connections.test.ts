@@ -27,7 +27,7 @@ describe('connections API', () => {
   let projectId: string;
 
   beforeEach(async () => {
-    ({ app } = await makeTestApp());
+    ({ app } = await makeTestApp({ mesh: true }));
     projectId = (
       await request(app).post('/api/projects').send({ name: 'P' })
     ).body.data.id as string;

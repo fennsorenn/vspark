@@ -112,7 +112,7 @@ One `OverliveKit` per loaded project, lazily instantiated on first account or fi
 Lifecycle hooks:
 
 - `startAll()` — boot-time. Loads `DISTINCT project_id FROM overlive_accounts` and calls `refreshProject(id)` for each, so the adapters register and connect at boot. (It previously only called `ensureProject`, which creates the kit and wires the event listener but never registers/connects any adapter — so on a fresh boot no adapter ever connected, no EventSub subscriptions were made, and no events arrived. Fixed by routing through `refreshProject`.)
-- `refreshProject(projectId)` — reconciles registered adapters with the current account rows. Idempotent. Called after every account mutation. Tears down the kit if no accounts remain.
+- `refreshProject(projectId)` — reconciles registered adapters with the current account rows. Idempotent. Called after every account mutation. Tears down the kit if no accounts remain or the project is inactive ([projects.md](projects.md)).
 - `beforeAccountDelete(accountId)` — removes adapter from the kit; for Twitch rows with an app credential, calls `revokeAccessToken({ clientId, accessToken })` from `@overlive/twitch-oauth` (best-effort) before the row is dropped.
 - `close()` — disconnects all kits.
 
@@ -147,12 +147,12 @@ The shared `handleOverliveEvent(...)` helper in `signal/nodes/overlive/_helpers.
 | Kind | Source event | Filter inputs (beyond account/channel) | Notable outputs |
 |---|---|---|---|
 | `overlive_redemption` | Bits / channel points / tip / superchat | `currencyKind`, `rewardId` | `username`, `displayName`, `currencyKind`, `amount`, `rewardTitle`, `rewardId`, `redemptionId` (channel points: the event id, i.e. Twitch's redemption id), `message`, `data` (all outputs as one record) |
-| `overlive_subscription` | New / resub | `tier`, `isGift` | `username`, `tier`, `months`, `isGift`, `message`, `data` (all outputs as one record) |
-| `overlive_gift_bomb` | Multi-gift sub | `tier` | `gifterUsername`, `gifterDisplayName`, `count`, `tier`, `totalGifts`, `anonymous`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the gifter) |
+| `overlive_subscription` | New / resub | `tier`, `isGift`, `resub` (`''` any / `new` / `resub`), `minMonths` | `username`, `tier`, `months`, `streak`, `isGift`, `gifterDisplayName`, `message`, `data` (all outputs as one record) |
+| `overlive_gift_bomb` | Multi-gift sub | `tier`, `size` (`single` / `multiple`), `minCount` | `gifterUsername`, `gifterDisplayName`, `count`, `tier`, `totalGifts`, `anonymous`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the gifter) |
 | `overlive_raid` | Incoming raid | — | `fromUsername`, `fromDisplayName`, `viewerCount`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the raider) |
 | `overlive_follow` | New follow | — | `username`, `displayName`, `data` (all outputs as one record) |
-| `overlive_chat_message` | Chat message | (user/contains/badges via downstream nodes) | `username`, `displayName`, `text`, `html`, `color`, `isMod`, `isSub`, `isBroadcaster`, `isAction`, `isHighlighted`, `cheerAmount`, `data` (all outputs as one record) |
-| `overlive_chat_command` | Chat message starting with the prefix | `command` (case-insensitive, no prefix; empty = any) | `command`, `args` (space-joined), `text`, `isMod`/`isSub`/`isBroadcaster` |
+| `overlive_chat_message` | Chat message | (user/contains/badges via downstream nodes) | `username`, `displayName`, `text`, `html`, `color`, `isMod`, `isSub`, `isVip` (from badges), `isBroadcaster`, `isAction`, `isHighlighted`, `cheerAmount`, `data` (all outputs as one record) |
+| `overlive_chat_command` | Chat message starting with the prefix | `command` (case-insensitive, no prefix; empty = any) | `command`, `args` (space-joined), `text`, `isMod`/`isSub`/`isVip`/`isBroadcaster` |
 | `overlive_chat_delete` | Message deletion | — | `messageId`, `username` |
 | `overlive_ad_start` | Ad break started | — | `durationSeconds`, `isAutomatic` |
 | `overlive_ad_end` | Ad break ended | — | — |
@@ -161,7 +161,7 @@ The shared `handleOverliveEvent(...)` helper in `signal/nodes/overlive/_helpers.
 | `overlive_stream_offline` | EventSub `stream.offline` | — | — |
 | `overlive_goal` | Twitch creator goal begin / progress / end, plus fetched current goals (see `refreshGoals` above) | `kind` (`follow`, `subscription`, `subscription_count`, `new_subscription`, `new_subscription_count`, `new_bit`, `new_cheerer`; empty = any); `refresh` event input re-fetches | `description`, `current`, `target`, `progress` (0–1), `active`, `achieved`, `kind`, `data`. An `end` for a different goal than the one shown doesn't clear it. |
 
-`overlive_*` event currency-kind / reward-id / command / tier / `isGift` filters are read from `config.<field>` on `execute()` and short-circuit before `setState`/emit. See `chat_command.ts` for the canonical pattern.
+`overlive_*` event currency-kind / reward-id / command / tier / `isGift` / `resub` / `minMonths` / `size` / `minCount` filters are read from `config.<field>` on `execute()` and short-circuit before `setState`/emit. See `chat_command.ts` for the canonical pattern.
 
 The `Account` port type is registered in `packages/shared/src/signal.ts` (`SignalTypeMap.Account: string`, colour `#9146ff` in `SIGNAL_TYPE_COLORS`). It is set today via the inline account dropdown in `SignalNodeCard` (the dropdown is data-bound to the editor store's `overliveAccounts`). The port type accepts a connected source, but there is no literal `account_value` node yet — connections from another node's `Account` output are the only non-inline source.
 
@@ -252,14 +252,14 @@ key), add a best-effort `OverliveManager.<action>()` method wrapping the SDK cal
 in `run`, and register the class in `registry.ts`. Fixed-port action nodes
 need **no `INFER_BY_KIND` entry** (only the dynamic `overlive_send_chat` does).
 
-## Frontend — `components/editor/OverliveAccountsModal.tsx`
+## Frontend — `components/editor/AccountsPanel.tsx`
 
-Opened from `TopBar`. Two sections:
+The Accounts tab of the Settings window (formerly the standalone `OverliveAccountsModal.tsx`; see [frontend.md](frontend.md#settings-window--componentseditorsettingswindowtsx)). Opened via the top-bar Settings button or `editorStore.openAccounts(provider)`. Two sections:
 
 1. **Twitch Apps** — list with delete; `+ Register App` opens a sub-dialog with a 4-step walkthrough to dev.twitch.tv plus a "Copy from another project" picker.
 2. **Accounts** — list with status pills (`Connected` / `Connecting…` / `Reconnecting…` / `Disconnected` / `Error` / `Needs Reauth`) colour-coded; `+ Twitch` launches OAuth (auto-picks the only registered app, or opens a picker dialog when multiple exist); `+ StreamElements` opens a JWT form. Each row has a `Reconnect` button when status is `error` or `needs_reauth` (Twitch only — fires the OAuth start endpoint with the existing `accountId`).
 
-The modal mirrors its local `accounts` state into `editorStore.overliveAccounts` so the signal-graph `Account` port dropdowns refresh without waiting for the next Editor mount. It also listens for `window` `message` events from the OAuth popup (`source: 'overlive-oauth'`) and refreshes the account list immediately on success.
+The panel mirrors its local `accounts` state into `editorStore.overliveAccounts` so the signal-graph `Account` port dropdowns refresh without waiting for the next Editor mount. It also listens for `window` `message` events from the OAuth popup (`source: 'overlive-oauth'`) and refreshes the account list immediately on success.
 
 ## Chat history → feed overlay
 

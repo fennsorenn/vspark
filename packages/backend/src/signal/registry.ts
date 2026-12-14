@@ -33,6 +33,7 @@ import { PoseInterceptorBroadcast } from './nodes/pose_interceptor_broadcast.js'
 import { OnBlendshapesBroadcast } from './nodes/on_blendshapes_broadcast.js';
 import { BlendshapesInterceptorBroadcast } from './nodes/blendshapes_interceptor_broadcast.js';
 import { BlendshapeLimits } from './nodes/blendshape_limits.js';
+import { ModelShapeOverlap } from './nodes/model_shape_overlap.js';
 import { ArkitShapesBroadcast } from './nodes/arkit_shapes_broadcast.js';
 import { OnArkitShapes } from './nodes/on_arkit_shapes.js';
 import { EmotionProfileNode } from './nodes/emotion_profile.js';
@@ -195,6 +196,7 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   OnBlendshapesBroadcast,
   BlendshapesInterceptorBroadcast,
   BlendshapeLimits,
+  ModelShapeOverlap,
   // Raw ARKit shapes, before the mappers (tap, not an interceptor)
   ArkitShapesBroadcast,
   OnArkitShapes,

@@ -15,6 +15,13 @@ import {
   matchesAnyPattern,
   normalizeBlendshapeLimits,
   DEFAULT_BLENDSHAPE_LIMITS,
+  DEFAULT_EMOTION_PATTERNS,
+  DEFAULT_OVERLAP_EMOTIONS,
+  DEFAULT_SHIFT_PATTERNS,
+  nnls,
+  type ShapeOverlapTable,
+  type ShapeModel,
+  type ShapeFit,
   type BlendshapeLimitsConfig,
   type ExclusiveGroup,
 } from '../src/blendshapeLimits.js';
@@ -377,6 +384,7 @@ describe('normalizeBlendshapeLimits', () => {
     expect(normalizeBlendshapeLimits(undefined)).toEqual({
       enabled: true,
       groups: [],
+      overlap: { enabled: true },
       clamps: [],
     });
   });
@@ -488,5 +496,297 @@ describe('shipped defaults', () => {
   it('does not touch a neutral frame', () => {
     const raw = { aa: 0.8, blink: 1, happy: 0 };
     expect(applyBlendshapeLimits(raw, defaults())).toEqual(raw);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Emotion overlap (workstream H): an emotion caps the shapes it already shows
+// ─────────────────────────────────────────────────────────────────────────────
+describe('emotion overlap', () => {
+  // A VRoid-like table: joy already shows most of an open mouth and part of a
+  // blink; surprise shows some open mouth too.
+  const table: ShapeOverlapTable = {
+    happy: { jawOpen: 0.8, blink: 0.5, Fcl_ALL_Joy: 1 },
+    surprised: { jawOpen: 0.3 },
+  };
+  const model: ShapeModel = { overlap: table };
+  const only = (overlap: BlendshapeLimitsConfig['overlap']) => ({
+    overlap,
+  });
+
+  it('without fit data: caps a tracked shape by what the active emotion already shows', () => {
+    const out = applyBlendshapeLimits(
+      { happy: 1, jawOpen: 0.9, blink: 0.2, mouthPucker: 0.7 },
+      only({}),
+      model
+    );
+    expect(out.jawOpen).toBeCloseTo(0.2); // 1 − 0.8
+    expect(out.blink).toBe(0.2); // under its cap 0.5: untouched
+    expect(out.mouthPucker).toBe(0.7); // not in the table
+    expect(out.happy).toBe(1); // the emotion itself is never capped
+  });
+
+  it('scales with the emotion weight and adds up over emotions', () => {
+    expect(
+      applyBlendshapeLimits({ happy: 0.5, jawOpen: 1 }, only({}), model).jawOpen
+    ).toBeCloseTo(0.6);
+    expect(
+      applyBlendshapeLimits(
+        { happy: 0.5, surprised: 1, jawOpen: 1 },
+        only({}),
+        model
+      ).jawOpen
+    ).toBeCloseTo(0.3); // 1 − (0.4 + 0.3)
+  });
+
+  it('strength, the switch, the emotion list and a missing table', () => {
+    const frame = { happy: 1, jawOpen: 1 };
+    expect(
+      applyBlendshapeLimits(frame, only({ strength: 0.5 }), model).jawOpen
+    ).toBeCloseTo(0.6);
+    expect(
+      applyBlendshapeLimits(frame, only({ enabled: false }), model).jawOpen
+    ).toBe(1);
+    expect(
+      applyBlendshapeLimits(
+        frame,
+        only({ emotions: [{ id: 's', patterns: ['sad'] }] }),
+        model
+      ).jawOpen
+    ).toBe(1);
+    expect(applyBlendshapeLimits(frame, only({}), null).jawOpen).toBe(1);
+    expect(applyBlendshapeLimits(frame, only({})).jawOpen).toBe(1);
+  });
+
+  it('each emotion’s own strength scales what it holds back', () => {
+    const emotions = [
+      { id: 'joy', patterns: ['happy'], strength: 0.5 },
+      { id: 'surprised', patterns: ['surprised'], strength: 0 },
+    ];
+    // happy at 1, own strength ½ → like happy at ½: cap 1 − 0.4.
+    expect(
+      applyBlendshapeLimits({ happy: 1, jawOpen: 1 }, only({ emotions }), model)
+        .jawOpen
+    ).toBeCloseTo(0.6);
+    // Strength 0: holds back nothing, but is still an emotion (never capped).
+    const out = applyBlendshapeLimits(
+      { surprised: 1, happy: 0, jawOpen: 1 },
+      only({ emotions }),
+      model
+    );
+    expect(out.jawOpen).toBe(1);
+    expect(out.surprised).toBe(1);
+  });
+
+  it('runs after the groups: a suppressed emotion holds back less', () => {
+    const out = applyBlendshapeLimits(
+      { happy: 0.5, angry: 1, jawOpen: 1 },
+      defaultBlendshapeLimits(),
+      model
+    );
+    // angry wins the emotion group → happy 0.5 × (1 − 1) = 0 → no cap from it
+    expect(out.happy).toBe(0);
+    expect(out.jawOpen).toBeGreaterThan(0.5);
+  });
+
+  it('is on for configs saved before it existed, and parses tolerantly', () => {
+    expect(normalizeBlendshapeLimits({}).overlap).toEqual({ enabled: true });
+    expect(
+      normalizeBlendshapeLimits({
+        overlap: { enabled: false, strength: 0.4, emotions: ['joy', 3] },
+      }).overlap
+    ).toEqual({
+      enabled: false,
+      strength: 0.4,
+      // A list saved before emotions had their own strength: one entry each.
+      emotions: [{ id: 'emotion-0', patterns: ['joy'] }],
+    });
+    expect(
+      normalizeBlendshapeLimits({
+        overlap: {
+          emotions: [
+            { id: 'joy', label: 'Joy', patterns: ['happy', 1], strength: 0.3 },
+            7,
+          ],
+        },
+      }).overlap?.emotions
+    ).toEqual([
+      { id: 'joy', label: 'Joy', patterns: ['happy'], strength: 0.3 },
+    ]);
+    expect(DEFAULT_OVERLAP_EMOTIONS.map((e) => e.id)).toEqual([
+      'joy',
+      'angry',
+      'sad',
+      'relaxed',
+      'surprised',
+    ]);
+    expect(
+      normalizeBlendshapeLimits({ overlap: { shift: ['aa', null] } }).overlap
+    ).toEqual({ enabled: true, shift: ['aa'] });
+    expect(DEFAULT_EMOTION_PATTERNS).toContain('Fcl_ALL_Joy');
+    expect(defaultBlendshapeLimits().overlap?.enabled).toBe(true);
+  });
+
+  describe('shifting the tracked mouth', () => {
+    // Orthonormal basis: mouth open (x), mouth wide (y), smile (z), eye close (w).
+    // happy = 0.8 open + 0.5 wide + 1 smile + 0.6 eye close.
+    const vec: Record<string, number[]> = {
+      happy: [0.8, 0.5, 1, 0.6],
+      aa: [1, 0, 0, 0],
+      ee: [0, 1, 0, 0],
+      Fcl_MTH_A: [1, 0, 0, 0],
+      Fcl_MTH_E: [0, 1, 0, 0],
+      blink: [0, 0, 0, 1],
+    };
+    const names = Object.keys(vec);
+    const dot = (a: number[], b: number[]) =>
+      a.reduce((s, v, i) => s + v * b[i], 0);
+    const fitModel = (binds: ShapeFit['binds']): ShapeModel => ({
+      overlap: { happy: { blink: 0.6, aa: 0.8, Fcl_MTH_A: 0.8 } },
+      fit: {
+        names,
+        gram: names.map((a) => names.map((b) => dot(vec[a], vec[b]))),
+        binds,
+      },
+    });
+    const m = fitModel({
+      happy: [['Fcl_ALL_Joy', 1]],
+      aa: [['Fcl_MTH_A', 1]],
+      ee: [['Fcl_MTH_E', 1]],
+    });
+
+    it('lowers each tracked shape by the emotion’s fitted share of it', () => {
+      const out = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_A: 0, Fcl_MTH_E: 0.3, blink: 0.9 },
+        only({}),
+        m
+      );
+      expect(out.Fcl_MTH_A).toBeCloseTo(-0.8); // closed mouth cancels happy's
+      expect(out.Fcl_MTH_E).toBeCloseTo(-0.2);
+      expect(out.blink).toBeCloseTo(0.4); // not a mouth shape: capped, 1 − 0.6
+      expect(out.happy).toBe(1);
+    });
+
+    it('an emotion’s own strength scales its shift', () => {
+      const out = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_A: 0 },
+        only({ emotions: [{ id: 'joy', patterns: ['happy'], strength: 0.5 }] }),
+        m
+      );
+      expect(out.Fcl_MTH_A).toBeCloseTo(-0.4);
+    });
+
+    it('scales with the emotion weight and the strength', () => {
+      const frame = { happy: 0.5, Fcl_MTH_A: 1 };
+      expect(applyBlendshapeLimits(frame, only({}), m).Fcl_MTH_A).toBeCloseTo(
+        0.6
+      );
+      expect(
+        applyBlendshapeLimits(
+          { ...frame, happy: 1 },
+          only({ strength: 0.5 }),
+          m
+        ).Fcl_MTH_A
+      ).toBeCloseTo(0.6);
+    });
+
+    it('fits only onto the shapes the frame carries', () => {
+      // Without aa in the frame, happy's open mouth can't be taken off it.
+      const out = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_E: 0 },
+        only({}),
+        m
+      );
+      expect(out.Fcl_MTH_E).toBeCloseTo(-0.5);
+      expect(out.Fcl_MTH_A).toBeUndefined();
+    });
+
+    it('sends a lowered expression as its morphs, with every expression’s share', () => {
+      const out = applyBlendshapeLimits(
+        { happy: 1, aa: 0.5, ee: 0 },
+        only({}),
+        m
+      );
+      expect(out.aa).toBe(0);
+      expect(out.ee).toBe(0);
+      expect(out.Fcl_MTH_A).toBeCloseTo(-0.3);
+      expect(out.Fcl_MTH_E).toBeCloseTo(-0.5);
+
+      // happy binding the same morph: the viewer writes the morph over what
+      // happy put there, so the morph carries happy's share too.
+      const shared = fitModel({
+        happy: [['Fcl_MTH_A', 0.8]],
+        aa: [['Fcl_MTH_A', 1]],
+      });
+      const o2 = applyBlendshapeLimits({ happy: 1, aa: 0.5 }, only({}), shared);
+      expect(o2.Fcl_MTH_A).toBeCloseTo(0.5 - 0.8 + 0.8);
+    });
+
+    it('the shift list decides which shapes are shifted; the rest are capped', () => {
+      const out = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_A: 0.9, Fcl_MTH_E: 0 },
+        only({ shift: ['Fcl_MTH_E'] }),
+        m
+      );
+      expect(out.Fcl_MTH_E).toBeCloseTo(-0.5);
+      expect(out.Fcl_MTH_A).toBeCloseTo(0.2); // capped at 1 − 0.8
+      expect(DEFAULT_SHIFT_PATTERNS).toContain('jawOpen');
+      expect(DEFAULT_SHIFT_PATTERNS).not.toContain('Fcl_MTH_Joy');
+    });
+
+    it('a clamp rule without a floor keeps the shifted value', () => {
+      // The default "joy limits mouth open" clamp (max 0.6) runs afterwards.
+      const out = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_A: 0 },
+        defaultBlendshapeLimits(),
+        m
+      );
+      expect(out.Fcl_MTH_A).toBeCloseTo(-0.8);
+      const floored = applyBlendshapeLimits(
+        { happy: 1, Fcl_MTH_A: 0 },
+        {
+          overlap: {},
+          clamps: [
+            { id: 'f', when: ['happy'], targets: ['Fcl_MTH_A'], min: 0.1 },
+          ],
+        },
+        m
+      );
+      expect(floored.Fcl_MTH_A).toBeCloseTo(0.1);
+    });
+  });
+});
+
+describe('nnls', () => {
+  it('solves the unconstrained case and keeps coefficients non-negative', () => {
+    const free = nnls(
+      [
+        [1, 0],
+        [0, 1],
+      ],
+      [0.7, 0.2]
+    );
+    expect(free[0]).toBeCloseTo(0.7);
+    expect(free[1]).toBeCloseTo(0.2);
+    const kept = nnls(
+      [
+        [1, 0],
+        [0, 1],
+      ],
+      [1, -1]
+    );
+    expect(kept[0]).toBeCloseTo(1);
+    expect(kept[1]).toBe(0);
+    // Correlated shapes whose free solution is [2.89, −2.11]: best x ≥ 0 is [1, 0].
+    const x = nnls(
+      [
+        [1, 0.9],
+        [0.9, 1],
+      ],
+      [1, 0.5]
+    );
+    expect(x[0]).toBeCloseTo(1);
+    expect(x[1]).toBe(0);
+    expect(nnls([[0]], [1])).toEqual([0]);
   });
 });

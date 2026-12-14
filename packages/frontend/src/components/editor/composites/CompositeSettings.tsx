@@ -4,6 +4,7 @@
  * link, see @vspark/shared/composites). A setting whose part is gone shows as
  * unavailable. Every change is one undo step.
  */
+import { useFontSuggestions } from '../fonts/fontList';
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
@@ -401,14 +402,17 @@ function SettingControl({
   const names = useNameSuggestions(
     s.suggest === 'variable'
       ? { kind: 'variable', scope: '' }
-      : s.suggest
+      : s.suggest && s.suggest !== 'font'
         ? { kind: 'trigger' }
         : null
   );
+  const fonts = useFontSuggestions(s.suggest === 'font');
   const suggestions =
-    s.suggest === 'triggerBase' && names
-      ? triggerBases(names as string[])
-      : names;
+    s.suggest === 'font'
+      ? fonts
+      : s.suggest === 'triggerBase' && names
+        ? triggerBases(names as string[])
+        : names;
   const accounts = useEditorStore((st) => st.overliveAccounts);
   const projectId = useEditorStore((st) => st.projectId);
   const str = typeof value === 'string' ? value : '';
@@ -472,8 +476,9 @@ function SettingControl({
           suggestions={suggestions}
         />
       );
-    case 'number':
-      return (
+    case 'number': {
+      const unit = s.unit?.(ctx.view);
+      const input = (
         <DraftNumber
           className={`vs-composite-setting ${keyClass}`}
           value={typeof value === 'number' ? value : 0}
@@ -482,6 +487,16 @@ function SettingControl({
           onCommit={onChange}
         />
       );
+      if (!unit) return input;
+      return (
+        <>
+          {input}
+          <span style={{ fontSize: 11, color: '#888', marginLeft: 4 }}>
+            {unit}
+          </span>
+        </>
+      );
+    }
     case 'slider':
       return (
         <CompositeSlider

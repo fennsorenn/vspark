@@ -431,7 +431,8 @@ collection.canWrite(): boolean  // false while ack authority is known down
 Document types are declared once and handed to every peer:
 `createMeshPeer({ models, channels })`. A `ModelDecl`
 (`packages/mesh/src/collection.ts`) holds what every peer knows about a type:
-`parent`, `validate`, `channels`, `clockFields`. vspark's declarations live in
+`parent`, `validate`, `channels`, `clockFields`, `presence` (see
+[Presence documents](#presence-documents)). vspark's declarations live in
 `@vspark/shared/models` (`MODELS`, plus `TAB_MODELS`, the types a tab opens),
 so backend and frontend can't disagree on a parent or a channel list.
 `peer.collection(rtype, local)` opens a declared type, and `local` adds what
@@ -442,6 +443,11 @@ its result.
 explicit override of who decides writes. Normally it is left out and derived
 (see [Authority](#authority)). What other participants may do is not
 collection config at all: it is grants (see [Grants](#grants)).
+
+Peer-wide config (`MeshPeerConfig` in `peer.ts`) includes
+`clockHandshakeTimeoutMs` (see [Clock fields](#clock-fields)) and `now`, the
+wall-clock source. `now` drives both the peer-clock sampler and the HLC write
+stamps, so a test can give a peer a skewed clock.
 
 ## Undo / redo (per peer)
 
@@ -523,6 +529,7 @@ Current state, per rtype:
 | `track_clip` | tab peer (`frontend/src/mesh/clipWrites.ts`, per element) | yes |
 | `logic` | tab peer (`frontend/src/mesh/logicWrites.ts`) | yes |
 | `clip_playback` | tab peer (`frontend/src/mesh/playbackWrites.ts`), `undo: false` | no — deliberately; transport is a view action, not a document edit |
+| `project` | tab peer (`frontend/src/mesh/projects.ts`), `undo: false` | no — **Decided** (user, 2026-12-14): not an edit inside a project, and the undo stack spans pages ([projects.md](projects.md)) |
 
 Tab writes are mesh-only: the REST fallback ladder that used to live in
 `writes.ts` is gone (mesh-store-surface step 3). A write while offline or
@@ -611,10 +618,11 @@ reply is accepted only from the addressee. Delivery is at most once, so a lost
 request or reply ends in `timeout`. Tests: `packages/mesh/test/control.test.ts`.
 
 App-level users (each a tab → own-server command, answered by the server, granted to
-the server's own tabs only): `plugin_command` (Plugins window, see
+the server's own tabs only): `plugin_command` (Settings → Plugins tab, see
 [plugins.md](plugins.md)) and `obs_command` (Add to OBS, see
 [obs.md](obs.md#3-tab--obs-commands--obs_command); branch
-`feature/obs-add-compose-scene`, not yet in `dev`).
+`feature/obs-add-compose-scene`, not yet in `dev`) and `project_archive` (project
+export / import, see [project-archive.md](project-archive.md)).
 
 ### Subscriptions and grant delivery
 
@@ -778,9 +786,48 @@ the writer's frame. A browser tab translates too: it reads `startEpoch`
 against its own `Date.now()`, whatever the clock of the machine its server
 runs on.
 
+**Connect handshake.** A new link subscribes only after its first clock
+sample has landed (`ClockState.ready` in `peer.ts`; `sourcesFor` skips links
+that are not ready), or after `clockHandshakeTimeoutMs` (default 1000 ms) for a
+peer that never answers pings. So the clock fields in the first snapshot over a
+link are translated with a measured offset, not the 0 fallback used before.
+After that, a document already delivered is not translated again when the
+offset estimate moves. **Decided** (user, 2026-12-11): the backend's clock is
+the reference for shared playback (`startEpoch` written in backend time).
+Re-translating documents when a link's offset estimate jumps is a possible
+later follow-up, not built.
+
 This used to live inside the backend's `validate` hooks. Run on the composed
 document, that would have translated again on every field edit, and it used
 the author's id, which has no measured offset when the op was relayed.
+
+### Presence documents
+
+A model declared `presence: true` (`ModelDecl.presence`, `collection.ts`)
+holds per-participant documents that last only while their writer is
+connected. Implemented in `peer.ts`; tests in
+`packages/mesh/test/presence.test.ts`.
+
+- **Authority side.** The peer that decides the collection records each
+  presence document's writer (the op's `origin`, from retained-channel ops
+  only; previews don't count) in `presenceOwners`. When the link to that
+  writer drops, or the link to the server the writer belongs to
+  (`participantServer(owner)`), it removes those documents
+  (`dropPresenceOf`).
+- **Writer side.** The writer keeps its own presence documents
+  (`heldPresence`), including whole documents written while it had no link to
+  the authority. Once the authority link has its grants and a finished clock
+  handshake, it publishes them again, once per link (`republishPresence`).
+  Before doing so it moves its HLC up to the authority's measured time, so a
+  removal the authority made while the writer was away cannot win LWW over
+  the republished document.
+- Works on any retained channel (`committed` or `runtime`). Presence writes
+  never enter undo.
+- Not meant for persisted data (the declaration's comment says so).
+
+User: `viewer_presence` (runtime channel) — each viewer and audio page
+publishes one, and the backend routes the project's audio from them; a tab may
+publish only its own (`guardPresence`). See [audio-output.md](audio-output.md).
 
 ## Grants
 
@@ -866,7 +913,9 @@ reference the blob, at egress — see [Blobs](#blobs).
 
 **Status: Implemented** (released in vspark v0.17.0; W5 core of
 [plans/mesh-sole-channel.md](../plans/mesh-sole-channel.md), plan
-[plans/mesh-blobs.md](../plans/mesh-blobs.md)). Code: `packages/mesh/src/blobs.ts`
+[plans/mesh-blobs.md](../plans/mesh-blobs.md)). Streaming, disk-backed blobs
+implemented on branch `feature/streaming-blobs-export` (plan
+[plans/project-export-import.md](../plans/project-export-import.md) Part 1). Code: `packages/mesh/src/blobs.ts`
 (`BlobService`), wired into `MeshPeer` (`peer.ts`) and the wire (`wire.ts`).
 
 Content-addressed bytes on the mesh links. A document references bytes with a
@@ -875,11 +924,17 @@ Content-addressed bytes on the mesh links. A document references bytes with a
 `packages/shared/src/types.ts`).
 
 ```ts
-peer.blobs.put(bytes, mime, { ttlMs })            // async: hashes with crypto.subtle → BlobRef
-peer.blobs.putHashed(hash, bytes, mime, { ttlMs }) // sync: caller already hashed (e.g. node:crypto)
-peer.blobs.fetch(ref | hash): Promise<StoredBlob>  // local store, else over the mesh
-peer.blobs.get(hash): StoredBlob | undefined       // local store only
+peer.blobs.put(bytes, mime, { ttlMs })             // async: hashes → BlobRef (small blobs)
+peer.blobs.putHashed(hash, bytes, mime, { ttlMs })  // sync: caller already hashed (e.g. node:crypto)
+peer.blobs.putStream(source, mime, { ttlMs, onProgress }) // large: reads `source` in ranges, hashes as it goes
+peer.blobs.ensure(ref | hash, { onProgress }): Promise<BlobStat> // stream into the local store, no whole-buffer load
+peer.blobs.fetch(ref | hash): Promise<StoredBlob>   // whole bytes, ≤ 256 MB (MAX_INLINE_BLOB_BYTES)
+peer.blobs.stat(hash): BlobStat | undefined         // local only
+peer.blobs.read(hash, offset, length): Promise<Uint8Array> // a range of a local blob
 ```
+
+The synchronous `get()` was removed (stores may be async / disk-backed).
+`blobSource(Blob)` / `bytesSource(Uint8Array)` build a `BlobSource`.
 
 **Access — derived at egress.** **Decided (user, 2026-12-07).** In
 `MeshPeer.transmit`, after projection, a non-lossy message whose content
@@ -895,15 +950,48 @@ own name and serves it from its cache (**pull-through**), so bytes only pass the
 two endpoints' servers (principle 8). The hash is verified before caching. Idle
 timeout per source 15 s (`BLOB_IDLE_TIMEOUT_MS`), then the next source.
 
-**Store.** `MemoryBlobStore`: TTL per entry (default 10 min,
-`DEFAULT_BLOB_TTL_MS`) and a 256 MB LRU cap; pluggable via
-`MeshPeerConfig.blobStore` (`BlobStore` interface). Max blob 64 MB
-(`MAX_BLOB_BYTES`). There is no disk-backed store yet.
+**Hashing.** Incremental SHA-256 (`createSha256`, `@noble/hashes`, a dependency
+of `@vspark/mesh`), updated chunk by chunk; injectable via `MeshPeerConfig.hasher`.
+The backend passes `node:crypto` (`nodeSha256`).
 
-**Wire.** JSON `blob_get {rid, hash}` / `blob_err {rid, reason}` plus binary
-frames `[u32 BE header length][JSON header {t:'blob_chunk', rid, i, n, size, mime}][payload]`
+**Stores.** `BlobStore` is ranged: `stat` / `read(offset, len)` / `put` (small) /
+`writer(size, mime)` → `BlobWriter` (`write` / `commit` / `abort`). Bytes are
+written as they arrive, never preallocated. `LruStore` is the exported base
+(TTL per entry, default 10 min `DEFAULT_BLOB_TTL_MS`, LRU cap, `dropped()` hook).
+Pluggable via `MeshPeerConfig.blobStore`.
+- `MemoryBlobStore` — default, 256 MB cap.
+- `BlobObjectStore` — holds `Blob` / `File` objects (the browser keeps big Blobs
+  on disk itself); `putBlob`, `blobOf`. Tabs use it, exposed as
+  `MeshHandles.blobStore` (`frontend/src/mesh/peer.ts`).
+- `DiskBlobStore` (backend, `packages/backend/src/mesh/diskBlobStore.ts`) —
+  `<install>/blob-cache/<pid>/` (base overridable with `VSPARK_BLOBS_DIR`; vitest
+  points it at a tmp dir), one folder per process. On start it empties its own
+  folder and removes folders of dead pids (`removeStaleBlobDirs`). Blobs ≤ 1 MB
+  stay in memory; larger ones go to a temp file renamed on commit. LRU cap 16 GiB
+  (`VSPARK_BLOB_CACHE_BYTES`); `writer()` refuses a blob that would leave less than
+  512 MB of free disk. `blob-cache/` is gitignored.
+
+**Limits.** `MAX_BLOB_BYTES` 4 GiB, configurable (`MeshPeerConfig.maxBlobBytes`).
+A store without room throws `too_large` from `writer()`; that fetch does not
+retry other sources.
+
+**Decided (user, 2026-12-13)** ([plans/project-export-import.md](../plans/project-export-import.md)):
+a ranged / streaming `BlobStore`, a backend disk store, browser blobs as `Blob` /
+`File` objects (not OPFS), incremental hashing via `@noble/hashes` (Node may use
+`node:crypto`), windowed flow control, a 4 GB configurable cap with a free-space
+check before receiving.
+
+**Wire.** JSON `blob_get {rid, hash, offset, window}` / `blob_more {rid, upTo}` /
+`blob_cancel {rid}` / `blob_err {rid, reason}` plus binary frames
+`[u32 BE header length][JSON header {t:'blob_chunk', rid, i, n, size, mime}][payload]`
 (`encodeFrame` / `decodeFrame`), 32 KB chunks (`BLOB_CHUNK_BYTES`, under the
 WebRTC 64 KB message limit).
+
+**Flow control.** The receiver grants a window of chunks (`BLOB_WINDOW_CHUNKS` =
+64, 2 MB) and re-grants credit with `blob_more` after half a window is written, so
+the sender never queues the whole blob. `offset` lets a fetch resume from where it
+stopped. A `blob_get` without `window` (older peers) gets every chunk at once.
+Measured: 67 MB tab → server over ws at ~93 MB/s (`mesh-transports` ws test).
 
 **Transport SPI.** `PeerLink.sendBinary?(frame)` and
 `TransportHandlers.binary?(peerId, frame)` (`transport.ts`). Implemented in the
@@ -917,12 +1005,16 @@ blob protocol doesn't depend on that ordering.
 
 **Consumers.** Generated audio on sound cues
 ([media.md](media.md#generated-audio-plugin-generated-sound)), including the
-scene-scoped copies for collaborators. Not yet on blobs: uploads, thumbnails,
-screenshots, local sound assets (still `/uploads`), the legacy `_blob_*` asset
-transfer (W7).
+scene-scoped copies for collaborators; project export / import (the `.vspark`
+file travels as one streaming blob, see [project-archive.md](project-archive.md)).
 
-Tests: `packages/mesh/test/blobs.test.ts`, `packages/mesh-transports/test/{ws,webrtc,pacing}.test.ts`,
-`packages/backend/test/multiplayer.meshBinary.test.ts`.
+**Remaining gaps.** Pull-through still fetches a blob fully before serving it (not
+progressive). Uploads, thumbnails, screenshots and local sound assets are still on
+`/uploads`, and the legacy `_blob_*` asset transfer remains (W7).
+
+Tests: `packages/mesh/test/blobs.test.ts` (incl. streaming, flow control, compat),
+`packages/mesh-transports/test/{ws,webrtc,pacing}.test.ts`,
+`packages/backend/test/multiplayer.meshBinary.test.ts`, `packages/backend/test/mesh.diskBlobStore.test.ts`.
 
 ## Tab authentication
 
@@ -1443,7 +1535,7 @@ existing scene-subtree grants route them cross-type:
 | `server_status` | `${kind}:${key}` | server-authored status (`mesh/status.ts`), see below |
 | `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. No parent — variables are project-wide. See [variables.md](variables.md) |
 | `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read all; peers we share content with read `name` only. See [plugins.md](plugins.md) |
-| `plugin_catalog` | plugin id | Plugins window rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server |
+| `plugin_catalog` | plugin id | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
 the server writes them.
@@ -1576,6 +1668,7 @@ lost to its own copy of the document.
 - `packages/backend/src/mesh/status.ts` — the `server_status` collection and its `publishStatus` / `publishTracking` / `clearStatus` / `clearStatusOf` helpers.
 - `packages/backend/src/mesh/variables.ts` — the `runtime_variable` collection (short-lived graph variables); read/write through `variables/store.ts`.
 - `packages/backend/src/auth/clients.ts`, `auth/routes.ts` — tab credentials, pairing code, enrollment routes.
+- `packages/backend/src/mesh/diskBlobStore.ts` — the backend's disk-backed `BlobStore` (see [Blobs](#blobs)).
 - `packages/backend/src/mesh/assets.ts` — `initMeshAssets()`: mid-session asset fetch for mesh docs with unresolvable file paths (COLLAB + PLACE paths; inert without multiplayer).
 - `packages/frontend/src/mesh/peer.ts` — frontend peer creation + wiring, the containment schema (`PARENTS`) and the subscribed rtype list (`RTYPES`), plus `meshUndo` / `meshRedo` / `meshBatch`.
 - `packages/frontend/src/mesh/docs.ts` — imperative primitives over the tab's collections (`collectionOf`, `readDoc`, `setField`, `previewField`, `patchDoc`, `createDoc`, `removeDoc`).
