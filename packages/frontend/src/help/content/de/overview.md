@@ -54,6 +54,23 @@ Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
 **Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
 gespeichert.
 
+## Aktive und inaktive Projekte {#active}
+
+Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Es können
+beliebig viele Projekte gleichzeitig aktiv sein.
+
+Ein **inaktives** Projekt behält alles: Du kannst es öffnen, bearbeiten und
+exportieren. Aber nichts darin läuft: keine Verhalten (Tracking-Empfänger,
+Atmung, Lippensynchronisation …), keine Logikgraphen, Aktionen oder Hotkeys,
+keine Autoplay-Clips oder Medien und keine Verbindungen zu Twitch,
+StreamElements oder OBS. Viewer zeigen seine Szene weiterhin, aber nichts darin
+bewegt sich.
+
+Schalte ein Projekt aus, wenn du es gerade nicht nutzt – dann belastet es deinen
+Computer nicht und belegt keine Ports und Konten. Öffnest du ein inaktives
+Projekt, weist ein Streifen unter der oberen Leiste darauf hin; klicke dort auf
+**Aktivieren**, um es einzuschalten.
+
 ## Projekte exportieren und importieren {#export-import}
 
 Um ein Projekt auf einen anderen Computer zu bringen, eine Sicherung anzulegen
@@ -78,10 +95,10 @@ kannst sie neben dem Projekt importieren, aus dem sie stammt, und so oft du
 willst. Bei einem Asset-Paket fragt vspark, zu welchem Projekt die Dateien
 hinzugefügt werden sollen.
 
-Alle Verhalten eines importierten Projekts starten sofort, genau wie die deiner
-anderen Projekte. Importierst du eine Kopie neben ihrem Original, wollen
-womöglich beide Tracking auf demselben Port empfangen: Schalte die Empfänger in
-einem der beiden aus.
+Ein importiertes Projekt startet **inaktiv** (siehe [Aktive und inaktive Projekte](#active)):
+Nichts darin läuft, bis du es einschaltest. Aktivierst du eine Kopie neben ihrem
+Original, wollen womöglich beide Tracking auf demselben Port empfangen: Schalte
+die Empfänger in einem der beiden aus oder lass eines der beiden inaktiv.
 
 Eine Datei aus einer neueren vspark-Version lässt sich nicht importieren.
 Aktualisiere vspark zuerst.

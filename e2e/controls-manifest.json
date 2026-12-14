@@ -33,6 +33,7 @@
   "components/editor/CreatePalette.tsx": "1212f7a82857",
   "components/editor/EmotionDetectionProps.tsx": "34ed5d0d22fa",
   "components/editor/EyeRangeSettings.tsx": "649d652c5d9d",
+  "components/editor/InactiveProjectBanner.tsx": "8089c959749e",
   "components/editor/Live2dBundleReportWindow.tsx": "fd0e8ffbbdcf",
   "components/editor/Live2dManifestPicker.tsx": "7d93e7701309",
   "components/editor/LogicSection.tsx": "aec31b4569f9",
@@ -60,5 +61,5 @@
   "help/HelpButton.tsx": "38c771dcd466",
   "help/HelpWindow.tsx": "def345aefb39",
   "pages/DocsPage.tsx": "38c771dcd466",
-  "pages/Home.tsx": "fd580e68de58"
+  "pages/Home.tsx": "1c90036f4d26"
 }

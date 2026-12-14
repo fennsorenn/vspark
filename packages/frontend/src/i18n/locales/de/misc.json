@@ -24,7 +24,8 @@
       "behavior": "Das Verhalten",
       "camera_effect": "Der Kameraeffekt",
       "logic": "Der Logik-Graph",
-      "action": "Die Aktion"
+      "action": "Die Aktion",
+      "project": "Das Projekt"
     },
     "rejected": "{{subject}} konnte nicht gespeichert werden – vom Server abgelehnt.",
     "rejectedWithReason": "{{subject}} konnte nicht gespeichert werden: {{reason}}",

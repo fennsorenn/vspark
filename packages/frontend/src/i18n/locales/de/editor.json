@@ -1,5 +1,10 @@
 {
   "logic": {
     "emptyCanvas": "Wähle oder erstelle einen Logik-Graphen im Logik-Bereich."
+  },
+  "inactive": {
+    "message": "Dieses Projekt ist ausgeschaltet. Du kannst es bearbeiten, aber nichts darin läuft: keine Verhalten, Logik, Hotkeys, Autoplay oder Verbindungen.",
+    "activate": "Aktivieren",
+    "help": "Was ein inaktives Projekt ist."
   }
 }

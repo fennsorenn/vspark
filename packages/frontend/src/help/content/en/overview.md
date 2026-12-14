@@ -45,6 +45,21 @@ generated speech. Viewers always play audio, whatever the button says.
 Use the language selector in the top bar to switch between **English** and
 **Deutsch**. Your choice is remembered the next time you open vspark.
 
+## Active and inactive projects {#active}
+
+Each project on the start page has an **Active** switch. Any number of projects
+can be active at once.
+
+An **inactive** project keeps everything: you can open it, edit it and export
+it. But nothing in it runs: no behaviors (tracking receivers, breathing, lip
+sync…), no logic graphs, actions or hotkeys, no autoplay clips or media, and no
+Twitch, StreamElements or OBS connections. Viewers still show its scene, but
+nothing in it moves.
+
+Switch a project off when you are not using it, so it doesn't use your computer
+or hold on to ports and accounts. When you open an inactive project, a strip
+under the top bar says so; click **Activate** there to switch it on.
+
 ## Exporting and importing projects {#export-import}
 
 To move a project to another computer, keep a backup, or give a copy to
@@ -67,9 +82,10 @@ file. A project file becomes a **new project**. You can import it next to the
 project it came from, and as often as you like. When you import an asset pack,
 vspark asks which project the files should go into.
 
-All behaviors of an imported project start straight away, just like your other
-projects' behaviors. If you import a copy next to its original, both may try to
-receive tracking on the same port: turn the receivers off in one of them.
+An imported project starts **inactive** (see [Active and inactive projects](#active)):
+nothing in it runs until you switch it on. If you activate a copy next to its
+original, both may try to receive tracking on the same port: turn the receivers
+off in one of them, or keep one of the two inactive.
 
 A file from a newer vspark version can't be imported. Update vspark first.
 

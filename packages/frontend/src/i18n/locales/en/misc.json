@@ -24,7 +24,8 @@
       "behavior": "the behavior",
       "camera_effect": "the camera effect",
       "logic": "the logic graph",
-      "action": "the action"
+      "action": "the action",
+      "project": "the project"
     },
     "rejected": "Couldn’t save {{subject}} — the server refused the change.",
     "rejectedWithReason": "Couldn’t save {{subject}}: {{reason}}",
