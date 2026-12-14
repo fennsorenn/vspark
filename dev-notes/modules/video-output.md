@@ -27,6 +27,10 @@ viewer: own presence id in route.offAir → setFrameCap(route.fps)
   video/render settings later. (The name "Video" was picked by Claude over
   "Display"; the user can still rename it.)
 
+**Decided** (user, 2026-12-14): keep the 0 fps option, and fix the Linux
+pacing problem it exposed with `--disable-gpu-vsync` on the output windows
+(see [Output windows on Linux X11](#output-windows-on-linux-x11)).
+
 ## Shared module — `packages/shared/src/videoOutput.ts` (`@vspark/shared/videoOutput`)
 
 Registered in shared `package.json` exports, backend and frontend tsconfig
@@ -74,7 +78,8 @@ seam for the on-air source.
   (`setFrameCap(route.fps)`) while the page's own presence id is in
   `route.offAir`, and lifts it (`setFrameCap(null)`) otherwise and on unmount.
 - `components/frameBudget.tsx` — `setFrameCap(fps | null)`: a page-wide cap on
-  the shared render loop; 0 means no frames. See
+  the shared render loop; 0 means no frames. `frameResumes()` is a counter
+  bumped each time a cap is lifted (`setFrameCap(null)` after a cap). See
   [frontend.md § Render loop and frame budget](frontend.md#render-loop-and-frame-budget--componentsframebudgettsx).
 - Settings → **Video** tab (the first tab) — `components/editor/VideoPanel.tsx`:
   the on/off switch (`vs-video-off-air`), the fps input (`vs-video-off-air-fps`)
@@ -87,17 +92,49 @@ seam for the on-air source.
 - Assistant: MCP `ui_open_window` accepts `video`. See
   [mcp-assistant.md](mcp-assistant.md).
 
-## Current limitation
+## Resume: spring-bone settle
 
-Only the R3F canvases (3D / camera views) slow down, since the cap acts on the
-shared R3F render loop. DOM compose layers (videos, text, alerts) keep running
-on an off-air page. This describes the current implementation, not a decision.
+When a page comes back from a cap, the time since its last frame would
+otherwise reach the spring bones as one huge physics step. Viewport.tsx's avatar
+`useFrame` compares `frameResumes()` with the value it last saw and, when it
+changed, calls `SpringSettler.resumed()` (`components/editor/springSettle.ts`);
+the next frame then settles the spring bones (with a reset first if the avatar
+jumped) instead of taking the whole rest as one step. See
+[frontend.md](frontend.md#3d-viewport--componentseditorviewporttsx) (Spring-bone
+settling).
+
+## Output windows on Linux X11
+
+On Linux X11 the Electron output windows run with `--disable-gpu-vsync`
+(`packages/output-window/main.cjs`); Chromium then paces frames with its own
+60 Hz timer. Details and measurements in
+[compose.md § OBS window capture output](compose.md#obs-window-capture-output).
+Short version: a lone output window on a workspace the user isn't on drew about
+1 fps because Chromium's GPU vsync wait for it returns about once a second; two
+windows that both kept drawing held each other at full rate, so it only showed
+once the 0 fps off-air cap stopped one window and the on-air one dropped to
+~1 fps.
+
+## Current limitations
+
+- **Open issue (2026-12-14, fix not chosen):** an output page that is capped at
+  0 fps right after it opens, before it has rendered (e.g. the output window was
+  just (re)opened while another scene is on air), does not finish loading
+  without frames; when it is then switched on air, OBS shows an empty picture
+  for about 2 s. With the setting off, or for windows that were open and
+  rendering before the cap, switches are clean.
+
+- Only the R3F canvases (3D / camera views) slow down, since the cap acts on the
+  shared R3F render loop. DOM compose layers (videos, text, alerts) keep running
+  on an off-air page. This describes the current implementation, not a decision.
 
 ## Tests
 
 - `packages/backend/test/video.output.test.ts` — manager, route writes.
 - `packages/frontend/test/videoOutput.test.tsx` — the hook following the route.
-- `packages/frontend/test/frameBudget.test.ts` — the cap (incl. 0 = no frames).
+- `packages/frontend/test/frameBudget.test.ts` — the cap (incl. 0 = no frames)
+  and the `frameResumes()` counter.
+- `packages/frontend/test/springSettle.test.ts` — includes `resumed()`.
 - `packages/frontend/test/settingsWindow.test.tsx` — `open_window` video/audio.
 - `e2e/tests/cov-video-offair.spec.ts` — end to end.
 
