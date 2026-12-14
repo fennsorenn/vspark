@@ -163,7 +163,8 @@ groups, enabled items only) for vspark viewer browser sources (URL
 `withIncludes` adds `scene_include` targets. `ws_manager.ts` re-reads it (100 ms
 debounce) on connect and on `CurrentProgramSceneChanged`, `SceneItem*`,
 `InputSettingsChanged` and renames, and `onOnAirChange` listeners are told.
-Users: the audio output's routing and the autoplay anchor (an autoplay video
+Users: the audio output's routing, the off-air throttle
+([video-output.md](video-output.md)) and the autoplay anchor (an autoplay video
 starts when OBS switches to its scene). Details, the fallback chain without OBS
 and tests: [audio-output.md](audio-output.md#on-air--packagesbackendsrcobsonairts).
 
