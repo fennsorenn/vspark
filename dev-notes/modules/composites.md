@@ -110,6 +110,8 @@ the id.
   in use (`triggerBase`: the `<base>` of timer trigger sets, via `triggerBases`);
   set on alert `triggerName`, goal `countTrigger` + `variable`, countdown / subathon
   `finishTrigger` + `controlName`.
+  `cssLength?: boolean` marks a `text` setting that holds a CSS length (see
+  [Size units](#size-units)).
 - `FieldWrite { rtype, id, path, value }` — one dotted-path write on a part document;
   `null` deletes a keyed element.
 
@@ -127,6 +129,26 @@ the id.
 "not available"), `null` means the part is there but the field is unset (shown as
 empty). `writeSetting` writes to every link that still exists. `settingVisible`
 evaluates `when`. `dissolveWrite` produces the write that drops the marker.
+
+### Size units {#size-units}
+
+A unitless size is invalid CSS, so a look setting that wrote the raw text (e.g.
+`--w-size: 30`) had no effect. `withPx(value)` (exported from
+`packages/shared/src/composites.ts`) adds `px` to each plain number (`30` → `30px`,
+`6 10` → `6px 10px`); values with a unit, `%` or `calc(…)` are left as they are.
+`writeSetting` applies it to settings with `cssLength: true`. Currently set on the
+`fontSize` setting of the chat looks (`--chat-size`) and the widget look
+(`--w-size`), and on the list look settings `rowRadius`, `rowGap`, `rowPadding`. A
+new text setting that holds a CSS length opts in by setting the flag.
+
+In the UI, `CompositeSettings` passes `withPx` as `DraftText`'s `normalize` prop
+(`components/editor/actions/draftInputs.tsx`) plus a tooltip
+(`composites:cssLengthTip`) through its `title` prop. `normalize` rewrites the entry on
+commit, and the field shows the result even when it equals the stored value.
+**Decided** (user, 2026-12-14): a plain number gets `px` appended visibly (the field
+shows the unit), not implicitly. The help page `composites.md` (en / de) has a note on
+size units. Tests: `packages/shared/test/composites.test.ts` (`withPx`, chat
+`fontSize` write), `packages/frontend/test/draftInputs.test.tsx`.
 
 ### Built-in types (`COMPOSITE_TYPES`)
 
