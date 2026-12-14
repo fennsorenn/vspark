@@ -55,6 +55,10 @@ Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen (die
 Zeilen mit `--…:`). Behalte diese Zeilen in deinem eigenen Code, wenn die
 Einstellungen weiter wirken sollen.
 
+Größen (Schriftgröße, Zeilenecken, Abstände, Zeilenabstand innen) brauchen eine
+CSS-Einheit wie `px`, `em` oder `%`. Eine reine Zahl bekommt `px` angehängt,
+sobald du das Feld verlässt.
+
 ## Alert {#alert}
 
 Ein Alert zeigt bei einem Ereignis ein Bild, eine Nachricht und einen Ton und

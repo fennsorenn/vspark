@@ -241,6 +241,10 @@ export interface CompositeSetting extends FieldExtras {
   /** `number`: the unit shown after the value (e.g. `px` or `%`), read from
    *  the parts — a caption's font size is in px or in % of its height. */
   unit?: (v: CompositeView) => string | undefined;
+  /** `text` holding a CSS length (or several, like a padding): a plain
+   *  number is written with `px` added (`withPx`), since CSS ignores a
+   *  unitless size. */
+  cssLength?: boolean;
   links?: SettingLink[];
   /** `account`: whose accounts to list — `overlive` (default) or a plugin
    *  provider `<pluginId>:<provider>`. */
@@ -386,6 +390,12 @@ export function readSetting(
   return first ? readLink(v, def, first) : undefined;
 }
 
+/** `value` with `px` added to each plain number (`30` → `30px`,
+ *  `6 10` → `6px 10px`); numbers with a unit and other words stay. */
+export function withPx(value: string): string {
+  return value.replace(/(^|\s)(-?(?:\d+\.?\d*|\.\d+))(?=\s|$)/g, '$1$2px');
+}
+
 /** The writes that set a setting: every link that still exists. */
 export function writeSetting(
   v: CompositeView,
@@ -394,6 +404,7 @@ export function writeSetting(
   value: unknown
 ): FieldWrite[] {
   if (s.set) return s.set(v, value);
+  if (s.cssLength && typeof value === 'string') value = withPx(value);
   if (s.control === 'template') {
     const val = value as TemplateValue;
     const out: FieldWrite[] = [];
@@ -1384,6 +1395,7 @@ const chatLookSettings = (
   {
     key: 'fontSize',
     control: 'text',
+    cssLength: true,
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-size' }],
   },
@@ -1737,6 +1749,7 @@ const widgetLook = (
   {
     key: 'fontSize',
     control: 'text',
+    cssLength: true,
     group: 'look',
     links: [{ part: 'panel', path: 'config.css', cssVar: '--w-size' }],
   },
@@ -1793,9 +1806,9 @@ const listLook = (): CompositeSetting[] => {
   });
   return [
     v('rowColor', '--w-row', 'color'),
-    v('rowRadius', '--w-radius', 'text'),
-    v('rowGap', '--w-gap', 'text'),
-    v('rowPadding', '--w-pad', 'text'),
+    v('rowRadius', '--w-radius', 'text', { cssLength: true }),
+    v('rowGap', '--w-gap', 'text', { cssLength: true }),
+    v('rowPadding', '--w-pad', 'text', { cssLength: true }),
     v('nameWeight', '--w-weight', 'select', {
       options: ['400', '600', '700', '800', '900'],
     }),
