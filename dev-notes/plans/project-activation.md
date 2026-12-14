@@ -77,9 +77,8 @@ behaviors, graphs and connections run at once, even with no tab open.
 
 ## Follow-ups (open)
 
-- `ViewerPage`, `AccountsPanel` and `Editor` still read the project list over
-  REST (`api.getProjects`).
-- Frontend `api/client` `createProject` / `deleteProject` / `updateProject` are no
-  longer used anywhere in the frontend (checked 2026-12-14).
+- Done on `feature/projects-on-mesh`: Editor, ViewerPage and AccountsPanel read
+  projects from the `project` documents; the REST project calls were removed from
+  the frontend API client. The backend REST routes stay for outside callers.
 - Project writes are `undo: false`; an implementation choice, not yet confirmed
   by the user.
