@@ -19,6 +19,7 @@ import {
 } from './fields';
 import { buttonStyle, inputStyle } from './styles';
 import { HelpButton } from '../../../help/HelpButton';
+import { ColorPicker } from '../../ColorPicker';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { TemplateInput, listVocab } from './TemplateInput';
 
@@ -173,11 +174,11 @@ function SchemaRow({
     case 'color':
       return (
         <Field label={label} hint={hint || undefined} extra={extra}>
-          <input
-            type="color"
+          <ColorPicker
             className={handle(field.path)}
-            value={str || '#ffffff'}
-            onChange={(e) => set(e.target.value)}
+            value={str}
+            onChange={set}
+            alpha={field.alpha === true}
           />
         </Field>
       );

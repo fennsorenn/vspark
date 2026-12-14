@@ -103,6 +103,29 @@ die Empfänger in einem der beiden aus oder lass eines der beiden inaktiv.
 Eine Datei aus einer neueren vspark-Version lässt sich nicht importieren.
 Aktualisiere vspark zuerst.
 
+## Farben {#colours}
+
+Jedes Farbfeld zeigt ein kleines Farbmuster. Ein Schachbrett dahinter scheint
+durch, wo die Farbe transparent ist; eine rote Diagonale bedeutet, dass noch
+keine Farbe gesetzt ist. Ein Klick auf das Muster öffnet die Farbauswahl:
+
+- Ziehe im großen Feld und auf dem Farbton-Balken, um die Farbe zu wählen. Die
+  Änderung wird gespeichert, sobald du loslässt.
+- Wo eine Farbe **transparent** sein kann (Text, Rahmen und Hintergründe auf
+  der 2D-Bühne, Feed-Knoten in der 3D-Szene, die meisten Look-Farben von
+  Overlays), stellt ein dritter Balken die Transparenz ein. Eine solche Farbe
+  wird als achtstelliger Code gespeichert, etwa `#ff880080` für halb
+  durchsichtiges Orange. Farben der 3D-Szene (Lichter, Materialien, Partikel,
+  Effekte, 3D-Text) und Chroma-Key-Farben haben keine Transparenz; ihre
+  Farbauswahl weist darauf hin.
+- Tippe einen Farbcode in das Feld unter der Auswahl und drücke Enter, etwa
+  `#ff8800`.
+- Die **Pipette** nimmt eine Farbe von einer beliebigen Stelle des Bildschirms
+  auf. Eine so aufgenommene Farbe behält die Transparenz, die das Feld schon
+  hatte.
+
+Ein Klick neben die Farbauswahl oder Escape schließt sie.
+
 ## Einstellungen {#settings}
 
 **Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:

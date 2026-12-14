@@ -102,6 +102,10 @@ export interface FieldExtras {
    *  values (e.g. the selected voice's download); none = no circle. */
   status?: (read: (path: string) => unknown) => string | undefined;
   buttons?: readonly FieldButton[];
+  /** `color`: offer transparency — the value may then be `#rrggbbaa`. Only
+   *  for fields whose consumer reads 8-digit hex (CSS); without it the
+   *  picker writes `#rrggbb`. */
+  alpha?: boolean;
 }
 
 /** One declarative form field. Labels / hints are i18n keys; a registered
