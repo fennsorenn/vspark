@@ -6,6 +6,7 @@
 // immediately in Electron's main process on Windows):
 //   { "windows": [{ "id", "url", "width", "height", "title" }] }
 // Each message is the full desired set; windows are created/updated/closed to match.
+// Back to the backend: { "opened": id } once a new window is shown.
 // When the channel disconnects (backend gone) the process exits, so it never
 // outlives the server.
 const { app, BrowserWindow } = require('electron');
@@ -95,6 +96,9 @@ async function create(spec) {
   await place(entry);
   win.loadURL(spec.url).catch((e) => log('load failed', spec.id, e.message));
   await show(entry);
+  // The backend asks OBS to look for the window now (obs/windowCapture.ts):
+  // OBS's X11 capture does not find a new window while its source is off air.
+  process.send?.({ opened: spec.id });
   log(
     'opened',
     spec.id,
