@@ -38,6 +38,7 @@ let nextAt = 0;
  *  frames at all. Set by {@link setFrameCap}. */
 let capMs: number | null = null;
 let lastCapped = -Infinity;
+let resumes = 0;
 
 /**
  * Cap the page's frame rate: at most `fps` frames per second, 0 = none at
@@ -48,8 +49,18 @@ let lastCapped = -Infinity;
 export function setFrameCap(fps: number | null): void {
   const next = fps === null ? null : fps > 0 ? 1000 / fps : Infinity;
   if (next === capMs) return;
+  if (next === null) resumes++;
   capMs = next;
   lastCapped = -Infinity;
+}
+
+/**
+ * How often a frame cap has been lifted on this page. A change means the page
+ * is back from a rest: its next frame's `delta` spans the whole rest, which
+ * per-frame simulations (spring bones) should not take as one step.
+ */
+export function frameResumes(): number {
+  return resumes;
 }
 
 function tick(timestamp: number): void {

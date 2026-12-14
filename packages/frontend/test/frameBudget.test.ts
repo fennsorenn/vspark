@@ -101,6 +101,19 @@ describe('frame budget', () => {
     ).toBeGreaterThanOrEqual(59);
   });
 
+  it('counts each lift of a cap as a resume, not other cap changes', async () => {
+    const m = await fresh();
+    expect(m.frameResumes()).toBe(0);
+    m.setFrameCap(null); // never capped: nothing to resume from
+    m.setFrameCap(0);
+    m.setFrameCap(2); // still resting, only slower
+    expect(m.frameResumes()).toBe(0);
+    m.setFrameCap(null);
+    expect(m.frameResumes()).toBe(1);
+    m.setFrameCap(null);
+    expect(m.frameResumes()).toBe(1);
+  });
+
   it('several canvases share one budget, and global effects run once a frame', async () => {
     const { registerFrame } = await fresh();
     const calls: [number, boolean][] = [];
