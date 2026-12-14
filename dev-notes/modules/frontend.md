@@ -166,6 +166,11 @@ before it, another tab's drag previews arrived in bursts with stalls up to
 (headless, a scene burning 40ms per frame): main thread 100% → 73% busy, a 5ms
 timer's median delay 94ms → 0ms.
 
+`setFrameCap(fps | null)` puts a page-wide cap on the same loop (at most `fps`
+frames per second; 0 = no frames; `null` lifts it). Used by the off-air
+throttle (`video/offAir.ts`, viewer page only); see
+[video-output.md](video-output.md).
+
 Hidden nodes skip their per-frame work entirely (`components/editor/nodeActive.tsx`:
 a node is active only while it and every ancestor are visible).
 
@@ -177,22 +182,23 @@ TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sou
 
 ## Settings window — `components/editor/SettingsWindow.tsx`
 
-One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
+One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<video|audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
 
 | Tab | Panel | Formerly |
 | --- | --- | --- |
+| Video | `VideoPanel.tsx` (`VideoPanel`) — off-air throttle switch and fps, status; see [video-output.md](video-output.md) | (new, off-air throttle) |
 | Audio | `AudioPanel.tsx` (`AudioPanel`) — mode, scenes, audio page URL, app status, output device, "Playing now"; see [audio-output.md](audio-output.md) | (new, step 2) |
 | Accounts | `AccountsPanel.tsx` (`AccountsPanel`; still exports the shared row/button styles other files import) | `OverliveAccountsModal.tsx` |
 | Updates | `UpdatesPanel.tsx` (`UpdatesPanel`, prop `onBusyChange`) | `UpdateDialog.tsx` |
 | Plugins | `PluginsPanel.tsx` (`PluginsPanel`) | `PluginsWindow.tsx` |
 
-The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md).
+The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md). The **Video** tab (first tab) came with the off-air throttle; details in [video-output.md](video-output.md).
 
-Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
+Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'video' | 'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
 
 Esc / backdrop close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted.
 
-Assistant / MCP: the `open_window` names `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
+Assistant / MCP: the `open_window` names `video` / `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
 
 ### Updates tab (`UpdatesPanel`)
 - Displays current version, latest version, and scrollable release notes.

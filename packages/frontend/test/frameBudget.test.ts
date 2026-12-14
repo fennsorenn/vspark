@@ -79,6 +79,28 @@ describe('frame budget', () => {
     expect(high).toBeGreaterThan(low);
   });
 
+  it('a frame cap limits the rate, and 0 stops rendering', async () => {
+    let m = await fresh();
+    m.setFrameCap(2);
+    // 2 fps: one frame every 500ms (the run's last refresh is at ~1000ms).
+    const capped = run(m.registerFrame, 1, 0.9, 1000).rendered;
+    expect(capped.length).toBe(3);
+    for (let i = 1; i < capped.length; i++)
+      expect(capped[i] - capped[i - 1]).toBeGreaterThanOrEqual(499);
+    m = await fresh();
+    m.setFrameCap(0);
+    expect(run(m.registerFrame, 1, 0.9, 1000).rendered).toEqual([]);
+  });
+
+  it('lifting the cap renders on the next refresh', async () => {
+    const m = await fresh();
+    m.setFrameCap(0);
+    m.setFrameCap(null);
+    expect(
+      run(m.registerFrame, 1, 0.9, 1000).rendered.length
+    ).toBeGreaterThanOrEqual(59);
+  });
+
   it('several canvases share one budget, and global effects run once a frame', async () => {
     const { registerFrame } = await fresh();
     const calls: [number, boolean][] = [];

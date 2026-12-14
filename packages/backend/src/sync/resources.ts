@@ -208,7 +208,13 @@ defineResource({
     };
   },
   save: (dto) => {
-    const d = dto as { id: string; nodeId: string; kind: string; enabled: boolean; config: Record<string, unknown> };
+    const d = dto as {
+      id: string;
+      nodeId: string;
+      kind: string;
+      enabled: boolean;
+      config: Record<string, unknown>;
+    };
     getDb()
       .prepare(
         `INSERT INTO camera_effects (id, node_id, kind, enabled, config)
@@ -366,7 +372,9 @@ defineResource({
       .prepare('SELECT id FROM track_clip_lanes WHERE clip_id = ?')
       .all(d.id) as { id: string }[];
     for (const l of oldLanes)
-      db.prepare('DELETE FROM track_clip_keyframes WHERE lane_id = ?').run(l.id);
+      db.prepare('DELETE FROM track_clip_keyframes WHERE lane_id = ?').run(
+        l.id
+      );
     db.prepare('DELETE FROM track_clip_lanes WHERE clip_id = ?').run(d.id);
     db.prepare('DELETE FROM track_clip_events WHERE clip_id = ?').run(d.id);
     db.prepare('DELETE FROM track_clips WHERE id = ?').run(d.id);
@@ -392,7 +400,14 @@ defineResource({
         `INSERT INTO track_clip_lanes
            (id, clip_id, target_kind, target_id, param_path, default_value)
          VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(lane.id, d.id, lane.targetKind, lane.targetId, lane.paramPath, lane.defaultValue);
+      ).run(
+        lane.id,
+        d.id,
+        lane.targetKind,
+        lane.targetId,
+        lane.paramPath,
+        lane.defaultValue
+      );
       for (const kf of itemsOf(lane.keyframes))
         db.prepare(
           `INSERT INTO track_clip_keyframes
@@ -400,9 +415,15 @@ defineResource({
               out_handle_t_fraction, out_handle_v_fraction)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
-          kf.id, lane.id, kf.t, kf.value, kf.easing,
-          kf.inHandleTFraction ?? null, kf.inHandleVFraction ?? null,
-          kf.outHandleTFraction ?? null, kf.outHandleVFraction ?? null
+          kf.id,
+          lane.id,
+          kf.t,
+          kf.value,
+          kf.easing,
+          kf.inHandleTFraction ?? null,
+          kf.inHandleVFraction ?? null,
+          kf.outHandleTFraction ?? null,
+          kf.outHandleVFraction ?? null
         );
     }
     for (const ev of itemsOf(d.events))
@@ -410,7 +431,12 @@ defineResource({
         `INSERT INTO track_clip_events (id, clip_id, t, action, target_kind, target_id, payload)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
       ).run(
-        ev.id, d.id, ev.t, ev.action, ev.targetKind, ev.targetId,
+        ev.id,
+        d.id,
+        ev.t,
+        ev.action,
+        ev.targetKind,
+        ev.targetId,
         ev.payload != null ? JSON.stringify(ev.payload) : null
       );
   },
@@ -1045,6 +1071,54 @@ defineResource({
   },
 });
 
+interface VideoSettingsRow {
+  id: string;
+  project_id: string;
+  off_air_throttle: number;
+  off_air_fps: number;
+}
+
+/** A project's video output settings (Settings → Video;
+ *  @vspark/shared/videoOutput). */
+defineResource({
+  rtype: 'video_settings',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM video_settings WHERE id = ?')
+      .get(id) as unknown as VideoSettingsRow | undefined;
+    if (!r) return undefined;
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      offAirThrottle: r.off_air_throttle !== 0,
+      offAirFps: r.off_air_fps,
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      projectId: string;
+      offAirThrottle?: boolean;
+      offAirFps?: number;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO video_settings (id, project_id, off_air_throttle, off_air_fps)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id       = excluded.project_id,
+           off_air_throttle = excluded.off_air_throttle,
+           off_air_fps      = excluded.off_air_fps,
+           updated_at       = datetime('now')`
+      )
+      .run(d.id, d.projectId, d.offAirThrottle ? 1 : 0, d.offAirFps ?? 2);
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM video_settings WHERE id = ?').run(id);
+  },
+});
+
 interface VariableRow {
   id: string;
   project_id: string;
@@ -1210,9 +1284,17 @@ defineResource({
   cls: 'document',
   load: (id) => {
     const r = getDb()
-      .prepare('SELECT id, project_id, provider, fields, secrets FROM plugin_apps WHERE id = ?')
+      .prepare(
+        'SELECT id, project_id, provider, fields, secrets FROM plugin_apps WHERE id = ?'
+      )
       .get(id) as unknown as
-      | { id: string; project_id: string; provider: string; fields: string; secrets: string }
+      | {
+          id: string;
+          project_id: string;
+          provider: string;
+          fields: string;
+          secrets: string;
+        }
       | undefined;
     // Secret values never enter the document; readers learn only which are set.
     const hasSecret = Object.fromEntries(
@@ -1221,11 +1303,22 @@ defineResource({
         .map(([k]) => [k, true])
     );
     return r
-      ? { id: r.id, projectId: r.project_id, provider: r.provider, fields: parseObj(r.fields), hasSecret }
+      ? {
+          id: r.id,
+          projectId: r.project_id,
+          provider: r.provider,
+          fields: parseObj(r.fields),
+          hasSecret,
+        }
       : undefined;
   },
   save: (dto) => {
-    const d = dto as { id: string; projectId: string; provider: string; fields?: unknown };
+    const d = dto as {
+      id: string;
+      projectId: string;
+      provider: string;
+      fields?: unknown;
+    };
     getDb()
       .prepare(
         `INSERT INTO plugin_apps (id, project_id, provider, fields, created_at, updated_at)

@@ -157,8 +157,12 @@ export const MODELS = {
   // (an inactive project runs nothing on the server).
   project: {},
   audio_route: { channels: [RUNTIME] },
-  // A one-shot sound for a whole project (no entity to hang off; there is no
-  // `project` rtype). A copy for the peers that mount one of the project's
+  // Project video output (@vspark/shared/videoOutput): the project's video
+  // settings, and the server's route saying which pages render slowly.
+  video_settings: {},
+  video_route: { channels: [RUNTIME] },
+  // A one-shot sound for a whole project (not hung off the `project`
+  // document). A copy for the peers that mount one of the project's
   // shared scenes hangs off that scene, so the scene's collab grant carries it.
   sound_cue: {
     channels: [CONTROL],
@@ -243,6 +247,8 @@ export const TAB_MODELS: readonly ModelName[] = [
   'viewer_presence',
   'audio_settings',
   'audio_route',
+  'video_settings',
+  'video_route',
   'sound_cue',
   'server_status',
   // Graph variables: widgets show and control the timers and counts kept in

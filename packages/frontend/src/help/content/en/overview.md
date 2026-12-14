@@ -93,6 +93,8 @@ A file from a newer vspark version can't be imported. Update vspark first.
 
 **Settings** in the top bar opens one window with a tab for each area:
 
+- **Video** — how your output pages render, such as slowing down scenes that
+  are not on air (see [Scenes that are not on air](topic:obs#off-air)).
 - **Audio** — which page plays your project's sound (see [Audio output](topic:audio#audio)).
 - **Accounts** — your Twitch and StreamElements accounts and OBS connections
   (see [Streaming](topic:streaming#what)).

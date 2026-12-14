@@ -51,6 +51,9 @@ Registered in the four resolver configs plus `bundle.mjs` (see the
   (`no-output` | `auto-guess` | `no-scene` | null).
 - `routeAudio(settings, presences, onAir, prev)` — the routing rules in the table
   above. `onAir` is `OnAirScenes` (a set, or `null` = no OBS information).
+- `onAirOf(presence, onAir)` — whether a presence's scene is on air: the OBS
+  on-air set, else its `obsActive`, else unknown. Also used by `routeVideo`
+  ([video-output.md](video-output.md)).
 - `audioPageScenes(...)` — scenes the audio page plays: the OBS on-air set; else
   the scenes of OBS sources reporting `obsActive`; else the picked scenes; else
   the scenes open in any viewer.
@@ -101,7 +104,9 @@ Which compose scenes OBS has on air, per project (`onAirScenes(projectId)`;
   `ws_client.ts` now subscribes to the SceneItems event category. See
   [obs.md](obs.md).
 
-Users of the on-air set: the routing above, and the autoplay anchor
+Users of the on-air set: the routing above, the off-air throttle
+([video-output.md](video-output.md), via the shared `onAirOf` — exported from
+`audioOutput.ts`), and the autoplay anchor
 (`media_control/autoplay.ts`): with an OBS connection a compose layer counts as
 shown only while its compose scene is on air, so an autoplay video starts when OBS
 switches to its scene (D3; see [media.md](media.md#shared-media-playback)).

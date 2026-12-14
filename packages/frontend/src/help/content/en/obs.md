@@ -1,6 +1,6 @@
 # OBS Integration {#obs}
 
-vspark can both *react to* what OBS is doing and *control* OBS back — all from
+vspark can both _react to_ what OBS is doing and _control_ OBS back — all from
 the **Logic** tab. Switch scenes on a timer, start the replay buffer when a
 viewer appears, duck your music while you talk, celebrate a saved clip.
 
@@ -42,7 +42,7 @@ These nodes tell OBS to do something when triggered:
 - **OBS Set Scene** / **OBS Set Transition** — switch the active program scene or
   the active transition, by name.
 - **OBS Control** — start/stop streaming, recording (and pause/unpause), the
-  replay buffer (including *save*), or the virtual camera.
+  replay buffer (including _save_), or the virtual camera.
 - **OBS Set Volume** / **OBS Mute** — set an audio input's volume (in dB or as a
   linear multiplier) or mute / unmute / toggle it. Great for ducking music on a
   donation, or a boss-key mute.
@@ -55,6 +55,29 @@ These nodes tell OBS to do something when triggered:
 > fail with nothing to show for it. Everything now goes over obs-websocket, which
 > has no such gate and reports every failure. You can leave the Browser Source's
 > page permissions alone.
+
+## Scenes that are not on air {#off-air}
+
+Every compose scene you add to OBS keeps rendering, even while OBS shows a
+different scene. With several scenes, that adds up. Under **Settings → Video**,
+switch on **Slow down scenes that are not on air**: those scenes stay loaded, so
+OBS switches to them at once, but they render far less while OBS doesn't show
+them.
+
+- **Frame rate while not on air** — 2 fps by default. A low rate keeps OBS's
+  preview and the first frame after a switch close to current. **0** stops
+  rendering completely; after a switch, OBS may show an old frame for a moment
+  until rendering resumes.
+- **What counts as on air** — with an [OBS connection](#obs-websocket), what
+  OBS has in its program scene, nested scenes included. This works for browser
+  sources and output windows. Without a connection, a browser source still
+  knows from OBS itself whether it is shown; an output window then renders
+  normally.
+- **When nothing is known** — no connection, OBS not answering, a page in an
+  ordinary browser tab: the page renders normally.
+
+Only the 3D and camera views slow down. Videos and animated text or alerts in a
+scene keep playing.
 
 ## Reacting to viewers appearing {#lifecycle}
 
