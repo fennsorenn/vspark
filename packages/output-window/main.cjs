@@ -30,6 +30,15 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
+// Linux on X11: a window on a workspace the user isn't on is "iconic" and on
+// no monitor, and Chromium's GPU vsync wait for it returns only about once a
+// second: a lone output window drew 1 fps (GNOME/Xorg, Electron 44,
+// 2026-12-14). Two windows that both keep drawing happened to hold each other
+// at full rate, so it showed only once one stopped (off-air cap of 0). Without
+// vsync Chromium paces frames with its own 60 Hz timer; nobody looks at these
+// windows directly and OBS reads them on its own schedule, so vsync buys nothing.
+if (LINUX_X11) app.commandLine.appendSwitch('disable-gpu-vsync');
+
 // Windows live far outside every monitor. Windows' capture API still delivers
 // their frames; it cannot capture *minimized* windows, so they are never minimized.
 const PARK_X = 20000;
