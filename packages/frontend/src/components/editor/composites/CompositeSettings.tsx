@@ -26,6 +26,7 @@ import {
 } from '@vspark/shared/composites';
 import { useEditorStore } from '../../../store/editorStore';
 import { HelpButton } from '../../../help/HelpButton';
+import { ColorPicker } from '../../ColorPicker';
 import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
 import { triggerBases, useNameSuggestions } from '../../../mesh/names';
@@ -527,15 +528,14 @@ function SettingControl({
     case 'color':
       return (
         <>
-          {/^#[0-9a-f]{6}$/i.test(str) && (
-            <input
-              type="color"
-              className={`vs-composite-setting ${keyClass}`}
-              value={str}
-              onChange={(e) => onChange(e.target.value)}
-              style={{ width: 28, height: 20, padding: 0, border: 'none' }}
-            />
-          )}
+          <ColorPicker
+            className={`vs-composite-setting ${keyClass}`}
+            value={str}
+            onChange={onChange}
+            alpha={s.alpha === true}
+            width={28}
+            height={20}
+          />
           <DraftText
             className={`vs-composite-setting ${keyClass}`}
             value={str}

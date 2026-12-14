@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
+import { ColorPicker } from '../ColorPicker';
 import { BehaviorGraphBar } from './BehaviorGraphBar';
 import {
   POSE_FILTER_RANGES,
@@ -512,15 +513,6 @@ const matRow: React.CSSProperties = {
   alignItems: 'center',
   gap: 8,
 };
-const matColorInput: React.CSSProperties = {
-  width: 32,
-  height: 22,
-  border: 'none',
-  background: 'none',
-  cursor: 'pointer',
-  padding: 0,
-};
-
 /** Keys of MaterialOverride whose value is a hex color string. */
 type MatColorKey = Exclude<
   {
@@ -597,16 +589,14 @@ function MaterialRow({
   const colorRow = (label: string, key: MatColorKey, fallback: string) => (
     <div style={matRow}>
       <span style={matLabel}>{label}</span>
-      <input
-        type="color"
+      <ColorPicker
         value={val(key, fallback)}
-        style={matColorInput}
-        onChange={(e) =>
-          patch({ [key]: e.target.value } as Partial<MaterialOverride>, false)
+        onPreview={(v) =>
+          patch({ [key]: v } as Partial<MaterialOverride>, false)
         }
-        onBlur={(e) =>
-          patch({ [key]: e.target.value } as Partial<MaterialOverride>, true)
-        }
+        onChange={(v) => patch({ [key]: v } as Partial<MaterialOverride>, true)}
+        width={32}
+        height={22}
       />
     </div>
   );
@@ -779,22 +769,16 @@ function MaterialRow({
                 size={12}
               />
             </span>
-            <input
-              type="color"
+            <ColorPicker
               value={val('emissive', d.emissive)}
-              style={matColorInput}
-              onChange={(e) =>
-                patch(
-                  { emissive: e.target.value } as Partial<MaterialOverride>,
-                  false
-                )
+              onPreview={(v) =>
+                patch({ emissive: v } as Partial<MaterialOverride>, false)
               }
-              onBlur={(e) =>
-                patch(
-                  { emissive: e.target.value } as Partial<MaterialOverride>,
-                  true
-                )
+              onChange={(v) =>
+                patch({ emissive: v } as Partial<MaterialOverride>, true)
               }
+              width={32}
+              height={22}
             />
           </div>
           {sliderRow(
@@ -6463,18 +6447,9 @@ function EffectPanel({ effectId, kind }: { effectId: string; kind: string }) {
             <span style={{ fontSize: 12, color: '#888', flex: 1 }}>
               {t('effect.outline.color')}
             </span>
-            <input
-              type="color"
+            <ColorPicker
               value={(cfg.color as string) ?? '#000000'}
-              onChange={(e) => save({ color: e.target.value })}
-              style={{
-                width: 36,
-                height: 24,
-                border: 'none',
-                background: 'none',
-                cursor: 'pointer',
-                padding: 0,
-              }}
+              onChange={(v) => save({ color: v })}
             />
           </div>
           <EffectRow
@@ -6657,18 +6632,9 @@ function EffectPanel({ effectId, kind }: { effectId: string; kind: string }) {
             <span style={{ fontSize: 12, color: '#888', flex: 1 }}>
               {t('effect.ascii.color')}
             </span>
-            <input
-              type="color"
+            <ColorPicker
               value={(cfg.color as string) ?? '#ffffff'}
-              onChange={(e) => save({ color: e.target.value })}
-              style={{
-                width: 36,
-                height: 24,
-                border: 'none',
-                background: 'none',
-                cursor: 'pointer',
-                padding: 0,
-              }}
+              onChange={(v) => save({ color: v })}
             />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -8152,22 +8118,16 @@ export function PropertiesPanel() {
                 <span style={{ fontSize: 12, color: '#888', width: 60 }}>
                   {t('light.color')}
                 </span>
-                <input
-                  type="color"
+                <ColorPicker
                   className="vs-light-color"
                   value={light.color}
-                  onChange={(e) => {
-                    const l = { ...light, color: e.target.value };
+                  onPreview={(v) => setLight({ ...light, color: v })}
+                  onChange={(v) => {
+                    const l = { ...light, color: v };
                     setLight(l);
+                    saveLight(l);
                   }}
-                  onBlur={() => saveLight(light)}
-                  style={{
-                    width: 40,
-                    height: 28,
-                    border: 'none',
-                    background: 'none',
-                    cursor: 'pointer',
-                  }}
+                  height={28}
                 />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -8776,18 +8736,9 @@ export function PropertiesPanel() {
                     <span style={{ fontSize: 12, color: '#888', flex: 1 }}>
                       {t('godray.color')}
                     </span>
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={(gr.color as string) ?? '#ffffff'}
-                      onChange={(e) => saveGr({ color: e.target.value })}
-                      style={{
-                        width: 36,
-                        height: 24,
-                        border: 'none',
-                        background: 'none',
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
+                      onChange={(v) => saveGr({ color: v })}
                     />
                   </div>
                   <EffectRow
@@ -9276,20 +9227,10 @@ export function PropertiesPanel() {
                           <>
                             {row(
                               t('video.chromaKeyColor'),
-                              <input
-                                type="color"
+                              <ColorPicker
                                 value={ck.color as string}
-                                onChange={(e) =>
-                                  saveCk({ color: e.target.value })
-                                }
-                                style={{
-                                  width: 40,
-                                  height: 22,
-                                  background: 'none',
-                                  border: '1px solid #3a3a3a',
-                                  borderRadius: 4,
-                                  cursor: 'pointer',
-                                }}
+                                onChange={(v) => saveCk({ color: v })}
+                                height={22}
                               />
                             )}
                             <EffectRow
@@ -9748,18 +9689,9 @@ export function PropertiesPanel() {
                   )}
                   {row(
                     t('text.color'),
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={(tc.color as string) ?? '#ffffff'}
-                      onChange={(e) => saveTc({ color: e.target.value })}
-                      style={{
-                        width: 40,
-                        height: 24,
-                        background: '#2a2a2a',
-                        border: '1px solid #3a3a3a',
-                        borderRadius: 4,
-                        padding: 0,
-                      }}
+                      onChange={(v) => saveTc({ color: v })}
                     />
                   )}
                   <EffectRow
@@ -9934,18 +9866,10 @@ export function PropertiesPanel() {
                   )}
                   {row(
                     t('feed.color'),
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={(fc.color as string) ?? '#ffffff'}
-                      onChange={(e) => saveFc({ color: e.target.value })}
-                      style={{
-                        width: 40,
-                        height: 24,
-                        background: '#2a2a2a',
-                        border: '1px solid #3a3a3a',
-                        borderRadius: 4,
-                        padding: 0,
-                      }}
+                      onChange={(v) => saveFc({ color: v })}
+                      alpha
                     />
                   )}
                   <EffectRow
@@ -10417,34 +10341,16 @@ export function PropertiesPanel() {
                 >
                   {row(
                     t('particle.colorStart'),
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={(pc.colorStart as string) ?? '#ffffff'}
-                      onChange={(e) => savePc({ colorStart: e.target.value })}
-                      style={{
-                        width: 36,
-                        height: 24,
-                        border: 'none',
-                        background: 'none',
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
+                      onChange={(v) => savePc({ colorStart: v })}
                     />
                   )}
                   {row(
                     t('particle.colorEnd'),
-                    <input
-                      type="color"
+                    <ColorPicker
                       value={(pc.colorEnd as string) ?? '#ff6600'}
-                      onChange={(e) => savePc({ colorEnd: e.target.value })}
-                      style={{
-                        width: 36,
-                        height: 24,
-                        border: 'none',
-                        background: 'none',
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
+                      onChange={(v) => savePc({ colorEnd: v })}
                     />
                   )}
                   <EffectRow

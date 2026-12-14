@@ -89,6 +89,27 @@ off in one of them, or keep one of the two inactive.
 
 A file from a newer vspark version can't be imported. Update vspark first.
 
+## Colours {#colours}
+
+Every colour field shows a small swatch. A checkerboard behind it shows
+through where the colour is transparent; a red diagonal line means no colour
+is set yet. Click the swatch to open the colour picker:
+
+- Drag in the large field and on the hue bar to choose the colour. The change
+  is saved when you let go.
+- Where a colour can be **transparent** (text, frames and backgrounds on the
+  2D stage, feed nodes in the 3D scene, most look colours of overlays), a
+  third bar sets the transparency. Such a colour is saved as an eight-digit
+  code, for example `#ff880080` for half-transparent orange. Colours of the
+  3D scene (lights, materials, particles, effects, 3D text) and chroma-key
+  colours have no transparency; their picker says so.
+- Type a colour code into the field below the picker and press Enter, for
+  example `#ff8800`.
+- The **pipette** button picks a colour from anywhere on the screen. A colour
+  picked this way keeps the transparency the field already had.
+
+Click outside the picker or press Escape to close it.
+
 ## Settings {#settings}
 
 **Settings** in the top bar opens one window with a tab for each area:
