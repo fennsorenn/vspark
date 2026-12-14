@@ -16,6 +16,10 @@
  * vspark is self-hosted, so the backend is co-located with OBS and reaches
  * `ws://localhost:4455` directly. See dev-notes/modules/obs.md.
  */
+import {
+  followComposeSceneRename,
+  type ComposeSceneRename,
+} from './sceneRename.js';
 import { isProjectActive } from '../projects/activation.js';
 import { mkEvent } from '@vspark/shared/signal';
 import type {
@@ -413,6 +417,20 @@ export class ObsWsManager {
       () => this._refreshWindowCaptures(projectId, new Set([title])),
       WINDOW_LOOKUP_DELAY_MS
     );
+  }
+
+  /** A compose scene of the project was renamed: carry it over to the OBS
+   *  window captures, sources and scene (sceneRename.ts), once the output
+   *  window has its new title. */
+  composeSceneRenamed(r: ComposeSceneRename): void {
+    setTimeout(() => {
+      const client = this._client(r.projectId);
+      if (!client) return;
+      followComposeSceneRename((t, d) => client.request(t, d), r).catch(
+        (e: Error) =>
+          console.warn(`[obs-ws] scene rename not carried over: ${e.message}`)
+      );
+    }, WINDOW_LOOKUP_DELAY_MS);
   }
 
   private _refreshWindowCaptures(

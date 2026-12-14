@@ -249,6 +249,11 @@ Was vspark hinzufügt, hängt von **Für OBS-Fensteraufnahme aktivieren** ab:
 Weicht die Auflösung der Compose-Szene von der OBS-Leinwand ab, wird die Quelle
 passend auf die Leinwand skaliert. Fügst du dieselbe Compose-Szene erneut
 hinzu, wird ihre Quelle wiederverwendet statt kopiert: Sie kommt in die gewählte
-OBS-Szene, und ihre Einstellungen werden aufgefrischt. Benennst du die
-Compose-Szene um, legt das nächste **Zu OBS hinzufügen** eine Quelle unter dem
-neuen Namen an.
+OBS-Szene, und ihre Einstellungen werden aufgefrischt.
+
+Benennst du die Compose-Szene um, während OBS verbunden ist, zieht OBS mit: Die
+Fensteraufnahme sucht das Fenster unter seinem neuen Titel, und die Quelle und
+die OBS-Szene, die vspark angelegt hat, werden mit umbenannt. Namen, die du in
+OBS selbst geändert hast, bleiben, wie sie sind. Eine Umbenennung ohne
+OBS-Verbindung wird nicht nachgeholt; das nächste **Zu OBS hinzufügen** legt
+dann eine Quelle unter dem neuen Namen an.

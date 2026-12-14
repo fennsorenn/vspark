@@ -224,5 +224,10 @@ What vspark adds depends on **Enable for OBS window capture**:
 If the compose scene's resolution differs from the OBS canvas, the source is
 scaled to fit the canvas. Adding the same compose scene again reuses its source
 instead of making a copy: it is added to the chosen OBS scene and its settings
-are refreshed. If you rename the compose scene, the next **Add to OBS** creates
-a source under the new name.
+are refreshed.
+
+If you rename the compose scene while OBS is connected, OBS follows: the window
+capture looks for the window under its new title, and the source and the OBS
+scene vspark made are renamed too. Names you changed in OBS yourself stay as
+they are. A rename while OBS is not connected is not carried over; the next
+**Add to OBS** then creates a source under the new name.

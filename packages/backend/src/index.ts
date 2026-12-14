@@ -419,6 +419,27 @@ async function start() {
   obsWsManager.startAll();
   onOutputWindowOpened = (projectId, title) =>
     obsWsManager.windowOpened(projectId, title);
+  // A renamed compose scene: point OBS's captures, sources and scene at the
+  // new name (obs/sceneRename.ts).
+  {
+    const composeLayers = getMeshCollection('compose_layer');
+    if (composeLayers) {
+      const { composeSceneRenameWatcher } =
+        await import('./obs/sceneRename.js');
+      const check = composeSceneRenameWatcher((r) =>
+        obsWsManager.composeSceneRenamed(r)
+      );
+      let pending: ReturnType<typeof setTimeout> | null = null;
+      composeLayers.observe('**', () => {
+        if (pending) return;
+        pending = setTimeout(() => {
+          pending = null;
+          check(composeLayers.all() as never);
+        }, 250);
+      });
+      check(composeLayers.all() as never);
+    }
+  }
   onProjectActivation((projectId) => obsWsManager.refreshProject(projectId));
   // "Add to OBS" in the compose scene settings: obs_command requests from tabs.
   {
