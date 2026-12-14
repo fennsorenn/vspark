@@ -118,16 +118,6 @@ function mapScene(r: Record<string, unknown>): SceneItem {
   };
 }
 
-function mapProject(r: Record<string, unknown>): Project {
-  return {
-    id: r.id as string,
-    name: r.name as string,
-    description: (r.description ?? undefined) as string | undefined,
-    createdAt: (r.created_at ?? '') as string,
-    updatedAt: (r.updated_at ?? '') as string,
-  };
-}
-
 function mapAsset(r: Record<string, unknown>): AssetFile {
   return {
     id: r.id as string,
@@ -165,14 +155,6 @@ function guessAssetKind(name: string): AssetKind {
   if (['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)) return 'video';
   if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext)) return 'audio';
   return 'model';
-}
-
-export interface Project {
-  id: string;
-  name: string;
-  description?: string;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface SceneRuntimeSettings {
@@ -367,27 +349,6 @@ export interface TrackClipRecord {
   lanes: TrackClipLaneRecord[];
   events: TrackClipEventRecord[];
 }
-
-// Projects
-export const getProjects = () =>
-  request<Record<string, unknown>[]>('/projects').then((rows) =>
-    rows.map(mapProject)
-  );
-
-export const createProject = (name: string, description?: string) =>
-  request<Record<string, unknown>>('/projects', {
-    method: 'POST',
-    body: JSON.stringify({ name, description }),
-  }).then(mapProject);
-
-export const deleteProject = (id: string) =>
-  request<void>(`/projects/${id}`, { method: 'DELETE' });
-
-export const updateProject = (id: string, name: string, description?: string) =>
-  request<void>(`/projects/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({ name, description }),
-  });
 
 export function mapBehavior(r: Record<string, unknown>): BehaviorRecord {
   return {
@@ -1582,10 +1543,6 @@ export const api = {
   applyUpdate,
   getConfig,
   patchConfig,
-  getProjects,
-  createProject,
-  deleteProject,
-  updateProject,
   getScenes,
   createScene,
   updateScene,

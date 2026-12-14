@@ -23,6 +23,7 @@ import {
 import { usePrompt } from '../components/DialogProvider';
 import { startMeshProjection } from '../sync/meshProjection';
 import { TopBar } from '../components/editor/TopBar';
+import { useProjectDoc } from '../mesh/projects';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
@@ -242,11 +243,6 @@ export function Editor() {
   useEffect(() => {
     if (!projectId) return;
 
-    api.getProjects().then((projects) => {
-      const project = projects.find((p) => p.id === projectId);
-      if (project) setProject(project.id, project.name);
-    });
-
     api
       .getAssets(projectId)
       .then(setAssets)
@@ -256,6 +252,12 @@ export function Editor() {
       .then(setOverliveAccounts)
       .catch(() => {});
   }, [projectId, setProject, setActiveScene, setAssets, setOverliveAccounts]);
+
+  // The project's name, live from its document (renames follow).
+  const projectDoc = useProjectDoc(projectId);
+  useEffect(() => {
+    if (projectDoc) setProject(projectDoc.id, projectDoc.name);
+  }, [projectDoc?.id, projectDoc?.name, setProject]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div

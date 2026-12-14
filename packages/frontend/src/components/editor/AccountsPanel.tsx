@@ -27,9 +27,9 @@ import type {
   OverliveAccountStatus,
   ObsConnectionRecord,
   ObsConnectionStatus,
-  Project,
 } from '../../api/client';
 import { useServerStatuses, withLiveStatus } from '../../mesh/runtime';
+import { useProjects, type ProjectDoc } from '../../mesh/projects';
 
 export function AccountsPanel() {
   const { t } = useTranslation('accounts');
@@ -60,7 +60,8 @@ export function AccountsPanel() {
   const [showAppWalkthrough, setShowAppWalkthrough] = useState(false);
   const [showSeForm, setShowSeForm] = useState(false);
   const [pendingTwitchAppPick, setPendingTwitchAppPick] = useState(false);
-  const [otherProjects, setOtherProjects] = useState<Project[]>([]);
+  // The copy-from picker's choices: every other project.
+  const otherProjects = useProjects().filter((p) => p.id !== projectId);
   // OBS connections and accounts are REST records; their live status is a
   // server_status document, laid over them where the pills render.
   const obsConnections = useEditorStore((s) => s.obsConnections);
@@ -135,15 +136,6 @@ export function AccountsPanel() {
     return () => window.removeEventListener('message', handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
-
-  // Load other projects on demand for the copy-from picker
-  useEffect(() => {
-    if (!showAppWalkthrough) return;
-    api
-      .getProjects()
-      .then((all) => setOtherProjects(all.filter((p) => p.id !== projectId)))
-      .catch(() => {});
-  }, [showAppWalkthrough, projectId]);
 
   if (!projectId) return null;
 
@@ -778,7 +770,7 @@ function RegisterAppDialog({
   onCopied,
 }: {
   projectId: string;
-  otherProjects: Project[];
+  otherProjects: ProjectDoc[];
   onCancel: () => void;
   onCreated: (app: OverliveAppCredentialRecord) => void;
   onCopied: (rows: OverliveAppCredentialRecord[]) => void;
