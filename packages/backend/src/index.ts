@@ -172,6 +172,21 @@ async function start() {
       if (sceneNodes) initMeshAssets(mp, sceneNodes);
     }
   }
+  // Files dropped into a project's uploads folder by hand become asset_file
+  // documents (assets/store.ts). Pages read the file list from the mesh, so
+  // the scan no longer runs when a page lists the files: run it at start.
+  {
+    const { discoverAssets } = await import('./routes/shared.js');
+    const ids = getDb()
+      .prepare('SELECT id FROM projects WHERE owner_peer_id IS NULL')
+      .all() as { id: string }[];
+    for (const { id } of ids)
+      try {
+        discoverAssets(id);
+      } catch (e) {
+        console.warn(`[assets] scan of ${id} failed: ${(e as Error).message}`);
+      }
+  }
   // OBS window capture: one off-screen output window per compose scene that has
   // it enabled, kept in step with live compose-layer changes.
   {

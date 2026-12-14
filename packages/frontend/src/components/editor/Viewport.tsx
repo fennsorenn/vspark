@@ -178,6 +178,7 @@ import {
   useSceneNodeVisibleOverrides,
 } from '../../mesh/runtime';
 import { useFeedDemo } from '../../mesh/composites';
+import { useAssetUrl, useAssets } from '../../mesh/assets';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
 
@@ -2514,7 +2515,7 @@ function AvatarNode({
   // Once the avatar VRM is loaded, probe each .fbx asset in the project for its real
   // clip duration and POST an animation_clips row. The backend route upserts so this is
   // idempotent. Skips assets already registered for this node.
-  const assetsForProbe = useEditorStore((s) => s.assets);
+  const assetsForProbe = useAssets();
   useEffect(() => {
     if (!vrmLoaded || node.kind !== 'avatar') return;
     let cancelled = false;
@@ -4484,11 +4485,7 @@ function VideoNode({
   // backend's autoplay anchor, commands and clip event lanes.
   const playback = useMediaPlayback(node.id);
   // A collection video swapped in by a command plays instead, once.
-  const swapUrl = useEditorStore((s) =>
-    playback?.sourceAssetId
-      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
-      : null
-  );
+  const swapUrl = useAssetUrl(playback?.sourceAssetId);
   const src = swapUrl ?? vc.sourceUrl;
   const muted = playback?.muted ?? vc.muted;
   const volume = playback?.volume ?? vc.volume;

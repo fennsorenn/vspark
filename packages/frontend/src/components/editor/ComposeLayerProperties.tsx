@@ -54,6 +54,7 @@ import {
   CompositeSettings,
 } from './composites/CompositeSettings';
 import { compositeOf } from '../../mesh/composites';
+import { useAssets } from '../../mesh/assets';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
@@ -99,7 +100,7 @@ export function ComposeLayerProperties({
   layer: ComposeLayerRecord;
 }) {
   const { t } = useTranslation('compose');
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const composeLayers = useComposeLayers();
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   const nodes = useSceneNodes();
@@ -1190,7 +1191,7 @@ export function ComposeSceneProperties({
   scene: ComposeLayerRecord;
 }) {
   const { t } = useTranslation('compose');
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const imageAssets = assets.filter((a) => a.kind === 'image');
 
   const w =

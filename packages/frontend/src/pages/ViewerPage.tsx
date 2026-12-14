@@ -9,7 +9,6 @@ import { FittedOrthoCamera } from '../components/editor/FittedOrthoCamera';
 import * as THREE from 'three';
 import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
-import { api } from '../api/client';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
 import {
@@ -33,6 +32,7 @@ import { FrameBudget, FrameBudgetContext } from '../components/frameBudget';
 import { useComposeLayers, useComposeScenes } from '../mesh/compose';
 import { useSceneNode, useSceneNodes, useScenes } from '../mesh/nodes';
 import { useProjectDoc } from '../mesh/projects';
+import { useAssets } from '../mesh/assets';
 
 function getT(components: Record<string, unknown> | undefined) {
   const t = components?.transform as
@@ -78,8 +78,8 @@ function ViewerContent() {
     nodeId?: string;
     composeSceneId?: string;
   }>();
-  const { setProject, setActiveScene, selectComposeScene, assets } =
-    useEditorStore();
+  const { setProject, setActiveScene, selectComposeScene } = useEditorStore();
+  const assets = useAssets();
   // Slowed while OBS doesn't show it, if the project asks (Settings → Video).
   useOffAirFrameCap(projectId);
   // Project audio output: say what this page is, and play what the
@@ -120,15 +120,6 @@ function ViewerContent() {
       document.body.style.background = '';
     };
   }, []);
-
-  useEffect(() => {
-    if (!projectId) return;
-
-    api
-      .getAssets(projectId)
-      .then((rows) => useEditorStore.getState().setAssets(rows))
-      .catch(() => {});
-  }, [projectId, composeSceneId, nodeId]);
 
   // The project's name, live from its document.
   const projectDoc = useProjectDoc(projectId);

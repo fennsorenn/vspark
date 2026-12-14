@@ -14,9 +14,9 @@ import {
   statusOf,
   type ActionRecord,
 } from '../../../mesh/actions';
-import { useEditorStore } from '../../../store/editorStore';
 import { inputStyle } from './styles';
 import { useBehaviorOptions } from './FieldEditor';
+import { useAssets } from '../../../mesh/assets';
 
 // ── preview ──────────────────────────────────────────────────────────────────
 
@@ -25,7 +25,7 @@ function useRefName(): (ref: string, id: string) => string {
   const nodes = useSceneNodes();
   const layers = useComposeLayers();
   const clips = useTrackClips();
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const behaviors = useBehaviorOptions();
   return (ref, id) => {
     if (ref === 'behavior')

@@ -12,6 +12,7 @@ import { useComposeLayers } from '../../../mesh/compose';
 import { useAllBehaviors, useTrackClips } from '../../../mesh/hooks';
 import type { ResponseField, ResponseFieldValue } from './responseFields';
 import { inputStyle } from './styles';
+import { useAssets } from '../../../mesh/assets';
 
 export function FieldEditor({
   field,
@@ -32,7 +33,7 @@ export function FieldEditor({
   const composeLayers = useComposeLayers();
   const trackClips = useTrackClips();
   const expressionsByNode = useEditorStore((s) => s.vrmExpressionsByNode);
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const behaviorOptions = useBehaviorOptions();
   const cls = `${className} ${className}-${field.key}`;
   const cur = value === undefined ? '' : String(value);

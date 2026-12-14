@@ -35,6 +35,7 @@ import { DND_ASSET, DND_CREATE_LAYER, assetDrag } from './dnd';
 import type { ComposeLayerKind } from '../../api/client';
 import { Magnet, Bone } from 'lucide-react';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
+import { assetNow, useAssets } from '../../mesh/assets';
 
 /** Fallback canonical compose resolution when a scene has none set. */
 export const DEFAULT_COMPOSE_WIDTH = 1920;
@@ -162,9 +163,8 @@ export function ComposeView() {
   const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
   const composeScenes = useComposeScenes();
   const composeLayers = useComposeLayers();
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const projectId = useEditorStore((s) => s.projectId);
-  const addAsset = useEditorStore((s) => s.addAsset);
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const snapEnabled = useEditorStore((s) => s.composeSnapEnabled);
   const setSnapEnabled = useEditorStore((s) => s.setComposeSnapEnabled);
@@ -353,9 +353,7 @@ export function ComposeView() {
     }
 
     if (k === 'asset') {
-      const asset = useEditorStore
-        .getState()
-        .assets.find((a) => a.id === e.dataTransfer.getData(DND_ASSET));
+      const asset = assetNow(e.dataTransfer.getData(DND_ASSET));
       assetDrag.current = null;
       if (!asset) return;
       const kind = assetLayerKind(asset.kind);
@@ -379,7 +377,6 @@ export function ComposeView() {
       let lastId: string | null = null;
       for (let i = 0; i < files.length; i++) {
         const asset = await api.uploadAsset(projectId, files[i]);
-        addAsset(asset);
         const kind = fileLayerKind(files[i].type);
         const target =
           i === 0 && !add ? layerOfKindAt(kind, e.clientX, e.clientY) : null;

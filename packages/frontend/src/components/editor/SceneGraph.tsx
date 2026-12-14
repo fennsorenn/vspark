@@ -1773,6 +1773,7 @@ import { commitActionPatch, useProjectActions } from '../../mesh/actions';
 import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
 import { actionTitleKey } from './actions/modelKeys';
+import { useAssets } from '../../mesh/assets';
 
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
@@ -2427,7 +2428,6 @@ export function SceneGraph() {
     selectedNodeId,
     selectNode,
     vrmBonesByNode,
-    assets,
     setHoveredBone,
     boneListExpanded,
     setBoneListExpanded,
@@ -2436,6 +2436,7 @@ export function SceneGraph() {
     sceneSelected,
     setSceneSelected,
   } = useEditorStore();
+  const assets = useAssets();
   const scenes = useScenes();
   const allNodes = useSceneNodes();
 

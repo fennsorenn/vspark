@@ -149,6 +149,7 @@ import {
   CompositePartNote,
   CompositeSettings,
 } from './composites/CompositeSettings';
+import { useAssets } from '../../mesh/assets';
 
 interface Transform {
   x: number;
@@ -2087,8 +2088,8 @@ function liveOrMetaList(
 
 function VmcReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
-    useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
     nodes.find((n) => n.id === comp.nodeId)?.filePath,
@@ -3027,8 +3028,8 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
  */
 function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
-    useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
     nodes.find((n) => n.id === comp.nodeId)?.filePath,
@@ -4707,8 +4708,8 @@ function NameListEditor({
 
 /** Emotion Detection settings, given the avatar's expression and morph names. */
 function EmotionDetectionHost({ comp }: { comp: Behavior }) {
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
-    useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const assets = useAssets();
   const nodes = useSceneNodes();
   const meta = assetMetaForNode(
     nodes.find((n) => n.id === comp.nodeId)?.filePath,
@@ -4729,8 +4730,8 @@ function EmotionDetectionHost({ comp }: { comp: Behavior }) {
 
 function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
   const { t } = useTranslation('properties');
-  const { vrmMorphTargetsByNode, vrmExpressionsByNode, assets } =
-    useEditorStore();
+  const { vrmMorphTargetsByNode, vrmExpressionsByNode } = useEditorStore();
+  const assets = useAssets();
   const nodes = useSceneNodes();
 
   // Names the loaded model actually exposes — offered as datalist suggestions.
@@ -6897,7 +6898,8 @@ const LIVE2D_SOURCE_SUGGESTIONS = [
  *  can own hooks (license state, param-map editor) — the panel renders the
  *  other node kinds via inline IIFEs that cannot host hooks. */
 function Live2DProperties({ node }: { node: StageObject }) {
-  const { assets, live2dParamsByNode } = useEditorStore();
+  const { live2dParamsByNode } = useEditorStore();
+  const assets = useAssets();
   const [licenseAccepted, setLicenseAccepted] = useState<boolean | null>(null);
   const [licenseBusy, setLicenseBusy] = useState(false);
 
@@ -7239,7 +7241,6 @@ export function PropertiesPanel() {
   const { projectId } = useParams<{ projectId: string }>();
   const {
     selectedNodeId,
-    assets,
     selectedBehaviorId,
     fbxDebugVisible,
     setFbxDebugVisible,
@@ -7254,6 +7255,7 @@ export function PropertiesPanel() {
     leftTab,
     activeLogicId,
   } = useEditorStore();
+  const assets = useAssets();
   const nodes = useSceneNodes();
   const scenes = useScenes();
   const composeLayers = useComposeLayers();
