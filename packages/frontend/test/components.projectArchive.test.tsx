@@ -37,14 +37,13 @@ import {
   ExportProjectPanel,
   ImportProjectButton,
 } from '../src/components/ProjectArchive';
-import type { Project } from '../src/api/client';
 
 const th = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'home', ...opts });
 const q = <T extends Element>(sel: string) => document.querySelector(sel) as T;
 
-const project = { id: 'p1', name: 'Main', createdAt: '' } as unknown as Project;
-const other = { id: 'p2', name: 'Other', createdAt: '' } as unknown as Project;
+const project = { id: 'p1', name: 'Main' };
+const other = { id: 'p2', name: 'Other' };
 
 describe('ExportProjectPanel', () => {
   beforeEach(() => vi.clearAllMocks());
