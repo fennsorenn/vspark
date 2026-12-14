@@ -281,6 +281,7 @@
     "css": "CSS",
     "hint": "Changes apply when the field loses focus. The look settings (font, colours, …) change the CSS variables, so keep the --… declarations a custom template uses."
   },
+  "cssLengthTip": "A size with a unit: px, em, %, … A plain number is taken as px.",
   "demo": "Demo data",
   "demoTip": "Fill the preview with sample data so you can set this up without real events. Only the editor shows it — your stream output always shows the real data."
 }

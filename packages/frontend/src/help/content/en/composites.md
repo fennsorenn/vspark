@@ -53,6 +53,9 @@ The look settings (font, colours, …) change the CSS variables (the `--…:`
 lines). Keep those lines in your own code if you want the settings to keep
 working.
 
+Sizes (font size, row corners, gaps, padding) take a CSS unit such as `px`,
+`em` or `%`. A plain number gets `px` added when you leave the field.
+
 ## Alert {#alert}
 
 An alert shows a badge, a message and a sound when something happens, then fades

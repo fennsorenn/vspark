@@ -28,6 +28,7 @@ import {
   readSetting,
   settingVisible,
   writeCssVar,
+  withPx,
   writeSetting,
   type CompositeSetting,
   type CompositeTypeDef,
@@ -561,6 +562,29 @@ describe('chat settings', () => {
     expect(w.read(CHAT_OVERLAY_COMPOSITE, 'maxMessages')).toBe(50);
   });
 
+  it('writes a plain font size with px added', () => {
+    const w = world(
+      {
+        root: {
+          id: 'root',
+          config: {
+            composite: {
+              type: 'chat_overlay',
+              parts: { panel: 'root', feed: 'g' },
+            },
+            css: '.chat{--chat-size:20px;}',
+          },
+        },
+      },
+      'root',
+      'compose_layer'
+    );
+    w.write(CHAT_OVERLAY_COMPOSITE, 'fontSize', '30');
+    expect(getPath(w.docs.root, 'config.css')).toBe('.chat{--chat-size:30px;}');
+    w.write(CHAT_OVERLAY_COMPOSITE, 'fontSize', '2em');
+    expect(getPath(w.docs.root, 'config.css')).toBe('.chat{--chat-size:2em;}');
+  });
+
   it('scrolling chat crossing time moves the end of the sweep', () => {
     const w = world(
       {
@@ -592,6 +616,21 @@ describe('chat settings', () => {
     expect(getPath(w.docs.c, 'lanes.l.keyframes.b.t')).toBe(10);
     expect(w.docs.c.duration).toBe(10);
     expect(w.read(SCROLLING_CHAT_COMPOSITE, 'account')).toBeUndefined();
+  });
+});
+
+describe('withPx', () => {
+  it('adds px to plain numbers only', () => {
+    expect(withPx('30')).toBe('30px');
+    expect(withPx(' 1.5 ')).toBe(' 1.5px ');
+    expect(withPx('.5')).toBe('.5px');
+    expect(withPx('6 10')).toBe('6px 10px');
+    expect(withPx('6px 10')).toBe('6px 10px');
+    expect(withPx('-2')).toBe('-2px');
+    expect(withPx('2em')).toBe('2em');
+    expect(withPx('50%')).toBe('50%');
+    expect(withPx('calc(1em + 2px)')).toBe('calc(1em + 2px)');
+    expect(withPx('')).toBe('');
   });
 });
 

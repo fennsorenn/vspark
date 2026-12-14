@@ -281,6 +281,7 @@
     "css": "CSS",
     "hint": "Änderungen gelten, sobald das Feld den Fokus verliert. Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen – behalte die --…-Deklarationen bei, die ein eigenes Design nutzt."
   },
+  "cssLengthTip": "Eine Größe mit Einheit: px, em, %, … Eine reine Zahl wird als px genommen.",
   "demo": "Demodaten",
   "demoTip": "Füllt die Vorschau mit Beispieldaten, damit du das ohne echte Events einrichten kannst. Nur der Editor zeigt sie – deine Stream-Ausgabe zeigt immer die echten Daten."
 }

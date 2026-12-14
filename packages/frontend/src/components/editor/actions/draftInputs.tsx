@@ -21,6 +21,8 @@ export function DraftText({
   placeholder,
   width,
   suggestions,
+  normalize,
+  title,
 }: {
   className: string;
   value: string;
@@ -28,12 +30,18 @@ export function DraftText({
   placeholder?: string;
   width?: number | string;
   suggestions?: Suggestion[];
+  /** Rewrites the entry on commit; the field shows the result (e.g. `px`
+   *  added), even when it equals the stored value. */
+  normalize?: (v: string) => string;
+  title?: string;
 }) {
   const listId = useId();
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   const commit = () => {
-    if (draft !== value) onCommit(draft);
+    const next = normalize ? normalize(draft) : draft;
+    if (next !== draft) setDraft(next);
+    if (next !== value) onCommit(next);
   };
   const input = (
     <input
@@ -41,6 +49,7 @@ export function DraftText({
       className={className}
       value={draft}
       placeholder={placeholder}
+      title={title}
       list={suggestions ? listId : undefined}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

@@ -15,6 +15,7 @@ import {
   extensionToggleWrites,
   readSetting,
   settingVisible,
+  withPx,
   writeSetting,
   type CompositeExtensionDef,
   type CompositeRootRtype,
@@ -474,6 +475,8 @@ function SettingControl({
           value={str}
           onCommit={onChange}
           suggestions={suggestions}
+          normalize={s.cssLength ? withPx : undefined}
+          title={s.cssLength ? t('cssLengthTip') : undefined}
         />
       );
     case 'number': {
