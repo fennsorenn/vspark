@@ -79,6 +79,8 @@ describe('Settings window', () => {
 
 describe('open_window opens Settings tabs', () => {
   it.each([
+    ['video', 'video'],
+    ['audio', 'audio'],
     ['accounts', 'accounts'],
     ['update', 'updates'],
     ['plugins', 'plugins'],

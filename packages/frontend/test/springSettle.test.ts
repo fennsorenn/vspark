@@ -78,4 +78,31 @@ describe('SpringSettler', () => {
     s.loaded(); // a new model at a new place is not a jump
     expect(s.next(at(-20), true, dt)).toEqual({ reset: false });
   });
+
+  it('settles once on the frame after a resume from rest', () => {
+    const s = new SpringSettler();
+    s.loaded();
+    s.next(at(0), true, dt);
+    s.resumed();
+    // The resume frame's delta spans the whole rest: settle instead.
+    expect(s.next(at(0.1), true, 30)).toEqual({ reset: false });
+    expect(s.next(at(0.1), true, dt)).toBeNull();
+  });
+
+  it('a resume after the avatar moved far settles with a reset, once', () => {
+    const s = new SpringSettler();
+    s.loaded();
+    s.next(at(0), true, dt);
+    s.resumed();
+    expect(s.next(at(4), true, 30)).toEqual({ reset: true });
+    expect(s.next(at(4), true, dt)).toBeNull();
+  });
+
+  it('a resume before the first frame leaves the load settle in charge', () => {
+    const s = new SpringSettler();
+    s.loaded();
+    s.resumed();
+    expect(s.next(at(0), true, dt)).toEqual({ reset: false });
+    expect(s.next(at(0), true, dt)).toBeNull();
+  });
 });

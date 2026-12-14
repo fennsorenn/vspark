@@ -289,6 +289,39 @@ describe('ObsWsManager outbound requests', () => {
     return mgr;
   }
 
+  it('asks OBS to look for an output window shortly after it opens', async () => {
+    vi.useFakeTimers();
+    try {
+      const mgr = await connected();
+      fake.request.mockImplementation(async (type: string) =>
+        type === 'GetInputList'
+          ? { inputs: [{ inputName: 'Break window' }] }
+          : type === 'GetInputSettings'
+            ? {
+                inputSettings: {
+                  capture_window: '0\r\nvspark – Break\r\nvspark-output',
+                },
+              }
+            : {}
+      );
+      mgr.windowOpened('p1', 'vspark – Break');
+      expect(fake.request).not.toHaveBeenCalledWith(
+        'GetInputList',
+        expect.anything()
+      );
+      await vi.runAllTimersAsync();
+      expect(fake.request).toHaveBeenCalledWith('SetInputSettings', {
+        inputName: 'Break window',
+        inputSettings: {
+          capture_window: '0\r\nvspark – Break\r\nvspark-output',
+        },
+        overlay: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('setVolume issues SetInputVolume with dB', async () => {
     const mgr = await connected();
     mgr.setVolume('p1', 'Mic', { db: -12 });

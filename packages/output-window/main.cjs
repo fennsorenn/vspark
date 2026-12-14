@@ -6,6 +6,7 @@
 // immediately in Electron's main process on Windows):
 //   { "windows": [{ "id", "url", "width", "height", "title" }] }
 // Each message is the full desired set; windows are created/updated/closed to match.
+// Back to the backend: { "opened": id } once a new window is shown.
 // When the channel disconnects (backend gone) the process exits, so it never
 // outlives the server.
 const { app, BrowserWindow } = require('electron');
@@ -29,6 +30,15 @@ if (process.platform === 'linux') app.setDesktopName('vspark-output.desktop');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
+
+// Linux on X11: a window on a workspace the user isn't on is "iconic" and on
+// no monitor, and Chromium's GPU vsync wait for it returns only about once a
+// second: a lone output window drew 1 fps (GNOME/Xorg, Electron 44,
+// 2026-12-14). Two windows that both keep drawing happened to hold each other
+// at full rate, so it showed only once one stopped (off-air cap of 0). Without
+// vsync Chromium paces frames with its own 60 Hz timer; nobody looks at these
+// windows directly and OBS reads them on its own schedule, so vsync buys nothing.
+if (LINUX_X11) app.commandLine.appendSwitch('disable-gpu-vsync');
 
 // Windows live far outside every monitor. Windows' capture API still delivers
 // their frames; it cannot capture *minimized* windows, so they are never minimized.
@@ -86,7 +96,15 @@ async function create(spec) {
   await place(entry);
   win.loadURL(spec.url).catch((e) => log('load failed', spec.id, e.message));
   await show(entry);
-  log('opened', spec.id, `${spec.width}x${spec.height}`, JSON.stringify(spec.title));
+  // The backend asks OBS to look for the window now (obs/windowCapture.ts):
+  // OBS's X11 capture does not find a new window while its source is off air.
+  process.send?.({ opened: spec.id });
+  log(
+    'opened',
+    spec.id,
+    `${spec.width}x${spec.height}`,
+    JSON.stringify(spec.title)
+  );
 }
 
 /** Show without focus; on Linux X11 on a workspace the user isn't on —
@@ -102,9 +120,19 @@ async function toOtherWorkspace(entry, mapped) {
     const xid = entry.win.getNativeWindowHandle().readUInt32LE(0);
     const ws = await moveToOtherDesktop(xid, mapped);
     if (ws === null && mapped)
-      log('only one workspace: window', entry.spec.id, 'stays on the current one, visible');
+      log(
+        'only one workspace: window',
+        entry.spec.id,
+        'stays on the current one, visible'
+      );
   } catch (e) {
-    if (mapped) log('could not move window', entry.spec.id, 'to another workspace:', e.message);
+    if (mapped)
+      log(
+        'could not move window',
+        entry.spec.id,
+        'to another workspace:',
+        e.message
+      );
   }
 }
 
@@ -149,7 +177,9 @@ app.whenReady().then(() => {
   let queue = Promise.resolve();
   process.on('message', (msg) => {
     if (!msg || !Array.isArray(msg.windows)) return;
-    queue = queue.then(() => sync(msg.windows)).catch((e) => log('sync failed', e.message));
+    queue = queue
+      .then(() => sync(msg.windows))
+      .catch((e) => log('sync failed', e.message));
   });
   process.on('disconnect', () => app.quit());
   log('ready');

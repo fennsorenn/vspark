@@ -92,6 +92,7 @@ export const TABLES: TableSpec[] = [
   },
   { table: 'variables', where: 'project_id = ?', rtype: 'variable' },
   { table: 'audio_settings', where: 'project_id = ?', rtype: 'audio_settings' },
+  { table: 'video_settings', where: 'project_id = ?', rtype: 'video_settings' },
   {
     table: 'obs_connections',
     where: 'project_id = ?',

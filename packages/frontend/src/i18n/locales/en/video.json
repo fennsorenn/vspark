@@ -1,0 +1,14 @@
+{
+  "offAir": {
+    "title": "Scenes that are not on air",
+    "help": "How slowing down scenes that are not on air works.",
+    "enable": "Slow down scenes that are not on air",
+    "hint": "Compose scenes in OBS (browser sources and output windows) stay loaded, so OBS switches to them at once, but render less while OBS doesn't show them. Needs OBS: the OBS connection or, for browser sources, OBS itself says what is on air. When that isn't known, scenes render normally.",
+    "fps": "Frame rate while not on air",
+    "fpsUnit": "fps",
+    "fpsHint": "A low rate keeps OBS's preview and the first frame after a switch close to current.",
+    "stopHint": "0 stops rendering completely. After a switch, OBS may show an old frame for a moment until rendering resumes.",
+    "noPages": "No compose scene is open in OBS or an output window right now.",
+    "status": "Slowed now: {{slowed}} of {{count}} open scene pages."
+  }
+}

@@ -232,8 +232,8 @@ describe('Migration runner — idempotency', () => {
         .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
         .all() as { cnt: number }[]
     )[0].cnt;
-    // One row per registered migration; 056 is the latest.
-    expect(count).toBe(56);
+    // One row per registered migration; 057 is the latest.
+    expect(count).toBe(57);
   });
 
   it('each migration name appears exactly once in _migrations', () => {

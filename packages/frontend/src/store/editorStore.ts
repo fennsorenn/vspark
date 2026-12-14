@@ -109,9 +109,15 @@ export type RuntimeOverrideMap = Record<string, RuntimeOverrideValue>;
 
 export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
 /** Tabs of the Settings window (top bar → settings). */
-export type SettingsTab = 'audio' | 'accounts' | 'updates' | 'plugins';
+export type SettingsTab =
+  | 'video'
+  | 'audio'
+  | 'accounts'
+  | 'updates'
+  | 'plugins';
 /** The assistant's `open_window` names that open a Settings tab. */
 const SETTINGS_TAB_FOR_WINDOW = {
+  video: 'video',
   audio: 'audio',
   accounts: 'accounts',
   update: 'updates',
@@ -832,6 +838,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           if (a.open === false) as.closeAssistant();
           else as.openAssistant();
         } else if (
+          a.window === 'video' ||
           a.window === 'audio' ||
           a.window === 'accounts' ||
           a.window === 'update' ||

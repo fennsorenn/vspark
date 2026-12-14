@@ -7,7 +7,7 @@ import {
   useCallback,
 } from 'react';
 import { NodeActive, useNodeActive } from './nodeActive';
-import { FrameBudget } from '../frameBudget';
+import { FrameBudget, frameResumes } from '../frameBudget';
 import { useTranslation } from 'react-i18next';
 import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -2104,8 +2104,10 @@ function AvatarNode({
   // Which slot the composition currently treats as its animation source.
   const activeSlotRef = useRef<ClipSlotName>('idle');
   const vrmRef = useRef<VRM | null>(null);
-  // Fast-forwards spring bones on load, first pose and jumps (springSettle.ts).
+  // Fast-forwards spring bones on load, first pose, jumps and the return from
+  // an off-air frame-rate rest (springSettle.ts).
   const springSettleRef = useRef(new SpringSettler());
+  const frameResumesRef = useRef(frameResumes());
   const corrAxesRef = useRef<THREE.Object3D[]>([]);
   const vmcCompRef = useRef<Behavior | null>(null);
   const lipsyncCompRef = useRef<Behavior | null>(null);
@@ -3700,6 +3702,10 @@ function AvatarNode({
       v['nodeConstraintManager']?.update(delta);
       const springs = vrm.springBoneManager;
       if (springs) {
+        if (frameResumesRef.current !== frameResumes()) {
+          frameResumesRef.current = frameResumes();
+          springSettleRef.current.resumed();
+        }
         const settle = springSettleRef.current.next(
           vrm.scene.getWorldPosition(_springRoot),
           trackingActiveRef.current || Object.keys(slotsRef.current).length > 0,

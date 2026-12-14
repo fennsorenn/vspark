@@ -1,6 +1,6 @@
 /**
  * The Settings window (top bar → Settings): one window with a tab per area —
- * audio output, stream accounts, app updates and plugins. Open state and tab live in the
+ * video output, audio output, stream accounts, app updates and plugins. Open state and tab live in the
  * editor store (`settingsOpen` / `settingsTab`) so the assistant's
  * `open_window` action and other panels (`openAccounts`) can open a tab.
  */
@@ -14,13 +14,20 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { HelpButton } from '../../help/HelpButton';
 import { AccountsPanel } from './AccountsPanel';
 import { AudioPanel } from './AudioPanel';
+import { VideoPanel } from './VideoPanel';
 import { UpdatesPanel } from './UpdatesPanel';
 import {
   PluginsPanel,
   updateAvailable as pluginUpdateAvailable,
 } from './PluginsPanel';
 
-const TABS: SettingsTab[] = ['audio', 'accounts', 'updates', 'plugins'];
+const TABS: SettingsTab[] = [
+  'video',
+  'audio',
+  'accounts',
+  'updates',
+  'plugins',
+];
 
 /** Plugin updates offered, or a plugin change waiting for a restart. */
 export function usePluginBadge(): boolean {
@@ -92,6 +99,7 @@ export function SettingsWindow() {
           ))}
         </div>
         <div style={body} role="tabpanel">
+          {tab === 'video' && <VideoPanel />}
           {tab === 'audio' && <AudioPanel />}
           {tab === 'accounts' && <AccountsPanel />}
           {tab === 'updates' && <UpdatesPanel onBusyChange={onBusyChange} />}

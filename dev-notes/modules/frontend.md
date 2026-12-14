@@ -138,7 +138,7 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 
 **Forearm twist bones**: after the IK solve + pose application (`setNormalizedPose`/`update`) and before the spring updates, `driveForearmTwist(node.id)` (from `components/editor/twistBones.ts`) routes the `lowerArm` roll onto a forearm twist bone so it spreads along the forearm instead of pinching at the elbow. Setup/teardown run in an `AvatarNode` effect keyed on VRM load + the `node.properties.forceTwistBone` flag; the drive is a no-op when no twist bone is set up. Frontend-only, additive over the backend's `ARM_ROLL_UPPER_SHARE` split. See [twist-bones.md](twist-bones.md).
 
-**Spring-bone settling** (implemented; `components/editor/springSettle.ts`, used in `Viewport.tsx` `AvatarNode`): instead of the normal `springBoneManager.update(delta)`, a `SpringSettler` per avatar decides once per frame whether to fast-forward the spring bones (hair, clothes) with `settleSpringBones` — `SETTLE_SECONDS` (2 s) of physics in fixed `SETTLE_STEP` (1/60 s) steps — so they don't visibly fall and swing into place. It settles (a) on the first frame after a VRM loads, (b) again on the first pose (animation or tracking) within `POSE_WAIT` (3 s) of the load — later the hair is already moving and a settle would be a visible snap, and (c) with a reset to rest first when the model root moves more than `JUMP_DISTANCE` (0.5 m) in one frame, so the tails don't whip across the distance. Tests: `packages/frontend/test/springSettle.test.ts`.
+**Spring-bone settling** (implemented; `components/editor/springSettle.ts`, used in `Viewport.tsx` `AvatarNode`): instead of the normal `springBoneManager.update(delta)`, a `SpringSettler` per avatar decides once per frame whether to fast-forward the spring bones (hair, clothes) with `settleSpringBones` — `SETTLE_SECONDS` (2 s) of physics in fixed `SETTLE_STEP` (1/60 s) steps — so they don't visibly fall and swing into place. It settles (a) on the first frame after a VRM loads, (b) again on the first pose (animation or tracking) within `POSE_WAIT` (3 s) of the load — later the hair is already moving and a settle would be a visible snap, and (c) with a reset to rest first when the model root moves more than `JUMP_DISTANCE` (0.5 m) in one frame, so the tails don't whip across the distance, and (d) on the first frame after the page's frame cap is lifted: `useFrame` compares `frameResumes()` (from `components/frameBudget.tsx`) with the last value seen and calls `SpringSettler.resumed()`, so the next frame settles (with the reset if the avatar jumped) instead of taking the whole capped rest as one physics step (see [video-output.md](video-output.md)). Tests: `packages/frontend/test/springSettle.test.ts`.
 
 **Client-side pose watchdog**: `POSE_TIMEOUT_MS = Math.max(0.1, node.properties?.trackingGracePeriod ?? 2) * 1000`. It exists only to cover the **server→client leg** — pose updates that stop arriving without a matching transition message (e.g. a WS reconnect mid-deactivation); the tracking sources hold their own grace period server-side. Reading the node property rather than a hardcoded 2s is load-bearing: at a fixed window any longer server-side setting was overruled before it had elapsed, dropping the avatar to idle early. See [animation.md](animation.md) (Tracking-loss grace period).
 
@@ -166,6 +166,13 @@ before it, another tab's drag previews arrived in bursts with stalls up to
 (headless, a scene burning 40ms per frame): main thread 100% → 73% busy, a 5ms
 timer's median delay 94ms → 0ms.
 
+`setFrameCap(fps | null)` puts a page-wide cap on the same loop (at most `fps`
+frames per second; 0 = no frames; `null` lifts it). `frameResumes()` counts how
+often a cap has been lifted (`setFrameCap(null)` after a cap); the avatar spring
+settle uses it to notice a resume. Used by the off-air
+throttle (`video/offAir.ts`, viewer page only); see
+[video-output.md](video-output.md).
+
 Hidden nodes skip their per-frame work entirely (`components/editor/nodeActive.tsx`:
 a node is active only while it and every ancestor are visible).
 
@@ -177,22 +184,23 @@ TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sou
 
 ## Settings window — `components/editor/SettingsWindow.tsx`
 
-One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
+One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<video|audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
 
 | Tab | Panel | Formerly |
 | --- | --- | --- |
+| Video | `VideoPanel.tsx` (`VideoPanel`) — off-air throttle switch and fps, status; see [video-output.md](video-output.md) | (new, off-air throttle) |
 | Audio | `AudioPanel.tsx` (`AudioPanel`) — mode, scenes, audio page URL, app status, output device, "Playing now"; see [audio-output.md](audio-output.md) | (new, step 2) |
 | Accounts | `AccountsPanel.tsx` (`AccountsPanel`; still exports the shared row/button styles other files import) | `OverliveAccountsModal.tsx` |
 | Updates | `UpdatesPanel.tsx` (`UpdatesPanel`, prop `onBusyChange`) | `UpdateDialog.tsx` |
 | Plugins | `PluginsPanel.tsx` (`PluginsPanel`) | `PluginsWindow.tsx` |
 
-The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md).
+The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/setup-session-fixes.md) workstream I (the audio output); details in [audio-output.md](audio-output.md). The **Video** tab (first tab) came with the off-air throttle; details in [video-output.md](video-output.md).
 
-Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
+Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'video' | 'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
 
 Esc / backdrop close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted.
 
-Assistant / MCP: the `open_window` names `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
+Assistant / MCP: the `open_window` names `video` / `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
 
 ### Updates tab (`UpdatesPanel`)
 - Displays current version, latest version, and scrollable release notes.

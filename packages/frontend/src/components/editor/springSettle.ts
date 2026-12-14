@@ -48,7 +48,7 @@ export function isJump(prev: Vec3 | null, cur: Vec3): boolean {
 
 /** Per-avatar settle bookkeeping, read once per frame (see {@link next}). */
 export class SpringSettler {
-  private pending: 'load' | null = null;
+  private pending: 'load' | 'resume' | null = null;
   private poseSettled = false;
   private sinceLoad = 0;
   private prev: Vec3 | null = null;
@@ -61,6 +61,13 @@ export class SpringSettler {
     this.prev = null;
   }
 
+  /** The page is back from a frame-rate rest (off-air cap lifted,
+   *  frameBudget.ts): settle on the next frame instead of taking the whole
+   *  rest as one physics step. A pending load settle covers it already. */
+  resumed(): void {
+    this.pending ??= 'resume';
+  }
+
   /**
    * What to do this frame instead of the normal `update(delta)`:
    * `null` — update normally; otherwise settle (with `reset` after a jump).
@@ -71,7 +78,14 @@ export class SpringSettler {
     this.sinceLoad += delta;
     const jumped = isJump(this.prev, root);
     this.prev = { x: root.x, y: root.y, z: root.z };
-    if (jumped) return { reset: true };
+    if (jumped) {
+      if (this.pending === 'resume') this.pending = null;
+      return { reset: true };
+    }
+    if (this.pending === 'resume') {
+      this.pending = null;
+      return { reset: false };
+    }
     if (this.pending === 'load') {
       this.pending = null;
       if (posed) this.poseSettled = true;

@@ -361,7 +361,8 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
 
   Chromium throttling is disabled (`CalculateNativeWinOcclusion`,
   `disable-backgrounding-occluded-windows`, `disable-renderer-backgrounding`,
-  `backgroundThrottling: false`). Driven over the **Node IPC channel**, because Electron's
+  `backgroundThrottling: false`). On Linux X11 GPU vsync is also off
+  (`--disable-gpu-vsync`, see below). Driven over the **Node IPC channel**, because Electron's
   main process reads EOF from stdin on Windows; it quits on `disconnect`.
 - **Why Linux X11 differs:** `focusable: false` makes Electron create override-redirect X11
   windows. The window manager does not manage those, so they never appear in
@@ -382,6 +383,54 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   (DISPLAY parsing, Xauthority cookie lookup).
   **Decided (user, 2026-12-10):** a hand-written X11 sender with no dependency, chosen over
   the `x11` npm package and over shelling out to `wmctrl`.
+- **Linux X11 frame pacing (`--disable-gpu-vsync`):** measured 2026-12-14 on GNOME/Mutter
+  on Xorg with Electron 44: a window on a workspace the user isn't on is WM_STATE Iconic and
+  on no monitor, and Chromium's GPU vsync wait for it returns about once a second, so a lone
+  output window drew ~1 fps (seen with a plain WebGL page and with the real compose viewer
+  page). Two windows in one Electron process that both keep drawing held each other at full
+  rate, which hid it until the off-air throttle's 0 fps cap stopped one window and the
+  on-air one dropped to ~1 fps. With `--disable-gpu-vsync` (set only when `LINUX_X11`)
+  Chromium paces frames with its own 60 Hz timer: steady 60 fps in all measured cases. Real
+  OBS 32.2 recordings (30 fps): a lone window gave 22–24 distinct pictures/s; with 0 fps
+  off-air and 8 scene switches, 22–27/s. The Xorg-side cause (presumably a fake ~1 Hz
+  vblank for windows on no monitor) is inferred, not verified. Not tested on Windows.
+  **Decided (user, 2026-12-14):** keep the 0 fps off-air option and fix the Linux pacing
+  with `--disable-gpu-vsync`. See [video-output.md](video-output.md).
+- **Reopened windows and OBS on Linux X11 (resolved 2026-12-14):** measured with OBS
+  32.2: its X11 window capture (`xcomposite_input`) does not re-find a window that was
+  closed and reopened (new XID) while its source is not on air. Before the fix, the source
+  had no picture for the whole time it was off air (12 s tested) and OBS found the window
+  about 2 s after the source went on air, so the program showed an empty picture for ~2 s,
+  with the off-air throttle setting off too. Every newly created output window was affected:
+  vspark startup (all windows are new) and toggling a scene's OBS window capture off and on.
+  **Decided (user, 2026-12-14):** vspark re-applies OBS window-capture settings when an
+  output window opens. Mechanism:
+  - `main.cjs` sends `{ opened: <scene id> }` over the Node IPC channel after `create()` has
+    shown a new window. `update()` (resize etc.) keeps the same `BrowserWindow` and sends
+    nothing; that the XID stays the same there is inferred, not verified, and whether OBS
+    loses the window on resize was not tested.
+  - `output_window/manager.ts`: `OutputProcess.onMessage?` (the Electron launcher forwards
+    the child's `message` events); option `onWindowOpened(window, projectId)`, called for
+    compose-scene windows only (not the audio window).
+  - `index.ts` connects it to the OBS manager through a late-bound `onOutputWindowOpened`
+    hook, since the output windows are created before the OBS managers.
+  - `obs/ws_manager.ts` `windowOpened(projectId, title)` waits `WINDOW_LOOKUP_DELAY_MS`
+    (500 ms, for the window manager to take the window on), then refreshes if the project's
+    OBS connection is identified. On `identified` it refreshes all of the project's
+    compose-scene window titles (windows shown before the connection existed, e.g. vspark
+    started while OBS was already running).
+  - `obs/windowCapture.ts` `refreshWindowCaptures(request, titles)`: `GetInputList`
+    (`inputKind: xcomposite_input`), `GetInputSettings` per input, and for inputs whose
+    `capture_window` title is in `titles`, `SetInputSettings` with the unchanged settings
+    (`overlay: true`), which makes OBS look the window up at once. Linux only; Windows
+    `window_capture` was not tested and is left alone.
+
+  Measured 2026-12-14 (OBS 32.2, Linux X11): after the change OBS had a live picture ~3 s
+  after a reopen while still off air, and switching on air showed ~24 distinct pictures/s
+  from the first second (off-air setting off, and at 0 fps). After a vspark start with OBS
+  already running, the off-air source had a picture without having been on air. Tests:
+  `packages/backend/test/obs.windowCapture.test.ts`, `obs.ws_manager.test.ts`
+  (`windowOpened`), `output_window.manager.test.ts` (`onWindowOpened`).
 - **Linux X11 verification:** 2026-12-10 on GNOME (X11) with OBS 32.2 (isolated OBS
   config): the window on another workspace stays mapped, xcomposite capture set up via Add
   to OBS gets live frames with alpha, and nothing is visible on the user's current

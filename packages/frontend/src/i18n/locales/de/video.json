@@ -1,0 +1,14 @@
+{
+  "offAir": {
+    "title": "Szenen, die nicht auf Sendung sind",
+    "help": "So funktioniert das Verlangsamen von Szenen, die nicht auf Sendung sind.",
+    "enable": "Szenen verlangsamen, die nicht auf Sendung sind",
+    "hint": "Compose-Szenen in OBS (Browserquellen und Ausgabefenster) bleiben geladen, damit OBS sofort zu ihnen wechseln kann, werden aber seltener gezeichnet, solange OBS sie nicht zeigt. Braucht OBS: Die OBS-Verbindung oder bei Browserquellen OBS selbst meldet, was auf Sendung ist. Ist das nicht bekannt, werden Szenen normal gezeichnet.",
+    "fps": "Bildrate, solange nicht auf Sendung",
+    "fpsUnit": "fps",
+    "fpsHint": "Eine niedrige Bildrate hält die Vorschau in OBS und das erste Bild nach einem Wechsel nahezu aktuell.",
+    "stopHint": "0 hält das Zeichnen ganz an. Nach einem Wechsel zeigt OBS dann kurz ein altes Bild, bis wieder gezeichnet wird.",
+    "noPages": "Gerade ist keine Compose-Szene in OBS oder einem Ausgabefenster geöffnet.",
+    "status": "Gerade verlangsamt: {{slowed}} von {{count}} geöffneten Szenenseiten."
+  }
+}

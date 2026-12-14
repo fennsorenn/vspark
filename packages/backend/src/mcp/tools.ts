@@ -1351,7 +1351,8 @@ export function buildToolSpecs(): ToolSpec[] {
       name: 'ui_open_window',
       description:
         'Open or close a window in the user’s editor. window is one of: "assistant" (this chat), ' +
-        '"audio" (Settings window, Audio tab: which page plays the project’s sound), ' +
+        '"video" (Settings window, Video tab: how output pages render, e.g. slowing scenes that ' +
+        'are not on air), "audio" (Settings window, Audio tab: which page plays the project’s sound), ' +
         '"accounts" (Settings window, Accounts tab: Twitch/StreamElements accounts — where the user ' +
         'connects an account via OAuth, which you cannot do yourself), "media" (mic/camera input ' +
         'window), "connections" (multiplayer/peer connections), "update" (Settings window, Updates ' +
@@ -1361,6 +1362,7 @@ export function buildToolSpecs(): ToolSpec[] {
         sessionId: z.string(),
         window: z.enum([
           'assistant',
+          'video',
           'audio',
           'accounts',
           'media',

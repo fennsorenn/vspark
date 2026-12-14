@@ -30,6 +30,10 @@ import { ObsWsClient, type ObsWsClientOptions } from './ws_client.js';
 import type { WSSync } from '../ws/index.js';
 import { publishStatus } from '../mesh/status.js';
 import { programComposeScenes, setOnAir, windowTitles } from './onAir.js';
+import {
+  refreshWindowCaptures,
+  WINDOW_LOOKUP_DELAY_MS,
+} from './windowCapture.js';
 
 interface ObsConnectionRow {
   id: string;
@@ -191,6 +195,12 @@ export class ObsWsManager {
       this._setStatus(conn, 'connected');
       void this._loadCanvasSize(conn);
       this._scheduleOnAir(conn);
+      // Output windows that opened before this connection: OBS may not
+      // have found them yet (windowCapture.ts).
+      this._refreshWindowCaptures(
+        conn.projectId,
+        new Set(windowTitles(conn.projectId).keys())
+      );
     });
     client.on('obsEvent', (type: string, data: Record<string, unknown>) => {
       if (ON_AIR_EVENTS.has(type)) this._scheduleOnAir(conn);
@@ -394,6 +404,27 @@ export class ObsWsManager {
   isConnected(projectId: string): boolean {
     const conn = this._byProject.get(projectId);
     return !!conn && conn.client.identified;
+  }
+
+  /** An output window of `projectId` was just shown: ask OBS to look for it
+   *  (windowCapture.ts), once the window manager has taken it on. */
+  windowOpened(projectId: string, title: string): void {
+    setTimeout(
+      () => this._refreshWindowCaptures(projectId, new Set([title])),
+      WINDOW_LOOKUP_DELAY_MS
+    );
+  }
+
+  private _refreshWindowCaptures(
+    projectId: string,
+    titles: ReadonlySet<string>
+  ): void {
+    const client = this._client(projectId);
+    if (!client) return;
+    refreshWindowCaptures((t, d) => client.request(t, d), titles).catch(
+      (e: Error) =>
+        console.warn(`[obs-ws] window capture refresh failed: ${e.message}`)
+    );
   }
 
   /** The project's identified client, or null (for one-off commands that
