@@ -124,7 +124,7 @@ export const MODELS = {
           : null,
   },
   // A project-level workflow (dev-notes/modules/actions.md). Like project
-  // logic it has no parent: there is no `project` rtype.
+  // logic it has no parent document.
   action: {},
   // Runtime state hangs off the entity it targets or is scoped to; a global
   // data field (scope '') belongs to no entity.
@@ -197,7 +197,7 @@ export const MODELS = {
   // persistent ones (committed, persisted in the `variables` table), and
   // `runtime_variable` the short-lived ones (retained, gone on restart). Two
   // collections because a collection allows only one retained channel. Neither
-  // has a parent: variables are project-wide and there is no `project` rtype.
+  // has a parent: variables are project-wide.
   variable: {},
   runtime_variable: { channels: [RUNTIME] },
   // Calibration profiles of the Emotion Detection behavior: the user's face as
@@ -212,7 +212,7 @@ export const MODELS = {
   plugin: { channels: [RUNTIME] },
   // A plugin provider's account in a project (no tokens — those never leave
   // the server) and the provider's app credentials per project. Project-wide,
-  // no parent (there is no `project` rtype).
+  // no parent.
   plugin_account: {},
   plugin_app: {},
   // The Plugins window: what registries offer and what is installed
