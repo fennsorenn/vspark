@@ -1069,6 +1069,7 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
     {
       key: 'textColor',
       control: 'color',
+      alpha: true,
       group: 'text',
       links: [{ part: 'caption', path: 'config.color' }],
     },
@@ -1402,12 +1403,14 @@ const chatLookSettings = (
   {
     key: 'textColor',
     control: 'color',
+    alpha: true,
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-color' }],
   },
   {
     key: 'bubbleColor',
     control: 'color',
+    alpha: true,
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-bubble' }],
   },
@@ -1756,6 +1759,7 @@ const widgetLook = (
   {
     key: 'textColor',
     control: 'color',
+    alpha: true,
     group: 'look',
     links: [{ part: 'panel', path: 'config.css', cssVar: '--w-color' }],
   },
@@ -1764,6 +1768,7 @@ const widgetLook = (
         {
           key: 'accentColor',
           control: 'color' as const,
+          alpha: true,
           group: 'look',
           links: [{ part: 'panel', path: 'config.css', cssVar: '--w-accent' }],
         },
@@ -1774,6 +1779,7 @@ const widgetLook = (
         {
           key: 'trackColor',
           control: 'color' as const,
+          alpha: true,
           group: 'look',
           links: [{ part: 'panel', path: 'config.css', cssVar: '--w-track' }],
         },
@@ -1805,14 +1811,14 @@ const listLook = (): CompositeSetting[] => {
     ...extra,
   });
   return [
-    v('rowColor', '--w-row', 'color'),
+    v('rowColor', '--w-row', 'color', { alpha: true }),
     v('rowRadius', '--w-radius', 'text', { cssLength: true }),
     v('rowGap', '--w-gap', 'text', { cssLength: true }),
     v('rowPadding', '--w-pad', 'text', { cssLength: true }),
     v('nameWeight', '--w-weight', 'select', {
       options: ['400', '600', '700', '800', '900'],
     }),
-    v('shadowColor', '--w-shadow', 'color'),
+    v('shadowColor', '--w-shadow', 'color', { alpha: true }),
   ];
 };
 

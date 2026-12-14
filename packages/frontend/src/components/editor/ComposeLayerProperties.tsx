@@ -12,6 +12,7 @@ import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
+import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
 import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
@@ -827,18 +828,11 @@ export function ComposeLayerProperties({
                   <>
                     <div style={row}>
                       <span style={label}>{t('properties.labelKeyColor')}</span>
-                      <input
-                        type="color"
+                      {/* The key colour feeds the shader: no alpha. */}
+                      <ColorPicker
                         value={ck.color}
-                        onChange={(e) => saveCk({ color: e.target.value })}
-                        style={{
-                          width: 40,
-                          height: 22,
-                          background: 'none',
-                          border: '1px solid #333',
-                          borderRadius: 4,
-                          cursor: 'pointer',
-                        }}
+                        onChange={(v) => saveCk({ color: v })}
+                        height={22}
                       />
                     </div>
                     <div style={row}>
@@ -1027,22 +1021,14 @@ export function ComposeLayerProperties({
           </div>
           <div style={row}>
             <span style={label}>{t('properties.labelColor')}</span>
-            <input
+            <ColorPicker
               className="vs-text-color"
-              type="color"
               value={(layer.config.color as string | undefined) ?? '#ffffff'}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, color: e.target.value } })
+              onChange={(v) =>
+                commit({ config: { ...layer.config, color: v } })
               }
-              style={{
-                width: 40,
-                height: 26,
-                padding: 0,
-                border: '1px solid #3a3a3a',
-                borderRadius: 4,
-                background: '#2a2a2a',
-                cursor: 'pointer',
-              }}
+              alpha
+              height={26}
             />
           </div>
           <div style={row}>
@@ -1341,20 +1327,12 @@ export function ComposeSceneProperties({
       {mode === 'color' && (
         <div style={row}>
           <span style={label}>{t('sceneProps.bgColor')}</span>
-          <input
+          <ColorPicker
             className="vs-compose-bg-color"
-            type="color"
             value={pb.color ?? '#000000'}
-            onChange={(e) => setPb({ color: e.target.value })}
-            style={{
-              width: 40,
-              height: 26,
-              padding: 0,
-              border: '1px solid #3a3a3a',
-              borderRadius: 4,
-              background: '#2a2a2a',
-              cursor: 'pointer',
-            }}
+            onChange={(v) => setPb({ color: v })}
+            alpha
+            height={26}
           />
           <span style={{ fontSize: 12, color: '#888' }}>
             {pb.color ?? '#000000'}

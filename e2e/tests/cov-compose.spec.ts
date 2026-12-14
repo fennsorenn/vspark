@@ -434,6 +434,15 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
     (await getComposeLayer(request, layerId, composeSceneId))!;
   const cfg = async () => (await layer()).config;
 
+  // A stand-in for the browser's screen eyedropper (it would wait for a
+  // real click on the screen).
+  await page.addInitScript(() => {
+    (window as unknown as { EyeDropper: unknown }).EyeDropper = class {
+      open() {
+        return Promise.resolve({ sRGBHex: '#123456' });
+      }
+    };
+  });
   await page.goto(`/editor/${projectId}`);
   await page.getByRole('button', { name: 'Compose', exact: true }).click();
   await page.locator('.vs-layer-row', { hasText: 'MyFrame' }).first().click();
@@ -443,8 +452,17 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
   await style.selectOption('dashed');
   await expect.poll(async () => (await cfg()).style).toBe('dashed');
 
-  await page.locator('.vs-frame-color').fill('#ff0000');
-  await expect.poll(async () => (await cfg()).color).toBe('#ff0000');
+  // Colour picker: hex field (Enter commits), then the eyedropper (mocked
+  // above — keeps the transparency already set).
+  await page.locator('.vs-frame-color').click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#ff000080');
+  await hex.press('Enter');
+  await expect.poll(async () => (await cfg()).color).toBe('#ff000080');
+  await page.locator('.vs-color-picker-eyedropper').click();
+  await expect.poll(async () => (await cfg()).color).toBe('#12345680');
+  await page.keyboard.press('Escape');
+  await expect(hex).toHaveCount(0);
 
   const thickness = page.locator('.vs-frame-thickness input');
   await thickness.fill('5');
@@ -457,8 +475,20 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
   await expect.poll(async () => (await cfg()).radius).toBe(10);
 
   await style.selectOption('gradient');
-  await page.locator('.vs-frame-color2').fill('#00ff00');
+  // Second colour: a click in the picker area commits on release; then a hex.
+  await page.locator('.vs-frame-color2').click();
+  const before = (await cfg()).color2;
+  const area = page.locator(
+    '.vs-color-picker-area .react-colorful__saturation'
+  );
+  const box = (await area.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75);
+  await expect.poll(async () => (await cfg()).color2).toMatch(/^#[0-9a-f]{6}$/);
+  expect((await cfg()).color2).not.toBe(before);
+  await hex.fill('#00ff00');
+  await hex.press('Enter');
   await expect.poll(async () => (await cfg()).color2).toBe('#00ff00');
+  await page.keyboard.press('Escape');
 
   await style.selectOption('custom');
   const css = page.locator('.vs-frame-css');

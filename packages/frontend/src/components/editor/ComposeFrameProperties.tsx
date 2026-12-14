@@ -5,6 +5,7 @@ import type { ComposeLayerRecord } from '../../store/editorStore';
 import { useLayerField } from '../../hooks/useMeshField';
 import { NumInput, VecInput } from './numericInputs';
 import { HelpButton } from '../../help/HelpButton';
+import { ColorPicker } from '../ColorPicker';
 import {
   FRAME_DEFAULTS,
   FRAME_REPEATS,
@@ -48,20 +49,13 @@ export function ComposeFrameProperties({
     vs: string,
     fallback: string
   ) => (
-    <input
+    // CSS colours: transparency allowed.
+    <ColorPicker
       className={vs}
-      type="color"
-      value={/^#[0-9a-f]{6}$/i.test(cfg[key] ?? '') ? cfg[key] : fallback}
-      onChange={(e) => set({ [key]: e.target.value })}
-      style={{
-        width: 40,
-        height: 26,
-        padding: 0,
-        border: '1px solid #3a3a3a',
-        borderRadius: 4,
-        background: '#2a2a2a',
-        cursor: 'pointer',
-      }}
+      value={cfg[key] || fallback}
+      onChange={(v) => set({ [key]: v })}
+      alpha
+      height={26}
     />
   );
 

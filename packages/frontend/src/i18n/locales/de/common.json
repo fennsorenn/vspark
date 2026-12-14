@@ -11,5 +11,13 @@
     "remove": "Entfernen",
     "ok": "OK"
   },
-  "connecting": "Verbindung zum vspark-Server wird hergestellt …"
+  "connecting": "Verbindung zum vspark-Server wird hergestellt …",
+  "colorPicker": {
+    "choose": "Farbe wählen",
+    "none": "Keine Farbe",
+    "hex": "Farbcode (hex, z. B. #ff8800 oder #ff880080 mit Transparenz)",
+    "eyedropper": "Farbe vom Bildschirm aufnehmen",
+    "noTransparency": "Diese Farbe hat keine Transparenz.",
+    "help": "Farbfelder: Transparenz und Farbe vom Bildschirm aufnehmen"
+  }
 }
