@@ -529,7 +529,7 @@ Current state, per rtype:
 | `track_clip` | tab peer (`frontend/src/mesh/clipWrites.ts`, per element) | yes |
 | `logic` | tab peer (`frontend/src/mesh/logicWrites.ts`) | yes |
 | `clip_playback` | tab peer (`frontend/src/mesh/playbackWrites.ts`), `undo: false` | no — deliberately; transport is a view action, not a document edit |
-| `project` | tab peer (`frontend/src/mesh/projects.ts`), `undo: false` | no — implementation choice, not confirmed by the user: not an edit inside a project, and the undo stack spans pages ([projects.md](projects.md)) |
+| `project` | tab peer (`frontend/src/mesh/projects.ts`), `undo: false` | no — **Decided** (user, 2026-12-14): not an edit inside a project, and the undo stack spans pages ([projects.md](projects.md)) |
 
 Tab writes are mesh-only: the REST fallback ladder that used to live in
 `writes.ts` is gone (mesh-store-surface step 3). A write while offline or

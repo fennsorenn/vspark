@@ -80,5 +80,4 @@ behaviors, graphs and connections run at once, even with no tab open.
 - Done on `feature/projects-on-mesh`: Editor, ViewerPage and AccountsPanel read
   projects from the `project` documents; the REST project calls were removed from
   the frontend API client. The backend REST routes stay for outside callers.
-- Project writes are `undo: false`; an implementation choice, not yet confirmed
-  by the user.
+- Done: project writes stay `undo: false`, confirmed by the user (2026-12-14).

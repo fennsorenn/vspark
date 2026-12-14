@@ -75,9 +75,9 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 
 - `frontend/src/mesh/projects.ts`: `useProjects`, `useProjectDoc`,
   `createProject`, `setProjectActive`, `deleteProject`.
-- **Implementation choice (not confirmed by the user):** project writes are
-  `undo: false` — they are not edits inside a project, and the tab's undo stack
-  spans pages.
+- **Decided** (user, 2026-12-14): project writes (create, delete, the active
+  switch) are not undoable (`undo: false`) — they are not edits inside a
+  project, and the tab's undo stack spans pages.
 - Home (`pages/Home.tsx`) lists, creates and deletes projects through the
   collection; each card has an Active checkbox (`vs-project-active`).
 - Editor: `components/editor/InactiveProjectBanner.tsx`
