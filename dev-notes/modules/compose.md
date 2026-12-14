@@ -437,7 +437,9 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   workspace. Not tested on other window managers.
 - **Viewer:** `ViewerPage` with `?output=window` keeps the document transparent outside OBS.
 - **Window title:** `obsOutputWindowTitle(name)` in `@vspark/shared` (`vspark – <scene>`).
-  OBS Window Capture matches by title, so renaming a scene requires re-picking it in OBS.
+  OBS Window Capture matches by title; when a scene is renamed, the backend retargets the
+  OBS captures to the new title (and renames default-named sources/scenes) while OBS is
+  connected — see [obs.md § Compose scene rename](obs.md#6-compose-scene-rename--packagesbackendsrcobsscenerenamets).
 - **Viewer origin:** `VSPARK_VIEWER_ORIGIN`, else the backend port when bundled, else Vite
   (`VITE_DEV_PORT`, default 5173). Resolved by `resolveViewerOrigin()` in backend `index.ts`,
   shared by the output windows and the OBS command handler; the per-scene viewer URL is built
