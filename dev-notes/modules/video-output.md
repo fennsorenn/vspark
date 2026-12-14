@@ -139,11 +139,12 @@ once the 0 fps off-air cap stopped one window and the on-air one dropped to
 - **Resolved (2026-12-14):** a page capped at 0 fps right after it opened, before
   it had rendered, did not finish loading, and OBS showed an empty picture for
   about 2 s when it went on air. The load gate above fixes the loading part.
-- **Open issue (2026-12-14, fix not chosen):** the ~2 s blank had a second,
-  independent cause in OBS's X11 window capture: it does not re-find an output
-  window that was closed and reopened while its source is not on air. This
-  happens with the off-air setting off too. Details, the affected cases and a
-  tested workaround in
+- **Resolved (2026-12-14):** the ~2 s blank had a second, independent cause in
+  OBS's X11 window capture: it does not re-find an output window that was closed
+  and reopened while its source is not on air (with the off-air setting off too).
+  **Decided (user, 2026-12-14):** vspark re-applies OBS window-capture settings
+  when an output window opens, which makes OBS find it at once. Mechanism and
+  measurements in
   [compose.md § OBS window capture output](compose.md#obs-window-capture-output)
   (Reopened windows and OBS on Linux X11).
 
