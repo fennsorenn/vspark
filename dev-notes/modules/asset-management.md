@@ -52,9 +52,18 @@ runtime projection of the table.
 - **Startup scan:** `index.ts` runs `discoverAssets` for every own project
   (`owner_peer_id IS NULL`) at startup, because pages no longer trigger it
   through the REST list.
-- **Known limitation (not a decision, pending user input):** a file dropped
-  into the uploads folder by hand while vspark runs appears only after a
-  restart (before: after the editor reloaded).
+- **Folder watcher:** `assets/uploadsWatcher.ts` — one recursive `fs.watch`
+  on `UPLOADS_DIR` (Node's own, no dependency). A change under
+  `<projectId>/…` (not `thumbnails/`) schedules `discoverAssets` for that
+  project, debounced 500 ms per project; `index.ts` runs it only for own
+  projects. vspark's own uploads/deletes fire it too and find nothing new.
+- **Missing files:** `asset_files.missing` (migration 058, document field
+  `missing`). The scan sets it when a listed file is gone from disk and clears
+  it when the file is back at the same path; the entry and its id stay, so
+  whatever uses the file works again. The Assets dock shows a "File missing"
+  badge. **Decided** (user, 2026-12-15): a file deleted by hand keeps its
+  entry, marked missing, rather than being removed. Removing for good is a
+  delete in the Assets dock.
 
 See [mesh.md](mesh.md) for the mesh machinery.
 
