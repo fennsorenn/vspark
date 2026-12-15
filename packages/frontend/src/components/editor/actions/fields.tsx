@@ -13,7 +13,13 @@ import { HelpButton } from '../../../help/HelpButton';
 import { inputStyle, labelStyle } from './styles';
 import { SettingCheck, DraftNumber, DraftText } from './draftInputs';
 
-export type OnSetting = (path: string, value: unknown) => void;
+/** Set a setting; `{ preview: true }` is an in-flight value (a colour being
+ *  dragged): shown to everyone, not committed, no undo step. */
+export type OnSetting = (
+  path: string,
+  value: unknown,
+  opts?: { preview?: boolean }
+) => void;
 
 export const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

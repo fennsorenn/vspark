@@ -26,7 +26,7 @@ import {
   type PartRtype,
 } from '@vspark/shared/composites';
 import { useMemo } from 'react';
-import { collectionOf, setField } from './docs';
+import { collectionOf, previewField, setField } from './docs';
 import { meshBatch } from './peer';
 import { pushToast } from '../store/toastStore';
 import i18n from '../i18n';
@@ -136,6 +136,12 @@ export function compositeView(
 }
 
 /** Issue a setting's writes as ONE undo action. */
+/** The same writes as an in-flight gesture value (a colour being dragged):
+ *  previews on the lossy channel, cleared by the commit. */
+export function previewSettingWrites(writes: FieldWrite[]): void {
+  for (const w of writes) previewField(w.rtype, w.id, w.path, w.value);
+}
+
 export function commitSettingWrites(writes: FieldWrite[]): void {
   if (writes.length === 0) return;
   meshBatch(() => {

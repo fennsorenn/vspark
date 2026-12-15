@@ -16,7 +16,11 @@ import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
 import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
-import { commitLayerPatch, commitLayerPath } from '../../mesh/layerWrites';
+import {
+  commitLayerPatch,
+  commitLayerPath,
+  previewLayerPath,
+} from '../../mesh/layerWrites';
 import {
   DEFAULT_COMPOSE_WIDTH,
   DEFAULT_COMPOSE_HEIGHT,
@@ -831,6 +835,13 @@ export function ComposeLayerProperties({
                       {/* The key colour feeds the shader: no alpha. */}
                       <ColorPicker
                         value={ck.color}
+                        onPreview={(v) =>
+                          previewLayerPath(
+                            layer.id,
+                            'config.chromaKey.color',
+                            v
+                          )
+                        }
                         onChange={(v) => saveCk({ color: v })}
                         height={22}
                       />
@@ -1024,6 +1035,7 @@ export function ComposeLayerProperties({
             <ColorPicker
               className="vs-text-color"
               value={(layer.config.color as string | undefined) ?? '#ffffff'}
+              onPreview={(v) => previewLayerPath(layer.id, 'config.color', v)}
               onChange={(v) =>
                 commit({ config: { ...layer.config, color: v } })
               }
@@ -1330,6 +1342,9 @@ export function ComposeSceneProperties({
           <ColorPicker
             className="vs-compose-bg-color"
             value={pb.color ?? '#000000'}
+            onPreview={(v) =>
+              previewLayerPath(scene.id, 'config.previewBg.color', v)
+            }
             onChange={(v) => setPb({ color: v })}
             alpha
             height={26}

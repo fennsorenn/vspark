@@ -27,6 +27,7 @@ import {
   commitActionPatch,
   commitActionReset,
   commitActionSetting,
+  previewActionSetting,
   editRebuildsGraph,
   statusOf,
   useActionGraphs,
@@ -106,8 +107,8 @@ export function useSetSetting(action: ActionRecord | undefined) {
 
 const scoped =
   (onSetting: OnSetting, prefix: string): OnSetting =>
-  (p, v) =>
-    onSetting(`${prefix}.${p}`, v);
+  (p, v, o) =>
+    onSetting(`${prefix}.${p}`, v, o);
 
 function Section({
   title,
@@ -421,7 +422,8 @@ function Editor({
   const def = actionKind(action.kind);
   const status = statusOf(action, graph);
   const setSetting = useSetSetting(action);
-  const onSetting: OnSetting = (p, v) => void setSetting(p, v);
+  const onSetting: OnSetting = (p, v, o) =>
+    o?.preview ? previewActionSetting(action, p, v) : void setSetting(p, v);
   const composed = action.kind === ACTION_KIND;
   const tdef = composed
     ? triggerType(

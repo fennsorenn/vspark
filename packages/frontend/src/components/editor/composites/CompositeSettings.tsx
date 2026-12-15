@@ -41,6 +41,7 @@ import {
 } from './CompositeControls';
 import {
   commitSettingWrites,
+  previewSettingWrites,
   compositeOf,
   compositeView,
   dissolveComposite,
@@ -128,6 +129,8 @@ export function CompositeSettings({
   // Plugin sections on this type (e.g. text-to-speech on an alert) come
   // before the type's own `extensions` group (how they are waited for).
   const extensions = extensible(def) ? extensionsOf(def.type) : [];
+  const preview = (s: CompositeSetting, v: unknown) =>
+    previewSettingWrites(writeSetting(view, def, s, v));
   const renderGroup = ({ group, settings }: (typeof groups)[number]) => (
     <div key={group}>
       <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>
@@ -137,7 +140,7 @@ export function CompositeSettings({
           setting={s}
           value={readSetting(view, def, s)}
           onValue={(v) => commitSettingWrites(writeSetting(view, def, s, v))}
-          ctx={{ view, def, readOther }}
+          ctx={{ view, def, readOther, preview }}
         />
       ))}
     </div>
@@ -286,6 +289,8 @@ function ExtensionSection({
                 view,
                 def: extDef,
                 readOther: read,
+                preview: (o, v) =>
+                  previewSettingWrites(writeSetting(view, def, o, v)),
                 values: () =>
                   Object.fromEntries(
                     ext.settings.map((o) => [o.key, read(o.key)])
@@ -305,6 +310,9 @@ interface SettingCtx {
   readOther: (key: string) => unknown;
   /** The section's settings by key (sent with a plugin command). */
   values?: () => Record<string, unknown>;
+  /** Show a setting's in-flight value (a colour being dragged) to everyone,
+   *  without committing it. */
+  preview?: (s: CompositeSetting, v: unknown) => void;
 }
 
 /** A label key of the composite type: plugin types keep their labels (`type.`,
@@ -342,6 +350,7 @@ function SettingRow({
             field={s}
             value={value}
             onValue={onValue}
+            onPreview={(v) => ctx.preview?.(s, v)}
             projectId={projectId ?? ''}
             read={ctx.readOther}
             values={ctx.values ?? (() => ({}))}
@@ -533,6 +542,7 @@ function SettingControl({
             className={`vs-composite-setting ${keyClass}`}
             value={str}
             onChange={onChange}
+            onPreview={(v) => ctx.preview?.(s, v)}
             alpha={s.alpha === true}
             width={28}
             height={20}

@@ -14,7 +14,14 @@
 import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import { meshBatch } from './peer';
 import { actionLabel, reportRejected } from './writeFeedback';
-import { collectionOf, createDoc, patchDoc, removeDoc, setField } from './docs';
+import {
+  collectionOf,
+  createDoc,
+  patchDoc,
+  previewField,
+  removeDoc,
+  setField,
+} from './docs';
 import { composeAllNow, composeScenesNow } from './compose';
 import {
   isCompositeRoot,
@@ -69,6 +76,16 @@ export function previewLayerFields(
   if (!col.get(id)) return;
   for (const [path, value] of Object.entries(patch))
     col.set(id, path, value, { channel: 'preview' });
+}
+
+/** In-flight value of one field (a colour being dragged), throttled like a
+ *  slider: shown to everyone, not committed; the commit clears it. */
+export function previewLayerPath(
+  id: string,
+  path: string,
+  value: unknown
+): void {
+  previewField(RTYPE, id, path, value);
 }
 
 // A composite's part stays in its container and goes only with the composite

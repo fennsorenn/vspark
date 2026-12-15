@@ -80,7 +80,7 @@ import {
   previewNodePath,
   previewNodeTransform,
 } from '../../mesh/writes';
-import { commitEffectPatch } from '../../mesh/effectWrites';
+import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
 import { compositeOf } from '../../mesh/composites';
 
 /** Small "Pick…" button that routes the user to a bottom-dock asset tab and
@@ -6450,6 +6450,7 @@ function EffectPanel({ effectId, kind }: { effectId: string; kind: string }) {
             </span>
             <ColorPicker
               value={(cfg.color as string) ?? '#000000'}
+              onPreview={(v) => previewEffectPath(effectId, 'config.color', v)}
               onChange={(v) => save({ color: v })}
             />
           </div>
@@ -6635,6 +6636,7 @@ function EffectPanel({ effectId, kind }: { effectId: string; kind: string }) {
             </span>
             <ColorPicker
               value={(cfg.color as string) ?? '#ffffff'}
+              onPreview={(v) => previewEffectPath(effectId, 'config.color', v)}
               onChange={(v) => save({ color: v })}
             />
           </div>
@@ -8123,7 +8125,10 @@ export function PropertiesPanel() {
                 <ColorPicker
                   className="vs-light-color"
                   value={light.color}
-                  onPreview={(v) => setLight({ ...light, color: v })}
+                  onPreview={(v) => {
+                    setLight({ ...light, color: v });
+                    previewNodePath(node.id, 'components.light.color', v);
+                  }}
                   onChange={(v) => {
                     const l = { ...light, color: v };
                     setLight(l);
@@ -8740,6 +8745,9 @@ export function PropertiesPanel() {
                     </span>
                     <ColorPicker
                       value={(gr.color as string) ?? '#ffffff'}
+                      onPreview={(v) =>
+                        previewNodePath(node.id, 'components.godray.color', v)
+                      }
                       onChange={(v) => saveGr({ color: v })}
                     />
                   </div>
@@ -9231,6 +9239,13 @@ export function PropertiesPanel() {
                               t('video.chromaKeyColor'),
                               <ColorPicker
                                 value={ck.color as string}
+                                onPreview={(v) =>
+                                  previewNodePath(
+                                    node.id,
+                                    'components.video.chromaKey.color',
+                                    v
+                                  )
+                                }
                                 onChange={(v) => saveCk({ color: v })}
                                 height={22}
                               />
@@ -9693,6 +9708,9 @@ export function PropertiesPanel() {
                     t('text.color'),
                     <ColorPicker
                       value={(tc.color as string) ?? '#ffffff'}
+                      onPreview={(v) =>
+                        previewNodePath(node.id, 'components.text.color', v)
+                      }
                       onChange={(v) => saveTc({ color: v })}
                     />
                   )}
@@ -9870,6 +9888,9 @@ export function PropertiesPanel() {
                     t('feed.color'),
                     <ColorPicker
                       value={(fc.color as string) ?? '#ffffff'}
+                      onPreview={(v) =>
+                        previewNodePath(node.id, 'components.feed.color', v)
+                      }
                       onChange={(v) => saveFc({ color: v })}
                       alpha
                     />
@@ -10345,6 +10366,13 @@ export function PropertiesPanel() {
                     t('particle.colorStart'),
                     <ColorPicker
                       value={(pc.colorStart as string) ?? '#ffffff'}
+                      onPreview={(v) =>
+                        previewNodePath(
+                          node.id,
+                          'components.particle.colorStart',
+                          v
+                        )
+                      }
                       onChange={(v) => savePc({ colorStart: v })}
                     />
                   )}
@@ -10352,6 +10380,13 @@ export function PropertiesPanel() {
                     t('particle.colorEnd'),
                     <ColorPicker
                       value={(pc.colorEnd as string) ?? '#ff6600'}
+                      onPreview={(v) =>
+                        previewNodePath(
+                          node.id,
+                          'components.particle.colorEnd',
+                          v
+                        )
+                      }
                       onChange={(v) => savePc({ colorEnd: v })}
                     />
                   )}
