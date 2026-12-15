@@ -333,10 +333,15 @@ colour inputs, with transparency.
   colours. Off for THREE.Color / troika / chroma-key shader / 3D text consumers
   and, by default, for plugin `SchemaForm` fields (they opt in with
   `FieldExtras.alpha`, see [plugins.md](plugins.md)).
-- **Writes happen on release.** Only material base/emissive and light colours
-  use `onPreview` for a live preview; other colour fields no longer update the
-  scene while dragging. This is a behaviour change from the old native inputs
-  and is pending user feedback (not a decision).
+- **Live while dragging, one write on release.** Every usage passes
+  `onPreview`, which sends the in-between values over the mesh preview channel
+  (`previewField`: lossy, not stored, not undoable, seen by every page);
+  `onChange` commits once on release and clears the preview. Composite looks go
+  through `previewSettingWrites` (`mesh/composites.ts`), action and plugin
+  settings through `OnSetting(path, value, { preview: true })` →
+  `previewActionSetting`, effects/layers/nodes through `previewEffectPath` /
+  `previewLayerPath` / `previewNodePath`. **Decided** (user, 2026-12-15): all
+  colour fields preview live via the mesh.
 - Handles: the usage's own `className` on the swatch (`ColorPicker` is in the
   e2e `COMPONENTS` set), plus fixed `vs-color-picker-hex` / `-eyedropper` /
   `-area` inside the popover; see [testing.md](testing.md). Strings in

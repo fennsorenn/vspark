@@ -32,6 +32,7 @@ import {
 
 export {
   commitSettingWrites,
+  previewSettingWrites,
   compositeOf,
   compositeView,
   dissolveComposite,

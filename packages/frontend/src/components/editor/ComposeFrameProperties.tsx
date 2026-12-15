@@ -19,6 +19,7 @@ import {
   select,
   textInput,
 } from './composePropStyles';
+import { previewLayerPath } from '../../mesh/layerWrites';
 
 /** Settings of a frame layer: CSS styles, or a 9-slice image. */
 export function ComposeFrameProperties({
@@ -53,6 +54,7 @@ export function ComposeFrameProperties({
     <ColorPicker
       className={vs}
       value={cfg[key] || fallback}
+      onPreview={(v) => previewLayerPath(layer.id, `config.${key}`, v)}
       onChange={(v) => set({ [key]: v })}
       alpha
       height={26}
