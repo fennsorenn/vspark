@@ -59,6 +59,7 @@ export function putAsset(a: NewAsset): AssetDoc {
     isDeduplicated: a.isDeduplicated ?? false,
     createdAt: a.createdAt ?? new Date().toISOString(),
     metadata: a.metadata ?? null,
+    missing: false,
   };
   const c = col();
   if (c) c.set(doc.id, '', doc, OPTS);

@@ -1397,6 +1397,7 @@ interface AssetFileRow {
   is_deduplicated: number;
   created_at: string;
   metadata: string | null;
+  missing?: number;
 }
 
 /** An `asset_files` row as its document (assets/store.ts). `file_mtime` is
@@ -1421,6 +1422,7 @@ export function assetRowToDoc(r: AssetFileRow): Record<string, unknown> {
     isDeduplicated: !!r.is_deduplicated,
     createdAt: r.created_at,
     metadata,
+    missing: !!r.missing,
   };
 }
 
@@ -1446,11 +1448,12 @@ defineResource({
       isDeduplicated?: boolean;
       createdAt?: string;
       metadata?: unknown;
+      missing?: boolean;
     };
     getDb()
       .prepare(
-        `INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash, is_deduplicated, created_at, metadata)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?)
+        `INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash, is_deduplicated, created_at, metadata, missing)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            project_id      = excluded.project_id,
            original_name   = excluded.original_name,
@@ -1459,7 +1462,8 @@ defineResource({
            size            = excluded.size,
            hash            = excluded.hash,
            is_deduplicated = excluded.is_deduplicated,
-           metadata        = excluded.metadata`
+           metadata        = excluded.metadata,
+           missing         = excluded.missing`
       )
       .run(
         d.id,
@@ -1471,7 +1475,8 @@ defineResource({
         d.hash ?? '',
         d.isDeduplicated ? 1 : 0,
         d.createdAt ?? null,
-        d.metadata == null ? null : JSON.stringify(d.metadata)
+        d.metadata == null ? null : JSON.stringify(d.metadata),
+        d.missing ? 1 : 0
       );
   },
   remove: (id) => {

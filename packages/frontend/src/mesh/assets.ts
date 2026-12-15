@@ -34,6 +34,7 @@ export function assetFromDoc(d: AssetDoc): AssetFile {
       mimeType: d.mimeType,
       kind: guessAssetKind(d.originalName),
       metadata: d.metadata ?? null,
+      missing: !!d.missing,
     };
     views.set(d, v);
   }
