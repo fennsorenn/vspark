@@ -188,13 +188,16 @@ async function start() {
       } catch (e) {
         console.warn(`[assets] scan of ${id} failed: ${(e as Error).message}`);
       }
-    // Only own projects: a joined project's files are the host's.
-    const ownProject = getDb().prepare(
-      'SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL'
-    );
+    // Only own projects: a joined project's files are the host's. (Prepared
+    // per call: the db wrapper finalizes a statement after it ran.)
     watchUploads(UPLOADS_DIR, {
       onProject: (id) => {
-        if (ownProject.get(id)) discoverAssets(id);
+        const own = getDb()
+          .prepare(
+            'SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL'
+          )
+          .get(id);
+        if (own) discoverAssets(id);
       },
     });
   }
