@@ -33,6 +33,14 @@ Während des Hochladens wird ein Fortschrittsindikator angezeigt. Falls eine
 Datei nicht hochgeladen werden konnte, erscheint eine Meldung mit dem Namen
 der betroffenen Datei.
 
+Dateien, die du in den Ordner des Projekts im
+`uploads`-Ordner von vspark kopierst (zum Beispiel `uploads/<Projekt>/audio/`), erscheinen
+nach etwa einer Sekunde von selbst im Assets-Bereich — ohne Neustart. Ersetzt
+du dort eine Datei, wird sie ebenfalls aktualisiert. Löschst du dort eine Datei,
+bleibt ihre Karte erhalten und zeigt **Datei fehlt**: Lege die Datei wieder an
+dieselbe Stelle, dann funktioniert alles, was sie verwendet, wieder. Um eine
+Datei endgültig zu entfernen, lösche sie im Assets-Bereich.
+
 Du kannst Bilddateien auch **direkt auf den 3D-Viewport ziehen** — jedes Bild
 wird hochgeladen und in einem Schritt als Billboard (Bildebene) zur Szene
 hinzugefügt.

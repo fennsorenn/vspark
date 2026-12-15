@@ -47,6 +47,15 @@ describe('project files from the mesh', () => {
     act(() => put(doc('beep', 'p1', '2026-01-02T00:00:00Z')));
     expect(result.current.map((a) => a.id)).toEqual(['beep', 'old']);
     expect(assetNow('beep')?.url).toBe('/uploads/p1/audio/beep.ogg');
+    expect(assetNow('beep')?.missing).toBe(false);
+
+    // Deleted from the uploads folder by hand: the entry stays, marked.
+    act(() =>
+      put({ ...doc('beep', 'p1', '2026-01-02T00:00:00Z'), missing: true } as {
+        id: string;
+      })
+    );
+    expect(result.current.find((a) => a.id === 'beep')?.missing).toBe(true);
   });
 
   it('gives a file’s URL once it arrives', () => {

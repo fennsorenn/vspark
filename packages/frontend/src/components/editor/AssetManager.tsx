@@ -1566,8 +1566,22 @@ export function AssetManager() {
                       >
                         {asset.name}
                       </div>
-                      <div style={extBadge}>
-                        {asset.name.split('.').pop()?.toUpperCase()}
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <div style={extBadge}>
+                          {asset.name.split('.').pop()?.toUpperCase()}
+                        </div>
+                        {asset.missing && (
+                          <div
+                            style={{
+                              ...extBadge,
+                              background: '#4a2020',
+                              color: '#f0a0a0',
+                            }}
+                            title={t('card.missingHint')}
+                          >
+                            {t('card.missing')}
+                          </div>
+                        )}
                       </div>
                       <div
                         style={{

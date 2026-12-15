@@ -41,7 +41,9 @@
     "addToNode": "Add to {{name}}",
     "added": "✓ Added",
     "add": "+ Add",
-    "remove": "Remove"
+    "remove": "Remove",
+    "missing": "File missing",
+    "missingHint": "The file was deleted from the project's uploads folder. Put it back at the same place and everything that uses it works again."
   },
   "actions": {
     "addToScene": "Add to Scene",

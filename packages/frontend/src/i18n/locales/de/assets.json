@@ -41,7 +41,9 @@
     "addToNode": "Zu {{name}} hinzufügen",
     "added": "✓ Hinzugefügt",
     "add": "+ Hinzufügen",
-    "remove": "Entfernen"
+    "remove": "Entfernen",
+    "missing": "Datei fehlt",
+    "missingHint": "Die Datei wurde aus dem Upload-Ordner des Projekts gelöscht. Lege sie wieder an dieselbe Stelle, dann funktioniert alles, was sie verwendet, wieder."
   },
   "actions": {
     "addToScene": "Zur Szene hinzufügen",

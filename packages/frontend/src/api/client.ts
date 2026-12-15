@@ -231,6 +231,8 @@ export interface AssetFile {
    *  targets, expressions). Null for non-model files. Used to populate UI
    *  lists without loading the model in the viewport. */
   metadata: import('@vspark/shared').VrmAssetMetadata | null;
+  /** The file on disk is gone (deleted outside vspark); the entry stays. */
+  missing?: boolean;
 }
 
 export interface BehaviorRecord {

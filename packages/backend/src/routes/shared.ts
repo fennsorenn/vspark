@@ -275,7 +275,7 @@ export function discoverAssets(projectId: string): void {
   // with large VRMs. Keeping hash current also fixes preset re-linking by hash.
   const rows = db
     .prepare(
-      'SELECT id, stored_path, size, hash, metadata, file_mtime FROM asset_files WHERE project_id = ?'
+      'SELECT id, stored_path, size, hash, metadata, file_mtime, missing FROM asset_files WHERE project_id = ?'
     )
     .all(projectId) as {
     id: string;
@@ -284,6 +284,7 @@ export function discoverAssets(projectId: string): void {
     hash: string;
     metadata: string | null;
     file_mtime: string | null;
+    missing: number;
   }[];
   for (const r of rows) {
     const absPath = join(UPLOADS_DIR, '..', r.stored_path);
@@ -292,8 +293,12 @@ export function discoverAssets(projectId: string): void {
     try {
       st = statSync(absPath);
     } catch {
-      continue; // file gone; leave row (deletion is handled elsewhere)
+      // Deleted outside vspark: keep the entry (whatever uses it works again
+      // once the file is back) and mark it missing.
+      if (!r.missing) updateAsset(r.id, { missing: true });
+      continue;
     }
+    if (r.missing) updateAsset(r.id, { missing: false });
     const mtime = st.mtimeMs.toString();
     const isModel = MODEL_EXTS.has(ext);
     const sizeMtimeUnchanged = st.size === r.size && r.file_mtime === mtime;

@@ -483,6 +483,9 @@ export interface AssetFile {
   isDeduplicated: boolean;
   createdAt: string;
   metadata: VrmAssetMetadata | null;
+  /** The file on disk is gone (deleted outside vspark); the entry stays so
+   *  putting the file back restores everything that uses it. */
+  missing?: boolean;
 }
 
 // Animation clip

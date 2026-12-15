@@ -30,6 +30,13 @@ There are two ways to add files to the Assets dock:
 A progress indicator appears while the file is uploading. If a file fails to
 upload, a message will tell you which file could not be added.
 
+Files you copy into the project's folder inside vspark's `uploads` folder (for
+example `uploads/<project>/audio/`) show up in the Assets dock by themselves
+within a second — no restart needed. Replacing a file there updates it too. If
+you delete a file there, its card stays and shows **File missing**: put the file
+back in the same place and everything that uses it works again. To remove a file
+for good, delete it in the Assets dock.
+
 You can also **drop image files straight onto the 3D viewport** — each image is
 uploaded and added to the scene as a billboard (image plane) in one step.
 
