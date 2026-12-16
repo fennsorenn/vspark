@@ -14,12 +14,15 @@ import {
   findLook,
   looksForPicker,
   orderedVars,
+  discoverVars,
+  lookDecls,
   resolveLookVars,
   type Look,
   type ResolvedVar,
   type Theme,
   type VarDecl,
   type VarType,
+  type VarValue,
   type VarDecls,
 } from '@vspark/shared/looks';
 import { useEditorStore } from '../../store/editorStore';
@@ -436,6 +439,10 @@ function LookDeclarations({
   const { t } = useTranslation('looks');
   const label = useVarLabel();
   const vars = orderedVars(look.vars);
+  // Used in the code but not declared (themes plan phase 5).
+  const found = Object.entries(discoverVars(look)).filter(
+    ([k]) => look.vars?.[k] === undefined
+  );
   return (
     <>
       {vars.map(([key, decl]) => (
@@ -496,9 +503,42 @@ function LookDeclarations({
       <AddVar
         existing={look.vars}
         onAdd={(key, type) =>
-          setLookField(look.id, `vars.${key}`, newDecl(type, nextOrder(look.vars)))
+          setLookField(
+            look.id,
+            `vars.${key}`,
+            newDecl(type, nextOrder(look.vars))
+          )
         }
       />
+      {found.length > 0 && (
+        <div style={{ color: '#888', fontSize: 11, marginTop: 6 }}>
+          {t('editor.foundInCode')}
+        </div>
+      )}
+      {found.map(([key, decl]) => (
+        <div key={key} style={row}>
+          <span style={{ ...lbl, width: 70 }} title={key}>
+            {label({ key, decl })}
+          </span>
+          <span style={{ flex: 1, color: '#888' }}>
+            {t(`type.${decl.type}`)}
+          </span>
+          <button
+            type="button"
+            className="vs-look-var-declare"
+            title={t('editor.declareTip')}
+            onClick={() =>
+              setLookField(look.id, `vars.${key}`, {
+                ...decl,
+                order: nextOrder(look.vars),
+              })
+            }
+            style={{ ...btn, padding: '1px 6px' }}
+          >
+            {t('editor.declare')}
+          </button>
+        </div>
+      ))}
     </>
   );
 }
@@ -509,11 +549,20 @@ function LookEditor({ look }: { look: Look }) {
   const layers = useComposeLayers();
   const editLook = useEditorStore((s) => s.editLook);
   const lookName = useLookName();
+  const kindLabel = useKindLabel();
   const removeChooser = useRemoveChooser();
   const [showDecls, setShowDecls] = useState(false);
   const builtin = !look.themeId;
   const theme = themes.find((th) => th.id === look.themeId);
-  const resolved = resolveLookVars(look, undefined, themes);
+  // Its declarations over the variables its code uses (phase 5).
+  const decls = lookDecls(look);
+  const resolved = resolveLookVars({ ...look, vars: decls }, undefined, themes);
+  // A variable only found in the code is declared by its first value.
+  const declared = (k: string) => !!look.vars?.[k];
+  const setValue = (k: string, v: VarValue) =>
+    declared(k)
+      ? setLookField(look.id, `vars.${k}.value`, v)
+      : setLookField(look.id, `vars.${k}`, { ...decls[k], value: v });
   // Re-read on every layer change: "used by" follows edits elsewhere.
   void layers;
   const uses = elementsUsingLooks(new Set([look.id])).length;
@@ -551,7 +600,7 @@ function LookEditor({ look }: { look: Look }) {
       </div>
       <div style={row}>
         <span style={lbl}>{t('editor.kind')}</span>
-        <span>{t(`kind.${look.kind}`, { defaultValue: look.kind })}</span>
+        <span>{kindLabel(look.kind)}</span>
       </div>
       {!builtin && (
         <div style={row}>
@@ -584,9 +633,13 @@ function LookEditor({ look }: { look: Look }) {
         <LookVarsEditor
           resolved={resolved}
           level="look"
-          onSet={(k, v) => setLookField(look.id, `vars.${k}.value`, v)}
-          onReset={(k) => setLookField(look.id, `vars.${k}.value`, null)}
-          onPreview={(k, v) => previewLookField(look.id, `vars.${k}.value`, v)}
+          onSet={setValue}
+          onReset={(k) => {
+            if (declared(k)) setLookField(look.id, `vars.${k}.value`, null);
+          }}
+          onPreview={(k, v) => {
+            if (declared(k)) previewLookField(look.id, `vars.${k}.value`, v);
+          }}
         />
       )}
 

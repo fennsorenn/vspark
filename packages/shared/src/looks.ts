@@ -300,6 +300,123 @@ export function lookRootProps(
   return { style, data, vars };
 }
 
+// ── Variables found in code (themes plan phase 5) ───────────────────────────
+
+const VAR_TYPES_ANNOTATED: VarType[] = [
+  'color',
+  'length',
+  'number',
+  'font',
+  'text',
+  'toggle',
+  'image',
+];
+
+/** The type a CSS value looks like. Unclear values are `length` — passed to
+ *  CSS as they are (a plain number gets px). */
+export function guessVarType(value: string): VarType {
+  const v = value.trim();
+  if (
+    /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v) ||
+    /^(?:rgba?|hsla?|oklch|oklab|color-mix)\(/i.test(v) ||
+    /^(?:transparent|currentcolor)$/i.test(v)
+  )
+    return 'color';
+  if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(v)) return 'number';
+  if (
+    /^-?(?:\d+\.?\d*|\.\d+)(?:px|em|rem|%|vh|vw|vmin|vmax|pt|ch|ex)$/i.test(v)
+  )
+    return 'length';
+  if (
+    /,/.test(v) ||
+    /^(?:serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i.test(v) ||
+    /^["'].*["']$/.test(v)
+  )
+    return /,|serif|monospace|system-ui|cursive|fantasy/i.test(v)
+      ? 'font'
+      : 'text';
+  return 'length';
+}
+
+/** The variables a piece of code uses: CSS custom properties it declares
+ *  (`--glow: #f0f;` — the value its default, an optional `/* @color Glow *\/`
+ *  right after it naming the type and label) and `vars.<key>` in the
+ *  template (text). In order of appearance; keys without `--`. */
+export function discoverVars(code: {
+  template?: string;
+  css?: string;
+}): Record<string, VarDecl> {
+  const out: Record<string, VarDecl> = {};
+  let order = 0;
+  const css = code.css ?? '';
+  const declRe =
+    /(--[\w-]+)\s*:\s*([^;}]*?)\s*(?:;|(?=\}))(?:\s*\/\*\s*@(\w+)\s*([^*]*?)\s*\*\/)?/g;
+  for (const m of css.matchAll(declRe)) {
+    const key = m[1].slice(2);
+    if (out[key]) continue;
+    const value = m[2].trim();
+    const annotated = m[3] as VarType | undefined;
+    const type =
+      annotated && VAR_TYPES_ANNOTATED.includes(annotated)
+        ? annotated
+        : guessVarType(value);
+    const def: VarValue =
+      type === 'number'
+        ? Number(value)
+        : type === 'toggle'
+          ? value !== '0' && value !== '' && value !== 'false'
+          : type === 'text'
+            ? value.replace(/^["']|["']$/g, '')
+            : value;
+    out[key] = {
+      type,
+      default: def,
+      order: order++,
+      ...(type === 'color' ? { alpha: true } : {}),
+      ...(m[4] ? { label: m[4] } : {}),
+    };
+  }
+  const tpl = code.template ?? '';
+  for (const m of tpl.matchAll(
+    /\bvars\s*(?:\.\s*([A-Za-z_$][\w$]*)|\[\s*["']([^"']+)["']\s*\])/g
+  )) {
+    const key = m[1] ?? m[2];
+    if (!out[key]) out[key] = { type: 'text', default: '', order: order++ };
+  }
+  return out;
+}
+
+/** The variables a look's code may be set through: its declarations, over
+ *  what its code uses (a built-in look's are all declared). A declaration
+ *  removed (null) hides a found one. */
+export function lookDecls(look: {
+  themeId: string | null;
+  vars: VarDecls;
+  template?: string;
+  css?: string;
+  id?: string;
+}): VarDecls {
+  if (look.id?.startsWith('builtin:')) return look.vars;
+  const found = discoverVars(look);
+  const base = Object.keys(look.vars ?? {}).length;
+  const merged: VarDecls = {};
+  for (const [k, d] of Object.entries(found))
+    merged[k] = { ...d, order: base + (d.order ?? 0) };
+  return { ...merged, ...(look.vars ?? {}) };
+}
+
+/** `css` for rendering: the declarations of variables that resolve to a
+ *  value dropped, so the value set on the look's root reaches the code. */
+export function cssForResolved(
+  css: string,
+  resolved: readonly ResolvedVar[]
+): string {
+  const keys = resolved
+    .filter((r) => r.value !== null && r.value !== undefined && r.value !== '')
+    .map((r) => r.key);
+  return keys.length ? stripCssVars(css, keys) : css;
+}
+
 /** The element's look, or the built-in default for its kind. */
 export function findLook(
   id: string | null | undefined,

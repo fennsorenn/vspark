@@ -46,6 +46,18 @@ its look's code. The code has two parts:
 A text value may contain `{name}`, which becomes the element's name — a window
 frame titled `{name}` shows "Guest cam" on a layer named Guest cam.
 
+**Variables from your code.** Every CSS variable your code declares becomes a
+value you can set without touching the code: write `--glow: #ff00ff;` and a
+**glow** colour appears under the look's values, starting at `#ff00ff`. The
+same goes for `${vars.title}` in the template (a text). The kind of value is
+guessed from what you wrote — a colour, a size like `12px`, a number, a font
+list, else plain CSS. To choose it yourself, add a comment right after the
+declaration: `--glow: #ff00ff; /* @color Glow colour */` (kinds: `color`,
+`length`, `number`, `font`, `text`, `toggle`, `image`; the rest of the
+comment is the label). In the look editor these appear under **Used in the
+code** in the variables, where **Declare** makes one a proper variable (its
+type, label and theme value can then be set).
+
 ## The Looks dock {#dock}
 
 The **Looks** tab of the bottom dock lists your project's themes, each with

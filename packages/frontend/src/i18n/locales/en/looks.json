@@ -139,7 +139,10 @@
     "deleteLook": "Delete look",
     "deleteTheme": "Delete theme",
     "close": "Close",
-    "gone": "This theme or look no longer exists"
+    "gone": "This theme or look no longer exists",
+    "foundInCode": "Used in the code, not declared:",
+    "declare": "Declare",
+    "declareTip": "Declare this variable, so its type, label and theme value can be set"
   },
   "remove": {
     "title": "Still in use",

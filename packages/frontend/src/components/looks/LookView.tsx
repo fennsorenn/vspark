@@ -17,7 +17,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  cssForResolved,
   findLook,
+  lookDecls,
   lookRootProps,
   resolveLookVars,
   type Look,
@@ -59,24 +61,39 @@ export function effectiveLook(
   themes: readonly Theme[],
   name: string
 ): EffectiveLook {
+  // A theme's look and own code (Custom) also get the variables their code
+  // uses (themes plan phase 5); the code's declarations of variables with a
+  // value are dropped so the value reaches it.
   const look = findLook(ref?.id, looks);
-  if (look)
-    return {
-      look,
-      template: look.template,
-      css: look.css,
-      resolved: resolveLookVars(look, ref?.vars, themes, { name }),
-    };
-  return {
-    look: undefined,
-    template: own.template ?? '',
-    css: own.css ?? '',
-    resolved: resolveLookVars(
-      { themeId: null, vars: ref?.decls ?? {} },
+  if (look) {
+    const resolved = resolveLookVars(
+      { ...look, vars: lookDecls(look) },
       ref?.vars,
       themes,
       { name }
-    ),
+    );
+    return {
+      look,
+      template: look.template,
+      css: cssForResolved(look.css, resolved),
+      resolved,
+    };
+  }
+  const code = { template: own.template ?? '', css: own.css ?? '' };
+  const resolved = resolveLookVars(
+    {
+      themeId: null,
+      vars: lookDecls({ themeId: null, vars: ref?.decls ?? {}, ...code }),
+    },
+    ref?.vars,
+    themes,
+    { name }
+  );
+  return {
+    look: undefined,
+    template: code.template,
+    css: cssForResolved(code.css, resolved),
+    resolved,
   };
 }
 
