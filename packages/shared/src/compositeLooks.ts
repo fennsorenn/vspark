@@ -349,6 +349,101 @@ export const TOP_LOOKS: TemplatePreset[] = [
   },
 ];
 
+// ── Latest event + top supporter (one entry each) ──
+
+/** Looks of a widget that shows one viewer: `e` is the template expression of
+ *  the entry (or empty), `amount` the text shown after the name ('' for
+ *  none). Before the first entry the name shows a dash, so the widget is
+ *  never empty. */
+const singleLooks = (
+  cls: string,
+  e: string,
+  amount: string
+): TemplatePreset[] => {
+  const key = `\${${e} ? ${e}.name : ''}`;
+  const name = `\${${e} ? ${e}.name : '—'}`;
+  const amt = (tag: string) =>
+    `\${${amount} !== '' ? html\`<${tag} className="amount">\${${amount}}</${tag}>\` : null}`;
+  const title = (tag: string) =>
+    `\${title ? html\`<${tag} className="title">\${title}</${tag}>\` : null}`;
+  return [
+    {
+      id: 'card',
+      template: `<div className="${cls}">
+  <div className="card" key=${key}>
+    ${title('div')}
+    <div className="name">${name}</div>
+    ${amt('div')}
+  </div>
+</div>`,
+      css: widgetCss(
+        cls,
+        '22px',
+        `.${cls} { ${listVars({ '--w-pad': '8px 14px' })} display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
+.${cls} .card { min-width:0; max-width:100%; background:var(--w-row); border-radius:var(--w-radius); padding:var(--w-pad); text-shadow:0 1px 3px var(--w-shadow); animation:pop .3s ease-out; }
+.${cls} .title { font-size:.6em; font-weight:800; text-transform:uppercase; letter-spacing:.06em; opacity:.85; }
+.${cls} .name { font-weight:var(--w-weight); color:var(--w-accent); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.${cls} .amount { font-size:.8em; font-variant-numeric:tabular-nums; }
+${POP}`
+      ),
+    },
+    {
+      // "Title  Name  500" on one line.
+      id: 'line',
+      template: `<div className="${cls}">
+  <div className="row" key=${key}>${title('span')} <span className="name">${name}</span> ${amt('span')}</div>
+</div>`,
+      css: widgetCss(
+        cls,
+        '20px',
+        `.${cls} { ${listVars({ '--w-radius': '999px', '--w-pad': '4px 16px' })} display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.${cls} .row { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:pre; background:var(--w-row); border-radius:var(--w-radius); padding:var(--w-pad); text-shadow:0 1px 3px var(--w-shadow); animation:pop .25s ease-out; }
+.${cls} .title { font-weight:800; opacity:.8; }
+.${cls} .title::after { content:':'; }
+.${cls} .name { font-weight:var(--w-weight); color:var(--w-accent); }
+.${cls} .amount { font-variant-numeric:tabular-nums; }
+${POP}`
+      ),
+    },
+    {
+      // No background: the name large, the title small above it.
+      id: 'bigName',
+      template: `<div className="${cls}">
+  <div className="big" key=${key}>
+    ${title('div')}
+    <div className="name">${name}</div>
+    ${amt('div')}
+  </div>
+</div>`,
+      css: widgetCss(
+        cls,
+        '20px',
+        `.${cls} { ${listVars({ '--w-row': '#00000000', '--w-weight': '800', '--w-shadow': '#000000cc', '--w-pad': '0px' })} display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
+.${cls} .big { max-width:100%; background:var(--w-row); border-radius:var(--w-radius); padding:var(--w-pad); text-shadow:0 1px 3px var(--w-shadow); animation:pop .3s ease-out; }
+.${cls} .title { font-size:.7em; font-weight:700; text-transform:uppercase; letter-spacing:.08em; opacity:.9; }
+.${cls} .name { font-size:1.6em; font-weight:var(--w-weight); color:var(--w-accent); text-shadow:0 2px 4px var(--w-shadow); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.${cls} .amount { font-variant-numeric:tabular-nums; }
+${POP}`
+      ),
+    },
+  ];
+};
+
+/** The newest entry of one kind; its amount only when it isn't 1 (a follow
+ *  or a sub has none). */
+export const LATEST_LOOKS: TemplatePreset[] = singleLooks(
+  'latest',
+  'last',
+  `(last && last.amount !== 1 ? Math.round(last.amount * 100) / 100 : '')`
+);
+
+/** The #1 of a ranking with their total. */
+export const TOP_ONE_LOOKS: TemplatePreset[] = singleLooks(
+  'topone',
+  '(top || [])[0]',
+  `((top || [])[0] ? Math.round(top[0].total * 100) / 100 : '')`
+);
+
 // ── Ad break ──
 
 export const AD_LOOKS: TemplatePreset[] = [

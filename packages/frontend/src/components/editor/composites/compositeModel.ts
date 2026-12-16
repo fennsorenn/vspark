@@ -6,6 +6,8 @@
  */
 import {
   Bell,
+  BellRing,
+  Crown,
   History,
   Hourglass,
   Megaphone,
@@ -125,6 +127,20 @@ export const COMPOSITE_DEFS: CompositeDef[] = [
     rootRtype: 'compose_layer',
     icon: Trophy,
     label: 'Top Supporters',
+  },
+  {
+    type: 'latest_event',
+    presetId: 'builtin:composite-latest-event',
+    rootRtype: 'compose_layer',
+    icon: BellRing,
+    label: 'Latest Event',
+  },
+  {
+    type: 'top_supporter',
+    presetId: 'builtin:composite-top-supporter',
+    rootRtype: 'compose_layer',
+    icon: Crown,
+    label: 'Top Supporter',
   },
   {
     type: 'ad_break',

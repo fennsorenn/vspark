@@ -40,6 +40,8 @@ describe('built-in widget looks', () => {
       'subathon',
       'recent_events',
       'top_supporters',
+      'latest_event',
+      'top_supporter',
       'ad_break',
     ]) {
       expect(BUILTIN_LOOKS.some((l) => l.kind === type)).toBe(true);

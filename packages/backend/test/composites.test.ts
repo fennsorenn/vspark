@@ -117,6 +117,8 @@ describe('composites — listing and placing', () => {
       ['subathon', 'compose_layer'],
       ['recent_events', 'compose_layer'],
       ['top_supporters', 'compose_layer'],
+      ['latest_event', 'compose_layer'],
+      ['top_supporter', 'compose_layer'],
       ['ad_break', 'compose_layer'],
     ]);
     const presets = (await request(app).get('/api/presets/builtin')).body
@@ -233,6 +235,8 @@ describe('composites — listing and placing', () => {
     ['subathon', 'flow'],
     ['recent_events', 'flow'],
     ['top_supporters', 'flow'],
+    ['latest_event', 'flow'],
+    ['top_supporter', 'flow'],
     ['ad_break', 'flow'],
   ])(
     'places a %s widget whose every select / toggle keeps a running graph',

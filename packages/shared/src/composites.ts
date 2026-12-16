@@ -27,9 +27,11 @@ import { pluginKey, qualifyForm } from './actionCore.js';
 import {
   AD_LOOKS,
   GOAL_LOOKS,
+  LATEST_LOOKS,
   LIST_VARS,
   RECENT_LOOKS,
   TOP_LOOKS,
+  TOP_ONE_LOOKS,
   chatLooks,
   timerLooks,
 } from './compositeLooks.js';
@@ -1793,37 +1795,47 @@ const widgetLook = (
 /** Row look of the list widgets (recent events): custom properties their
  *  looks declare. Added after widgets were placed, so each carries its
  *  default (`cssDefault`) — see `LIST_VARS` in compositeLooks. */
-const listLook = (): CompositeSetting[] => {
-  const v = (
-    key: string,
-    cssVar: keyof typeof LIST_VARS,
-    control: CompositeSetting['control'],
-    extra: Partial<CompositeSetting> = {}
-  ): CompositeSetting => ({
-    key,
-    control,
-    group: 'look',
-    links: [
-      {
-        part: 'panel',
-        path: 'config.css',
-        cssVar,
-        cssDefault: LIST_VARS[cssVar],
-      },
-    ],
-    ...extra,
-  });
-  return [
-    v('rowColor', '--w-row', 'color', { alpha: true }),
-    v('rowRadius', '--w-radius', 'text', { cssLength: true }),
-    v('rowGap', '--w-gap', 'text', { cssLength: true }),
-    v('rowPadding', '--w-pad', 'text', { cssLength: true }),
-    v('nameWeight', '--w-weight', 'select', {
-      options: ['400', '600', '700', '800', '900'],
-    }),
-    v('shadowColor', '--w-shadow', 'color', { alpha: true }),
-  ];
-};
+/** A look setting on one of the list widgets' custom properties. */
+const listVar = (
+  key: string,
+  cssVar: keyof typeof LIST_VARS,
+  control: CompositeSetting['control'],
+  extra: Partial<CompositeSetting> = {}
+): CompositeSetting => ({
+  key,
+  control,
+  group: 'look',
+  links: [
+    {
+      part: 'panel',
+      path: 'config.css',
+      cssVar,
+      cssDefault: LIST_VARS[cssVar],
+    },
+  ],
+  ...extra,
+});
+
+const NAME_WEIGHTS = ['400', '600', '700', '800', '900'];
+
+const listLook = (): CompositeSetting[] => [
+  listVar('rowColor', '--w-row', 'color', { alpha: true }),
+  listVar('rowRadius', '--w-radius', 'text', { cssLength: true }),
+  listVar('rowGap', '--w-gap', 'text', { cssLength: true }),
+  listVar('rowPadding', '--w-pad', 'text', { cssLength: true }),
+  listVar('nameWeight', '--w-weight', 'select', { options: NAME_WEIGHTS }),
+  listVar('shadowColor', '--w-shadow', 'color', { alpha: true }),
+];
+
+/** The one-entry widgets (latest event, top supporter): the same custom
+ *  properties, named for a single box. */
+const singleLook = (): CompositeSetting[] => [
+  listVar('boxColor', '--w-row', 'color', { alpha: true }),
+  listVar('boxRadius', '--w-radius', 'text', { cssLength: true }),
+  listVar('boxPadding', '--w-pad', 'text', { cssLength: true }),
+  listVar('nameWeight', '--w-weight', 'select', { options: NAME_WEIGHTS }),
+  listVar('shadowColor', '--w-shadow', 'color', { alpha: true }),
+];
 
 const cfgPath = (node: string, port: string) =>
   `descriptor.nodes.${node}.defaultConfig.${port}`;
@@ -2432,6 +2444,171 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
   ],
 };
 
+// ── Latest event / top supporter: one viewer each ──
+
+/**
+ * A select that swaps the widget's one source node (`src`, wired into the
+ * tally by `edgesOf`). The title follows the source while it is still the
+ * previous source's default ("Latest follower" → "Latest cheer"); a title of
+ * your own stays.
+ */
+function singleSourceSetting<S extends EventSource>(
+  getDef: () => CompositeTypeDef,
+  key: string,
+  options: readonly S[],
+  titles: Record<S, string>,
+  edgesOf: (src: S) => GraphEdgeDescriptor[]
+): CompositeSetting {
+  return {
+    key,
+    control: 'select',
+    group: 'list',
+    options: [...options],
+    get(v) {
+      if (!partDoc(v, getDef(), 'flow')) return undefined;
+      const src = readSource(graphNode(v, getDef(), 'flow', 'src'));
+      return src && (options as readonly string[]).includes(src)
+        ? src
+        : undefined;
+    },
+    set(v, value) {
+      const def = getDef();
+      const p = partDoc(v, def, 'flow');
+      const src = value as S;
+      if (!p || !options.includes(src)) return [];
+      const prev = readSource(graphNode(v, def, 'flow', 'src')) as
+        | S
+        | undefined;
+      if (prev === src) return [];
+      const out = swapNodeWrites(
+        p.id,
+        p.doc,
+        'src',
+        EVENT_SOURCE_SPECS[src],
+        edgesOf(src)
+      );
+      const title = (
+        graphNode(v, def, 'flow', 'sd')?.defaultConfig as Doc | undefined
+      )?.title;
+      if (prev && title === titles[prev])
+        out.push({
+          rtype: 'logic',
+          id: p.id,
+          path: cfgPath('sd', 'title'),
+          value: titles[src],
+        });
+      return out;
+    },
+  };
+}
+
+/** Kinds the latest-event widget can show. */
+export const LATEST_SOURCES = RECENT_SOURCES;
+export type LatestSource = RecentSource;
+/** Each kind's default title, which follows the kind until edited. */
+export const LATEST_TITLES: Record<LatestSource, string> = {
+  follow: 'Latest follower',
+  sub: 'Latest subscriber',
+  gift: 'Latest gifter',
+  bits: 'Latest cheer',
+  tip: 'Latest tip',
+  raid: 'Latest raid',
+};
+export const latestEdges = (src: EventSource) => topEdges(src);
+
+export const LATEST_EVENT_COMPOSITE: CompositeTypeDef = {
+  type: 'latest_event',
+  rootRtype: 'compose_layer',
+  parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: (live) => ({
+    title: has(live.title) ? live.title : LATEST_TITLES.follow,
+    last: { at: 1, name: 'captain_cozy', label: '', amount: 1 },
+  }),
+  settings: [
+    singleSourceSetting(
+      () => LATEST_EVENT_COMPOSITE,
+      'event',
+      LATEST_SOURCES,
+      LATEST_TITLES,
+      latestEdges
+    ),
+    accountSetting(
+      () => LATEST_EVENT_COMPOSITE,
+      'flow',
+      ['src', 'online'],
+      'list'
+    ),
+    {
+      key: 'title',
+      control: 'text',
+      group: 'list',
+      links: [{ part: 'flow', path: cfgPath('sd', 'title') }],
+    },
+    edgeSetting(
+      () => LATEST_EVENT_COMPOSITE,
+      'flow',
+      'period',
+      'list',
+      RECENT_RESET_EDGES,
+      ['stream', 'always']
+    ),
+    templateSetting(LATEST_LOOKS),
+    ...widgetLook(true),
+    ...singleLook(),
+  ],
+};
+
+/** Each metric's default title, which follows the metric until edited. */
+export const TOP_ONE_TITLES: Record<TopMetric, string> = {
+  bits: 'Top cheerer',
+  tip: 'Top tipper',
+  gift: 'Top gifter',
+  sub: 'Top subscriber',
+  raid: 'Top raider',
+};
+
+export const TOP_SUPPORTER_COMPOSITE: CompositeTypeDef = {
+  type: 'top_supporter',
+  rootRtype: 'compose_layer',
+  parts: { panel: 'compose_layer', flow: 'logic' },
+  demo: (live) => ({
+    title: has(live.title) ? live.title : TOP_ONE_TITLES.bits,
+    top: [{ name: 'PixelPanda', total: 2500 }],
+  }),
+  settings: [
+    singleSourceSetting(
+      () => TOP_SUPPORTER_COMPOSITE,
+      'metric',
+      TOP_METRICS,
+      TOP_ONE_TITLES,
+      topEdges
+    ),
+    accountSetting(
+      () => TOP_SUPPORTER_COMPOSITE,
+      'flow',
+      ['src', 'online'],
+      'list'
+    ),
+    {
+      key: 'title',
+      control: 'text',
+      group: 'list',
+      links: [{ part: 'flow', path: cfgPath('sd', 'title') }],
+    },
+    edgeSetting(
+      () => TOP_SUPPORTER_COMPOSITE,
+      'flow',
+      'period',
+      'list',
+      RECENT_RESET_EDGES,
+      ['stream', 'always']
+    ),
+    templateSetting(TOP_ONE_LOOKS),
+    ...widgetLook(true),
+    ...singleLook(),
+  ],
+};
+
 // ── Ad break ──
 
 export const AD_BREAK_COMPOSITE: CompositeTypeDef = {
@@ -2465,6 +2642,8 @@ export const COMPOSITE_TYPES: Record<string, CompositeTypeDef> = {
   [SUBATHON_COMPOSITE.type]: SUBATHON_COMPOSITE,
   [RECENT_EVENTS_COMPOSITE.type]: RECENT_EVENTS_COMPOSITE,
   [TOP_SUPPORTERS_COMPOSITE.type]: TOP_SUPPORTERS_COMPOSITE,
+  [LATEST_EVENT_COMPOSITE.type]: LATEST_EVENT_COMPOSITE,
+  [TOP_SUPPORTER_COMPOSITE.type]: TOP_SUPPORTER_COMPOSITE,
   [AD_BREAK_COMPOSITE.type]: AD_BREAK_COMPOSITE,
 };
 

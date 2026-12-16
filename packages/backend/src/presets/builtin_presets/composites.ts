@@ -16,6 +16,11 @@ import {
   RECENT_LOOKS,
   timerLooks,
   TOP_LOOKS,
+  LATEST_LOOKS,
+  LATEST_TITLES,
+  TOP_ONE_LOOKS,
+  TOP_ONE_TITLES,
+  latestEdges,
   alertTriggerEdges,
   ALERT_SEQUENCER_EDGES,
   EVENT_SOURCE_SPECS,
@@ -822,6 +827,97 @@ const topSupporters: BuiltinComposite = {
   composite: 'top_supporters',
 };
 
+// ── Latest event / top supporter ──
+// One viewer each: the tally of the list widgets, fed by one source.
+
+/** A one-viewer widget: source → tally → set_data(`field`, title). */
+const singleWidget = (
+  presetId: string,
+  name: string,
+  description: string,
+  type: string,
+  look: TemplatePreset,
+  src: EventSource,
+  edges: GraphEdgeDescriptor[],
+  tally: Record<string, unknown>,
+  field: 'last' | 'top',
+  title: string,
+  resetOnStream: boolean
+): BuiltinComposite => ({
+  ...composeLayerPreset(
+    presetId,
+    name,
+    description,
+    [
+      widgetLayer(name, type, 'flow', look, {
+        x: 24,
+        y: 24,
+        width: 320,
+        height: 110,
+      }),
+    ],
+    {
+      logic: [
+        graph(
+          'g1',
+          'compose_layer',
+          'l1',
+          name,
+          [
+            srcNode('src', src, 0, 0),
+            gnode('online', 'overlive_stream_online', 0, 2, { account: '' }),
+            gnode('lid', 'logic_id', 0, 3),
+            gnode('tl', 'tally', 1, 0, { persistent: true, ...tally }),
+            gnode('sd', 'set_data', 2, 0, {
+              fields: [field, 'title'],
+              scope: ref('l1'),
+              title,
+            }),
+          ],
+          [
+            ...edges.map(E),
+            edge('lid', 'id', 'tl', 'scope', 'value'),
+            ...(resetOnStream ? RECENT_RESET_EDGES.map(E) : []),
+            edge('tl', 'changed', 'sd', 'fire', 'event'),
+            edge('tl', field, 'sd', field, 'value'),
+          ]
+        ),
+      ],
+    }
+  ),
+  composite: type,
+});
+
+// Keeps the last one across streams by default (decided, user 2026-12-16:
+// no empty card at the start of a stream).
+const latestEvent = singleWidget(
+  'builtin:composite-latest-event',
+  'Latest Event',
+  'The latest follower, subscriber, gifter, cheer, tip or raid — one kind per widget.',
+  'latest_event',
+  LATEST_LOOKS[0],
+  'follow',
+  latestEdges('follow'),
+  { name: 'latest', keep: 1 },
+  'last',
+  LATEST_TITLES.follow,
+  false
+);
+
+const topSupporter = singleWidget(
+  'builtin:composite-top-supporter',
+  'Top Supporter',
+  'Who gave the most bits, tips, gifted subs, subs or raid viewers, with their total — for this stream or across streams.',
+  'top_supporter',
+  TOP_ONE_LOOKS[0],
+  'bits',
+  topEdges('bits'),
+  { name: 'topone', topCount: 1 },
+  'top',
+  TOP_ONE_TITLES.bits,
+  true
+);
+
 // ── Ad break ──
 
 const adBreak: BuiltinComposite = {
@@ -880,5 +976,7 @@ export const BUILTIN_COMPOSITES: BuiltinComposite[] = [
   subathon,
   recentEvents,
   topSupporters,
+  latestEvent,
+  topSupporter,
   adBreak,
 ];
