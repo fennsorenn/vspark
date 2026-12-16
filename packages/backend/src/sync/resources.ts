@@ -1148,14 +1148,15 @@ defineResource({
       own: r.own === 1,
       vars: parseJson(r.vars, {}),
       defaults: parseJson(r.defaults, {}),
+      presets: parseJson(r.presets, {}),
     };
   },
   save: (dto) => {
     const d = dto as Record<string, unknown>;
     getDb()
       .prepare(
-        `INSERT INTO themes (id, project_id, name, source_id, version, sort_key, own, vars, defaults)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO themes (id, project_id, name, source_id, version, sort_key, own, vars, defaults, presets)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            project_id = excluded.project_id,
            name       = excluded.name,
@@ -1165,6 +1166,7 @@ defineResource({
            own        = excluded.own,
            vars       = excluded.vars,
            defaults   = excluded.defaults,
+           presets    = excluded.presets,
            updated_at = datetime('now')`
       )
       .run(
@@ -1176,7 +1178,8 @@ defineResource({
         typeof d.order === 'string' ? d.order : '',
         d.own ? 1 : 0,
         JSON.stringify(d.vars ?? {}),
-        JSON.stringify(d.defaults ?? {})
+        JSON.stringify(d.defaults ?? {}),
+        JSON.stringify(d.presets ?? {})
       );
   },
   remove: (id) => {
@@ -1203,14 +1206,15 @@ defineResource({
       css: r.css,
       vars: parseJson(r.vars, {}),
       order: r.sort_key,
+      sourceId: r.source_id ?? '',
     };
   },
   save: (dto) => {
     const d = dto as Record<string, unknown>;
     getDb()
       .prepare(
-        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key, source_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            project_id = excluded.project_id,
            theme_id   = excluded.theme_id,
@@ -1220,6 +1224,7 @@ defineResource({
            css        = excluded.css,
            vars       = excluded.vars,
            sort_key   = excluded.sort_key,
+           source_id  = excluded.source_id,
            updated_at = datetime('now')`
       )
       .run(
@@ -1231,7 +1236,8 @@ defineResource({
         typeof d.template === 'string' ? d.template : '',
         typeof d.css === 'string' ? d.css : '',
         JSON.stringify(d.vars ?? {}),
-        typeof d.order === 'string' ? d.order : ''
+        typeof d.order === 'string' ? d.order : '',
+        typeof d.sourceId === 'string' ? d.sourceId : ''
       );
   },
   remove: (id) => {

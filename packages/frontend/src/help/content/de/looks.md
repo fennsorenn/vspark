@@ -115,3 +115,41 @@ seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
 
 Mitgelieferte Designs lassen sich nicht ändern: **In meine Designs
 duplizieren** macht eine bearbeitbare Kopie.
+
+## Theme-Dateien {#files}
+
+Ein Theme kann als **Theme-Datei** (`.vstheme`) in ein anderes Projekt –
+oder zu jemand anderem – reisen: mit Theme-Werten, Standards, Designs, den
+Vorlagen, die es enthält, und den Bildern, die seine Werte verwenden.
+
+- **Exportieren** (im Editor des Themes) speichert die Datei. Setze vorher
+  eine **Version**, wenn du Aktualisierungen weitergibst.
+- **Importieren** (in der Designs-Leiste) liest eine Datei. Ein Theme, das
+  das Projekt noch nicht hat, landet oben in der Liste. Eine Datei eines
+  Themes, das das Projekt schon hat – eine Aktualisierung –, ändert dieses
+  Theme nach deiner Bestätigung an Ort und Stelle: Elemente mit seinen
+  Designs übernehmen sie, ihre eigenen Werte bleiben. Fällt bei der
+  Aktualisierung ein Design weg, das Elemente noch verwenden, wählst du wie
+  beim Löschen eines Designs.
+
+## Vorlagen in einem Theme {#presets}
+
+Ein Theme kann Vorlagen enthalten. In der **Vorlagenbibliothek** kopiert
+**Theme** an einer Vorlage sie in ein Theme; die Vorlagen eines Themes stehen
+oben in der Bibliothek unter dem Namen des Themes, reisen mit seiner Datei
+und verschwinden mit dem Theme. Die Dateien einer Vorlage reisen mit.
+
+## Ein Theme aus deinen Elementen {#from-elements}
+
+**Theme aus Elementen…** in der Designs-Leiste listet die Elemente, die du
+angepasst hast, danach geordnet, wie weit du gegangen bist:
+
+- **Eigener Code** – von Hand bearbeiteter Code (Eigenes);
+- **Anderes Design** – ein anderes als das übliche eingebaute Design;
+- **Eigene Werte** – eigene Werte auf einem Design.
+
+Hake die gewünschten an (das Kästchen einer Gruppe hakt die ganze Gruppe
+an), gib dem Theme einen Namen und klicke **Theme erstellen**: Das Design
+jedes Elements wird – mit seinen Werten – ein Design des neuen Themes, und
+das Element verwendet es ab dann, auf Sendung ändert sich also nichts. Gleich
+aussehende Elemente teilen sich ein Design.

@@ -72,6 +72,7 @@ import {
   initMeshProjectArchive,
   resetMeshProjectArchive,
 } from './projectArchiveCommands.js';
+import { initMeshThemeFiles, resetMeshThemeFiles } from './themeFileCommands.js';
 import {
   initMeshHotkeyCommands,
   resetMeshHotkeyCommands,
@@ -895,6 +896,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshPluginCatalog(peer);
   initMeshObsCommands(peer);
   initMeshProjectArchive(peer);
+  initMeshThemeFiles(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
   initAudioOutput(peer);
@@ -931,6 +933,7 @@ export function resetBackendMesh(): void {
   resetMeshPluginCatalog();
   resetMeshObsCommands();
   resetMeshProjectArchive();
+  resetMeshThemeFiles();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetAudioOutput();

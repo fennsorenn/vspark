@@ -7,7 +7,7 @@
  */
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trash2, X } from 'lucide-react';
+import { Download, Trash2, X } from 'lucide-react';
 import {
   DEFAULT_SLOTS,
   compatible,
@@ -28,6 +28,7 @@ import {
 import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useChoose } from '../DialogProvider';
+import { exportTheme } from '../../mesh/themeFiles';
 import { DraftText } from '../editor/actions/draftInputs';
 import {
   previewLookField,
@@ -138,8 +139,17 @@ function Code({
   );
 }
 
+/** A message with only an OK button (a `choose` without choices). */
+export function useNotice() {
+  const { t } = useTranslation('looks');
+  const choose = useChoose();
+  return async (opts: { title: string; message: string }): Promise<void> => {
+    await choose({ ...opts, choices: [], cancelLabel: t('files.ok') });
+  };
+}
+
 /** The removal dialog: keep as custom, switch to the next default, cancel. */
-function useRemoveChooser() {
+export function useRemoveChooser() {
   const { t } = useTranslation('looks');
   const choose = useChoose();
   return async (uses: LookUse[]): Promise<RemoveChoice | null> =>
@@ -271,6 +281,8 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const removeChooser = useRemoveChooser();
   const label = useVarLabel();
   const kindLabel = useKindLabel();
+  const alert = useNotice();
+  const [exporting, setExporting] = useState(false);
   const resolved: ResolvedVar[] = orderedVars(theme.vars).map(
     ([key, decl]) => ({
       key,
@@ -302,6 +314,42 @@ function ThemeEditor({ theme }: { theme: Theme }) {
           {t('editor.imported', { version: theme.version || '—' })}
         </div>
       )}
+      <div style={row}>
+        <span style={lbl} title={t('editor.versionTip')}>
+          {t('editor.version')}
+        </span>
+        <DraftText
+          className="vs-theme-version"
+          value={theme.version || ''}
+          placeholder="1"
+          onCommit={(v) => setThemeField(theme.id, 'version', v.trim())}
+        />
+        <button
+          type="button"
+          className="vs-theme-export"
+          title={t('editor.exportTip')}
+          disabled={exporting}
+          onClick={async () => {
+            setExporting(true);
+            try {
+              const r = await exportTheme(theme.id);
+              if (!r.ok)
+                await alert({
+                  title: t('files.exportFailed'),
+                  message: t(`files.error.${r.error}`, {
+                    defaultValue: r.message ?? r.error,
+                  }),
+                });
+            } finally {
+              setExporting(false);
+            }
+          }}
+          style={{ ...btn, display: 'flex', alignItems: 'center', gap: 4 }}
+        >
+          <Download size={12} /> {t('editor.export')}
+        </button>
+        <HelpButton topic="looks" anchor="files" tip={t('files.help')} />
+      </div>
 
       <div style={section}>{t('editor.themeVars')}</div>
       <div style={{ color: '#777', marginBottom: 6 }}>

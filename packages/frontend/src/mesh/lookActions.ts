@@ -8,6 +8,7 @@ import {
   BUILTIN_LOOKS,
   FRAME_LOOK_IDS,
   defaultLookFor,
+  discoverVars,
   findLook,
   frameSlotKey,
   resolveLookVars,
@@ -167,27 +168,31 @@ export async function removeLooksWithUses(
     : removeLook(target.lookId);
 }
 
-/** A new look in the project's own theme from what an element shows now:
- *  its look's code (or its own) and declarations, with the element's own
- *  values as the look's values. Returns the new look's id. */
+/** A new look from what an element shows now: its look's code (or its own)
+ *  and declarations, with the element's own values as the look's values —
+ *  in `themeId`, else the project's own theme. Returns the new look's id. */
 export async function saveAsLook(opts: {
   kind: string;
   name: string;
   ref: LookRef | undefined;
   own: { template?: string; css?: string };
   ownThemeName: string;
+  themeId?: string;
 }): Promise<string> {
   const looks = looksNow();
   const from = findLook(opts.ref?.id, looks);
   const decls: VarDecls = structuredClone(
     from ? from.vars : (opts.ref?.decls ?? {})
   );
-  for (const [k, v] of Object.entries(opts.ref?.vars ?? {}))
-    if (decls[k] && v !== null && v !== undefined)
-      decls[k] = { ...decls[k], value: v };
-  const theme = await ensureOwnTheme(opts.ownThemeName);
+  // Custom code: values may be set on variables its code declares.
+  const found = from ? {} : discoverVars(opts.own);
+  for (const [k, v] of Object.entries(opts.ref?.vars ?? {})) {
+    const d = decls[k] ?? found[k];
+    if (d && v !== null && v !== undefined) decls[k] = { ...d, value: v };
+  }
+  const themeId = opts.themeId ?? (await ensureOwnTheme(opts.ownThemeName)).id;
   const look = await createLook({
-    themeId: theme.id,
+    themeId,
     kind: opts.kind,
     name: opts.name,
     template: from ? from.template : (opts.own.template ?? ''),

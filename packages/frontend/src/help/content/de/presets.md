@@ -50,3 +50,9 @@ Integrierte Vorlagen funktionieren genauso — klicke einfach auf **Verwenden**.
 Du kannst außerdem eine `.json`-Datei **importieren**, die aus einem anderen
 vspark-Projekt exportiert wurde, oder eine in die Zwischenablage kopierte
 Vorlage **einfügen**.
+
+## Vorlagen in Themes {#themes}
+
+**Theme** an einer Vorlage kopiert sie in ein Theme. Die Vorlagen eines
+Themes stehen oben in der Bibliothek unter dem Namen des Themes und reisen
+mit der Theme-Datei (siehe **Designs & Themes** → *Vorlagen in einem Theme*).

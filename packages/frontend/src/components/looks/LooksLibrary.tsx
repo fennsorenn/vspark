@@ -5,13 +5,28 @@
  * with its looks, then the built-in looks. Clicking a theme or a look opens
  * it in the look editor on the right.
  */
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp, GripVertical, Plus } from 'lucide-react';
-import { BUILTIN_LOOKS, LOOK_KINDS, type Look } from '@vspark/shared/looks';
+import {
+  ArrowDown,
+  ArrowUp,
+  GripVertical,
+  Plus,
+  Upload,
+  Wand2,
+} from 'lucide-react';
+import {
+  BUILTIN_LOOKS,
+  LOOK_KINDS,
+  THEME_FILE_EXT,
+  type Look,
+} from '@vspark/shared/looks';
 import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
-import { usePrompt } from '../DialogProvider';
+import { useConfirm, usePrompt } from '../DialogProvider';
+import { importTheme } from '../../mesh/themeFiles';
+import { useNotice, useRemoveChooser } from './LookEditorPanel';
+import { ThemeFromElementsDialog } from './ThemeFromElementsDialog';
 import { createTheme, moveTheme, useLooks, useThemes } from '../../mesh/looks';
 import { builtinLooksOf, duplicateLook } from '../../mesh/lookActions';
 import { useKindLabel, useLookName } from './LookPicker';
@@ -69,6 +84,42 @@ export function LooksLibrary() {
   const editLook = useEditorStore((s) => s.editLook);
   const [dragId, setDragId] = useState<string | null>(null);
   const kindLabel = useKindLabel();
+  const confirm = useConfirm();
+  const notice = useNotice();
+  const removeChooser = useRemoveChooser();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  const [fromElements, setFromElements] = useState(false);
+
+  const importFile = async (file: File) => {
+    setImporting(true);
+    try {
+      const r = await importTheme(
+        file,
+        (cur, next) =>
+          confirm({
+            title: t('files.updateTitle'),
+            message: t('files.updateMessage', {
+              name: cur.name,
+              from: cur.version || '—',
+              to: next.version || '—',
+            }),
+            confirmLabel: t('files.update'),
+          }),
+        removeChooser
+      );
+      if (r.ok) editLook({ kind: 'theme', id: r.themeId });
+      else if (r.error !== 'cancelled')
+        await notice({
+          title: t('files.importFailed'),
+          message: t(`files.error.${r.error}`, {
+            defaultValue: r.message ?? r.error,
+          }),
+        });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const newTheme = async () => {
     const name = await prompt({
@@ -128,6 +179,62 @@ export function LooksLibrary() {
         >
           <Plus size={13} /> {t('dock.newTheme')}
         </button>
+        <button
+          type="button"
+          className="vs-looks-import-theme"
+          title={t('files.importTip')}
+          disabled={importing}
+          onClick={() => fileRef.current?.click()}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: '#242424',
+            border: '1px solid #333',
+            color: '#ccc',
+            borderRadius: 4,
+            padding: '4px 10px',
+            cursor: 'pointer',
+            fontSize: 12,
+          }}
+        >
+          <Upload size={13} /> {t('files.import')}
+        </button>
+        <button
+          type="button"
+          className="vs-looks-from-elements"
+          title={t('fromElements.tip')}
+          onClick={() => setFromElements(true)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: '#242424',
+            border: '1px solid #333',
+            color: '#ccc',
+            borderRadius: 4,
+            padding: '4px 10px',
+            cursor: 'pointer',
+            fontSize: 12,
+          }}
+        >
+          <Wand2 size={13} /> {t('fromElements.open')}
+        </button>
+        {fromElements && (
+          <ThemeFromElementsDialog onClose={() => setFromElements(false)} />
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          className="vs-looks-import-file"
+          accept={`${THEME_FILE_EXT},.zip`}
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void importFile(f);
+          }}
+        />
         <span style={{ color: '#777' }}>{t('dock.orderHint')}</span>
         <div style={{ flex: 1 }} />
         <HelpButton topic="looks" anchor="dock" tip={t('dock.help')} />

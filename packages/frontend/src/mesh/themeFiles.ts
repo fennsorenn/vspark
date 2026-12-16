@@ -1,0 +1,323 @@
+/**
+ * Theme files from the tab (themes plan phase 6): `theme_file` requests on
+ * the control channel, addressed to this tab's server (backend
+ * mesh/themeFileCommands.ts) — it packs and unpacks the zip and its files;
+ * which theme goes in, and what an imported one changes, is decided here.
+ *
+ * Identity: a theme file carries the theme's `sourceId` (an exported theme's
+ * is its id there) and a version; its looks carry theirs. Reading a file
+ * whose theme the project already has updates that theme in place — same
+ * ids, so elements using its looks follow — instead of adding a second one.
+ */
+import type { BlobRef } from '@vspark/mesh';
+import {
+  THEME_FILE_EXT,
+  type Look,
+  type Theme,
+  type ThemeFile,
+  type ThemePreset,
+  type VarDecl,
+  type VarDecls,
+} from '@vspark/shared/looks';
+import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
+import { randomUUID } from '@vspark/shared/sync';
+import { useEditorStore } from '../store/editorStore';
+import { collectionOf } from './docs';
+import { getMeshHandles, meshBatch } from './peer';
+import { offerFile, saveBlob } from './projectArchive';
+import {
+  createLook,
+  createTheme,
+  looksNow,
+  patchLook,
+  setThemeField,
+  themesNow,
+} from './looks';
+import {
+  removeLooksWithUses,
+  type LookUse,
+  type RemoveChoice,
+} from './lookActions';
+
+const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
+let seq = 0;
+
+async function send(cmd: ThemeFileCommand): Promise<ThemeFileReply> {
+  const handles = getMeshHandles();
+  if (!handles) return { ok: false, error: 'offline' };
+  const id = `theme-${Date.now().toString(36)}-${(seq++).toString(36)}`;
+  const out = await collectionOf<{ id: string }>('theme_file').request(
+    id,
+    { id, ...cmd },
+    { to: handles.serverPeerId, timeoutMs: REQUEST_TIMEOUT_MS }
+  );
+  if (out.status !== 'replied')
+    return {
+      ok: false,
+      error: out.status === 'error' ? (out.reason ?? 'failed') : 'failed',
+    };
+  const { id: _id, ...reply } = (out.data ?? {}) as ThemeFileReply & {
+    id?: string;
+  };
+  return { ...reply, ok: reply.ok === true };
+}
+
+/** Declarations without removed (null) entries. */
+function liveDecls(vars: VarDecls | undefined): Record<string, VarDecl> {
+  const out: Record<string, VarDecl> = {};
+  for (const [k, d] of Object.entries(vars ?? {})) if (d) out[k] = d;
+  return out;
+}
+
+/** Asset ids the image values of `vars` use. */
+function imageAssets(vars: VarDecls | undefined, into: Set<string>): void {
+  for (const d of Object.values(vars ?? {})) {
+    if (!d || d.type !== 'image') continue;
+    for (const v of [d.default, d.value])
+      if (typeof v === 'string' && v) into.add(v);
+  }
+}
+
+/** `vars` with image values that are file ids replaced by `assets[id]`. */
+export function remapImages(
+  vars: Record<string, VarDecl>,
+  assets: Record<string, string>
+): Record<string, VarDecl> {
+  const map = (v: VarDecl['default']) =>
+    typeof v === 'string' && assets[v] ? assets[v] : v;
+  const out: Record<string, VarDecl> = {};
+  for (const [k, d] of Object.entries(vars)) {
+    if (d.type !== 'image') {
+      out[k] = d;
+      continue;
+    }
+    const next: VarDecl = { ...d };
+    if (d.default !== undefined) next.default = map(d.default);
+    if (d.value !== undefined) next.value = map(d.value);
+    out[k] = next;
+  }
+  return out;
+}
+
+export type ThemeFileBody = Omit<ThemeFile, 'format' | 'files'>;
+
+/** What goes into a theme's file: `theme.json` (less format and files) and
+ *  the assets its image values use. Look ids become their source ids. */
+export function themeFileOf(
+  theme: Theme,
+  looks: readonly Look[]
+): { body: ThemeFileBody; assetIds: string[] } {
+  const own = looks
+    .filter((l) => l.themeId === theme.id)
+    .sort((a, b) => (a.order ?? '').localeCompare(b.order ?? ''));
+  const src = (l: Look) => l.sourceId || l.id;
+  const srcOf = new Map(own.map((l) => [l.id, src(l)]));
+  const assets = new Set<string>();
+  imageAssets(theme.vars, assets);
+  for (const l of own) imageAssets(l.vars, assets);
+  const defaults: Record<string, string | null> = {};
+  for (const [k, v] of Object.entries(theme.defaults ?? {}))
+    defaults[k] = typeof v === 'string' ? (srcOf.get(v) ?? v) : v;
+  const presets: Record<string, ThemePreset> = {};
+  for (const [k, p] of Object.entries(theme.presets ?? {}))
+    if (p) presets[k] = p;
+  return {
+    body: {
+      sourceId: theme.sourceId || theme.id,
+      version: theme.version || '1',
+      name: theme.name,
+      vars: liveDecls(theme.vars),
+      defaults,
+      looks: own.map((l) => ({
+        sourceId: src(l),
+        kind: l.kind,
+        name: l.name,
+        template: l.template,
+        css: l.css,
+        vars: liveDecls(l.vars),
+        ...(l.order ? { order: l.order } : {}),
+      })),
+      presets,
+    },
+    assetIds: [...assets],
+  };
+}
+
+/** Keys of `prev` that `next` lacks become null: a document cannot drop a
+ *  key, so a value that is gone is written as removed. */
+function withRemoved<T>(
+  next: Record<string, T>,
+  prev: Record<string, unknown> | undefined
+): Record<string, T | null> {
+  const out: Record<string, T | null> = { ...next };
+  for (const k of Object.keys(prev ?? {})) if (!(k in next)) out[k] = null;
+  return out;
+}
+
+export interface ThemeImportPlan {
+  /** The theme the file updates in place; null: a new theme. */
+  existing: Theme | null;
+  themeId: string;
+  theme: Pick<Theme, 'name' | 'sourceId' | 'version'> & {
+    vars: VarDecls;
+    defaults: Record<string, string | null>;
+    presets: Record<string, ThemePreset | null>;
+  };
+  looks: {
+    id: string;
+    create: boolean;
+    look: Pick<Look, 'kind' | 'name' | 'template' | 'css' | 'sourceId'> & {
+      vars: VarDecls;
+    };
+  }[];
+  /** Looks of the updated theme the file no longer has. */
+  removed: string[];
+}
+
+/** What reading `file` (its files already in the project as `assets`)
+ *  changes: pure, so it can be tested. */
+export function planThemeImport(
+  file: ThemeFileBody,
+  assets: Record<string, string>,
+  themes: readonly Theme[],
+  looks: readonly Look[],
+  newId: () => string = randomUUID
+): ThemeImportPlan {
+  const existing =
+    themes.find((t) => t.sourceId === file.sourceId) ??
+    themes.find((t) => !t.sourceId && t.id === file.sourceId) ??
+    null;
+  const themeId = existing?.id ?? newId();
+  const mine = existing ? looks.filter((l) => l.themeId === existing.id) : [];
+  const bySource = new Map(mine.map((l) => [l.sourceId || l.id, l]));
+  const fileLooks = [...(file.looks ?? [])].sort((a, b) =>
+    (a.order ?? '').localeCompare(b.order ?? '')
+  );
+  const idOf = new Map<string, string>();
+  const planned: ThemeImportPlan['looks'] = [];
+  for (const fl of fileLooks) {
+    const have = bySource.get(fl.sourceId);
+    const id = have?.id ?? newId();
+    idOf.set(fl.sourceId, id);
+    const vars = remapImages(liveDecls(fl.vars), assets);
+    planned.push({
+      id,
+      create: !have,
+      look: {
+        kind: fl.kind,
+        name: fl.name,
+        template: fl.template ?? '',
+        css: fl.css ?? '',
+        sourceId: fl.sourceId,
+        vars: have ? withRemoved(vars, have.vars) : vars,
+      },
+    });
+  }
+  const removed = mine
+    .filter((l) => !idOf.has(l.sourceId || l.id))
+    .map((l) => l.id);
+  const defaults: Record<string, string | null> = {};
+  for (const [k, v] of Object.entries(file.defaults ?? {}))
+    defaults[k] = typeof v === 'string' ? (idOf.get(v) ?? v) : v;
+  const vars = remapImages(liveDecls(file.vars), assets);
+  const presets = { ...(file.presets ?? {}) };
+  return {
+    existing,
+    themeId,
+    theme: {
+      name: file.name,
+      sourceId: file.sourceId,
+      version: file.version ?? '',
+      vars: existing ? withRemoved(vars, existing.vars) : vars,
+      defaults: existing ? withRemoved(defaults, existing.defaults) : defaults,
+      presets: existing ? withRemoved(presets, existing.presets) : presets,
+    },
+    looks: planned,
+    removed,
+  };
+}
+
+export type ThemeFileResult =
+  | { ok: true; themeId: string; updated: boolean }
+  | { ok: false; error: string; message?: string };
+
+/** Export a theme: the server packs it, the file is saved as a download. */
+export async function exportTheme(themeId: string): Promise<ThemeFileResult> {
+  const projectId = useEditorStore.getState().projectId;
+  const theme = themesNow().find((t) => t.id === themeId);
+  if (!projectId || !theme) return { ok: false, error: 'failed' };
+  const { body, assetIds } = themeFileOf(theme, looksNow());
+  const reply = await send({
+    action: 'export',
+    projectId,
+    theme: body as unknown as Record<string, unknown>,
+    assetIds,
+  });
+  if (!reply.ok || !reply.file)
+    return {
+      ok: false,
+      error: reply.error ?? 'failed',
+      message: reply.message,
+    };
+  const handles = getMeshHandles();
+  if (!handles) return { ok: false, error: 'offline' };
+  const ref = reply.file as BlobRef;
+  await handles.peer.blobs.ensure(ref);
+  const blob = handles.blobStore.blobOf(ref.$blob);
+  if (!blob) return { ok: false, error: 'failed' };
+  saveBlob(blob, reply.filename ?? `theme${THEME_FILE_EXT}`);
+  return { ok: true, themeId, updated: false };
+}
+
+/** Read a picked theme file into the project. `confirmUpdate` is asked when
+ *  the project already has the theme (false: nothing changes); `chooseRemove`
+ *  when looks the update drops are still used. */
+export async function importTheme(
+  file: File,
+  confirmUpdate: (current: Theme, next: ThemeFileBody) => Promise<boolean>,
+  chooseRemove: (uses: LookUse[]) => Promise<RemoveChoice | null>
+): Promise<ThemeFileResult> {
+  const projectId = useEditorStore.getState().projectId;
+  if (!projectId) return { ok: false, error: 'failed' };
+  const ref = await offerFile(file);
+  if (!ref) return { ok: false, error: 'offline' };
+  const reply = await send({ action: 'import', projectId, file: ref });
+  if (!reply.ok || !reply.theme)
+    return {
+      ok: false,
+      error: reply.error ?? 'failed',
+      message: reply.message,
+    };
+  const body = reply.theme as unknown as ThemeFileBody;
+  const plan = planThemeImport(
+    body,
+    reply.assets ?? {},
+    themesNow(),
+    looksNow()
+  );
+  if (plan.existing && !(await confirmUpdate(plan.existing, body)))
+    return { ok: false, error: 'cancelled' };
+  await applyThemeImport(plan, chooseRemove);
+  return { ok: true, themeId: plan.themeId, updated: !!plan.existing };
+}
+
+async function applyThemeImport(
+  plan: ThemeImportPlan,
+  chooseRemove: (uses: LookUse[]) => Promise<RemoveChoice | null>
+): Promise<void> {
+  if (!plan.existing)
+    await createTheme(plan.theme.name, { id: plan.themeId, ...plan.theme });
+  else
+    meshBatch(() => {
+      for (const [k, v] of Object.entries(plan.theme))
+        setThemeField(plan.themeId, k, v);
+    });
+  for (const l of plan.looks)
+    if (l.create)
+      await createLook({ id: l.id, themeId: plan.themeId, ...l.look });
+    else patchLook(l.id, l.look);
+  // Dropped looks still in use: the user picks, as for any removal (a
+  // cancel keeps the look).
+  for (const id of plan.removed)
+    await removeLooksWithUses({ lookId: id }, chooseRemove);
+}

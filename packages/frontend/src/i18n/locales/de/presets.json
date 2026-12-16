@@ -13,7 +13,8 @@
   },
   "groups": {
     "builtin": "Integriert",
-    "project": "Projekt"
+    "project": "Projekt",
+    "theme": "Theme: {{name}}"
   },
   "card": {
     "useTitle": "In die aktuelle Szene einfügen",
@@ -41,5 +42,13 @@
   },
   "help": {
     "presets": "Speichere jeden Knoten oder jede Ebene als wiederverwendbare Vorlage und füge sie mit einem Klick in jede Szene ein."
+  },
+  "theme": {
+    "add": "Theme",
+    "addTitle": "Diese Vorlage in ein Theme kopieren (sie reist mit der Theme-Datei)",
+    "pickTitle": "Zu Theme hinzufügen",
+    "pickMessage": "Welches Theme soll diese Vorlage enthalten?",
+    "removeTitle": "Aus {{name}} entfernen",
+    "help": "Vorlagen in Themes"
   }
 }

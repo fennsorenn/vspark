@@ -109,3 +109,38 @@ A look has a name, the theme it belongs to, its **values**, its
 
 Built-in looks can't be changed: **Duplicate into my looks** makes an
 editable copy.
+
+## Theme files {#files}
+
+A theme can travel to another project — or to someone else — as a **theme
+file** (`.vstheme`): its theme values, defaults, looks, the presets it
+carries and the images its values use.
+
+- **Export** (in the theme's editor) saves the file. Set a **Version** first
+  if you hand out updates.
+- **Import** (in the Looks dock) reads a file. A theme the project doesn't
+  have yet lands at the top of the list. A file of a theme the project
+  already has — an update — changes that theme in place after you confirm:
+  elements using its looks follow, and their own values stay. If the update
+  drops a look that elements still use, you choose as when deleting a look.
+
+## Presets in a theme {#presets}
+
+A theme can carry presets. In the **Presets** library, **Theme** on a
+preset copies it into a theme; the theme's presets appear at the top of the
+library under the theme's name, travel with its file and go when the theme
+is deleted. The files a preset uses travel with it.
+
+## A theme from your elements {#from-elements}
+
+**Theme from elements…** in the Looks dock lists the elements you
+customized, grouped by how far they went:
+
+- **Own code** — code edited by hand (Custom);
+- **Another look** — a built-in look other than the usual one;
+- **Own values** — values of their own on a look.
+
+Tick the ones you want (a group's box ticks the whole group), name the
+theme and **Create theme**: each element's look becomes a look of the new
+theme — with its values — and the element uses it from then on, so nothing
+changes on stream. Elements that look the same share one look.

@@ -44,3 +44,9 @@ Built-in presets work the same way — just click **Use** on the card.
 
 You can also **Import** a `.json` file exported from another vspark project,
 or **Paste** one you copied to the clipboard on another machine.
+
+## Presets in themes {#themes}
+
+**Theme** on a preset card copies the preset into a theme. A theme's presets
+show at the top of the library under the theme's name and travel with the
+theme's file (see **Looks & themes** → *Presets in a theme*).
