@@ -21,8 +21,8 @@ from the composite's logic, it shows as _not available_.
 
 ## Demo data {#demo}
 
-Widgets that show events (chat, goals, timers, recent events, top supporters,
-ad breaks, and plugin overlays that support it) have a **Demo data** switch at
+Widgets that show events (chat, goals, timers, recent events, latest event,
+top supporters, ad breaks, and plugin overlays that support it) have a **Demo data** switch at
 the top of their settings. Turn it on to fill the widget with sample content —
 messages, a goal halfway there, a running timer — so you can pick a look and
 set colours and sizes without waiting for real events. Your own texts (a goal
@@ -39,8 +39,8 @@ content (for example a card with the cover, or a slim one-line bar). Pick one
 and the overlay switches at once; the values you set that the new look also
 has (colours, font) stay.
 
-The chat overlays, goal, countdown, subathon timer, recent events, top
-supporters and ad break all have one — for example chat as bubbles, cards or
+The chat overlays, goal, countdown, subathon timer, recent events, latest
+event, top supporters, top supporter and ad break all have one — for example chat as bubbles, cards or
 plain text, a goal as a bar or a ring, top supporters as a list, a podium or a
 ticker. Looks work as described in **Looks & themes** in the help: the looks
 of your project's themes come first in the list, the icon next to each value
@@ -206,6 +206,28 @@ are not loaded.
 
 A leaderboard of who gave the most — **Ranked by** bits, tips, gifted subs, subs
 or raid viewers — for **This stream** or **Across streams**.
+
+### Latest event {#latest}
+
+One viewer: the latest follower, subscriber, gifter, cheer, tip or raid. Pick
+the **Event** to show — place the widget several times for several kinds. The
+**Title** (for example "Latest follower") changes with the event until you
+write your own. Amounts show for gifts, bits, tips and raids.
+
+**Keep** is **Across streams** to begin with, so the last one from your
+previous stream shows until someone new comes along; choose **This stream** to
+clear it when the stream starts. The looks are a **Card**, **One line** and a
+**Large name** without a background; under **Look** you set the box's
+**Background**, **Corners** and **Padding** besides the font and colours.
+
+To show several events in one list, use **Recent events** instead.
+
+### Top supporter {#topone}
+
+The #1 of the **Top supporters** ranking with their total — **Ranked by**
+bits, tips, gifted subs, subs or raid viewers, for **This stream** or **Across
+streams**. The **Title** ("Top cheerer", "Top gifter", …) follows the ranking
+until you change it. It has the same looks as **Latest event**.
 
 ### Ad break {#adbreak}
 

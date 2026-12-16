@@ -89,6 +89,8 @@ const TYPE_ANCHOR: Record<string, string> = {
   subathon: 'subathon',
   recent_events: 'recent',
   top_supporters: 'top',
+  latest_event: 'latest',
+  top_supporter: 'topone',
   ad_break: 'adbreak',
 };
 

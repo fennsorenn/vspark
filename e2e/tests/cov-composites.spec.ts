@@ -139,7 +139,9 @@ test('cov-composites: place, configure and dissolve an alert', async ({
   const ext = page.locator('.vs-composite-extension-hello-wave');
   await ext.locator('.vs-composite-extension-toggle').click();
   await expect
-    .poll(async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind)
+    .poll(
+      async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind
+    )
     .toBe('hello_greet');
   await page.locator('select.vs-composite-setting-overrun').selectOption('cut');
   await expect
@@ -274,7 +276,7 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
   await page.locator('.vs-compose-scene-row').first().click();
 
   /** Place a widget from the palette; resolves to its marker's parts. */
-  async function placeWidget(label: string, type: string) {
+  async function placeWidget(label: string | RegExp, type: string) {
     const before = new Set(
       (await layersOf(request, composeSceneId)).map((l) => l.id)
     );
@@ -417,4 +419,34 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
   await page.locator('.vs-widget-edit-code').click();
   await expect.poll(async () => (await cfg()).look?.id).toBeNull();
   await expect(page.locator('.vs-widget-css')).toHaveValue(/var\(--w-accent\)/);
+
+  // Latest event: another kind swaps the source; the default title follows.
+  const latest = await placeWidget(/^Latest Event/, 'latest_event');
+  await page.locator('select.vs-composite-setting-event').selectOption('bits');
+  await expect
+    .poll(async () => {
+      const src = await graphNode(request, latest.flow, 'src');
+      const sd = await graphNode(request, latest.flow, 'sd');
+      return [
+        src?.kind,
+        (src?.defaultConfig as Doc)?.currencyKind,
+        (sd?.defaultConfig as Doc)?.title,
+      ];
+    })
+    .toEqual(['overlive_redemption', 'bits', 'Latest cheer']);
+  await page.locator('.vs-composite-demo').click();
+  await expect(page.getByText('captain_cozy').first()).toBeVisible();
+
+  // Top supporter: the #1 only, with their total.
+  const one = await placeWidget(/^Top Supporter(?!s)/, 'top_supporter');
+  await page.locator('select.vs-composite-setting-metric').selectOption('tip');
+  await expect
+    .poll(
+      async () =>
+        ((await graphNode(request, one.flow, 'sd'))?.defaultConfig as Doc)
+          ?.title
+    )
+    .toBe('Top tipper');
+  await page.locator('.vs-composite-demo').click();
+  await expect(page.getByText('2500').first()).toBeVisible();
 });
