@@ -305,14 +305,14 @@ Text layers have `config.fontSizeUnit`: `'px'` (default) or `'%'` — percent of
 
 Kind `frame` (shared types + schema, frontend client type): a layer that shows only a frame. **Decided** (user, 2026-12-10): frames are a layer kind showing only a frame, drawn with CSS or a 9-slice image, from built-in styles or custom code.
 
-- `composeFrame.ts` — `frameStyle(config, url)` builds the style object.
-  - **css mode**: styles `solid`, `dashed`, `double`, `glow`, `gradient`, `custom`. `custom` takes CSS declarations and parses them into a style object; braces and markup are dropped.
-  - **image mode**: 9-slice through `border-image` — slice `[t, r, b, l]`, width, repeat, fill.
-- `ComposeFrameProperties.tsx` — the settings panel. The shared layer-settings styles moved to `composePropStyles.ts`.
-- An image dropped or applied onto a frame becomes its image and switches it to image mode (`applyFrameImage` in `createKinds.ts`).
-- The MCP tool `create_compose_layer` describes the frame config (see [mcp-assistant.md](mcp-assistant.md)).
+Since themes phase 1 a frame layer draws a **frame look** (see [looks.md](looks.md)): `config.look` is a `LookRef` (built-in `builtin:frame.solid|dashed|double|glow|gradient|image`, a theme's look, or `id: null` = Custom with the layer's own `config.template` / `config.css`). The old `mode` / `style` / `color` / `color2` / `thickness` / `radius` / 9-slice fields were converted by migration 060; an old-shape config arriving later (old preset, REST) is read through `frameConfigWithLook` and stored in the new shape on its first edit.
 
-To add a built-in style: extend the style union and the switch in `frameStyle`, then add the option and its en/de labels to the settings panel.
+- `composeFrame.ts` — `frameConfig` / `frameLookOf` / `writeFrame` / `previewFrame` / `pickFrameLook`; `applyFrameImage` (an image dropped onto a frame becomes its image look).
+- `ComposeFrameProperties.tsx` — the settings panel.
+- The MCP tool `create_compose_layer` describes the frame config (see [mcp-assistant.md](mcp-assistant.md)).
+- Frames on other elements (`config.frame` on image / video / camera view / browser / feed layers): [looks.md](looks.md#frontend).
+
+To add a built-in frame style: add a `Look` to `BUILTIN_FRAME_LOOKS` in `@vspark/shared/looks` (and its id to `FRAME_LOOK_IDS`), with en/de labels in the `looks` namespace.
 
 ## Frontend Pieces
 
