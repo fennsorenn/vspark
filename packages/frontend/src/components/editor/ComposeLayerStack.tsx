@@ -1,3 +1,4 @@
+import { cutoutMask, cutoutsAbove } from './composeCutout';
 import { compareByOrder } from '@vspark/shared/fracIndex';
 import {
   createContext,
@@ -446,6 +447,22 @@ function LayerContent({
   if (layer.kind === 'feed') {
     return <FeedLayer layer={layer} mode={mode} />;
   }
+  if (layer.kind === 'cutout') {
+    // Nothing of its own: the layers below are see-through here. The editor
+    // outlines the hole so it can be found.
+    if (mode === 'viewer') return null;
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          boxSizing: 'border-box',
+          border: '2px dashed rgba(160, 160, 160, 0.8)',
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
   if (layer.kind === 'frame') {
     const { ref, own } = frameLookOf(layer);
     // The 9-slice look without its image draws nothing: show the placeholder.
@@ -761,18 +778,48 @@ function LayerView({
           mode={mode}
         />
       )}
-      {kids.map((k) => (
-        <LayerView
-          key={k.id}
-          layer={k}
-          assets={assets}
-          includeChain={includeChain}
-          childrenByParent={childrenByParent}
-          mode={mode}
-          boostOpacityIds={boostOpacityIds}
-        />
-      ))}
+      <Siblings
+        list={kids}
+        assets={assets}
+        includeChain={includeChain}
+        childrenByParent={childrenByParent}
+        mode={mode}
+        boostOpacityIds={boostOpacityIds}
+      />
     </div>
+  );
+}
+
+/** A sibling list, back to front. Each layer sits in a host filling the
+ *  parent's box, which masks it where cut-outs above it are (composeCutout). */
+function Siblings({
+  list,
+  ...rest
+}: {
+  list: ComposeLayerRecord[];
+  assets: AssetFile[];
+  includeChain: string[];
+  childrenByParent: Map<string | null, ComposeLayerRecord[]>;
+  mode: 'editor' | 'viewer';
+  boostOpacityIds: Set<string>;
+}) {
+  const above = cutoutsAbove(list);
+  return (
+    <>
+      {list.map((k, i) => (
+        <div
+          key={k.id}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            ...cutoutMask(above[i]),
+          }}
+        >
+          <LayerView layer={k} {...rest} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -850,17 +897,14 @@ export function ComposeLayerStack({
         pointerEvents: 'none',
       }}
     >
-      {roots.map((l) => (
-        <LayerView
-          key={l.id}
-          layer={l}
-          assets={assets}
-          includeChain={includeChain}
-          childrenByParent={childrenByParent}
-          mode={mode}
-          boostOpacityIds={boostOpacityIds}
-        />
-      ))}
+      <Siblings
+        list={roots}
+        assets={assets}
+        includeChain={includeChain}
+        childrenByParent={childrenByParent}
+        mode={mode}
+        boostOpacityIds={boostOpacityIds}
+      />
     </div>
   );
 }

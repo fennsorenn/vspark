@@ -157,7 +157,8 @@
       "bottom-center": "Unten",
       "bottom-right": "Unten rechts"
     },
-    "sectionTextLook": "Textdesign"
+    "sectionTextLook": "Textdesign",
+    "cutoutHint": "Ebenen unter dieser (in derselben Gruppe) sind in ihrem Kasten durchsichtig – leg sie dorthin, wo OBS deine Spielaufnahme zeigt. Mit einem Rahmen bekommt das Loch ein Fenster drumherum."
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -178,7 +179,8 @@
     "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt.",
     "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder",
     "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen",
-    "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche"
+    "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
+    "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

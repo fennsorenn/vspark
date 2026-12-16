@@ -262,7 +262,8 @@ export type ComposeLayerKind =
   | 'camera_view'
   | 'text'
   | 'feed'
-  | 'frame';
+  | 'frame'
+  | 'cutout';
 export type ComposeAnchorH = 'left' | 'center' | 'right';
 export type ComposeAnchorV = 'top' | 'center' | 'bottom';
 

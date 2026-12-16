@@ -948,6 +948,7 @@ export const ELEMENT_FRAME_KINDS = [
   'camera_view',
   'browser',
   'feed',
+  'cutout',
 ] as const;
 
 export function canHaveFrame(kind: string): boolean {

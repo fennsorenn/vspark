@@ -988,6 +988,24 @@ export function ComposeLayerProperties({
         </>
       )}
 
+      {layer.kind === 'cutout' && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            alignItems: 'flex-start',
+            marginTop: 8,
+          }}
+        >
+          <div
+            style={{ fontSize: 11, color: '#888', lineHeight: 1.4, flex: 1 }}
+          >
+            {t('properties.cutoutHint')}
+          </div>
+          <HelpButton topic="compose" anchor="cutouts" tip={t('help.cutout')} />
+        </div>
+      )}
+
       {layer.kind === 'frame' && (
         <ComposeFrameProperties layer={layer} pickButton={pickBtn('images')} />
       )}
