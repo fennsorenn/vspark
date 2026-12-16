@@ -96,7 +96,7 @@ test('cov-looks: themes, looks, defaults and removal', async ({
   await expect(page.locator('.vs-look-var-spare')).toHaveCount(0);
 
   // ── A look of the theme following its accent ──
-  await page.locator('.vs-looks-add-look').first().click();
+  await page.locator('.vs-looks-add-look').first().selectOption('frame');
   const lookName = page.locator('.vs-look-name');
   await expect(lookName).toBeVisible();
   await lookName.fill('Wood');
