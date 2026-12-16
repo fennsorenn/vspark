@@ -55,7 +55,7 @@
   "components/FileDrop.tsx": "e0f095e333bf",
   "components/LanguageSwitcher.tsx": "d586bfbab528",
   "components/LearnedPreviewWindow.tsx": "60b97517bce4",
-  "components/looks/LookEditorPanel.tsx": "16a141136c56",
+  "components/looks/LookEditorPanel.tsx": "7fcce68616d9",
   "components/looks/LookPicker.tsx": "2e7f3c9e8dd7",
   "components/looks/LookSection.tsx": "724cb50e3a42",
   "components/looks/LooksLibrary.tsx": "e0b372643bed",

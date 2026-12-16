@@ -139,7 +139,10 @@
     "deleteLook": "Design löschen",
     "deleteTheme": "Theme löschen",
     "close": "Schließen",
-    "gone": "Dieses Theme oder Design gibt es nicht mehr"
+    "gone": "Dieses Theme oder Design gibt es nicht mehr",
+    "foundInCode": "Im Code verwendet, nicht deklariert:",
+    "declare": "Deklarieren",
+    "declareTip": "Diese Variable deklarieren, damit Typ, Name und Theme-Wert einstellbar sind"
   },
   "remove": {
     "title": "Noch in Verwendung",

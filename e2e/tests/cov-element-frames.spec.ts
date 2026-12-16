@@ -106,11 +106,22 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   await expect.poll(async () => (await frameOf(imgId))?.id).toBeNull();
   expect((await frameOf(imgId))?.css).toContain('dashed');
   const css = page.locator('.vs-element-frame-css');
-  await css.fill(':scope { border: var(--thickness) dotted red; }');
+  await css.fill(
+    ':scope { --glow: #ff0000; /* @color Glow */ border: var(--thickness) dotted var(--glow); }'
+  );
   await css.blur();
   await expect
     .poll(async () => (await frameOf(imgId))?.css)
     .toContain('dotted');
+  // The code's variable is a value now.
+  await page.locator('.vs-look-var-glow').first().click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#00ff00');
+  await hex.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(async () => (await frameOf(imgId))?.vars?.glow)
+    .toBe('#00ff00');
   await page.locator('.vs-element-frame-code-toggle').click();
 
   await picker.selectOption({ label: 'None' });

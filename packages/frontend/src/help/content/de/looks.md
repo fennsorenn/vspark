@@ -49,6 +49,19 @@ Ein Textwert darf `{name}` enthalten, das zum Namen des Elements wird – ein
 Fensterrahmen mit dem Titel `{name}` zeigt „Gast-Kamera“ auf einer Ebene namens
 Gast-Kamera.
 
+**Variablen aus deinem Code.** Jede CSS-Variable, die dein Code deklariert,
+wird zu einem Wert, den du einstellen kannst, ohne den Code anzufassen:
+Schreib `--glow: #ff00ff;`, und unter den Werten erscheint eine Farbe
+**glow**, die bei `#ff00ff` beginnt. Dasselbe gilt für `${vars.title}` im
+Template (ein Text). Die Art des Werts wird aus dem Geschriebenen erraten –
+eine Farbe, eine Größe wie `12px`, eine Zahl, eine Schriftliste, sonst
+einfaches CSS. Um sie selbst zu wählen, schreib direkt hinter die Deklaration
+einen Kommentar: `--glow: #ff00ff; /* @color Leuchtfarbe */` (Arten: `color`,
+`length`, `number`, `font`, `text`, `toggle`, `image`; der Rest des Kommentars
+ist der Name). Im Design-Editor stehen sie bei den Variablen unter **Im Code
+verwendet**, wo **Deklarieren** eine zu einer richtigen Variable macht (Typ,
+Name und Theme-Wert sind dann einstellbar).
+
 ## Die Designs-Leiste {#dock}
 
 Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,
