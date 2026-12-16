@@ -142,7 +142,11 @@
     "gone": "Dieses Theme oder Design gibt es nicht mehr",
     "foundInCode": "Im Code verwendet, nicht deklariert:",
     "declare": "Deklarieren",
-    "declareTip": "Diese Variable deklarieren, damit Typ, Name und Theme-Wert einstellbar sind"
+    "declareTip": "Diese Variable deklarieren, damit Typ, Name und Theme-Wert einstellbar sind",
+    "version": "Version",
+    "versionTip": "Wird beim Importieren angezeigt; eine Datei desselben Themes aktualisiert es an Ort und Stelle.",
+    "export": "Exportieren",
+    "exportTip": "Dieses Theme als Datei (.vstheme) speichern, mit Designs, Vorlagen und Bildern"
   },
   "remove": {
     "title": "Noch in Verwendung",
@@ -158,5 +162,44 @@
     "text": "Text",
     "panel": "Hintergrund",
     "image": "Bild"
+  },
+  "files": {
+    "ok": "OK",
+    "import": "Importieren",
+    "importTip": "Eine Theme-Datei (.vstheme) in dieses Projekt lesen",
+    "exportFailed": "Export fehlgeschlagen",
+    "importFailed": "Import fehlgeschlagen",
+    "updateTitle": "Theme aktualisieren?",
+    "updateMessage": "Dieses Projekt hat „{{name}}“ schon (Version {{from}}). Auf Version {{to}} aktualisieren? Elemente mit seinen Designs übernehmen die Änderung.",
+    "update": "Aktualisieren",
+    "error": {
+      "offline": "Keine Verbindung zum Server.",
+      "not_a_theme": "Das ist keine Theme-Datei.",
+      "too_large": "Die Datei ist zu groß.",
+      "failed": "Etwas ist schiefgegangen."
+    },
+    "help": "Theme-Dateien: exportieren, importieren, aktualisieren"
+  },
+  "fromElements": {
+    "open": "Theme aus Elementen…",
+    "tip": "Ein Theme aus den Elementen machen, die du angepasst hast",
+    "title": "Theme aus Elementen",
+    "hint": "Das Design jedes gewählten Elements wird ein Design des neuen Themes, und das Element verwendet es ab dann. Gleich aussehende Elemente teilen sich ein Design.",
+    "none": "Keine angepassten Elemente in diesem Projekt.",
+    "defaultName": "Mein Theme",
+    "cancel": "Abbrechen",
+    "create_one": "Theme erstellen ({{count}} Element)",
+    "create_other": "Theme erstellen ({{count}} Elemente)",
+    "degree": {
+      "code": "Eigener Code",
+      "look": "Anderes Design",
+      "values": "Eigene Werte"
+    },
+    "degreeTip": {
+      "code": "Elemente mit von Hand bearbeitetem Code (Eigenes)",
+      "look": "Elemente mit einem anderen als dem üblichen eingebauten Design",
+      "values": "Elemente mit eigenen Werten auf einem Design"
+    },
+    "help": "Ein Theme aus deinen Elementen machen"
   }
 }

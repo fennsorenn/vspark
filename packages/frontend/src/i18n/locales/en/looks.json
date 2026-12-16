@@ -142,7 +142,11 @@
     "gone": "This theme or look no longer exists",
     "foundInCode": "Used in the code, not declared:",
     "declare": "Declare",
-    "declareTip": "Declare this variable, so its type, label and theme value can be set"
+    "declareTip": "Declare this variable, so its type, label and theme value can be set",
+    "version": "Version",
+    "versionTip": "Shown to whoever imports this theme; importing a file of the same theme updates it in place.",
+    "export": "Export",
+    "exportTip": "Save this theme as a file (.vstheme) with its looks, presets and images"
   },
   "remove": {
     "title": "Still in use",
@@ -158,5 +162,44 @@
     "text": "Text",
     "panel": "Panel",
     "image": "Image"
+  },
+  "files": {
+    "ok": "OK",
+    "import": "Import",
+    "importTip": "Read a theme file (.vstheme) into this project",
+    "exportFailed": "Export failed",
+    "importFailed": "Import failed",
+    "updateTitle": "Update theme?",
+    "updateMessage": "This project already has “{{name}}” (version {{from}}). Update it to version {{to}}? Elements using its looks follow the update.",
+    "update": "Update",
+    "error": {
+      "offline": "Not connected to the server.",
+      "not_a_theme": "This is not a theme file.",
+      "too_large": "The file is too large.",
+      "failed": "Something went wrong."
+    },
+    "help": "Theme files: export, import, update"
+  },
+  "fromElements": {
+    "open": "Theme from elements…",
+    "tip": "Make a theme from the elements you customized",
+    "title": "Theme from elements",
+    "hint": "Each picked element's look becomes a look of the new theme, and the element uses it from then on. Elements that look the same share one look.",
+    "none": "No customized elements in this project.",
+    "defaultName": "My theme",
+    "cancel": "Cancel",
+    "create_one": "Create theme ({{count}} element)",
+    "create_other": "Create theme ({{count}} elements)",
+    "degree": {
+      "code": "Own code",
+      "look": "Another look",
+      "values": "Own values"
+    },
+    "degreeTip": {
+      "code": "Elements with code edited by hand (Custom)",
+      "look": "Elements on a built-in look other than the usual one",
+      "values": "Elements with their own values on a look"
+    },
+    "help": "Making a theme from your elements"
   }
 }

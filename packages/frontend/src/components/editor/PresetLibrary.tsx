@@ -15,6 +15,14 @@ import {
   type BuiltinPresetSummary,
 } from '../../api/client';
 import { composeLayersNow } from '../../mesh/compose';
+import {
+  ensureOwnTheme,
+  setThemeField,
+  themesNow,
+  useThemes,
+} from '../../mesh/looks';
+import { useChoose } from '../DialogProvider';
+import { randomUUID } from '@vspark/shared/sync';
 
 export function PresetLibrary() {
   const { t } = useTranslation('presets');
@@ -37,6 +45,9 @@ export function PresetLibrary() {
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [builtins, setBuiltins] = useState<BuiltinPresetSummary[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const themes = useThemes();
+  const choose = useChoose();
+  const { t: tl } = useTranslation('looks');
 
   // Built-in presets are shipped with the app and don't depend on the project.
   useEffect(() => {
@@ -153,6 +164,34 @@ export function PresetLibrary() {
       console.error('Failed to instantiate preset:', e);
     } finally {
       setInstantiating(null);
+    }
+  };
+
+  /** Copy a project preset into a theme (it travels with the theme's file,
+   *  and goes with the theme). */
+  const handleAddToTheme = async (presetId: string) => {
+    const list = themesNow();
+    let themeId: string | null;
+    if (list.length === 0)
+      themeId = (await ensureOwnTheme(tl('dock.ownThemeName'))).id;
+    else if (list.length === 1) themeId = list[0].id;
+    else
+      themeId = await choose({
+        title: t('theme.pickTitle'),
+        message: t('theme.pickMessage'),
+        choices: list.map((th) => ({ value: th.id, label: th.name })),
+      });
+    if (!themeId) return;
+    try {
+      const data = await getPreset(presetId);
+      setThemeField(themeId, `presets.${randomUUID()}`, {
+        name: data.name,
+        ...(data.description ? { description: data.description } : {}),
+        rootKind: data.rootKind,
+        payload: data.payload,
+      });
+    } catch (e) {
+      console.error('Failed to add preset to theme:', e);
     }
   };
 
@@ -340,6 +379,121 @@ export function PresetLibrary() {
 
       {/* Preset list */}
       <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
+        {/* Presets the project's themes carry, in the theme order */}
+        {themes.map((th) => {
+          const list = Object.entries(th.presets ?? {}).filter(
+            (e): e is [string, NonNullable<(typeof e)[1]>] => !!e[1]
+          );
+          if (list.length === 0) return null;
+          return (
+            <div key={th.id} style={{ marginBottom: 10 }}>
+              <div
+                style={{ ...groupLabel, display: 'flex', alignItems: 'center' }}
+              >
+                <span style={{ flex: 1 }}>
+                  {t('groups.theme', { name: th.name })}
+                </span>
+                <HelpButton
+                  topic="presets"
+                  anchor="themes"
+                  tip={t('theme.help')}
+                />
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+                  gap: 8,
+                }}
+              >
+                {list.map(([key, p]) => {
+                  const target =
+                    p.rootKind === 'compose_layer'
+                      ? activeComposeSceneId
+                      : activeSceneId;
+                  const busy = instantiating === `${th.id}/${key}`;
+                  return (
+                    <div
+                      key={key}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        padding: '8px 10px',
+                        borderRadius: 6,
+                        border: '1px solid #2a2a2a',
+                        background: '#181818',
+                        fontSize: 12,
+                        color: '#ccc',
+                      }}
+                    >
+                      <div
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {p.rootKind === 'scene_node' ? (
+                          <Puzzle
+                            size={14}
+                            style={{ verticalAlign: '-2px', marginRight: 4 }}
+                          />
+                        ) : (
+                          <Palette
+                            size={14}
+                            style={{ verticalAlign: '-2px', marginRight: 4 }}
+                          />
+                        )}
+                        {p.name}
+                      </div>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button
+                          className="vs-theme-preset-use"
+                          style={{
+                            ...btnStyle,
+                            fontSize: 10,
+                            padding: '2px 5px',
+                            opacity: busy ? 0.5 : 1,
+                          }}
+                          disabled={busy || !target}
+                          title={t('card.useTitle')}
+                          onClick={async () => {
+                            setInstantiating(`${th.id}/${key}`);
+                            try {
+                              await instantiatePayload(p.payload);
+                            } catch (e) {
+                              console.error('Failed to use theme preset:', e);
+                            } finally {
+                              setInstantiating(null);
+                            }
+                          }}
+                        >
+                          {t('card.use')}
+                        </button>
+                        <button
+                          className="vs-theme-preset-remove"
+                          style={{
+                            ...btnStyle,
+                            fontSize: 10,
+                            padding: '2px 5px',
+                            color: '#a55',
+                          }}
+                          title={t('theme.removeTitle', { name: th.name })}
+                          onClick={() =>
+                            setThemeField(th.id, `presets.${key}`, null)
+                          }
+                        >
+                          {t('card.delete')}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
         {/* Built-in (shipped, read-only) presets */}
         {builtins.length > 0 && (
           <>
@@ -527,6 +681,14 @@ export function PresetLibrary() {
                   title={t('card.exportTitle')}
                 >
                   {t('card.export')}
+                </button>
+                <button
+                  className="vs-preset-add-to-theme"
+                  style={{ ...btnStyle, fontSize: 10, padding: '2px 5px' }}
+                  onClick={() => handleAddToTheme(p.id)}
+                  title={t('theme.addTitle')}
+                >
+                  {t('theme.add')}
                 </button>
                 <button
                   className="vs-preset-delete"

@@ -9,7 +9,12 @@ import type { Express } from 'express';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { makeTestApp } from './helpers/testApp.js';
 import { getDb } from '../src/db/index.js';
-import { materializeAsset } from '../src/presets/assets.js';
+import {
+  hashBuffer,
+  matchAssetByHash,
+  materializeAsset,
+  resolveAbsPath,
+} from '../src/presets/assets.js';
 import { packTheme, unpackTheme } from '../src/mesh/themeFileCommands.js';
 
 const PNG = Buffer.from(
@@ -59,6 +64,43 @@ describe('theme files', () => {
     expect(row.project_id).toBe(b);
     // Read again: the same file is reused.
     expect(unpackTheme(b, zip).assets[assetFileId]).toBe(newId);
+  });
+
+  it('carries the files of its presets, found again by hash', () => {
+    const { storedPath } = materializeAsset(
+      a,
+      'logo.png',
+      'image/png',
+      PNG.toString('base64')
+    );
+    const sha256 = hashBuffer(PNG);
+    const zip = packTheme(
+      a,
+      {
+        name: 'Cozy',
+        presets: {
+          p1: {
+            name: 'Badge',
+            rootKind: 'compose_layer',
+            payload: {
+              assets: [
+                {
+                  sha256,
+                  name: 'logo.png',
+                  mime: 'image/png',
+                  originalPath: resolveAbsPath(storedPath),
+                },
+              ],
+            },
+          },
+        },
+      },
+      []
+    );
+    expect(matchAssetByHash(b, sha256)).toBeNull();
+    const out = unpackTheme(b, zip);
+    expect(matchAssetByHash(b, sha256)).not.toBeNull();
+    expect(out.theme.presetFiles).toBeUndefined();
   });
 
   it('refuses what is not a theme file', () => {

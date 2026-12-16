@@ -13,7 +13,8 @@
   },
   "groups": {
     "builtin": "Built-in",
-    "project": "Project"
+    "project": "Project",
+    "theme": "Theme: {{name}}"
   },
   "card": {
     "useTitle": "Instantiate into the current scene",
@@ -41,5 +42,13 @@
   },
   "help": {
     "presets": "Save any node or layer as a reusable preset and drop it into any scene with one click."
+  },
+  "theme": {
+    "add": "Theme",
+    "addTitle": "Copy this preset into a theme (it travels with the theme's file)",
+    "pickTitle": "Add to theme",
+    "pickMessage": "Which theme should carry this preset?",
+    "removeTitle": "Remove from {{name}}",
+    "help": "Presets in themes"
   }
 }

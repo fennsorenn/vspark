@@ -88,7 +88,31 @@ export function packTheme(
     entries[path] = new Uint8Array(data);
     files.push({ id, name: row.original_name, mime: row.mime_type, path });
   }
-  const json = { ...theme, format: THEME_FILE_FORMAT, files };
+  // Files the presets use (unless embedded): imported by hash, which is how
+  // a preset finds its files in the project it is placed in.
+  const presetFiles: {
+    sha256: string;
+    name: string;
+    mime: string;
+    path: string;
+  }[] = [];
+  for (const a of presetAssets(theme)) {
+    if (a.dataBase64 || !a.sha256 || !a.originalPath) continue;
+    const path = `files/presets/${safeName(a.sha256)}`;
+    if (entries[path]) continue;
+    try {
+      entries[path] = new Uint8Array(readFileSync(a.originalPath));
+    } catch {
+      continue; // missing: placing the preset reports it
+    }
+    presetFiles.push({
+      sha256: a.sha256,
+      name: a.name ?? 'file',
+      mime: a.mime ?? '',
+      path,
+    });
+  }
+  const json = { ...theme, format: THEME_FILE_FORMAT, files, presetFiles };
   entries['theme.json'] = strToU8(JSON.stringify(json, null, 2));
   return zipSync(entries, { level: 6 });
 }
@@ -134,7 +158,44 @@ export function unpackTheme(
     );
     assets[f.id] = assetFileId;
   }
+  const presetFiles = Array.isArray(theme.presetFiles) ? theme.presetFiles : [];
+  for (const f of presetFiles as {
+    name?: unknown;
+    mime?: unknown;
+    path?: unknown;
+  }[]) {
+    if (typeof f.path !== 'string') continue;
+    const data = entries[f.path];
+    if (!data) continue;
+    materializeAsset(
+      projectId,
+      typeof f.name === 'string' ? safeName(f.name) : 'file',
+      typeof f.mime === 'string' ? f.mime : '',
+      Buffer.from(data).toString('base64')
+    );
+  }
+  delete theme.presetFiles;
   return { theme, assets };
+}
+
+interface PresetAssetLike {
+  sha256?: string;
+  originalPath?: string;
+  name?: string;
+  mime?: string;
+  dataBase64?: string;
+}
+
+function presetAssets(theme: Record<string, unknown>): PresetAssetLike[] {
+  const out: PresetAssetLike[] = [];
+  const presets = theme.presets;
+  if (!presets || typeof presets !== 'object') return out;
+  for (const p of Object.values(presets as Record<string, unknown>)) {
+    const payload = (p as { payload?: { assets?: unknown } } | null)?.payload;
+    if (Array.isArray(payload?.assets))
+      out.push(...(payload.assets as PresetAssetLike[]));
+  }
+  return out;
 }
 
 export async function runThemeFileCommand(
