@@ -245,6 +245,8 @@ export const MODELS = {
   hotkey_command: { channels: [CONTROL] },
   // Project export / import requests (the file travels as a mesh blob).
   project_archive: { channels: [CONTROL] },
+  // Theme file export / import requests (themes plan phase 6).
+  theme_file: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -293,4 +295,5 @@ export const TAB_MODELS: readonly ModelName[] = [
   'obs_command',
   'hotkey_command',
   'project_archive',
+  'theme_file',
 ];

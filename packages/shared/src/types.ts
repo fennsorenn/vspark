@@ -1182,3 +1182,30 @@ export type PluginCommand =
       locale?: string;
     }
   | { action: 'restart' };
+
+/**
+ * A request on the `theme_file` collection (control channel): pack a theme
+ * file from what the tab gathered (`theme` without `files`, the asset ids it
+ * uses), or read one into a project (the reply carries `theme.json` and where
+ * each of its files landed). Themes plan phase 6.
+ */
+export type ThemeFileCommand =
+  | {
+      action: 'export';
+      projectId: string;
+      theme: Record<string, unknown>;
+      assetIds: string[];
+    }
+  | { action: 'import'; projectId: string; file: BlobRefValue };
+
+export interface ThemeFileReply {
+  ok: boolean;
+  error?: 'offline' | 'not_a_theme' | 'too_large' | 'failed' | string;
+  message?: string;
+  /** Export: the file and a name to save it under. */
+  file?: BlobRefValue;
+  filename?: string;
+  /** Import: `theme.json`, and file id → the project's asset id. */
+  theme?: Record<string, unknown>;
+  assets?: Record<string, string>;
+}

@@ -93,6 +93,44 @@ export interface Look {
   order?: string;
   /** Built-in looks: the shown name as a translation key. */
   nameKey?: string;
+  /** A look from a theme file: its id there (an update matches by it). */
+  sourceId?: string;
+}
+
+/** A preset a theme carries (shown in the Preset library under the theme's
+ *  name, gone with it). `payload` is a preset payload as the library keeps
+ *  it. */
+export interface ThemePreset {
+  name: string;
+  description?: string;
+  rootKind: 'scene_node' | 'compose_layer';
+  payload: unknown;
+  order?: string;
+}
+
+export const THEME_FILE_FORMAT = 'vspark.theme.v1';
+export const THEME_FILE_EXT = '.vstheme';
+
+/** `theme.json` in a theme file (a zip, with the files the theme uses under
+ *  `files/`). Look ids are the source ids; asset ids are the `files` ids. */
+export interface ThemeFile {
+  format: typeof THEME_FILE_FORMAT;
+  sourceId: string;
+  version: string;
+  name: string;
+  vars: VarDecls;
+  defaults: Record<string, string | null>;
+  looks: {
+    sourceId: string;
+    kind: LookKind;
+    name: string;
+    template: string;
+    css: string;
+    vars: VarDecls;
+    order?: string;
+  }[];
+  presets: Record<string, ThemePreset>;
+  files: { id: string; name: string; mime: string; path: string }[];
 }
 
 export interface Theme {
@@ -110,6 +148,8 @@ export interface Theme {
   /** Element kind → the look new elements of that kind start with; null:
    *  none; '' (or absent): no say, the next theme decides. */
   defaults: Record<string, string | null>;
+  /** Presets the theme carries, keyed by id (null: removed). */
+  presets?: Record<string, ThemePreset | null>;
 }
 
 /** An element's look: which one, and the element's own values. `id: null`:
