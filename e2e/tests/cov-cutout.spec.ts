@@ -86,7 +86,9 @@ test('cov-cutout: a cut-out makes the layers below it see-through', async ({
   const masks = async () =>
     page.evaluate(() => {
       const out: Record<string, string> = {};
-      for (const el of document.querySelectorAll('[data-compose-layer-id]')) {
+      for (const el of Array.from(
+        document.querySelectorAll('[data-compose-layer-id]')
+      )) {
         const host = el.parentElement as HTMLElement;
         out[(el as HTMLElement).dataset.composeLayerId!] =
           host.style.maskPosition || host.style.webkitMaskPosition || '';
