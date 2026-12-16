@@ -51,6 +51,7 @@ import {
   select,
 } from './composePropStyles';
 import { ComposeFrameProperties } from './ComposeFrameProperties';
+import { ElementFrameSection } from './ElementFrameSection';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -1152,6 +1153,8 @@ export function ComposeLayerProperties({
             </div>
           </>
         )}
+
+      <ElementFrameSection layer={layer} />
 
       <div style={sectionHeader}>{t('properties.sectionStackOrder')}</div>
       <div style={row}>

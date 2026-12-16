@@ -176,6 +176,27 @@ The icon next to each value shows where it comes from; see
   the look's: CSS where `:scope` is the frame's box, and optionally an HTML
   template — for example a window title bar showing `${vars.title}`.
 
+## Frames on elements {#element-frames}
+
+Images, videos, camera views, browser sources and feeds can carry a frame of
+their own — no separate frame layer needed. It is drawn inside the element's
+box, so the content shrinks by the frame's width and rounded corners clip it.
+
+- In the layer's settings, **Frame** picks the frame look (**None** removes
+  it). The values and **Edit code** work as for a frame layer (see
+  [Frames](#frames)).
+- New elements start with the frame your themes name for their kind — for
+  example images with a wood frame, videos with none. Set it under
+  **Defaults** of a theme (see **Looks & themes** in the help).
+- Hold **Alt** while dropping an image, a video or a palette tile to place it
+  without its default frame.
+- Right-click a layer in the tree for **Frame ▸** (pick a look) and
+  **Remove frame**.
+- Drag a frame look from the **Looks** dock onto an element, in the tree or
+  in the preview, to frame it with that look.
+
+A small frame icon in the tree marks the elements that carry a frame.
+
 ## OBS window capture {#obs-window-capture}
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast

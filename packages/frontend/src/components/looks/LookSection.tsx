@@ -66,7 +66,7 @@ export function LookSection({
   onWrite,
   onPreview,
   extra,
-  allowNone,
+  onNone,
   onSaveAsLook,
 }: {
   kind: string;
@@ -81,14 +81,17 @@ export function LookSection({
   onWrite: (path: string, value: unknown) => void;
   onPreview: (path: string, value: unknown) => void;
   extra?: (r: ResolvedVar) => ReactNode;
-  allowNone?: boolean;
+  /** The look is optional (an element's frame): the picker offers None,
+   *  and `lookRef` undefined means none. */
+  onNone?: () => void;
   /** Save what the element shows as a new look (in the project's own theme)
    *  and switch the element to it. */
   onSaveAsLook?: () => void;
 }) {
   const { t } = useTranslation('looks');
   const eff = useEffectiveLook(lookRef, own, name);
-  const custom = !eff.look;
+  const none = !!onNone && !lookRef;
+  const custom = !eff.look && !none;
   const [codeOpen, setCodeOpen] = useState(false);
   const setVar = (key: string, v: VarValue) => onWrite(`look.vars.${key}`, v);
   return (
@@ -102,11 +105,12 @@ export function LookSection({
           className={`${vsPrefix}-look`}
           value={lookRef?.id ?? null}
           onPick={onPick}
-          allowNone={allowNone}
+          none={none}
+          onNone={onNone}
         />
         <HelpButton topic="looks" anchor="sources" tip={t('help')} />
       </div>
-      {!(allowNone && !lookRef) && (
+      {!none && (
         <LookVarsEditor
           resolved={eff.resolved}
           level="element"
@@ -116,7 +120,7 @@ export function LookSection({
           extra={extra}
         />
       )}
-      {!custom && (
+      {!custom && !none && (
         <button
           type="button"
           className={`vs-look-edit-code ${vsPrefix}-edit-code`}
@@ -140,7 +144,7 @@ export function LookSection({
         </button>
       )}
       {onSaveAsLook &&
-        !(allowNone && !lookRef) &&
+        !none &&
         (custom || eff.resolved.some((r) => r.source === 'element')) && (
           <button
             type="button"
@@ -161,7 +165,7 @@ export function LookSection({
             {t('saveAsLook')}
           </button>
         )}
-      {custom && !(allowNone && !lookRef) && (
+      {custom && (
         <>
           <button
             type="button"

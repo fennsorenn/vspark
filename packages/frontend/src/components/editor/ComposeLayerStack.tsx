@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
@@ -21,7 +22,8 @@ import type {
   RuntimeOverrideMap,
 } from '../../store/editorStore';
 import { frameLookOf } from './composeFrame';
-import { FRAME_LOOK_IDS } from '@vspark/shared/looks';
+import { FRAME_LOOK_IDS, canHaveFrame } from '@vspark/shared/looks';
+import { elementFrameOf } from './elementFrame';
 import { LookView } from '../looks/LookView';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
@@ -357,6 +359,23 @@ function AudioLayer({
   );
 }
 
+/** An element's content inside its frame (`config.frame`, none: a plain
+ *  root). */
+function FramedContent({
+  layer,
+  children,
+}: {
+  layer: ComposeLayerRecord;
+  children: ReactNode;
+}) {
+  const frame = elementFrameOf(layer);
+  return (
+    <LookView lookRef={frame ?? undefined} own={frame ?? {}} name={layer.name}>
+      {children}
+    </LookView>
+  );
+}
+
 function LayerContent({
   layer,
   assets,
@@ -676,12 +695,26 @@ function LayerView({
         pointerEvents: 'none',
       }}
     >
-      <LayerContent
-        layer={layer}
-        assets={assets}
-        includeChain={includeChain}
-        mode={mode}
-      />
+      {canHaveFrame(layer.kind) ? (
+        // Framed kinds always render through the look root (empty without a
+        // frame), so putting a frame on or off never remounts the content —
+        // a video keeps playing. The frame is drawn inside the box.
+        <FramedContent layer={layer}>
+          <LayerContent
+            layer={layer}
+            assets={assets}
+            includeChain={includeChain}
+            mode={mode}
+          />
+        </FramedContent>
+      ) : (
+        <LayerContent
+          layer={layer}
+          assets={assets}
+          includeChain={includeChain}
+          mode={mode}
+        />
+      )}
       {kids.map((k) => (
         <LayerView
           key={k.id}

@@ -18,20 +18,26 @@ export function useLookName(): (
       : t(`builtin.${l.kind}.${l.name}`, { defaultValue: l.name });
 }
 
+const NONE = '__none';
+
 export function LookPicker({
   kind,
   value,
   onPick,
   className,
-  allowNone,
+  none,
+  onNone,
 }: {
   kind: string;
-  /** The look id; null: Custom (or None with `allowNone`). */
+  /** The look id; null: Custom. */
   value: string | null;
+  /** Picks a look; null: Custom. */
   onPick: (id: string | null) => void;
   className: string;
-  /** Offer "None" instead of "Custom" (an element's optional frame). */
-  allowNone?: boolean;
+  /** The element has no look (an element's optional frame). */
+  none?: boolean;
+  /** Offer "None" (an element's optional frame). */
+  onNone?: () => void;
 }) {
   const { t } = useTranslation('looks');
   const looks = useLooks();
@@ -42,13 +48,14 @@ export function LookPicker({
   return (
     <select
       className={`vs-look-picker ${className}`}
-      value={value && known ? value : ''}
-      onChange={(e) => onPick(e.target.value || null)}
+      value={none ? NONE : value && known ? value : ''}
+      onChange={(e) =>
+        e.target.value === NONE ? onNone?.() : onPick(e.target.value || null)
+      }
       style={{ flex: 1, minWidth: 0 }}
     >
-      <option value="">
-        {allowNone ? t('picker.none') : t('picker.custom')}
-      </option>
+      {onNone && <option value={NONE}>{t('picker.none')}</option>}
+      <option value="">{t('picker.custom')}</option>
       {groups.map((g) => (
         <optgroup
           key={g.theme?.id ?? 'builtin'}

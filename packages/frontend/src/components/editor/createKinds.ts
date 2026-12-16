@@ -32,6 +32,7 @@ import {
   Frame,
 } from 'lucide-react';
 import { FRAME_LOOK_IDS, defaultLookFor } from '@vspark/shared/looks';
+import { initialFrame } from './elementFrame';
 import { applyFrameImage as applyFrameImageTo } from './composeFrame';
 import { looksNow, themesNow } from '../../mesh/looks';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
@@ -421,6 +422,8 @@ export async function createLayer(
     name?: string;
     /** Top-left position in the parent's px (anchored top-left). */
     at?: { x: number; y: number };
+    /** Without the kind's default frame (Alt held on drop). */
+    noFrame?: boolean;
   } = {}
 ): Promise<void> {
   const baseName = opts.name
@@ -468,6 +471,10 @@ export async function createLayer(
                   },
                 }
               : {};
+
+  // Framed kinds start with the theme's default frame for the kind.
+  const frame = initialFrame(kind, themesNow(), opts.noFrame);
+  if (frame !== undefined) config.frame = frame;
 
   // Scene includes default to the first OTHER compose scene; reassign in
   // properties. They mount that scene's whole layer stack.
@@ -533,13 +540,6 @@ export function assetLayerKind(
     : null;
 }
 
-/** Drop an asset from the bottom drawer onto the compose tree or preview.
- *
- *  Dropped ONTO a layer of the matching kind (an image on an image layer), it
- *  replaces that layer's asset — unless `add` (Shift held), which adds a new
- *  layer next to it instead. Dropped onto a group it becomes a child of the
- *  group; anywhere else it becomes a new layer in `parentId`'s group. Returns
- *  false when no layer can show the asset. */
 /** Make an image asset a frame layer's 9-slice image (and switch the frame
  *  to image mode). */
 export function applyFrameImage(layerId: string, assetId: string): void {
@@ -547,6 +547,13 @@ export function applyFrameImage(layerId: string, assetId: string): void {
   if (layer) applyFrameImageTo(layer, assetId, looksNow());
 }
 
+/** Drop an asset from the bottom drawer onto the compose tree or preview.
+ *
+ *  Dropped ONTO a layer of the matching kind (an image on an image layer), it
+ *  replaces that layer's asset — unless `add` (Shift held), which adds a new
+ *  layer next to it instead. Dropped onto a group it becomes a child of the
+ *  group; anywhere else it becomes a new layer in `parentId`'s group. Returns
+ *  false when no layer can show the asset. */
 export async function dropAssetIntoCompose(
   asset: { id: string; kind: string; name: string },
   composeSceneId: string,
@@ -557,6 +564,8 @@ export async function dropAssetIntoCompose(
     parentId?: string | null;
     add?: boolean;
     at?: { x: number; y: number };
+    /** A new layer comes without its default frame (Alt held). */
+    noFrame?: boolean;
   } = {}
 ): Promise<boolean> {
   const kind = assetLayerKind(asset.kind);
@@ -582,6 +591,7 @@ export async function dropAssetIntoCompose(
     assetId: asset.id,
     name: asset.name,
     at: opts.at,
+    noFrame: opts.noFrame,
   });
   return true;
 }

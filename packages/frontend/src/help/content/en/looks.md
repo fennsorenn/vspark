@@ -57,6 +57,9 @@ first, and for new elements the top theme that names a default wins. Drag a
 theme by its handle, or use the arrows, to change the order. **New theme**
 adds one at the top.
 
+Drag a frame look onto an element — in the compose tree or the preview — to
+give it that frame (on a frame layer, that look).
+
 **Save as look** (in an element's look settings, once you changed a value or
 the code) saves what the element shows as a new look in your project's own
 theme — **My looks** — and switches the element to it.
@@ -68,8 +71,11 @@ A theme has a name, **theme values** and **defaults**:
 - **Theme values** are a shared palette — for example an `accent` colour or
   a `font`. A look of the theme can follow a theme value; change it once and
   every look following it changes.
-- **Defaults** say which look new elements start with, per kind of element.
-  **No say** leaves it to the next theme in the list; **None** means no look.
+- **Defaults** say which look new elements start with, per kind of element:
+  frame layers, and the frame that images, videos, camera views, browser
+  sources and feeds start with (see **Compose** → *Frames on elements* in
+  the help). **No say** leaves it to the next theme in the list; **None**
+  means no look (no frame).
 
 **Delete theme** removes the theme and its looks. If elements use them, you
 choose: **Keep as custom** keeps exactly what they show as their own code

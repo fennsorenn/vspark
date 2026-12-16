@@ -15,9 +15,7 @@ import { usePrompt } from '../DialogProvider';
 import { createTheme, moveTheme, useLooks, useThemes } from '../../mesh/looks';
 import { builtinLooksOf, duplicateLook } from '../../mesh/lookActions';
 import { useLookName } from './LookPicker';
-
-/** Drag payload of a look chip (dropped onto an element in a later phase). */
-export const DND_LOOK = 'application/x-vspark-look';
+import { DND_LOOK } from '../editor/dnd';
 
 const chip = (selected: boolean): CSSProperties => ({
   background: selected ? '#2a4a6a' : '#242424',

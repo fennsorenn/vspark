@@ -608,11 +608,54 @@ export function frameConfigWithLook(
   return next;
 }
 
+/** The element kinds that can carry a frame (`config.frame`, drawn inside
+ *  the element's box; plan: dev-notes/plans/themes.md, phase 3). */
+export const ELEMENT_FRAME_KINDS = [
+  'image',
+  'video',
+  'camera_view',
+  'browser',
+  'feed',
+] as const;
+
+export function canHaveFrame(kind: string): boolean {
+  return (ELEMENT_FRAME_KINDS as readonly string[]).includes(kind);
+}
+
+/** The frame an element carries: a frame look, or (Custom, `id` null) its
+ *  own code. Stored at `config.frame`; null: no frame. */
+export interface ElementFrame extends LookRef {
+  template?: string;
+  css?: string;
+}
+
+/** The theme-defaults key of an element kind's frame (`image_frame`). Keys
+ *  are document paths, so no dots. */
+export function frameSlotKey(kind: string): string {
+  return `${kind}_frame`;
+}
+
 /** The element kinds a theme can name a default look for, and the kind of
- *  look each takes. Frames on elements (image, video, …) join in phase 3. */
+ *  look each takes: frame layers, and the frame each framed kind starts with
+ *  (user decision 2026-12-16: configurable per kind). */
 export const DEFAULT_SLOTS: { key: string; lookKind: LookKind }[] = [
   { key: 'frame', lookKind: 'frame' },
+  ...ELEMENT_FRAME_KINDS.map((k) => ({
+    key: frameSlotKey(k),
+    lookKind: 'frame',
+  })),
 ];
+
+/** The frame a new element of `kind` starts with: the topmost theme's
+ *  default for it, else none. */
+export function defaultFrameFor(
+  kind: string,
+  themes: readonly Theme[]
+): ElementFrame | null {
+  if (!canHaveFrame(kind)) return null;
+  const id = defaultLookFor(frameSlotKey(kind), themes, null);
+  return id ? { id, vars: {} } : null;
+}
 
 /** The kinds of look a theme can hold (the Looks dock's "+ Look"). */
 export const LOOK_KINDS: LookKind[] = ['frame'];

@@ -34,7 +34,9 @@
       "pasteLayerAtRoot": "Ebene auf oberster Ebene einfügen",
       "nothingToPaste": "Nichts zum Einfügen",
       "deleteScene": "Szene löschen",
-      "duplicateScene": "Szene duplizieren"
+      "duplicateScene": "Szene duplizieren",
+      "frame": "Rahmen",
+      "removeFrame": "Rahmen entfernen"
     },
     "duplicateName": "{{name}} (Kopie)",
     "errors": {
@@ -44,7 +46,8 @@
       "createFailed": "Compose-Szene konnte nicht erstellt werden",
       "transferFailed": "Übertragung fehlgeschlagen",
       "duplicateFailed": "Szene konnte nicht dupliziert werden"
-    }
+    },
+    "framed": "Rahmen: {{look}}"
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",
@@ -172,7 +175,8 @@
     "layerProperties": "Mehr zu Ebenen: Bild-, Video-, Browserquellen- und Vorlagen-Typen.",
     "obsWindowCapture": "Mehr dazu, wann sich die OBS-Fensteraufnahme statt einer Browserquelle lohnt.",
     "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt.",
-    "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder"
+    "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder",
+    "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

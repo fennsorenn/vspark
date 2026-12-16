@@ -87,31 +87,45 @@ function setIn(obj: Record<string, unknown>, keys: string[], value: unknown) {
   cur[keys[keys.length - 1]] = value;
 }
 
-/** Switch the frame to look `id` (null: Custom). Going Custom keeps the
- *  look's code and variables on the frame, so it can be edited from there. */
+/** What an element's look becomes when the user picks look `id` (null:
+ *  Custom). A look keeps the values the new look also has (a colour carries
+ *  over); going Custom copies the look's code and declarations onto the
+ *  element, so it can be edited from there. */
+export function pickedLook(
+  cur: LookRef | undefined,
+  own: { template?: string; css?: string },
+  id: string | null,
+  looks: readonly Look[]
+): { ref: LookRef; template?: string; css?: string } {
+  const vars = cur?.vars ?? {};
+  if (id) {
+    const look = findLook(id, looks);
+    const kept: Record<string, VarValue> = {};
+    for (const [k, v] of Object.entries(vars))
+      if (look?.vars[k] && v !== null) kept[k] = v;
+    return { ref: { id, vars: kept } };
+  }
+  const from = findLook(cur?.id, looks);
+  return {
+    ref: { id: null, vars, decls: from ? from.vars : (cur?.decls ?? {}) },
+    template: from ? from.template : (own.template ?? ''),
+    css: from ? from.css : (own.css ?? ''),
+  };
+}
+
+/** Switch the frame layer to look `id` (null: Custom). */
 export function pickFrameLook(
   layer: FrameLayerLike,
   id: string | null,
   looks: readonly Look[]
 ): void {
   const { config } = frameConfig(layer);
-  const cur = (config.look as LookRef | undefined) ?? { id: null };
-  const vars = cur.vars ?? {};
-  if (id) {
-    // Values the new look also has stay (a colour carries over).
-    const look = findLook(id, looks);
-    const kept: Record<string, VarValue> = {};
-    for (const [k, v] of Object.entries(vars))
-      if (look?.vars[k] && v !== null) kept[k] = v;
-    writeFrameConfig(layer, { ...config, look: { id, vars: kept } });
-    return;
-  }
-  const from = findLook(cur.id, looks);
+  const { ref, own } = frameLookOf(layer);
+  const r = pickedLook(config.look ? ref : undefined, own, id, looks);
   writeFrameConfig(layer, {
     ...config,
-    template: from ? from.template : (config.template ?? ''),
-    css: from ? from.css : (config.css ?? ''),
-    look: { id: null, vars, decls: from ? from.vars : (cur.decls ?? {}) },
+    look: r.ref,
+    ...(r.template !== undefined ? { template: r.template, css: r.css } : {}),
   });
 }
 

@@ -9,6 +9,7 @@ import {
   FRAME_LOOK_IDS,
   defaultLookFor,
   findLook,
+  frameSlotKey,
   resolveLookVars,
   type Look,
   type LookRef,
@@ -39,8 +40,8 @@ export interface LookUse {
   layerName: string;
   slot: LookSlot;
   ref: LookRef;
-  /** The element kind the default is looked up for. */
-  elementKind: string;
+  /** The theme-defaults key the next default is looked up under. */
+  defaultsKey: string;
 }
 
 /** Every element using one of `ids`. */
@@ -56,7 +57,7 @@ export function elementsUsingLooks(ids: ReadonlySet<string>): LookUse[] {
           layerName: l.name,
           slot,
           ref,
-          elementKind: slot === 'look' ? l.kind : l.kind,
+          defaultsKey: slot === 'look' ? l.kind : frameSlotKey(l.kind),
         });
     }
   }
@@ -113,7 +114,7 @@ export function nextDefaultFor(
   gone: ReadonlySet<string>
 ): string | null {
   const fallback = use.slot === 'look' ? FRAME_LOOK_IDS.solid : null;
-  const id = defaultLookFor(use.elementKind, themes, fallback);
+  const id = defaultLookFor(use.defaultsKey, themes, fallback);
   return id && gone.has(id) ? fallback : id;
 }
 

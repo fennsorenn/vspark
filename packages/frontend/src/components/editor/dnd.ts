@@ -58,6 +58,9 @@ export async function handleSceneFileDrop(
 export const DND_CREATE_NODE = 'application/x-vspark-create-node';
 export const DND_CREATE_LAYER = 'application/x-vspark-create-layer';
 export const DND_ASSET = 'application/x-vspark-asset';
+/** A look chip from the Looks dock (payload: the look id); dropped onto an
+ *  element it becomes the element's look or frame. */
+export const DND_LOOK = 'application/x-vspark-look';
 
 /** The asset tile being dragged, while a drag is in flight. A drop target can
  *  read the payload only on drop, not while hovering — this lets it show what

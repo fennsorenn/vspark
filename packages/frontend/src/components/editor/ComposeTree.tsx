@@ -24,9 +24,21 @@ import { createLayer, dropAssetIntoCompose } from './createKinds';
 import {
   DND_ASSET,
   DND_CREATE_LAYER,
+  DND_LOOK,
   dropZoneFromEvent,
   type DropZone,
 } from './dnd';
+import {
+  applyLookToLayer,
+  elementFrameOf,
+  pickElementFrame,
+  setElementFrame,
+  takesFrameLook,
+} from './elementFrame';
+import { looksNow, themesNow, useLooks } from '../../mesh/looks';
+import { canHaveFrame, findLook, looksForPicker } from '@vspark/shared/looks';
+import { Frame as FrameIcon } from 'lucide-react';
+import { useLookName } from '../looks/LookPicker';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt, useChoose, useConfirm } from '../DialogProvider';
 import { LAYER_KIND_ICON } from '../icons';
@@ -250,6 +262,11 @@ function LayerRow({
   );
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectNode = useEditorStore((s) => s.selectNode);
+  const lookName = useLookName();
+  const { t: tl } = useTranslation('looks');
+  const looks = useLooks();
+  const frame = elementFrameOf(layer);
+  const frameLook = frame ? findLook(frame.id, looks) : undefined;
   const [dropPos, setDropPos] = useState<DropZone | null>(null);
 
   // Siblings in display order (front-first), used for drag-reorder.
@@ -412,6 +429,32 @@ function LayerRow({
         onClick: () => dissolveComposite('compose_layer', layer.id),
       });
     }
+    if (canHaveFrame(layer.kind)) {
+      const current = elementFrameOf(layer);
+      const looks = looksNow();
+      const frameItems: ContextMenuItem[] = looksForPicker(
+        'frame',
+        looks,
+        themesNow()
+      ).flatMap((g) =>
+        g.looks.map((l) => ({
+          kind: 'item' as const,
+          label: (current?.id === l.id ? '✓ ' : '') + lookName(l),
+          onClick: () => pickElementFrame(layer, l.id, looks),
+        }))
+      );
+      items.push({
+        kind: 'submenu',
+        label: t('tree.ctx.frame'),
+        items: frameItems,
+      });
+      if (current)
+        items.push({
+          kind: 'item',
+          label: t('tree.ctx.removeFrame'),
+          onClick: () => setElementFrame(layer.id, null),
+        });
+    }
     if (canSendTo3D(layer) && !owningCompositeId('compose_layer', layer.id)) {
       items.push({
         kind: 'item',
@@ -454,6 +497,15 @@ function LayerRow({
           e.dataTransfer.setData('text/compose-layer', layer.id);
         }}
         onDragOver={(e) => {
+          // A look chip from the Looks dock: onto a layer that takes it.
+          if (e.dataTransfer.types.includes(DND_LOOK)) {
+            if (!takesFrameLook(layer.kind)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.dataTransfer.dropEffect = 'copy';
+            setDropPos('inside');
+            return;
+          }
           const isMove = e.dataTransfer.types.includes('text/compose-layer');
           const isCreate =
             e.dataTransfer.types.includes(DND_CREATE_LAYER) ||
@@ -478,6 +530,13 @@ function LayerRow({
           const copy = e.ctrlKey || e.metaKey;
           setDropPos(null);
 
+          const lookId = e.dataTransfer.getData(DND_LOOK);
+          if (lookId) {
+            if (applyLookToLayer(layer, lookId, looksNow()))
+              selectComposeLayer(layer.id);
+            return;
+          }
+
           // An asset from the bottom drawer: onto a matching layer replaces
           // its asset (Shift adds a new layer instead); otherwise a new layer.
           const assetId = e.dataTransfer.getData(DND_ASSET);
@@ -488,8 +547,8 @@ function LayerRow({
               asset,
               layer.rootComposeSceneId ?? layer.id,
               zone === 'inside'
-                ? { onto: layer, add: e.shiftKey }
-                : { parentId: layer.parentId ?? null }
+                ? { onto: layer, add: e.shiftKey, noFrame: e.altKey }
+                : { parentId: layer.parentId ?? null, noFrame: e.altKey }
             );
             return;
           }
@@ -506,7 +565,8 @@ function LayerRow({
               void createLayer(
                 sceneId,
                 kind,
-                zone === 'inside' ? layer.id : (layer.parentId ?? null)
+                zone === 'inside' ? layer.id : (layer.parentId ?? null),
+                { noFrame: e.altKey }
               );
             } catch {
               /* malformed payload — ignore */
@@ -609,6 +669,17 @@ function LayerRow({
           {label}
         </span>
         {isCompositeRoot('compose_layer', layer.id) && <CompositeTag />}
+        {frame && (
+          <span
+            className="vs-layer-frame-marker"
+            title={t('tree.framed', {
+              look: frameLook ? lookName(frameLook) : tl('picker.custom'),
+            })}
+            style={{ color: '#8ab', display: 'inline-flex', flexShrink: 0 }}
+          >
+            <FrameIcon size={11} />
+          </span>
+        )}
         {layer.kind === 'camera_view' && (
           <button
             className="vs-layer-lock3d"
@@ -907,7 +978,8 @@ function ComposeSceneRoot({
           e.preventDefault();
           e.stopPropagation();
           const asset = assetNow(assetId);
-          if (asset) void dropAssetIntoCompose(asset, scene.id);
+          if (asset)
+            void dropAssetIntoCompose(asset, scene.id, { noFrame: e.altKey });
           return;
         }
         const createData = e.dataTransfer.getData(DND_CREATE_LAYER);
@@ -918,7 +990,7 @@ function ComposeSceneRoot({
             const { kind } = JSON.parse(createData) as {
               kind: ComposeLayerKind;
             };
-            void createLayer(scene.id, kind);
+            void createLayer(scene.id, kind, null, { noFrame: e.altKey });
           } catch {
             /* malformed payload — ignore */
           }
