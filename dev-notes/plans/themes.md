@@ -1,8 +1,8 @@
 # Plan: Themes and looks
 
-> **Status:** phases 1–6 done (merged into `dev`: 4 `feature/themes-widget-looks`,
-> 5 `feature/themes-var-discovery`, 6 `feature/themes-files`); phase 7 (text styles) in
-> progress on `feature/themes-text-styles`. Module doc:
+> **Status:** all phases done (merged into `dev`: 4 `feature/themes-widget-looks`,
+> 5 `feature/themes-var-discovery`, 6 `feature/themes-files`, 7
+> `feature/themes-text-styles`). Module doc:
 > [../modules/looks.md](../modules/looks.md).
 
 > Branch: one `feature/themes-<phase>` branch per phase below, each merged into `dev`.
@@ -165,7 +165,7 @@ of a widget declares the same CSS variables" is replaced by per-look declaration
    edited / other built-in look / settings only), pick, name looks; presets can be
    added; export as a file with embedded assets (reuse `presets/assets.ts`); import
    (new theme, or update in place by `sourceId` + version); removal dialog.
-7. **[WIP]** **Text styles.** Text layers (incl. alert captions) and, where the renderer allows,
+7. **[implemented]** **Text styles.** Text layers (incl. alert captions) and, where the renderer allows,
    3D text get text looks: font, size, colour, weight, outline, shadow, background,
    padding.
 
