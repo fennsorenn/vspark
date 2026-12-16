@@ -200,6 +200,28 @@ klicke es, um deine eigene Änderung zurückzunehmen.
   ist, und optional ein HTML-Template – zum Beispiel eine Fenster-Titelleiste,
   die `${vars.title}` zeigt.
 
+## Rahmen an Elementen {#element-frames}
+
+Bilder, Videos, Kameraansichten, Browser-Quellen und Feeds können einen
+eigenen Rahmen tragen – ohne eigene Rahmen-Ebene. Er wird innerhalb des
+Kastens des Elements gezeichnet: Der Inhalt wird um die Rahmenbreite kleiner,
+und runde Ecken schneiden ihn ab.
+
+- In den Einstellungen der Ebene wählt **Rahmen** das Rahmen-Design
+  (**Keiner** entfernt ihn). Die Werte und **Code bearbeiten** funktionieren
+  wie bei einer Rahmen-Ebene (siehe [Rahmen](#frames)).
+- Neue Elemente starten mit dem Rahmen, den deine Themes für ihre Art nennen –
+  zum Beispiel Bilder mit Holzrahmen, Videos ohne. Das legst du unter den
+  **Standards** eines Themes fest (siehe **Designs & Themes** in der Hilfe).
+- Halte beim Ablegen eines Bildes, Videos oder einer Palettenkachel **Alt**
+  gedrückt, um es ohne seinen Standardrahmen einzufügen.
+- Rechtsklick auf eine Ebene im Baum bietet **Rahmen ▸** (Design wählen) und
+  **Rahmen entfernen**.
+- Ziehe ein Rahmen-Design aus dem **Designs**-Dock auf ein Element, im Baum
+  oder in der Vorschau, um es damit einzurahmen.
+
+Ein kleines Rahmen-Symbol im Baum zeigt, welche Elemente einen Rahmen tragen.
+
 ## OBS-Fensteraufnahme {#obs-window-capture}
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein

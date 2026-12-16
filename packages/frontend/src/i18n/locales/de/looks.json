@@ -78,7 +78,12 @@
     "frame": "Rahmen"
   },
   "slot": {
-    "frame": "Rahmen-Ebenen"
+    "frame": "Rahmen-Ebenen",
+    "image_frame": "Bildrahmen",
+    "video_frame": "Videorahmen",
+    "camera_view_frame": "Kameraansicht-Rahmen",
+    "browser_frame": "Browser-Rahmen",
+    "feed_frame": "Feed-Rahmen"
   },
   "type": {
     "color": "Farbe",

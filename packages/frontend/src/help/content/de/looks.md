@@ -61,6 +61,9 @@ obersten Themes zuerst, und für neue Elemente gilt das oberste Theme, das einen
 Standard nennt. Ziehe ein Theme an seinem Griff oder nutze die Pfeile, um die
 Reihenfolge zu ändern. **Neues Theme** fügt eines oben ein.
 
+Ziehe ein Rahmen-Design auf ein Element – im Compose-Baum oder in der
+Vorschau –, um ihm diesen Rahmen zu geben (einer Rahmen-Ebene dieses Design).
+
 **Als Design speichern** (in den Design-Einstellungen eines Elements, sobald
 du einen Wert oder den Code geändert hast) speichert, was das Element zeigt,
 als neues Design im eigenen Theme deines Projekts – **Meine Designs** – und
@@ -74,8 +77,10 @@ Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
   `accent`-Farbe oder eine `font`. Ein Design des Themes kann einem Theme-Wert
   folgen; änderst du ihn einmal, ändern sich alle Designs, die ihm folgen.
 - **Standards** legen fest, mit welchem Design neue Elemente starten, je Art
-  von Element. **Keine Vorgabe** überlässt es dem nächsten Theme in der Liste;
-  **Keiner** heißt: kein Design.
+  von Element: Rahmen-Ebenen, und der Rahmen, mit dem Bilder, Videos,
+  Kameraansichten, Browser-Quellen und Feeds starten (siehe **Compose** →
+  *Rahmen an Elementen* in der Hilfe). **Keine Vorgabe** überlässt es dem
+  nächsten Theme in der Liste; **Keiner** heißt: kein Design (kein Rahmen).
 
 **Theme löschen** entfernt das Theme und seine Designs. Verwenden Elemente
 sie, wählst du: **Als eigenes behalten** behält genau, was sie zeigen, als

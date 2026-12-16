@@ -31,7 +31,9 @@ import {
   dropAssetIntoCompose,
   applyFrameImage,
 } from './createKinds';
-import { DND_ASSET, DND_CREATE_LAYER, assetDrag } from './dnd';
+import { DND_ASSET, DND_CREATE_LAYER, DND_LOOK, assetDrag } from './dnd';
+import { applyLookToLayer, takesFrameLook } from './elementFrame';
+import { looksNow } from '../../mesh/looks';
 import type { ComposeLayerKind } from '../../api/client';
 import { Magnet, Bone } from 'lucide-react';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
@@ -257,8 +259,9 @@ export function ComposeView() {
   // (`text/compose-layer`) are not handled here.
   const dragKind = (
     e: React.DragEvent
-  ): 'files' | 'asset' | 'create' | null => {
+  ): 'files' | 'asset' | 'create' | 'look' | null => {
     const types = Array.from(e.dataTransfer.types);
+    if (types.includes(DND_LOOK)) return 'look';
     if (types.includes('Files')) return 'files';
     if (types.includes(DND_ASSET)) return 'asset';
     if (types.includes(DND_CREATE_LAYER)) return 'create';
@@ -289,6 +292,18 @@ export function ComposeView() {
     return null;
   };
 
+  /** Topmost layer under the cursor that takes a dropped frame look. */
+  const layerTakingLookAt = (clientX: number, clientY: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    const ids = layersAtClientPoint(rect, stackLayers, clientX, clientY);
+    return (
+      ids
+        .map((id) => stackLayers.find((l) => l.id === id))
+        .find((l) => l && takesFrameLook(l.kind)) ?? null
+    );
+  };
+
   /** The layer kind the current drag would replace, when known while hovering:
    *  an asset tile's kind, or the first dragged file's. A palette tile never
    *  replaces. */
@@ -316,7 +331,16 @@ export function ComposeView() {
   };
 
   const onDragOver = (e: React.DragEvent) => {
-    if (!dragKind(e)) return;
+    const k = dragKind(e);
+    if (!k) return;
+    if (k === 'look') {
+      const target = layerTakingLookAt(e.clientX, e.clientY);
+      setDropTarget(target ? target.id : null);
+      if (!target) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      return;
+    }
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     const replace = e.shiftKey
@@ -339,13 +363,28 @@ export function ComposeView() {
     if (!projectId || !activeComposeSceneId) return;
     const drop = toCanonical(e.clientX, e.clientY);
     const add = e.shiftKey;
+    // Alt: a new element comes without its kind's default frame.
+    const noFrame = e.altKey;
+
+    if (k === 'look') {
+      const target = layerTakingLookAt(e.clientX, e.clientY);
+      if (
+        target &&
+        applyLookToLayer(target, e.dataTransfer.getData(DND_LOOK), looksNow())
+      )
+        selectComposeLayer(target.id);
+      return;
+    }
 
     if (k === 'create') {
       try {
         const { kind } = JSON.parse(
           e.dataTransfer.getData(DND_CREATE_LAYER)
         ) as { kind: ComposeLayerKind };
-        await createLayer(activeComposeSceneId, kind, null, { at: drop });
+        await createLayer(activeComposeSceneId, kind, null, {
+          at: drop,
+          noFrame,
+        });
       } catch {
         /* malformed payload — ignore */
       }
@@ -361,6 +400,7 @@ export function ComposeView() {
       await dropAssetIntoCompose(asset, activeComposeSceneId, {
         onto: target ? stackLayers.find((l) => l.id === target) : null,
         at: drop,
+        noFrame,
       });
       return;
     }
@@ -389,6 +429,7 @@ export function ComposeView() {
         }
         await dropAssetIntoCompose(asset, activeComposeSceneId, {
           at: { x: drop.x + i * 24, y: drop.y + i * 24 },
+          noFrame,
         });
       }
       if (lastId) selectComposeLayer(lastId);

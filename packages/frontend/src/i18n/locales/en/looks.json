@@ -78,7 +78,12 @@
     "frame": "Frame"
   },
   "slot": {
-    "frame": "Frame layers"
+    "frame": "Frame layers",
+    "image_frame": "Image frame",
+    "video_frame": "Video frame",
+    "camera_view_frame": "Camera view frame",
+    "browser_frame": "Browser frame",
+    "feed_frame": "Feed frame"
   },
   "type": {
     "color": "Colour",

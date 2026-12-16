@@ -8,6 +8,10 @@ import {
   orderedVars,
   sortThemes,
   defaultLookFor,
+  defaultFrameFor,
+  canHaveFrame,
+  frameSlotKey,
+  DEFAULT_SLOTS,
   frameConfigWithLook,
   legacyFrameLook,
   lookRootProps,
@@ -148,6 +152,16 @@ describe('defaults and the picker follow the theme order', () => {
     expect(defaultLookFor('image', [mid, top], 'builtin')).toBe('L1');
     expect(defaultLookFor('frame', [mid, top], 'builtin')).toBeNull();
     expect(defaultLookFor('video', [mid, top], 'builtin')).toBe('builtin');
+  });
+  it('a framed kind starts with its theme default, else no frame', () => {
+    const t = theme('t', 'a', {}, { image_frame: 'F1', video_frame: '' });
+    expect(defaultFrameFor('image', [t])).toEqual({ id: 'F1', vars: {} });
+    expect(defaultFrameFor('video', [t])).toBeNull();
+    expect(defaultFrameFor('text', [t])).toBeNull();
+    expect(canHaveFrame('feed')).toBe(true);
+    expect(canHaveFrame('frame')).toBe(false);
+    expect(frameSlotKey('camera_view')).toBe('camera_view_frame');
+    expect(DEFAULT_SLOTS.map((s) => s.key)).toContain('browser_frame');
   });
   it('lists theme looks in theme order, built-ins last', () => {
     const looks: Look[] = [

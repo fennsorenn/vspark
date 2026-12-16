@@ -34,7 +34,9 @@
       "pasteLayerAtRoot": "Paste layer at top level",
       "nothingToPaste": "Nothing to paste",
       "deleteScene": "Delete scene",
-      "duplicateScene": "Duplicate scene"
+      "duplicateScene": "Duplicate scene",
+      "frame": "Frame",
+      "removeFrame": "Remove frame"
     },
     "duplicateName": "{{name}} (copy)",
     "errors": {
@@ -44,7 +46,8 @@
       "createFailed": "Failed to create compose scene",
       "transferFailed": "Transfer failed",
       "duplicateFailed": "Failed to duplicate scene"
-    }
+    },
+    "framed": "Frame: {{look}}"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",
@@ -172,7 +175,8 @@
     "layerProperties": "Learn about layers: image, video, browser source, and template types.",
     "obsWindowCapture": "Learn when to use OBS Window Capture instead of a Browser Source.",
     "addToObs": "Learn how Add to OBS puts this compose scene into OBS.",
-    "frame": "How frames work: styles, custom CSS and 9-slice images"
+    "frame": "How frames work: styles, custom CSS and 9-slice images",
+    "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks"
   },
   "addToObs": {
     "header": "Add to OBS",
