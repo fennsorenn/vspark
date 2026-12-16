@@ -20,7 +20,9 @@ import type {
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
-import { frameStyle } from './composeFrame';
+import { frameLookOf } from './composeFrame';
+import { FRAME_LOOK_IDS } from '@vspark/shared/looks';
+import { LookView } from '../looks/LookView';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
@@ -421,11 +423,11 @@ function LayerContent({
     return <FeedLayer layer={layer} mode={mode} />;
   }
   if (layer.kind === 'frame') {
-    const url =
-      layer.config.mode === 'image' ? resolveAssetUrl(layer, assets) : null;
-    if (layer.config.mode === 'image' && !url)
+    const { ref, own } = frameLookOf(layer);
+    // The 9-slice look without its image draws nothing: show the placeholder.
+    if (ref.id === FRAME_LOOK_IDS.image && !ref.vars?.image)
       return <Placeholder text={t('stack.noFrameImage')} mode={mode} />;
-    return <div style={frameStyle(layer.config, url)} />;
+    return <LookView lookRef={ref} own={own} name={layer.name} />;
   }
   const url = (layer.config.url as string | undefined) ?? '';
   if (!url) return <Placeholder text={t('stack.noUrl')} mode={mode} />;

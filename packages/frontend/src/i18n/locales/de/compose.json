@@ -143,35 +143,6 @@
     "orderForward": "Nach vorne",
     "orderFront": "Ganz vorne",
     "sectionFrame": "Rahmen",
-    "frame": {
-      "mode": "Modus",
-      "modeCss": "Stil (CSS)",
-      "modeImage": "9-Slice-Bild",
-      "style": "Stil",
-      "styles": {
-        "solid": "Durchgezogen",
-        "dashed": "Gestrichelt",
-        "double": "Doppelt",
-        "glow": "Leuchten",
-        "gradient": "Verlauf",
-        "custom": "Eigenes CSS"
-      },
-      "color": "Farbe",
-      "thickness": "Stärke",
-      "radius": "Ecken",
-      "cssHint": "CSS-Angaben für den Rahmen, z. B. border, border-radius, box-shadow, outline.",
-      "image": "Bild",
-      "slice": "Aufteilung – wie viele Pixel vom oberen, rechten, unteren und linken Bildrand Ecken und Seiten sind",
-      "width": "Breite",
-      "repeat": "Seiten",
-      "repeats": {
-        "stretch": "Strecken",
-        "repeat": "Wiederholen",
-        "round": "Wiederholen (passend)",
-        "space": "Wiederholen (mit Abstand)"
-      },
-      "fill": "Auch die Bildmitte zeigen"
-    },
     "anchor": {
       "top-left": "Oben links",
       "top-center": "Oben",

@@ -1,0 +1,272 @@
+/**
+ * The variables of a look, on one level (an element, a look, a theme), with
+ * an icon per value saying where it comes from: the theme, the look, or the
+ * element (user decision 2026-12-16). The icon's tooltip says what the value
+ * is bound to; it is a reset button only when the value is set on the level
+ * being edited.
+ */
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Brush, Palette, PenLine, Circle } from 'lucide-react';
+import { withPx, type CompositeSetting } from '@vspark/shared/composites';
+import type { ResolvedVar, VarSource, VarValue } from '@vspark/shared/looks';
+import { ColorPicker } from '../ColorPicker';
+import { DraftText, DraftNumber } from '../editor/actions/draftInputs';
+import { useFontSuggestions } from '../editor/fonts/fontList';
+import { useAssets } from '../../mesh/assets';
+
+export type LookLevel = 'element' | 'look' | 'theme';
+
+/** The label of a variable: its own, or the built-in translation. */
+export function useVarLabel(): (
+  r: Pick<ResolvedVar, 'key' | 'decl'>
+) => string {
+  const { t } = useTranslation('looks');
+  return (r) => r.decl.label || t(`var.${r.key}`, { defaultValue: r.key });
+}
+
+const ICONS: Record<VarSource, typeof Brush> = {
+  theme: Palette,
+  look: Brush,
+  element: PenLine,
+  default: Brush,
+  fallback: Circle,
+};
+
+const show = (v: VarValue) =>
+  v === null || v === undefined || v === '' ? '—' : String(v);
+
+/** The source icon of one value. */
+export function SourceIcon({
+  r,
+  level,
+  onReset,
+}: {
+  r: ResolvedVar;
+  level: LookLevel;
+  onReset: () => void;
+}) {
+  const { t } = useTranslation('looks');
+  // On this level the value is "own" when its source is this level.
+  const own =
+    (level === 'element' && r.source === 'element') ||
+    (level === 'look' && r.source === 'look') ||
+    (level === 'theme' && r.source === 'theme');
+  const Icon = ICONS[r.source];
+  const bound =
+    r.boundSource === 'theme' && r.boundTheme
+      ? t('source.boundTheme', {
+          theme: r.boundTheme.name,
+          key: r.boundTheme.key,
+          value: show(r.bound),
+        })
+      : r.boundSource === 'look' || r.boundSource === 'default'
+        ? t('source.boundLook', { value: show(r.bound) })
+        : t('source.boundNone');
+  const title = !own
+    ? bound
+    : level === 'look'
+      ? `${t('source.own.look')} — ${t('source.resetLook')}`
+      : `${t(`source.own.${level}`)} — ${t('source.resetTo', { bound })}`;
+  const resettable = own && level !== 'theme';
+  return (
+    <button
+      type="button"
+      className="vs-look-var-source"
+      title={title}
+      aria-label={title}
+      disabled={!resettable}
+      onClick={resettable ? onReset : undefined}
+      style={{
+        background: 'none',
+        border: 'none',
+        padding: 2,
+        cursor: resettable ? 'pointer' : 'default',
+        color: own ? '#ffcc66' : '#777',
+        display: 'flex',
+        flexShrink: 0,
+      }}
+    >
+      <Icon size={13} />
+    </button>
+  );
+}
+
+/** The editor control of one variable. */
+function VarControl({
+  r,
+  onSet,
+  onPreview,
+}: {
+  r: ResolvedVar;
+  onSet: (v: VarValue) => void;
+  onPreview: (v: VarValue) => void;
+}) {
+  const { t } = useTranslation('looks');
+  const fonts = useFontSuggestions(r.decl.type === 'font');
+  const assets = useAssets();
+  const keyCls = `vs-look-var-${r.key}`;
+  const str = r.value === null || r.value === undefined ? '' : String(r.value);
+  switch (r.decl.type) {
+    case 'color':
+      return (
+        <ColorPicker
+          className={`vs-look-var ${keyCls}`}
+          value={str}
+          fallback="#ffffff"
+          alpha={r.decl.alpha}
+          onPreview={(v) => onPreview(v)}
+          onChange={(v) => onSet(v)}
+          height={24}
+        />
+      );
+    case 'length':
+      return (
+        <DraftText
+          className={`vs-look-var ${keyCls}`}
+          value={typeof r.value === 'number' ? `${r.value}px` : str}
+          normalize={withPx}
+          title={t('lengthTip')}
+          onCommit={(v) => onSet(v)}
+        />
+      );
+    case 'number':
+      return (
+        <DraftNumber
+          className={`vs-look-var ${keyCls}`}
+          value={typeof r.value === 'number' ? r.value : Number(str) || 0}
+          min={r.decl.min}
+          step={r.decl.step}
+          onCommit={(v) => onSet(v)}
+        />
+      );
+    case 'font':
+      return (
+        <DraftText
+          className={`vs-look-var ${keyCls}`}
+          value={str}
+          suggestions={fonts}
+          onCommit={(v) => onSet(v)}
+        />
+      );
+    case 'enum':
+      return (
+        <select
+          className={`vs-look-var ${keyCls}`}
+          value={str}
+          onChange={(e) => onSet(e.target.value)}
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          {(r.decl.options ?? []).map((o) => (
+            <option key={o} value={o}>
+              {t(`option.${r.key}.${o}`, { defaultValue: o })}
+            </option>
+          ))}
+        </select>
+      );
+    case 'toggle':
+      return (
+        <input
+          type="checkbox"
+          className={`vs-look-var ${keyCls}`}
+          checked={r.value === true}
+          onChange={(e) => onSet(e.target.checked)}
+        />
+      );
+    case 'image':
+      return (
+        <select
+          className={`vs-look-var ${keyCls}`}
+          value={str}
+          onChange={(e) => onSet(e.target.value || null)}
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          <option value="">{t('noImage')}</option>
+          {assets
+            .filter((a) => a.kind === 'image')
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+        </select>
+      );
+    default:
+      return (
+        <DraftText
+          className={`vs-look-var ${keyCls}`}
+          value={str}
+          onCommit={(v) => onSet(v)}
+        />
+      );
+  }
+}
+
+/**
+ * Every variable of a look on `level`. `onSet(key, value)` writes the value
+ * on this level, `onReset(key)` removes it there (the value then follows the
+ * level below), `onPreview` is the live value while dragging.
+ */
+export function LookVarsEditor({
+  resolved,
+  level,
+  onSet,
+  onReset,
+  onPreview,
+  extra,
+}: {
+  resolved: readonly ResolvedVar[];
+  level: LookLevel;
+  onSet: (key: string, value: VarValue) => void;
+  onReset: (key: string) => void;
+  onPreview: (key: string, value: VarValue) => void;
+  /** Rendered after a variable's control (e.g. a Pick button for images). */
+  extra?: (r: ResolvedVar) => ReactNode;
+}) {
+  const label = useVarLabel();
+  if (resolved.length === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {resolved.map((r) => (
+        <div
+          key={r.key}
+          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+        >
+          <span
+            style={{
+              width: 86,
+              flexShrink: 0,
+              fontSize: 12,
+              color: '#aaa',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={label(r)}
+          >
+            {label(r)}
+          </span>
+          <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <VarControl
+              r={r}
+              onSet={(v) => onSet(r.key, v)}
+              onPreview={(v) => onPreview(r.key, v)}
+            />
+            {extra?.(r)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export type { CompositeSetting };

@@ -170,6 +170,21 @@ export const MODELS = {
   // Project video output (@vspark/shared/videoOutput): the project's video
   // settings, and the server's route saying which pages render slowly.
   video_settings: {},
+  // Looks and themes (@vspark/shared/looks): a project's themes, each holding
+  // its looks; removing a theme removes its looks, removing the project its
+  // themes. Edited by tabs.
+  theme: {
+    parent: (d) =>
+      typeof d.projectId === 'string' && d.projectId !== ''
+        ? { rtype: 'project', id: d.projectId }
+        : null,
+  },
+  look: {
+    parent: (d) =>
+      typeof d.themeId === 'string' && d.themeId !== ''
+        ? { rtype: 'theme', id: d.themeId }
+        : null,
+  },
   video_route: { channels: [RUNTIME] },
   // A one-shot sound for a whole project (not hung off the `project`
   // document). A copy for the peers that mount one of the project's
@@ -258,6 +273,8 @@ export const TAB_MODELS: readonly ModelName[] = [
   'audio_settings',
   'audio_route',
   'asset_file',
+  'theme',
+  'look',
   'video_settings',
   'video_route',
   'sound_cue',

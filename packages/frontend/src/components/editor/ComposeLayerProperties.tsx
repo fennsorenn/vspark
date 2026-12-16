@@ -986,12 +986,7 @@ export function ComposeLayerProperties({
       )}
 
       {layer.kind === 'frame' && (
-        <ComposeFrameProperties
-          layer={layer}
-          assets={assets}
-          commit={commit}
-          pickButton={pickBtn('images')}
-        />
+        <ComposeFrameProperties layer={layer} pickButton={pickBtn('images')} />
       )}
 
       {layer.kind === 'text' && (

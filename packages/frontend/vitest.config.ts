@@ -100,6 +100,10 @@ export default defineConfig({
         find: '@vspark/shared/videoOutput',
         replacement: shared('videoOutput.ts'),
       },
+      {
+        find: '@vspark/shared/looks',
+        replacement: shared('looks.ts'),
+      },
       { find: '@vspark/shared', replacement: shared('types.ts') },
     ],
   },

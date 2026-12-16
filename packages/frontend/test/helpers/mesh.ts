@@ -45,10 +45,17 @@ const MESH_SLICES: Record<string, string> = {
   composeScenes: 'compose_layer',
   nodes: 'scene_node',
   scenes: 'scene_node',
+  themes: 'theme',
+  looks: 'look',
 };
 
 /** Project-scoped collections: the hooks show only the open project's. */
-const PROJECT_SCOPED = new Set(['compose_layer', 'scene_node']);
+const PROJECT_SCOPED = new Set([
+  'compose_layer',
+  'scene_node',
+  'theme',
+  'look',
+]);
 
 /** Each seed is newer than the last, so re-seeding a document replaces it. */
 let seedClock = 0;

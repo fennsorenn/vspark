@@ -53,6 +53,7 @@ const TOPIC_ORDER = [
   'assets',
   'presets',
   'composites',
+  'looks',
   'streaming',
   'obs',
   'audio',
