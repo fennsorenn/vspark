@@ -193,7 +193,7 @@ zwei Modi:
   **Breite** ist, wie breit der Rahmen gezeichnet wird. Ziehe ein Bild aus der
   Asset-Leiste auf den Rahmen, um es zu verwenden.
 
-
+## OBS-Fensteraufnahme {#obs-window-capture}
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein
 (der Link zum Broadcast-Viewer). Das funktioniert gut, aber alle
@@ -217,7 +217,9 @@ Fortschritt. In OBS:
 
 Die Transparenz bleibt erhalten, und das Fenster behält seine volle Bildrate,
 während ein Spiel im Vollbild läuft. Benennst du die Kompositionsszene um,
-ändert sich auch der Fenstertitel — wähle das Fenster in OBS dann neu aus.
+ändert sich auch der Fenstertitel; solange OBS verbunden ist, richtet vspark die
+Fensteraufnahme selbst auf den neuen Titel aus (siehe **Zu OBS hinzufügen**
+weiter unten).
 
 Unabhängig von der Aufnahmeart helfen zwei Einstellungen viel: **begrenze die
 Bildrate deines Spiels** (Limiter im Spiel oder im Grafiktreiber) und aktiviere

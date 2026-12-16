@@ -171,7 +171,7 @@ other layer. It has two modes:
   to fit the layer, so the frame works at any size. **Width** is how wide the
   frame is drawn. Drop an image from the asset drawer onto the frame to use it.
 
-
+## OBS window capture {#obs-window-capture}
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast
 viewer link). That works well, but all Browser Sources in OBS share one
@@ -193,7 +193,8 @@ shows the progress. In OBS:
 
 Transparency is kept, and the window keeps its full frame rate while a
 fullscreen game is running. If you rename the compose scene, the window title
-changes too — pick the window again in OBS.
+changes too; while OBS is connected, vspark points the Window Capture at the
+new title by itself (see **Add to OBS** below).
 
 Independent of the capture method, two settings help a lot: **limit your
 game's frame rate** (in-game limiter or graphics driver), and tick **Shutdown
