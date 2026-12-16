@@ -20,6 +20,7 @@ import {
   type Theme,
   type VarDecl,
   type VarType,
+  type VarDecls,
 } from '@vspark/shared/looks';
 import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
@@ -205,6 +206,10 @@ function AddVar({
   );
 }
 
+/** Order that puts a new variable after every existing one. */
+const nextOrder = (vars: VarDecls): number =>
+  orderedVars(vars).reduce((m, [, d]) => Math.max(m, (d.order ?? 0) + 1), 0);
+
 const newDecl = (type: VarType, order: number): VarDecl => ({
   type,
   order,
@@ -325,7 +330,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
           setThemeField(
             theme.id,
             `vars.${key}`,
-            newDecl(type, orderedVars(theme.vars).length)
+            newDecl(type, nextOrder(theme.vars))
           )
         }
       />
@@ -490,7 +495,7 @@ function LookDeclarations({
       <AddVar
         existing={look.vars}
         onAdd={(key, type) =>
-          setLookField(look.id, `vars.${key}`, newDecl(type, vars.length))
+          setLookField(look.id, `vars.${key}`, newDecl(type, nextOrder(look.vars)))
         }
       />
     </>
