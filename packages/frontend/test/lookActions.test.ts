@@ -14,6 +14,7 @@ import {
   themesNow,
 } from '../src/mesh/looks';
 import {
+  builtinLooksOf,
   elementsUsingLooks,
   removeLooksWithUses,
   saveAsLook,
@@ -187,5 +188,70 @@ describe('removing looks in use', () => {
     });
     // f2 uses plain → asked
     expect(asked).toBe(true);
+  });
+});
+
+describe('widgets using a look', () => {
+  const seed = () =>
+    seedEditor({
+      themes: [theme('cozy', 'a0')],
+      looks: [
+        {
+          id: 'bubbly',
+          themeId: 'cozy',
+          kind: 'chat_overlay',
+          name: 'Bubbly',
+          template: '<div>${vars.x}</div>',
+          css: ':scope { color: red; }',
+          vars: {},
+          order: 'a0',
+        },
+      ],
+      composeLayers: [
+        {
+          id: 'chat',
+          kind: 'html',
+          name: 'Chat',
+          parentId: null,
+          rootComposeSceneId: 'S',
+          config: {
+            composite: { type: 'chat_overlay', parts: { panel: 'chat' } },
+            look: { id: 'bubbly', vars: { gap: '4px' } },
+            template: '',
+            css: '',
+          },
+        },
+      ],
+    });
+
+  it('found through the composite, under its type', () => {
+    seed();
+    const [u] = elementsUsingLooks(new Set(['bubbly']));
+    expect(u).toMatchObject({
+      layerId: 'chat',
+      layerName: 'Chat',
+      slot: 'widget',
+      defaultsKey: 'chat_overlay',
+    });
+    expect(elementsUsingLooks(new Set(['bubbly']))).toHaveLength(1);
+  });
+
+  it('switch: the widget type’s first built-in look, values kept', async () => {
+    seed();
+    await removeLooksWithUses({ lookId: 'bubbly' }, async () => 'switch');
+    expect(cfg('chat').look).toEqual({
+      id: builtinLooksOf('chat_overlay')[0].id,
+      vars: { gap: '4px' },
+    });
+  });
+
+  it('keep: the look’s code becomes the widget’s own', async () => {
+    seed();
+    await removeLooksWithUses({ lookId: 'bubbly' }, async () => 'keep');
+    expect(cfg('chat')).toMatchObject({
+      look: { id: null },
+      template: '<div>${vars.x}</div>',
+      css: ':scope { color: red; }',
+    });
   });
 });
