@@ -615,6 +615,21 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => ownProject(d.projectId),
   },
   {
+    // A project's themes and their looks (@vspark/shared/looks), edited by
+    // tabs (the Looks dock). A look needs its theme.
+    rtype: 'theme',
+    clients: TAB_AUTHORED,
+    table: 'themes',
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
+    rtype: 'look',
+    clients: TAB_AUTHORED,
+    table: 'looks',
+    persists: (d) =>
+      ownProject(d.projectId) && rowExists('themes', d.themeId),
+  },
+  {
     // A project of this install: name, description and the active switch
     // (plan: dev-notes/plans/project-activation.md). Switching it brings every
     // runtime in line; a new active project is announced to plugins; a removed

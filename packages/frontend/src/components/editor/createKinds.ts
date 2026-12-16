@@ -31,7 +31,9 @@ import {
   type LucideIcon,
   Frame,
 } from 'lucide-react';
-import { FRAME_DEFAULTS } from './composeFrame';
+import { FRAME_LOOK_IDS, defaultLookFor } from '@vspark/shared/looks';
+import { applyFrameImage as applyFrameImageTo } from './composeFrame';
+import { looksNow, themesNow } from '../../mesh/looks';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneNodesNow } from '../../mesh/nodes';
 
@@ -457,7 +459,14 @@ export async function createLayer(
           : kind === 'audio'
             ? { autoplay: false, loop: false, muted: false, volume: 1 }
             : kind === 'frame'
-              ? { ...FRAME_DEFAULTS }
+              ? {
+                  look: {
+                    id:
+                      defaultLookFor('frame', themesNow(), null) ??
+                      FRAME_LOOK_IDS.solid,
+                    vars: {},
+                  },
+                }
               : {};
 
   // Scene includes default to the first OTHER compose scene; reassign in
@@ -534,8 +543,8 @@ export function assetLayerKind(
 /** Make an image asset a frame layer's 9-slice image (and switch the frame
  *  to image mode). */
 export function applyFrameImage(layerId: string, assetId: string): void {
-  commitLayerPath(layerId, 'assetId', assetId);
-  commitLayerPath(layerId, 'config.mode', 'image');
+  const layer = composeLayersNow().find((l) => l.id === layerId);
+  if (layer) applyFrameImageTo(layer, assetId, looksNow());
 }
 
 export async function dropAssetIntoCompose(

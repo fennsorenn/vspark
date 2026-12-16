@@ -1,0 +1,318 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BUILTIN_FRAME_LOOKS,
+  FRAME_LOOK_IDS,
+  compatible,
+  cssValue,
+  findLook,
+  orderedVars,
+  sortThemes,
+  defaultLookFor,
+  frameConfigWithLook,
+  legacyFrameLook,
+  lookRootProps,
+  looksForPicker,
+  resolveLookVars,
+  type Look,
+  type Theme,
+} from '../src/looks';
+
+const theme = (
+  id: string,
+  order: string,
+  vars: Theme['vars'] = {},
+  defaults: Theme['defaults'] = {}
+): Theme => ({
+  id,
+  projectId: 'p',
+  name: id.toUpperCase(),
+  sourceId: '',
+  version: '',
+  order,
+  own: false,
+  vars,
+  defaults,
+});
+
+const look: Look = {
+  id: 'L',
+  themeId: 'a',
+  kind: 'frame',
+  name: 'Window',
+  template: '',
+  css: '',
+  vars: {
+    color: { type: 'color', ref: 'accent', default: '#ffffff', order: 0 },
+    title: { type: 'text', default: '{name}', order: 1 },
+    size: { type: 'length', ref: 'size', order: 2 },
+  },
+};
+
+describe('resolveLookVars — theme → look → element', () => {
+  const a = theme('a', 'b', { accent: { type: 'color', default: '#ff8800' } });
+  const b = theme('b', 'a', { accent: { type: 'color', default: '#00ff00' } });
+
+  it('a theme look reads its own theme, not the topmost', () => {
+    const [color] = resolveLookVars(look, {}, [b, a]);
+    expect(color).toMatchObject({ value: '#ff8800', source: 'theme' });
+    expect(color.theme).toEqual({ id: 'a', name: 'A', key: 'accent' });
+  });
+
+  it('a built-in look reads the topmost theme defining the variable', () => {
+    const builtin = { ...look, themeId: null };
+    expect(resolveLookVars(builtin, {}, [b, a])[0].value).toBe('#00ff00');
+  });
+
+  it('the look’s own value beats the theme, the element beats both', () => {
+    const own = {
+      ...look,
+      vars: { ...look.vars, color: { ...look.vars.color, value: '#123456' } },
+    };
+    expect(resolveLookVars(own, {}, [a])[0]).toMatchObject({
+      value: '#123456',
+      source: 'look',
+    });
+    const el = resolveLookVars(own, { color: '#abcdef' }, [a])[0];
+    expect(el).toMatchObject({
+      value: '#abcdef',
+      source: 'element',
+      bound: '#123456',
+      boundSource: 'look',
+    });
+  });
+
+  it('null on the element means unset (reset)', () => {
+    expect(resolveLookVars(look, { color: null }, [a])[0].source).toBe('theme');
+  });
+
+  it('falls back to the default, then to nothing', () => {
+    const r = resolveLookVars(look, {}, []);
+    expect(r[0]).toMatchObject({ value: '#ffffff', source: 'default' });
+    expect(r[2]).toMatchObject({ value: null, source: 'fallback' });
+  });
+
+  it('replaces {name} with the element’s name', () => {
+    expect(resolveLookVars(look, {}, [], { name: 'Guest' })[1].value).toBe(
+      'Guest'
+    );
+  });
+
+  it('ignores a theme variable of an incompatible type', () => {
+    const bad = theme('a', 'a', { accent: { type: 'length', default: '4px' } });
+    expect(resolveLookVars(look, {}, [bad])[0].source).toBe('default');
+  });
+});
+
+describe('CSS values', () => {
+  const url = (id: string) =>
+    id === 'img' ? '/uploads/p/images/a b.png' : null;
+  it('formats each type', () => {
+    expect(cssValue(4, 'length', url)).toBe('4px');
+    expect(cssValue('4', 'length', url)).toBe('4px');
+    expect(cssValue('1em', 'length', url)).toBe('1em');
+    expect(cssValue('He said "hi"', 'text', url)).toBe('"He said \\"hi\\""');
+    expect(cssValue('img', 'image', url)).toBe(
+      'url("/uploads/p/images/a b.png")'
+    );
+    expect(cssValue('gone', 'image', url)).toBe('none');
+    expect(cssValue(true, 'toggle', url)).toBe('1');
+    expect(cssValue(null, 'color', url)).toBeNull();
+  });
+
+  it('root props: custom properties, toggle attributes, template values', () => {
+    const r = resolveLookVars(
+      {
+        themeId: null,
+        vars: {
+          fill: { type: 'toggle', default: true },
+          image: { type: 'image', default: 'img' },
+        },
+      },
+      {},
+      []
+    );
+    const p = lookRootProps(r, url);
+    expect(p.style).toEqual({
+      '--fill': '1',
+      '--image': 'url("/uploads/p/images/a b.png")',
+    });
+    expect(p.data).toEqual({ 'data-fill': '' });
+    expect(p.vars).toEqual({ fill: true, image: '/uploads/p/images/a b.png' });
+  });
+});
+
+describe('defaults and the picker follow the theme order', () => {
+  const top = theme('top', 'a', {}, { image: 'L1' });
+  const mid = theme('mid', 'b', {}, { frame: null, image: 'L2' });
+  it('the topmost theme naming a default wins, null is “none”', () => {
+    expect(defaultLookFor('image', [mid, top], 'builtin')).toBe('L1');
+    expect(defaultLookFor('frame', [mid, top], 'builtin')).toBeNull();
+    expect(defaultLookFor('video', [mid, top], 'builtin')).toBe('builtin');
+  });
+  it('lists theme looks in theme order, built-ins last', () => {
+    const looks: Look[] = [
+      { ...look, id: 'x', themeId: 'mid' },
+      { ...look, id: 'y', themeId: 'top' },
+    ];
+    const groups = looksForPicker('frame', looks, [mid, top]);
+    expect(groups.map((g) => g.theme?.id ?? 'builtin')).toEqual([
+      'top',
+      'mid',
+      'builtin',
+    ]);
+    expect(groups[2].looks).toHaveLength(BUILTIN_FRAME_LOOKS.length);
+  });
+});
+
+describe('frames from before looks', () => {
+  it('a style becomes its built-in look, keeping only changed values', () => {
+    expect(
+      legacyFrameLook(
+        { style: 'dashed', color: '#ff0000', thickness: 8, radius: 4 },
+        null
+      )
+    ).toEqual({
+      look: {
+        id: FRAME_LOOK_IDS.dashed,
+        vars: { color: '#ff0000', radius: '4px' },
+      },
+    });
+    expect(legacyFrameLook({}, null).look).toEqual({
+      id: FRAME_LOOK_IDS.solid,
+      vars: {},
+    });
+  });
+  it('gradient keeps its second colour', () => {
+    expect(
+      legacyFrameLook({ style: 'gradient', color2: '#222222' }, null).look.vars
+    ).toEqual({ color2: '#222222' });
+  });
+  it('image mode takes the layer’s asset and 9-slice settings', () => {
+    expect(
+      legacyFrameLook(
+        {
+          mode: 'image',
+          slice: [12, 30, 30, 30],
+          width: 20,
+          repeat: 'round',
+          fill: true,
+        },
+        'asset1'
+      ).look
+    ).toEqual({
+      id: FRAME_LOOK_IDS.image,
+      vars: {
+        image: 'asset1',
+        slice: '12 30 30 30',
+        width: '20px',
+        repeat: 'round',
+        fill: true,
+      },
+    });
+  });
+  it('custom declarations become the frame’s own code', () => {
+    const r = legacyFrameLook(
+      { style: 'custom', css: 'border: 3px solid blue' },
+      null
+    );
+    expect(r.look.id).toBeNull();
+    expect(r.css).toContain(':scope {');
+    expect(r.css).toContain('border: 3px solid blue');
+  });
+  it('the whole config: old fields out, other fields kept, idempotent', () => {
+    const next = frameConfigWithLook(
+      { style: 'glow', color: '#00ff00', opacity: 0.5 },
+      null
+    )!;
+    expect(next).toEqual({
+      opacity: 0.5,
+      look: { id: FRAME_LOOK_IDS.glow, vars: { color: '#00ff00' } },
+    });
+    expect(frameConfigWithLook(next, null)).toBeNull();
+  });
+});
+
+describe('edges', () => {
+  const none = () => null;
+  it('plain values, empty values, unknown files', () => {
+    expect(cssValue('#fff', 'color', none)).toBe('#fff');
+    expect(cssValue(2, 'number', none)).toBe('2');
+    expect(cssValue('', 'image', none)).toBe('none');
+    expect(cssValue(null, 'toggle', none)).toBe('0');
+    expect(cssValue(false, 'toggle', none)).toBe('0');
+    expect(cssValue('a\nb', 'text', none)).toBe('"a\\a b"');
+  });
+  it('finds project looks first, then built-ins', () => {
+    expect(findLook(null, [])).toBeUndefined();
+    expect(findLook('L', [look])).toBe(look);
+    expect(findLook(FRAME_LOOK_IDS.glow, [])?.name).toBe('glow');
+    expect(findLook('gone', [look])).toBeUndefined();
+  });
+  it('type compatibility of theme variables', () => {
+    expect(compatible('number', 'length')).toBe(true);
+    expect(compatible('font', 'text')).toBe(true);
+    expect(compatible('enum', 'text')).toBe(true);
+    expect(compatible('color', 'text')).toBe(false);
+  });
+  it('variables without order sort by key; themes by order', () => {
+    expect(
+      orderedVars({ b: { type: 'text' }, a: { type: 'text' } }).map(([k]) => k)
+    ).toEqual(['a', 'b']);
+    expect(
+      sortThemes([theme('x', 'b'), theme('y', 'a'), theme('z', 'b')]).map(
+        (t) => t.id
+      )
+    ).toEqual(['y', 'x', 'z']);
+  });
+  it('a theme look whose theme lacks the variable uses its default', () => {
+    expect(resolveLookVars(look, {}, [theme('a', 'a')])[0].source).toBe(
+      'default'
+    );
+    expect(resolveLookVars(look, {}, [])[0].source).toBe('default');
+  });
+  it('old frames with odd values', () => {
+    expect(
+      legacyFrameLook({ style: 'nope', thickness: -3 }, null).look
+    ).toEqual({
+      id: FRAME_LOOK_IDS.solid,
+      vars: { thickness: '0px' },
+    });
+    expect(
+      legacyFrameLook(
+        { mode: 'image', repeat: 'sideways', slice: [1, 2] },
+        null
+      ).look
+    ).toEqual({
+      id: FRAME_LOOK_IDS.image,
+      vars: {},
+    });
+    expect(legacyFrameLook({ style: 'custom' }, null).css).toContain(
+      ':scope {'
+    );
+    expect(frameConfigWithLook({ mode: 'image' }, 'a')!.look).toEqual({
+      id: FRAME_LOOK_IDS.image,
+      vars: { image: 'a' },
+    });
+    expect(
+      frameConfigWithLook({ style: 'custom', css: 'x: y' }, null)
+    ).toMatchObject({ template: '' });
+  });
+  it('lookRootProps: no image, toggle off', () => {
+    const r = resolveLookVars(
+      {
+        themeId: null,
+        vars: {
+          fill: { type: 'toggle' },
+          image: { type: 'image' },
+          n: { type: 'number' },
+        },
+      },
+      {},
+      []
+    );
+    const p = lookRootProps(r, none);
+    expect(p.data).toEqual({});
+    expect(p.vars).toEqual({ fill: false, image: null, n: null });
+    expect(p.style).toEqual({ '--fill': '0', '--image': 'none' });
+  });
+});

@@ -125,6 +125,8 @@ carried the original copy; this table is the durable source of truth.)
 | Dissolve (a composite) | Auflösen |
 | Named trigger | Benannter Auslöser |
 | Template (a widget's look: preset or custom code) | Design (*Eigenes* when custom) |
+| Look (a reusable design of an element kind, themes plan) | Design (*Eigenes* when custom code) |
+| Theme (a project's set of looks) | Theme |
 
 **Decided (user):** a composite is a *Widget* in German (neuter: *das Widget*, *eines Widgets*) — the term German streamers know from alert/chat widgets, chosen over the literal *Baugruppe*. The other three composite rows (Teil, Auflösen, Benannter Auslöser) were chosen by Claude on `feature/composites` and are not yet confirmed by the user.
 
@@ -145,7 +147,7 @@ carried the original copy; this table is the durable source of truth.)
 | On air | Auf Sendung |
 | Emotion overlap (Expression Limits rule) | Emotionsüberlappung |
 
-*Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user. So was *Design* for a widget's Template setting (chosen by Claude, 2026-12-06): *Vorlage* already means Preset, so it is not used here.
+*Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user. So was *Design* for a widget's Template setting (chosen by Claude, 2026-12-06): *Vorlage* already means Preset, so it is not used here. *Design* for a Look and *Theme* for a Theme were chosen by Claude (2026-12-16, themes plan), extending that choice; not confirmed by the user.
 
 The audio-output rows (*Tonausgabe*, *Tonseite*, *Ausgabefenster*, *Ausgabegerät*, *Auf Sendung*) were chosen by Claude on `feature/audio-output` and are not yet confirmed by the user.
 

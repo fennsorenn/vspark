@@ -158,20 +158,25 @@ markup itself.
 
 A **Frame** layer draws only a frame around its box — put it over a camera view
 or an image to frame it. Add one from the Create palette, then size it like any
-other layer. It has two modes:
+other layer. The frame is drawn inside the layer's box.
 
-- **Style (CSS)** — pick **Solid**, **Dashed**, **Double**, **Glow** or
-  **Gradient**, then the **Colour** (two for a gradient), the **Thickness** and
-  the **Corners** (rounding; a gradient frame always has square corners). With
-  **Custom CSS** you write the frame's CSS yourself, for example
-  `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
-- **9-slice image** — use a picture of a frame. **Slice** says how many pixels
+Pick the frame's **Look**: the looks of your project's themes come first, then
+the built-in ones — **Solid**, **Dashed**, **Double**, **Glow**, **Gradient**
+and **9-slice image**. Below the look you set its values, such as **Colour**,
+**Thickness** and **Corners** (a gradient frame always has square corners).
+The icon next to each value shows where it comes from; see
+**Looks & themes** in the help — hover it for details, click it to undo your own change.
+
+- **9-slice image** uses a picture of a frame. **Slice** says how many pixels
   of the picture's top, right, bottom and left edge are the corners and sides:
   the corners keep their shape, the sides stretch (or repeat, under **Sides**)
   to fit the layer, so the frame works at any size. **Width** is how wide the
-  frame is drawn. Drop an image from the asset drawer onto the frame to use it.
+  frame is drawn. Drop an image from the asset drawer onto a frame to use it.
+- **Edit code** turns the frame into your own code (**Custom**), starting from
+  the look's: CSS where `:scope` is the frame's box, and optionally an HTML
+  template — for example a window title bar showing `${vars.title}`.
 
-
+## OBS window capture {#obs-window-capture}
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast
 viewer link). That works well, but all Browser Sources in OBS share one
@@ -193,7 +198,8 @@ shows the progress. In OBS:
 
 Transparency is kept, and the window keeps its full frame rate while a
 fullscreen game is running. If you rename the compose scene, the window title
-changes too — pick the window again in OBS.
+changes too; while OBS is connected, vspark points the Window Capture at the
+new title by itself (see **Add to OBS** below).
 
 Independent of the capture method, two settings help a lot: **limit your
 game's frame rate** (in-game limiter or graphics driver), and tick **Shutdown

@@ -31,6 +31,7 @@
     "./live2d": "./src/live2d.ts",
     "./actions": "./src/actions.ts",
     "./composites": "./src/composites.ts",
+    "./looks": "./src/looks.ts",
     "./variables": "./src/variables.ts",
     "./visemes": "./src/visemes.ts"
   },

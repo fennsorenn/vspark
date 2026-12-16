@@ -143,35 +143,6 @@
     "orderForward": "Forward",
     "orderFront": "Front",
     "sectionFrame": "Frame",
-    "frame": {
-      "mode": "Mode",
-      "modeCss": "Style (CSS)",
-      "modeImage": "9-slice image",
-      "style": "Style",
-      "styles": {
-        "solid": "Solid",
-        "dashed": "Dashed",
-        "double": "Double",
-        "glow": "Glow",
-        "gradient": "Gradient",
-        "custom": "Custom CSS"
-      },
-      "color": "Colour",
-      "thickness": "Thickness",
-      "radius": "Corners",
-      "cssHint": "CSS declarations for the frame’s box, e.g. border, border-radius, box-shadow, outline.",
-      "image": "Image",
-      "slice": "Slice — how many pixels of the image’s top, right, bottom and left edge are corners and sides",
-      "width": "Width",
-      "repeat": "Sides",
-      "repeats": {
-        "stretch": "Stretch",
-        "repeat": "Repeat",
-        "round": "Repeat (fit)",
-        "space": "Repeat (spaced)"
-      },
-      "fill": "Show the image’s middle too"
-    },
     "anchor": {
       "top-left": "Top-left",
       "top-center": "Top",

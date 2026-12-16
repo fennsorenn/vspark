@@ -1,0 +1,60 @@
+{
+  "look": "Look",
+  "picker": {
+    "custom": "Custom (own code)",
+    "none": "None",
+    "builtin": "Built-in"
+  },
+  "builtin": {
+    "frame": {
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "double": "Double",
+      "glow": "Glow",
+      "gradient": "Gradient",
+      "image": "9-slice image"
+    }
+  },
+  "var": {
+    "color": "Colour",
+    "color2": "Second colour",
+    "thickness": "Thickness",
+    "radius": "Corners",
+    "image": "Image",
+    "slice": "Slice (T R B L)",
+    "width": "Width",
+    "repeat": "Sides",
+    "fill": "Show middle",
+    "title": "Title"
+  },
+  "option": {
+    "repeat": {
+      "stretch": "Stretch",
+      "repeat": "Repeat",
+      "round": "Repeat (fit)",
+      "space": "Repeat (spaced)"
+    }
+  },
+  "source": {
+    "own": {
+      "element": "Set on this element",
+      "look": "Set on this look",
+      "theme": "Set on this theme"
+    },
+    "boundTheme": "From theme {{theme}}: {{key}} = {{value}}",
+    "boundLook": "From the look: {{value}}",
+    "boundNone": "Not set",
+    "resetTo": "click to go back to: {{bound}}",
+    "resetLook": "click to follow the theme or the look's default again"
+  },
+  "lengthTip": "A size: a plain number gets px added; em, %, rem and other units work too.",
+  "noImage": "(no image)",
+  "editCode": "Edit code",
+  "editCodeTip": "Turn this into your own code (Custom), starting from the look's code. The element then no longer follows the look.",
+  "showCode": "Show code",
+  "hideCode": "Hide code",
+  "cssLabel": "CSS (:scope is the element's box)",
+  "templateLabel": "Template (optional HTML, htm syntax)",
+  "codeHint": "Variables: var(--name) in the CSS, ${vars.name} in the template; ${name} is the element's name and <${Content} /> its content.",
+  "help": "Looks: where each value comes from, and your own code"
+}

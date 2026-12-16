@@ -1,0 +1,60 @@
+{
+  "look": "Design",
+  "picker": {
+    "custom": "Eigenes (eigener Code)",
+    "none": "Keiner",
+    "builtin": "Mitgeliefert"
+  },
+  "builtin": {
+    "frame": {
+      "solid": "Durchgezogen",
+      "dashed": "Gestrichelt",
+      "double": "Doppelt",
+      "glow": "Leuchten",
+      "gradient": "Verlauf",
+      "image": "9-Slice-Bild"
+    }
+  },
+  "var": {
+    "color": "Farbe",
+    "color2": "Zweite Farbe",
+    "thickness": "Stärke",
+    "radius": "Ecken",
+    "image": "Bild",
+    "slice": "Ränder (O R U L)",
+    "width": "Breite",
+    "repeat": "Seiten",
+    "fill": "Mitte zeigen",
+    "title": "Titel"
+  },
+  "option": {
+    "repeat": {
+      "stretch": "Strecken",
+      "repeat": "Wiederholen",
+      "round": "Wiederholen (passend)",
+      "space": "Wiederholen (mit Abstand)"
+    }
+  },
+  "source": {
+    "own": {
+      "element": "An diesem Element gesetzt",
+      "look": "An diesem Design gesetzt",
+      "theme": "An diesem Theme gesetzt"
+    },
+    "boundTheme": "Aus dem Theme {{theme}}: {{key}} = {{value}}",
+    "boundLook": "Aus dem Design: {{value}}",
+    "boundNone": "Nicht gesetzt",
+    "resetTo": "Klicken, um zurückzusetzen auf: {{bound}}",
+    "resetLook": "Klicken, um wieder dem Theme oder dem Standard des Designs zu folgen"
+  },
+  "lengthTip": "Eine Größe: an eine reine Zahl wird px angehängt; em, %, rem und andere Einheiten gehen auch.",
+  "noImage": "(kein Bild)",
+  "editCode": "Code bearbeiten",
+  "editCodeTip": "Macht daraus deinen eigenen Code (Eigenes), ausgehend vom Code des Designs. Das Element folgt dem Design danach nicht mehr.",
+  "showCode": "Code zeigen",
+  "hideCode": "Code ausblenden",
+  "cssLabel": "CSS (:scope ist der Rahmen des Elements)",
+  "templateLabel": "Template (optionales HTML, htm-Syntax)",
+  "codeHint": "Variablen: var(--name) im CSS, ${vars.name} im Template; ${name} ist der Name des Elements und <${Content} /> sein Inhalt.",
+  "help": "Designs: woher jeder Wert kommt, und eigener Code"
+}

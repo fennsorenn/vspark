@@ -1,0 +1,183 @@
+/**
+ * An element's look in its properties: the look picker, the look's variables
+ * with their source icons, and — for Custom — the element's own template and
+ * CSS. Frames use it (and, from phase 3 of the themes plan, every element
+ * that carries a frame).
+ */
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { LookRef, ResolvedVar, VarValue } from '@vspark/shared/looks';
+import { LookPicker } from './LookPicker';
+import { LookVarsEditor } from './LookVarsEditor';
+import { useEffectiveLook } from './LookView';
+import { HelpButton } from '../../help/HelpButton';
+
+const area: React.CSSProperties = {
+  width: '100%',
+  minHeight: 70,
+  fontFamily: 'monospace',
+  fontSize: 11,
+  background: '#1a1a1a',
+  color: '#ddd',
+  border: '1px solid #333',
+  borderRadius: 4,
+  padding: 6,
+  boxSizing: 'border-box',
+  resize: 'vertical',
+};
+
+/** A code field committing on blur (half-typed CSS would flash broken
+ *  frames). */
+function CodeArea({
+  className,
+  value,
+  onCommit,
+  placeholder,
+}: {
+  className: string;
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <textarea
+      className={`vs-look-code ${className}`}
+      value={draft ?? value}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null && draft !== value) onCommit(draft);
+        setDraft(null);
+      }}
+      style={area}
+    />
+  );
+}
+
+export function LookSection({
+  kind,
+  lookRef,
+  own,
+  name,
+  vsPrefix,
+  onPick,
+  onWrite,
+  onPreview,
+  extra,
+  allowNone,
+}: {
+  kind: string;
+  lookRef: LookRef | undefined;
+  own: { template?: string; css?: string };
+  name: string;
+  /** `vs-` handle prefix (`vs-frame` → `vs-frame-look`, `vs-frame-css`). */
+  vsPrefix: string;
+  onPick: (id: string | null) => void;
+  /** Write a field inside the element's look config: `look.vars.<key>`,
+   *  `template`, `css`. */
+  onWrite: (path: string, value: unknown) => void;
+  onPreview: (path: string, value: unknown) => void;
+  extra?: (r: ResolvedVar) => ReactNode;
+  allowNone?: boolean;
+}) {
+  const { t } = useTranslation('looks');
+  const eff = useEffectiveLook(lookRef, own, name);
+  const custom = !eff.look;
+  const [codeOpen, setCodeOpen] = useState(false);
+  const setVar = (key: string, v: VarValue) => onWrite(`look.vars.${key}`, v);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ width: 86, flexShrink: 0, fontSize: 12, color: '#aaa' }}>
+          {t('look')}
+        </span>
+        <LookPicker
+          kind={kind}
+          className={`${vsPrefix}-look`}
+          value={lookRef?.id ?? null}
+          onPick={onPick}
+          allowNone={allowNone}
+        />
+        <HelpButton topic="looks" anchor="sources" tip={t('help')} />
+      </div>
+      {!(allowNone && !lookRef) && (
+        <LookVarsEditor
+          resolved={eff.resolved}
+          level="element"
+          onSet={setVar}
+          onReset={(key) => setVar(key, null)}
+          onPreview={(key, v) => onPreview(`look.vars.${key}`, v)}
+          extra={extra}
+        />
+      )}
+      {!custom && (
+        <button
+          type="button"
+          className={`vs-look-edit-code ${vsPrefix}-edit-code`}
+          title={t('editCodeTip')}
+          onClick={() => {
+            onPick(null);
+            setCodeOpen(true);
+          }}
+          style={{
+            alignSelf: 'flex-start',
+            background: '#2a2a2a',
+            border: '1px solid #3a3a3a',
+            color: '#bbb',
+            borderRadius: 4,
+            padding: '2px 8px',
+            fontSize: 11,
+            cursor: 'pointer',
+          }}
+        >
+          {t('editCode')}
+        </button>
+      )}
+      {custom && !(allowNone && !lookRef) && (
+        <>
+          <button
+            type="button"
+            className={`vs-look-code-toggle ${vsPrefix}-code-toggle`}
+            onClick={() => setCodeOpen((o) => !o)}
+            style={{
+              alignSelf: 'flex-start',
+              background: 'none',
+              border: 'none',
+              color: '#8ab',
+              padding: 0,
+              fontSize: 11,
+              cursor: 'pointer',
+            }}
+          >
+            {codeOpen ? t('hideCode') : t('showCode')}
+          </button>
+          {codeOpen && (
+            <>
+              <div style={{ fontSize: 11, color: '#999' }}>{t('cssLabel')}</div>
+              <CodeArea
+                className={`vs-look-css ${vsPrefix}-css`}
+                value={own.css ?? ''}
+                placeholder=":scope { border: 4px solid var(--color); }"
+                onCommit={(v) => onWrite('css', v)}
+              />
+              <div style={{ fontSize: 11, color: '#999' }}>
+                {t('templateLabel')}
+              </div>
+              <CodeArea
+                className={`vs-look-template ${vsPrefix}-template`}
+                value={own.template ?? ''}
+                placeholder={
+                  '<div className="bar">${vars.title}</div><${Content} />'
+                }
+                onCommit={(v) => onWrite('template', v)}
+              />
+              <div style={{ fontSize: 11, color: '#888' }}>{t('codeHint')}</div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

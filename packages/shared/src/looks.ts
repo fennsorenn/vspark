@@ -1,0 +1,597 @@
+/**
+ * Looks and themes (plan: dev-notes/plans/themes.md).
+ *
+ * A **look** is a reusable design for one kind of element — a frame, later a
+ * chat overlay, a widget, a text style: an htm template (may be empty), a
+ * stylesheet scoped to the element, and typed **variables**. A **theme** is a
+ * project's named, ordered set of looks plus theme variables (a palette) and
+ * per-kind defaults.
+ *
+ * An element *refers* to a look (`LookRef`: the look's id and the element's
+ * own values). Values resolve element → look → theme → fallback:
+ *  - the element's value, when it set one;
+ *  - else the look's variable: a reference to a theme variable (`ref`) when
+ *    that theme defines it, else its `default`.
+ * A theme's look reads its own theme; a built-in look reads the topmost theme
+ * defining the variable (user decision 2026-12-16).
+ *
+ * The CSS sees every variable as a custom property `--<key>` on the look's
+ * root, the template as `vars.<key>`; a `toggle` is also a `data-<key>`
+ * attribute on the root, so CSS can switch on it (`:scope[data-fill]`).
+ */
+import { withPx } from './composites.js';
+
+export type VarType =
+  | 'color'
+  | 'length'
+  | 'number'
+  | 'font'
+  | 'text'
+  | 'enum'
+  | 'toggle'
+  | 'image';
+
+export type VarValue = string | number | boolean | null;
+
+/** One variable of a look or a theme. */
+export interface VarDecl {
+  type: VarType;
+  /** Shown name; built-in looks leave it out and use
+   *  `looks:var.<key>` translations. */
+  label?: string;
+  /** Position in the editor (ascending). */
+  order?: number;
+  /** The value when nothing else gives one (a theme variable: its value). */
+  default?: VarValue;
+  /** Look variables: the theme variable this one follows (its key). */
+  ref?: string;
+  /** Look variables: the look's own value, overriding its theme (set in the
+   *  look editor; `null` / absent: follow the theme, else `default`). */
+  value?: VarValue;
+  /** `enum`: the choices. */
+  options?: string[];
+  /** `color`: transparency allowed. */
+  alpha?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** Editor group (`looks:group.<group>`): colours, text, spacing, … */
+  group?: string;
+}
+
+export type VarDecls = Record<string, VarDecl>;
+
+/** What a look styles. Plugin kinds are `<plugin>:<type>`. */
+export type LookKind = string;
+
+export interface Look {
+  id: string;
+  /** null: built in. */
+  themeId: string | null;
+  kind: LookKind;
+  name: string;
+  /** htm body; empty: the element's content goes straight into the root. */
+  template: string;
+  /** Scoped to the look's root (`:scope` is the root). */
+  css: string;
+  vars: VarDecls;
+  /** Order within its theme (fractional index). */
+  order?: string;
+}
+
+export interface Theme {
+  id: string;
+  projectId: string;
+  name: string;
+  /** Identity of an imported theme across versions; the own theme's is ''. */
+  sourceId: string;
+  version: string;
+  /** Position in the project's theme list (fractional index). */
+  order: string;
+  /** The project's own theme ("Save as look" lands there). */
+  own: boolean;
+  vars: VarDecls;
+  /** Element kind → the look new elements of that kind start with; null: none. */
+  defaults: Record<string, string | null>;
+}
+
+/** An element's look: which one, and the element's own values. `id: null`:
+ *  Custom — the element's own template / css, with `vars` as its variables. */
+export interface LookRef {
+  id: string | null;
+  vars?: Record<string, VarValue>;
+  /** Custom only: the variables the element's own code declares. */
+  decls?: VarDecls;
+}
+
+/** Where a value comes from: the element's own; the look's own (`value`);
+ *  the theme (`ref`); the look's fallback (`default`); nothing. */
+export type VarSource = 'element' | 'look' | 'theme' | 'default' | 'fallback';
+
+export interface ResolvedVar {
+  key: string;
+  decl: VarDecl;
+  value: VarValue;
+  source: VarSource;
+  /** `theme`: which theme and variable it came from. */
+  theme?: { id: string; name: string; key: string };
+  /** What the value would be without the element's own (for the tooltip and
+   *  reset): the look's or theme's value. */
+  bound: VarValue;
+  boundSource: Exclude<VarSource, 'element'>;
+  boundTheme?: { id: string; name: string; key: string };
+}
+
+const byOrder = <T extends { order?: string }>(a: T, b: T) =>
+  (a.order ?? '') < (b.order ?? '')
+    ? -1
+    : (a.order ?? '') > (b.order ?? '')
+      ? 1
+      : 0;
+
+/** Themes top first. */
+export function sortThemes(themes: readonly Theme[]): Theme[] {
+  return [...themes].sort(byOrder);
+}
+
+/** A look's variables in editor order. */
+export function orderedVars(vars: VarDecls): [string, VarDecl][] {
+  return Object.entries(vars).sort(
+    ([ak, a], [bk, b]) =>
+      (a.order ?? 0) - (b.order ?? 0) || ak.localeCompare(bk)
+  );
+}
+
+/**
+ * The variables of `look` for an element (`own`: the element's values),
+ * given the project's themes top first. `ctx.name` replaces `{name}` in text
+ * values.
+ */
+export function resolveLookVars(
+  look: Pick<Look, 'themeId' | 'vars'>,
+  own: Record<string, VarValue> | undefined,
+  themes: readonly Theme[],
+  ctx: { name?: string } = {}
+): ResolvedVar[] {
+  const out: ResolvedVar[] = [];
+  const owning = look.themeId
+    ? themes.find((t) => t.id === look.themeId)
+    : undefined;
+  for (const [key, decl] of orderedVars(look.vars)) {
+    let bound: VarValue = decl.default ?? null;
+    let boundSource: ResolvedVar['boundSource'] =
+      decl.default === undefined || decl.default === null
+        ? 'fallback'
+        : 'default';
+    let boundTheme: ResolvedVar['boundTheme'];
+    if (decl.ref) {
+      const from = look.themeId
+        ? owning && owning.vars[decl.ref]
+          ? owning
+          : undefined
+        : themes.find((t) => t.vars[decl.ref!] !== undefined);
+      const tv = from?.vars[decl.ref];
+      if (from && tv && isSet(tv.default) && compatible(tv.type, decl.type)) {
+        bound = tv.default!;
+        boundSource = 'theme';
+        boundTheme = { id: from.id, name: from.name, key: decl.ref };
+      }
+    }
+    if (isSet(decl.value)) {
+      bound = decl.value!;
+      boundSource = 'look';
+      boundTheme = undefined;
+    }
+    const has = own != null && isSet(own[key]);
+    const raw = has ? own![key] : bound;
+    out.push({
+      key,
+      decl,
+      value: withName(raw, decl, ctx),
+      source: has ? 'element' : boundSource,
+      theme: has ? undefined : boundTheme,
+      bound: withName(bound, decl, ctx),
+      boundSource,
+      boundTheme,
+    });
+  }
+  return out;
+}
+
+const isSet = (v: VarValue | undefined): boolean =>
+  v !== undefined && v !== null;
+
+/** Whether a theme variable of type `from` can feed a look variable of type
+ *  `to` (fonts and text are both strings, a number can be a length). */
+export function compatible(from: VarType, to: VarType): boolean {
+  if (from === to) return true;
+  if (to === 'length' && from === 'number') return true;
+  if (to === 'text' && (from === 'font' || from === 'enum')) return true;
+  return false;
+}
+
+function withName(
+  v: VarValue,
+  decl: VarDecl,
+  ctx: { name?: string }
+): VarValue {
+  if (decl.type === 'text' && typeof v === 'string' && v.includes('{name}'))
+    return v.split('{name}').join(ctx.name ?? '');
+  return v;
+}
+
+const cssString = (s: string) =>
+  `"${s.replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a ')}"`;
+
+/** A variable's value as CSS. `assetUrl` turns an image's asset id into its
+ *  URL (null: no such file). */
+export function cssValue(
+  v: VarValue,
+  type: VarType,
+  assetUrl: (id: string) => string | null
+): string | null {
+  if (v === null || v === undefined || v === '') {
+    if (type === 'image') return 'none';
+    if (type === 'toggle') return '0';
+    return null;
+  }
+  switch (type) {
+    case 'length':
+      return typeof v === 'number' ? `${v}px` : withPx(String(v));
+    case 'toggle':
+      return v ? '1' : '0';
+    case 'image': {
+      const url = assetUrl(String(v));
+      return url ? `url(${cssString(url)})` : 'none';
+    }
+    case 'text':
+      return cssString(String(v));
+    default:
+      return String(v);
+  }
+}
+
+/** The root's style (custom properties) and data attributes (toggles), and
+ *  the values the template sees (`vars`; an image is its URL). */
+export function lookRootProps(
+  resolved: readonly ResolvedVar[],
+  assetUrl: (id: string) => string | null
+): {
+  style: Record<string, string>;
+  data: Record<string, string>;
+  vars: Record<string, VarValue>;
+} {
+  const style: Record<string, string> = {};
+  const data: Record<string, string> = {};
+  const vars: Record<string, VarValue> = {};
+  for (const r of resolved) {
+    const css = cssValue(r.value, r.decl.type, assetUrl);
+    if (css !== null) style[`--${r.key}`] = css;
+    if (r.decl.type === 'toggle' && r.value) data[`data-${r.key}`] = '';
+    vars[r.key] =
+      r.decl.type === 'image' && typeof r.value === 'string' && r.value
+        ? assetUrl(r.value)
+        : r.decl.type === 'toggle'
+          ? !!r.value
+          : r.value;
+  }
+  return { style, data, vars };
+}
+
+/** The element's look, or the built-in default for its kind. */
+export function findLook(
+  id: string | null | undefined,
+  looks: readonly Look[]
+): Look | undefined {
+  if (!id) return undefined;
+  return (
+    looks.find((l) => l.id === id) ?? BUILTIN_LOOKS.find((l) => l.id === id)
+  );
+}
+
+/** The look new elements of `kind` start with: the topmost theme naming a
+ *  default for it (a theme may name none: `null`), else the built-in default
+ *  (`fallback`). */
+export function defaultLookFor(
+  kind: string,
+  themes: readonly Theme[],
+  fallback: string | null
+): string | null {
+  for (const t of sortThemes(themes))
+    if (Object.prototype.hasOwnProperty.call(t.defaults ?? {}, kind))
+      return t.defaults[kind] ?? null;
+  return fallback;
+}
+
+/** The looks of `kind` in picker order: each theme's (themes top first, looks
+ *  in their order), then the built-in ones. */
+export function looksForPicker(
+  kind: string,
+  looks: readonly Look[],
+  themes: readonly Theme[]
+): { theme: Theme | null; looks: Look[] }[] {
+  const out: { theme: Theme | null; looks: Look[] }[] = [];
+  for (const t of sortThemes(themes)) {
+    const of = looks
+      .filter((l) => l.themeId === t.id && l.kind === kind)
+      .sort(byOrder);
+    if (of.length) out.push({ theme: t, looks: of });
+  }
+  out.push({
+    theme: null,
+    looks: BUILTIN_LOOKS.filter((l) => l.kind === kind),
+  });
+  return out;
+}
+
+// ── Built-in frame looks ────────────────────────────────────────────────────
+
+const FRAME_COLOR: VarDecl = {
+  type: 'color',
+  alpha: true,
+  default: '#ffffff',
+  ref: 'border',
+  order: 0,
+  group: 'colours',
+};
+const FRAME_THICKNESS: VarDecl = {
+  type: 'length',
+  default: '8px',
+  order: 10,
+  group: 'border',
+};
+const FRAME_RADIUS: VarDecl = {
+  type: 'length',
+  default: '0px',
+  ref: 'radius',
+  order: 11,
+  group: 'border',
+};
+
+/** Every frame look's root fills the element; content sits inside the frame
+ *  (the frame takes its space) and is clipped by its corners. */
+const FRAME_BASE =
+  'box-sizing:border-box; width:100%; height:100%; overflow:hidden;';
+
+export const FRAME_LOOK_IDS = {
+  solid: 'builtin:frame.solid',
+  dashed: 'builtin:frame.dashed',
+  double: 'builtin:frame.double',
+  glow: 'builtin:frame.glow',
+  gradient: 'builtin:frame.gradient',
+  image: 'builtin:frame.image',
+} as const;
+
+export const FRAME_REPEATS = ['stretch', 'repeat', 'round', 'space'] as const;
+
+export const BUILTIN_FRAME_LOOKS: Look[] = [
+  {
+    id: FRAME_LOOK_IDS.solid,
+    themeId: null,
+    kind: 'frame',
+    name: 'solid',
+    template: '',
+    css: `:scope { ${FRAME_BASE} border: var(--thickness) solid var(--color); border-radius: var(--radius); }`,
+    vars: {
+      color: FRAME_COLOR,
+      thickness: FRAME_THICKNESS,
+      radius: FRAME_RADIUS,
+    },
+  },
+  {
+    id: FRAME_LOOK_IDS.dashed,
+    themeId: null,
+    kind: 'frame',
+    name: 'dashed',
+    template: '',
+    css: `:scope { ${FRAME_BASE} border: var(--thickness) dashed var(--color); border-radius: var(--radius); }`,
+    vars: {
+      color: FRAME_COLOR,
+      thickness: FRAME_THICKNESS,
+      radius: FRAME_RADIUS,
+    },
+  },
+  {
+    id: FRAME_LOOK_IDS.double,
+    themeId: null,
+    kind: 'frame',
+    name: 'double',
+    template: '',
+    // A double border needs at least 3 px to show both lines.
+    css: `:scope { ${FRAME_BASE} border: max(3px, var(--thickness)) double var(--color); border-radius: var(--radius); }`,
+    vars: {
+      color: FRAME_COLOR,
+      thickness: FRAME_THICKNESS,
+      radius: FRAME_RADIUS,
+    },
+  },
+  {
+    id: FRAME_LOOK_IDS.glow,
+    themeId: null,
+    kind: 'frame',
+    name: 'glow',
+    template: '',
+    css: `:scope { ${FRAME_BASE} overflow:visible; border: var(--thickness) solid var(--color); border-radius: var(--radius); box-shadow: 0 0 calc(var(--thickness) * 2) var(--color), inset 0 0 calc(var(--thickness) * 2) var(--color); }
+:scope > * { border-radius: inherit; overflow:hidden; }`,
+    vars: {
+      color: FRAME_COLOR,
+      thickness: FRAME_THICKNESS,
+      radius: FRAME_RADIUS,
+    },
+  },
+  {
+    id: FRAME_LOOK_IDS.gradient,
+    themeId: null,
+    kind: 'frame',
+    name: 'gradient',
+    template: '',
+    // border-image draws the gradient with a see-through middle; it ignores
+    // border-radius, so this look has square corners.
+    css: `:scope { ${FRAME_BASE} border: var(--thickness) solid; border-image: linear-gradient(135deg, var(--color), var(--color2)) 1; }`,
+    vars: {
+      color: FRAME_COLOR,
+      color2: {
+        type: 'color',
+        alpha: true,
+        default: '#9146ff',
+        ref: 'accent',
+        order: 1,
+        group: 'colours',
+      },
+      thickness: FRAME_THICKNESS,
+    },
+  },
+  {
+    id: FRAME_LOOK_IDS.image,
+    themeId: null,
+    kind: 'frame',
+    name: 'image',
+    template: '',
+    // A 9-slice image: `slice` px of each edge (top right bottom left) form
+    // the corners and sides, drawn `width` wide.
+    css: `:scope { ${FRAME_BASE} border-style: solid; border-color: transparent; border-width: var(--width); border-image-source: var(--image); border-image-slice: var(--slice); border-image-width: var(--width); border-image-repeat: var(--repeat); }
+:scope[data-fill] { border-image-slice: var(--slice) fill; }`,
+    vars: {
+      image: { type: 'image', order: 0, group: 'image' },
+      slice: { type: 'text', default: '30 30 30 30', order: 1, group: 'image' },
+      width: { type: 'length', default: '30px', order: 2, group: 'image' },
+      repeat: {
+        type: 'enum',
+        options: [...FRAME_REPEATS],
+        default: 'stretch',
+        order: 3,
+        group: 'image',
+      },
+      fill: { type: 'toggle', default: false, order: 4, group: 'image' },
+    },
+  },
+];
+
+/** Every built-in look (more kinds join in later phases). */
+export const BUILTIN_LOOKS: Look[] = [...BUILTIN_FRAME_LOOKS];
+
+/** The CSS a `text` variable needs to be shown with `content:` — a text
+ *  variable is a quoted CSS string, so `content: var(--title)` works. */
+export const TEXT_VAR_NOTE = 'content: var(--<key>)';
+
+// ── Frame layers from before looks ──────────────────────────────────────────
+
+/** A frame layer's config from before looks (`mode`, `style`, `color`, …). */
+export interface LegacyFrameConfig {
+  mode?: string;
+  style?: string;
+  color?: string;
+  color2?: string;
+  thickness?: number;
+  radius?: number;
+  css?: string;
+  slice?: number[];
+  width?: number;
+  repeat?: string;
+  fill?: boolean;
+}
+
+const num = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : undefined;
+
+/** The look a frame from before looks becomes, and what replaces its custom
+ *  declarations (`custom`: the element's own code). `assetId`: its 9-slice
+ *  image (the layer's asset). Values equal to the look's defaults are left
+ *  out, so the frame follows the look. */
+export function legacyFrameLook(
+  c: LegacyFrameConfig,
+  assetId: string | null
+): { look: LookRef; css?: string; template?: string } {
+  const vars: Record<string, VarValue> = {};
+  const put = (k: string, v: VarValue | undefined, d: VarValue | undefined) => {
+    if (v !== undefined && v !== d) vars[k] = v;
+  };
+  if (c.mode === 'image') {
+    const look = BUILTIN_FRAME_LOOKS.find(
+      (l) => l.id === FRAME_LOOK_IDS.image
+    )!;
+    if (assetId) vars.image = assetId;
+    if (Array.isArray(c.slice) && c.slice.length === 4)
+      put(
+        'slice',
+        c.slice.map((v) => num(v) ?? 30).join(' '),
+        look.vars.slice.default
+      );
+    const w = num(c.width);
+    put(
+      'width',
+      w === undefined ? undefined : `${w}px`,
+      look.vars.width.default
+    );
+    if (c.repeat && (FRAME_REPEATS as readonly string[]).includes(c.repeat))
+      put('repeat', c.repeat, look.vars.repeat.default);
+    if (c.fill) vars.fill = true;
+    return { look: { id: look.id, vars } };
+  }
+  if (c.style === 'custom') {
+    const decls = (c.css ?? '').replace(/[{}<>]/g, '');
+    return {
+      look: { id: null, vars: {} },
+      template: '',
+      css: `:scope { ${FRAME_BASE} ${decls} }`,
+    };
+  }
+  const id =
+    FRAME_LOOK_IDS[(c.style ?? 'solid') as keyof typeof FRAME_LOOK_IDS] ??
+    FRAME_LOOK_IDS.solid;
+  const look = BUILTIN_FRAME_LOOKS.find((l) => l.id === id)!;
+  put('color', c.color || undefined, look.vars.color.default);
+  if (look.vars.color2)
+    put('color2', c.color2 || undefined, look.vars.color2.default);
+  const t = num(c.thickness);
+  put(
+    'thickness',
+    t === undefined ? undefined : `${t}px`,
+    look.vars.thickness.default
+  );
+  if (look.vars.radius) {
+    const r = num(c.radius);
+    put(
+      'radius',
+      r === undefined ? undefined : `${r}px`,
+      look.vars.radius.default
+    );
+  }
+  return { look: { id, vars } };
+}
+
+const LEGACY_FRAME_KEYS = [
+  'mode',
+  'style',
+  'color',
+  'color2',
+  'thickness',
+  'radius',
+  'css',
+  'slice',
+  'width',
+  'repeat',
+  'fill',
+];
+
+/** A frame layer's config from before looks, with `look` instead of the old
+ *  fields (and, for custom declarations, its own `css`); null when it already
+ *  has a look. Used by the migration (060) and for configs that arrive in the
+ *  old shape (an old preset, a layer made through the REST API). */
+export function frameConfigWithLook(
+  config: Record<string, unknown>,
+  assetId: string | null
+): Record<string, unknown> | null {
+  if (config.look && typeof config.look === 'object') return null;
+  const { look, css, template } = legacyFrameLook(
+    config as LegacyFrameConfig,
+    config.mode === 'image' ? assetId : null
+  );
+  const next: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(config))
+    if (!LEGACY_FRAME_KEYS.includes(k)) next[k] = v;
+  next.look = look;
+  if (css !== undefined) next.css = css;
+  if (template !== undefined) next.template = template;
+  return next;
+}

@@ -1,0 +1,160 @@
+/**
+ * Draws an element through its look (@vspark/shared/looks): a root that fills
+ * the element, carrying the look's variables as custom properties (and
+ * toggles as `data-*` attributes), the look's CSS scoped to that root
+ * (`:scope` is the root), and the look's template — or, without one, the
+ * element's content straight inside the root.
+ *
+ * The template sees `vars` (the resolved values), `name` (the element's) and
+ * `Content` (the element's content: `<${Content} />`).
+ */
+import {
+  createContext,
+  useContext,
+  useId,
+  useMemo,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
+import {
+  findLook,
+  lookRootProps,
+  resolveLookVars,
+  type Look,
+  type LookRef,
+  type ResolvedVar,
+  type Theme,
+} from '@vspark/shared/looks';
+import {
+  compileTemplate,
+  FeedContent,
+  FeedErrorBoundary,
+} from '../../lib/feedTemplate';
+import { useLooks, useThemes } from '../../mesh/looks';
+import { useAssets } from '../../mesh/assets';
+
+// The element's content for the template's `<${Content} />`. One stable
+// component reading it from context, so a re-render never remounts the content
+// (a framed video would restart).
+const ContentCtx = createContext<ReactNode>(null);
+function Content() {
+  return <>{useContext(ContentCtx)}</>;
+}
+
+/** The code and variables an element is drawn with: its look's, or (Custom)
+ *  its own. */
+export interface EffectiveLook {
+  look: Look | undefined;
+  template: string;
+  css: string;
+  resolved: ResolvedVar[];
+}
+
+/** What `ref` resolves to for an element named `name` whose own code is
+ *  `own` (used when the look is Custom or gone). */
+export function effectiveLook(
+  ref: LookRef | undefined,
+  own: { template?: string; css?: string },
+  looks: readonly Look[],
+  themes: readonly Theme[],
+  name: string
+): EffectiveLook {
+  const look = findLook(ref?.id, looks);
+  if (look)
+    return {
+      look,
+      template: look.template,
+      css: look.css,
+      resolved: resolveLookVars(look, ref?.vars, themes, { name }),
+    };
+  return {
+    look: undefined,
+    template: own.template ?? '',
+    css: own.css ?? '',
+    resolved: resolveLookVars(
+      { themeId: null, vars: ref?.decls ?? {} },
+      ref?.vars,
+      themes,
+      { name }
+    ),
+  };
+}
+
+/** The element's look, resolved against the open project's themes. */
+export function useEffectiveLook(
+  ref: LookRef | undefined,
+  own: { template?: string; css?: string },
+  name: string
+): EffectiveLook {
+  const looks = useLooks();
+  const themes = useThemes();
+  return useMemo(
+    () => effectiveLook(ref, own, looks, themes, name),
+    // `own` is usually a fresh object; its fields are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ref, own.template, own.css, looks, themes, name]
+  );
+}
+
+export function LookView({
+  lookRef,
+  own = {},
+  name,
+  children,
+  style,
+}: {
+  lookRef: LookRef | undefined;
+  own?: { template?: string; css?: string };
+  name: string;
+  children?: ReactNode;
+  style?: CSSProperties;
+}) {
+  const eff = useEffectiveLook(lookRef, own, name);
+  const assets = useAssets();
+  const urlOf = useMemo(() => {
+    const byId = new Map(assets.map((a) => [a.id, a.url]));
+    return (id: string) => byId.get(id) ?? null;
+  }, [assets]);
+  const root = useMemo(
+    () => lookRootProps(eff.resolved, urlOf),
+    [eff.resolved, urlOf]
+  );
+  const compiled = useMemo(
+    () => (eff.template ? compileTemplate(eff.template) : null),
+    [eff.template]
+  );
+  const rawId = useId();
+  const scopeId = `look-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const scopedCss = eff.css
+    ? `@scope ([data-look-scope="${scopeId}"]) {\n${eff.css}\n}`
+    : '';
+  const channels = useMemo(
+    () => ({ vars: root.vars, name, Content }),
+    [root.vars, name]
+  );
+  return (
+    <div
+      data-look-scope={scopeId}
+      {...root.data}
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        ...(root.style as CSSProperties),
+        ...style,
+      }}
+    >
+      {scopedCss && <style>{scopedCss}</style>}
+      {compiled?.render ? (
+        <ContentCtx.Provider value={children}>
+          <FeedErrorBoundary key={eff.template}>
+            <FeedContent render={compiled.render} channels={channels} />
+          </FeedErrorBoundary>
+        </ContentCtx.Provider>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}

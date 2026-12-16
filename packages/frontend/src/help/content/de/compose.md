@@ -178,22 +178,29 @@ im Vorlagen-Markup selbst inline angegeben.
 
 Eine **Rahmen**-Ebene zeichnet nur einen Rahmen um ihren Kasten – lege sie über
 eine Kameraansicht oder ein Bild, um es einzurahmen. Füge sie über die
-Erstellen-Palette hinzu und gib ihr eine Größe wie jeder anderen Ebene. Sie hat
-zwei Modi:
+Erstellen-Palette hinzu und gib ihr eine Größe wie jeder anderen Ebene. Der
+Rahmen wird innerhalb des Kastens der Ebene gezeichnet.
 
-- **Stil (CSS)** – wähle **Durchgezogen**, **Gestrichelt**, **Doppelt**,
-  **Leuchten** oder **Verlauf**, dann die **Farbe** (zwei bei einem Verlauf),
-  die **Stärke** und die **Ecken** (Rundung; ein Verlaufsrahmen hat immer
-  eckige Ecken). Mit **Eigenes CSS** schreibst du das CSS des Rahmens selbst,
-  zum Beispiel `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
-- **9-Slice-Bild** – verwende ein Bild eines Rahmens. **Aufteilung** gibt an,
-  wie viele Pixel vom oberen, rechten, unteren und linken Bildrand die Ecken und
+Wähle das **Design** des Rahmens: zuerst kommen die Designs aus den Themes
+deines Projekts, dann die mitgelieferten – **Durchgezogen**, **Gestrichelt**,
+**Doppelt**, **Leuchten**, **Verlauf** und **9-Slice-Bild**. Darunter stellst
+du seine Werte ein, etwa **Farbe**, **Stärke** und **Ecken** (ein
+Verlaufsrahmen hat immer eckige Ecken). Das Symbol neben jedem Wert zeigt, woher
+er kommt; siehe „Designs & Themes“ — fahre mit der Maus darüber für Details,
+klicke es, um deine eigene Änderung zurückzunehmen.
+
+- **9-Slice-Bild** verwendet ein Bild eines Rahmens. **Ränder** gibt an, wie
+  viele Pixel vom oberen, rechten, unteren und linken Bildrand die Ecken und
   Seiten sind: Die Ecken behalten ihre Form, die Seiten werden gestreckt (oder
   unter **Seiten** wiederholt), damit der Rahmen in jeder Größe passt.
   **Breite** ist, wie breit der Rahmen gezeichnet wird. Ziehe ein Bild aus der
-  Asset-Leiste auf den Rahmen, um es zu verwenden.
+  Asset-Leiste auf einen Rahmen, um es zu verwenden.
+- **Code bearbeiten** macht aus dem Rahmen deinen eigenen Code (**Eigenes**),
+  ausgehend vom Code des Designs: CSS, in dem `:scope` der Kasten des Rahmens
+  ist, und optional ein HTML-Template – zum Beispiel eine Fenster-Titelleiste,
+  die `${vars.title}` zeigt.
 
-
+## OBS-Fensteraufnahme {#obs-window-capture}
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein
 (der Link zum Broadcast-Viewer). Das funktioniert gut, aber alle
@@ -217,7 +224,9 @@ Fortschritt. In OBS:
 
 Die Transparenz bleibt erhalten, und das Fenster behält seine volle Bildrate,
 während ein Spiel im Vollbild läuft. Benennst du die Kompositionsszene um,
-ändert sich auch der Fenstertitel — wähle das Fenster in OBS dann neu aus.
+ändert sich auch der Fenstertitel; solange OBS verbunden ist, richtet vspark die
+Fensteraufnahme selbst auf den neuen Titel aus (siehe **Zu OBS hinzufügen**
+weiter unten).
 
 Unabhängig von der Aufnahmeart helfen zwei Einstellungen viel: **begrenze die
 Bildrate deines Spiels** (Limiter im Spiel oder im Grafiktreiber) und aktiviere
