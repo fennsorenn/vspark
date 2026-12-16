@@ -449,6 +449,16 @@ already-placed instances show Custom (an observed consequence, not a user decisi
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
 
+### Planned: themes and looks
+
+**Status:** planned, design-only. Plan: [../plans/themes.md](../plans/themes.md).
+Everything above in this section describes current behaviour. **Decided** (user,
+2026-12-16), not yet implemented: elements will *refer* to a look (look id + own
+variable overrides) instead of copying its code, so editing a look restyles every
+element using it; variable values will be stored separately from the code instead
+of being written into `config.css`, with a one-time migration of existing widgets
+(plan phase 4). Editing an element's code will detach it into Custom, as today.
+
 ## Demo data
 
 **Status:** implemented on `feature/action-triggers-steps` (commit 256a72a6).
