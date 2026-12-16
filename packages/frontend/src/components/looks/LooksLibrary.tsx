@@ -1,0 +1,257 @@
+/**
+ * The Looks tab of the bottom dock: the project's themes in their order
+ * (top first — the order of the look pickers, and the first theme naming a
+ * default for an element kind decides it; user decision 2026-12-16), each
+ * with its looks, then the built-in looks. Clicking a theme or a look opens
+ * it in the look editor on the right.
+ */
+import { useState, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ArrowDown, ArrowUp, GripVertical, Plus } from 'lucide-react';
+import { BUILTIN_LOOKS, LOOK_KINDS, type Look } from '@vspark/shared/looks';
+import { useEditorStore } from '../../store/editorStore';
+import { HelpButton } from '../../help/HelpButton';
+import { usePrompt } from '../DialogProvider';
+import { createTheme, moveTheme, useLooks, useThemes } from '../../mesh/looks';
+import { builtinLooksOf, duplicateLook } from '../../mesh/lookActions';
+import { useLookName } from './LookPicker';
+
+/** Drag payload of a look chip (dropped onto an element in a later phase). */
+export const DND_LOOK = 'application/x-vspark-look';
+
+const chip = (selected: boolean): CSSProperties => ({
+  background: selected ? '#2a4a6a' : '#242424',
+  border: `1px solid ${selected ? '#4a7aaa' : '#333'}`,
+  color: '#ddd',
+  borderRadius: 12,
+  padding: '2px 10px',
+  fontSize: 12,
+  cursor: 'pointer',
+});
+
+const iconBtn: CSSProperties = {
+  background: 'none',
+  border: 'none',
+  color: '#888',
+  cursor: 'pointer',
+  padding: 2,
+  display: 'flex',
+};
+
+function LookChip({ look, selected }: { look: Look; selected: boolean }) {
+  const { t } = useTranslation('looks');
+  const name = useLookName();
+  const editLook = useEditorStore((s) => s.editLook);
+  return (
+    <button
+      type="button"
+      className="vs-looks-look"
+      style={chip(selected)}
+      draggable
+      title={t('dock.lookTip', {
+        kind: t(`kind.${look.kind}`, { defaultValue: look.kind }),
+      })}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData(DND_LOOK, look.id);
+      }}
+      onClick={() => editLook({ kind: 'look', id: look.id })}
+    >
+      {name(look)}
+    </button>
+  );
+}
+
+export function LooksLibrary() {
+  const { t } = useTranslation('looks');
+  const themes = useThemes();
+  const looks = useLooks();
+  const prompt = usePrompt();
+  const editing = useEditorStore((s) => s.lookEditing);
+  const editLook = useEditorStore((s) => s.editLook);
+  const [dragId, setDragId] = useState<string | null>(null);
+
+  const newTheme = async () => {
+    const name = await prompt({
+      title: t('dock.newTheme'),
+      message: t('dock.themeNamePrompt'),
+      defaultValue: t('dock.newThemeName'),
+    });
+    if (!name?.trim()) return;
+    const theme = await createTheme(name.trim());
+    editLook({ kind: 'theme', id: theme.id });
+  };
+
+  const newLook = async (themeId: string) => {
+    // One kind of look so far; a kind choice joins when there are more.
+    const kind = LOOK_KINDS[0];
+    const base = builtinLooksOf(kind)[0];
+    const look = await duplicateLook(
+      base,
+      themeId,
+      t('dock.newLookName', { kind: t(`kind.${kind}`, { defaultValue: kind }) })
+    );
+    editLook({ kind: 'look', id: look.id });
+  };
+
+  return (
+    <div
+      style={{
+        flex: 1,
+        minHeight: 0,
+        overflowY: 'auto',
+        padding: 12,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        fontSize: 12,
+        color: '#ccc',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <button
+          type="button"
+          className="vs-looks-new-theme"
+          onClick={newTheme}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: '#1a3a5a',
+            border: 'none',
+            color: '#9cf',
+            borderRadius: 4,
+            padding: '4px 10px',
+            cursor: 'pointer',
+            fontSize: 12,
+          }}
+        >
+          <Plus size={13} /> {t('dock.newTheme')}
+        </button>
+        <span style={{ color: '#777' }}>{t('dock.orderHint')}</span>
+        <div style={{ flex: 1 }} />
+        <HelpButton topic="looks" anchor="dock" tip={t('dock.help')} />
+      </div>
+
+      {themes.length === 0 && (
+        <div style={{ color: '#777' }}>{t('dock.empty')}</div>
+      )}
+
+      {themes.map((theme, i) => {
+        const own = looks
+          .filter((l) => l.themeId === theme.id)
+          .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
+        const selected = editing?.kind === 'theme' && editing.id === theme.id;
+        return (
+          <div
+            key={theme.id}
+            className="vs-looks-theme-row"
+            onDragOver={(e) => {
+              if (dragId) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragId && dragId !== theme.id) moveTheme(dragId, i);
+              setDragId(null);
+            }}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              padding: 8,
+              borderRadius: 6,
+              background: '#1a1a1a',
+              border: `1px solid ${dragId && dragId !== theme.id ? '#3a5a7a' : '#2a2a2a'}`,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span
+                draggable
+                onDragStart={() => setDragId(theme.id)}
+                onDragEnd={() => setDragId(null)}
+                title={t('dock.dragTip')}
+                style={{ cursor: 'grab', color: '#666', display: 'flex' }}
+              >
+                <GripVertical size={14} />
+              </span>
+              <span style={{ color: '#666', width: 14 }}>{i + 1}</span>
+              <button
+                type="button"
+                className="vs-looks-theme"
+                onClick={() => editLook({ kind: 'theme', id: theme.id })}
+                style={{
+                  ...chip(selected),
+                  borderRadius: 4,
+                  fontWeight: 600,
+                }}
+              >
+                {theme.name || t('dock.unnamed')}
+              </button>
+              {theme.own && (
+                <span style={{ color: '#888', fontSize: 11 }}>
+                  {t('dock.ownBadge')}
+                </span>
+              )}
+              {theme.version && (
+                <span style={{ color: '#666', fontSize: 11 }}>
+                  v{theme.version}
+                </span>
+              )}
+              <div style={{ flex: 1 }} />
+              <button
+                type="button"
+                className="vs-looks-theme-up"
+                disabled={i === 0}
+                title={t('dock.up')}
+                aria-label={t('dock.up')}
+                onClick={() => moveTheme(theme.id, i - 1)}
+                style={iconBtn}
+              >
+                <ArrowUp size={13} />
+              </button>
+              <button
+                type="button"
+                className="vs-looks-theme-down"
+                disabled={i === themes.length - 1}
+                title={t('dock.down')}
+                aria-label={t('dock.down')}
+                onClick={() => moveTheme(theme.id, i + 1)}
+                style={iconBtn}
+              >
+                <ArrowDown size={13} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {own.map((l) => (
+                <LookChip
+                  key={l.id}
+                  look={l}
+                  selected={editing?.kind === 'look' && editing.id === l.id}
+                />
+              ))}
+              <button
+                type="button"
+                className="vs-looks-add-look"
+                onClick={() => newLook(theme.id)}
+                style={{ ...chip(false), color: '#9cf' }}
+              >
+                + {t('dock.newLook')}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+
+      <div style={{ color: '#888', marginTop: 4 }}>{t('picker.builtin')}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {BUILTIN_LOOKS.map((l) => (
+          <LookChip
+            key={l.id}
+            look={l}
+            selected={editing?.kind === 'look' && editing.id === l.id}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

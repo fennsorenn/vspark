@@ -133,7 +133,8 @@ export type BottomDockTab =
   | 'components'
   | 'effects'
   | 'clips'
-  | 'presets';
+  | 'presets'
+  | 'looks';
 
 // ── Dock-layout persistence ────────────────────────────────────────────────
 // The active tabs + dock height are session-spanning UI prefs, persisted to
@@ -172,6 +173,7 @@ const BOTTOM_TABS: BottomDockTab[] = [
   'effects',
   'clips',
   'presets',
+  'looks',
 ];
 function initialLeftTab(): LeftDockTab {
   const v = lsGet(LS.leftTab) as LeftDockTab | null;
@@ -390,6 +392,11 @@ export interface EditorState {
    *  Holding Shift during a drag does the same as a one-shot. Persisted. */
   composeAttachEnabled: boolean;
   selectedComposeLayerId: string | null;
+  /** The theme or look open in the right-hand look editor (from the Looks
+   *  dock); it takes the Properties panel's place until something else is
+   *  selected. */
+  lookEditing: { kind: 'theme' | 'look'; id: string } | null;
+  editLook: (sel: { kind: 'theme' | 'look'; id: string } | null) => void;
 
   // Track clips
   selectedTrackClipId: string | null;
@@ -578,6 +585,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   composeAttachEnabled: initialComposeAttach(),
   clipboardPayload: null,
   selectedComposeLayerId: null,
+  lookEditing: null,
+  editLook: (sel) => set({ lookEditing: sel }),
 
   selectedTrackClipId: null,
   nodeTransformOverrides: {},
@@ -609,6 +618,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedNodeId: id,
       // Only clear the scene selection when actually selecting a node, not when clearing.
       sceneSelected: id != null ? false : s.sceneSelected,
+      lookEditing: id != null ? null : s.lookEditing,
       selectedBehaviorId: null,
       selectedEffect: null,
     })),
@@ -765,7 +775,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     lsSet(LS.composeAttach, on ? '1' : '0');
     set({ composeAttachEnabled: on });
   },
-  selectComposeLayer: (id) => set({ selectedComposeLayerId: id }),
+  selectComposeLayer: (id) =>
+    set((s) => ({
+      selectedComposeLayerId: id,
+      lookEditing: id != null ? null : s.lookEditing,
+    })),
 
   dispatchUiAction: (action) => {
     if (!action || typeof action !== 'object') return;

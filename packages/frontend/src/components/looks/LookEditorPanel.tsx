@@ -1,0 +1,679 @@
+/**
+ * The look editor on the right (user decision 2026-12-16: list in the bottom
+ * dock, edit on the right): a theme — its name, variables (the palette its
+ * looks can follow) and per-kind defaults — or a look — its name, theme,
+ * values, variables and code, with a live preview. Built-in looks are shown
+ * read-only, with Duplicate.
+ */
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Trash2, X } from 'lucide-react';
+import {
+  DEFAULT_SLOTS,
+  compatible,
+  findLook,
+  looksForPicker,
+  orderedVars,
+  resolveLookVars,
+  type Look,
+  type ResolvedVar,
+  type Theme,
+  type VarDecl,
+  type VarType,
+} from '@vspark/shared/looks';
+import { useEditorStore } from '../../store/editorStore';
+import { HelpButton } from '../../help/HelpButton';
+import { useChoose } from '../DialogProvider';
+import { DraftText } from '../editor/actions/draftInputs';
+import {
+  previewLookField,
+  previewThemeField,
+  setLookField,
+  setThemeField,
+  useLooks,
+  useThemes,
+  ensureOwnTheme,
+} from '../../mesh/looks';
+import {
+  duplicateLook,
+  elementsUsingLooks,
+  removeLooksWithUses,
+  type LookUse,
+  type RemoveChoice,
+} from '../../mesh/lookActions';
+import { LookVarsEditor, useVarLabel } from './LookVarsEditor';
+import { LookView } from './LookView';
+import { useLookName } from './LookPicker';
+import { useComposeLayers } from '../../mesh/compose';
+
+const VAR_TYPES: VarType[] = [
+  'color',
+  'length',
+  'number',
+  'font',
+  'text',
+  'enum',
+  'toggle',
+  'image',
+];
+const KEY_RE = /^[a-zA-Z][\w-]*$/;
+
+const shell: CSSProperties = {
+  width: 280,
+  flexShrink: 0,
+  background: '#141414',
+  borderLeft: '1px solid #2a2a2a',
+  overflowY: 'auto',
+  fontFamily: 'system-ui, sans-serif',
+  color: '#e0e0e0',
+  fontSize: 12,
+};
+const section: CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  color: '#9aa',
+  textTransform: 'uppercase',
+  letterSpacing: '.05em',
+  margin: '14px 0 6px',
+};
+const row: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  marginBottom: 6,
+};
+const lbl: CSSProperties = { width: 86, flexShrink: 0, color: '#aaa' };
+const btn: CSSProperties = {
+  background: '#2a2a2a',
+  border: '1px solid #3a3a3a',
+  color: '#ccc',
+  borderRadius: 4,
+  padding: '3px 10px',
+  fontSize: 12,
+  cursor: 'pointer',
+};
+const area: CSSProperties = {
+  width: '100%',
+  minHeight: 90,
+  fontFamily: 'monospace',
+  fontSize: 11,
+  background: '#1a1a1a',
+  color: '#ddd',
+  border: '1px solid #333',
+  borderRadius: 4,
+  padding: 6,
+  boxSizing: 'border-box',
+  resize: 'vertical',
+};
+
+function Code({
+  className,
+  value,
+  onCommit,
+  readOnly,
+}: {
+  className: string;
+  value: string;
+  onCommit?: (v: string) => void;
+  readOnly?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <textarea
+      className={`vs-look-editor-code ${className}`}
+      value={draft ?? value}
+      readOnly={readOnly}
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null && draft !== value) onCommit?.(draft);
+        setDraft(null);
+      }}
+      style={area}
+    />
+  );
+}
+
+/** The removal dialog: keep as custom, switch to the next default, cancel. */
+function useRemoveChooser() {
+  const { t } = useTranslation('looks');
+  const choose = useChoose();
+  return async (uses: LookUse[]): Promise<RemoveChoice | null> =>
+    (await choose({
+      title: t('remove.title'),
+      message: t('remove.message', {
+        count: uses.length,
+        names: uses
+          .slice(0, 5)
+          .map((u) => u.layerName)
+          .join(', '),
+      }),
+      choices: [
+        { value: 'keep', label: t('remove.keep') },
+        { value: 'switch', label: t('remove.switch') },
+      ],
+      cancelLabel: t('remove.cancel'),
+    })) as RemoveChoice | null;
+}
+
+/** Add a variable: key and type. */
+function AddVar({
+  onAdd,
+  existing,
+}: {
+  onAdd: (key: string, type: VarType) => void;
+  existing: Record<string, unknown>;
+}) {
+  const { t } = useTranslation('looks');
+  const [key, setKey] = useState('');
+  const [type, setType] = useState<VarType>('color');
+  const valid = KEY_RE.test(key) && existing[key] == null;
+  return (
+    <div style={{ ...row, marginTop: 6 }}>
+      <input
+        className="vs-look-var-new-key"
+        value={key}
+        placeholder={t('editor.newVarKey')}
+        onChange={(e) => setKey(e.target.value.trim())}
+        style={{ flex: 1, minWidth: 0 }}
+      />
+      <select
+        className="vs-look-var-new-type"
+        value={type}
+        onChange={(e) => setType(e.target.value as VarType)}
+      >
+        {VAR_TYPES.map((ty) => (
+          <option key={ty} value={ty}>
+            {t(`type.${ty}`)}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        className="vs-look-var-add"
+        disabled={!valid}
+        title={valid ? undefined : t('editor.keyRule')}
+        onClick={() => {
+          onAdd(key, type);
+          setKey('');
+        }}
+        style={btn}
+      >
+        {t('editor.addVar')}
+      </button>
+    </div>
+  );
+}
+
+const newDecl = (type: VarType, order: number): VarDecl => ({
+  type,
+  order,
+  default:
+    type === 'color'
+      ? '#ffffff'
+      : type === 'length'
+        ? '0px'
+        : type === 'number'
+          ? 0
+          : type === 'toggle'
+            ? false
+            : type === 'image'
+              ? null
+              : '',
+  ...(type === 'color' ? { alpha: true } : {}),
+  ...(type === 'enum' ? { options: [] } : {}),
+});
+
+function Header({
+  title,
+  onClose,
+  help,
+}: {
+  title: string;
+  onClose: () => void;
+  help: ReactNode;
+}) {
+  const { t } = useTranslation('looks');
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{title}</span>
+      {help}
+      <button
+        type="button"
+        className="vs-look-editor-close"
+        title={t('editor.close')}
+        aria-label={t('editor.close')}
+        onClick={onClose}
+        style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
+      >
+        <X size={14} />
+      </button>
+    </div>
+  );
+}
+
+// ── Theme ───────────────────────────────────────────────────────────────────
+
+function ThemeEditor({ theme }: { theme: Theme }) {
+  const { t } = useTranslation('looks');
+  const looks = useLooks();
+  const themes = useThemes();
+  const editLook = useEditorStore((s) => s.editLook);
+  const lookName = useLookName();
+  const removeChooser = useRemoveChooser();
+  const label = useVarLabel();
+  const resolved: ResolvedVar[] = orderedVars(theme.vars).map(
+    ([key, decl]) => ({
+      key,
+      decl,
+      value: decl.default ?? null,
+      source: 'theme',
+      bound: decl.default ?? null,
+      boundSource: 'theme',
+      boundTheme: { id: theme.id, name: theme.name, key },
+    })
+  );
+  return (
+    <>
+      <Header
+        title={t('editor.theme')}
+        onClose={() => editLook(null)}
+        help={<HelpButton topic="looks" anchor="themes" tip={t('dock.help')} />}
+      />
+      <div style={{ ...row, marginTop: 10 }}>
+        <span style={lbl}>{t('editor.name')}</span>
+        <DraftText
+          className="vs-theme-name"
+          value={theme.name}
+          onCommit={(v) => setThemeField(theme.id, 'name', v)}
+        />
+      </div>
+      {theme.sourceId && (
+        <div style={{ color: '#777', marginBottom: 6 }}>
+          {t('editor.imported', { version: theme.version || '—' })}
+        </div>
+      )}
+
+      <div style={section}>{t('editor.themeVars')}</div>
+      <div style={{ color: '#777', marginBottom: 6 }}>
+        {t('editor.themeVarsHint')}
+      </div>
+      <LookVarsEditor
+        resolved={resolved}
+        level="theme"
+        onSet={(k, v) => setThemeField(theme.id, `vars.${k}.default`, v)}
+        onReset={() => {}}
+        onPreview={(k, v) =>
+          previewThemeField(theme.id, `vars.${k}.default`, v)
+        }
+        extra={(r) => (
+          <button
+            type="button"
+            className="vs-theme-var-remove"
+            title={t('editor.removeVar', { name: label(r) })}
+            aria-label={t('editor.removeVar', { name: label(r) })}
+            onClick={() => setThemeField(theme.id, `vars.${r.key}`, null)}
+            style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
+          >
+            <Trash2 size={12} />
+          </button>
+        )}
+      />
+      <AddVar
+        existing={theme.vars}
+        onAdd={(key, type) =>
+          setThemeField(
+            theme.id,
+            `vars.${key}`,
+            newDecl(type, orderedVars(theme.vars).length)
+          )
+        }
+      />
+
+      <div style={section}>{t('editor.defaults')}</div>
+      <div style={{ color: '#777', marginBottom: 6 }}>
+        {t('editor.defaultsHint')}
+      </div>
+      {DEFAULT_SLOTS.map((slot) => {
+        const v = theme.defaults?.[slot.key];
+        const groups = looksForPicker(slot.lookKind, looks, themes);
+        return (
+          <div key={slot.key} style={row}>
+            <span style={lbl}>
+              {t(`slot.${slot.key}`, { defaultValue: slot.key })}
+            </span>
+            <select
+              className={`vs-theme-default vs-theme-default-${slot.key}`}
+              value={
+                v === undefined || v === '' ? '' : v === null ? '__none' : v
+              }
+              onChange={(e) =>
+                setThemeField(
+                  theme.id,
+                  `defaults.${slot.key}`,
+                  e.target.value === '__none' ? null : e.target.value
+                )
+              }
+              style={{ flex: 1, minWidth: 0 }}
+            >
+              <option value="">{t('editor.noSay')}</option>
+              <option value="__none">{t('picker.none')}</option>
+              {groups.map((g) => (
+                <optgroup
+                  key={g.theme?.id ?? 'builtin'}
+                  label={g.theme?.name ?? t('picker.builtin')}
+                >
+                  {g.looks.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {lookName(l)}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        );
+      })}
+
+      <div style={{ ...row, marginTop: 16 }}>
+        <button
+          type="button"
+          className="vs-theme-delete"
+          onClick={async () => {
+            if (await removeLooksWithUses({ themeId: theme.id }, removeChooser))
+              editLook(null);
+          }}
+          style={{ ...btn, color: '#f99' }}
+        >
+          {t('editor.deleteTheme')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+// ── Look ────────────────────────────────────────────────────────────────────
+
+function Preview({ look }: { look: Look }) {
+  const { t } = useTranslation('looks');
+  return (
+    <div
+      style={{
+        height: 120,
+        borderRadius: 4,
+        background:
+          'repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px',
+        padding: 8,
+        boxSizing: 'border-box',
+      }}
+    >
+      <LookView lookRef={{ id: look.id }} name={t('editor.previewName')}>
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            background: 'linear-gradient(135deg, #3a6ea5, #8e44ad)',
+          }}
+        />
+      </LookView>
+    </div>
+  );
+}
+
+function LookDeclarations({
+  look,
+  theme,
+}: {
+  look: Look;
+  theme: Theme | undefined;
+}) {
+  const { t } = useTranslation('looks');
+  const label = useVarLabel();
+  const vars = orderedVars(look.vars);
+  return (
+    <>
+      {vars.map(([key, decl]) => (
+        <div key={key} style={row}>
+          <span style={{ ...lbl, width: 70 }} title={key}>
+            {label({ key, decl })}
+          </span>
+          <select
+            className="vs-look-var-type"
+            value={decl.type}
+            onChange={(e) =>
+              setLookField(look.id, `vars.${key}.type`, e.target.value)
+            }
+            style={{ width: 70 }}
+          >
+            {VAR_TYPES.map((ty) => (
+              <option key={ty} value={ty}>
+                {t(`type.${ty}`)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="vs-look-var-ref"
+            value={decl.ref ?? ''}
+            title={t('editor.refTip')}
+            onChange={(e) =>
+              setLookField(look.id, `vars.${key}.ref`, e.target.value || null)
+            }
+            style={{ flex: 1, minWidth: 0 }}
+          >
+            <option value="">{t('editor.noRef')}</option>
+            {theme
+              ? orderedVars(theme.vars)
+                  .filter(([, d]) => compatible(d.type, decl.type))
+                  .map(([k]) => (
+                    <option key={k} value={k}>
+                      {t('editor.followsTheme', { key: k })}
+                    </option>
+                  ))
+              : decl.ref && (
+                  <option value={decl.ref}>
+                    {t('editor.followsTheme', { key: decl.ref })}
+                  </option>
+                )}
+          </select>
+          <button
+            type="button"
+            className="vs-look-var-remove"
+            title={t('editor.removeVar', { name: label({ key, decl }) })}
+            aria-label={t('editor.removeVar', { name: label({ key, decl }) })}
+            onClick={() => setLookField(look.id, `vars.${key}`, null)}
+            style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
+      ))}
+      <AddVar
+        existing={look.vars}
+        onAdd={(key, type) =>
+          setLookField(look.id, `vars.${key}`, newDecl(type, vars.length))
+        }
+      />
+    </>
+  );
+}
+
+function LookEditor({ look }: { look: Look }) {
+  const { t } = useTranslation('looks');
+  const themes = useThemes();
+  const layers = useComposeLayers();
+  const editLook = useEditorStore((s) => s.editLook);
+  const lookName = useLookName();
+  const removeChooser = useRemoveChooser();
+  const [showDecls, setShowDecls] = useState(false);
+  const builtin = !look.themeId;
+  const theme = themes.find((th) => th.id === look.themeId);
+  const resolved = resolveLookVars(look, undefined, themes);
+  // Re-read on every layer change: "used by" follows edits elsewhere.
+  void layers;
+  const uses = elementsUsingLooks(new Set([look.id])).length;
+
+  const duplicate = async () => {
+    const target = theme ?? (await ensureOwnTheme(t('dock.ownThemeName')));
+    const copy = await duplicateLook(
+      look,
+      target.id,
+      t('editor.copyName', { name: lookName(look) })
+    );
+    editLook({ kind: 'look', id: copy.id });
+  };
+
+  return (
+    <>
+      <Header
+        title={builtin ? t('editor.builtinLook') : t('editor.look')}
+        onClose={() => editLook(null)}
+        help={
+          <HelpButton topic="looks" anchor="editing" tip={t('dock.help')} />
+        }
+      />
+      <div style={{ ...row, marginTop: 10 }}>
+        <span style={lbl}>{t('editor.name')}</span>
+        {builtin ? (
+          <span>{lookName(look)}</span>
+        ) : (
+          <DraftText
+            className="vs-look-name"
+            value={look.name}
+            onCommit={(v) => setLookField(look.id, 'name', v)}
+          />
+        )}
+      </div>
+      <div style={row}>
+        <span style={lbl}>{t('editor.kind')}</span>
+        <span>{t(`kind.${look.kind}`, { defaultValue: look.kind })}</span>
+      </div>
+      {!builtin && (
+        <div style={row}>
+          <span style={lbl}>{t('editor.inTheme')}</span>
+          <select
+            className="vs-look-theme"
+            value={look.themeId ?? ''}
+            onChange={(e) => setLookField(look.id, 'themeId', e.target.value)}
+            style={{ flex: 1, minWidth: 0 }}
+          >
+            {themes.map((th) => (
+              <option key={th.id} value={th.id}>
+                {th.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div style={{ color: '#777', marginBottom: 6 }}>
+        {t('editor.usedBy', { count: uses })}
+      </div>
+
+      <Preview look={look} />
+
+      <div style={section}>{t('editor.values')}</div>
+      {builtin ? (
+        <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
+      ) : (
+        <LookVarsEditor
+          resolved={resolved}
+          level="look"
+          onSet={(k, v) => setLookField(look.id, `vars.${k}.value`, v)}
+          onReset={(k) => setLookField(look.id, `vars.${k}.value`, null)}
+          onPreview={(k, v) => previewLookField(look.id, `vars.${k}.value`, v)}
+        />
+      )}
+
+      {!builtin && (
+        <>
+          <button
+            type="button"
+            className="vs-look-decls-toggle"
+            onClick={() => setShowDecls((s) => !s)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#8ab',
+              padding: 0,
+              margin: '8px 0',
+              fontSize: 11,
+              cursor: 'pointer',
+            }}
+          >
+            {showDecls ? t('editor.hideVars') : t('editor.editVars')}
+          </button>
+          {showDecls && <LookDeclarations look={look} theme={theme} />}
+        </>
+      )}
+
+      <div style={section}>{t('cssLabel')}</div>
+      <Code
+        className="vs-look-editor-css"
+        value={look.css}
+        readOnly={builtin}
+        onCommit={(v) => setLookField(look.id, 'css', v)}
+      />
+      <div style={section}>{t('templateLabel')}</div>
+      <Code
+        className="vs-look-editor-template"
+        value={look.template}
+        readOnly={builtin}
+        onCommit={(v) => setLookField(look.id, 'template', v)}
+      />
+      <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
+
+      <div style={{ ...row, marginTop: 16, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="vs-look-duplicate"
+          onClick={duplicate}
+          style={btn}
+        >
+          {builtin ? t('editor.duplicateBuiltin') : t('editor.duplicate')}
+        </button>
+        {!builtin && (
+          <button
+            type="button"
+            className="vs-look-delete"
+            onClick={async () => {
+              if (await removeLooksWithUses({ lookId: look.id }, removeChooser))
+                editLook(null);
+            }}
+            style={{ ...btn, color: '#f99' }}
+          >
+            {t('editor.deleteLook')}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The panel: whatever `lookEditing` names (or nothing, when it is gone). */
+export function LookEditorPanel() {
+  const { t } = useTranslation('looks');
+  const editing = useEditorStore((s) => s.lookEditing);
+  const editLook = useEditorStore((s) => s.editLook);
+  const themes = useThemes();
+  const looks = useLooks();
+  let body: ReactNode = null;
+  if (editing?.kind === 'theme') {
+    const theme = themes.find((th) => th.id === editing.id);
+    if (theme) body = <ThemeEditor theme={theme} />;
+  } else if (editing?.kind === 'look') {
+    const look = findLook(editing.id, looks);
+    if (look) body = <LookEditor look={look} />;
+  }
+  return (
+    <div className="vs-look-editor" style={shell}>
+      <div style={{ padding: '14px 16px' }}>
+        {body ?? (
+          <Header
+            title={t('editor.gone')}
+            onClose={() => editLook(null)}
+            help={null}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

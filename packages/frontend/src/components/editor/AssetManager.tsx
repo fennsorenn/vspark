@@ -25,6 +25,7 @@ import {
 } from '../icons';
 import { TrackClipTimeline } from './TrackClipTimeline';
 import { PresetLibrary } from './PresetLibrary';
+import { LooksLibrary } from '../looks/LooksLibrary';
 import { CreatePalette } from './CreatePalette';
 import { AssetThumb } from './AssetThumb';
 import { DND_ASSET, assetDrag } from './dnd';
@@ -70,6 +71,7 @@ const tabHelp: Partial<
   effects: { topic: 'camera-effects', anchor: 'what', tipKey: 'help.effects' },
   clips: { topic: 'track-clips', anchor: 'what', tipKey: 'help.clips' },
   presets: { topic: 'presets', anchor: 'what', tipKey: 'help.presets' },
+  looks: { topic: 'looks', anchor: 'dock', tipKey: 'help.looks' },
 };
 
 export function AssetManager() {
@@ -1092,6 +1094,13 @@ export function AssetManager() {
         >
           {t('tabs.presets')}
         </button>
+        <button
+          className="vs-tab-looks"
+          style={tabBtn('looks')}
+          onClick={() => setTab('looks')}
+        >
+          {t('tabs.looks')}
+        </button>
         {/* One contextual help affordance for the active tab — consistent across
             all tabs, instead of an inconsistent scatter of per-tab buttons. */}
         {tabHelp[tab] && (
@@ -1129,7 +1138,8 @@ export function AssetManager() {
         tab === 'components' ||
         tab === 'effects' ||
         tab === 'clips' ||
-        tab === 'presets' ? null : tab === 'models' ? (
+        tab === 'presets' ||
+        tab === 'looks' ? null : tab === 'models' ? (
           <>
             <button
               className="vs-upload-model"
@@ -1296,6 +1306,10 @@ export function AssetManager() {
       ) : tab === 'presets' ? (
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           <PresetLibrary />
+        </div>
+      ) : tab === 'looks' ? (
+        <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <LooksLibrary />
         </div>
       ) : (
         <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>

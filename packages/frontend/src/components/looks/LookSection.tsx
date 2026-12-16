@@ -67,6 +67,7 @@ export function LookSection({
   onPreview,
   extra,
   allowNone,
+  onSaveAsLook,
 }: {
   kind: string;
   lookRef: LookRef | undefined;
@@ -81,6 +82,9 @@ export function LookSection({
   onPreview: (path: string, value: unknown) => void;
   extra?: (r: ResolvedVar) => ReactNode;
   allowNone?: boolean;
+  /** Save what the element shows as a new look (in the project's own theme)
+   *  and switch the element to it. */
+  onSaveAsLook?: () => void;
 }) {
   const { t } = useTranslation('looks');
   const eff = useEffectiveLook(lookRef, own, name);
@@ -135,6 +139,28 @@ export function LookSection({
           {t('editCode')}
         </button>
       )}
+      {onSaveAsLook &&
+        !(allowNone && !lookRef) &&
+        (custom || eff.resolved.some((r) => r.source === 'element')) && (
+          <button
+            type="button"
+            className="vs-look-save-as"
+            title={t('saveAsLookTip')}
+            onClick={onSaveAsLook}
+            style={{
+              alignSelf: 'flex-start',
+              background: '#1a3a5a',
+              border: 'none',
+              color: '#9cf',
+              borderRadius: 4,
+              padding: '2px 8px',
+              fontSize: 11,
+              cursor: 'pointer',
+            }}
+          >
+            {t('saveAsLook')}
+          </button>
+        )}
       {custom && !(allowNone && !lookRef) && (
         <>
           <button
