@@ -80,6 +80,18 @@ describe('built-in widget looks', () => {
     });
   });
 
+  it('every widget look also has the text and panel extras', () => {
+    const look = presetLook(GOAL_COMPOSITE, GOAL_LOOKS[0]);
+    expect(look.vars.panel).toMatchObject({ type: 'color', group: 'panel' });
+    expect(look.vars.uppercase).toMatchObject({
+      type: 'toggle',
+      default: false,
+    });
+    expect(look.vars.border).toMatchObject({ ref: 'border' });
+    expect(look.css).toContain('var(--panel-pad)');
+    expect(look.css).toContain(':scope[data-uppercase]');
+  });
+
   it('list looks carry the row values; the weight is a choice', () => {
     const d = widgetVarDecls(RECENT_EVENTS_COMPOSITE);
     expect(d['w-weight']).toMatchObject({ type: 'enum' });

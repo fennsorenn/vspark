@@ -52,6 +52,11 @@ Designs deiner Themes stehen oben in der Liste, das Symbol neben jedem Wert
 Overlay kommt, und ein Theme kann festlegen, mit welchem Design neue Overlays
 einer Art starten.
 
+Neben seinen eigenen Werten hat jedes eingebaute Design zwei eingeklappte
+Gruppen: **Text** (Zeichenabstand, Zeilenhöhe, Stärke, Großbuchstaben) und
+**Hintergrund** – eine Fläche hinter dem ganzen Overlay mit Innenabstand,
+Ecken, Rand und Schatten. Unberührt ändern sie nichts.
+
 **Code bearbeiten** macht das Design des Overlays zu eigenem Code
 (**Eigenes**), ausgehend von Template und CSS des Designs. Die Änderungen
 gelten, sobald du aus dem Feld klickst. Seine Werte (Schrift, Farben, …)

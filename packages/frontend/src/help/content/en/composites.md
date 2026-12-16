@@ -48,6 +48,11 @@ of your project's themes come first in the list, the icon next to each value
 this overlay, and a theme can name the look new overlays of a kind start
 with.
 
+Besides its own values, every built-in look has two folded groups: **Text**
+(letter spacing, line height, weight, upper case) and **Panel** — a
+background behind the whole overlay with padding, corners, a border and a
+shadow. Left alone they change nothing.
+
 **Edit code** turns the overlay's look into its own code (**Custom**),
 starting from the look's template and CSS. The changes apply when you click out
 of the field. Its values (font, colours, …) stay editable: they are CSS

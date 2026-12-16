@@ -796,6 +796,57 @@ export function stripCssVars(css: string, keys: readonly string[]): string {
   return out;
 }
 
+/** Values every built-in widget look has besides its type's own (user
+ *  request 2026-12-16: built-in looks much more expressive): text spacing and
+ *  case, and a panel around the whole widget. Their defaults change nothing,
+ *  so a widget looks as before until one is set. Look-only — the presets'
+ *  code (which old widgets are matched against) stays as it is. */
+const WIDGET_EXTRA_VARS: Record<string, VarDecl> = {
+  'letter-spacing': { type: 'length', default: 'normal', group: 'text' },
+  'line-height': { type: 'length', default: 'normal', group: 'text' },
+  weight: {
+    type: 'enum',
+    options: ['normal', '300', '400', '500', '600', '700', '800', '900'],
+    default: 'normal',
+    group: 'text',
+  },
+  uppercase: { type: 'toggle', default: false, group: 'text' },
+  panel: {
+    type: 'color',
+    alpha: true,
+    default: '#00000000',
+    group: 'panel',
+  },
+  'panel-pad': { type: 'length', default: '0px', group: 'panel' },
+  'panel-radius': {
+    type: 'length',
+    default: '0px',
+    ref: 'radius',
+    group: 'panel',
+  },
+  'border-width': { type: 'length', default: '0px', group: 'panel' },
+  border: {
+    type: 'color',
+    alpha: true,
+    default: '#00000000',
+    ref: 'border',
+    group: 'panel',
+  },
+  'panel-shadow': {
+    type: 'color',
+    alpha: true,
+    default: '#00000000',
+    ref: 'shadow',
+    group: 'panel',
+  },
+};
+
+/** The CSS of the extra values, on the widget's root (inherited text
+ *  properties reach the widget's own elements unless they set them). */
+const WIDGET_EXTRA_CSS = `
+:scope { box-sizing: border-box; letter-spacing: var(--letter-spacing); line-height: var(--line-height); font-weight: var(--weight); background: var(--panel); padding: var(--panel-pad); border-radius: var(--panel-radius); border: var(--border-width) solid var(--border); box-shadow: 0 2px 12px var(--panel-shadow); }
+:scope[data-uppercase] { text-transform: uppercase; }`;
+
 /** A preset of a widget type as a built-in look. */
 export function presetLook(
   def: CompositeTypeDef,
@@ -807,6 +858,10 @@ export function presetLook(
     const v = readCssVar(preset.css, `--${k}`);
     vars[k] = v !== undefined ? { ...d, default: v } : d;
   }
+  const base = Object.keys(decls).length;
+  Object.entries(WIDGET_EXTRA_VARS).forEach(([k, d], i) => {
+    if (!vars[k]) vars[k] = { ...d, order: base + i };
+  });
   const site = widgetLookSite(def)!;
   const nameKey = def.plugin
     ? `plugin-${def.plugin}:option.${site.setting.key}.${preset.id}`
@@ -818,7 +873,7 @@ export function presetLook(
     name: preset.id,
     nameKey,
     template: preset.template,
-    css: stripCssVars(preset.css, Object.keys(decls)),
+    css: stripCssVars(preset.css, Object.keys(decls)) + WIDGET_EXTRA_CSS,
     vars,
   };
 }

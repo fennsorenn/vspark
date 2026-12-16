@@ -25,7 +25,17 @@
     "width": "Width",
     "repeat": "Sides",
     "fill": "Show middle",
-    "title": "Title"
+    "title": "Title",
+    "letter-spacing": "Letter spacing",
+    "line-height": "Line height",
+    "weight": "Weight",
+    "uppercase": "Upper case",
+    "panel": "Panel colour",
+    "panel-pad": "Panel padding",
+    "panel-radius": "Panel corners",
+    "border-width": "Border width",
+    "border": "Border colour",
+    "panel-shadow": "Shadow colour"
   },
   "option": {
     "repeat": {
@@ -140,5 +150,10 @@
     "cancel": "Cancel"
   },
   "saveAsLook": "Save as look",
-  "saveAsLookTip": "Save what this element shows as a new look in your project's own theme, and use it here"
+  "saveAsLookTip": "Save what this element shows as a new look in your project's own theme, and use it here",
+  "group": {
+    "text": "Text",
+    "panel": "Panel",
+    "image": "Image"
+  }
 }

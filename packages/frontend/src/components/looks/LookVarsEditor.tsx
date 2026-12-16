@@ -5,9 +5,16 @@
  * is bound to; it is a reset button only when the value is set on the level
  * being edited.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Brush, Palette, PenLine, Circle } from 'lucide-react';
+import {
+  Brush,
+  ChevronDown,
+  ChevronRight,
+  Palette,
+  PenLine,
+  Circle,
+} from 'lucide-react';
 import { withPx, type CompositeSetting } from '@vspark/shared/composites';
 import type { ResolvedVar, VarSource, VarValue } from '@vspark/shared/looks';
 import { ColorPicker } from '../ColorPicker';
@@ -228,49 +235,97 @@ export function LookVarsEditor({
   extra?: (r: ResolvedVar) => ReactNode;
 }) {
   const label = useVarLabel();
+  const { t } = useTranslation('looks');
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   if (resolved.length === 0) return null;
+  // Rows of a group follow its header; groups of extras (text, panel) start
+  // closed unless one of their values is set on the level being edited.
+  const isOpen = (g: string) =>
+    open[g] ??
+    (!FOLDED.has(g) ||
+      resolved.some((r) => r.decl.group === g && r.source === level));
+  const rows: ReactNode[] = [];
+  let group: string | undefined;
+  for (const r of resolved) {
+    const g = r.decl.group;
+    if (g && g !== group) {
+      const o = isOpen(g);
+      rows.push(
+        <button
+          key={`group-${g}`}
+          type="button"
+          className={`vs-look-group vs-look-group-${g}`}
+          onClick={() => setOpen((s) => ({ ...s, [g]: !o }))}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: 'none',
+            border: 'none',
+            color: '#888',
+            fontSize: 11,
+            padding: '4px 0 0',
+            cursor: 'pointer',
+          }}
+        >
+          {o ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {t(`group.${g}`, { defaultValue: g })}
+        </button>
+      );
+    }
+    group = g;
+    if (g && !isOpen(g)) continue;
+    rows.push(row(r));
+  }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {resolved.map((r) => (
-        <div
-          key={r.key}
-          style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-        >
-          <span
-            style={{
-              width: 86,
-              flexShrink: 0,
-              fontSize: 12,
-              color: '#aaa',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-            title={label(r)}
-          >
-            {label(r)}
-          </span>
-          <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
-          <div
-            style={{
-              flex: 1,
-              minWidth: 0,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-            }}
-          >
-            <VarControl
-              r={r}
-              onSet={(v) => onSet(r.key, v)}
-              onPreview={(v) => onPreview(r.key, v)}
-            />
-            {extra?.(r)}
-          </div>
-        </div>
-      ))}
+      {rows}
     </div>
   );
+
+  function row(r: ResolvedVar) {
+    return (
+      <div
+        key={r.key}
+        style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+      >
+        <span
+          style={{
+            width: 86,
+            flexShrink: 0,
+            fontSize: 12,
+            color: '#aaa',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+          title={label(r)}
+        >
+          {label(r)}
+        </span>
+        <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          <VarControl
+            r={r}
+            onSet={(v) => onSet(r.key, v)}
+            onPreview={(v) => onPreview(r.key, v)}
+          />
+          {extra?.(r)}
+        </div>
+      </div>
+    );
+  }
 }
+
+/** Groups shown folded until opened (the many extra values of a widget). */
+const FOLDED = new Set(['text', 'panel']);
 
 export type { CompositeSetting };

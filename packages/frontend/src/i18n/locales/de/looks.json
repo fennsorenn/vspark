@@ -25,7 +25,17 @@
     "width": "Breite",
     "repeat": "Seiten",
     "fill": "Mitte zeigen",
-    "title": "Titel"
+    "title": "Titel",
+    "letter-spacing": "Zeichenabstand",
+    "line-height": "Zeilenhöhe",
+    "weight": "Stärke",
+    "uppercase": "Großbuchstaben",
+    "panel": "Hintergrundfarbe",
+    "panel-pad": "Innenabstand",
+    "panel-radius": "Ecken",
+    "border-width": "Randbreite",
+    "border": "Randfarbe",
+    "panel-shadow": "Schattenfarbe"
   },
   "option": {
     "repeat": {
@@ -140,5 +150,10 @@
     "cancel": "Abbrechen"
   },
   "saveAsLook": "Als Design speichern",
-  "saveAsLookTip": "Speichert, was dieses Element zeigt, als neues Design im eigenen Theme deines Projekts und verwendet es hier"
+  "saveAsLookTip": "Speichert, was dieses Element zeigt, als neues Design im eigenen Theme deines Projekts und verwendet es hier",
+  "group": {
+    "text": "Text",
+    "panel": "Hintergrund",
+    "image": "Bild"
+  }
 }
