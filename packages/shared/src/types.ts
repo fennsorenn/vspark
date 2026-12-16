@@ -261,6 +261,7 @@ export type ComposeLayerKind =
   | 'text'
   | 'feed'
   | 'frame'
+  | 'cutout'
   | 'group';
 /** Which edge of the parent x / y measure from; `center`: the offset of the
  *  layer's centre from the parent's centre. */

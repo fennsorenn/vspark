@@ -30,6 +30,7 @@ import {
   Volume2,
   type LucideIcon,
   Frame,
+  SquareDashed,
 } from 'lucide-react';
 import {
   FRAME_LOOK_IDS,
@@ -419,6 +420,7 @@ export const LAYER_KIND_DEFS: LayerKindDef[] = [
   { kind: 'text', label: 'Text', icon: Type },
   { kind: 'feed', label: 'Feed', icon: Rss },
   { kind: 'frame', label: 'Frame', icon: Frame },
+  { kind: 'cutout', label: 'Cut-out', icon: SquareDashed },
   { kind: 'group', label: 'Group', icon: Folder },
 ];
 

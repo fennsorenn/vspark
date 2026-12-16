@@ -55,6 +55,7 @@ import {
   Wind,
   Zap,
   type LucideIcon,
+  SquareDashed,
 } from 'lucide-react';
 
 export type { LucideIcon };
@@ -92,6 +93,7 @@ export const LAYER_KIND_ICON: Record<string, LucideIcon> = {
   text: Type,
   feed: Rss,
   frame: Frame,
+  cutout: SquareDashed,
 };
 
 /** Behavior kinds (backend-provided; keyed here so the emoji its metadata still

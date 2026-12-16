@@ -314,6 +314,7 @@ export const composeLayerKindSchema = z
     'text',
     'feed',
     'frame',
+    'cutout',
   ])
   .openapi('ComposeLayerKind');
 export const composeAnchorHSchema = z

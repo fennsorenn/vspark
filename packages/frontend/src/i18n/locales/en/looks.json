@@ -112,6 +112,7 @@
     "camera_view_frame": "Camera view frame",
     "browser_frame": "Browser frame",
     "feed_frame": "Feed frame",
+    "cutout_frame": "Cut-out frame",
     "text": "Text"
   },
   "type": {

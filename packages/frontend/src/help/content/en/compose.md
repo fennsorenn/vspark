@@ -38,6 +38,8 @@ A layer is one flat element in your Compose Scene. Among the kinds:
   [Feed layers](#feed) below).
 - **Frame** — only a frame, drawn around the layer's box (see
   [Frames](#frames) below).
+- **Cut-out** — a see-through hole in the layers below it, for a game
+  capture behind the overlay (see [Cut-outs](#cutouts) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
 the right. To rename it, click its name at the top of the settings.
@@ -178,8 +180,8 @@ The icon next to each value shows where it comes from; see
 
 ## Frames on elements {#element-frames}
 
-Images, videos, camera views, browser sources and feeds can carry a frame of
-their own — no separate frame layer needed. It is drawn inside the element's
+Images, videos, camera views, browser sources, feeds and cut-outs can carry a
+frame of their own — no separate frame layer needed. It is drawn inside the element's
 box, so the content shrinks by the frame's width and rounded corners clip it.
 
 - In the layer's settings, **Frame** picks the frame look (**None** removes
@@ -209,6 +211,24 @@ The layer's own **font**, **colour** and **weight** are its values of the
 look: set one and it overrides the look; click its source icon to follow the
 look again. Pick **None** to draw the text as before looks. Size, alignment
 and HTML stay settings of the layer.
+
+## Cut-outs {#cutouts}
+
+A **cut-out** layer draws nothing itself: the layers **below** it are
+see-through inside its box. Put one where OBS shows your game capture (or a
+camera) underneath the vspark source — the background and everything else
+under the cut-out leave a hole, so the capture shows there.
+
+- It cuts through the layers below it in the **same group** (or the whole
+  scene, when it sits at the top level), including what is inside them.
+  Layers above it are drawn as usual.
+- Give it a **frame** (a window look, for example) to draw a window around
+  the hole; new cut-outs start with the frame your themes name for
+  **Cut-out frame**. The frame is drawn inside the box, so it stays visible.
+- In the editor a dashed outline marks the hole; the output shows nothing
+  there.
+- The hole is the cut-out's box without its rotation, at its set position
+  (an animated position does not move the hole).
 
 ## OBS window capture {#obs-window-capture}
 

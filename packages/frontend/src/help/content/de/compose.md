@@ -42,6 +42,8 @@ Arten:
   gespeist wird (siehe [Feed-Ebenen](#feed) unten).
 - **Rahmen** — nur ein Rahmen um den Kasten der Ebene (siehe
   [Rahmen](#frames) unten).
+- **Ausschnitt** — ein durchsichtiges Loch in den Ebenen darunter, für eine
+  Spielaufnahme hinter dem Overlay (siehe [Ausschnitte](#cutouts) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
@@ -202,8 +204,8 @@ klicke es, um deine eigene Änderung zurückzunehmen.
 
 ## Rahmen an Elementen {#element-frames}
 
-Bilder, Videos, Kameraansichten, Browser-Quellen und Feeds können einen
-eigenen Rahmen tragen – ohne eigene Rahmen-Ebene. Er wird innerhalb des
+Bilder, Videos, Kameraansichten, Browser-Quellen, Feeds und Ausschnitte können
+einen eigenen Rahmen tragen – ohne eigene Rahmen-Ebene. Er wird innerhalb des
 Kastens des Elements gezeichnet: Der Inhalt wird um die Rahmenbreite kleiner,
 und runde Ecken schneiden ihn ab.
 
@@ -235,6 +237,25 @@ beim Platzieren ebenfalls.
 Setzt du einen, überschreibt er das Design; klicke sein Quellen-Symbol, um
 wieder dem Design zu folgen. **Keiner** zeichnet den Text wie vor den
 Designs. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
+
+## Ausschnitte {#cutouts}
+
+Ein **Ausschnitt** zeichnet selbst nichts: Die Ebenen **unter** ihm sind in
+seinem Kasten durchsichtig. Leg ihn dorthin, wo OBS unter der vspark-Quelle
+deine Spielaufnahme (oder eine Kamera) zeigt – Hintergrund und alles andere
+unter dem Ausschnitt bekommen ein Loch, und die Aufnahme ist dort zu sehen.
+
+- Er schneidet durch die Ebenen unter ihm in **derselben Gruppe** (oder durch
+  die ganze Szene, wenn er auf oberster Ebene liegt), samt ihrem Inhalt.
+  Ebenen über ihm werden normal gezeichnet.
+- Gib ihm einen **Rahmen** (zum Beispiel ein Fenster-Design), um ein Fenster
+  um das Loch zu zeichnen; neue Ausschnitte starten mit dem Rahmen, den deine
+  Themes für **Ausschnitt-Rahmen** nennen. Der Rahmen liegt innerhalb des
+  Kastens und bleibt sichtbar.
+- Im Editor markiert eine gestrichelte Linie das Loch; die Ausgabe zeigt dort
+  nichts.
+- Das Loch ist der Kasten des Ausschnitts ohne Drehung, an seiner
+  eingestellten Position (eine animierte Position verschiebt das Loch nicht).
 
 ## OBS-Fensteraufnahme {#obs-window-capture}
 
