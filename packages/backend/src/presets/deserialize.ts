@@ -17,6 +17,12 @@
  * them.
  */
 import { randomUUID } from 'crypto';
+import {
+  COMPOSITE_TYPES,
+  compositeMarkerOf,
+  type CompositeRootRtype,
+} from '@vspark/shared/composites';
+import { convertWidgetPart, widgetLookSite } from '@vspark/shared/looks';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { matchAssetByHash, materializeAsset } from './assets.js';
@@ -164,6 +170,35 @@ async function commit(
     throw new Error(`${rtype} ${id} rejected: ${outcome.reason}`);
 }
 
+/** Widgets in a preset from before looks (a saved preset, a plugin's
+ *  widget, an old clipboard) get their look as they are placed — the same
+ *  conversion as migration 061. Marker parts are real ids by now. */
+function convertLegacyWidgets(
+  payload: PresetPayload,
+  idMap: Record<string, string>
+): void {
+  const parts = new Map<string, Record<string, unknown>>();
+  const roots: { rtype: CompositeRootRtype; doc: Record<string, unknown> }[] =
+    [];
+  for (const l of payload.composeLayers ?? []) {
+    const doc = l as unknown as Record<string, unknown>;
+    parts.set(idMap[l.presetId], doc);
+    roots.push({ rtype: 'compose_layer', doc });
+  }
+  for (const n of payload.sceneNodes ?? []) {
+    const doc = { properties: n.properties, components: n.componentsBag };
+    parts.set(idMap[n.presetId], doc);
+    roots.push({ rtype: 'scene_node', doc });
+  }
+  for (const { rtype, doc } of roots) {
+    const marker = compositeMarkerOf(rtype, doc);
+    const def = marker ? COMPOSITE_TYPES[marker.type] : undefined;
+    const site = def ? widgetLookSite(def) : undefined;
+    const part = site ? parts.get(marker!.parts[site.part]) : undefined;
+    if (def && part) convertWidgetPart(def, part);
+  }
+}
+
 export async function instantiatePreset(
   payloadInput: PresetPayload,
   target: {
@@ -224,6 +259,7 @@ export async function instantiatePreset(
   // Now rewrite every `__preset:<tag>` token in nested JSON to its real id.
   const substituted = makeImportSubstituter(presetToReal)(payloadInput);
   const payload = substituted as PresetPayload;
+  convertLegacyWidgets(payload, idMap);
 
   // These two just read the pre-built map. They stay because the write code
   // below resolves parent / owner / target refs that live in TOP-LEVEL fields,

@@ -228,6 +228,13 @@ const alert: BuiltinComposite = {
 // The chat presets' feed + graph, with the look declared as CSS custom
 // properties on `.chat` so the composite's settings can address them.
 
+/** A placed widget's look: the built-in look of `type` made from `preset`
+ *  (@vspark/shared/looks — `builtin:<type>.<preset id>`). */
+const lookOf = (type: string, preset: TemplatePreset) => ({
+  id: `builtin:${type}.${preset.id}`,
+  vars: {},
+});
+
 /** The first look (`chatLooks`) — what a placed chat overlay starts with. */
 const chatLook = (size: string) => chatLooks(size)[0];
 
@@ -259,8 +266,10 @@ const chatOverlay: BuiltinComposite = {
     [
       composeLayer('l1', null, 'Chat Overlay', 'feed', {
         config: {
-          template: chatLook('16px').template,
-          css: chatLook('16px').css,
+          // The look (themes plan phase 4): code and values come from it.
+          template: '',
+          css: '',
+          look: lookOf('chat_overlay', chatLook('16px')),
           composite: marker('chat_overlay', { panel: 'l1', feed: 'g1' }),
         },
         x: 24,
@@ -290,8 +299,9 @@ const chatOverlay3d: BuiltinComposite = {
         {
           transform: transform(0, 1.5, 0),
           feed: {
-            template: chatLook('28px').template,
-            css: chatLook('28px').css,
+            template: '',
+            css: '',
+            look: lookOf('chat_overlay_3d', chatLook('28px')),
             width: 2,
             height: 2.4,
             padding: 16,
@@ -431,8 +441,9 @@ const widgetLayer = (
 ) =>
   composeLayer('l1', null, name, 'feed', {
     config: {
-      template: look.template,
-      css: look.css,
+      template: '',
+      css: '',
+      look: lookOf(type, look),
       composite: marker(type, { panel: 'l1', [graphRole]: 'g1' }),
     },
     ...box,

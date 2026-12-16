@@ -191,6 +191,9 @@ export interface SettingLink {
    *  Writing then brings a widget still on a built-in look up to that look's
    *  current code (which declares it), or adds the declaration. */
   cssDefault?: string;
+  /** For a `cssVar` link: the theme value this property follows in the
+   *  widget's built-in looks (`accent`, `font`, …; see looks.ts). */
+  themeVar?: string;
 }
 
 /** One field write: a dotted path on a document, `null` deletes a keyed
@@ -2467,6 +2470,15 @@ export const COMPOSITE_TYPES: Record<string, CompositeTypeDef> = {
 
 const PLUGIN_ID_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
+type TypeListener = (change: 'add' | 'remove', def: CompositeTypeDef) => void;
+const typeListeners: TypeListener[] = [];
+
+/** Be told when a plugin adds or removes a composite type (looks.ts keeps
+ *  the widget looks in step; it cannot be imported from here). */
+export function onCompositeTypeChange(fn: TypeListener): void {
+  typeListeners.push(fn);
+}
+
 /** Add a plugin's composite type (its id must start with `<pluginId>_`). The
  *  placeable payload is registered separately on the backend. */
 export function registerCompositeType(
@@ -2486,13 +2498,17 @@ export function registerCompositeType(
     settings: qualifySettings(pluginId, def.settings),
     plugin: pluginId,
   };
+  for (const fn of typeListeners) fn('add', COMPOSITE_TYPES[def.type]);
 }
 
 /** Remove a plugin's composite types. Placed instances then behave as plain
  *  parents (like a type from a newer build). */
 export function unregisterCompositeContributions(pluginId: string): void {
   for (const [type, def] of Object.entries(COMPOSITE_TYPES))
-    if (def.plugin === pluginId) delete COMPOSITE_TYPES[type];
+    if (def.plugin === pluginId) {
+      delete COMPOSITE_TYPES[type];
+      for (const fn of typeListeners) fn('remove', def);
+    }
   for (let i = COMPOSITE_EXTENSIONS.length - 1; i >= 0; i--)
     if (COMPOSITE_EXTENSIONS[i].plugin === pluginId)
       COMPOSITE_EXTENSIONS.splice(i, 1);

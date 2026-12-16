@@ -19,7 +19,16 @@
  * root, the template as `vars.<key>`; a `toggle` is also a `data-<key>`
  * attribute on the root, so CSS can switch on it (`:scope[data-fill]`).
  */
-import { withPx } from './composites.js';
+import {
+  COMPOSITE_TYPES,
+  matchTemplatePreset,
+  onCompositeTypeChange,
+  readCssVar,
+  withPx,
+  type CompositeSetting,
+  type CompositeTypeDef,
+  type TemplatePreset,
+} from './composites.js';
 
 export type VarType =
   | 'color'
@@ -57,6 +66,9 @@ export interface VarDecl {
   step?: number;
   /** Editor group (`looks:group.<group>`): colours, text, spacing, … */
   group?: string;
+  /** Shown name as a translation key (`composites:setting.textColor`) —
+   *  a widget's built-in look labels its values as the widget's settings. */
+  labelKey?: string;
 }
 
 /** Keyed by the variable's key; `null`: removed (a document cannot drop a
@@ -79,6 +91,8 @@ export interface Look {
   vars: VarDecls;
   /** Order within its theme (fractional index). */
   order?: string;
+  /** Built-in looks: the shown name as a translation key. */
+  nameKey?: string;
 }
 
 export interface Theme {
@@ -657,5 +671,246 @@ export function defaultFrameFor(
   return id ? { id, vars: {} } : null;
 }
 
-/** The kinds of look a theme can hold (the Looks dock's "+ Look"). */
+/** The kinds of look a theme can hold (the Looks dock's "+ Look"); widget
+ *  kinds join when their type is registered. */
 export const LOOK_KINDS: LookKind[] = ['frame'];
+
+// ── Widget looks (themes plan phase 4) ──────────────────────────────────────
+//
+// A widget's look (a composite type with a Template setting) was code copied
+// into its feed part, the look settings CSS custom properties declared in
+// that code. As looks, the type's presets become built-in looks of kind
+// `<type>`: the code without the declarations, a variable per custom
+// property the type's settings link (key: the property without `--`, so the
+// code keeps using `var(--chat-font)`), its default the preset's value. A
+// placed widget keeps `<prefix>.look` next to its template / css (own code
+// for Custom), `<prefix>` being where its Template setting points.
+
+/** The theme value each built-in widget property follows (the shared
+ *  vocabulary: font, text, accent, surface, track, radius, shadow, gap,
+ *  padding). Plugins name theirs with `SettingLink.themeVar`. */
+const WIDGET_THEME_VARS: Record<string, string> = {
+  '--chat-font': 'font',
+  '--chat-color': 'text',
+  '--chat-bubble': 'surface',
+  '--w-font': 'font',
+  '--w-color': 'text',
+  '--w-accent': 'accent',
+  '--w-track': 'track',
+  '--w-row': 'surface',
+  '--w-radius': 'radius',
+  '--w-shadow': 'shadow',
+  '--w-gap': 'gap',
+  '--w-pad': 'padding',
+};
+
+/** Where a widget type keeps its look: the Template setting and the part /
+ *  paths it points at. Undefined: the type has no look. */
+export function widgetLookSite(def: CompositeTypeDef):
+  | {
+      setting: CompositeSetting;
+      part: string;
+      templatePath: string;
+      cssPath: string;
+      /** `<prefix>.look`. */
+      lookPath: string;
+      prefix: string;
+    }
+  | undefined {
+  const setting = def.settings.find((s) => s.control === 'template');
+  const [tl, cl] = setting?.links ?? [];
+  if (!setting || !tl || !cl || tl.part !== cl.part) return undefined;
+  const prefix = tl.path.replace(/\.template$/, '');
+  return {
+    setting,
+    part: tl.part,
+    templatePath: tl.path,
+    cssPath: cl.path,
+    lookPath: `${prefix}.look`,
+    prefix,
+  };
+}
+
+/** The settings of `def` that are look values: CSS custom property links
+ *  into the look's CSS. */
+export function widgetLookSettings(def: CompositeTypeDef): CompositeSetting[] {
+  const site = widgetLookSite(def);
+  if (!site) return [];
+  return def.settings.filter((s) =>
+    s.links?.some(
+      (l) => l.cssVar && l.part === site.part && l.path === site.cssPath
+    )
+  );
+}
+
+function settingVarType(s: CompositeSetting): VarDecl {
+  switch (s.control) {
+    case 'color':
+      return { type: 'color', alpha: s.alpha ?? true };
+    case 'select':
+      return { type: 'enum', options: s.options ?? [] };
+    case 'slider':
+    case 'number':
+      return { type: 'number', min: s.min, max: s.max, step: s.step };
+    case 'toggle':
+      return { type: 'toggle' };
+    default:
+      // A text setting holds CSS (a size, a padding, a radius): unquoted,
+      // plain numbers get px.
+      return { type: s.suggest === 'font' ? 'font' : 'length' };
+  }
+}
+
+/** A widget type's look variables (without defaults): one per look
+ *  setting, keyed by its custom property without `--`. */
+export function widgetVarDecls(def: CompositeTypeDef): Record<string, VarDecl> {
+  const site = widgetLookSite(def);
+  const out: Record<string, VarDecl> = {};
+  if (!site) return out;
+  widgetLookSettings(def).forEach((s, i) => {
+    const link = s.links!.find((l) => l.cssVar && l.path === site.cssPath)!;
+    const key = link.cssVar!.replace(/^--/, '');
+    const ref = link.themeVar ?? WIDGET_THEME_VARS[link.cssVar!];
+    const label = def.plugin
+      ? `plugin-${def.plugin}:setting.${s.key}`
+      : `composites:setting.${s.key}`;
+    out[key] = {
+      ...settingVarType(s),
+      order: i,
+      labelKey: label,
+      ...(ref ? { ref } : {}),
+      ...(link.cssDefault !== undefined ? { default: link.cssDefault } : {}),
+    };
+  });
+  return out;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+
+/** `css` without the declarations of the custom properties `keys` (they
+ *  come from the look's variables now, set on its root). */
+export function stripCssVars(css: string, keys: readonly string[]): string {
+  let out = css;
+  for (const k of keys)
+    out = out.replace(new RegExp(`--${escapeRe(k)}\\s*:[^;}]*;?\\s*`, 'g'), '');
+  return out;
+}
+
+/** A preset of a widget type as a built-in look. */
+export function presetLook(
+  def: CompositeTypeDef,
+  preset: TemplatePreset
+): Look {
+  const decls = widgetVarDecls(def);
+  const vars: VarDecls = {};
+  for (const [k, d] of Object.entries(decls)) {
+    const v = readCssVar(preset.css, `--${k}`);
+    vars[k] = v !== undefined ? { ...d, default: v } : d;
+  }
+  const site = widgetLookSite(def)!;
+  const nameKey = def.plugin
+    ? `plugin-${def.plugin}:option.${site.setting.key}.${preset.id}`
+    : `composites:option.${site.setting.key}.${preset.id}`;
+  return {
+    id: `builtin:${def.type}.${preset.id}`,
+    themeId: null,
+    kind: def.type,
+    name: preset.id,
+    nameKey,
+    template: preset.template,
+    css: stripCssVars(preset.css, Object.keys(decls)),
+    vars,
+  };
+}
+
+/** Add a widget type's presets as built-in looks (and its kind to the
+ *  look kinds and default slots). Called for the built-in types below, and
+ *  by the plugin loaders after `registerCompositeType`. */
+export function registerWidgetLooks(def: CompositeTypeDef): void {
+  const site = widgetLookSite(def);
+  if (!site?.setting.presets?.length) return;
+  unregisterWidgetLooks(def.type);
+  BUILTIN_LOOKS.push(...site.setting.presets.map((p) => presetLook(def, p)));
+  LOOK_KINDS.push(def.type);
+  DEFAULT_SLOTS.push({ key: def.type, lookKind: def.type });
+}
+
+export function unregisterWidgetLooks(type: string): void {
+  for (let i = BUILTIN_LOOKS.length - 1; i >= 0; i--)
+    if (BUILTIN_LOOKS[i].kind === type) BUILTIN_LOOKS.splice(i, 1);
+  const k = LOOK_KINDS.indexOf(type);
+  if (k >= 0) LOOK_KINDS.splice(k, 1);
+  const d = DEFAULT_SLOTS.findIndex((x) => x.key === type);
+  if (d >= 0) DEFAULT_SLOTS.splice(d, 1);
+}
+
+/** A widget's look config from its code (a widget from before looks): the
+ *  built-in look the code is (values that differ from the look's defaults
+ *  become the widget's own), else Custom — its code without the look
+ *  properties' declarations, their values the widget's own. */
+export function widgetLookFromCode(
+  def: CompositeTypeDef,
+  code: { template: string; css: string }
+): { look: LookRef; template?: string; css?: string } {
+  const site = widgetLookSite(def);
+  const decls = widgetVarDecls(def);
+  const declared: Record<string, string> = {};
+  for (const k of Object.keys(decls)) {
+    const v = readCssVar(code.css, `--${k}`);
+    if (v !== undefined) declared[k] = v;
+  }
+  const preset = site?.setting.presets
+    ? matchTemplatePreset(site.setting.presets, code)
+    : null;
+  if (preset) {
+    const look = presetLook(def, preset);
+    const vars: Record<string, VarValue> = {};
+    for (const [k, v] of Object.entries(declared))
+      if (String(look.vars[k]?.default ?? '').trim() !== v.trim()) vars[k] = v;
+    return { look: { id: look.id, vars } };
+  }
+  const own: VarDecls = {};
+  for (const k of Object.keys(declared)) {
+    const { ref: _ref, ...rest } = decls[k];
+    own[k] = rest;
+  }
+  return {
+    look: { id: null, vars: declared, decls: own },
+    template: code.template,
+    css: stripCssVars(code.css, Object.keys(declared)),
+  };
+}
+
+/** Give a widget part from before looks its look, in place: `doc` is the
+ *  part document (a layer's `{ config }`, a node's `{ components }`).
+ *  Returns whether it changed (no look site, a look already, no code: no). */
+export function convertWidgetPart(
+  def: CompositeTypeDef,
+  doc: Record<string, unknown>
+): boolean {
+  const site = widgetLookSite(def);
+  if (!site) return false;
+  const keys = site.prefix.split('.');
+  let at: Record<string, unknown> | undefined = doc;
+  for (const k of keys) {
+    const next: unknown = at?.[k];
+    at =
+      next && typeof next === 'object'
+        ? (next as Record<string, unknown>)
+        : undefined;
+  }
+  if (!at || at.look || typeof at.template !== 'string') return false;
+  const r = widgetLookFromCode(def, {
+    template: at.template,
+    css: typeof at.css === 'string' ? at.css : '',
+  });
+  at.look = r.look;
+  at.template = r.template ?? '';
+  at.css = r.css ?? '';
+  return true;
+}
+
+for (const def of Object.values(COMPOSITE_TYPES)) registerWidgetLooks(def);
+onCompositeTypeChange((change, def) =>
+  change === 'add' ? registerWidgetLooks(def) : unregisterWidgetLooks(def.type)
+);

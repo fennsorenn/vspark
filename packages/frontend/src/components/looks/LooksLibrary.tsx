@@ -14,7 +14,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { usePrompt } from '../DialogProvider';
 import { createTheme, moveTheme, useLooks, useThemes } from '../../mesh/looks';
 import { builtinLooksOf, duplicateLook } from '../../mesh/lookActions';
-import { useLookName } from './LookPicker';
+import { useKindLabel, useLookName } from './LookPicker';
 import { DND_LOOK } from '../editor/dnd';
 
 const chip = (selected: boolean): CSSProperties => ({
@@ -68,6 +68,7 @@ export function LooksLibrary() {
   const editing = useEditorStore((s) => s.lookEditing);
   const editLook = useEditorStore((s) => s.editLook);
   const [dragId, setDragId] = useState<string | null>(null);
+  const kindLabel = useKindLabel();
 
   const newTheme = async () => {
     const name = await prompt({
@@ -80,17 +81,18 @@ export function LooksLibrary() {
     editLook({ kind: 'theme', id: theme.id });
   };
 
-  const newLook = async (themeId: string) => {
-    // One kind of look so far; a kind choice joins when there are more.
-    const kind = LOOK_KINDS[0];
+  // A new look of `kind` starts as a copy of the kind's first built-in one.
+  const newLook = async (themeId: string, kind: string) => {
     const base = builtinLooksOf(kind)[0];
+    if (!base) return;
     const look = await duplicateLook(
       base,
       themeId,
-      t('dock.newLookName', { kind: t(`kind.${kind}`, { defaultValue: kind }) })
+      t('dock.newLookName', { kind: kindLabel(kind) })
     );
     editLook({ kind: 'look', id: look.id });
   };
+  const builtinKinds = [...new Set(BUILTIN_LOOKS.map((l) => l.kind))];
 
   return (
     <div
@@ -227,29 +229,50 @@ export function LooksLibrary() {
                   selected={editing?.kind === 'look' && editing.id === l.id}
                 />
               ))}
-              <button
-                type="button"
+              <select
                 className="vs-looks-add-look"
-                onClick={() => newLook(theme.id)}
+                value=""
+                title={t('dock.newLookTip')}
+                onChange={(e) => {
+                  if (e.target.value) void newLook(theme.id, e.target.value);
+                }}
                 style={{ ...chip(false), color: '#9cf' }}
               >
-                + {t('dock.newLook')}
-              </button>
+                <option value="">+ {t('dock.newLook')}</option>
+                {LOOK_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {kindLabel(k)}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
         );
       })}
 
       <div style={{ color: '#888', marginTop: 4 }}>{t('picker.builtin')}</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        {BUILTIN_LOOKS.map((l) => (
-          <LookChip
-            key={l.id}
-            look={l}
-            selected={editing?.kind === 'look' && editing.id === l.id}
-          />
-        ))}
-      </div>
+      {builtinKinds.map((kind) => (
+        <div
+          key={kind}
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <span style={{ color: '#777', width: 110, fontSize: 11 }}>
+            {kindLabel(kind)}
+          </span>
+          {BUILTIN_LOOKS.filter((l) => l.kind === kind).map((l) => (
+            <LookChip
+              key={l.id}
+              look={l}
+              selected={editing?.kind === 'look' && editing.id === l.id}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

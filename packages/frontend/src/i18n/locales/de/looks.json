@@ -72,7 +72,8 @@
     "newLook": "Design",
     "newLookName": "Neuer {{kind}}",
     "lookTip": "{{kind}}-Design — klicken zum Bearbeiten, auf ein Element ziehen, um es zu verwenden",
-    "ownThemeName": "Meine Designs"
+    "ownThemeName": "Meine Designs",
+    "newLookTip": "Diesem Theme ein Design einer Art hinzufügen"
   },
   "kind": {
     "frame": "Rahmen"

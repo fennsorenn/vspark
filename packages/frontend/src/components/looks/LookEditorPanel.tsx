@@ -44,7 +44,7 @@ import {
 } from '../../mesh/lookActions';
 import { LookVarsEditor, useVarLabel } from './LookVarsEditor';
 import { LookView } from './LookView';
-import { useLookName } from './LookPicker';
+import { useKindLabel, useLookName } from './LookPicker';
 import { useComposeLayers } from '../../mesh/compose';
 
 const VAR_TYPES: VarType[] = [
@@ -267,6 +267,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const lookName = useLookName();
   const removeChooser = useRemoveChooser();
   const label = useVarLabel();
+  const kindLabel = useKindLabel();
   const resolved: ResolvedVar[] = orderedVars(theme.vars).map(
     ([key, decl]) => ({
       key,
@@ -345,7 +346,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
         return (
           <div key={slot.key} style={row}>
             <span style={lbl}>
-              {t(`slot.${slot.key}`, { defaultValue: slot.key })}
+              {t(`slot.${slot.key}`, { defaultValue: kindLabel(slot.key) })}
             </span>
             <select
               className={`vs-theme-default vs-theme-default-${slot.key}`}
@@ -573,7 +574,8 @@ function LookEditor({ look }: { look: Look }) {
         {t('editor.usedBy', { count: uses })}
       </div>
 
-      <Preview look={look} />
+      {/* A widget look draws its widget's data: seen on the widget. */}
+      {look.kind === 'frame' && <Preview look={look} />}
 
       <div style={section}>{t('editor.values')}</div>
       {builtin ? (

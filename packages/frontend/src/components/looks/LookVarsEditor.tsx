@@ -22,7 +22,11 @@ export function useVarLabel(): (
   r: Pick<ResolvedVar, 'key' | 'decl'>
 ) => string {
   const { t } = useTranslation('looks');
-  return (r) => r.decl.label || t(`var.${r.key}`, { defaultValue: r.key });
+  return (r) =>
+    r.decl.label ||
+    (r.decl.labelKey
+      ? t(r.decl.labelKey, { defaultValue: r.key })
+      : t(`var.${r.key}`, { defaultValue: r.key }));
 }
 
 const ICONS: Record<VarSource, typeof Brush> = {

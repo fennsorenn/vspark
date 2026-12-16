@@ -18,7 +18,18 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
-import type { CompositeRootRtype } from '@vspark/shared/composites';
+import {
+  COMPOSITE_TYPES,
+  MARKER_PATH,
+  getPath,
+  type CompositeRootRtype,
+} from '@vspark/shared/composites';
+import {
+  defaultLookFor,
+  widgetLookSite,
+  type Theme,
+} from '@vspark/shared/looks';
+import { themesNow } from '../../../mesh/looks';
 import { getBuiltinPreset, instantiatePreset } from '../../../api/client';
 import {
   currentProjectDocs,
@@ -169,6 +180,8 @@ export async function placeComposite(
       uniqueName(def.uniqueTriggerBase, taken)
     );
   }
+  // Widgets start with the look the project's themes name for their type.
+  payload = withThemeDefaults(payload, themesNow());
   const res = await instantiatePreset(
     payload,
     target.projectId,
@@ -178,6 +191,62 @@ export async function placeComposite(
     null
   );
   return res.rootId;
+}
+
+type PayloadEntry = {
+  presetId: string;
+  config?: Record<string, unknown>;
+  properties?: Record<string, unknown>;
+  componentsBag?: Record<string, unknown>;
+};
+
+/** A built-in widget preset with each widget's look switched to the
+ *  default its type gets from `themes` (themes plan phase 4; none named:
+ *  unchanged). */
+export function withThemeDefaults<P>(payload: P, themes: readonly Theme[]): P {
+  const p = payload as {
+    composeLayers?: PayloadEntry[];
+    sceneNodes?: PayloadEntry[];
+  };
+  const docs = new Map<string, Record<string, unknown>>();
+  const all: { rtype: CompositeRootRtype; doc: Record<string, unknown> }[] = [];
+  const next = structuredClone(p);
+  for (const l of next.composeLayers ?? []) {
+    const doc = l as unknown as Record<string, unknown>;
+    docs.set(l.presetId, doc);
+    all.push({ rtype: 'compose_layer', doc });
+  }
+  for (const n of next.sceneNodes ?? []) {
+    // A node's ECS bag is its `components` document field.
+    const doc = {
+      properties: n.properties ?? {},
+      components: (n.componentsBag ??= {}),
+    };
+    docs.set(n.presetId, doc);
+    all.push({ rtype: 'scene_node', doc });
+  }
+  let changed = false;
+  for (const { rtype, doc } of all) {
+    const marker = getPath(doc, MARKER_PATH[rtype]) as
+      | { type?: string; parts?: Record<string, string> }
+      | undefined;
+    const def = marker?.type ? COMPOSITE_TYPES[marker.type] : undefined;
+    const site = def ? widgetLookSite(def) : undefined;
+    if (!def || !site) continue;
+    const id = defaultLookFor(def.type, themes, null);
+    const partRef = marker?.parts?.[site.part] ?? '';
+    const part = docs.get(partRef.replace(/^__preset:/, ''));
+    if (!id || !part) continue;
+    const keys = site.lookPath.split('.');
+    let cur = part;
+    for (const k of keys.slice(0, -1)) {
+      if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
+      cur = cur[k] as Record<string, unknown>;
+    }
+    cur[keys[keys.length - 1]] = { id, vars: {} };
+    changed = true;
+  }
+  return (changed ? next : payload) as P;
 }
 
 /** The graph nodes of a preset payload, whichever form they are in. */

@@ -36,24 +36,32 @@ du vergisst, sie auszuschalten.
 
 ## Design {#template}
 
-Manche Overlays haben eine Einstellung **Design**: eine Auswahl fertiger
-Darstellungen für denselben Inhalt (zum Beispiel eine Karte mit Cover oder eine
-schmale einzeilige Leiste). Wähle eins aus, und das Overlay wechselt sofort.
-Deine Farben, Schrift und Größen bleiben, wie du sie eingestellt hast.
+Manche Overlays haben ein **Design**: eine Auswahl fertiger Darstellungen für
+denselben Inhalt (zum Beispiel eine Karte mit Cover oder eine schmale
+einzeilige Leiste). Wähle eins aus, und das Overlay wechselt sofort; Werte, die
+du eingestellt hast und die das neue Design auch hat (Farben, Schrift),
+bleiben.
 
 Die Chat-Overlays, das Ziel, der Countdown, der Subathon-Timer, die letzten
 Ereignisse, die Top-Unterstützer und die Werbepause haben alle eins – zum Beispiel
 den Chat als Sprechblasen, Karten oder reinen Text, ein Ziel als Balken oder
-Ring, die Top-Unterstützer als Liste, Siegertreppchen oder Laufband.
+Ring, die Top-Unterstützer als Liste, Siegertreppchen oder Laufband. Designs
+funktionieren wie unter **Designs & Themes** in der Hilfe beschrieben: Die
+Designs deiner Themes stehen oben in der Liste, das Symbol neben jedem Wert
+(Schrift, Farben, Größen, …) zeigt, ob er vom Theme, vom Design oder von diesem
+Overlay kommt, und ein Theme kann festlegen, mit welchem Design neue Overlays
+einer Art starten.
 
-**Code bearbeiten** öffnet Template und CSS des Overlays. Ändere, was du
-möchtest. Die Änderungen gelten, sobald du aus dem Feld klickst. Passt der Code
-zu keinem der Designs mehr, zeigt die Einstellung **Eigenes**. Wählst du wieder
-ein Design, ersetzt es deinen Code (Rückgängig holt ihn zurück).
+**Code bearbeiten** macht das Design des Overlays zu eigenem Code
+(**Eigenes**), ausgehend von Template und CSS des Designs. Die Änderungen
+gelten, sobald du aus dem Feld klickst. Seine Werte (Schrift, Farben, …)
+bleiben einstellbar: Es sind CSS-Variablen, die am Overlay gesetzt werden –
+nutze sie als `var(--w-accent)`. Wählst du wieder ein Design, ersetzt es deinen
+Code (Rückgängig holt ihn zurück). **Als Design speichern** behält deine
+Fassung als eigenes Design.
 
-Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen (die
-Zeilen mit `--…:`). Behalte diese Zeilen in deinem eigenen Code, wenn die
-Einstellungen weiter wirken sollen.
+Plugin-Overlays, die vor den Designs platziert wurden, behalten die ältere
+Einstellung **Template** (ein neu platziertes bekommt ein Design).
 
 Größen (Schriftgröße, Zeilenecken, Abstände, Zeilenabstand innen) brauchen eine
 CSS-Einheit wie `px`, `em` oder `%`. Eine reine Zahl bekommt `px` angehängt,

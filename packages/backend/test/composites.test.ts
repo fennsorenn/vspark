@@ -5,6 +5,7 @@
  * until the composite is dissolved. See @vspark/shared/composites.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
+import { widgetLookSettings } from '@vspark/shared/looks';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
@@ -17,6 +18,8 @@ import {
   readSetting,
   PART_MOVE_REFUSED,
   writeSetting,
+  GOAL_LOOKS,
+  writeCssVar,
   type CompositeView,
 } from '@vspark/shared/composites';
 
@@ -60,6 +63,38 @@ async function place(
 
 const layers = () => getMeshCollection('compose_layer')!;
 const nodes = () => getMeshCollection('scene_node')!;
+
+describe('placing a widget from before looks', () => {
+  let app: Express;
+  beforeEach(async () => {
+    ({ app } = await makeTestApp({ mesh: true }));
+  });
+  it('a saved preset with copied code gets its look as it is placed', async () => {
+    const target = await seed(app);
+    const payload = (
+      await request(app).get('/api/presets/builtin/builtin:composite-goal')
+    ).body.data.payload;
+    const look = GOAL_LOOKS[2];
+    payload.composeLayers[0].config = {
+      ...payload.composeLayers[0].config,
+      template: look.template,
+      css: writeCssVar(look.css, '--w-color', '#010203'),
+    };
+    delete payload.composeLayers[0].config.look;
+    const res = await request(app).post('/api/presets/instantiate').send({
+      payload,
+      projectId: target.projectId,
+      rootSceneNodeId: target.sceneId,
+      rootComposeSceneId: target.composeSceneId,
+    });
+    expect(res.status).toBe(200);
+    expect(layers().get(res.body.data.rootId)?.config).toMatchObject({
+      look: { id: `builtin:goal.${look.id}`, vars: { 'w-color': '#010203' } },
+      template: '',
+      css: '',
+    });
+  });
+});
 
 describe('composites — listing and placing', () => {
   let app: Express;
@@ -216,13 +251,22 @@ describe('composites — listing and placing', () => {
       const running = () =>
         logicManager.getRunningDescriptors().some((g) => g.id === graphId);
       expect(running()).toBe(true);
+      // The widget starts on its first built-in look; the Template setting
+      // and the look settings are that look's (shown in its look section).
+      expect(layers().get(rootId)?.config).toMatchObject({
+        look: { id: expect.stringMatching(new RegExp(`^builtin:${type}\\.`)) },
+      });
+      const lookOnes = new Set(widgetLookSettings(def));
+      const settings = def.settings.filter(
+        (s) => s.control !== 'template' && !lookOnes.has(s)
+      );
       // Every setting reads a value on a fresh widget (none "unavailable"
       // that should be shown).
-      for (const s of def.settings)
+      for (const s of settings)
         expect(readSetting(view(), def, s), `${type}.${s.key}`).not.toBe(
           undefined
         );
-      for (const s of def.settings) {
+      for (const s of settings) {
         const values =
           s.control === 'toggle'
             ? [false, true]

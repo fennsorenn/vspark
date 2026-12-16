@@ -49,6 +49,8 @@ import {
   owningCompositeId,
 } from './compositeModel';
 import { useAssets } from '../../../mesh/assets';
+import { widgetLookSettings } from '@vspark/shared/looks';
+import { WidgetLookSection, widgetLookOf } from './WidgetLookSection';
 
 const sectionHeader: CSSProperties = {
   fontSize: 10,
@@ -119,7 +121,13 @@ export function CompositeSettings({
     return other ? readSetting(view, def, other) : undefined;
   };
 
-  const shown = def.settings.filter((s) => settingVisible(view, def, s));
+  // A widget on a look: its look section replaces the Template setting, and
+  // the look settings are the look's values there.
+  const onLook = !!widgetLookOf(view, def);
+  const lookSettings = new Set(onLook ? widgetLookSettings(def) : []);
+  const shown = def.settings.filter(
+    (s) => !lookSettings.has(s) && settingVisible(view, def, s)
+  );
   const groups: { group: string; settings: CompositeSetting[] }[] = [];
   for (const s of shown) {
     const g = groups.find((x) => x.group === s.group);
@@ -134,15 +142,24 @@ export function CompositeSettings({
   const renderGroup = ({ group, settings }: (typeof groups)[number]) => (
     <div key={group}>
       <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>
-      {settings.map((s) => (
-        <SettingRow
-          key={s.key}
-          setting={s}
-          value={readSetting(view, def, s)}
-          onValue={(v) => commitSettingWrites(writeSetting(view, def, s, v))}
-          ctx={{ view, def, readOther, preview }}
-        />
-      ))}
+      {settings.map((s) =>
+        onLook && s.control === 'template' ? (
+          <WidgetLookSection
+            key={s.key}
+            view={view}
+            def={def}
+            name={String((root as { name?: unknown } | undefined)?.name ?? '')}
+          />
+        ) : (
+          <SettingRow
+            key={s.key}
+            setting={s}
+            value={readSetting(view, def, s)}
+            onValue={(v) => commitSettingWrites(writeSetting(view, def, s, v))}
+            ctx={{ view, def, readOther, preview }}
+          />
+        )
+      )}
     </div>
   );
 

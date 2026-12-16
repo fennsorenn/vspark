@@ -22,9 +22,13 @@ import type {
   RuntimeOverrideMap,
 } from '../../store/editorStore';
 import { frameLookOf } from './composeFrame';
-import { FRAME_LOOK_IDS, canHaveFrame } from '@vspark/shared/looks';
+import {
+  FRAME_LOOK_IDS,
+  canHaveFrame,
+  type LookRef,
+} from '@vspark/shared/looks';
 import { elementFrameOf } from './elementFrame';
-import { LookView } from '../looks/LookView';
+import { LookView, useLookCode } from '../looks/LookView';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
@@ -558,16 +562,31 @@ function FeedLayer({
   mode: 'editor' | 'viewer';
 }) {
   const { t } = useTranslation('compose');
-  const cfg = layer.config as { template?: string; css?: string };
+  const cfg = layer.config as {
+    template?: string;
+    css?: string;
+    look?: LookRef;
+  };
   // GLOBAL ∪ this project's fields ∪ the layer's own (later wins); in the
   // editor, a composite's demo data over them when it is on.
-  const channels = useFeedDemo(
+  const fields = useFeedDemo(
     'compose_layer',
     layer,
     useFeedFields(layer.projectId, layer.id),
     mode === 'editor'
   );
-  const template = typeof cfg.template === 'string' ? cfg.template : '';
+  // A widget on a look: the look's code, its values as custom properties on
+  // the root and as `vars` in the template. Without one, the layer's code.
+  const code = useLookCode(
+    cfg.look && typeof cfg.look === 'object' ? cfg.look : undefined,
+    { template: cfg.template, css: cfg.css },
+    layer.name
+  );
+  const channels = useMemo(
+    () => (cfg.look ? { ...fields, vars: code.vars } : fields),
+    [fields, code.vars, cfg.look]
+  );
+  const template = code.template;
   const compiled = useMemo(() => compileTemplate(template), [template]);
   const rawScopeId = useId();
   const scopeId = `feed-${rawScopeId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -576,7 +595,7 @@ function FeedLayer({
   if (!compiled.render)
     return <Placeholder text={t('stack.templateSyntaxError')} />;
 
-  const css = typeof cfg.css === 'string' ? cfg.css : '';
+  const css = code.css;
   const scopedCss = css
     ? `@scope ([data-feed-scope="${scopeId}"]) {\n${css}\n}`
     : '';
@@ -584,7 +603,13 @@ function FeedLayer({
   return (
     <div
       data-feed-scope={scopeId}
-      style={{ width: '100%', height: '100%', pointerEvents: 'none' }}
+      {...code.data}
+      style={{
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        ...code.style,
+      }}
     >
       {scopedCss && <style>{scopedCss}</style>}
       <FeedErrorBoundary key={template}>

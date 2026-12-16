@@ -72,7 +72,8 @@
     "newLook": "Look",
     "newLookName": "New {{kind}}",
     "lookTip": "{{kind}} look — click to edit, drag onto an element to use it",
-    "ownThemeName": "My looks"
+    "ownThemeName": "My looks",
+    "newLookTip": "Add a look of a kind to this theme"
   },
   "kind": {
     "frame": "Frame"

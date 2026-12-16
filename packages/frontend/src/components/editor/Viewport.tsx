@@ -1,3 +1,5 @@
+import { useLookCode } from '../looks/LookView';
+import type { LookRef } from '@vspark/shared/looks';
 import {
   useRef,
   useEffect,
@@ -5178,6 +5180,7 @@ function FeedCanvasNode({
   const cfg = (node.components?.feed ?? {}) as {
     template?: string;
     css?: string;
+    look?: LookRef;
     width?: number;
     height?: number;
     padding?: number;
@@ -5187,18 +5190,28 @@ function FeedCanvasNode({
   };
   const planeW = cfg.width ?? 2;
   const planeH = cfg.height ?? 1.2;
-  const template = typeof cfg.template === 'string' ? cfg.template : '';
-  const css = typeof cfg.css === 'string' ? cfg.css : '';
+  // A widget on a look: the look's code and values (see the 2D FeedLayer).
+  const code = useLookCode(
+    cfg.look && typeof cfg.look === 'object' ? cfg.look : undefined,
+    { template: cfg.template, css: cfg.css },
+    node.name
+  );
+  const template = code.template;
+  const css = code.css;
   const compiled = useMemo(() => compileTemplate(template), [template]);
 
   // Fields visible to this node: GLOBAL ∪ its project's ∪ its own id (later
   // wins), mirroring the 2D feed layer's consumer-by-identity model; in the
   // editor, a composite's demo data over them when it is on.
-  const channels = useFeedDemo(
+  const fields = useFeedDemo(
     'scene_node',
     node,
     useFeedFields(node.projectId, node.id),
     !viewerMode
+  );
+  const channels = useMemo(
+    () => (cfg.look ? { ...fields, vars: code.vars } : fields),
+    [fields, code.vars, cfg.look]
   );
   const scopeId = useMemo(
     () => `feed3d-${node.id.replace(/[^a-zA-Z0-9_-]/g, '')}`,
@@ -5265,6 +5278,16 @@ function FeedCanvasNode({
     host.style.fontSize = `${fontSize}px`;
     host.style.padding = `${padding}px`;
     host.style.boxSizing = 'border-box';
+    // The look's values as custom properties on the host (the scope root).
+    for (const prop of Array.from(host.style))
+      if (prop.startsWith('--') && !(prop in code.style))
+        host.style.removeProperty(prop);
+    for (const [k, v] of Object.entries(code.style))
+      host.style.setProperty(k, String(v));
+    for (const a of Array.from(host.attributes))
+      if (a.name.startsWith('data-') && a.name !== 'data-feed-scope')
+        host.removeAttribute(a.name);
+    for (const [k, v] of Object.entries(code.data)) host.setAttribute(k, v);
 
     const draw = async () => {
       const ctx = canvas.getContext('2d');
@@ -5336,6 +5359,8 @@ function FeedCanvasNode({
     cfg.color,
     cfg.fontSize,
     cfg.padding,
+    code.style,
+    code.data,
   ]);
 
   // Register the node's group so it's selectable and the transform gizmo can
