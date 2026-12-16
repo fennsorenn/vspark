@@ -4,7 +4,9 @@
 [../plans/composites.md](../plans/composites.md).
 **Batch 2 (stream widgets): implemented (in `dev`, merge
 545225b).** Plan: [../plans/stream-widgets.md](../plans/stream-widgets.md). 3D variants
-of the widgets: planned (second pass).
+of the widgets: planned (second pass). **Latest Event + Top Supporter widgets:
+implemented (in `dev`, merge 1ac4eb12)** — see
+[One-viewer widgets](#one-viewer-widgets).
 
 A composite is a built-in template placed as **one object** in the scene tree or the
 compose tree, with its own settings ("Message", "Sound", "Show for", …). It is an
@@ -163,6 +165,8 @@ size units. Tests: `packages/shared/test/composites.test.ts` (`withPx`, chat
 | `subathon` | compose layer | `panel`, `flow` (logic) |
 | `recent_events` | compose layer | `panel`, `flow` (logic) |
 | `top_supporters` | compose layer | `panel`, `flow` (logic) |
+| `latest_event` | compose layer | `panel`, `flow` (logic) |
+| `top_supporter` | compose layer | `panel`, `flow` (logic) |
 | `ad_break` | compose layer | `panel`, `flow` (logic) |
 
 Code-defined settings:
@@ -231,6 +235,8 @@ declared on first write. Timers keep their state in a `deadline` node's variable
 | `subathon` | Per source: event node → `math` (amount × rate) → `pack_event`; merged by one `unpack_event` → `math` multiply by the `step_lookup` factor of `deadline.total` → `clamp` to `[0, cap − total]` (`math` subtract) → `deadline.add`. `deadline` variable `subathon`, graph scope, persistent; timer triggers | controls, account, initial length, title, per sub / gift / 100 bits / tip / follow, hard cap (0 = none, stored as `NO_CAP`), planned start, stages (`stages` control), control name, look |
 | `recent_events` | Per source: event node → `pack_event` (with a config-only `label`) → one `unpack_event` → `tally` (variable `recent`, graph scope, persistent); stream-online → `tally.reset` for per-stream lists | account, show + label per source (follow / sub / gift / bits / tip / raid; `toggle`s over edges), max entries, period, look |
 | `top_supporters` | One event source `src` → `tally` (variable `top`); stream-online reset | metric (bits / tip / gift / sub / raid, swaps `src`), account, title, max entries, period, look |
+| `latest_event` | One event source `src` → `tally` (name `latest`, keep 1, persistent) → `set_data` fields `last`, `title`; stream-online reset edges only when period = stream | event (one of `RECENT_SOURCES`, swaps `src`), account, title, period, look |
+| `top_supporter` | One event source `src` → `tally` (name `topone`, `topCount` 1, persistent) → `set_data` fields `top`, `title`; stream-online reset | metric (`TOP_METRICS`, swaps `src`), account, title, period, look |
 | `ad_break` | `overlive_ad_start` → `deadline.start` with `durationSeconds`; `overlive_ad_end` → `reset`; `deadline` variable `ad`, not persistent | account, message, look |
 
 Notes (observed, as built):
@@ -259,6 +265,55 @@ Shared helpers in `composites.ts` for these definitions:
 - `edgeToggleWrites(graphId, graphDoc, edges, on)` — make a set of edges present or
   absent (the basis of the select / toggle settings that switch a graph's wiring).
 - `gEdge(...)` — edge shorthand; `NO_CAP` — the stored "no hard cap" value (1e9 s).
+- `singleSourceSetting(getDef, key, options, titles, edgesOf)` — a select that swaps a
+  widget's one `src` node (`swapNodeWrites`) and, if the `sd` node's title still equals
+  the previous source's default in `titles`, writes the new source's default title.
+  Used by `latest_event` and `top_supporter`.
+- Look settings: `listVar(key, cssVar, control, extra)` builds one look setting on a
+  `LIST_VARS` custom property (with `cssDefault`). `listLook()` (list widgets: rowColor,
+  rowRadius, rowGap, rowPadding, nameWeight, shadowColor) and `singleLook()` (one-viewer
+  widgets: boxColor, boxRadius, boxPadding, nameWeight, shadowColor on `--w-row`,
+  `--w-radius`, `--w-pad`, `--w-weight`, `--w-shadow`) are both built from it.
+
+### One-viewer widgets (`latest_event`, `top_supporter`) {#one-viewer-widgets}
+
+Two widgets that show a single viewer, next to the list widgets `recent_events` /
+`top_supporters`:
+
+- **Latest Event** (`LATEST_EVENT_COMPOSITE`, preset
+  `builtin:composite-latest-event`, palette icon `BellRing`): the latest follower /
+  sub / gifter / cheer / tip / raid. Setting `event` selects the kind
+  (`LATEST_SOURCES` = `RECENT_SOURCES`; edges `latestEdges`, same as `topEdges`).
+  Default titles in `LATEST_TITLES` ("Latest follower", …).
+- **Top Supporter** (`TOP_SUPPORTER_COMPOSITE`, preset
+  `builtin:composite-top-supporter`, palette icon `Crown`): the #1 of a ranking with
+  their total. Setting `metric` over `TOP_METRICS`; default titles in `TOP_ONE_TITLES`
+  ("Top cheerer", …).
+
+As built:
+
+- The backend payload builder is `singleWidget(...)` in
+  `packages/backend/src/presets/builtin_presets/composites.ts` (graph nodes `src`,
+  `online`, `lid` → `tally` `tl` → `set_data` `sd`, scoped to the root layer; a
+  320×110 feed layer). Its `resetOnStream` flag decides whether `RECENT_RESET_EDGES`
+  are wired at placement.
+- The default title follows the chosen kind / metric while it still equals the
+  previous kind's default; a user-written title stays (`singleSourceSetting`).
+- The period setting (stream / always) toggles `RECENT_RESET_EDGES`, as in the list
+  widgets.
+- Top Supporter defaults to period "this stream", like Top Supporters — Claude's choice
+  mirroring the list widget, not a user decision.
+- **Decided (user, 2026-12-16):** Latest Event keeps its entry across streams by
+  default (the preset has no reset edges), so there is no empty card at stream start.
+- **Decided (user):** one kind per Latest Event widget — place several widgets for
+  several kinds — rather than one multi-row widget.
+- Looks: `LATEST_LOOKS` / `TOP_ONE_LOOKS`, see [Template presets](#template-presets).
+- Demo data: latest event shows `captain_cozy`, top supporter `PixelPanda` with 2500;
+  both keep the user's title.
+- Frontend: palette entries in `compositeModel.ts`; help anchors `latest` / `topone`
+  (`TYPE_ANCHOR` in `CompositeSettings.tsx`); i18n keys `type.*`,
+  `setting.event` / `boxColor` / `boxRadius` / `boxPadding`, `option.event.*`,
+  `option.template.card` / `line` / `bigName` in `composites.json`.
 
 ## Backend
 
@@ -331,7 +386,8 @@ Shared helpers in `composites.ts` for these definitions:
 
 Namespace `composites` (EN / DE). Help page `help/content/{en,de}/composites.md`,
 anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` (sub-anchors
-`{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`) `{#parts}`
+`{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#latest}` `{#topone}`
+`{#adbreak}`) `{#parts}`
 `{#dissolve}` `{#template}` `{#demo}` `{#extensions}` (EN "Add-ons", DE „Erweiterungen");
 topic registered in `help/docs.ts` after `presets`. The German terms are in the [i18n-help.md](i18n-help.md)
 vocabulary table: **Decided (user):** a composite is a *Widget*; Teil, Auflösen
@@ -347,7 +403,11 @@ and Benannter Auslöser were chosen by Claude and are not yet confirmed.
 - frontend `packages/frontend/test/composites.test.tsx`, `names.test.tsx`
 - e2e `e2e/tests/cov-composites.spec.ts` (third test: timer buttons, stages, goal by
   hand, list toggles; a second goal gets `goal 2` and its variable input suggests
-  `goal`)
+  `goal`; latest event / top supporter: switching the kind / metric swaps `src` and the
+  default title follows, demo data shows)
+- shared `packages/shared/test/widgetLooks.test.ts` includes `latest_event` /
+  `top_supporter`; shared `composites.test.ts` covers the kind / metric swap, title
+  following, and a widget without its graph reading as unavailable
 
 ## Plugin composites
 
@@ -412,13 +472,19 @@ feed widgets:
 | `timerLooks(cls)` | big, pill, box | `countdown`, `subathon` |
 | `RECENT_LOOKS` | list, ticker, latest, latestLine, latestEach | `recent_events` |
 | `TOP_LOOKS` | list, podium, ticker | `top_supporters` |
+| `LATEST_LOOKS` | card, line, bigName | `latest_event` |
+| `TOP_ONE_LOOKS` | card, line, bigName | `top_supporter` |
 | `AD_LOOKS` | banner, pill, minimal | `ad_break` |
 
-The `widgetCss` / `chatVars` helpers moved here from the backend.
+The `widgetCss` / `chatVars` helpers moved here from the backend. `LATEST_LOOKS` and
+`TOP_ONE_LOOKS` both come from the internal `singleLooks(cls, …)` builder, which emits
+the same three looks around a different CSS class; their CSS declares the list
+variables through `listVars(...)`.
 
 - `templateSetting(presets, prefix = 'config')` in `composites.ts` builds the setting
   (key `template`, control `template`, group `look`, links `<prefix>.template` +
-  `<prefix>.css` on part `panel`). All 8 feed widget types have one; the alert and
+  `<prefix>.css` on part `panel`). All 10 feed widget types have one (8 when template
+presets shipped; `latest_event` / `top_supporter` added later); the alert and
   scrolling chat have no feed template, so no Template setting.
 - The backend payloads (`presets/builtin_presets/composites.ts`) place each widget's
   `looks[0]`; the inline templates / CSS were removed from the backend. The generated
@@ -485,9 +551,9 @@ get it too (the user chose to include the Spotify plugin).
   (goal label / target, top supporters title, ad message) and fill only event-driven
   fields.
 - `feedFieldsWithDemo(def, marker, live)` does the merge.
-- All 8 built-in feed widgets have demo data: chat 2D / 3D (`DEMO_CHAT`), goal (74 % of
+- All 10 built-in feed widgets have demo data: chat 2D / 3D (`DEMO_CHAT`), goal (74 % of
   the target), countdown / subathon / ad break (a running timer with ~20 min left, via
-  `demoTimer()`), recent events, top supporters.
+  `demoTimer()`), recent events, top supporters, latest event, top supporter.
 - `RECENT_LABELS` (default per-source texts) moved from the backend presets into shared
   and is used by both.
 
