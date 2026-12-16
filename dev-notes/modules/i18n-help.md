@@ -112,6 +112,7 @@ carried the original copy; this table is the durable source of truth.)
 | Automation | Automatisierung |
 | Compose | Compose |
 | Layer | Ebene |
+| Cut-out (compose layer kind) | Ausschnitt |
 | Asset | Asset |
 | Animation | Animation |
 | Idle (animation) | Leerlauf |
