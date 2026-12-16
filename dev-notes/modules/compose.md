@@ -54,7 +54,7 @@ The frontend exposes compose scenes as a separate top-level concept from 3D scen
 Table `compose_layers` (migration [008_compose_layers.sql](../../packages/backend/src/db/migrations/008_compose_layers.sql) + later patches 016, 018). Layers are project-scoped (was scene-scoped). `camera_node_id` is nullable — on a `camera_view` layer it names the 3D camera node whose output that layer renders. `parent_id` (migration 016) supports nesting (`compose_scene` → group layer → image, etc.). `root_compose_scene_id` (migration 018) points at the owning `compose_scene` row. `compose_scene` rows additionally carry `width`/`height` (the canonical compose resolution).
 
 Per-layer fields:
-- `kind`: `'compose_scene' | 'scene_include' | 'camera_view' | 'image' | 'video' | 'audio' | 'browser' | 'text' | 'feed' | 'group' | 'frame'` (`frame` — see [Frame layer](#frame-layer))
+- `kind`: `'compose_scene' | 'scene_include' | 'camera_view' | 'image' | 'video' | 'audio' | 'browser' | 'text' | 'feed' | 'group' | 'frame' | 'cutout'` (`frame` — see [Frame layer](#frame-layer); `cutout` — see [Cut-out layer](#cut-out-layer))
 - `asset_id` (image/video/audio), `url` (browser), or `camera_node_id` (camera_view)
 - Layout: `x`, `y` (offsets from the anchor point), `width`, `height`, `anchorH` (`ComposeAnchorH`: `left|center|right`) / `anchorV` (`ComposeAnchorV`: `top|center|bottom`) — see [Anchors](#anchors), `rotation` (degrees, CSS transform around centre)
 - Display: `visible`, `name` (opacity is not a column — it lives in `config.opacity`)
@@ -310,9 +310,30 @@ Since themes phase 1 a frame layer draws a **frame look** (see [looks.md](looks.
 - `composeFrame.ts` — `frameConfig` / `frameLookOf` / `writeFrame` / `previewFrame` / `pickFrameLook`; `applyFrameImage` (an image dropped onto a frame becomes its image look).
 - `ComposeFrameProperties.tsx` — the settings panel.
 - The MCP tool `create_compose_layer` describes the frame config (see [mcp-assistant.md](mcp-assistant.md)).
-- Frames on other elements (`config.frame` on image / video / camera view / browser / feed layers): [looks.md](looks.md#frontend).
+- Frames on other elements (`config.frame` on image / video / camera view / browser / feed / cut-out layers): [looks.md](looks.md#frontend).
 
 To add a built-in frame style: add a `Look` to `BUILTIN_FRAME_LOOKS` in `@vspark/shared/looks` (and its id to `FRAME_LOOK_IDS`), with en/de labels in the `looks` namespace.
+
+## Cut-out layer
+
+Kind `cutout` (shared `ComposeLayerKind` + `composeLayerKindSchema`, frontend client type, `LAYER_KIND_DEFS` in `createKinds.ts` with the `SquareDashed` icon, `LAYER_KIND_ICON` in `icons.tsx`). **Decided** (user, 2026-12-16): a cut-out is its own layer kind that can carry a frame — not a toggle on frame layers, and not hole coordinates held only in a theme. Purpose: transparent "windows" in the overlay so a game capture placed under the vspark source in OBS shows through.
+
+Behaviour (descriptive, as implemented):
+
+- A cut-out draws nothing itself: the editor shows a dashed outline, the viewer nothing (apart from its frame, if it has one).
+- It masks the layers **below** it among its **siblings** (same parent: a group, or the compose scene's top level), including those layers' children. Layers above it are not affected; layers in other parents are not affected.
+- A hidden cut-out (`layer.visible === false`) cuts nothing.
+- The hole is the cut-out's **unrotated** box at its **stored** position: rotation is ignored, and track-clip / runtime overrides of the cut-out are not applied to the hole.
+- `cutout` is in `ELEMENT_FRAME_KINDS`, so it can carry `config.frame` and has the theme default slot `cutout_frame` (see [looks.md](looks.md)).
+
+Implementation:
+
+- [components/editor/composeCutout.ts](../../packages/frontend/src/components/editor/composeCutout.ts) — `cutoutsAbove(siblings)` (for each sibling, the visible cut-outs above it) and `cutoutMask(cutouts)` (the CSS mask style).
+- `ComposeLayerStack.tsx` renders every sibling list through a `Siblings` component that wraps each layer in a host div (`position: absolute; inset: 0` in the parent's box). The host is always present, so adding or removing a cut-out does not remount the layers below (videos keep playing). A layer with cut-outs above it gets a CSS mask on its host: the full box minus the union of the holes, combined with `mask-composite: subtract, add, …` and the legacy `-webkit-mask-composite: source-out, source-over, …` for older OBS browser sources (CEF).
+- Hole positions are solved for the CSS background-/mask-position percentage semantics (`q × (box − hole) + px`), so px and % units and left / right / center anchors line up with where the cut-out is drawn.
+- Properties panel: cut-out layers show a hint and a `HelpButton` to `compose#cutouts`.
+- MCP: `LAYER_KINDS` in `backend/src/mcp/tools.ts` includes `cutout`; the `create_compose_layer` description explains it (see [mcp-assistant.md](mcp-assistant.md)).
+- Tests: `packages/frontend/test/composeCutout.test.ts` (mask maths), `e2e/tests/cov-cutout.spec.ts`.
 
 ## Frontend Pieces
 

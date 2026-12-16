@@ -94,7 +94,9 @@ URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
 
 - `BUILTIN_FRAME_LOOKS` (`FRAME_LOOK_IDS`: `builtin:frame.solid | dashed | double |
   glow | gradient | image`), collected in `BUILTIN_LOOKS`. In code, not stored.
-- `ELEMENT_FRAME_KINDS` = `image, video, camera_view, browser, feed`; `canHaveFrame`.
+- `ELEMENT_FRAME_KINDS` = `image, video, camera_view, browser, feed, cutout`; `canHaveFrame`.
+  (`cutout` added 2026-12-16 — its slot is `cutout_frame`; see
+  [compose.md](compose.md#cut-out-layer).)
 - `DEFAULT_SLOTS` — the keys a theme can name a default for: `frame` (frame layers) and
   `<kind>_frame` per frame-capable kind (`frameSlotKey`). `defaultFrameFor(kind,
   themes)` gives a new element's frame (none when no theme names one).
