@@ -449,15 +449,23 @@ already-placed instances show Custom (an observed consequence, not a user decisi
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
 
-### Planned: themes and looks
+### Themes and looks (widget looks)
 
-**Status:** planned, design-only. Plan: [../plans/themes.md](../plans/themes.md).
-Everything above in this section describes current behaviour. **Decided** (user,
-2026-12-16), not yet implemented: elements will *refer* to a look (look id + own
-variable overrides) instead of copying its code, so editing a look restyles every
-element using it; variable values will be stored separately from the code instead
-of being written into `config.css`, with a one-time migration of existing widgets
-(plan phase 4). Editing an element's code will detach it into Custom, as today.
+**Status:** implemented (themes plan phase 4, in `dev`). Plan:
+[../plans/themes.md](../plans/themes.md); detail in
+[looks.md](looks.md#widget-looks-phase-4).
+
+The `TemplatePreset`s above are now also turned into built-in looks
+(`builtin:<type>.<presetId>`, kind = composite type) by `registerWidgetLooks` in
+`@vspark/shared/looks`; plugin types are registered through `onCompositeTypeChange`.
+Widgets *refer* to a look at `<prefix>.look` (`config.look` 2D,
+`components.feed.look` 3D) and keep their variable values there instead of in
+`config.css` (**Decided**, user, 2026-12-16). Existing built-in widgets are converted
+by migration 061, old presets on instantiate (`convertLegacyWidgets`). In look mode
+`CompositeSettings` hides the look-value settings. Plugins map their CSS variables to
+theme variables with `SettingLink.themeVar` (plugin SDK 0.2.5). Plugin widgets placed
+before this version stay on the legacy Template UI (Claude's choice, not a user
+decision).
 
 ## Demo data
 
