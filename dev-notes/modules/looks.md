@@ -1,9 +1,8 @@
 # Themes and looks
 
-Status: phases 1–6 of [../plans/themes.md](../plans/themes.md) **implemented** (in `dev`):
+Status: all phases of [../plans/themes.md](../plans/themes.md) **implemented** (in `dev`):
 look model + frame looks (1), Looks dock + editor (2), frames on elements (3), widgets
-refer to looks (4), variables found in custom code (5), theme files (6). Phase 7 (text
-styles) is **WIP** (`feature/themes-text-styles`).
+refer to looks (4), variables found in custom code (5), theme files (6), text looks (7).
 
 A **look** is a reusable design for one kind of element (frames, and since phase 4
 widgets: one look kind per composite type with a Template setting). A
@@ -42,6 +41,17 @@ freely:
 - The extra text + panel values (`WIDGET_EXTRA_VARS` / `WIDGET_EXTRA_CSS`) are added
   to the look only, so a preset's code still matches old widgets.
 - Plugin widgets placed before phase 4 stay on the legacy Template UI (not converted).
+- Text looks (phase 7): the element's existing `fontFamily` / `color` / `weight`
+  fields are its values of the look's `font` / `color` / `weight` (no migration;
+  an alert's caption settings keep writing those fields). Text size, alignment and
+  HTML stay layer settings, not look values.
+- Placing a composite whose payload has text layers (an alert's caption) gives them
+  the theme's default text look and drops their preset font / colour / weight, so the
+  theme's style shows. Only when a theme names a text default.
+- 3D text draws a subset: rich (canvas) text draws font, weight, spacing, case,
+  outline, shadow and background; troika text draws colour plus outline (or, without
+  one, the shadow as an offset outline). Lengths are CSS px; troika maps them at a
+  48 px reference size.
 - Theme presets live inside the theme mesh doc (`Theme.presets`) to stay mesh-native.
   Risk: large payloads when presets embed base64 files.
 
@@ -217,13 +227,33 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
   its content in `FramedContent`, and show `ElementFrameSection` in its properties.
   Which further kinds (included scenes, groups) is still open in the plan.
 
+## Text looks (phase 7)
+
+Kind `text`; built-ins `builtin:text.plain`, `.outline`, `.shadow`, `.pill`, `.banner`
+(`BUILTIN_TEXT_LOOKS`, all with the same variables: groups `lettering` — open by
+default —, `outline`, `shadow`, `panel`). Default slot `text`; `initialTextLook(themes)`
+gives new text layers and 3D text the topmost theme's default, else plain (null when a
+theme says none).
+
+- 2D: `config.look` on `text` layers, own code in `config.template` / `config.css`.
+  `textLookRef(config)` merges the own fields (`TEXT_FIELD_VARS`) into the ref's vars;
+  `textLookPath` sends LookSection writes of those keys to the fields. `TextLayer`
+  (ComposeLayerStack.tsx) wraps the text in `LookView` and leaves font / colour /
+  weight to inheritance; no `config.look` renders exactly as before looks.
+  Properties: `TextLookSection.tsx` (hides the colour / weight fields when a look is
+  set).
+- 3D: `components.text.look` on `text_troika` / `text_canvas`
+  (`Text3dLookSection.tsx`); `useTextLook3d` (`textLook3d.ts`) resolves it to plain
+  values for the renderers in Viewport.tsx.
+
 ## Elements using a look
 
 `elementsUsingLooks` (`mesh/lookActions.ts`) finds frame layers (`config.look`),
-element frames (`config.frame`) and widgets, 2D and 3D, through their composite
-marker (`slot: 'widget'`, the look at `<prefix>.look` on the part `widgetLookSite`
-names). A widget whose look goes switches to the next default for its type, else
-the type's first built-in look.
+text layers, element frames (`config.frame`), 3D text (`components.text.look`) and
+widgets, 2D and 3D, through their composite marker (`slot: 'widget'`, the look at
+`<prefix>.look` on the part `widgetLookSite` names; `LookUse.site` holds the document's
+collection and prefix). An element whose look goes switches to the next default for its
+kind, else the kind's first built-in look (an element frame: none).
 
 ## Tests
 
@@ -232,4 +262,5 @@ the type's first built-in look.
 `cov-looks.spec.ts`, `cov-element-frames.spec.ts`, frame test in `cov-compose`.
 Phases 4–6: backend `test/themeFile.test.ts`, frontend `test/themeFiles.test.ts`,
 `test/themeFromElements.test.ts`, e2e `cov-theme-files.spec.ts` (plus the widget-look
-and found-in-code e2e added with phases 4 and 5).
+and found-in-code e2e added with phases 4 and 5). Phase 7: shared
+`test/textLooks.test.ts`, frontend `test/textLooks.test.ts`, e2e `cov-text-looks.spec.ts`.
