@@ -90,7 +90,7 @@ Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
   `accent`-Farbe oder eine `font`. Ein Design des Themes kann einem Theme-Wert
   folgen; änderst du ihn einmal, ändern sich alle Designs, die ihm folgen.
 - **Standards** legen fest, mit welchem Design neue Elemente starten, je Art
-  von Element: Rahmen-Ebenen, und der Rahmen, mit dem Bilder, Videos,
+  von Element: Text-Ebenen und 3D-Text (siehe **Compose** → *Textdesigns*), Rahmen-Ebenen, und der Rahmen, mit dem Bilder, Videos,
   Kameraansichten, Browser-Quellen und Feeds starten (siehe **Compose** →
   *Rahmen an Elementen* in der Hilfe). **Keine Vorgabe** überlässt es dem
   nächsten Theme in der Liste; **Keiner** heißt: kein Design (kein Rahmen).

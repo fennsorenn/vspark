@@ -197,6 +197,19 @@ box, so the content shrinks by the frame's width and rounded corners clip it.
 
 A small frame icon in the tree marks the elements that carry a frame.
 
+## Text looks {#text-looks}
+
+A text layer can use a **text look** — font, colour, weight, letter spacing,
+upper case, an **outline**, a **shadow** and a **panel** behind the text
+(background, padding, corners). New text layers start with the text look
+your themes name as the default for **Text** (else **Plain**); an alert's
+caption takes it too when the alert is placed.
+
+The layer's own **font**, **colour** and **weight** are its values of the
+look: set one and it overrides the look; click its source icon to follow the
+look again. Pick **None** to draw the text as before looks. Size, alignment
+and HTML stay settings of the layer.
+
 ## OBS window capture {#obs-window-capture}
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast

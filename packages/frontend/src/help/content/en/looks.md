@@ -84,7 +84,7 @@ A theme has a name, **theme values** and **defaults**:
   a `font`. A look of the theme can follow a theme value; change it once and
   every look following it changes.
 - **Defaults** say which look new elements start with, per kind of element:
-  frame layers, and the frame that images, videos, camera views, browser
+  text layers and 3D text (see **Compose** → *Text looks*), frame layers, and the frame that images, videos, camera views, browser
   sources and feeds start with (see **Compose** → *Frames on elements* in
   the help). **No say** leaves it to the next theme in the list; **None**
   means no look (no frame).

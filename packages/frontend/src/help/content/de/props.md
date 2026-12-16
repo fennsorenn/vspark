@@ -116,6 +116,14 @@ Ein Text-Knoten rendert eine Zeichenkette direkt in der 3D-Szene. Zwei Rendering
 
 **Farbe** — die Textfarbe. Klicke auf das Farbfeld, um eine Farbe zu wählen. Standard: Weiß.
 
+**Design** — ein Textdesign (siehe **Designs & Themes**) gestaltet den Text:
+seine Farbe und was die Engine zeichnen kann. Canvas-Text zeichnet Schrift,
+Stärke, Zeichenabstand, Großbuchstaben, Kontur, Schatten und Hintergrund;
+Troika-Text die Farbe und die Kontur (oder, ohne Kontur, den Schatten). Mit
+einem Design ist die **Farbe** der Farbwert des Designs: setze sie bei den
+Werten des Designs. Neue Text-Knoten starten mit dem Standard-Textdesign
+deiner Themes.
+
 **Schriftgröße** — die Größe des Texts. Bei Troika-Text in Welteinheiten (Standard: 0,2, ungefähr Beschriftungsgröße). Bei Canvas-Text in Pixeln auf dem internen Canvas (Standard: 48 px). Erhöhe den Wert, um den Text größer zu machen.
 
 **Abstand** *(nur Canvas)* — Abstand in Pixeln zwischen dem Text und den Kanten der gerenderten Textur. Standard: 16 px. Erhöhe diesen Wert, um ein Abschneiden der Buchstaben am Rand zu verhindern.

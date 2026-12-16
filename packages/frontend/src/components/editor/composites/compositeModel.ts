@@ -26,6 +26,7 @@ import {
 } from '@vspark/shared/composites';
 import {
   defaultLookFor,
+  TEXT_FIELD_VARS,
   widgetLookSite,
   type Theme,
 } from '@vspark/shared/looks';
@@ -226,6 +227,19 @@ export function withThemeDefaults<P>(payload: P, themes: readonly Theme[]): P {
     all.push({ rtype: 'scene_node', doc });
   }
   let changed = false;
+  // Text layers (an alert's caption) take the theme's text look; the
+  // preset's own font, colour and weight would hide it, so they go.
+  const textId = defaultLookFor('text', themes, null);
+  if (textId)
+    for (const l of next.composeLayers ?? []) {
+      const entry = l as PayloadEntry & { kind?: string };
+      if (entry.kind !== 'text' || entry.config?.look) continue;
+      const config: Record<string, unknown> = { ...(entry.config ?? {}) };
+      for (const field of Object.values(TEXT_FIELD_VARS)) delete config[field];
+      config.look = { id: textId, vars: {} };
+      entry.config = config;
+      changed = true;
+    }
   for (const { rtype, doc } of all) {
     const marker = getPath(doc, MARKER_PATH[rtype]) as
       | { type?: string; parts?: Record<string, string> }
@@ -271,7 +285,11 @@ export function renameTriggerBase<P>(payload: P, from: string, to: string): P {
   >[0];
   for (const n of payloadNodes(copy)) {
     const cfg = n.defaultConfig;
-    if (!n.kind || !TRIGGER_NODE_KINDS.has(n.kind) || typeof cfg?.name !== 'string')
+    if (
+      !n.kind ||
+      !TRIGGER_NODE_KINDS.has(n.kind) ||
+      typeof cfg?.name !== 'string'
+    )
       continue;
     const m = /^(.+) (start|pause|resume|reset)$/.exec(cfg.name);
     if (m && m[1] === from) cfg.name = `${to} ${m[2]}`;
@@ -313,7 +331,9 @@ export function registerCompositeDef(
   def: Omit<CompositeDef, 'icon'> & { icon?: LucideIcon }
 ): void {
   if (!def.type.startsWith(`${pluginId}_`))
-    throw new Error(`composite type "${def.type}" of plugin "${pluginId}" must start with "${pluginId}_"`);
+    throw new Error(
+      `composite type "${def.type}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
   if (COMPOSITE_DEFS.some((d) => d.type === def.type))
     throw new Error(`composite "${def.type}" already exists`);
   COMPOSITE_DEFS.push({ ...def, icon: def.icon ?? Puzzle, plugin: pluginId });
@@ -327,4 +347,6 @@ export function unregisterCompositeDefs(pluginId: string): void {
 
 /** The palette label key of a composite. */
 export const compositeLabelKey = (def: CompositeDef): string =>
-  def.plugin ? `plugin-${def.plugin}:type.${def.type}` : `composites:type.${def.type}`;
+  def.plugin
+    ? `plugin-${def.plugin}:type.${def.type}`
+    : `composites:type.${def.type}`;

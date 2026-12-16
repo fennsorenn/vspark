@@ -31,7 +31,11 @@ import {
   type LucideIcon,
   Frame,
 } from 'lucide-react';
-import { FRAME_LOOK_IDS, defaultLookFor } from '@vspark/shared/looks';
+import {
+  FRAME_LOOK_IDS,
+  defaultLookFor,
+  initialTextLook,
+} from '@vspark/shared/looks';
 import { initialFrame } from './elementFrame';
 import { applyFrameImage as applyFrameImageTo } from './composeFrame';
 import { looksNow, themesNow } from '../../mesh/looks';
@@ -284,7 +288,17 @@ export async function createSceneNode(
       billboard: true,
       facing: 'screen' as 'screen' | 'world',
     };
-  } else if (def.kind === 'live2d') {
+  }
+  // 3D text starts with the theme's text look; its colour then follows it.
+  if (def.kind === 'text_troika' || def.kind === 'text_canvas') {
+    const look = initialTextLook(themesNow());
+    const text = components.text as Record<string, unknown>;
+    if (look) {
+      text.look = look;
+      delete text.color;
+    }
+  }
+  if (def.kind === 'live2d') {
     components.live2d = { ...LIVE2D_DEFAULTS };
   } else if (def.kind === 'feed') {
     components.feed = {
@@ -471,6 +485,10 @@ export async function createLayer(
                   },
                 }
               : {};
+  if (kind === 'text') {
+    const look = initialTextLook(themesNow());
+    if (look) config.look = look;
+  }
 
   // Framed kinds start with the theme's default frame for the kind.
   const frame = initialFrame(kind, themesNow(), opts.noFrame);

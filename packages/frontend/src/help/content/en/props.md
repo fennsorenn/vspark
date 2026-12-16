@@ -116,6 +116,13 @@ A text node renders a string directly in the 3D scene. Two rendering engines are
 
 **Color** — the text color. Click the swatch to pick a color. Default: white.
 
+**Look** — a text look (see **Looks & themes**) styles the text: its colour,
+and what the engine can draw. Canvas text draws the font, weight, letter
+spacing, upper case, outline, shadow and background; troika text draws the
+colour and the outline (or, without an outline, the shadow). With a look the
+**Color** is the look's colour value: set it on the look's values. New text
+nodes start with your themes' default text look.
+
 **Font size** — the size of the text. For troika text this is in world units (default 0.2, roughly label-sized). For canvas text this is in pixels on the internal canvas (default 48 px). Increase to make the text larger.
 
 **Padding** *(canvas only)* — space in pixels between the text and the edges of the rendered texture. Default: 16 px. Increase to prevent letters from being clipped at the edge.

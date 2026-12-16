@@ -549,7 +549,10 @@ export function buildToolSpecs(): ToolSpec[] {
         'The older config.mode / config.style shape is still read. Image, video, camera_view, browser and feed ' +
         'layers can carry a frame of their own in config.frame (same { id, vars } shape; null = none). A feed ' +
         'layer placed as a widget renders config.look the same way (its config.template / config.css are only ' +
-        'used when look.id is null).',
+        'used when look.id is null). A "text" layer can take a text look in config.look: builtin:text.plain, ' +
+        '.outline, .shadow, .pill, .banner (vars font, color, weight, letter-spacing, line-height, uppercase, ' +
+        'outline-width, outline-color, shadow-x, shadow-y, shadow-blur, shadow-color, background, padding, radius); ' +
+        'its own config.fontFamily / color / weight override the look; no config.look = drawn as before looks.',
       inputShape: {
         composeSceneId: z.string(),
         name: z.string(),

@@ -52,6 +52,8 @@ import {
 } from './composePropStyles';
 import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { ElementFrameSection } from './ElementFrameSection';
+import { TextLookSection } from './TextLookSection';
+import { textLookRef } from '@vspark/shared/looks';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -1026,19 +1028,28 @@ export function ComposeLayerProperties({
               <option value="%">%</option>
             </select>
           </div>
-          <div style={row}>
-            <span style={label}>{t('properties.labelColor')}</span>
-            <ColorPicker
-              className="vs-text-color"
-              value={(layer.config.color as string | undefined) ?? '#ffffff'}
-              onPreview={(v) => previewLayerPath(layer.id, 'config.color', v)}
-              onChange={(v) =>
-                commit({ config: { ...layer.config, color: v } })
-              }
-              alpha
-              height={26}
-            />
-          </div>
+          <TextLookSection layer={layer} />
+          {!textLookRef(layer.config) && (
+            <>
+              <div style={row}>
+                <span style={label}>{t('properties.labelColor')}</span>
+                <ColorPicker
+                  className="vs-text-color"
+                  value={
+                    (layer.config.color as string | undefined) ?? '#ffffff'
+                  }
+                  onPreview={(v) =>
+                    previewLayerPath(layer.id, 'config.color', v)
+                  }
+                  onChange={(v) =>
+                    commit({ config: { ...layer.config, color: v } })
+                  }
+                  alpha
+                  height={26}
+                />
+              </div>
+            </>
+          )}
           <div style={row}>
             <span style={label}>{t('properties.labelAlign')}</span>
             <select
@@ -1054,20 +1065,24 @@ export function ComposeLayerProperties({
               <option value="right">{t('properties.alignRight')}</option>
             </select>
           </div>
-          <div style={row}>
-            <span style={label}>{t('properties.labelWeight')}</span>
-            <select
-              className="vs-text-weight"
-              value={String(layer.config.weight ?? 'normal')}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, weight: e.target.value } })
-              }
-              style={{ ...select, width: '100%' }}
-            >
-              <option value="normal">Normal</option>
-              <option value="700">Bold</option>
-            </select>
-          </div>
+          {!textLookRef(layer.config) && (
+            <div style={row}>
+              <span style={label}>{t('properties.labelWeight')}</span>
+              <select
+                className="vs-text-weight"
+                value={String(layer.config.weight ?? 'normal')}
+                onChange={(e) =>
+                  commit({
+                    config: { ...layer.config, weight: e.target.value },
+                  })
+                }
+                style={{ ...select, width: '100%' }}
+              >
+                <option value="normal">Normal</option>
+                <option value="700">Bold</option>
+              </select>
+            </div>
+          )}
           <div style={row}>
             <label
               className="vs-text-allowhtml"

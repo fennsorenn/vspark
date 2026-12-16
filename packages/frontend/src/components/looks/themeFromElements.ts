@@ -12,6 +12,8 @@
  */
 import {
   findLook,
+  TEXT_FIELD_VARS,
+  textLookRef,
   type Look,
   type LookRef,
   type Theme,
@@ -25,6 +27,7 @@ import {
   compositeView,
 } from '../../mesh/composites';
 import { commitLayerPath } from '../../mesh/layerWrites';
+import { commitNodePath } from '../../mesh/writes';
 import { meshBatch } from '../../mesh/peer';
 import { createTheme } from '../../mesh/looks';
 import { builtinLooksOf, saveAsLook } from '../../mesh/lookActions';
@@ -90,6 +93,21 @@ export function customizedElements(
         own: { template: str(cfg.template), css: str(cfg.css) },
         use: (id) => commitLayerPath(l.id, 'config.look', { id, vars: {} }),
       });
+    const text = l.kind === 'text' ? textLookRef(cfg) : undefined;
+    if (text)
+      add({
+        key: `${l.id}/text`,
+        name: l.name,
+        kind: 'text',
+        ref: text,
+        own: { template: str(cfg.template), css: str(cfg.css) },
+        // Its own font / colour / weight went into the look too.
+        use: (id) => {
+          commitLayerPath(l.id, 'config.look', { id, vars: {} });
+          for (const field of Object.values(TEXT_FIELD_VARS))
+            commitLayerPath(l.id, `config.${field}`, null);
+        },
+      });
     const frame = cfg.frame as
       | (LookRef & { template?: string; css?: string })
       | null
@@ -103,6 +121,23 @@ export function customizedElements(
         own: { template: str(frame.template), css: str(frame.css) },
         use: (id) => commitLayerPath(l.id, 'config.frame', { id, vars: {} }),
       });
+  }
+  for (const n of sceneNodesNow()) {
+    if (n.kind !== 'text_troika' && n.kind !== 'text_canvas') continue;
+    const tc = (n.components?.text ?? {}) as Record<string, unknown>;
+    const ref = textLookRef(tc);
+    if (!ref) continue;
+    add({
+      key: `${n.id}/text`,
+      name: n.name,
+      kind: 'text',
+      ref,
+      own: { template: str(tc.template), css: str(tc.css) },
+      use: (id) => {
+        commitNodePath(n.id, 'components.text.look', { id, vars: {} });
+        commitNodePath(n.id, 'components.text.color', null);
+      },
+    });
   }
   const roots: {
     rtype: CompositeRootRtype;
