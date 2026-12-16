@@ -1,6 +1,7 @@
 # Plan: Themes and looks
 
-> **Status:** design-only
+> **Status:** phases 1–3 done (merged into `dev`); phases 4–7 not started. Module doc:
+> [../modules/looks.md](../modules/looks.md).
 
 > Branch: one `feature/themes-<phase>` branch per phase below, each merged into `dev`.
 > This plan is the seed context for the implementing session. It is a starting point,
@@ -181,8 +182,8 @@ topics), `vs-` handles + `controls.mjs bless`, Vitest + e2e per the testing tabl
 
 - Confirm the right-side interpretation (editor in the Properties panel).
 - Further element kinds for frames (included scenes, groups).
-- Exact file format (zip vs JSON with base64) — follow the preset format unless there
-  is a reason not to.
+- ~~Exact file format (zip vs JSON with base64)~~ **Decided** (user, 2026-12-16): a zip
+  holding `theme.json` + `files/`, like the `.vspark` project archive.
 
 ## Acceptance / verification
 

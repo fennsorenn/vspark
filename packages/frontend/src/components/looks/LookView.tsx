@@ -96,6 +96,45 @@ export function useEffectiveLook(
   );
 }
 
+/** Asset id → URL over the project's assets (image variables). */
+function useAssetUrlOf(): (id: string) => string | null {
+  const assets = useAssets();
+  return useMemo(() => {
+    const byId = new Map(assets.map((a) => [a.id, a.url]));
+    return (id: string) => byId.get(id) ?? null;
+  }, [assets]);
+}
+
+/** What an element whose code renders itself (a widget's feed) needs from
+ *  its look: the code, the root's custom properties / data attributes, and
+ *  `vars` for the template. Without a look (`ref` undefined) the element's
+ *  own code and no variables. */
+export function useLookCode(
+  ref: LookRef | undefined,
+  own: { template?: string; css?: string },
+  name: string
+): {
+  template: string;
+  css: string;
+  style: CSSProperties;
+  data: Record<string, string>;
+  vars: Record<string, unknown>;
+} {
+  const eff = useEffectiveLook(ref, own, name);
+  const urlOf = useAssetUrlOf();
+  const root = useMemo(
+    () => lookRootProps(eff.resolved, urlOf),
+    [eff.resolved, urlOf]
+  );
+  return {
+    template: eff.template,
+    css: eff.css,
+    style: root.style as CSSProperties,
+    data: root.data,
+    vars: root.vars,
+  };
+}
+
 export function LookView({
   lookRef,
   own = {},
@@ -110,11 +149,7 @@ export function LookView({
   style?: CSSProperties;
 }) {
   const eff = useEffectiveLook(lookRef, own, name);
-  const assets = useAssets();
-  const urlOf = useMemo(() => {
-    const byId = new Map(assets.map((a) => [a.id, a.url]));
-    return (id: string) => byId.get(id) ?? null;
-  }, [assets]);
+  const urlOf = useAssetUrlOf();
   const root = useMemo(
     () => lookRootProps(eff.resolved, urlOf),
     [eff.resolved, urlOf]

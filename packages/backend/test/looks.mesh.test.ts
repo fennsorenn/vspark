@@ -1,7 +1,8 @@
 /**
  * Themes and looks (migration 059, @vspark/shared/looks): persisted mesh
  * documents of a project, a look hanging off its theme; and frame layers from
- * before looks converted to a look reference (migration 060).
+ * before looks converted to a look reference (migration 060), widgets too
+ * (migration 061).
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -10,6 +11,8 @@ import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import migrate060 from '../src/db/migrations/060_frame_looks.js';
+import migrate061 from '../src/db/migrations/061_widget_looks.js';
+import { GOAL_LOOKS, writeCssVar } from '@vspark/shared/composites';
 
 describe('theme / look documents', () => {
   let app: Express;
@@ -174,5 +177,75 @@ describe('migration 060: frames refer to a look', () => {
     expect(read(d).config).toEqual({
       look: { id: 'builtin:frame.solid', vars: {} },
     });
+  });
+});
+
+describe('migration 061: widgets refer to a look', () => {
+  let app: Express;
+  let sceneId: string;
+  beforeEach(async () => {
+    ({ app } = await makeTestApp({ mesh: true }));
+    const projectId = (
+      await request(app).post('/api/projects').send({ name: 'P' })
+    ).body.data.id as string;
+    sceneId = (
+      await request(app)
+        .post(`/api/projects/${projectId}/compose-scenes`)
+        .send({ name: 'S' })
+    ).body.data.id as string;
+  });
+  /** A goal widget whose panel is the root itself, with `css` as its code. */
+  const widget = async (template: string, css: string) => {
+    const id = (
+      await request(app)
+        .post(`/api/compose-scenes/${sceneId}/layers`)
+        .send({ name: 'Goal', kind: 'feed', config: {} })
+    ).body.data.id as string;
+    getDb()
+      .prepare('UPDATE compose_layers SET config = ? WHERE id = ?')
+      .run(
+        JSON.stringify({
+          template,
+          css,
+          composite: { type: 'goal', parts: { panel: id } },
+        }),
+        id
+      );
+    return id;
+  };
+  const config = (id: string) =>
+    JSON.parse(
+      (
+        getDb()
+          .prepare('SELECT config FROM compose_layers WHERE id = ?')
+          .get(id) as { config: string }
+      ).config
+    ) as Record<string, unknown>;
+
+  it('a built-in look: its id, the changed values, the code cleared', async () => {
+    const p = GOAL_LOOKS[1];
+    const id = await widget(
+      p.template,
+      writeCssVar(p.css, '--w-accent', '#abcdef')
+    );
+    migrate061(getDb());
+    expect(config(id)).toMatchObject({
+      look: { id: `builtin:goal.${p.id}`, vars: { 'w-accent': '#abcdef' } },
+      template: '',
+      css: '',
+    });
+  });
+
+  it('custom code stays, its values become its own; runs once', async () => {
+    const id = await widget(
+      '<b>${current}</b>',
+      'b { --w-color: #ff0000; color: var(--w-color); }'
+    );
+    migrate061(getDb());
+    const c = config(id);
+    expect(c.look).toMatchObject({ id: null, vars: { 'w-color': '#ff0000' } });
+    expect(c.css).toBe('b { color: var(--w-color); }');
+    migrate061(getDb());
+    expect(config(id)).toEqual(c);
   });
 });

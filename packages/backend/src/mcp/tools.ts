@@ -542,12 +542,14 @@ export function buildToolSpecs(): ToolSpec[] {
         'wants a large slice like 100–130, a thin rule wants ~15–30) and give the element enough ' +
         'border-width/padding for the art to show; use `round`/`repeat` for tiling edges, `stretch` for a ' +
         'single corner frame. render_feed_template lets you preview the result before applying.\n' +
-        'A "frame" layer draws only a frame around its box. config.mode "css" (default): config.style one of ' +
-        'solid, dashed, double, glow, gradient (config.color, config.color2 for the gradient, config.thickness ' +
-        'px, config.radius px) or custom (config.css: CSS declarations for the box, e.g. "border: 6px solid ' +
-        '#fff; border-radius: 12px"). config.mode "image": a 9-slice image from assetId with config.slice ' +
-        '[top, right, bottom, left] px of the image, config.width px drawn, config.repeat stretch|repeat|round|' +
-        'space, config.fill to draw the middle.',
+        'A "frame" layer draws only a frame around its box, through a look: config.look = { id, vars } with id ' +
+        'one of builtin:frame.solid, .dashed, .double, .glow, .gradient (vars color, color2, thickness, radius) or ' +
+        'builtin:frame.image (vars image = an asset id, slice "T R B L", width, repeat stretch|repeat|round|space, ' +
+        'fill true/false); id null = own code in config.css (`:scope` is the box) and optional config.template. ' +
+        'The older config.mode / config.style shape is still read. Image, video, camera_view, browser and feed ' +
+        'layers can carry a frame of their own in config.frame (same { id, vars } shape; null = none). A feed ' +
+        'layer placed as a widget renders config.look the same way (its config.template / config.css are only ' +
+        'used when look.id is null).',
       inputShape: {
         composeSceneId: z.string(),
         name: z.string(),

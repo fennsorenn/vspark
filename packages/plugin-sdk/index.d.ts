@@ -473,6 +473,13 @@ export interface SettingLink {
   part: string;
   path: string;
   cssVar?: string;
+  /** For a `cssVar` link of a widget with a Template setting: the theme
+   *  value this property follows in the widget's built-in looks — `font`,
+   *  `text`, `accent`, `surface`, `track`, `border`, `radius`, `shadow`,
+   *  `gap`, `padding` (SDK 0.2.5). Since vspark's looks, each preset of a
+   *  Template setting is a built-in look of the type; its `cssVar` settings
+   *  are the look's values (the code keeps using `var(--name)`). */
+  themeVar?: string;
 }
 
 export interface CompositeSetting extends FieldExtras {

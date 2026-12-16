@@ -5,6 +5,7 @@
  * See dev-notes/modules/plugins.md.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { findLook, type Look } from '@vspark/shared/looks';
 import { join } from 'node:path';
 import { Router } from 'express';
 import { mkEvent } from '@vspark/shared/signal';
@@ -240,14 +241,18 @@ export function createContext(opts: {
           const doc = l as {
             kind?: string;
             projectId?: string;
-            config?: { template?: unknown };
+            config?: { template?: unknown; look?: { id?: string | null } };
           };
-          return (
-            doc.kind === 'feed' &&
-            doc.projectId === projectId &&
-            typeof doc.config?.template === 'string' &&
-            doc.config.template.includes(field)
-          );
+          if (doc.kind !== 'feed' || doc.projectId !== projectId) return false;
+          // A widget on a look renders the look's template.
+          const look = doc.config?.look?.id
+            ? findLook(
+                doc.config.look.id,
+                (getMeshCollection('look')?.all() ?? []) as unknown as Look[]
+              )
+            : undefined;
+          const template = look ? look.template : doc.config?.template;
+          return typeof template === 'string' && template.includes(field);
         });
       },
     },

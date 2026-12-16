@@ -221,20 +221,18 @@ test('cov-composites: place a 3D chat overlay and dissolve it from the tree', as
     '24'
   );
 
-  // A look colour (a CSS variable): the swatch always shows and its picker
-  // takes a transparent colour.
-  await page.locator('button.vs-composite-setting-bubbleColor').click();
+  // A look colour (a look value): the swatch always shows and its picker
+  // takes a transparent colour; it lands in the widget's own values.
+  await page.locator('.vs-look-var-chat-bubble').first().click();
   const hex = page.locator('.vs-color-picker-hex');
   await hex.fill('#11223380');
   await hex.press('Enter');
   await page.keyboard.press('Escape');
-  await expect(
-    page.locator('input.vs-composite-setting-bubbleColor')
-  ).toHaveValue('#11223380');
   await expect
     .poll(async () =>
+      // `components` comes back as a JSON string.
       JSON.stringify(await listNodes(request, sceneId)).includes(
-        '--chat-bubble: #11223380'
+        '\\"chat-bubble\\":\\"#11223380\\"'
       )
     )
     .toBe(true);
@@ -398,17 +396,25 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
     .toBe(true);
   await expect(page.getByText('PixelPanda').first()).toBeVisible();
 
-  // Template: another look, then the code editor.
+  // Look: another built-in look, a value of its own, then own code.
+  const cfg = async () =>
+    ((await recentRoot())?.config ?? {}) as {
+      look?: { id: string | null; vars?: Doc };
+      css?: string;
+    };
   await page
-    .locator('select.vs-composite-setting-template')
-    .selectOption('ticker');
+    .locator('select.vs-widget-look')
+    .selectOption('builtin:recent_events.ticker');
   await expect
-    .poll(async () =>
-      String(((await recentRoot())?.config as Doc | undefined)?.template)
-    )
-    .toContain('className="item"');
-  await page.locator('.vs-composite-template-code').click();
-  await expect(page.locator('.vs-composite-template-css')).toHaveValue(
-    /--w-accent/
-  );
+    .poll(async () => (await cfg()).look?.id)
+    .toBe('builtin:recent_events.ticker');
+  const gap = page.locator('.vs-look-var-w-gap');
+  await gap.fill('14');
+  await gap.blur();
+  await expect
+    .poll(async () => (await cfg()).look?.vars?.['w-gap'])
+    .toBe('14px');
+  await page.locator('.vs-widget-edit-code').click();
+  await expect.poll(async () => (await cfg()).look?.id).toBeNull();
+  await expect(page.locator('.vs-widget-css')).toHaveValue(/var\(--w-accent\)/);
 });

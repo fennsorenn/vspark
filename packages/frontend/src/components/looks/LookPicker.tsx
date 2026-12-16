@@ -6,16 +6,32 @@
 import { useTranslation } from 'react-i18next';
 import { looksForPicker, type Look } from '@vspark/shared/looks';
 import { useLooks, useThemes } from '../../mesh/looks';
+import { COMPOSITE_TYPES } from '@vspark/shared/composites';
+import { labelKey } from '../editor/composites/CompositeSettings';
 
 /** A look's shown name: a theme look's own, a built-in one translated. */
 export function useLookName(): (
-  l: Pick<Look, 'themeId' | 'kind' | 'name'>
+  l: Pick<Look, 'themeId' | 'kind' | 'name' | 'nameKey'>
 ) => string {
   const { t } = useTranslation('looks');
   return (l) =>
     l.themeId
       ? l.name
-      : t(`builtin.${l.kind}.${l.name}`, { defaultValue: l.name });
+      : l.nameKey
+        ? t(l.nameKey, { defaultValue: l.name })
+        : t(`builtin.${l.kind}.${l.name}`, { defaultValue: l.name });
+}
+
+/** A look kind's shown name: a frame, or the widget type it styles. */
+export function useKindLabel(): (kind: string) => string {
+  const { t } = useTranslation('looks');
+  const { t: tc } = useTranslation('composites');
+  return (kind) => {
+    const def = COMPOSITE_TYPES[kind];
+    return def
+      ? tc(labelKey(def, `type.${kind}`), { defaultValue: kind })
+      : t(`kind.${kind}`, { defaultValue: kind });
+  };
 }
 
 const NONE = '__none';

@@ -32,26 +32,36 @@ Demo data only shows in the editor. Your stream output (the viewer page you
 add to OBS) always shows the real data, so it does no harm if you forget to
 switch it off.
 
-## Template {#template}
+## Look {#template}
 
-Some overlays have a **Template** setting: a choice of ready-made looks for the
-same content (for example a card with the cover, or a slim one-line bar). Pick
-one and the overlay switches at once. Your colours, font and sizes stay as you
-set them.
+Some overlays have a **Look**: a choice of ready-made designs for the same
+content (for example a card with the cover, or a slim one-line bar). Pick one
+and the overlay switches at once; the values you set that the new look also
+has (colours, font) stay.
 
 The chat overlays, goal, countdown, subathon timer, recent events, top
 supporters and ad break all have one — for example chat as bubbles, cards or
 plain text, a goal as a bar or a ring, top supporters as a list, a podium or a
-ticker.
+ticker. Looks work as described in **Looks & themes** in the help: the looks
+of your project's themes come first in the list, the icon next to each value
+(font, colours, sizes, …) shows whether it comes from the theme, the look or
+this overlay, and a theme can name the look new overlays of a kind start
+with.
 
-**Edit code** opens the overlay's template and CSS. Change anything you like.
-The changes apply when you click out of the field. Once the code no longer
-matches one of the looks, the setting shows **Custom**. Picking a look again
-replaces your code with that look (undo brings yours back).
+Besides its own values, every built-in look has two folded groups: **Text**
+(letter spacing, line height, weight, upper case) and **Panel** — a
+background behind the whole overlay with padding, corners, a border and a
+shadow. Left alone they change nothing.
 
-The look settings (font, colours, …) change the CSS variables (the `--…:`
-lines). Keep those lines in your own code if you want the settings to keep
-working.
+**Edit code** turns the overlay's look into its own code (**Custom**),
+starting from the look's template and CSS. The changes apply when you click out
+of the field. Its values (font, colours, …) stay editable: they are CSS
+custom properties set on the overlay — use them as `var(--w-accent)`.
+Picking a look again replaces your code with that look (undo brings yours
+back). **Save as look** keeps your version as a look of your own.
+
+Plugin overlays placed before looks existed keep the older **Template**
+setting (a newly placed one gets a look).
 
 Sizes (font size, row corners, gaps, padding) take a CSS unit such as `px`,
 `em` or `%`. A plain number gets `px` added when you leave the field.
