@@ -4,6 +4,7 @@ import type { ComposeLayerRecord } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
 import { LookSection } from '../looks/LookSection';
 import { useLooks } from '../../mesh/looks';
+import { saveAsLook } from '../../mesh/lookActions';
 import {
   frameLookOf,
   pickFrameLook,
@@ -23,6 +24,7 @@ export function ComposeFrameProperties({
   pickButton: ReactNode;
 }) {
   const { t } = useTranslation('compose');
+  const { t: tl } = useTranslation('looks');
   const looks = useLooks();
   const { ref, own } = frameLookOf(layer);
   return (
@@ -41,6 +43,16 @@ export function ComposeFrameProperties({
         onWrite={(path, v) => writeFrame(layer, path, v)}
         onPreview={(path, v) => previewFrame(layer, path, v)}
         extra={(r) => (r.decl.type === 'image' ? pickButton : null)}
+        onSaveAsLook={async () => {
+          const id = await saveAsLook({
+            kind: 'frame',
+            name: layer.name,
+            ref,
+            own,
+            ownThemeName: tl('dock.ownThemeName'),
+          });
+          writeFrame(layer, 'look', { id, vars: {} });
+        }}
       />
     </>
   );

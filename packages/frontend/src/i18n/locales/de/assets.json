@@ -9,7 +9,8 @@
     "components": "Verhalten",
     "effects": "Effekte",
     "clips": "Timeline",
-    "presets": "Vorlagen"
+    "presets": "Vorlagen",
+    "looks": "Designs"
   },
   "search": {
     "placeholder": "Suchen…"
@@ -108,7 +109,8 @@
     "create": "Erfahre, wie du Objekte (Avatare, Kameras, Lichter, Requisiten) zu deiner Szene hinzufügst.",
     "effects": "Erfahre, was Kameraeffekte bewirken und wie du sie hinzufügst.",
     "presets": "Erfahre, wie du Bausteine als Vorlagen speicherst und wiederverwendest.",
-    "live2dMissing": "Erfahre, was ein Live2D-Bundle enthalten muss und was du bei fehlenden Dateien tun kannst."
+    "live2dMissing": "Erfahre, was ein Live2D-Bundle enthalten muss und was du bei fehlenden Dateien tun kannst.",
+    "looks": "Designs und Themes"
   },
   "live2d": {
     "report": {

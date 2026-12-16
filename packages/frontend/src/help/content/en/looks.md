@@ -45,3 +45,49 @@ its look's code. The code has two parts:
 
 A text value may contain `{name}`, which becomes the element's name — a window
 frame titled `{name}` shows "Guest cam" on a layer named Guest cam.
+
+## The Looks dock {#dock}
+
+The **Looks** tab of the bottom dock lists your project's themes, each with
+its looks, and below them the built-in looks. Click a theme or a look to edit
+it on the right; select a layer again to get its settings back.
+
+The order of the themes matters: the look lists show the top theme's looks
+first, and for new elements the top theme that names a default wins. Drag a
+theme by its handle, or use the arrows, to change the order. **New theme**
+adds one at the top.
+
+**Save as look** (in an element's look settings, once you changed a value or
+the code) saves what the element shows as a new look in your project's own
+theme — **My looks** — and switches the element to it.
+
+## Themes {#themes}
+
+A theme has a name, **theme values** and **defaults**:
+
+- **Theme values** are a shared palette — for example an `accent` colour or
+  a `font`. A look of the theme can follow a theme value; change it once and
+  every look following it changes.
+- **Defaults** say which look new elements start with, per kind of element.
+  **No say** leaves it to the next theme in the list; **None** means no look.
+
+**Delete theme** removes the theme and its looks. If elements use them, you
+choose: **Keep as custom** keeps exactly what they show as their own code
+(nothing changes on stream), **Switch to the next default** gives them the
+look that would be the default without this theme.
+
+## Editing a look {#editing}
+
+A look has a name, the theme it belongs to, its **values**, its
+**variables** and its **code**, with a preview at the top.
+
+- **Values** set on the look apply to every element using it (unless an
+  element sets its own). The icon in front of a value shows whether it comes
+  from the theme or the look itself; click a highlighted icon to follow the
+  theme again.
+- **Edit variables** adds or removes variables, sets their type and lets a
+  variable **follow a theme value**.
+- The **CSS** and **Template** work as described under *Your own code*.
+
+Built-in looks can't be changed: **Duplicate into my looks** makes an
+editable copy.

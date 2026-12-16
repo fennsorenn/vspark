@@ -59,7 +59,9 @@ export interface VarDecl {
   group?: string;
 }
 
-export type VarDecls = Record<string, VarDecl>;
+/** Keyed by the variable's key; `null`: removed (a document cannot drop a
+ *  key, so a removed variable stays as null). */
+export type VarDecls = Record<string, VarDecl | null>;
 
 /** What a look styles. Plugin kinds are `<plugin>:<type>`. */
 export type LookKind = string;
@@ -91,7 +93,8 @@ export interface Theme {
   /** The project's own theme ("Save as look" lands there). */
   own: boolean;
   vars: VarDecls;
-  /** Element kind → the look new elements of that kind start with; null: none. */
+  /** Element kind → the look new elements of that kind start with; null:
+   *  none; '' (or absent): no say, the next theme decides. */
   defaults: Record<string, string | null>;
 }
 
@@ -136,7 +139,12 @@ export function sortThemes(themes: readonly Theme[]): Theme[] {
 
 /** A look's variables in editor order. */
 export function orderedVars(vars: VarDecls): [string, VarDecl][] {
-  return Object.entries(vars).sort(
+  return (
+    Object.entries(vars ?? {}).filter(([, d]) => d != null) as [
+      string,
+      VarDecl,
+    ][]
+  ).sort(
     ([ak, a], [bk, b]) =>
       (a.order ?? 0) - (b.order ?? 0) || ak.localeCompare(bk)
   );
@@ -169,7 +177,7 @@ export function resolveLookVars(
         ? owning && owning.vars[decl.ref]
           ? owning
           : undefined
-        : themes.find((t) => t.vars[decl.ref!] !== undefined);
+        : themes.find((t) => t.vars?.[decl.ref!] != null);
       const tv = from?.vars[decl.ref];
       if (from && tv && isSet(tv.default) && compatible(tv.type, decl.type)) {
         bound = tv.default!;
@@ -297,9 +305,13 @@ export function defaultLookFor(
   themes: readonly Theme[],
   fallback: string | null
 ): string | null {
-  for (const t of sortThemes(themes))
-    if (Object.prototype.hasOwnProperty.call(t.defaults ?? {}, kind))
-      return t.defaults[kind] ?? null;
+  for (const t of sortThemes(themes)) {
+    const v = t.defaults?.[kind];
+    // '' / absent: this theme has no say (documents cannot drop a key, so
+    // "no default" is stored as ''); null: none.
+    if (v === undefined || v === '') continue;
+    return v;
+  }
   return fallback;
 }
 
@@ -515,16 +527,16 @@ export function legacyFrameLook(
       put(
         'slice',
         c.slice.map((v) => num(v) ?? 30).join(' '),
-        look.vars.slice.default
+        look.vars.slice?.default
       );
     const w = num(c.width);
     put(
       'width',
       w === undefined ? undefined : `${w}px`,
-      look.vars.width.default
+      look.vars.width?.default
     );
     if (c.repeat && (FRAME_REPEATS as readonly string[]).includes(c.repeat))
-      put('repeat', c.repeat, look.vars.repeat.default);
+      put('repeat', c.repeat, look.vars.repeat?.default);
     if (c.fill) vars.fill = true;
     return { look: { id: look.id, vars } };
   }
@@ -540,21 +552,21 @@ export function legacyFrameLook(
     FRAME_LOOK_IDS[(c.style ?? 'solid') as keyof typeof FRAME_LOOK_IDS] ??
     FRAME_LOOK_IDS.solid;
   const look = BUILTIN_FRAME_LOOKS.find((l) => l.id === id)!;
-  put('color', c.color || undefined, look.vars.color.default);
+  put('color', c.color || undefined, look.vars.color?.default);
   if (look.vars.color2)
-    put('color2', c.color2 || undefined, look.vars.color2.default);
+    put('color2', c.color2 || undefined, look.vars.color2?.default);
   const t = num(c.thickness);
   put(
     'thickness',
     t === undefined ? undefined : `${t}px`,
-    look.vars.thickness.default
+    look.vars.thickness?.default
   );
   if (look.vars.radius) {
     const r = num(c.radius);
     put(
       'radius',
       r === undefined ? undefined : `${r}px`,
-      look.vars.radius.default
+      look.vars.radius?.default
     );
   }
   return { look: { id, vars } };
@@ -595,3 +607,12 @@ export function frameConfigWithLook(
   if (template !== undefined) next.template = template;
   return next;
 }
+
+/** The element kinds a theme can name a default look for, and the kind of
+ *  look each takes. Frames on elements (image, video, …) join in phase 3. */
+export const DEFAULT_SLOTS: { key: string; lookKind: LookKind }[] = [
+  { key: 'frame', lookKind: 'frame' },
+];
+
+/** The kinds of look a theme can hold (the Looks dock's "+ Look"). */
+export const LOOK_KINDS: LookKind[] = ['frame'];

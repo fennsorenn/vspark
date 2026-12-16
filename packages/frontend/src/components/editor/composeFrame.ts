@@ -130,7 +130,7 @@ export function applyFrameImage(
   const ref = (config.look as LookRef | undefined) ?? { id: null };
   const look = findLook(ref.id, looks);
   const imageVar = look
-    ? Object.entries(look.vars).find(([, d]) => d.type === 'image')?.[0]
+    ? Object.entries(look.vars).find(([, d]) => d?.type === 'image')?.[0]
     : undefined;
   if (imageVar) {
     writeFrame(layer, `look.vars.${imageVar}`, assetId);

@@ -9,7 +9,8 @@
     "components": "Behaviors",
     "effects": "Effects",
     "clips": "Timeline",
-    "presets": "Presets"
+    "presets": "Presets",
+    "looks": "Looks"
   },
   "search": {
     "placeholder": "Search…"
@@ -108,7 +109,8 @@
     "create": "Learn how to add objects (avatars, cameras, lights, props) to your scene.",
     "effects": "Learn what camera effects do and how to add them.",
     "presets": "Learn how to save and reuse building blocks as presets.",
-    "live2dMissing": "Learn what a Live2D bundle must contain and what to do about missing files."
+    "live2dMissing": "Learn what a Live2D bundle must contain and what to do about missing files.",
+    "looks": "Looks and themes"
   },
   "live2d": {
     "report": {

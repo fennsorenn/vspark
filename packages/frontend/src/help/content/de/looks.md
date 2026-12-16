@@ -48,3 +48,52 @@ ausgehend vom Code seines Designs. Der Code hat zwei Teile:
 Ein Textwert darf `{name}` enthalten, das zum Namen des Elements wird – ein
 Fensterrahmen mit dem Titel `{name}` zeigt „Gast-Kamera“ auf einer Ebene namens
 Gast-Kamera.
+
+## Die Designs-Leiste {#dock}
+
+Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,
+jedes mit seinen Designs, und darunter die mitgelieferten Designs. Klicke ein
+Theme oder ein Design, um es rechts zu bearbeiten; wähle wieder eine Ebene, um
+ihre Einstellungen zurückzubekommen.
+
+Die Reihenfolge der Themes zählt: Die Design-Listen zeigen die Designs des
+obersten Themes zuerst, und für neue Elemente gilt das oberste Theme, das einen
+Standard nennt. Ziehe ein Theme an seinem Griff oder nutze die Pfeile, um die
+Reihenfolge zu ändern. **Neues Theme** fügt eines oben ein.
+
+**Als Design speichern** (in den Design-Einstellungen eines Elements, sobald
+du einen Wert oder den Code geändert hast) speichert, was das Element zeigt,
+als neues Design im eigenen Theme deines Projekts – **Meine Designs** – und
+stellt das Element darauf um.
+
+## Themes {#themes}
+
+Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
+
+- **Theme-Werte** sind eine gemeinsame Palette – zum Beispiel eine
+  `accent`-Farbe oder eine `font`. Ein Design des Themes kann einem Theme-Wert
+  folgen; änderst du ihn einmal, ändern sich alle Designs, die ihm folgen.
+- **Standards** legen fest, mit welchem Design neue Elemente starten, je Art
+  von Element. **Keine Vorgabe** überlässt es dem nächsten Theme in der Liste;
+  **Keiner** heißt: kein Design.
+
+**Theme löschen** entfernt das Theme und seine Designs. Verwenden Elemente
+sie, wählst du: **Als eigenes behalten** behält genau, was sie zeigen, als
+eigenen Code (auf Sendung ändert sich nichts), **Zum nächsten Standard
+wechseln** gibt ihnen das Design, das ohne dieses Theme der Standard wäre.
+
+## Ein Design bearbeiten {#editing}
+
+Ein Design hat einen Namen, das Theme, zu dem es gehört, seine **Werte**,
+seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
+
+- Am Design gesetzte **Werte** gelten für alle Elemente, die es verwenden
+  (außer ein Element setzt einen eigenen). Das Symbol vor einem Wert zeigt, ob
+  er aus dem Theme oder dem Design selbst kommt; klicke ein hervorgehobenes
+  Symbol, um wieder dem Theme zu folgen.
+- **Variablen bearbeiten** fügt Variablen hinzu oder entfernt sie, legt ihren
+  Typ fest und lässt eine Variable **einem Theme-Wert folgen**.
+- **CSS** und **Template** funktionieren wie unter *Eigener Code* beschrieben.
+
+Mitgelieferte Designs lassen sich nicht ändern: **In meine Designs
+duplizieren** macht eine bearbeitbare Kopie.

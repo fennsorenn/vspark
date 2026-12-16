@@ -28,6 +28,7 @@ import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanne
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
+import { LookEditorPanel } from '../components/looks/LookEditorPanel';
 import { AssetManager } from '../components/editor/AssetManager';
 import { SignalGraphCanvas } from '../components/editor/signal/SignalGraphCanvas';
 import { ActionEditor } from '../components/editor/actions/ActionEditor';
@@ -88,6 +89,7 @@ export function Editor() {
     activeLogicId,
     leftTab,
     activeLogicWritable,
+    lookEditing,
   } = useEditorStore();
   const [kindMeta, setKindMeta] = useState<NodeKindMeta[]>([]);
 
@@ -329,7 +331,7 @@ export function Editor() {
           {leftTab === 'compose' && <ComposeView />}
           {leftTab === 'actions' && <ActionEditor />}
         </div>
-        <PropertiesPanel />
+        {lookEditing ? <LookEditorPanel /> : <PropertiesPanel />}
       </div>
       {leftTab === 'graphs' ? (
         <NodePalette kindMeta={kindMeta} graphReadonly={!activeLogicWritable} />
