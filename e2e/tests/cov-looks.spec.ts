@@ -128,8 +128,14 @@ test('cov-looks: themes, looks, defaults and removal', async ({
   await expect(thickness).toHaveValue('8px');
 
   const css = page.locator('.vs-look-editor-css');
-  await css.fill(':scope { border: var(--thickness) dotted var(--color); }');
+  await css.fill(
+    ':scope { --spark: 3px; border: var(--thickness) dotted var(--color); }'
+  );
   await css.blur();
+  // A variable only used in the code: declared from the list.
+  await expect(page.locator('.vs-look-var-declare')).toHaveCount(1);
+  await page.locator('.vs-look-var-declare').click();
+  await expect(page.locator('.vs-look-var-declare')).toHaveCount(0);
   await page.locator('.vs-look-editor-template').fill('');
   await page.locator('.vs-look-editor-template').blur();
   await expect(css).toHaveValue(/dotted/);
