@@ -139,7 +139,9 @@ test('cov-composites: place, configure and dissolve an alert', async ({
   const ext = page.locator('.vs-composite-extension-hello-wave');
   await ext.locator('.vs-composite-extension-toggle').click();
   await expect
-    .poll(async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind)
+    .poll(
+      async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind
+    )
     .toBe('hello_greet');
   await page.locator('select.vs-composite-setting-overrun').selectOption('cut');
   await expect
@@ -439,10 +441,10 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
   const one = await placeWidget(/^Top Supporter(?!s)/, 'top_supporter');
   await page.locator('select.vs-composite-setting-metric').selectOption('tip');
   await expect
-    .poll(async () =>
-      (
-        (await graphNode(request, one.flow, 'sd'))?.defaultConfig as Doc
-      )?.title
+    .poll(
+      async () =>
+        ((await graphNode(request, one.flow, 'sd'))?.defaultConfig as Doc)
+          ?.title
     )
     .toBe('Top tipper');
   await page.locator('.vs-composite-demo').click();
