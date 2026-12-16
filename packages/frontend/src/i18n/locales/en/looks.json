@@ -13,6 +13,13 @@
       "glow": "Glow",
       "gradient": "Gradient",
       "image": "9-slice image"
+    },
+    "text": {
+      "plain": "Plain",
+      "outline": "Outline",
+      "shadow": "Shadow",
+      "pill": "Pill",
+      "banner": "Banner"
     }
   },
   "var": {
@@ -35,7 +42,16 @@
     "panel-radius": "Panel corners",
     "border-width": "Border width",
     "border": "Border colour",
-    "panel-shadow": "Shadow colour"
+    "panel-shadow": "Shadow colour",
+    "font": "Font",
+    "outline-width": "Outline width",
+    "outline-color": "Outline colour",
+    "shadow-x": "Shadow X",
+    "shadow-y": "Shadow Y",
+    "shadow-blur": "Shadow blur",
+    "shadow-color": "Shadow colour",
+    "background": "Background",
+    "padding": "Padding"
   },
   "option": {
     "repeat": {
@@ -86,7 +102,8 @@
     "newLookTip": "Add a look of a kind to this theme"
   },
   "kind": {
-    "frame": "Frame"
+    "frame": "Frame",
+    "text": "Text"
   },
   "slot": {
     "frame": "Frame layers",
@@ -94,7 +111,8 @@
     "video_frame": "Video frame",
     "camera_view_frame": "Camera view frame",
     "browser_frame": "Browser frame",
-    "feed_frame": "Feed frame"
+    "feed_frame": "Feed frame",
+    "text": "Text"
   },
   "type": {
     "color": "Colour",
@@ -161,7 +179,10 @@
   "group": {
     "text": "Text",
     "panel": "Panel",
-    "image": "Image"
+    "image": "Image",
+    "outline": "Outline",
+    "shadow": "Shadow",
+    "lettering": "Lettering"
   },
   "files": {
     "ok": "OK",

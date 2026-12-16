@@ -12,13 +12,22 @@ import {
   findLook,
   frameSlotKey,
   resolveLookVars,
+  widgetLookSite,
   type Look,
   type LookRef,
   type Theme,
   type VarDecls,
   type VarValue,
 } from '@vspark/shared/looks';
+import {
+  getPath,
+  partDoc,
+  type CompositeRootRtype,
+  type PartRtype,
+} from '@vspark/shared/composites';
 import { composeLayersNow } from './compose';
+import { sceneNodesNow } from './nodes';
+import { commitSettingWrites, compositeOf, compositeView } from './composites';
 import { commitLayerPath } from './layerWrites';
 import { meshBatch } from './peer';
 import {
@@ -32,17 +41,24 @@ import {
 } from './looks';
 
 /** Where an element keeps a look: a frame layer's own look (`config.look`,
- *  its custom code in `config.template` / `config.css`), or the frame an
- *  element carries (`config.frame`, custom code inside it). */
-export type LookSlot = 'look' | 'frame';
+ *  its custom code in `config.template` / `config.css`), the frame an
+ *  element carries (`config.frame`, custom code inside it), or a widget's
+ *  look (`<prefix>.look` on one of its parts, 2D or 3D, custom code next to
+ *  it). */
+export type LookSlot = 'look' | 'frame' | 'widget';
 
 export interface LookUse {
+  /** The document holding the look (a widget: its part). */
   layerId: string;
+  /** Shown name (a widget: its root's). */
   layerName: string;
   slot: LookSlot;
   ref: LookRef;
   /** The theme-defaults key the next default is looked up under. */
   defaultsKey: string;
+  /** Widgets and 3D text: the document's collection and where its look
+   *  sits (`<prefix>.look`, own code next to it). */
+  site?: { rtype: PartRtype; prefix: string };
 }
 
 /** Every element using one of `ids`. */
@@ -51,6 +67,8 @@ export function elementsUsingLooks(ids: ReadonlySet<string>): LookUse[] {
   for (const l of composeLayersNow()) {
     const cfg = (l.config ?? {}) as Record<string, unknown>;
     for (const slot of ['look', 'frame'] as const) {
+      // A layer's own look is a frame layer's; a widget part's is found below.
+      if (slot === 'look' && l.kind !== 'frame' && l.kind !== 'text') continue;
       const ref = cfg[slot] as LookRef | undefined;
       if (ref && typeof ref === 'object' && ref.id && ids.has(ref.id))
         out.push({
@@ -61,6 +79,50 @@ export function elementsUsingLooks(ids: ReadonlySet<string>): LookUse[] {
           defaultsKey: slot === 'look' ? l.kind : frameSlotKey(l.kind),
         });
     }
+  }
+  // 3D text: its look in `components.text`.
+  for (const n of sceneNodesNow()) {
+    if (n.kind !== 'text_troika' && n.kind !== 'text_canvas') continue;
+    const ref = (n.components?.text as { look?: LookRef } | undefined)?.look;
+    if (ref && typeof ref === 'object' && ref.id && ids.has(ref.id))
+      out.push({
+        layerId: n.id,
+        layerName: n.name,
+        slot: 'look',
+        ref,
+        defaultsKey: 'text',
+        site: { rtype: 'scene_node', prefix: 'components.text' },
+      });
+  }
+  // Widgets, 2D and 3D: found through their composite's marker.
+  const roots: [CompositeRootRtype, { id: string; name: string }][] = [
+    ...composeLayersNow().map(
+      (l) => ['compose_layer', l] as [CompositeRootRtype, typeof l]
+    ),
+    ...sceneNodesNow().map(
+      (n) => ['scene_node', n] as [CompositeRootRtype, typeof n]
+    ),
+  ];
+  for (const [rtype, root] of roots) {
+    const c = compositeOf(rtype, root);
+    const site = c && widgetLookSite(c.def);
+    if (!c || !site) continue;
+    const part = partDoc(
+      compositeView(rtype, root.id, c.marker),
+      c.def,
+      site.part
+    );
+    const ref =
+      part && (getPath(part.doc, site.lookPath) as LookRef | undefined);
+    if (part && ref && typeof ref === 'object' && ref.id && ids.has(ref.id))
+      out.push({
+        layerId: part.id,
+        layerName: root.name,
+        slot: 'widget',
+        ref,
+        defaultsKey: c.def.type,
+        site: { rtype: part.rtype, prefix: site.prefix },
+      });
   }
   return out;
 }
@@ -85,6 +147,24 @@ export function detachUse(
     const own = use.ref.vars?.[r.key];
     const v = own !== undefined && own !== null ? own : r.bound;
     if (v !== null && v !== undefined) vars[r.key] = v;
+  }
+  if (use.site) {
+    const { rtype, prefix } = use.site;
+    commitSettingWrites(
+      (
+        [
+          ['look', { id: null, vars, decls }],
+          ['template', look.template],
+          ['css', look.css],
+        ] as const
+      ).map(([k, value]) => ({
+        rtype,
+        id: use.layerId,
+        path: `${prefix}.${k}`,
+        value,
+      }))
+    );
+    return;
   }
   const layer = composeLayersNow().find((l) => l.id === use.layerId);
   if (!layer) return;
@@ -114,15 +194,31 @@ export function nextDefaultFor(
   themes: readonly Theme[],
   gone: ReadonlySet<string>
 ): string | null {
-  const fallback = use.slot === 'look' ? FRAME_LOOK_IDS.solid : null;
+  const fallback =
+    use.slot === 'frame'
+      ? null
+      : (builtinLooksOf(use.defaultsKey)[0]?.id ?? null);
   const id = defaultLookFor(use.defaultsKey, themes, fallback);
   return id && gone.has(id) ? fallback : id;
 }
 
 export function switchUse(use: LookUse, to: string | null): void {
+  if (use.site) {
+    const id = to ?? builtinLooksOf(use.defaultsKey)[0]?.id;
+    if (!id) return;
+    commitSettingWrites([
+      {
+        rtype: use.site.rtype,
+        id: use.layerId,
+        path: `${use.site.prefix}.look`,
+        value: { id, vars: use.ref.vars ?? {} },
+      },
+    ]);
+    return;
+  }
   if (use.slot === 'look')
     commitLayerPath(use.layerId, 'config.look', {
-      id: to ?? FRAME_LOOK_IDS.solid,
+      id: to ?? builtinLooksOf(use.defaultsKey)[0]?.id ?? FRAME_LOOK_IDS.solid,
       vars: use.ref.vars ?? {},
     });
   else

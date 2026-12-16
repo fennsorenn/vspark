@@ -156,7 +156,8 @@
       "bottom-left": "Bottom-left",
       "bottom-center": "Bottom",
       "bottom-right": "Bottom-right"
-    }
+    },
+    "sectionTextLook": "Text look"
   },
   "stack": {
     "noCamera": "No camera",
@@ -176,7 +177,8 @@
     "obsWindowCapture": "Learn when to use OBS Window Capture instead of a Browser Source.",
     "addToObs": "Learn how Add to OBS puts this compose scene into OBS.",
     "frame": "How frames work: styles, custom CSS and 9-slice images",
-    "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks"
+    "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks",
+    "textLook": "Text looks: font, colour, outline, shadow and panel"
   },
   "addToObs": {
     "header": "Add to OBS",

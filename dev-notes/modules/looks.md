@@ -1,11 +1,12 @@
 # Themes and looks
 
-Status: phases 1–3 of [../plans/themes.md](../plans/themes.md) **implemented** (in `dev`):
-look model + frame looks, Looks dock + editor, frames on elements. Phases 4–7 (widgets
-onto the model, variable discovery for custom code, theme files, text styles) are
-**planned** — see the plan.
+Status: phases 1–6 of [../plans/themes.md](../plans/themes.md) **implemented** (in `dev`):
+look model + frame looks (1), Looks dock + editor (2), frames on elements (3), widgets
+refer to looks (4), variables found in custom code (5), theme files (6). Phase 7 (text
+styles) is **WIP** (`feature/themes-text-styles`).
 
-A **look** is a reusable design for one kind of element (today only `frame`). A
+A **look** is a reusable design for one kind of element (frames, and since phase 4
+widgets: one look kind per composite type with a Template setting). A
 **theme** is a project-wide, ordered set of looks plus theme variables and per-slot
 defaults. Elements *refer* to a look and may set their own values.
 
@@ -28,8 +29,21 @@ defaults. Elements *refer* to a look and may set their own values.
   the next default, or cancel.
 - Frames on elements are part of the element, drawn inside its box; the default frame
   is configurable per element kind. Frames-as-slots is deferred.
-- Theme files (phase 6) will be a zip (`theme.json` + `files/`), like the `.vspark`
-  project archive.
+- Theme files are a zip with a json inside (`theme.json` + `files/`), like the
+  `.vspark` project archive — because looks may need assets.
+
+## Choices made by Claude (inferred, not user decisions)
+
+These were decided by the implementing session without asking; they can be revisited
+freely:
+
+- Widget looks keep the existing CSS variable names (`--chat-font`, `--w-accent`, …)
+  with explicit theme references, rather than renaming them to the shared vocabulary.
+- The extra text + panel values (`WIDGET_EXTRA_VARS` / `WIDGET_EXTRA_CSS`) are added
+  to the look only, so a preset's code still matches old widgets.
+- Plugin widgets placed before phase 4 stay on the legacy Template UI (not converted).
+- Theme presets live inside the theme mesh doc (`Theme.presets`) to stay mesh-native.
+  Risk: large payloads when presets embed base64 files.
 
 Still to confirm with the user (Claude's interpretation): "right drawer" = the
 right-hand Properties panel, which is where the look/theme editor is shown today.
@@ -41,8 +55,10 @@ right-hand Properties panel, which is where the look/theme editor is shown today
   `value?` (the look's own value), `options` / `alpha` / `min` / `max` / `step`,
   `group?`. `VarDecls` is keyed by variable key; a removed key is stored as `null`
   (mesh documents cannot drop a key).
-- `Look` — `{ id, themeId (null = built-in), kind, name, template, css, vars, order? }`.
-- `Theme` — `{ id, projectId, name, sourceId, version, order, own, vars, defaults }`.
+- `Look` — `{ id, themeId (null = built-in), kind, name, template, css, vars, order?,
+  sourceId? }`. `sourceId` identifies the look across theme file imports.
+- `Theme` — `{ id, projectId, name, sourceId, version, order, own, vars, defaults,
+  presets }`. `presets`: theme presets (preset id → preset, `null` = removed).
   `own` marks the project's own theme ("Save as look" target). `defaults`: slot key →
   look id; `null` = none; `''` / absent = no say, next theme decides.
 - `LookRef` — on an element: `{ id (null = Custom), vars?, decls? }` (`decls`: Custom
@@ -72,11 +88,81 @@ URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
 - `DEFAULT_SLOTS` — the keys a theme can name a default for: `frame` (frame layers) and
   `<kind>_frame` per frame-capable kind (`frameSlotKey`). `defaultFrameFor(kind,
   themes)` gives a new element's frame (none when no theme names one).
-- `LOOK_KINDS` — kinds a theme can hold (the dock's "+ Look"); today `['frame']`.
+- `LOOK_KINDS` — kinds a theme can hold (the dock's "+ Look"); starts as `['frame']`,
+  widget kinds join when their composite type is registered.
 - Legacy frames: `legacyFrameLook` / `frameConfigWithLook` convert the pre-look frame
   config (`mode` / `style` / `color` / …) into `config.look` (+ own `css` for old custom
   declarations). Used by migration 060 and when an old-shape config arrives (old
   preset, REST-created layer).
+
+## Widget looks (phase 4)
+
+A composite type whose settings include a `control: 'template'` setting gets built-in
+looks generated from that setting's `TemplatePreset`s (still declared in
+`compositeLooks.ts` / by plugins, see [composites.md](composites.md#built-in-widget-looks-packagessharedsrccompositelooksts)).
+
+- `registerWidgetLooks(def)` / `unregisterWidgetLooks(type)` — look id
+  `builtin:<type>.<presetId>`, `kind` = the composite type. The code is the preset's
+  code without the variable declarations; each look setting's CSS variable becomes a
+  `VarDecl`. Plugin types register / unregister through `onCompositeTypeChange` in
+  `composites.ts` (a listener, so `composites.ts` does not import `looks.ts` — that
+  would be a cycle).
+- `widgetLookSite(def)` — where a widget keeps its template / css / look: the
+  template setting's `<prefix>.look`, i.e. `config.look` on a 2D feed layer,
+  `components.feed.look` on a 3D feed scene node.
+- `WIDGET_THEME_VARS` — maps the built-in CSS variable names (`--chat-font`,
+  `--w-accent`, …) to the shared theme vocabulary (`font`, `text`, `accent`,
+  `surface`, `track`, `radius`, `shadow`, `gap`, `padding`) as `ref`s. Plugins name
+  theirs with `SettingLink.themeVar` (plugin SDK 0.2.5).
+- `WIDGET_EXTRA_VARS` / `WIDGET_EXTRA_CSS` — text + panel values added to every
+  built-in widget look; their defaults change nothing visually.
+- Conversion of old widgets (code copied into the part): `widgetLookFromCode` /
+  `convertWidgetPart`. Used by migration `061_widget_looks` (built-in widget parts),
+  `presets/deserialize.ts` `convertLegacyWidgets` (presets on instantiate).
+  `plugins/context.ts` `isReferenced` reads a look's template too.
+- Frontend: `WidgetLookSection.tsx`; `CompositeSettings.tsx` hides the look-value
+  settings in look mode (the look's vars replace them); `useLookCode` in `LookView`;
+  the Viewport `FeedCanvasNode` renders 3D widgets through the look;
+  `withThemeDefaults` in `compositeModel` `placeComposite` applies theme defaults on
+  placement only (not on paste / duplicate). `LookVarsEditor` groups are foldable.
+
+## Variables found in code (phase 5)
+
+- `discoverVars(code)` finds CSS declarations `--x: v;` (optionally annotated
+  `/* @type Label */`) and template uses `vars.x` / `vars["x"]`.
+- `lookDecls(look)` merges discovered variables under the declared ones (declared
+  wins).
+- `cssForResolved` strips the in-code declarations of variables that have a value, so
+  the value set in the UI applies.
+- The look editor lists "found in code" variables with a Declare button.
+- `saveAsLook` keeps values set on code-discovered variables.
+
+## Theme files (phase 6)
+
+Format: a zip (`.vstheme`) with `theme.json` (`ThemeFile`, `format: 'vspark.theme.v1'`:
+`sourceId`, `version`, `name`, `vars`, `defaults`, `looks` (each with its
+`sourceId`), `presets`, `files`) and `files/<assetId>/<name>`. Preset files (non-embedded
+preset assets) go under `files/presets/<sha256>` and are materialized on import, so
+preset deserialize finds them by hash. Migration `062_theme_files` adds
+`looks.source_id` and `themes.presets` (JSON).
+
+- Backend `src/mesh/themeFileCommands.ts` — `theme_file` request collection on the
+  mesh control channel (same pattern as `project_archive`): `packTheme` /
+  `unpackTheme` / `runThemeFileCommand`; files travel as mesh blobs. No REST route.
+- Frontend `src/mesh/themeFiles.ts`:
+  - `themeFileOf` — look ids → sourceIds, gathers image asset ids.
+  - `planThemeImport` (pure) — matches an existing theme by `sourceId` (or the own
+    theme by id) and looks by `sourceId`; removed keys are written as `null`; image
+    values are remapped to the imported assets.
+  - `exportTheme`, `importTheme` — asks for confirmation on update; dropped looks still
+    in use go through the usual keep / switch chooser.
+- UI: theme editor Version field + Export; Looks dock Import and "Theme from
+  elements…" (`components/looks/ThemeFromElementsDialog.tsx` + `themeFromElements.ts`):
+  customized elements graded `code` / `look` / `values`, identical ones share one look,
+  and the elements are switched to the new looks; covers frame layers, element frames
+  and widgets (2D and 3D). `saveAsLook` takes an optional `themeId`.
+- Presets: the Preset library shows theme presets at the top, per theme; a "Theme"
+  button copies a project preset into a theme.
 
 ## Storage and sync
 
@@ -92,7 +178,7 @@ URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
 - `src/mesh/looks.ts` — `useThemes` / `useLooks` / `*Now`, create / move / remove,
   field writes and previews (`setThemeField`, `previewLookField`, …).
 - `src/mesh/lookActions.ts` — `elementsUsingLooks` (scans `config.look` and
-  `config.frame`), `detachUse` / `switchUse` / `removeLooksWithUses` (the removal
+  `config.frame` of compose layers), `detachUse` / `switchUse` / `removeLooksWithUses` (the removal
   choice), `saveAsLook`, `duplicateLook`.
 - `components/looks/` — `LookView` (renders an element through a look: root with vars,
   CSS wrapped in `@scope`, template sees `vars`, `name`, `Content`; content is passed
@@ -111,12 +197,16 @@ URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
   the content (a video would restart).
 - i18n namespace `looks` (en/de; German: Look = "Design", Custom = "Eigenes"); help
   topic `looks.md` (anchors `looks`, `picking`, `sources`, `custom`, `dock`, `themes`,
-  `editing`) and `compose.md` `#frames` / `#element-frames`. See
+  `editing`, `files`, `presets`, `from-elements`), `presets.md` `#themes`, and `compose.md` `#frames` / `#element-frames`. See
   [i18n-help.md](i18n-help.md).
 
 ## Extending
 
-- **New look kind** (e.g. a widget, phase 4): add built-in `Look`s (stable
+- **New widget look**: add a `TemplatePreset` to the composite type's template
+  setting; it becomes a built-in look on registration. Map new CSS variables to the
+  theme vocabulary in `WIDGET_THEME_VARS` (built-ins) or `SettingLink.themeVar`
+  (plugins).
+- **New look kind** (non-widget): add built-in `Look`s (stable
   `builtin:<kind>.<name>` ids) to `BUILTIN_LOOKS`, add the kind to `LOOK_KINDS`, render
   the element through `LookView` with a `LookRef` in its config, and make
   `elementsUsingLooks` see the field it is stored in (today `look` / `frame`), so
@@ -127,8 +217,19 @@ URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
   its content in `FramedContent`, and show `ElementFrameSection` in its properties.
   Which further kinds (included scenes, groups) is still open in the plan.
 
+## Elements using a look
+
+`elementsUsingLooks` (`mesh/lookActions.ts`) finds frame layers (`config.look`),
+element frames (`config.frame`) and widgets, 2D and 3D, through their composite
+marker (`slot: 'widget'`, the look at `<prefix>.look` on the part `widgetLookSite`
+names). A widget whose look goes switches to the next default for its type, else
+the type's first built-in look.
+
 ## Tests
 
 `shared/test/looks.test.ts`, `backend/test/looks.mesh.test.ts`, frontend
 `test/composeFrame.test.tsx`, `lookActions.test.ts`, `elementFrame.test.ts`; e2e
 `cov-looks.spec.ts`, `cov-element-frames.spec.ts`, frame test in `cov-compose`.
+Phases 4–6: backend `test/themeFile.test.ts`, frontend `test/themeFiles.test.ts`,
+`test/themeFromElements.test.ts`, e2e `cov-theme-files.spec.ts` (plus the widget-look
+and found-in-code e2e added with phases 4 and 5).

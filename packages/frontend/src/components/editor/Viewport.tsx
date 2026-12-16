@@ -1,3 +1,4 @@
+import { useTextLook3d, colorAlpha, type TextLookValues } from './textLook3d';
 import { useLookCode } from '../looks/LookView';
 import type { LookRef } from '@vspark/shared/looks';
 import {
@@ -4909,6 +4910,105 @@ function useTextContent(node: StageObject): string {
 }
 
 /** SDF text via troika-three-text. Crisp at any distance, no HTML. */
+// ── Text looks on 3D text (themes plan phase 7) ──
+
+/** Troika draws one outline: the look's outline, else its shadow as an
+ *  offset, blurred outline. Sizes are relative to the font (a look's px at a
+ *  48 px reference size). */
+function applyTroikaLook(inst: TroikaText, look: TextLookValues | null) {
+  const pct = (v: number) => `${(v / 48) * 100}%`;
+  const t = inst as unknown as Record<string, unknown>;
+  if (look && look.outlineWidth > 0) {
+    Object.assign(t, {
+      outlineWidth: pct(look.outlineWidth),
+      outlineColor: look.outlineColor.slice(0, 7),
+      outlineOpacity: colorAlpha(look.outlineColor),
+      outlineOffsetX: 0,
+      outlineOffsetY: 0,
+      outlineBlur: 0,
+    });
+  } else if (look && colorAlpha(look.shadowColor) > 0) {
+    Object.assign(t, {
+      outlineWidth: 0,
+      outlineColor: look.shadowColor.slice(0, 7),
+      outlineOpacity: colorAlpha(look.shadowColor),
+      outlineOffsetX: pct(look.shadowX),
+      outlineOffsetY: pct(look.shadowY),
+      outlineBlur: pct(look.shadowBlur),
+    });
+  } else {
+    Object.assign(t, {
+      outlineWidth: 0,
+      outlineOpacity: 1,
+      outlineOffsetX: 0,
+      outlineOffsetY: 0,
+      outlineBlur: 0,
+    });
+  }
+}
+
+function canvasFont(look: TextLookValues, size: number): string {
+  const family = look.font === 'inherit' ? 'sans-serif' : look.font;
+  return `${look.weight} ${size}px ${family}`;
+}
+
+/** The look's panel: its background over the whole canvas. */
+function paintLookPanel(
+  ctx: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  look: TextLookValues
+) {
+  if (colorAlpha(look.background) === 0) return;
+  ctx.fillStyle = look.background;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, look.radius);
+  ctx.fill();
+}
+
+/** A line with the look's shadow and outline under the fill. */
+function drawLookText(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  x: number,
+  y: number,
+  look: TextLookValues
+) {
+  ctx.save();
+  if (colorAlpha(look.shadowColor) > 0) {
+    ctx.shadowColor = look.shadowColor;
+    ctx.shadowOffsetX = look.shadowX;
+    ctx.shadowOffsetY = look.shadowY;
+    ctx.shadowBlur = look.shadowBlur;
+  }
+  if (look.outlineWidth > 0) {
+    ctx.lineWidth = look.outlineWidth * 2;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = look.outlineColor;
+    ctx.strokeText(line, x, y);
+    // The shadow once, under the outline.
+    ctx.shadowColor = 'transparent';
+  }
+  ctx.fillText(line, x, y);
+  ctx.restore();
+}
+
+/** The off-DOM host of rich (HTML) text, styled as the look. */
+function styleHostWithLook(host: HTMLDivElement, look: TextLookValues) {
+  if (look.font !== 'inherit') host.style.fontFamily = look.font;
+  host.style.fontWeight = look.weight;
+  if (look.letterSpacing) host.style.letterSpacing = `${look.letterSpacing}px`;
+  if (look.uppercase) host.style.textTransform = 'uppercase';
+  host.style.background = look.background;
+  host.style.borderRadius = `${look.radius}px`;
+  if (colorAlpha(look.shadowColor) > 0)
+    host.style.textShadow = `${look.shadowX}px ${look.shadowY}px ${look.shadowBlur}px ${look.shadowColor}`;
+  if (look.outlineWidth > 0)
+    host.style.setProperty(
+      '-webkit-text-stroke',
+      `${look.outlineWidth}px ${look.outlineColor}`
+    );
+}
+
 function TextTroikaNode({ node }: { node: StageObject }) {
   const outerRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
@@ -4924,6 +5024,7 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     maxWidth?: number;
     billboard?: boolean;
   };
+  const look = useTextLook3d(node);
   const camera = useThree((s) => s.camera);
 
   // Create the troika Text mesh once and attach into the group.
@@ -4944,7 +5045,8 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     if (!inst) return;
     inst.text = content;
     inst.fontSize = cfg.fontSize ?? 0.2;
-    inst.color = cfg.color ?? '#ffffff';
+    inst.color = look?.color ?? cfg.color ?? '#ffffff';
+    applyTroikaLook(inst, look);
     inst.anchorX = cfg.anchorX ?? 'center';
     inst.anchorY = cfg.anchorY ?? 'middle';
     // 0 (or missing) = no wrap. The property panel uses 0 to mean "infinite"
@@ -4958,6 +5060,7 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     cfg.anchorX,
     cfg.anchorY,
     cfg.maxWidth,
+    look,
   ]);
 
   useFrame(() => {
@@ -5001,6 +5104,7 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     height?: number;
     billboard?: boolean;
   };
+  const look = useTextLook3d(node);
   const planeW = cfg.width ?? 2;
   const planeH = cfg.height ?? 0.5;
   const camera = useThree((s) => s.camera);
@@ -5029,8 +5133,9 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     if (!canvas || !tex) return;
     let cancelled = false;
     const fontSize = cfg.fontSize ?? 48;
-    const color = cfg.color ?? '#ffffff';
+    const color = look?.color ?? cfg.color ?? '#ffffff';
     const padding = cfg.padding ?? 16;
+    const shown = look?.uppercase ? content.toUpperCase() : content;
     const draw = async () => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
@@ -5049,6 +5154,7 @@ function TextCanvasNode({ node }: { node: StageObject }) {
         host.style.fontSize = `${fontSize}px`;
         host.style.lineHeight = '1.2';
         host.style.wordBreak = 'break-word';
+        if (look) styleHostWithLook(host, look);
         host.innerHTML = safe;
         document.body.appendChild(host);
         try {
@@ -5094,12 +5200,16 @@ function TextCanvasNode({ node }: { node: StageObject }) {
           document.body.removeChild(host);
         }
       } else {
+        if (look) paintLookPanel(ctx, canvas, look);
         ctx.fillStyle = color;
-        ctx.font = `${fontSize}px sans-serif`;
+        ctx.font = look
+          ? canvasFont(look, fontSize)
+          : `${fontSize}px sans-serif`;
+        if (look?.letterSpacing) ctx.letterSpacing = `${look.letterSpacing}px`;
         ctx.textBaseline = 'top';
         // Naive word-wrap; good enough for short overlay text.
         const maxWidth = canvas.width - padding * 2;
-        const words = content.split(/\s+/);
+        const words = shown.split(/\s+/);
         const lines: string[] = [];
         let line = '';
         for (const w of words) {
@@ -5112,7 +5222,8 @@ function TextCanvasNode({ node }: { node: StageObject }) {
         if (line) lines.push(line);
         let y = padding;
         for (const l of lines) {
-          ctx.fillText(l, padding, y);
+          if (look) drawLookText(ctx, l, padding, y, look);
+          else ctx.fillText(l, padding, y);
           y += fontSize * 1.2;
         }
         tex.needsUpdate = true;
@@ -5122,7 +5233,7 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     return () => {
       cancelled = true;
     };
-  }, [content, cfg.fontSize, cfg.color, cfg.padding, cfg.allowHtml]);
+  }, [content, cfg.fontSize, cfg.color, cfg.padding, cfg.allowHtml, look]);
 
   useFrame(() => {
     if (cfg.billboard && billboardRef.current) {

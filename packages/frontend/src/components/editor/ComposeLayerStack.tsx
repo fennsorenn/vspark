@@ -28,6 +28,7 @@ import {
   type LookRef,
 } from '@vspark/shared/looks';
 import { elementFrameOf } from './elementFrame';
+import { textLookRef } from '@vspark/shared/looks';
 import { LookView, useLookCode } from '../looks/LookView';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
@@ -495,7 +496,12 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
     weight?: number | string;
     align?: 'left' | 'center' | 'right';
     allowHtml?: boolean;
+    template?: string;
+    css?: string;
   };
+  // A text look (themes plan phase 7) sets font, colour and weight on its
+  // root, the element's own fields as its values; the text inherits them.
+  const lookRef = useMemo(() => textLookRef(layer.config), [layer.config]);
   // '%' sizes the text in percent of the layer's own height (container query
   // units against a wrapper), so it scales when the layer — or the group it
   // is sized in percent of — is resized.
@@ -505,10 +511,14 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
   const style: CSSProperties = {
     width: '100%',
     height: '100%',
-    fontFamily: cfg.fontFamily ?? 'inherit',
+    ...(lookRef
+      ? {}
+      : {
+          fontFamily: cfg.fontFamily ?? 'inherit',
+          color: cfg.color ?? '#ffffff',
+          fontWeight: cfg.weight ?? 'normal',
+        }),
     fontSize: size === null ? 16 : relative ? `${size}cqh` : `${size}px`,
-    color: cfg.color ?? '#ffffff',
-    fontWeight: cfg.weight ?? 'normal',
     textAlign: cfg.align ?? 'left',
     pointerEvents: 'none',
     display: 'flex',
@@ -532,8 +542,19 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
   ) : (
     <div style={style}>{content}</div>
   );
-  if (!relative) return inner;
-  return <div style={TEXT_CONTAINER}>{inner}</div>;
+  const styled = lookRef ? (
+    <LookView
+      lookRef={lookRef}
+      own={{ template: cfg.template, css: cfg.css }}
+      name={layer.name}
+    >
+      {inner}
+    </LookView>
+  ) : (
+    inner
+  );
+  if (!relative) return styled;
+  return <div style={TEXT_CONTAINER}>{styled}</div>;
 }
 
 /** The query container a '%' font size measures against: the layer's box. */

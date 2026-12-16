@@ -156,7 +156,8 @@
       "bottom-left": "Unten links",
       "bottom-center": "Unten",
       "bottom-right": "Unten rechts"
-    }
+    },
+    "sectionTextLook": "Textdesign"
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -176,7 +177,8 @@
     "obsWindowCapture": "Mehr dazu, wann sich die OBS-Fensteraufnahme statt einer Browserquelle lohnt.",
     "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt.",
     "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder",
-    "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen"
+    "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen",
+    "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

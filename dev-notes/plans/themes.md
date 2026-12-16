@@ -1,6 +1,8 @@
 # Plan: Themes and looks
 
-> **Status:** phases 1–3 done (merged into `dev`); phases 4–7 not started. Module doc:
+> **Status:** phases 1–6 done (merged into `dev`: 4 `feature/themes-widget-looks`,
+> 5 `feature/themes-var-discovery`, 6 `feature/themes-files`); phase 7 (text styles) in
+> progress on `feature/themes-text-styles`. Module doc:
 > [../modules/looks.md](../modules/looks.md).
 
 > Branch: one `feature/themes-<phase>` branch per phase below, each merged into `dev`.
@@ -134,38 +136,43 @@ of a widget declares the same CSS variables" is replaced by per-look declaration
 
 ## Phases
 
-1. **Look model + frame looks.** `theme` / `look` docs and tables; `VarDecl` and
+1. **[implemented]** **Look model + frame looks.** `theme` / `look` docs and tables; `VarDecl` and
    resolution; built-in frame looks (the five styles + image 9-slice as looks with an
    `image` variable); `frame` layer refers to a look; custom = scoped stylesheet +
    optional HTML (not inline declarations only); migrate existing frame layers
    (style → built-in look id, color / color2 / thickness / radius → vars).
-2. **Looks dock + editor + cascade UI.** Bottom drawer listing themes (drag to sort)
+2. **[implemented]** **Looks dock + editor + cascade UI.** Bottom drawer listing themes (drag to sort)
    and their looks by kind, plus Built-in; editor in the right-hand Properties panel
    for a theme (vars, defaults per kind) and a look (code, vars); source icons with
    reset and tooltip; "Save as look" (into the own theme) and "Edit look" from an
    element.
-3. **Frames on elements.** A Frame section on image, video, camera view, browser and
+3. **[implemented]** **Frames on elements.** A Frame section on image, video, camera view, browser and
    feed layers; frame drawn inside the box, clipping corners; per-kind defaults from
    theme order on create / drop; Alt-drop places without a frame; context menu
    Frame ▸ / Remove frame; dropping a frame look from the dock onto an element; a
    frame marker in the tree. Which further kinds (included scenes, groups) is open —
    groups need bounds, unchecked.
-4. **Widgets onto the model + richer built-ins.** Chat and stream widgets (and plugin
+4. **[implemented]** **Widgets onto the model + richer built-ins.** Chat and stream widgets (and plugin
    looks via the SDK) refer to looks; one-time migration pulls values out of existing
    `config.css` into `look.vars` and sets `look.id` where the code matches a built-in;
    built-in looks rewritten on the shared vocabulary. Plugin SDK: looks declare vars
    (minor SDK bump).
-5. **Variable discovery for custom code.** Custom (detached) code: variables found in
+5. **[implemented]** **Variable discovery for custom code.** Custom (detached) code: variables found in
    CSS (`--x:`) and HTML (`vars.x`), type guessed from the value (colour, length,
    number, font, else text), optional annotation comment for type and label
    (`--glow: #f0f; /* @color Glow */`); shown as "Template variables".
-6. **Theme files.** Create theme: list of customized objects grouped by degree (code
+6. **[implemented]** **Theme files.** Create theme: list of customized objects grouped by degree (code
    edited / other built-in look / settings only), pick, name looks; presets can be
    added; export as a file with embedded assets (reuse `presets/assets.ts`); import
    (new theme, or update in place by `sourceId` + version); removal dialog.
-7. **Text styles.** Text layers (incl. alert captions) and, where the renderer allows,
+7. **[WIP]** **Text styles.** Text layers (incl. alert captions) and, where the renderer allows,
    3D text get text looks: font, size, colour, weight, outline, shadow, background,
    padding.
+
+Implemented phases 4–6 differ from the sketch above in places (e.g. widget looks keep
+their existing CSS variable names; the theme file is `.vstheme` with format
+`vspark.theme.v1`); the module doc [../modules/looks.md](../modules/looks.md)
+describes what was built.
 
 Each phase: i18n (en + de), help pages and `HelpButton`s (new `looks` / `themes`
 topics), `vs-` handles + `controls.mjs bless`, Vitest + e2e per the testing table in

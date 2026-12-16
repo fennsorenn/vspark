@@ -80,6 +80,8 @@ import {
   previewNodePath,
   previewNodeTransform,
 } from '../../mesh/writes';
+import { Text3dLookSection } from './Text3dLookSection';
+import { textLookRef } from '@vspark/shared/looks';
 import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
 import { compositeOf } from '../../mesh/composites';
 
@@ -9704,16 +9706,18 @@ export function PropertiesPanel() {
                       <option value="world">{t('text.facingWorld')}</option>
                     </select>
                   )}
-                  {row(
-                    t('text.color'),
-                    <ColorPicker
-                      value={(tc.color as string) ?? '#ffffff'}
-                      onPreview={(v) =>
-                        previewNodePath(node.id, 'components.text.color', v)
-                      }
-                      onChange={(v) => saveTc({ color: v })}
-                    />
-                  )}
+                  <Text3dLookSection node={node} />
+                  {!textLookRef(tc) &&
+                    row(
+                      t('text.color'),
+                      <ColorPicker
+                        value={(tc.color as string) ?? '#ffffff'}
+                        onPreview={(v) =>
+                          previewNodePath(node.id, 'components.text.color', v)
+                        }
+                        onChange={(v) => saveTc({ color: v })}
+                      />
+                    )}
                   <EffectRow
                     label={t('text.fontSize')}
                     cfg={tc}

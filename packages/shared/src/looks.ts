@@ -651,7 +651,168 @@ export const BUILTIN_FRAME_LOOKS: Look[] = [
 ];
 
 /** Every built-in look (more kinds join in later phases). */
-export const BUILTIN_LOOKS: Look[] = [...BUILTIN_FRAME_LOOKS];
+// ── Text looks (themes plan phase 7) ─────────────────────────────────────
+//
+// A text look styles a text element (a text layer, an alert's caption): the
+// root fills the element's box and sets the text's font, colour, outline,
+// shadow and panel; the text inherits them. The element's own font, colour
+// and weight fields are its values of `font`, `color` and `weight`
+// (`TEXT_FIELD_VARS`), so the settings that already write them — an alert's
+// caption settings included — set element values.
+
+export const TEXT_LOOK_IDS = {
+  plain: 'builtin:text.plain',
+  outline: 'builtin:text.outline',
+  shadow: 'builtin:text.shadow',
+  pill: 'builtin:text.pill',
+  banner: 'builtin:text.banner',
+} as const;
+
+const TEXT_WEIGHTS = [
+  'normal',
+  '300',
+  '400',
+  '500',
+  '600',
+  '700',
+  '800',
+  '900',
+];
+
+/** The variables every built-in text look has; a look changes defaults. */
+const TEXT_VARS: Record<string, VarDecl> = {
+  font: { type: 'font', default: 'inherit', ref: 'font', group: 'lettering' },
+  color: {
+    type: 'color',
+    alpha: true,
+    default: '#ffffff',
+    ref: 'text',
+    group: 'lettering',
+  },
+  weight: {
+    type: 'enum',
+    options: TEXT_WEIGHTS,
+    default: 'normal',
+    group: 'lettering',
+  },
+  'letter-spacing': { type: 'length', default: 'normal', group: 'lettering' },
+  'line-height': { type: 'length', default: 'normal', group: 'lettering' },
+  uppercase: { type: 'toggle', default: false, group: 'lettering' },
+  'outline-width': { type: 'length', default: '0px', group: 'outline' },
+  'outline-color': {
+    type: 'color',
+    alpha: true,
+    default: '#000000',
+    group: 'outline',
+  },
+  'shadow-x': { type: 'length', default: '0px', group: 'shadow' },
+  'shadow-y': { type: 'length', default: '0px', group: 'shadow' },
+  'shadow-blur': { type: 'length', default: '0px', group: 'shadow' },
+  'shadow-color': {
+    type: 'color',
+    alpha: true,
+    default: '#00000000',
+    group: 'shadow',
+  },
+  background: {
+    type: 'color',
+    alpha: true,
+    default: '#00000000',
+    group: 'panel',
+  },
+  padding: { type: 'length', default: '0px', group: 'panel' },
+  radius: { type: 'length', default: '0px', group: 'panel' },
+};
+
+/** The outline is drawn behind the fill (`paint-order`), so half of the
+ *  stroke shows: twice the width gives the outline the width set. */
+const TEXT_CSS = `:scope { box-sizing: border-box; width: 100%; height: 100%; font-family: var(--font); color: var(--color); font-weight: var(--weight); letter-spacing: var(--letter-spacing); line-height: var(--line-height); background: var(--background); padding: var(--padding); border-radius: var(--radius); -webkit-text-stroke: calc(var(--outline-width) * 2) var(--outline-color); paint-order: stroke fill; text-shadow: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-color); }
+:scope[data-uppercase] { text-transform: uppercase; }`;
+
+function textLook(
+  name: keyof typeof TEXT_LOOK_IDS,
+  changes: Record<string, Partial<VarDecl>> = {}
+): Look {
+  const vars: VarDecls = {};
+  Object.entries(TEXT_VARS).forEach(([k, d], i) => {
+    vars[k] = { ...d, ...changes[k], order: i };
+  });
+  return {
+    id: TEXT_LOOK_IDS[name],
+    themeId: null,
+    kind: 'text',
+    name,
+    template: '',
+    css: TEXT_CSS,
+    vars,
+  };
+}
+
+export const BUILTIN_TEXT_LOOKS: Look[] = [
+  textLook('plain'),
+  textLook('outline', { 'outline-width': { default: '2px' } }),
+  textLook('shadow', {
+    'shadow-y': { default: '2px' },
+    'shadow-blur': { default: '6px' },
+    'shadow-color': { default: '#000000cc' },
+  }),
+  textLook('pill', {
+    background: { default: '#000000aa', ref: 'surface' },
+    padding: { default: '4px 14px' },
+    radius: { default: '999px' },
+  }),
+  textLook('banner', {
+    weight: { default: '700' },
+    uppercase: { default: true },
+    'letter-spacing': { default: '1px' },
+    background: { default: '#9146ff', ref: 'accent' },
+    padding: { default: '6px 16px' },
+  }),
+];
+
+/** A text element's own fields that are its values of the look's
+ *  variables. */
+export const TEXT_FIELD_VARS: Record<string, string> = {
+  font: 'fontFamily',
+  color: 'color',
+  weight: 'weight',
+};
+
+/** A text element's look with its own font / colour / weight fields as its
+ *  values; undefined: the element has no look (drawn as before looks). */
+export function textLookRef(
+  config: Record<string, unknown> | undefined
+): LookRef | undefined {
+  const look = config?.look;
+  if (!look || typeof look !== 'object') return undefined;
+  const ref = look as LookRef;
+  const vars: Record<string, VarValue> = { ...(ref.vars ?? {}) };
+  for (const [key, field] of Object.entries(TEXT_FIELD_VARS)) {
+    const v = config?.[field];
+    if (v !== undefined && v !== null && v !== '')
+      vars[key] = typeof v === 'number' ? String(v) : (v as VarValue);
+  }
+  return { ...ref, vars };
+}
+
+/** Where a look write of a text element goes (`look.vars.color` → its own
+ *  `color` field); other paths stay. */
+export function textLookPath(path: string): string {
+  const m = /^look\.vars\.([^.]+)$/.exec(path);
+  return (m && TEXT_FIELD_VARS[m[1]]) || path;
+}
+
+/** The look a new text layer starts with: the topmost theme's default for
+ *  text, else the built-in plain look; null: a theme says none. */
+export function initialTextLook(themes: readonly Theme[]): LookRef | null {
+  const id = defaultLookFor('text', themes, TEXT_LOOK_IDS.plain);
+  return id ? { id, vars: {} } : null;
+}
+
+export const BUILTIN_LOOKS: Look[] = [
+  ...BUILTIN_FRAME_LOOKS,
+  ...BUILTIN_TEXT_LOOKS,
+];
 
 /** The CSS a `text` variable needs to be shown with `content:` — a text
  *  variable is a quoted CSS string, so `content: var(--title)` works. */
@@ -811,6 +972,7 @@ export function frameSlotKey(kind: string): string {
  *  (user decision 2026-12-16: configurable per kind). */
 export const DEFAULT_SLOTS: { key: string; lookKind: LookKind }[] = [
   { key: 'frame', lookKind: 'frame' },
+  { key: 'text', lookKind: 'text' },
   ...ELEMENT_FRAME_KINDS.map((k) => ({
     key: frameSlotKey(k),
     lookKind: 'frame',
@@ -830,7 +992,7 @@ export function defaultFrameFor(
 
 /** The kinds of look a theme can hold (the Looks dock's "+ Look"); widget
  *  kinds join when their type is registered. */
-export const LOOK_KINDS: LookKind[] = ['frame'];
+export const LOOK_KINDS: LookKind[] = ['frame', 'text'];
 
 // ── Widget looks (themes plan phase 4) ──────────────────────────────────────
 //

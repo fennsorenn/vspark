@@ -13,6 +13,13 @@
       "glow": "Leuchten",
       "gradient": "Verlauf",
       "image": "9-Slice-Bild"
+    },
+    "text": {
+      "plain": "Schlicht",
+      "outline": "Kontur",
+      "shadow": "Schatten",
+      "pill": "Pille",
+      "banner": "Banner"
     }
   },
   "var": {
@@ -35,7 +42,16 @@
     "panel-radius": "Ecken",
     "border-width": "Randbreite",
     "border": "Randfarbe",
-    "panel-shadow": "Schattenfarbe"
+    "panel-shadow": "Schattenfarbe",
+    "font": "Schrift",
+    "outline-width": "Konturbreite",
+    "outline-color": "Konturfarbe",
+    "shadow-x": "Schatten X",
+    "shadow-y": "Schatten Y",
+    "shadow-blur": "Schattenunschärfe",
+    "shadow-color": "Schattenfarbe",
+    "background": "Hintergrund",
+    "padding": "Innenabstand"
   },
   "option": {
     "repeat": {
@@ -86,7 +102,8 @@
     "newLookTip": "Diesem Theme ein Design einer Art hinzufügen"
   },
   "kind": {
-    "frame": "Rahmen"
+    "frame": "Rahmen",
+    "text": "Text"
   },
   "slot": {
     "frame": "Rahmen-Ebenen",
@@ -94,7 +111,8 @@
     "video_frame": "Videorahmen",
     "camera_view_frame": "Kameraansicht-Rahmen",
     "browser_frame": "Browser-Rahmen",
-    "feed_frame": "Feed-Rahmen"
+    "feed_frame": "Feed-Rahmen",
+    "text": "Text"
   },
   "type": {
     "color": "Farbe",
@@ -161,7 +179,10 @@
   "group": {
     "text": "Text",
     "panel": "Hintergrund",
-    "image": "Bild"
+    "image": "Bild",
+    "outline": "Kontur",
+    "shadow": "Schatten",
+    "lettering": "Schrift"
   },
   "files": {
     "ok": "OK",

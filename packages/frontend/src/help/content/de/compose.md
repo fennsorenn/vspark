@@ -222,6 +222,20 @@ und runde Ecken schneiden ihn ab.
 
 Ein kleines Rahmen-Symbol im Baum zeigt, welche Elemente einen Rahmen tragen.
 
+## Textdesigns {#text-looks}
+
+Eine Text-Ebene kann ein **Textdesign** verwenden – Schrift, Farbe, Stärke,
+Zeichenabstand, Großbuchstaben, eine **Kontur**, einen **Schatten** und eine
+**Fläche** hinter dem Text (Hintergrund, Innenabstand, Ecken). Neue
+Text-Ebenen starten mit dem Textdesign, das deine Themes als Standard für
+**Text** nennen (sonst **Schlicht**); die Beschriftung eines Alerts bekommt es
+beim Platzieren ebenfalls.
+
+**Schrift**, **Farbe** und **Stärke** der Ebene sind ihre Werte des Designs:
+Setzt du einen, überschreibt er das Design; klicke sein Quellen-Symbol, um
+wieder dem Design zu folgen. **Keiner** zeichnet den Text wie vor den
+Designs. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
+
 ## OBS-Fensteraufnahme {#obs-window-capture}
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein
