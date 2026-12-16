@@ -139,4 +139,30 @@ describe('theme files', () => {
     expect(plan.existing?.id).toBe('own');
     expect(plan.looks[0]).toMatchObject({ id: 'l1', create: false });
   });
+
+  it('presets name the theme looks by source id in the file, new ids on import', () => {
+    const payload = {
+      format: 'vspark.preset.v2',
+      composeLayers: [
+        { presetId: 'a', config: { look: { id: 'l1', vars: { title: 'x' } } } },
+        { presetId: 'b', config: { frame: { id: 'builtin:frame.solid' } } },
+      ],
+    };
+    const mine = look({ sourceId: 'src-1' });
+    const { body } = themeFileOf(
+      theme({
+        presets: { p1: { name: 'Scene', rootKind: 'compose_layer', payload } },
+      }),
+      [mine]
+    );
+    const filed = body.presets.p1.payload as typeof payload;
+    expect(filed.composeLayers[0].config.look?.id).toBe('src-1');
+    expect(filed.composeLayers[1].config.frame?.id).toBe('builtin:frame.solid');
+
+    const plan = planThemeImport(body, {}, [], [], ids);
+    const read = plan.theme.presets.p1!.payload as typeof payload;
+    expect(read.composeLayers[0].config.look?.id).toBe(plan.looks[0].id);
+    expect(read.composeLayers[0].config.look?.vars).toEqual({ title: 'x' });
+    expect(read.composeLayers[0].presetId).toBe('a');
+  });
 });

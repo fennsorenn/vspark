@@ -99,6 +99,37 @@ export function remapImages(
   return out;
 }
 
+/** `value` (a preset payload) with look references — `{ id, … }` objects
+ *  whose id is a key of `ids` (a layer's `config.look` / `config.frame`, a
+ *  node's `components.text.look`, a widget's look) — pointing at `ids[id]`.
+ *  A theme's looks get new ids when it is read into another project, so the
+ *  presets it carries name them by source id in the file. */
+export function remapLookIds<T>(value: T, ids: ReadonlyMap<string, string>): T {
+  if (ids.size === 0) return value;
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== 'object') return v;
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>))
+      out[k] =
+        k === 'id' && typeof x === 'string' && ids.has(x)
+          ? ids.get(x)
+          : walk(x);
+    return out;
+  };
+  return walk(value) as T;
+}
+
+function remapPresets(
+  presets: Record<string, ThemePreset | null> | undefined,
+  ids: ReadonlyMap<string, string>
+): Record<string, ThemePreset> {
+  const out: Record<string, ThemePreset> = {};
+  for (const [k, p] of Object.entries(presets ?? {}))
+    if (p) out[k] = { ...p, payload: remapLookIds(p.payload, ids) };
+  return out;
+}
+
 export type ThemeFileBody = Omit<ThemeFile, 'format' | 'files'>;
 
 /** What goes into a theme's file: `theme.json` (less format and files) and
@@ -118,9 +149,7 @@ export function themeFileOf(
   const defaults: Record<string, string | null> = {};
   for (const [k, v] of Object.entries(theme.defaults ?? {}))
     defaults[k] = typeof v === 'string' ? (srcOf.get(v) ?? v) : v;
-  const presets: Record<string, ThemePreset> = {};
-  for (const [k, p] of Object.entries(theme.presets ?? {}))
-    if (p) presets[k] = p;
+  const presets = remapPresets(theme.presets, srcOf);
   return {
     body: {
       sourceId: theme.sourceId || theme.id,
@@ -220,7 +249,7 @@ export function planThemeImport(
   for (const [k, v] of Object.entries(file.defaults ?? {}))
     defaults[k] = typeof v === 'string' ? (idOf.get(v) ?? v) : v;
   const vars = remapImages(liveDecls(file.vars), assets);
-  const presets = { ...(file.presets ?? {}) };
+  const presets = remapPresets(file.presets, idOf);
   return {
     existing,
     themeId,
