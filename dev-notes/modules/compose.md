@@ -406,8 +406,23 @@ offers the with/without-children choice once for all; it mentions skipped compos
 parts. `deleteSelected` uses it when several layers are selected.
 
 **Canvas.** [ComposeSelectionOverlay.tsx](../../packages/frontend/src/components/editor/ComposeSelectionOverlay.tsx)
-outlines every other selected layer (no handles); handles stay on the primary.
+outlines every other selected layer (no handles) and, since step 7, draws a dashed
+screen-aligned box (`vs-compose-group-box`) around all selected outlines; resize and
+rotate handles stay on the primary (group resize / rotate is not built).
+**Group drag** (step 7). `ComposeEventCapture` routes a canvas drag to `startDragMany`
+(`composeLayerInteractions.ts`) when the `compose_layer` selection has more than one id
+including the primary. It moves the topmost selected layers by the same screen delta,
+each in its own parent frame via the pure `movedLayerPosition` (screen delta → stored
+x/y through the parent's rotation, units, anchor signs and stage scale); locked layers
+stay put; the commit is one `meshBatch` (one undo step). Proposal by the implementing
+agent, not a user decision: a group drag does not snap, since one pull cannot line up
+several boxes.
 **Properties.** `SelectionHeader` shows "N selected — showing <name>" above the panel.
+Since step 7, fields written through `ComposeLayerProperties`' `commit` are copied to the
+other selected layers when they all share the primary's kind — changed leaves only, via
+`mesh/sameKindEdits.ts` ([frontend.md](frontend.md#multi-selection--storelistselectionts)).
+Not covered: name / url / content / template / css (`useLayerField`) and the look
+sections; a mixed-kind selection edits only the primary.
 
 **Decided** (user, 2026-12-17): copying several layers (Ctrl+C, Ctrl-drag, cross-scene
 drag) moves to step 5 — built 2026-12-17 and merged into `dev` (`6d65eef1`), see above.
@@ -417,12 +432,13 @@ layer go with their ancestor; composite parts are skipped. With several selected
 row menu shows only entries that act on all of them.
 
 i18n: `compose.json` `tree.multi.*`, `common.json` `selection.showing` (en/de); help:
-`compose.md` `{#select-layers}` (en/de; also carries the step 5 copy and step 6
-Duplicate bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
+`compose.md` `{#select-layers}` (en/de; also carries the step 5 copy, step 6
+Duplicate and step 7 group box / same-kind edit bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
 `tree.multi.ctxDuplicate`, `composites.json` `partDuplicateSkipped`, `common.json`
 `selection.duplicateFailed`. Tests: `packages/frontend/test/layerBatch.test.ts`,
 `packages/frontend/test/duplicateElements.test.ts`,
-`e2e/tests/cov-compose-multiselect.spec.ts`.
+`packages/frontend/test/layerDragMany.test.ts`,
+`e2e/tests/cov-compose-multiselect.spec.ts`, `e2e/tests/cov-compose-group-edit.spec.ts`.
 
 ## Frontend Pieces
 
@@ -432,7 +448,7 @@ Duplicate bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
 - [components/editor/ComposeLayerStack.tsx](../../packages/frontend/src/components/editor/ComposeLayerStack.tsx) — shared editor/viewer renderer (presentation only; no pointer handlers).
 - [components/editor/ComposeEventCapture.tsx](../../packages/frontend/src/components/editor/ComposeEventCapture.tsx) — full-viewport input overlay; owns pointer + wheel routing.
 - [components/editor/composeHitTest.ts](../../packages/frontend/src/components/editor/composeHitTest.ts) — analytical layer hit-testing + `composeViewportRect` module-level getter.
-- [components/editor/composeLayerInteractions.ts](../../packages/frontend/src/components/editor/composeLayerInteractions.ts) — drag / resize / rotate gesture math.
+- [components/editor/composeLayerInteractions.ts](../../packages/frontend/src/components/editor/composeLayerInteractions.ts) — drag / resize / rotate gesture math; `startDragMany` / `movedLayerPosition` for group drags (see [Selecting several layers](#selecting-several-layers)).
 - [components/editor/ComposeSelectionOverlay.tsx](../../packages/frontend/src/components/editor/ComposeSelectionOverlay.tsx) — selection chrome; resize + rotate handles only (no drag body — the capture overlay handles drag). Renders inside the scaled stage in canonical coords; takes a `scale` prop to counter-scale handle chrome and also draws dashed container-ancestor outlines.
 - `ComposeSceneInteractions` (inside the Canvas) — installs `composeScenePicker`, `composeSceneDragStarter`, `composeSceneWheel` module handles and runs the `useFrame` wheel-impulse integrator.
 - [components/editor/ComposeLayerProperties.tsx](../../packages/frontend/src/components/editor/ComposeLayerProperties.tsx) — right-panel properties (name, x/y, anchor grid, w/h, rotation, visibility, opacity, "Clip contents to bounds" toggle `vs-layer-clip`, kind-specific asset/url, and the **Stack order** buttons — see [Ordering](#ordering)). Wired into `PropertiesPanel` ahead of the effect/scene branches. Also exports **`ComposeSceneProperties`** (compose-scene resolution + preview background — see "Compose-scene settings panel").
