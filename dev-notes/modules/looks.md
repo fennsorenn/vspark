@@ -322,6 +322,19 @@ section of the theme being edited (`lookEditing`, the theme, or the look's theme
 even when empty. It is used by `AssetManager.tsx` and `PresetLibrary.tsx` (preset drag
 type `DND_PRESET = application/x-vspark-preset`, JSON `PresetSource`).
 
+`ThemeSections` also takes `onPlace(item, to, copy)` and `itemKey`: each item gets a
+context menu with **Move to** / **Copy to** submenus listing the project and every theme
+(Move to leaves out the item's current place). Section headers are collapsible (button
+`vs-section-toggle`; a collapsed header shows its item count). Collapsed state is
+`collapsedSections: string[]` (theme ids, or `__project`) with `toggleSectionCollapsed` in
+`editorStore`, persisted in localStorage key `vspark.collapsedSections` and shared by the
+Assets dock and the preset library. `ContextMenu.tsx` carries `role="menu"` /
+`role="menuitem"` (submenu items `aria-haspopup`).
+
+File pickers elsewhere in the editor group files by theme through `AssetOptions` /
+`AssetSuggestions` and `pickerGroups` — see
+[asset-management.md](asset-management.md#file-pickers-grouped-by-theme).
+
 **Deleting a theme.** `LookEditorPanel` uses `useReleaseChooser` (keep / delete); the
 delete option lists files that are still in use, found by `assetUses`.
 
@@ -343,6 +356,11 @@ sends it via `peer.blobs.putStream`; import unzips blob ranges into a staging di
 with a 100 MB file). On import, an owned asset reuses an identical existing file only if
 no theme owns it or its owner has the same `sourceId`; otherwise a separate copy is
 written. `frontend/src/mesh/themeFiles.ts` carries owned ids in export / import plans.
+
+**Export size warning.** `exportTheme(themeId, confirmLarge)` (`mesh/themeFiles.ts`)
+checks the packed blob's size from the server reply before fetching the blob; above
+`LARGE_THEME_BYTES` (50 MB) it calls `confirmLarge`, and declining returns error
+`cancelled`. **Decided** (user, 2026-12-17): warn only when the file is large.
 
 **Help.** `looks.md` `{#theme-assets}` (en/de), plus updates to `{#files}`, `{#presets}`,
 the delete-theme section, `presets.md` `{#themes}` and the `assets.md` intro; i18n keys in
@@ -368,5 +386,8 @@ and found-in-code e2e added with phases 4 and 5). Phase 7: shared
 `test/textLooks.test.ts`, frontend `test/textLooks.test.ts`, e2e `cov-text-looks.spec.ts`. Image looks: shared `test/imageLooks.test.ts`, frontend
 `test/imageLooks.test.ts`, e2e `cov-image-looks.spec.ts`. Theme assets: backend
 `test/themeFile.test.ts`, `test/libraryCommands.test.ts`, `test/looks.mesh.test.ts`;
-frontend `test/themeAssets.test.ts`; e2e `cov-theme-assets.spec.ts` (handles
-`vs-theme-section`, `vs-project-section`, `vs-theme-preset-card`, `vs-preset-card`).
+frontend `test/themeAssets.test.ts`, `test/AssetOptions.test.tsx`,
+`test/ThemeSections.test.tsx`, `test/themeExportSize.test.ts`; e2e
+`cov-theme-assets.spec.ts` (handles `vs-theme-section`, `vs-project-section`,
+`vs-theme-preset-card`, `vs-preset-card`, `vs-section-toggle`; covers the context menu and
+collapse).

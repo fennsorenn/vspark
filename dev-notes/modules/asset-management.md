@@ -232,6 +232,34 @@ onto a section moves it; Ctrl/⌘-drop copies it through the `library_command`
 (user, 2026-12-17): a file belongs to at most one theme, copies allowed; every asset kind,
 models included, can be theme-owned.
 
+Each item in a section has a context menu (`components/editor/ContextMenu.tsx`) with
+**Move to** and **Copy to** submenus listing the project and every theme; Move to leaves
+out the item's current place. Section headers collapse (button `vs-section-toggle`; a
+collapsed header shows the item count). Both are described with the `ThemeSections`
+component in [looks.md](looks.md#theme-assets).
+
+### File pickers grouped by theme
+
+`components/editor/AssetOptions.tsx`:
+
+- `AssetOptions` renders the `<option>`s of a `<select>`: the project's own files (in no
+  theme) first, then one `<optgroup>` per theme in theme order.
+- `AssetSuggestions` does the same for a `<datalist>`; a datalist has no group headings,
+  so theme files are labelled `name (Theme)`.
+
+Both use `pickerGroups(items, themes)` from `mesh/themeAssets.ts`. Used in
+`LookVarsEditor`, `CompositeSettings`, `ComposeLayerProperties` (image / video / audio
+layers, compose background), `PropertiesPanel` (Live2D model select and seven datalists)
+and the actions `FieldEditor`.
+
+**Decided** (user, 2026-12-17): in pickers, themeless files come first, then the themes in
+theme order. (The Assets dock and the preset library put the theme sections first.)
+
+### Thumbnails
+
+Image previews in `AssetThumb.tsx` sit on a mid-grey checkerboard, so dark or transparent
+images (e.g. black SVG icons) stay visible.
+
 `backend/src/assets/fileAssets.ts` holds the file helpers used by copy and theme import:
 `copyAsset`, `addAssetFromFile`, `addLive2dFromFolder` (hash reuse of an identical file is
 gated by a `reuse(id)` predicate, so theme import never takes a file away from another
