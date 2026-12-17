@@ -59,3 +59,39 @@ test('cov-multi-copy: copy two nodes and paste them under a third', async ({
     .sort();
   expect(top).toEqual(['One', 'Target', 'Two']);
 });
+
+test('cov-multi-copy: duplicate two nodes with Ctrl+D and one from the menu', async ({
+  page,
+  request,
+}) => {
+  const { projectId, sceneId } = await seedProjectScene(request);
+  for (const n of ['Parent', 'One', 'Two'])
+    await seedNode(request, sceneId, n, 'group');
+
+  await page.goto(`/editor/${projectId}`);
+  const row = (name: string) =>
+    page.locator(`.vs-node-row[data-attach-name="${name}"]`).first();
+  await expect(row('Two')).toBeVisible({ timeout: 30_000 });
+
+  const topNames = async () =>
+    (await rows(request, sceneId))
+      .filter((n) => !(n.parentId ?? n.parent_id))
+      .map((n) => n.name)
+      .sort();
+
+  await row('One').click();
+  await row('Two').click({ modifiers: ['ControlOrMeta'] });
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect.poll(topNames).toEqual(['One', 'One', 'Parent', 'Two', 'Two']);
+  // The copies are what's selected now.
+  await expect(page.locator('.vs-node-row[aria-selected="true"]')).toHaveCount(
+    2
+  );
+
+  await row('Parent').click();
+  await row('Parent').click({ button: 'right' });
+  await page.locator('.vs-node-ctx-duplicate').click();
+  await expect
+    .poll(topNames)
+    .toEqual(['One', 'One', 'Parent', 'Parent', 'Two', 'Two']);
+});
