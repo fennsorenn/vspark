@@ -79,14 +79,14 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–2 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
+Phases 1–3 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
   'scene_node' | 'compose_layer' | 'asset'`; `ListSelection {ids, anchor, primary}`.
   `selectModeOf(e)` maps a pointer event to a mode: plain click = replace, Ctrl/⌘ =
   toggle, Shift = range from the anchor, Ctrl/⌘+Shift = add range. Helpers:
   `nextSelection`, `pruneSelection` (drop ids no longer present), `singleSelection`,
-  `inOrder`. Range selection works on the visual order the caller passes in.
+  `inOrder`, `topmostIds(ids, parentOf)` (the ids with no ancestor among `ids`). Range selection works on the visual order the caller passes in.
 - **`editorStore`** — `selections: Partial<Record<SelectionKind, ListSelection>>` with
   actions `select(kind, id, mode, order)`, `setSelection`, `clearSelection`,
   `pruneSelection`. For `scene_node` and `compose_layer` the set's `primary` stays in step
@@ -101,9 +101,13 @@ Phases 1–2 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
 
 *Extension point:* a new list opts in by calling `useListSelection` with its kind and
 its items in display order, and wiring `onItemClick` / `isSelected` to its rows. A list
-with a new kind of item adds it to `SelectionKind`. The Assets dock is the first user
-([asset-management.md](asset-management.md#selecting-several-files)); the compose and
-scene trees are planned.
+with a new kind of item adds it to `SelectionKind`. Users: the Assets dock
+([asset-management.md](asset-management.md#selecting-several-files)) and the compose
+tree ([compose.md](compose.md#selecting-several-layers)); the scene tree is planned.
+
+[components/editor/SelectionHeader.tsx](../../packages/frontend/src/components/editor/SelectionHeader.tsx)
+shows "N selected — showing <name>" (`common:selection.showing`) above the Properties
+panel when several items are selected; compose layers use it.
 
 Tests: `packages/frontend/test/listSelection.test.ts`.
 
