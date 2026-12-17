@@ -54,7 +54,8 @@
       "skippedParts_one": "{{count}} selected node is part of a composite and stays.",
       "skippedParts_other": "{{count}} selected nodes are parts of a composite and stay.",
       "ctxDelete": "Delete {{count}} nodes",
-      "ctxCopy": "Copy {{count}} nodes"
+      "ctxCopy": "Copy {{count}} nodes",
+      "ctxDuplicate": "Duplicate {{count}} nodes"
     }
   },
   "bones": {
@@ -120,7 +121,8 @@
     "shareEveryone": "Everyone connected",
     "shareNobody": "No one connected",
     "shareDisabled": "Multiplayer is off",
-    "delete": "Delete"
+    "delete": "Delete",
+    "duplicateNode": "Duplicate node"
   },
   "remote": {
     "tip": "Shared object from a connected peer. You can move and place this container; its contents are owned and updated live by their server.",

@@ -300,5 +300,6 @@
   },
   "cssLengthTip": "A size with a unit: px, em, %, … A plain number is taken as px.",
   "demo": "Demo data",
-  "demoTip": "Fill the preview with sample data so you can set this up without real events. Only the editor shows it — your stream output always shows the real data."
+  "demoTip": "Fill the preview with sample data so you can set this up without real events. Only the editor shows it — your stream output always shows the real data.",
+  "partDuplicateSkipped": "Parts of a composite aren't duplicated on their own. Duplicate the composite instead."
 }

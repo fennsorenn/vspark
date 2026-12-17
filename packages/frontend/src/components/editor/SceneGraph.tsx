@@ -92,6 +92,7 @@ import {
 import { CompositeTag } from './composites/CompositeTag';
 import { selectModeOf } from '../../store/listSelection';
 import { commitElementsDelete, commitNodesMove } from '../../mesh/elementBatch';
+import { duplicateElements } from '../../mesh/duplicateElements';
 import { useDeleteElement } from '../../hooks/useDeleteElement';
 
 /** Inline scene-node kind icon (lucide), replacing the old emoji map. */
@@ -934,6 +935,23 @@ function SceneNodeContextMenu({
         }}
       >
         {t('context.copyNode')}
+      </div>
+
+      <div
+        className="vs-node-ctx-duplicate"
+        style={itemStyle}
+        onMouseEnter={(e) =>
+          ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
+        }
+        onMouseLeave={(e) =>
+          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
+        }
+        onClick={() => {
+          void duplicateElements('scene_node', [menu.nodeId]);
+          onClose();
+        }}
+      >
+        {t('context.duplicateNode')}
       </div>
 
       {canPasteNode && (
@@ -3844,6 +3862,14 @@ export function SceneGraph() {
                     count: selectedNodeIds!.length,
                   }),
                   onClick: () => void handleCopyNodes(selectedNodeIds!),
+                },
+                {
+                  kind: 'item',
+                  label: t('nodes.multi.ctxDuplicate', {
+                    count: selectedNodeIds!.length,
+                  }),
+                  onClick: () =>
+                    void duplicateElements('scene_node', selectedNodeIds!),
                 },
                 { kind: 'divider' },
                 {

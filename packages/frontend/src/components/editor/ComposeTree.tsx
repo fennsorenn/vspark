@@ -8,6 +8,7 @@ import {
   type ComposeLayerRecord,
 } from '../../store/editorStore';
 import { api } from '../../api/client';
+import { duplicateElements } from '../../mesh/duplicateElements';
 import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
 import {
   commitLayerDelete,
@@ -483,6 +484,11 @@ function LayerRow({
           label: t('tree.multi.ctxCopy', { count: current.length }),
           onClick: () => void handleCopyLayers(current),
         },
+        {
+          kind: 'item',
+          label: t('tree.multi.ctxDuplicate', { count: current.length }),
+          onClick: () => void duplicateElements('compose_layer', current),
+        },
         { kind: 'divider' },
         {
           kind: 'item',
@@ -498,6 +504,11 @@ function LayerRow({
         kind: 'item',
         label: t('tree.ctx.copyLayer'),
         onClick: () => void handleCopyLayer(),
+      },
+      {
+        kind: 'item',
+        label: t('tree.ctx.duplicateLayer'),
+        onClick: () => void duplicateElements('compose_layer', [layer.id]),
       },
     ];
     if (canPasteLayer) {

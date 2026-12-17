@@ -358,13 +358,17 @@ scene's visual order (depth-first, front-first, `visualOrder`). Click / Ctrl / S
 follow the shared rules; selected rows carry `aria-selected` on `.vs-layer-row`. Each
 scene root is focusable (`tabIndex -1`): Esc clears the selection, Ctrl+A selects all
 layers of that scene. `ClipsSection` / `LogicSection` show only under the primary row.
-With several selected, the row context menu shows only "Delete N layers".
+With several selected, the row context menu shows only entries that act on all:
+"Copy N layers" (step 5) and "Delete N layers".
 
 **Drag.** Dragging a selected row while several are selected sets
 `text/compose-layers` (JSON ids) beside the existing `text/compose-layer`. A plain
 same-scene drop of several calls `commitLayersMove` (row before / after / inside; a
 scene root drop moves them to the front of the top level). Copy drops and cross-scene
-drops still move or copy only the row under the pointer.
+drops of several (step 5) serialize the selection as one multi-root preset
+([presets.md](presets.md#several-roots-in-one-preset)), instantiate it at the target,
+and select the new roots; a cross-scene move skips composite parts and deletes the
+originals in one batch.
 
 **Writes** ([mesh/layerWrites.ts](../../packages/frontend/src/mesh/layerWrites.ts)).
 Since step 4, `layersDeletePlan` and `commitLayersDelete` are thin wrappers over
@@ -396,7 +400,8 @@ outlines every other selected layer (no handles); handles stay on the primary.
 **Properties.** `SelectionHeader` shows "N selected — showing <name>" above the panel.
 
 **Decided** (user, 2026-12-17): copying several layers (Ctrl+C, Ctrl-drag, cross-scene
-drag) moves to step 5; until then a copy takes the primary. Delete asks once, with the
+drag) moves to step 5 — built 2026-12-17 on `feature/multi-select`, see above.
+Delete asks once, with the
 with/without-children choice once for all; selected layers nested in another selected
 layer go with their ancestor; composite parts are skipped. With several selected, the
 row menu shows only entries that act on all of them.

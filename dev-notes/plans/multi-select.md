@@ -1,6 +1,7 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–4 done (merged into `dev` 2026-12-17); steps 5+ planned
+> **Status:** adoption steps 1–4 done (merged into `dev` 2026-12-17); step 5 done on
+> `feature/multi-select` (2026-12-17, not yet merged); steps 6+ planned
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -243,7 +244,7 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    just joins the target's parent group. Ctrl-copy and cross-scene drops still act on
    the dragged row only (copying several is step 5); the gizmo stays on the primary
    (step 7).
-5. **Multi-root presets and clipboard** (format unchanged, v2; also copying several
+5. **[done 2026-12-17] Multi-root presets and clipboard** (format unchanged, v2; also copying several
    layers / nodes — Ctrl+C, Ctrl-drag, cross-scene drag) — the create / serialize
    requests take `rootIds: string[]` of one `rootKind` (`rootId` kept as an alias);
    serialize walks each root, drops roots nested under another selected root and keeps
@@ -251,6 +252,18 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    ignore it and already place several parentless entries). Instantiate returns the new
    root ids and gives sibling roots their own order keys. The clipboard carries such a
    preset unchanged. *Save preset from N selected*.
+
+   *As built (2026-12-17, commits `4d02fc33`, `4a23e2e0`):* described in
+   [presets.md](../modules/presets.md#several-roots-in-one-preset),
+   [clipboard.md](../modules/clipboard.md),
+   [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts)
+   (`elementRoots`), [compose.md](../modules/compose.md#selecting-several-layers) and
+   [scene-graph.md](../modules/scene-graph.md#selecting-several-nodes). The requests
+   accept `rootIds` beside `rootId` (shared schema: either is required); a single
+   `compose_scene` root keeps the whole-scene path. Instantiate returns `rootIds` (every
+   entry without a parent). The row menus get *Copy N nodes* / *Copy N layers*;
+   Ctrl-drag and cross-scene drops of a selection transfer all of it and select the new
+   roots. `clipboard.ts` needed no change.
 6. **Duplicate** (Ctrl+D / menu) on the selection.
 7. **Viewports and same-kind edits** (early wins, user 2026-12-17) — the shared
    gizmo in 3D and on the compose canvas; transforms and edits across several items of
