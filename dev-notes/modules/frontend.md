@@ -79,14 +79,18 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–4 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
+Phases 1–5 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
   'scene_node' | 'compose_layer' | 'asset'`; `ListSelection {ids, anchor, primary}`.
   `selectModeOf(e)` maps a pointer event to a mode: plain click = replace, Ctrl/⌘ =
   toggle, Shift = range from the anchor, Ctrl/⌘+Shift = add range. Helpers:
   `nextSelection`, `pruneSelection` (drop ids no longer present), `singleSelection`,
-  `inOrder`, `topmostIds(ids, parentOf)` (the ids with no ancestor among `ids`). Range selection works on the visual order the caller passes in.
+  `inOrder`, `topmostIds(ids, parentOf)` (the ids with no ancestor among `ids`),
+  `elementRoots(state)` (step 5: the elements a copy or preset acts on — the compose
+  layer selection if a layer is selected, else the scene node selection; all selected
+  ids only when the primary is part of a multi-selection, else the primary alone; used
+  by Preset Library Save / Copy and Editor Ctrl+C). Range selection works on the visual order the caller passes in.
 - **`editorStore`** — `selections: Partial<Record<SelectionKind, ListSelection>>` with
   actions `select(kind, id, mode, order)`, `setSelection`, `clearSelection`,
   `pruneSelection`. For `scene_node` and `compose_layer` the set's `primary` stays in step

@@ -29,6 +29,13 @@ Both surfaces wrap the payload with a `{ vspark: 'vspark.clipboard.v1', payload 
 | `node-component` (`kind` string kept) | `{ component: Omit<BehaviorRecord, 'id' \| 'nodeId'> }` | Behavior rows in `SceneGraph` (`d26518a` / `47af189`). |
 | `track-clip` | `{ clip: Omit<TrackClipRecord, ...ids>, sourceOwnerId, sourceOwnerKind }` | Clip rows in `ClipsSection` (`47af189`). Lane `targetId`s are preserved; paste decides whether to retarget to the destination owner — see `ClipsSection.handlePasteClip`. |
 
+The `scene-node` / `compose-layer` preset can have several roots (multi-select step 5;
+see [presets.md](presets.md#several-roots-in-one-preset)); the payload shape is
+unchanged. Editor Ctrl+C takes its roots from `elementRoots(state)` (selected compose
+layers first, else scene nodes; several only when the primary is part of a
+multi-selection), and the scene / compose row menus offer "Copy N nodes" / "Copy N
+layers" when several are selected.
+
 Inner ids that the paste-side will re-mint (clip id, lane ids, kf ids, lane.clipId) are **deliberately omitted** so the destination can mint them.
 
 ## Wrapper tag

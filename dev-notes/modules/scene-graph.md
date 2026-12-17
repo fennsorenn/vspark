@@ -160,16 +160,21 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   — the topmost selected nodes get the new `parentId` and `boneAttachment` in one
   `meshBatch` / undo action, skipping composite parts that would leave their parent and
   moves into a node's own subtree. As there is no stored sibling order, a before/after
-  drop of several joins the target's parent group. Ctrl-copy and cross-scene drops still
-  act on the dragged row only (copying several is plan step 5).
+  drop of several joins the target's parent group. Ctrl-copy and cross-scene drops of a
+  selection (plan step 5) serialize it as one multi-root preset
+  ([presets.md](presets.md#several-roots-in-one-preset)), instantiate it at the target
+  and select the new `rootIds`; a cross-scene move skips composite parts and deletes the
+  originals with `commitElementsDelete` in one batch.
 - **Context menu / delete.** With several selected, the row context menu shows only
-  "Delete N nodes" (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
+  "Copy N nodes" (step 5, `handleCopyNodes` → clipboard) and "Delete N nodes"
+  (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
   selected nodes through `deleteSceneNodes(ids)` in `hooks/useDeleteElement.ts`.
 - **Properties / viewport.** The Properties panel shows `SelectionHeader`; the 3D gizmo
   stays on the primary node (a shared gizmo is plan step 7).
 - **Help.** `scene.md` `{#select-nodes}` (en/de).
 - **Tests.** `packages/frontend/test/nodeBatch.test.ts`;
-  `e2e/tests/cov-scene-multiselect.spec.ts`.
+  `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
+  and paste of several nodes).
 
 ### Node row controls
 
