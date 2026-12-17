@@ -190,7 +190,7 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
 - `src/mesh/looks.ts` — `useThemes` / `useLooks` / `*Now`, create / move / remove,
   field writes and previews (`setThemeField`, `previewLookField`, …).
 - `src/mesh/lookActions.ts` — `elementsUsingLooks` (scans `config.look` and
-  `config.frame` of compose layers), `detachUse` / `switchUse` / `removeLooksWithUses` (the removal
+  `config.frame` of compose layers, incl. image layers' `config.look`), `detachUse` / `switchUse` / `removeLooksWithUses` (the removal
   choice), `saveAsLook`, `duplicateLook`.
 - `components/looks/` — `LookView` (renders an element through a look: root with vars,
   CSS wrapped in `@scope`, template sees `vars`, `name`, `Content`; content is passed
@@ -248,25 +248,51 @@ theme says none).
   (`Text3dLookSection.tsx`); `useTextLook3d` (`textLook3d.ts`) resolves it to plain
   values for the renderers in Viewport.tsx.
 
-## Image looks (WIP)
+## Image looks
 
-Status: WIP on `feature/image-looks`; details follow at completion.
+Kind `image` for 2D `image` compose layers (rendering: [compose.md](compose.md#image-layer-looks)),
+modelled on text looks. Built-ins (`BUILTIN_IMAGE_LOOKS`, ids in `IMAGE_LOOK_IDS`):
 
-Kind `image` for 2D `image` compose layers (rendering: [compose.md](compose.md)),
-modelled on text looks. Built-ins: plain (image as-is) and mask (image alpha used as a
-mask, filled with a colour variable that follows the theme's accent). The look receives
-the layer's image URL as the CSS variable `--image`. Default slot `image`.
+- `builtin:image.plain` — the image as-is; variable `radius` (rounds the corners).
+- `builtin:image.mask` — the image's alpha cuts a colour; variable `color` (alpha,
+  default `#ffffff`, `ref: 'accent'`, group `image`). Its CSS uses `var(--image)` as the
+  mask at `var(--image-size)` and hides the `<img>`.
 
-Motivation: themes can ship icon images (SVG) as image layers in presets and recolour
-them with the theme.
+The element hands the look two CSS variables through `LookView`'s `style` prop:
+`--image` (a CSS `url(...)` of the asset) and `--image-size` (`imageFitSize(objectFit)`:
+`contain` → `contain`, `fill` → `100% 100%`, otherwise `cover`). They are not declared
+look variables, so they do not appear in the variables editor.
+
+- Config: `config.look` on `image` layers, read with `imageLookRef(config)`; no look
+  renders the plain `<img>` exactly as before looks.
+- Default slot `image` (`DEFAULT_SLOTS`). `initialImageLook(themes)` gives new image
+  layers (`createKinds.ts`) the topmost theme's default for images, else `null` (no
+  look).
+- Properties: `ImageLookSection.tsx` (a `LookSection`, vsPrefix `vs-image`, help anchor
+  `compose#image-looks`) below the asset / fit settings in `ComposeLayerProperties`.
+- `themeFromElements.ts` includes image layers; the Look editor's Preview shows image
+  looks on a sample SVG star (passed as `--image`).
+- i18n: `looks.json` `builtin.image.{plain,mask}`, `kind.image`, `slot.image`;
+  `compose.json` `properties.sectionImageLook` (en "Image look", de "Bilddesign"),
+  `help.imageLook`. Help: `compose.md` `{#image-looks}` (en/de).
+
+Motivation: theme presets can ship icon images (image layers, bundled into a
+`.vstheme` via preset files) and recolour them with the theme accent. To support that,
+SVG files count as image assets (`.svg` in the backend's `routes/shared.ts`
+`SUBFOLDER_BY_EXT` / `MIME_BY_EXT`, frontend `assetKind.ts`, AssetManager image upload).
 
 **Decided** (user, 2026-12-17): image-layer colouring / masking goes through looks, not
 a direct layer → theme-variable reference, to keep a single theming mechanism.
 
+Chosen by Claude during implementation (not user decisions; open to change): new image
+layers start with no look unless a theme names a default; the plain look has a corner
+radius variable; `--image` / `--image-size` are injected via `LookView`'s `style` prop
+rather than declared as look variables; 3D image nodes are not covered.
+
 ## Elements using a look
 
 `elementsUsingLooks` (`mesh/lookActions.ts`) finds frame layers (`config.look`),
-text layers, element frames (`config.frame`), 3D text (`components.text.look`) and
+text layers, image layers, element frames (`config.frame`), 3D text (`components.text.look`) and
 widgets, 2D and 3D, through their composite marker (`slot: 'widget'`, the look at
 `<prefix>.look` on the part `widgetLookSite` names; `LookUse.site` holds the document's
 collection and prefix). An element whose look goes switches to the next default for its
@@ -280,4 +306,5 @@ kind, else the kind's first built-in look (an element frame: none).
 Phases 4–6: backend `test/themeFile.test.ts`, frontend `test/themeFiles.test.ts`,
 `test/themeFromElements.test.ts`, e2e `cov-theme-files.spec.ts` (plus the widget-look
 and found-in-code e2e added with phases 4 and 5). Phase 7: shared
-`test/textLooks.test.ts`, frontend `test/textLooks.test.ts`, e2e `cov-text-looks.spec.ts`.
+`test/textLooks.test.ts`, frontend `test/textLooks.test.ts`, e2e `cov-text-looks.spec.ts`. Image looks: shared `test/imageLooks.test.ts`, frontend
+`test/imageLooks.test.ts`, e2e `cov-image-looks.spec.ts`.
