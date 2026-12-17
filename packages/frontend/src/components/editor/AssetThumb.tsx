@@ -21,6 +21,11 @@ const box: React.CSSProperties = {
   overflow: 'hidden',
 };
 
+/** Background for image previews: a mid-grey checkerboard, so both dark and
+ *  light shapes on transparency stay visible. */
+const checker =
+  'repeating-conic-gradient(#7a7a7a 0% 25%, #646464 0% 50%) 50% / 12px 12px';
+
 /** Animation thumbnail: a cached mid-frame skeleton render (persisted to the
  *  backend), which plays the clip on hover via the shared overlay canvas. The
  *  static frame is hidden while hovering so it doesn't show through the moving
@@ -110,12 +115,14 @@ export function AssetThumb({ asset }: { asset: AssetFile }) {
   }, [isModel, asset.id, asset.url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (asset.kind === 'image') {
+    // On a mid-grey checkerboard: transparent images show whatever their
+    // colours — black icons vanished on the dark box.
     return (
       <img
         src={asset.url}
         alt={asset.name}
         draggable={false}
-        style={{ ...box, objectFit: 'contain' }}
+        style={{ ...box, objectFit: 'contain', background: checker }}
       />
     );
   }
