@@ -66,7 +66,7 @@ function run(cmd: LibraryCommand | undefined): LibraryReply {
   if (cmd.action === 'copy_asset') {
     if (typeof cmd.assetId !== 'string')
       return { ok: false, error: 'not_found' };
-    return { ok: true, id: copyAsset(cmd.projectId, cmd.assetId) };
+    return { ok: true, newId: copyAsset(cmd.projectId, cmd.assetId) };
   }
   if (cmd.action === 'create_preset') {
     const { name, description, rootKind, payload } = cmd;
@@ -91,7 +91,7 @@ function run(cmd: LibraryCommand | undefined): LibraryReply {
         rootKind,
         JSON.stringify(payload)
       );
-    return { ok: true, id };
+    return { ok: true, newId: id };
   }
   return { ok: false, error: 'failed', message: 'unknown action' };
 }

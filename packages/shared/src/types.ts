@@ -1220,7 +1220,7 @@ export interface LibraryReply {
   error?: 'offline' | 'not_found' | 'failed' | string;
   message?: string;
   /** `copy_asset`: the new asset's id. `create_preset`: the new preset's. */
-  id?: string;
+  newId?: string;
 }
 
 export interface ThemeFileReply {

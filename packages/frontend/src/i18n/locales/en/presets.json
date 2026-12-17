@@ -50,5 +50,9 @@
     "pickMessage": "Which theme should carry this preset?",
     "removeTitle": "Remove from {{name}}",
     "help": "Presets in themes"
+  },
+  "dragHint": "Drag onto a theme or the project to move it there — hold Ctrl to copy.",
+  "sections": {
+    "emptyTheme": "Drag presets here to move them into this theme — hold Ctrl to copy instead."
   }
 }

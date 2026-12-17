@@ -50,5 +50,9 @@
     "pickMessage": "Welches Theme soll diese Vorlage enthalten?",
     "removeTitle": "Aus {{name}} entfernen",
     "help": "Vorlagen in Themes"
+  },
+  "dragHint": "Auf ein Theme oder das Projekt ziehen, um die Vorlage dorthin zu verschieben – mit gedrückter Strg-Taste wird sie kopiert.",
+  "sections": {
+    "emptyTheme": "Vorlagen hierher ziehen, um sie in dieses Theme zu verschieben – mit gedrückter Strg-Taste werden sie kopiert."
   }
 }

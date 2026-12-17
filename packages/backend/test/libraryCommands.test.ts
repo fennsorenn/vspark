@@ -43,7 +43,7 @@ describe('library commands', () => {
     });
     expect(out.ok).toBe(true);
     const a = row(assetFileId);
-    const c = row(out.id!);
+    const c = row(out.newId!);
     expect(c.stored_path).not.toBe(a.stored_path);
     expect(c.original_name).toBe('icon.svg');
     expect(c.hash).toBe(a.hash);
@@ -57,7 +57,7 @@ describe('library commands', () => {
       projectId: p,
       assetId: id,
     });
-    const c = row(out.id!);
+    const c = row(out.newId!);
     expect(c.stored_path).toMatch(
       new RegExp(`^/uploads/${p}/live2d/kira_2/kira\\.model3\\.json$`)
     );
@@ -96,7 +96,7 @@ describe('library commands', () => {
       payload,
     });
     expect(out.ok).toBe(true);
-    const got = (await request(app).get(`/api/presets/${out.id}`)).body.data;
+    const got = (await request(app).get(`/api/presets/${out.newId}`)).body.data;
     expect(got).toMatchObject({
       name: 'Badge',
       description: 'd',

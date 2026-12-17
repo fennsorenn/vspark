@@ -95,8 +95,10 @@ Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
   *Rahmen an Elementen* in der Hilfe). **Keine Vorgabe** überlässt es dem
   nächsten Theme in der Liste; **Keiner** heißt: kein Design (kein Rahmen).
 
-**Theme löschen** entfernt das Theme und seine Designs. Verwenden Elemente
-sie, wählst du: **Als eigenes behalten** behält genau, was sie zeigen, als
+**Theme löschen** entfernt das Theme und seine Designs. Gehören dem Theme
+Dateien oder Vorlagen, wählst du zuerst, ob sie im Projekt bleiben oder mit
+ihm verschwinden; Dateien, die Elemente noch verwenden, werden aufgelistet.
+Verwenden Elemente seine Designs, wählst du: **Als eigenes behalten** behält genau, was sie zeigen, als
 eigenen Code (auf Sendung ändert sich nichts), **Zum nächsten Standard
 wechseln** gibt ihnen das Design, das ohne dieses Theme der Standard wäre.
 
@@ -120,7 +122,8 @@ duplizieren** macht eine bearbeitbare Kopie.
 
 Ein Theme kann als **Theme-Datei** (`.vstheme`) in ein anderes Projekt –
 oder zu jemand anderem – reisen: mit Theme-Werten, Standards, Designs, den
-Vorlagen, die es enthält, und den Bildern, die seine Werte verwenden.
+Vorlagen, die es enthält, den Dateien, die ihm gehören (siehe *Dateien in
+einem Theme*), und den Bildern, die seine Werte verwenden.
 
 - **Exportieren** (im Editor des Themes) speichert die Datei. Setze vorher
   eine **Version**, wenn du Aktualisierungen weitergibst.
@@ -136,8 +139,26 @@ Vorlagen, die es enthält, und den Bildern, die seine Werte verwenden.
 
 Ein Theme kann Vorlagen enthalten. In der **Vorlagenbibliothek** kopiert
 **Theme** an einer Vorlage sie in ein Theme; die Vorlagen eines Themes stehen
-oben in der Bibliothek unter dem Namen des Themes, reisen mit seiner Datei
-und verschwinden mit dem Theme. Die Dateien einer Vorlage reisen mit.
+oben in der Bibliothek unter dem Namen des Themes und reisen mit seiner
+Datei. Du kannst eine Vorlage auch zwischen den Abschnitten ziehen (siehe
+*Dateien in einem Theme*). Die Dateien einer Vorlage reisen mit.
+
+## Dateien in einem Theme {#theme-assets}
+
+Einem Theme können Dateien gehören – Bilder, Klänge, Schriften, sogar
+Avatar-Modelle. Der **Assets**-Bereich und die **Vorlagenbibliothek** zeigen über
+den eigenen Dateien und Vorlagen des Projekts einen Abschnitt pro Theme.
+
+- **Ziehe** eine Datei oder Vorlage auf einen Abschnitt, um sie dorthin zu
+  verschieben; halte beim Loslassen **Strg** (**⌘** auf dem Mac), um sie
+  stattdessen zu kopieren. Eine Datei gehört höchstens einem Theme; eine
+  Vorlage zu verschieben verschiebt ihre Dateien nicht.
+- Während du ein Theme (oder eines seiner Designs) bearbeitest, erscheint
+  sein Abschnitt auch leer, damit du etwas hineinziehen kannst.
+- Die Dateien eines Themes reisen mit seiner Theme-Datei. Elemente
+  verwenden sie weiter, egal wo sie liegen.
+- **Theme löschen** fragt, ob seine Dateien und Vorlagen im Projekt bleiben
+  oder mit dem Theme verschwinden.
 
 ## Ein Theme aus deinen Elementen {#from-elements}
 

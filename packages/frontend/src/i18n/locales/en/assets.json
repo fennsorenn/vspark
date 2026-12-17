@@ -95,7 +95,8 @@
     "deleteFailed": "Delete failed",
     "live2dUploadFailed": "Live2D upload failed",
     "live2dZipFailed": "Could not read that zip archive.",
-    "live2dZipNoManifest": "That zip does not contain a Live2D model (no *.model3.json inside)."
+    "live2dZipNoManifest": "That zip does not contain a Live2D model (no *.model3.json inside).",
+    "copyFailed": "Could not copy the file."
   },
   "resize": {
     "dragTitle": "Drag to resize"
@@ -162,5 +163,11 @@
       "title": "Which model?",
       "lead": "“{{name}}” contains {{count}} Live2D models. vspark uploads one model at a time — choose the one you want."
     }
+  },
+  "sections": {
+    "theme": "Theme: {{name}}",
+    "project": "Project",
+    "emptyTheme": "Drag files here to move them into this theme — hold Ctrl to copy instead.",
+    "help": "Files in a theme travel with its theme file. Drag a file onto a section to move it there; hold Ctrl to copy it."
   }
 }

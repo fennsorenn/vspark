@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore, type PresetSummary } from '../../store/editorStore';
@@ -19,10 +19,24 @@ import {
   ensureOwnTheme,
   setThemeField,
   themesNow,
+  useLooks,
   useThemes,
 } from '../../mesh/looks';
+import type { ThemePreset } from '@vspark/shared/looks';
+import {
+  placePreset,
+  sectionsOf,
+  type PresetSource,
+} from '../../mesh/themeAssets';
+import { ThemeSections } from './ThemeSections';
+import { DND_PRESET } from './dnd';
 import { useChoose } from '../DialogProvider';
 import { randomUUID } from '@vspark/shared/sync';
+
+/** A card in the list: a theme's preset or a project preset. */
+type PresetItem =
+  | { kind: 'theme'; themeId: string; key: string; preset: ThemePreset }
+  | { kind: 'project'; preset: PresetSummary };
 
 export function PresetLibrary() {
   const { t } = useTranslation('presets');
@@ -46,8 +60,34 @@ export function PresetLibrary() {
   const [builtins, setBuiltins] = useState<BuiltinPresetSummary[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const themes = useThemes();
+  const looks = useLooks();
+  const lookEditing = useEditorStore((s) => s.lookEditing);
+  // The theme open in the look editor: its section shows even when empty,
+  // as a drop target (theme assets plan).
+  const editedThemeId =
+    lookEditing?.kind === 'theme'
+      ? lookEditing.id
+      : lookEditing?.kind === 'look'
+        ? (looks.find((l) => l.id === lookEditing.id)?.themeId ?? null)
+        : null;
   const choose = useChoose();
   const { t: tl } = useTranslation('looks');
+  const presetItems = useMemo<PresetItem[]>(
+    () => [
+      ...themes.flatMap((th) =>
+        Object.entries(th.presets ?? {})
+          .filter((e): e is [string, ThemePreset] => !!e[1])
+          .map(([key, preset]) => ({
+            kind: 'theme' as const,
+            themeId: th.id,
+            key,
+            preset,
+          }))
+      ),
+      ...presets.map((preset) => ({ kind: 'project' as const, preset })),
+    ],
+    [themes, presets]
+  );
 
   // Built-in presets are shipped with the app and don't depend on the project.
   useEffect(() => {
@@ -379,334 +419,352 @@ export function PresetLibrary() {
 
       {/* Preset list */}
       <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
-        {/* Presets the project's themes carry, in the theme order */}
-        {themes.map((th) => {
-          const list = Object.entries(th.presets ?? {}).filter(
-            (e): e is [string, NonNullable<(typeof e)[1]>] => !!e[1]
-          );
-          if (list.length === 0) return null;
-          return (
-            <div key={th.id} style={{ marginBottom: 10 }}>
-              <div
-                style={{ ...groupLabel, display: 'flex', alignItems: 'center' }}
-              >
-                <span style={{ flex: 1 }}>
-                  {t('groups.theme', { name: th.name })}
-                </span>
-                <HelpButton
-                  topic="presets"
-                  anchor="themes"
-                  tip={t('theme.help')}
-                />
-              </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                  gap: 8,
-                }}
-              >
-                {list.map(([key, p]) => {
-                  const target =
-                    p.rootKind === 'compose_layer'
-                      ? activeComposeSceneId
-                      : activeSceneId;
-                  const busy = instantiating === `${th.id}/${key}`;
-                  return (
-                    <div
-                      key={key}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                        padding: '8px 10px',
-                        borderRadius: 6,
-                        border: '1px solid #2a2a2a',
-                        background: '#181818',
-                        fontSize: 12,
-                        color: '#ccc',
-                      }}
-                    >
-                      <div
-                        style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {p.rootKind === 'scene_node' ? (
-                          <Puzzle
-                            size={14}
-                            style={{ verticalAlign: '-2px', marginRight: 4 }}
-                          />
-                        ) : (
-                          <Palette
-                            size={14}
-                            style={{ verticalAlign: '-2px', marginRight: 4 }}
-                          />
-                        )}
-                        {p.name}
-                      </div>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        <button
-                          className="vs-theme-preset-use"
-                          style={{
-                            ...btnStyle,
-                            fontSize: 10,
-                            padding: '2px 5px',
-                            opacity: busy ? 0.5 : 1,
-                          }}
-                          disabled={busy || !target}
-                          title={t('card.useTitle')}
-                          onClick={async () => {
-                            setInstantiating(`${th.id}/${key}`);
-                            try {
-                              await instantiatePayload(p.payload);
-                            } catch (e) {
-                              console.error('Failed to use theme preset:', e);
-                            } finally {
-                              setInstantiating(null);
-                            }
-                          }}
-                        >
-                          {t('card.use')}
-                        </button>
-                        <button
-                          className="vs-theme-preset-remove"
-                          style={{
-                            ...btnStyle,
-                            fontSize: 10,
-                            padding: '2px 5px',
-                            color: '#a55',
-                          }}
-                          title={t('theme.removeTitle', { name: th.name })}
-                          onClick={() =>
-                            setThemeField(th.id, `presets.${key}`, null)
-                          }
-                        >
-                          {t('card.delete')}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-        {/* Built-in (shipped, read-only) presets */}
-        {builtins.length > 0 && (
-          <>
-            <div style={groupLabel}>{t('groups.builtin')}</div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                gap: 8,
-                marginBottom: 10,
-              }}
-            >
-              {builtins.map((b) => {
-                const target =
-                  b.rootKind === 'compose_layer'
-                    ? activeComposeSceneId
-                    : activeSceneId;
-                return (
-                  <div
-                    key={b.id}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 6,
-                      padding: '8px 10px',
-                      borderRadius: 6,
-                      border: '1px solid #2a2a2a',
-                      background: '#181818',
-                      fontSize: 12,
-                      color: '#ccc',
-                    }}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div
-                        style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {b.rootKind === 'scene_node' ? (
-                          <Puzzle
-                            size={14}
-                            style={{ verticalAlign: '-2px', marginRight: 4 }}
-                          />
-                        ) : (
-                          <Palette
-                            size={14}
-                            style={{ verticalAlign: '-2px', marginRight: 4 }}
-                          />
-                        )}
-                        {b.name}
-                      </div>
-                      {b.description && (
-                        <div style={{ fontSize: 10, color: '#666' }}>
-                          {b.description}
-                        </div>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <button
-                        className="vs-preset-builtin-use"
-                        style={{
-                          ...btnStyle,
-                          fontSize: 10,
-                          padding: '2px 5px',
-                          opacity: instantiating === b.id ? 0.5 : 1,
-                        }}
-                        onClick={() => handleInstantiateBuiltin(b.id)}
-                        disabled={instantiating === b.id || !target}
-                        title={t('card.useTitle')}
-                      >
-                        {t('card.use')}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div style={groupLabel}>{t('groups.project')}</div>
-          </>
-        )}
-        {presets.length === 0 && (
-          <div
-            style={{
-              color: '#555',
-              fontSize: 11,
-              padding: 12,
-              textAlign: 'center',
-            }}
-          >
-            {t('empty.noPresets')}
-            {canSave ? t('empty.selectNode') : t('empty.selectFirst')}
-          </div>
-        )}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-            gap: 8,
-          }}
-        >
-          {presets.map((p) => (
-            <div
-              key={p.id}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                padding: '8px 10px',
-                borderRadius: 6,
-                border: '1px solid #2a2a2a',
-                background: '#1a1a1a',
-                cursor: 'default',
-                fontSize: 12,
-                color: '#ccc',
-              }}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
+        <ThemeSections<PresetItem>
+          sections={sectionsOf(
+            presetItems,
+            (it) => (it.kind === 'theme' ? it.themeId : undefined),
+            themes,
+            editedThemeId
+          )}
+          minColumn={180}
+          renderItem={(it) => {
+            if (it.kind === 'theme') {
+              const th = themes.find((x) => x.id === it.themeId)!;
+              const { key, preset: p } = it;
+              const target =
+                p.rootKind === 'compose_layer'
+                  ? activeComposeSceneId
+                  : activeSceneId;
+              const busy = instantiating === `${th.id}/${key}`;
+              return (
                 <div
+                  key={key}
+                  className="vs-theme-preset-card"
+                  draggable
+                  title={t('dragHint')}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'copyMove';
+                    e.dataTransfer.setData(
+                      DND_PRESET,
+                      JSON.stringify({ kind: 'theme', themeId: th.id, key })
+                    );
+                  }}
                   style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    cursor: 'grab',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid #2a2a2a',
+                    background: '#181818',
+                    fontSize: 12,
+                    color: '#ccc',
                   }}
                 >
-                  {p.rootKind === 'scene_node' ? (
-                    <Puzzle
-                      size={14}
-                      style={{ verticalAlign: '-2px', marginRight: 4 }}
-                    />
-                  ) : (
-                    <Palette
-                      size={14}
-                      style={{ verticalAlign: '-2px', marginRight: 4 }}
-                    />
-                  )}
-                  {p.name}
-                </div>
-                {p.description && (
                   <div
                     style={{
-                      fontSize: 10,
-                      color: '#666',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {p.description}
+                    {p.rootKind === 'scene_node' ? (
+                      <Puzzle
+                        size={14}
+                        style={{ verticalAlign: '-2px', marginRight: 4 }}
+                      />
+                    ) : (
+                      <Palette
+                        size={14}
+                        style={{ verticalAlign: '-2px', marginRight: 4 }}
+                      />
+                    )}
+                    {p.name}
                   </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                {(() => {
-                  const target =
-                    p.rootKind === 'compose_layer'
-                      ? activeComposeSceneId
-                      : activeSceneId;
-                  return (
+                  <div style={{ display: 'flex', gap: 4 }}>
                     <button
-                      className="vs-preset-use"
+                      className="vs-theme-preset-use"
                       style={{
                         ...btnStyle,
                         fontSize: 10,
                         padding: '2px 5px',
-                        opacity: instantiating === p.id ? 0.5 : 1,
+                        opacity: busy ? 0.5 : 1,
                       }}
-                      onClick={() => handleInstantiate(p.id)}
-                      disabled={instantiating === p.id || !target}
-                      title={
-                        p.rootKind === 'compose_layer'
-                          ? t('card.useCompose')
-                          : t('card.use3d')
-                      }
+                      disabled={busy || !target}
+                      title={t('card.useTitle')}
+                      onClick={async () => {
+                        setInstantiating(`${th.id}/${key}`);
+                        try {
+                          await instantiatePayload(p.payload);
+                        } catch (e) {
+                          console.error('Failed to use theme preset:', e);
+                        } finally {
+                          setInstantiating(null);
+                        }
+                      }}
                     >
                       {t('card.use')}
                     </button>
+                    <button
+                      className="vs-theme-preset-remove"
+                      style={{
+                        ...btnStyle,
+                        fontSize: 10,
+                        padding: '2px 5px',
+                        color: '#a55',
+                      }}
+                      title={t('theme.removeTitle', { name: th.name })}
+                      onClick={() =>
+                        setThemeField(th.id, `presets.${key}`, null)
+                      }
+                    >
+                      {t('card.delete')}
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+            const p = it.preset;
+            return (
+              <div
+                key={p.id}
+                className="vs-preset-card"
+                draggable
+                title={t('dragHint')}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'copyMove';
+                  e.dataTransfer.setData(
+                    DND_PRESET,
+                    JSON.stringify({ kind: 'project', id: p.id })
                   );
-                })()}
-                <button
-                  className="vs-preset-export"
-                  style={{ ...btnStyle, fontSize: 10, padding: '2px 5px' }}
-                  onClick={() => handleExport(p.id)}
-                  title={t('card.exportTitle')}
-                >
-                  {t('card.export')}
-                </button>
-                <button
-                  className="vs-preset-add-to-theme"
-                  style={{ ...btnStyle, fontSize: 10, padding: '2px 5px' }}
-                  onClick={() => handleAddToTheme(p.id)}
-                  title={t('theme.addTitle')}
-                >
-                  {t('theme.add')}
-                </button>
-                <button
-                  className="vs-preset-delete"
-                  style={{
-                    ...btnStyle,
-                    fontSize: 10,
-                    padding: '2px 5px',
-                    color: '#a55',
-                  }}
-                  onClick={() => handleDelete(p.id)}
-                  title={t('card.deleteTitle')}
-                >
-                  {t('card.delete')}
-                </button>
+                }}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  border: '1px solid #2a2a2a',
+                  background: '#1a1a1a',
+                  cursor: 'grab',
+                  fontSize: 12,
+                  color: '#ccc',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {p.rootKind === 'scene_node' ? (
+                      <Puzzle
+                        size={14}
+                        style={{ verticalAlign: '-2px', marginRight: 4 }}
+                      />
+                    ) : (
+                      <Palette
+                        size={14}
+                        style={{ verticalAlign: '-2px', marginRight: 4 }}
+                      />
+                    )}
+                    {p.name}
+                  </div>
+                  {p.description && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: '#666',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {p.description}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                  {(() => {
+                    const target =
+                      p.rootKind === 'compose_layer'
+                        ? activeComposeSceneId
+                        : activeSceneId;
+                    return (
+                      <button
+                        className="vs-preset-use"
+                        style={{
+                          ...btnStyle,
+                          fontSize: 10,
+                          padding: '2px 5px',
+                          opacity: instantiating === p.id ? 0.5 : 1,
+                        }}
+                        onClick={() => handleInstantiate(p.id)}
+                        disabled={instantiating === p.id || !target}
+                        title={
+                          p.rootKind === 'compose_layer'
+                            ? t('card.useCompose')
+                            : t('card.use3d')
+                        }
+                      >
+                        {t('card.use')}
+                      </button>
+                    );
+                  })()}
+                  <button
+                    className="vs-preset-export"
+                    style={{ ...btnStyle, fontSize: 10, padding: '2px 5px' }}
+                    onClick={() => handleExport(p.id)}
+                    title={t('card.exportTitle')}
+                  >
+                    {t('card.export')}
+                  </button>
+                  <button
+                    className="vs-preset-add-to-theme"
+                    style={{ ...btnStyle, fontSize: 10, padding: '2px 5px' }}
+                    onClick={() => handleAddToTheme(p.id)}
+                    title={t('theme.addTitle')}
+                  >
+                    {t('theme.add')}
+                  </button>
+                  <button
+                    className="vs-preset-delete"
+                    style={{
+                      ...btnStyle,
+                      fontSize: 10,
+                      padding: '2px 5px',
+                      color: '#a55',
+                    }}
+                    onClick={() => handleDelete(p.id)}
+                    title={t('card.deleteTitle')}
+                  >
+                    {t('card.delete')}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            );
+          }}
+          accepts={(types) => types.includes(DND_PRESET)}
+          onDrop={(to, copy, data) => {
+            let from: PresetSource;
+            try {
+              from = JSON.parse(data.getData(DND_PRESET)) as PresetSource;
+            } catch {
+              return;
+            }
+            placePreset(from, to, copy)
+              .then(loadPresets)
+              .catch((e: unknown) =>
+                console.error('Failed to move preset:', e)
+              );
+          }}
+          labels={{
+            theme: (name) => t('groups.theme', { name }),
+            project: t('groups.project'),
+            emptyTheme: t('sections.emptyTheme'),
+            emptyProject:
+              t('empty.noPresets') +
+              (canSave ? t('empty.selectNode') : t('empty.selectFirst')),
+            help: t('theme.help'),
+          }}
+          alwaysHeaders={builtins.length > 0}
+          beforeProject={
+            builtins.length > 0 ? (
+              <div style={{ marginBottom: 12 }}>
+                {/* Built-in (shipped, read-only) presets */}
+
+                <>
+                  <div style={groupLabel}>{t('groups.builtin')}</div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns:
+                        'repeat(auto-fill, minmax(180px, 1fr))',
+                      gap: 8,
+                      marginBottom: 10,
+                    }}
+                  >
+                    {builtins.map((b) => {
+                      const target =
+                        b.rootKind === 'compose_layer'
+                          ? activeComposeSceneId
+                          : activeSceneId;
+                      return (
+                        <div
+                          key={b.id}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                            padding: '8px 10px',
+                            borderRadius: 6,
+                            border: '1px solid #2a2a2a',
+                            background: '#181818',
+                            fontSize: 12,
+                            color: '#ccc',
+                          }}
+                        >
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div
+                              style={{
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {b.rootKind === 'scene_node' ? (
+                                <Puzzle
+                                  size={14}
+                                  style={{
+                                    verticalAlign: '-2px',
+                                    marginRight: 4,
+                                  }}
+                                />
+                              ) : (
+                                <Palette
+                                  size={14}
+                                  style={{
+                                    verticalAlign: '-2px',
+                                    marginRight: 4,
+                                  }}
+                                />
+                              )}
+                              {b.name}
+                            </div>
+                            {b.description && (
+                              <div style={{ fontSize: 10, color: '#666' }}>
+                                {b.description}
+                              </div>
+                            )}
+                          </div>
+                          <div style={{ display: 'flex', gap: 4 }}>
+                            <button
+                              className="vs-preset-builtin-use"
+                              style={{
+                                ...btnStyle,
+                                fontSize: 10,
+                                padding: '2px 5px',
+                                opacity: instantiating === b.id ? 0.5 : 1,
+                              }}
+                              onClick={() => handleInstantiateBuiltin(b.id)}
+                              disabled={instantiating === b.id || !target}
+                              title={t('card.useTitle')}
+                            >
+                              {t('card.use')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              </div>
+            ) : null
+          }
+        />
       </div>
 
       {/* Save-as-preset modal */}
