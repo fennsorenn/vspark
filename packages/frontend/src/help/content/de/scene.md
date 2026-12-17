@@ -42,6 +42,28 @@ Behaviors und seine Logik.
 Rechtsklicke eine **Szenen**-Zeile, um auf der obersten Ebene der Szene einen
 Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
 
+## Mehrere Knoten auswählen {#select-nodes}
+
+- **Klicke** auf einen Knoten, um ihn auszuwählen; mit **Strg-Klick**
+  (**⌘-Klick** auf dem Mac) fügst du einen Knoten hinzu oder nimmst ihn
+  wieder heraus; **Umschalt-Klick** wählt alle Knoten zwischen dem zuletzt
+  angeklickten und diesem aus, so wie die Liste sie zeigt. **Strg+A** wählt
+  alle angezeigten Knoten der aktiven Szene aus, **Esc** hebt die Auswahl
+  auf. Ein Klick auf einen ausgewählten Knoten lässt ihn ausgewählt.
+- Das Gizmo in der 3D-Ansicht und der **Eigenschaften**-Bereich folgen dem
+  zuletzt angeklickten Knoten („3 ausgewählt – angezeigt: …“).
+- **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
+  ausgewählten Knoten nach einer einzigen Rückfrage – und wenn einige davon
+  Unterknoten haben, entscheidest du einmal für alle: diese mitlöschen oder
+  behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
+  Widgets bleiben, wo sie sind.
+- **Ziehe** einen der ausgewählten Knoten auf einen anderen Knoten, um alle
+  zu dessen Unterknoten zu machen, oder zwischen zwei Zeilen, um alle auf
+  diese Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
+  in einem Schritt rückgängig. Mehrere Knoten auf einmal zu kopieren geht
+  noch nicht – Strg+C und Ziehen mit Strg kopieren den zuletzt angeklickten
+  Knoten.
+
 ## Kameras {#cameras}
 
 Die Kamera bestimmt, was deine Zuschauer sehen. Du kannst sie positionieren, auf

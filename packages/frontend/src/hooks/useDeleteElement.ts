@@ -6,9 +6,11 @@ import { commitNodeDelete, commitNodeDeleteKeepChildren } from '../mesh/writes';
 import {
   commitLayerDelete,
   commitLayerDeleteKeepChildren,
-  commitLayersDelete,
-  layersDeletePlan,
 } from '../mesh/layerWrites';
+import {
+  commitElementsDelete,
+  elementsDeletePlan,
+} from '../mesh/elementBatch';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
 import { partDeleteBlocked } from '../mesh/composites';
@@ -74,55 +76,72 @@ export function useDeleteElement() {
     [confirm, choose, t]
   );
 
-  /** Several layers (a multi-selection): one question, one undo action
-   *  (plan: dev-notes/plans/multi-select.md). One layer takes the single
-   *  flow above. */
-  const deleteComposeLayers = useCallback(
-    async (ids: readonly string[]) => {
-      if (ids.length === 1) return deleteComposeLayer(ids[0]!);
-      const plan = layersDeletePlan(ids);
+  /** Several nodes or layers (a multi-selection): one question, one undo
+   *  action (plan: dev-notes/plans/multi-select.md). One element takes the
+   *  single flow (`single`). */
+  const deleteMany = useCallback(
+    async (
+      rtype: 'compose_layer' | 'scene_node',
+      ids: readonly string[],
+      single: (id: string) => Promise<void>
+    ) => {
+      if (ids.length === 1) return single(ids[0]!);
+      const plan = elementsDeletePlan(rtype, ids);
       if (plan.ids.length === 0) {
         // Only composite parts: say why nothing happens.
-        partDeleteBlocked('compose_layer', ids[0]!);
+        partDeleteBlocked(rtype, ids[0]!);
         return;
       }
-      if (plan.ids.length === 1) return deleteComposeLayer(plan.ids[0]!);
+      if (plan.ids.length === 1) return single(plan.ids[0]!);
+      const ns =
+        rtype === 'compose_layer' ? 'compose:tree.multi' : 'sceneGraph:nodes.multi';
       const count = plan.ids.length;
       const skipped = plan.skippedParts
-        ? '\n\n' +
-          t('compose:tree.multi.skippedParts', { count: plan.skippedParts })
+        ? '\n\n' + t(`${ns}.skippedParts`, { count: plan.skippedParts })
         : '';
-      if (plan.withChildren === 0) {
-        if (
-          !(await confirm({
-            title: t('compose:tree.multi.deleteTitle', { count }),
-            message: t('compose:tree.multi.deleteConfirm', { count }) + skipped,
-            confirmLabel: t('common:actions.delete'),
-            danger: true,
-          }))
-        )
+      const withLabel =
+        rtype === 'compose_layer'
+          ? t('compose:tree.deleteWithChildren')
+          : t('sceneGraph:nodes.deleteWithChildren');
+      const keepLabel =
+        rtype === 'compose_layer'
+          ? t('compose:tree.deleteKeepChildren')
+          : t('sceneGraph:nodes.deleteKeepChildren');
+      try {
+        if (plan.withChildren === 0) {
+          if (
+            !(await confirm({
+              title: t(`${ns}.deleteTitle`, { count }),
+              message: t(`${ns}.deleteConfirm`, { count }) + skipped,
+              confirmLabel: t('common:actions.delete'),
+              danger: true,
+            }))
+          )
+            return;
+          await commitElementsDelete(rtype, plan.ids, false);
           return;
-        await commitLayersDelete(plan.ids, false);
-        return;
+        }
+        const choice = await choose({
+          title: t(`${ns}.deleteTitle`, { count }),
+          message: t(`${ns}.branchMsg`, { count: plan.withChildren }) + skipped,
+          choices: [
+            { value: 'with', label: withLabel, danger: true },
+            { value: 'without', label: keepLabel },
+          ],
+        });
+        if (!choice) return;
+        await commitElementsDelete(rtype, plan.ids, choice === 'without');
+      } catch (e: unknown) {
+        alert(e instanceof Error ? e.message : String(e));
       }
-      const choice = await choose({
-        title: t('compose:tree.multi.deleteTitle', { count }),
-        message:
-          t('compose:tree.multi.branchMsg', { count: plan.withChildren }) +
-          skipped,
-        choices: [
-          {
-            value: 'with',
-            label: t('compose:tree.deleteWithChildren'),
-            danger: true,
-          },
-          { value: 'without', label: t('compose:tree.deleteKeepChildren') },
-        ],
-      });
-      if (!choice) return;
-      await commitLayersDelete(plan.ids, choice === 'without');
     },
-    [confirm, choose, deleteComposeLayer, t]
+    [confirm, choose, t]
+  );
+
+  const deleteComposeLayers = useCallback(
+    (ids: readonly string[]) =>
+      deleteMany('compose_layer', ids, deleteComposeLayer),
+    [deleteMany, deleteComposeLayer]
   );
 
   const deleteSceneNode = useCallback(
@@ -185,6 +204,11 @@ export function useDeleteElement() {
     [confirm, choose, t]
   );
 
+  const deleteSceneNodes = useCallback(
+    (ids: readonly string[]) => deleteMany('scene_node', ids, deleteSceneNode),
+    [deleteMany, deleteSceneNode]
+  );
+
   /** Delete whichever element is currently selected (compose layer takes
    *  precedence over a scene node, matching the copy/paste precedence). Returns
    *  true if something was targeted. */
@@ -198,16 +222,25 @@ export function useDeleteElement() {
       return true;
     }
     if (state.selectedNodeId) {
-      await deleteSceneNode(state.selectedNodeId);
+      const many = state.selections.scene_node?.ids ?? [];
+      await (many.length > 1
+        ? deleteSceneNodes(many)
+        : deleteSceneNode(state.selectedNodeId));
       return true;
     }
     return false;
-  }, [deleteComposeLayer, deleteComposeLayers, deleteSceneNode]);
+  }, [
+    deleteComposeLayer,
+    deleteComposeLayers,
+    deleteSceneNode,
+    deleteSceneNodes,
+  ]);
 
   return {
     deleteComposeLayer,
     deleteComposeLayers,
     deleteSceneNode,
+    deleteSceneNodes,
     deleteSelected,
   };
 }

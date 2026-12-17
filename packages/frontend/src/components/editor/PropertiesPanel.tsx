@@ -7742,6 +7742,7 @@ export function PropertiesPanel() {
           {t('header')}
         </span>
       </div>
+      {node && <SelectionHeader kind="scene_node" name={node.name} />}
 
       <div style={{ padding: '12px 14px' }}>
         {/* Name */}
