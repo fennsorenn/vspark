@@ -126,7 +126,9 @@ Vorlagen, die es enthält, den Dateien, die ihm gehören (siehe *Dateien in
 einem Theme*), und den Bildern, die seine Werte verwenden.
 
 - **Exportieren** (im Editor des Themes) speichert die Datei. Setze vorher
-  eine **Version**, wenn du Aktualisierungen weitergibst.
+  eine **Version**, wenn du Aktualisierungen weitergibst. Eine Datei ab
+  50 MB – meist, weil dem Theme Avatar-Modelle gehören – wird erst nach
+  deiner Bestätigung gespeichert.
 - **Importieren** (in der Designs-Leiste) liest eine Datei. Ein Theme, das
   das Projekt noch nicht hat, landet oben in der Liste. Eine Datei eines
   Themes, das das Projekt schon hat – eine Aktualisierung –, ändert dieses
@@ -153,6 +155,11 @@ den eigenen Dateien und Vorlagen des Projekts einen Abschnitt pro Theme.
   verschieben; halte beim Loslassen **Strg** (**⌘** auf dem Mac), um sie
   stattdessen zu kopieren. Eine Datei gehört höchstens einem Theme; eine
   Vorlage zu verschieben verschiebt ihre Dateien nicht.
+- Oder klicke mit der rechten Maustaste auf eine Datei oder Vorlage:
+  **Verschieben nach** und **Kopieren nach** führen das Projekt und jedes
+  Theme auf.
+- Ein Klick auf die Überschrift eines Abschnitts klappt ihn ein; vspark
+  merkt sich das.
 - Während du ein Theme (oder eines seiner Designs) bearbeitest, erscheint
   sein Abschnitt auch leer, damit du etwas hineinziehen kannst.
 - Wo du eine Datei auswählst (eine Bildebene, ein Bildwert eines Designs, …),

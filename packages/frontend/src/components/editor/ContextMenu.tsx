@@ -83,7 +83,7 @@ export function ContextMenu({ x, y, items, onClose, minWidth = 180 }: Props) {
   }, [onClose]);
 
   return (
-    <div ref={ref} style={menuStyle(x, y, minWidth)}>
+    <div ref={ref} role="menu" style={menuStyle(x, y, minWidth)}>
       {items.map((it, i) => (
         <MenuRow key={i} item={it} onClose={onClose} />
       ))}
@@ -104,6 +104,8 @@ function MenuRow({
     if (item.visible === false) return null;
     return (
       <div
+        role="menuitem"
+        aria-haspopup="menu"
         style={{
           ...itemStyle,
           background: hover ? '#2a2a2a' : 'transparent',
@@ -115,6 +117,7 @@ function MenuRow({
         <span style={{ color: '#666' }}>▶</span>
         {hover && (
           <div
+            role="menu"
             // Position submenu to the right; submenus inherit the same
             // outer-click handler via the menu's wrapper since the ref
             // covers the whole tree.
@@ -141,6 +144,8 @@ function MenuRow({
   }
   return (
     <div
+      role="menuitem"
+      aria-disabled={item.disabled || undefined}
       style={{
         ...itemStyle,
         color: item.disabled ? '#555' : item.danger ? '#e05555' : '#e0e0e0',

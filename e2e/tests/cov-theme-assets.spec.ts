@@ -143,6 +143,24 @@ test('cov-theme-assets: move, copy and release files and presets', async ({
   await drop(themeFiles, DND_ASSET, moved);
   await expect(themeFiles).toContainText('moved.png');
 
+  // The context menu: out to the project and back in.
+  await themeFiles.getByText('moved.png').click({ button: 'right' });
+  await page.getByText('Move to', { exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'Project', exact: true }).click();
+  await expect(projectFiles).toContainText('moved.png');
+  await projectFiles.getByText('moved.png').click({ button: 'right' });
+  await page.getByText('Move to', { exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'Cozy', exact: true }).click();
+  await expect(themeFiles).toContainText('moved.png');
+
+  // Folding the theme's section away and back.
+  const toggle = themeFiles.locator('.vs-section-toggle');
+  await toggle.click();
+  await expect(themeFiles).not.toContainText('moved.png');
+  await expect(toggle).toContainText('(2)');
+  await toggle.click();
+  await expect(themeFiles).toContainText('moved.png');
+
   // ── Presets: moving takes the project preset away ──
   await page.locator('.vs-tab-presets').click();
   const projectCard = page.locator('.vs-preset-card', { hasText: 'Badge' });

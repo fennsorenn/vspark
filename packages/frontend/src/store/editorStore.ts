@@ -146,6 +146,7 @@ const LS = {
   bottomDockHeight: 'vspark.bottomDockHeight',
   composeSnap: 'vspark.composeSnap',
   composeAttach: 'vspark.composeAttach',
+  collapsedSections: 'vspark.collapsedSections',
 };
 function lsGet(key: string): string | null {
   try {
@@ -189,6 +190,14 @@ function initialBottomDockHeight(): number {
 }
 function initialComposeSnap(): boolean {
   return lsGet(LS.composeSnap) !== '0'; // default on
+}
+function initialCollapsedSections(): string[] {
+  try {
+    const v = JSON.parse(lsGet(LS.collapsedSections) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 function initialComposeAttach(): boolean {
   return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
@@ -386,6 +395,9 @@ export interface EditorState {
   /** Compose editor: snap layers to their parent's edges/centre while dragging
    *  or resizing. Persisted to localStorage. */
   composeSnapEnabled: boolean;
+  /** Collapsed sections of the theme-sectioned lists (Assets dock, preset
+   *  library): theme ids, `__project` for the project's own. Persisted. */
+  collapsedSections: string[];
   /** Compose view: when on, dragging a 3D node inside a camera-view layer and
    *  dropping it over a model binds it to the bone under the drop (world→
    *  bone-local); dropping it clear of any model sends it back to top level.
@@ -490,6 +502,7 @@ export interface EditorState {
   setEditorAudioPreviewEnabled: (on: boolean) => void;
   setOutputAudio: (o: OutputAudio) => void;
   setComposeSnapEnabled: (on: boolean) => void;
+  toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
   setClipboard: (
     payload: import('../clipboard').ClipboardPayload | null
@@ -582,6 +595,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   editorAudioPreviewEnabled: false,
   outputAudio: { media: true, cues: true, sinkId: null },
   composeSnapEnabled: initialComposeSnap(),
+  collapsedSections: initialCollapsedSections(),
   composeAttachEnabled: initialComposeAttach(),
   clipboardPayload: null,
   selectedComposeLayerId: null,
@@ -770,6 +784,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setComposeSnapEnabled: (on) => {
     lsSet(LS.composeSnap, on ? '1' : '0');
     set({ composeSnapEnabled: on });
+  },
+  toggleSectionCollapsed: (key) => {
+    const cur = get().collapsedSections;
+    const next = cur.includes(key)
+      ? cur.filter((k) => k !== key)
+      : [...cur, key];
+    lsSet(LS.collapsedSections, JSON.stringify(next));
+    set({ collapsedSections: next });
   },
   setComposeAttachEnabled: (on) => {
     lsSet(LS.composeAttach, on ? '1' : '0');

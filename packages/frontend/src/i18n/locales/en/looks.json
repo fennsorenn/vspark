@@ -206,7 +206,10 @@
       "too_large": "The file is too large.",
       "failed": "Something went wrong."
     },
-    "help": "Theme files: export, import, update"
+    "help": "Theme files: export, import, update",
+    "largeTitle": "Large theme file",
+    "largeMessage": "The theme file is {{size}} MB — mostly the files the theme owns, such as avatar models. Save it anyway?",
+    "largeSave": "Save"
   },
   "fromElements": {
     "open": "Theme from elements…",

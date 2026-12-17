@@ -282,8 +282,17 @@ export type ThemeFileResult =
   | { ok: true; themeId: string; updated: boolean }
   | { ok: false; error: string; message?: string };
 
-/** Export a theme: the server packs it, the file is saved as a download. */
-export async function exportTheme(themeId: string): Promise<ThemeFileResult> {
+/** From this size on, exporting asks before the file is fetched and saved
+ *  (user decision 2026-12-17: warn only when the file is large). */
+export const LARGE_THEME_BYTES = 50 * 1024 * 1024;
+
+/** Export a theme: the server packs it, the file is saved as a download. A
+ *  file of `LARGE_THEME_BYTES` or more is saved only if `confirmLarge` agrees
+ *  (else the result is the error `cancelled`). */
+export async function exportTheme(
+  themeId: string,
+  confirmLarge: (bytes: number) => Promise<boolean> = async () => true
+): Promise<ThemeFileResult> {
   const projectId = useEditorStore.getState().projectId;
   const theme = themesNow().find((t) => t.id === themeId);
   if (!projectId || !theme) return { ok: false, error: 'failed' };
@@ -303,6 +312,8 @@ export async function exportTheme(themeId: string): Promise<ThemeFileResult> {
   const handles = getMeshHandles();
   if (!handles) return { ok: false, error: 'offline' };
   const ref = reply.file as BlobRef;
+  if (ref.size >= LARGE_THEME_BYTES && !(await confirmLarge(ref.size)))
+    return { ok: false, error: 'cancelled' };
   await handles.peer.blobs.ensure(ref);
   const blob = handles.blobStore.blobOf(ref.$blob);
   if (!blob) return { ok: false, error: 'failed' };

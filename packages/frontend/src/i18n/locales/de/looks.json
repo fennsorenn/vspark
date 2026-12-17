@@ -206,7 +206,10 @@
       "too_large": "Die Datei ist zu groß.",
       "failed": "Etwas ist schiefgegangen."
     },
-    "help": "Theme-Dateien: exportieren, importieren, aktualisieren"
+    "help": "Theme-Dateien: exportieren, importieren, aktualisieren",
+    "largeTitle": "Große Theme-Datei",
+    "largeMessage": "Die Theme-Datei ist {{size}} MB groß – vor allem durch die Dateien, die dem Theme gehören, etwa Avatar-Modelle. Trotzdem speichern?",
+    "largeSave": "Speichern"
   },
   "fromElements": {
     "open": "Theme aus Elementen…",
