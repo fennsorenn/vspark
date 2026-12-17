@@ -366,7 +366,10 @@ same-scene drop of several calls `commitLayersMove` (row before / after / inside
 scene root drop moves them to the front of the top level). Copy drops and cross-scene
 drops still move or copy only the row under the pointer.
 
-**Writes** ([mesh/layerWrites.ts](../../packages/frontend/src/mesh/layerWrites.ts)):
+**Writes** ([mesh/layerWrites.ts](../../packages/frontend/src/mesh/layerWrites.ts)).
+Since step 4, `layersDeletePlan` and `commitLayersDelete` are thin wrappers over
+`elementsDeletePlan` / `commitElementsDelete` in `mesh/elementBatch.ts`, shared with
+the scene tree:
 
 - `layersDeletePlan(ids)` → `{ids, skippedParts, withChildren}`: `ids` with composite
   parts removed, the skipped parts, and the layers that have children which are not
