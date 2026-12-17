@@ -1,7 +1,7 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–4 done (merged into `dev` 2026-12-17); step 5 done on
-> `feature/multi-select` (2026-12-17, not yet merged); steps 6+ planned
+> **Status:** adoption steps 1–6 done (steps 1–4 merged into `dev` 2026-12-17; step 5
+> merged in `6d65eef1`, step 6 in `075400ca`, both 2026-12-17); steps 7+ planned
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -264,7 +264,21 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    entry without a parent). The row menus get *Copy N nodes* / *Copy N layers*;
    Ctrl-drag and cross-scene drops of a selection transfer all of it and select the new
    roots. `clipboard.ts` needed no change.
-6. **Duplicate** (Ctrl+D / menu) on the selection.
+6. **Duplicate** (Ctrl+D / menu) on the selection. **Done.**
+
+   *As built (2026-12-17, commits `a962115d`, `bd741fce`; merged in `075400ca`):*
+   `mesh/duplicateElements.ts` — `duplicateGroups` (pure) drops scenes, nested ids and
+   composite parts, and groups the rest by scene, parent and (nodes) bone;
+   `duplicateElements` runs one multi-root preset serialize + instantiate per group and
+   selects the new roots. Entry points: Ctrl+D in the editor (through `elementRoots`),
+   *Duplicate node* / *Duplicate N nodes* and *Duplicate layer* / *Duplicate N layers*
+   in the row menus. Described in
+   [scene-graph.md](../modules/scene-graph.md#selecting-several-nodes),
+   [compose.md](../modules/compose.md#selecting-several-layers) and
+   [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
+   Observed, not decided: a duplicate is not undone by Ctrl+Z (instantiate is a
+   server-side REST write, as with paste), and new layers land where instantiate places
+   sibling roots, not necessarily right after the original.
 7. **Viewports and same-kind edits** (early wins, user 2026-12-17) — the shared
    gizmo in 3D and on the compose canvas; transforms and edits across several items of
    the same kind.

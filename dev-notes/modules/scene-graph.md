@@ -166,15 +166,24 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   and select the new `rootIds`; a cross-scene move skips composite parts and deletes the
   originals with `commitElementsDelete` in one batch.
 - **Context menu / delete.** With several selected, the row context menu shows only
-  "Copy N nodes" (step 5, `handleCopyNodes` → clipboard) and "Delete N nodes"
-  (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
+  "Copy N nodes" (step 5, `handleCopyNodes` → clipboard), "Duplicate N nodes" (step 6)
+  and "Delete N nodes" (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
   selected nodes through `deleteSceneNodes(ids)` in `hooks/useDeleteElement.ts`.
 - **Properties / viewport.** The Properties panel shows `SelectionHeader`; the 3D gizmo
   stays on the primary node (a shared gizmo is plan step 7).
-- **Help.** `scene.md` `{#select-nodes}` (en/de).
-- **Tests.** `packages/frontend/test/nodeBatch.test.ts`;
+- **Duplicate** (step 6). Ctrl+D in the editor, the single-node menu entry "Duplicate
+  node" (`vs-node-ctx-duplicate`, `sceneGraph:context.duplicateNode`) and the multi menu
+  "Duplicate N nodes" (`nodes.multi.ctxDuplicate`) call `duplicateElements('scene_node',
+  ids)` ([frontend.md](frontend.md#multi-selection--storelistselectionts)): one preset
+  per (parent, bone) group, placed under the same parent and bone, new roots selected.
+  The scene node itself and composite parts are skipped. Observed, not decided: not
+  undone by Ctrl+Z (server-side instantiate, as with paste).
+- **Help.** `scene.md` `{#select-nodes}` (en/de) — also carries the step 5 copy and step
+  6 Duplicate bullets.
+- **Tests.** `packages/frontend/test/nodeBatch.test.ts`,
+  `packages/frontend/test/duplicateElements.test.ts`;
   `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
-  and paste of several nodes).
+  and paste of several nodes; second test: duplicate with Ctrl+D and the row menu).
 
 ### Node row controls
 

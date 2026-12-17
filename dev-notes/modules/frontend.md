@@ -79,7 +79,7 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–5 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
+Phases 1–6 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
   'scene_node' | 'compose_layer' | 'asset'`; `ListSelection {ids, anchor, primary}`.
@@ -90,7 +90,7 @@ Phases 1–5 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
   `elementRoots(state)` (step 5: the elements a copy or preset acts on — the compose
   layer selection if a layer is selected, else the scene node selection; all selected
   ids only when the primary is part of a multi-selection, else the primary alone; used
-  by Preset Library Save / Copy and Editor Ctrl+C). Range selection works on the visual order the caller passes in.
+  by Preset Library Save / Copy and Editor Ctrl+C / Ctrl+D). Range selection works on the visual order the caller passes in.
 - **`editorStore`** — `selections: Partial<Record<SelectionKind, ListSelection>>` with
   actions `select(kind, id, mode, order)`, `setSelection`, `clearSelection`,
   `pruneSelection`. For `scene_node` and `compose_layer` the set's `primary` stays in step
@@ -123,6 +123,25 @@ generic over `rtype` `'scene_node' | 'compose_layer'`: `elementsDeletePlan(rtype
 scene-node-only `commitNodesMove(ids, parentId, bone)`. On the delete side,
 `hooks/useDeleteElement.ts` has a generic `deleteMany(rtype, ids, single)` behind
 `deleteComposeLayers(ids)` and `deleteSceneNodes(ids)`.
+
+**Duplicate** (step 6) — [mesh/duplicateElements.ts](../../packages/frontend/src/mesh/duplicateElements.ts),
+generic over the same two rtypes:
+
+- `duplicateGroups(rtype, ids, docs, isPart)` — pure. Drops unknown ids, scenes
+  (`scene_node` kind `scene`, `compose_layer` kind `compose_scene`; those have their own
+  Duplicate) and ids nested in another selected id (`topmostIds`); counts composite parts
+  as skipped; groups the rest by scene / compose scene, `parentId`, and for nodes
+  `boneAttachment`.
+- `duplicateElements(rtype, ids)` — per group, one multi-root preset serialize +
+  instantiate ([presets.md](presets.md#several-roots-in-one-preset)) with that group's
+  parent, bone and scene; toasts `composites:partDuplicateSkipped` when parts were
+  skipped (`common:selection.duplicateFailed` on failure); selects the new `rootIds`
+  with `setSelection` and returns them.
+
+Entry points: Ctrl+D in `pages/Editor.tsx` (via `elementRoots`, so a compose layer
+selection takes precedence), and the scene / compose tree row menus. Observed (inferred
+from the implementation, not decided): a duplicate is not undone by Ctrl+Z, because
+instantiate is a server-side REST write, as with paste.
 
 Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/nodeBatch.test.ts`.
 
