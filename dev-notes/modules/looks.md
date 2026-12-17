@@ -343,10 +343,17 @@ delete option lists files that are still in use, found by `assetUses`.
 
 **Library commands.** Control-channel rtype `library_command`
 (`backend/src/mesh/libraryCommands.ts`; shared `LibraryCommand`,
-`LibraryReply {ok, error?, message?, newId?}`), own projects only:
+`LibraryReply {ok, error?, message?, newId?, newIds?}`), own projects only:
 `copy_asset {projectId, assetId}` duplicates a file or Live2D folder;
+`copy_assets {projectId, copies: [{from, id}]}` copies several, with ids chosen by the tab
+(so a redo recreates the same ids), all-or-nothing, replying `newIds`;
+`delete_assets {projectId, assetIds}` deletes files (row, file or Live2D folder, cached
+thumbnail; `deleteAssetFiles` in `assets/fileAssets.ts`);
 `create_preset {projectId, name, description, rootKind, payload}` inserts a project preset.
-Server-made copies and payload-created presets are not undoable (like uploads).
+`copyAsset` takes an optional id and fails with `FileAssetError` `id_taken` if it exists.
+Server-made single copies and payload-created presets are not undoable (like uploads);
+a batch copy from the Assets dock is, through a recorded mesh undo step — see
+[asset-management.md](asset-management.md#selecting-several-files).
 
 **Theme files.** `theme.json` gains `assets: [ids]`; owned files are packed under
 `files/`, Live2D models as folders `files/<id>/<dir>/…` with `manifest` on the files

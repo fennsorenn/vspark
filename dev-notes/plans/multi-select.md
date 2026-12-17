@@ -1,6 +1,6 @@
 # Plan: App-wide multi-selection
 
-> **Status:** in progress (phase 1 started 2026-12-17)
+> **Status:** adoption steps 1–2 done (merged into `dev` 2026-12-17); steps 3+ planned
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -201,12 +201,18 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
 
 ## Adoption order
 
-1. **Helper + store slice** — `select`, `clearSelection`, `useListSelection`, unit tests
+1. **[done 2026-12-17] Helper + store slice** — `select`, `clearSelection`, `useListSelection`, unit tests
    (toggle, range across nesting, anchor, pruning). No visible change.
-2. **Assets dock** — click / Ctrl / Shift on cards (grid order across sections),
+2. **[done 2026-12-17] Assets dock** — click / Ctrl / Shift on cards (grid order across sections),
    selected style; multi-drag to theme sections (`moveAssets(ids, to)` in one
    `meshBatch`); the existing *Move to / Copy to* menu and a *Delete N* entry act on the
    selection. Preset cards share `ThemeSections` and can follow right after.
+
+   *As built (2026-12-17):* steps 1–2 are described in
+   [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts) and
+   [asset-management.md](../modules/asset-management.md#selecting-several-files).
+   Delete acts on the selection through the Delete key (with confirmation). Preset cards
+   were not part of this pass.
 3. **Compose tree** — multi-highlight (tree and canvas outline), multi-delete (loop in
    `meshBatch`, composite-part protection per id), multi-drag reparent/reorder keeping
    relative order, Ctrl+C of several layers.

@@ -238,6 +238,41 @@ out the item's current place. Section headers collapse (button `vs-section-toggl
 collapsed header shows the item count). Both are described with the `ThemeSections`
 component in [looks.md](looks.md#theme-assets).
 
+### Selecting several files
+
+Phase 2 of [../plans/multi-select.md](../plans/multi-select.md); the selection model
+(`asset` kind, `useListSelection`) is described in
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
+
+- **Clicks** — plain / Ctrl/⌘ / Shift / Ctrl+Shift on cards (`vs-asset-card`, selected
+  cards also `vs-asset-card-selected`), in grid order across sections. A click on empty
+  space in the grid (`vs-asset-grid`) clears. Keys on the grid: Esc clears, Ctrl+A selects
+  every shown card, Delete deletes the selected files after a confirmation and stops the
+  editor's global Delete handler.
+- **Only visible cards stay selected** — the set is pruned when the tab, the search or a
+  section's collapsed state changes, and after a delete.
+- **Drag** — dragging a selected card carries the whole selection as `DND_ASSETS` (JSON
+  array of ids) next to the single-file `DND_ASSET`; a theme section drop moves (or
+  Ctrl/⌘-copies) all of them.
+- **Menu** — `ThemeSections` takes optional `onItemMenu`, `menuCount` (the submenus read
+  "Move N items to" / "Copy N items to") and `extraMenuItems`.
+- **Batch helpers** (`frontend/src/mesh/themeAssets.ts`): `moveAssets(ids, to)` writes
+  every ownership change in one `meshBatch` (one undo step). `copyAssets(ids, to)` sends
+  `library_command` `copy_assets`, then records an undo step with
+  `meshRecordUndoStep` (undo → `delete_assets` of the copies, redo → `copy_assets` again
+  with the same ids) in the same batch as the theme-ownership writes for the copies.
+  `deleteAssets(ids)` sends `delete_assets`; the card's × button uses it too.
+  **Decided** (user, 2026-12-17): batch copy is undoable; delete asks for confirmation
+  and is not undoable. **Decided** (user): the copy's undo is a custom mesh undo step
+  ([mesh.md](mesh.md#undo--redo-per-peer)) rather than asset documents authored by the tab.
+- **Backend** — `copy_assets` / `delete_assets` are described with the library commands
+  in [looks.md](looks.md#theme-assets). `deleteAssetFiles` (`backend/src/assets/fileAssets.ts`)
+  removes the row, the file on disk (or the whole Live2D folder) and the cached thumbnail.
+- **i18n / help** — `assets.json` keys `sections.moveToN`, `sections.copyToN`,
+  `selection.*`; help `assets.md` `{#select}` (en/de), linked from `looks.md`.
+- **Tests** — `frontend/test/assetBatch.test.ts`, the `ThemeSections` test,
+  `backend/test/libraryCommands.test.ts`, e2e `e2e/tests/cov-asset-multiselect.spec.ts`.
+
 ### File pickers grouped by theme
 
 `components/editor/AssetOptions.tsx`:
