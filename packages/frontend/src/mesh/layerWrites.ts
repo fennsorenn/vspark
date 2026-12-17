@@ -248,8 +248,17 @@ export function commitLayersMove(
   if (moving.length === 0) return [];
   const movingSet = new Set(moving);
   // Siblings at the target, front-first, without the moved ones.
+  // Top-level layers have no parent, like the compose scenes themselves:
+  // stay within the moved layers' scene.
+  const scene = byId.get(moving[0]!)!.rootComposeSceneId;
   const rest = layers
-    .filter((l) => (l.parentId ?? null) === parentId && !movingSet.has(l.id))
+    .filter(
+      (l) =>
+        (l.parentId ?? null) === parentId &&
+        l.rootComposeSceneId === scene &&
+        l.id !== scene &&
+        !movingSet.has(l.id)
+    )
     .sort((a, b) => compareByOrder(b, a));
   const at = Math.max(0, Math.min(index, rest.length));
   const above = rest[at - 1] ?? null; // nearer the front: the larger key

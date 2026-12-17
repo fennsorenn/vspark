@@ -131,6 +131,31 @@ describe('several layers', () => {
     expect(testPeer().undoStatus().canUndo).toBe(false);
   });
 
+  it('top-level layers (no parent) are ordered within their own scene', () => {
+    seedEditor({
+      projectId: 'p1',
+      composeLayers: [
+        layer('cs', null, 'a0', { kind: 'compose_scene' }),
+        layer('other', null, 'a5', {
+          kind: 'compose_scene',
+          rootComposeSceneId: 'other',
+        }),
+        layer('X', null, 'a3'),
+        layer('Y', null, 'a2'),
+        layer('Z', null, 'a1'),
+      ],
+    });
+    // X behind Z: slot 2 of [Y, Z].
+    commitLayersMove(['X'], null, 2);
+    const top = layers()
+      .all()
+      .filter((l) => l.parentId === null && l.rootComposeSceneId === 'cs')
+      .filter((l) => l.id !== 'cs')
+      .sort((a, b) => compareByOrder(b as never, a as never))
+      .map((l) => l.id);
+    expect(top).toEqual(['Y', 'Z', 'X']);
+  });
+
   it('moves between siblings; leaves out parts and a move into itself', () => {
     seed();
     // a1 goes along with A; A can't go inside itself; the part stays.
