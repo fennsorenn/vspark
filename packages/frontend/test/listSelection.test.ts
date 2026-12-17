@@ -183,3 +183,16 @@ describe('elementRoots', () => {
     ).toEqual({ rootKind: 'scene_node', ids: ['n1', 'n2'] });
   });
 });
+
+describe('ui action select_entity with ids', () => {
+  test('selects several layers, the last one shown', () => {
+    useEditorStore.getState().dispatchUiAction({
+      type: 'select_entity',
+      entityKind: 'compose_layer',
+      ids: ['l1', 'l2', 7],
+    });
+    const s = useEditorStore.getState();
+    expect(s.selections.compose_layer?.ids).toEqual(['l1', 'l2']);
+    expect(s.selectedComposeLayerId).toBe('l2');
+  });
+});

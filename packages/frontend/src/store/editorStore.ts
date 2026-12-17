@@ -900,6 +900,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     switch (a.type) {
       case 'select_entity': {
         const id = typeof a.id === 'string' ? a.id : null;
+        // Several scene nodes or compose layers at once (multi-select
+        // step 8): the last id is the primary.
+        const ids = Array.isArray(a.ids)
+          ? a.ids.filter((x): x is string => typeof x === 'string')
+          : [];
+        if (
+          ids.length > 1 &&
+          (a.entityKind === 'scene_node' || a.entityKind === 'compose_layer')
+        ) {
+          s.setLeftTab(a.entityKind === 'scene_node' ? 'scene' : 'compose');
+          s.setSelection(a.entityKind, ids);
+          break;
+        }
         if (a.entityKind === 'scene_node') {
           s.setLeftTab('scene');
           s.selectNode(id);

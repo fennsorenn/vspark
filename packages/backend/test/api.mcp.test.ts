@@ -48,7 +48,8 @@ describe('MCP server', () => {
     const ann = new Map(tools.map((t) => [t.name, t.annotations]));
     for (const [name, a] of ann) {
       expect(a?.openWorldHint, name).toBe(false);
-      if (/^(list|get|lookup)_/.test(name)) expect(a?.readOnlyHint, name).toBe(true);
+      if (/^(list|get|lookup)_/.test(name))
+        expect(a?.readOnlyHint, name).toBe(true);
       if (/^(delete|clear|update|set)_/.test(name)) {
         expect(a?.readOnlyHint, name).toBe(false);
         expect(a?.destructiveHint, name).toBe(true);
@@ -218,6 +219,21 @@ describe('MCP server', () => {
     expect(text(res).toLowerCase()).toContain('error');
   });
 
+  it('ui_select_entity needs an id, and several ids only for nodes or layers', async () => {
+    const none = (await mcp.callTool({
+      name: 'ui_select_entity',
+      arguments: { sessionId: 's', entityKind: 'scene_node' },
+    })) as { isError?: boolean; content: { type: string; text?: string }[] };
+    expect(none.isError).toBe(true);
+    expect(text(none)).toContain('`id` or `ids`');
+    const scenes = (await mcp.callTool({
+      name: 'ui_select_entity',
+      arguments: { sessionId: 's', entityKind: 'scene', ids: ['a', 'b'] },
+    })) as { isError?: boolean; content: { type: string; text?: string }[] };
+    expect(scenes.isError).toBe(true);
+    expect(text(scenes)).toContain('scene_node or compose_layer');
+  });
+
   it('wires a logic graph via the two-step create + set descriptor', async () => {
     const proj = (await request(app).post('/api/projects').send({ name: 'P' }))
       .body.data;
@@ -373,7 +389,12 @@ describe('assistant config API', () => {
   it('never leaks the api key and redacts to hasApiKey', async () => {
     await request(app)
       .put('/api/assistant-config')
-      .send({ enabled: true, baseUrl: 'http://x', model: 'm', apiKey: 'secret' })
+      .send({
+        enabled: true,
+        baseUrl: 'http://x',
+        model: 'm',
+        apiKey: 'secret',
+      })
       .expect(200);
     const res = await request(app).get('/api/config').expect(200);
     expect(res.body.data.assistant.hasApiKey).toBe(true);
