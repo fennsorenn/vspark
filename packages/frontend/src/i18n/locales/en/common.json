@@ -22,6 +22,8 @@
   },
   "selection": {
     "showing": "{{count}} selected — showing {{name}}",
-    "duplicateFailed": "Couldn't duplicate the selection."
+    "duplicateFailed": "Couldn't duplicate the selection.",
+    "allTransform": "Transform changes apply to all {{count}}.",
+    "allMost": "Changes apply to all {{count}} (except the name and text fields)."
   }
 }

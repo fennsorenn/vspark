@@ -22,6 +22,8 @@
   },
   "selection": {
     "showing": "{{count}} ausgewählt – angezeigt: {{name}}",
-    "duplicateFailed": "Die Auswahl konnte nicht dupliziert werden."
+    "duplicateFailed": "Die Auswahl konnte nicht dupliziert werden.",
+    "allTransform": "Änderungen an der Transformation gelten für alle {{count}}.",
+    "allMost": "Änderungen gelten für alle {{count}} (außer Name und Textfeldern)."
   }
 }

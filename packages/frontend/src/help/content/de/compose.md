@@ -64,9 +64,15 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   heraus; **Umschalt-Klick** wählt alle Ebenen zwischen der zuletzt
   angeklickten und dieser aus, so wie die Liste sie zeigt. **Strg+A** wählt
   alle Ebenen dieser Compose-Szene aus, **Esc** hebt die Auswahl auf.
-- Die Vorschau umrandet jede ausgewählte Ebene. Die Griffe zum Verschieben,
-  Skalieren und Drehen gehören zur zuletzt angeklickten Ebene, und das
-  Eigenschaften-Panel zeigt ebenfalls diese („3 ausgewählt – angezeigt: …“).
+- Die Vorschau umrandet jede ausgewählte Ebene und zeichnet einen
+  gestrichelten Rahmen um alle. Ziehen in der Vorschau verschiebt alle
+  gemeinsam (gesperrte Ebenen bleiben, wo sie sind), und **Strg+Z** macht es
+  in einem Schritt rückgängig. Die Griffe zum Skalieren und Drehen gehören zur
+  zuletzt angeklickten Ebene.
+- Das Eigenschaften-Panel zeigt ebenfalls diese („3 ausgewählt – angezeigt:
+  …“). Sind alle ausgewählten Ebenen von derselben Art, gilt eine Änderung
+  dort für alle – nur der Wert, den du geändert hast, ihre übrigen
+  Einstellungen bleiben. Name und Textfelder bleiben je Ebene.
 - **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
   ausgewählten Ebenen nach einer einzigen Rückfrage – und wenn einige davon
   andere Ebenen enthalten, entscheidest du einmal für alle: diese mitlöschen

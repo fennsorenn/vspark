@@ -4,7 +4,8 @@ import {
   useEditorStore,
   type ComposeLayerRecord,
 } from '../../store/editorStore';
-import { startDrag } from './composeLayerInteractions';
+import { startDrag, startDragMany } from './composeLayerInteractions';
+import { topmostIds } from '../../store/listSelection';
 import { cyclePickAt } from './composePickCycle';
 import {
   composeSceneStartDrag,
@@ -224,7 +225,24 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
     if (composeSceneStartDrag(store.selectedNodeId, x, y, pointerId)) return;
   }
 
-  // 2. Move the selected compose layer from anywhere.
+  // 2. Move the selected compose layer from anywhere — several selected
+  //    move together (multi-select step 7).
+  const many = store.selections.compose_layer?.ids;
+  if (
+    store.selectedComposeLayerId &&
+    many &&
+    many.length > 1 &&
+    many.includes(store.selectedComposeLayerId)
+  ) {
+    const all = composeLayersNow();
+    const byId = new Map(all.map((l) => [l.id, l]));
+    const items = topmostIds(many, (id) => byId.get(id)?.parentId ?? null)
+      .map((id) => byId.get(id))
+      .filter((l): l is ComposeLayerRecord => !!l)
+      .map((layer) => ({ layer, frame: parentFrameFor(layer) }));
+    startDragMany({ clientX: x, clientY: y }, items);
+    return;
+  }
   if (store.selectedComposeLayerId) {
     const layer = composeLayersNow().find(
       (l) => l.id === store.selectedComposeLayerId

@@ -50,8 +50,14 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
   angeklickten und diesem aus, so wie die Liste sie zeigt. **Strg+A** wählt
   alle angezeigten Knoten der aktiven Szene aus, **Esc** hebt die Auswahl
   auf. Ein Klick auf einen ausgewählten Knoten lässt ihn ausgewählt.
-- Das Gizmo in der 3D-Ansicht und der **Eigenschaften**-Bereich folgen dem
-  zuletzt angeklickten Knoten („3 ausgewählt – angezeigt: …“).
+- Das Gizmo in der 3D-Ansicht sitzt in der Mitte aller ausgewählten Knoten:
+  Verschiebst, drehst oder skalierst du es, passiert dasselbe mit jedem von
+  ihnen, um diese Mitte herum, und **Strg+Z** macht es in einem Schritt
+  rückgängig.
+- Der **Eigenschaften**-Bereich zeigt den zuletzt angeklickten Knoten („3
+  ausgewählt – angezeigt: …“). Sind alle ausgewählten Knoten von derselben
+  Art, gilt eine Änderung an Position, Drehung oder Skalierung dort für alle –
+  nur der Wert, den du geändert hast.
 - **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
   ausgewählten Knoten nach einer einzigen Rückfrage – und wenn einige davon
   Unterknoten haben, entscheidest du einmal für alle: diese mitlöschen oder
