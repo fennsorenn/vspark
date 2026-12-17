@@ -44,7 +44,17 @@
     "failDelete": "Failed to delete node",
     "failMove": "Failed to move node",
     "failCopy": "Failed to copy node (serialize)",
-    "failPaste": "Failed to paste node"
+    "failPaste": "Failed to paste node",
+    "multi": {
+      "deleteTitle": "Delete {{count}} nodes",
+      "deleteConfirm_one": "Delete {{count}} node?",
+      "deleteConfirm_other": "Delete {{count}} nodes?",
+      "branchMsg_one": "One of them has children. What should happen to them?",
+      "branchMsg_other": "{{count}} of them have children. What should happen to them?",
+      "skippedParts_one": "{{count}} selected node is part of a composite and stays.",
+      "skippedParts_other": "{{count}} selected nodes are parts of a composite and stay.",
+      "ctxDelete": "Delete {{count}} nodes"
+    }
   },
   "bones": {
     "expand": "Expand all bones",

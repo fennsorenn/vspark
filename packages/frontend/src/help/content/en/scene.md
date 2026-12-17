@@ -38,6 +38,24 @@ logic.
 Right-click a **scene** row to add a node, or paste a copied node or logic graph,
 at the scene's top level.
 
+## Selecting several nodes {#select-nodes}
+
+- **Click** a node to select it; **Ctrl-click** (**⌘-click** on a Mac) adds a
+  node or takes it out again; **Shift-click** selects every node between the
+  last one you clicked and this one, as the list shows them. **Ctrl+A**
+  selects all shown nodes of the active scene, **Esc** clears the selection.
+  Clicking a selected node keeps it selected.
+- The gizmo in the 3D view and the **Properties** panel follow the node you
+  clicked last ("3 selected — showing …").
+- **Delete** (the key or the right-click menu) removes all selected nodes
+  after one question — and if some of them have children, one choice for
+  all: delete those too, or keep them. **Ctrl+Z** brings everything back in
+  one step. Parts of a composite stay where they are.
+- **Drag** one of the selected nodes onto another node to make them all its
+  children, or between rows to move them all to that level — within the same
+  scene. **Ctrl+Z** undoes it in one step. Copying several nodes at once is
+  not available yet — Ctrl+C and a Ctrl-drag copy the node you clicked last.
+
 ## Cameras {#cameras}
 
 The camera decides what your viewers see. You can position it, point it at your

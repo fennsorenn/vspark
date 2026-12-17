@@ -42,7 +42,7 @@
   "components/editor/PluginsPanel.tsx": "dffb75d9f153",
   "components/editor/PresetLibrary.tsx": "3a3364d4e83c",
   "components/editor/PropertiesPanel.tsx": "57a02f795731",
-  "components/editor/SceneGraph.tsx": "2aca143057c7",
+  "components/editor/SceneGraph.tsx": "f69f257250f2",
   "components/editor/SettingsWindow.tsx": "7a80ebad8516",
   "components/editor/signal/NodePalette.tsx": "758b37aa1035",
   "components/editor/signal/SignalNodeCard.tsx": "5ca7d0d99ff4",

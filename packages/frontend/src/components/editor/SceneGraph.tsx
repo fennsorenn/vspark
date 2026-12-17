@@ -88,6 +88,9 @@ import {
   partDeleteBlocked,
 } from '../../mesh/composites';
 import { CompositeTag } from './composites/CompositeTag';
+import { selectModeOf } from '../../store/listSelection';
+import { commitNodesMove } from '../../mesh/elementBatch';
+import { useDeleteElement } from '../../hooks/useDeleteElement';
 
 /** Inline scene-node kind icon (lucide), replacing the old emoji map. */
 function KindIcon({ kind, size = 14 }: { kind: string; size?: number }) {
@@ -1872,7 +1875,11 @@ function LogicListPanel() {
     return projectActions
       .filter((a) => graphs.has(a.id))
       .map((a) => ({ action: a, graph: graphs.get(a.id)! }))
-      .sort((x, y) => Number(x.action.kind !== ACTION_KIND) - Number(y.action.kind !== ACTION_KIND));
+      .sort(
+        (x, y) =>
+          Number(x.action.kind !== ACTION_KIND) -
+          Number(y.action.kind !== ACTION_KIND)
+      );
   }, [storeLogic, projectActions]);
 
   const handleToggleScopedEnabled = (g: ScopedLogicRecord) => {
@@ -2278,7 +2285,9 @@ function LogicListPanel() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {tActions(actionTitleKey(action) ?? kindKey(action.kind, 'label'))}
+                    {tActions(
+                      actionTitleKey(action) ?? kindKey(action.kind, 'label')
+                    )}
                     {on ? '' : ' ' + t('logic.disabled')}
                   </div>
                 </div>
@@ -2439,6 +2448,19 @@ export function SceneGraph() {
   const assets = useAssets();
   const scenes = useScenes();
   const allNodes = useSceneNodes();
+  // Multi-selection (plan: dev-notes/plans/multi-select.md): the selected
+  // nodes, the rows' visual order (read from the tree as rendered, so
+  // collapsed branches are left out), and the nodes a drag carries.
+  const selectedNodeIds = useEditorStore((s) => s.selections.scene_node?.ids);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const rowOrder = () =>
+    Array.from(
+      treeRef.current?.querySelectorAll<HTMLElement>('.vs-node-row') ?? []
+    )
+      .map((el) => el.dataset.attachId ?? '')
+      .filter(Boolean);
+  const dragMany = useRef<string[] | null>(null);
+  const { deleteSceneNodes } = useDeleteElement();
 
   const dockTab = useEditorStore((s) => s.leftTab);
   const setDockTab = useEditorStore((s) => s.setLeftTab);
@@ -2716,6 +2738,16 @@ export function SceneGraph() {
   const handleDragStart = (e: React.DragEvent, nodeId: string) => {
     e.stopPropagation();
     setDragNodeId(nodeId);
+    // A selected row drags the selection (a plain move within the scene;
+    // copying several waits for multi-root presets); any other row is
+    // selected alone first.
+    const sel = useEditorStore.getState().selections.scene_node?.ids ?? [];
+    if (sel.length > 1 && sel.includes(nodeId)) dragMany.current = sel;
+    else {
+      dragMany.current = null;
+      if (!sel.includes(nodeId))
+        useEditorStore.getState().select('scene_node', nodeId, 'replace');
+    }
     // Allow both so the cursor can switch to a copy affordance when Ctrl/⌘
     // is held over a drop target (see the row/scene onDragOver handlers).
     e.dataTransfer.effectAllowed = 'copyMove';
@@ -2753,6 +2785,26 @@ export function SceneGraph() {
   ) => {
     const dragged = nodes.find((n) => n.id === draggedId);
     if (!dragged) return;
+    // Several selected nodes, moved within their scene: one undo action.
+    const many = dragMany.current;
+    dragMany.current = null;
+    if (
+      many &&
+      !copy &&
+      many.every(
+        (id) =>
+          nodes.find((n) => n.id === id)?.rootSceneNodeId === targetSceneId
+      )
+    ) {
+      if (many.includes(parentId ?? '')) return;
+      if (commitNodesMove(many, parentId, bone).length && parentId)
+        setCollapsedNodes((s) => {
+          const n = new Set(s);
+          n.delete(parentId);
+          return n;
+        });
+      return;
+    }
     // Never drop a node into itself or its own subtree.
     if (isSelfOrDescendant(draggedId, parentId)) return;
     const sameScene = dragged.rootSceneNodeId === targetSceneId;
@@ -2870,7 +2922,8 @@ export function SceneGraph() {
   };
 
   const renderNode = (node: StageObject, depth = 0) => {
-    const isSelected = selectedNodeId === node.id;
+    const isSelected =
+      selectedNodeId === node.id || !!selectedNodeIds?.includes(node.id);
     const isHidden = node.hidden ?? false;
     // Projected (remote) inner nodes are hidden from the tree — only the opaque
     // remote_object container they live under is shown + editable. Exception
@@ -2958,14 +3011,24 @@ export function SceneGraph() {
             borderBottom:
               dropZone === 'after' ? '2px solid #4a8' : '2px solid transparent',
           }}
-          onClick={() => {
+          aria-selected={isSelected}
+          onClick={(e) => {
             if (node.rootSceneNodeId !== activeSceneId)
               setActiveScene(node.rootSceneNodeId);
-            selectNode(isSelected ? null : node.id);
+            // A plain click selects only this row (user decision
+            // 2026-12-17: no more "click again to deselect").
+            useEditorStore
+              .getState()
+              .select('scene_node', node.id, selectModeOf(e), rowOrder());
             setSceneSelected(false);
           }}
           onContextMenu={(e) => {
             e.preventDefault();
+            const sel = useEditorStore.getState().selections.scene_node?.ids;
+            if (!sel?.includes(node.id))
+              useEditorStore
+                .getState()
+                .select('scene_node', node.id, 'replace');
             setCtxMenu({ nodeId: node.id, x: e.clientX, y: e.clientY });
           }}
         >
@@ -3679,9 +3742,41 @@ export function SceneGraph() {
 
           {/* Scene roots */}
           <div
-            style={{ flex: 1, overflowY: 'auto', padding: '4px 0' }}
+            ref={treeRef}
+            tabIndex={-1}
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '4px 0',
+              outline: 'none',
+            }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDropOnRoot}
+            onKeyDown={(e) => {
+              const target = e.target as HTMLElement;
+              if (target.closest('input, textarea, [contenteditable="true"]'))
+                return;
+              if (e.key === 'Escape' && (selectedNodeIds?.length ?? 0) > 0) {
+                e.stopPropagation();
+                useEditorStore.getState().clearSelection('scene_node');
+              } else if (
+                (e.ctrlKey || e.metaKey) &&
+                e.key.toLowerCase() === 'a'
+              ) {
+                // All shown objects of the active scene.
+                e.preventDefault();
+                const inScene = new Set(
+                  nodes
+                    .filter((n) => n.rootSceneNodeId === activeSceneId)
+                    .map((n) => n.id)
+                );
+                useEditorStore.getState().setSelection(
+                  'scene_node',
+                  rowOrder().filter((id) => inScene.has(id))
+                );
+                setSceneSelected(false);
+              }
+            }}
           >
             {scenes.length === 0 ? (
               <div
@@ -3700,23 +3795,47 @@ export function SceneGraph() {
           </div>
 
           {/* Context menu */}
-          {ctxMenu && (
-            <SceneNodeContextMenu
-              menu={ctxMenu}
-              nodes={nodes}
+          {ctxMenu &&
+          (selectedNodeIds?.length ?? 0) > 1 &&
+          selectedNodeIds!.includes(ctxMenu.nodeId) ? (
+            // Several selected: only what acts on all of them (user
+            // decision 2026-12-17).
+            <ContextMenu
+              x={ctxMenu.x}
+              y={ctxMenu.y}
               onClose={() => setCtxMenu(null)}
-              onAddChild={(parentId, type) => handleAdd(type, parentId)}
-              onReparent={(id, newParentId) => handleReparent(id, newParentId)}
-              onUnparent={(id) => handleReparent(id, null, null)}
-              onDelete={handleDelete}
-              onCopy={(id) => void handleCopyNode(id)}
-              onPasteNode={(parentId) =>
-                void handlePasteNodeAsChild(parentId, null)
-              }
-              onPasteLogic={(id) => void handlePasteLogicAtNode(id)}
-              canPasteNode={canPasteSceneNodeClipboard}
-              canPasteLogic={canPasteLogicClipboard}
+              items={[
+                {
+                  kind: 'item',
+                  label: t('nodes.multi.ctxDelete', {
+                    count: selectedNodeIds!.length,
+                  }),
+                  danger: true,
+                  onClick: () => void deleteSceneNodes(selectedNodeIds!),
+                },
+              ]}
             />
+          ) : (
+            ctxMenu && (
+              <SceneNodeContextMenu
+                menu={ctxMenu}
+                nodes={nodes}
+                onClose={() => setCtxMenu(null)}
+                onAddChild={(parentId, type) => handleAdd(type, parentId)}
+                onReparent={(id, newParentId) =>
+                  handleReparent(id, newParentId)
+                }
+                onUnparent={(id) => handleReparent(id, null, null)}
+                onDelete={handleDelete}
+                onCopy={(id) => void handleCopyNode(id)}
+                onPasteNode={(parentId) =>
+                  void handlePasteNodeAsChild(parentId, null)
+                }
+                onPasteLogic={(id) => void handlePasteLogicAtNode(id)}
+                canPasteNode={canPasteSceneNodeClipboard}
+                canPasteLogic={canPasteLogicClipboard}
+              />
+            )
           )}
           {sceneCtxMenu && (
             <SceneContextMenu

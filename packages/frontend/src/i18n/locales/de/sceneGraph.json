@@ -44,7 +44,17 @@
     "failDelete": "Knoten konnte nicht gelöscht werden",
     "failMove": "Knoten konnte nicht verschoben werden",
     "failCopy": "Knoten konnte nicht kopiert werden (Serialisierung)",
-    "failPaste": "Knoten konnte nicht eingefügt werden"
+    "failPaste": "Knoten konnte nicht eingefügt werden",
+    "multi": {
+      "deleteTitle": "{{count}} Knoten löschen",
+      "deleteConfirm_one": "{{count}} Knoten löschen?",
+      "deleteConfirm_other": "{{count}} Knoten löschen?",
+      "branchMsg_one": "Einer davon hat untergeordnete Elemente. Was soll damit geschehen?",
+      "branchMsg_other": "{{count}} davon haben untergeordnete Elemente. Was soll damit geschehen?",
+      "skippedParts_one": "{{count}} ausgewählter Knoten gehört zu einem Widget und bleibt erhalten.",
+      "skippedParts_other": "{{count}} ausgewählte Knoten gehören zu einem Widget und bleiben erhalten.",
+      "ctxDelete": "{{count}} Knoten löschen"
+    }
   },
   "bones": {
     "expand": "Alle Knochen einblenden",
