@@ -72,7 +72,11 @@ import {
   initMeshProjectArchive,
   resetMeshProjectArchive,
 } from './projectArchiveCommands.js';
-import { initMeshThemeFiles, resetMeshThemeFiles } from './themeFileCommands.js';
+import {
+  initMeshThemeFiles,
+  resetMeshThemeFiles,
+} from './themeFileCommands.js';
+import { initMeshLibrary, resetMeshLibrary } from './libraryCommands.js';
 import {
   initMeshHotkeyCommands,
   resetMeshHotkeyCommands,
@@ -627,8 +631,7 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'look',
     clients: TAB_AUTHORED,
     table: 'looks',
-    persists: (d) =>
-      ownProject(d.projectId) && rowExists('themes', d.themeId),
+    persists: (d) => ownProject(d.projectId) && rowExists('themes', d.themeId),
   },
   {
     // A project of this install: name, description and the active switch
@@ -897,6 +900,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshObsCommands(peer);
   initMeshProjectArchive(peer);
   initMeshThemeFiles(peer);
+  initMeshLibrary(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
   initAudioOutput(peer);
@@ -934,6 +938,7 @@ export function resetBackendMesh(): void {
   resetMeshObsCommands();
   resetMeshProjectArchive();
   resetMeshThemeFiles();
+  resetMeshLibrary();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetAudioOutput();

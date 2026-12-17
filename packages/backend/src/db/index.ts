@@ -82,6 +82,7 @@ import m059 from './migrations/059_themes_looks.js';
 import m060 from './migrations/060_frame_looks.js';
 import m061 from './migrations/061_widget_looks.js';
 import m062 from './migrations/062_theme_files.js';
+import m063 from './migrations/063_theme_assets.js';
 
 const { Database } = nodeSqliteWasm as unknown as {
   Database: typeof DatabaseType;
@@ -167,6 +168,7 @@ const MIGRATIONS: Migration[] = [
   { name: '060_frame_looks.ts', run: m060 },
   { name: '061_widget_looks.ts', run: m061 },
   { name: '062_theme_files.sql', sql: m062 },
+  { name: '063_theme_assets.sql', sql: m063 },
 ];
 
 // Thin wrapper so call sites can use .run(a, b, c) spread syntax.

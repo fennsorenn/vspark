@@ -247,6 +247,9 @@ export const MODELS = {
   project_archive: { channels: [CONTROL] },
   // Theme file export / import requests (themes plan phase 6).
   theme_file: { channels: [CONTROL] },
+  // File and preset library requests: copy a file, a preset from a payload
+  // (theme assets plan).
+  library_command: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -296,4 +299,5 @@ export const TAB_MODELS: readonly ModelName[] = [
   'hotkey_command',
   'project_archive',
   'theme_file',
+  'library_command',
 ];

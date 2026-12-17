@@ -1149,14 +1149,15 @@ defineResource({
       vars: parseJson(r.vars, {}),
       defaults: parseJson(r.defaults, {}),
       presets: parseJson(r.presets, {}),
+      assets: parseJson(r.assets, {}),
     };
   },
   save: (dto) => {
     const d = dto as Record<string, unknown>;
     getDb()
       .prepare(
-        `INSERT INTO themes (id, project_id, name, source_id, version, sort_key, own, vars, defaults, presets)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO themes (id, project_id, name, source_id, version, sort_key, own, vars, defaults, presets, assets)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            project_id = excluded.project_id,
            name       = excluded.name,
@@ -1167,6 +1168,7 @@ defineResource({
            vars       = excluded.vars,
            defaults   = excluded.defaults,
            presets    = excluded.presets,
+           assets     = excluded.assets,
            updated_at = datetime('now')`
       )
       .run(
@@ -1179,7 +1181,8 @@ defineResource({
         d.own ? 1 : 0,
         JSON.stringify(d.vars ?? {}),
         JSON.stringify(d.defaults ?? {}),
-        JSON.stringify(d.presets ?? {})
+        JSON.stringify(d.presets ?? {}),
+        JSON.stringify(d.assets ?? {})
       );
   },
   remove: (id) => {
