@@ -87,3 +87,26 @@ Wenn eine Schaltfläche auf einer Karte nicht erscheint, überprüfe, ob das
 richtige Objekt in der Szene ausgewählt ist. Zum Beispiel wird die
 **Anwenden**-Schaltfläche für eine Animation nur angezeigt, wenn ein Avatar
 oder ein Modell ausgewählt ist.
+
+## Mehrere Dateien auswählen {#select}
+
+Im Assets-Bereich kannst du mit mehreren Dateien gleichzeitig arbeiten:
+
+- **Klicke** auf eine Karte, um sie auszuwählen. Mit **Strg-Klick**
+  (**⌘-Klick** auf dem Mac) fügst du eine Karte hinzu oder nimmst sie wieder
+  heraus; **Umschalt-Klick** wählt alle Karten zwischen der zuletzt
+  angeklickten und dieser aus. **Strg+A** wählt alle angezeigten Karten aus.
+- Klicke auf eine freie Stelle oder drücke **Esc**, um die Auswahl
+  aufzuheben.
+- **Ziehe** eine der ausgewählten Karten auf den Abschnitt eines Themes, um
+  alle dorthin zu verschieben; halte beim Ablegen **Strg** gedrückt, um sie
+  stattdessen zu kopieren.
+- **Rechtsklicke** auf eine ausgewählte Karte: **Verschieben nach**,
+  **Kopieren nach** und **Löschen** gelten für alle ausgewählten Dateien.
+- **Strg+Z** macht das Verschieben oder Kopieren mehrerer Dateien in einem
+  Schritt rückgängig (beim Kopieren werden die Kopien wieder gelöscht).
+  Löschen lässt sich nicht rückgängig machen, deshalb fragt vspark vorher
+  nach.
+- Ausgewählt bleiben nur die Karten, die du siehst: Ein Tab-Wechsel, eine
+  Suche oder ein eingeklappter Abschnitt hebt die Auswahl der verborgenen
+  Karten auf.

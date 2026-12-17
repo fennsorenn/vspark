@@ -28,14 +28,18 @@ import { PresetLibrary } from './PresetLibrary';
 import { LooksLibrary } from '../looks/LooksLibrary';
 import { CreatePalette } from './CreatePalette';
 import { AssetThumb } from './AssetThumb';
-import { DND_ASSET, assetDrag } from './dnd';
+import { DND_ASSET, DND_ASSETS, assetDrag } from './dnd';
 import { ThemeSections } from './ThemeSections';
 import {
   assetOwners,
-  copyAsset,
-  moveAsset,
+  copyAssets,
+  deleteAssets,
+  moveAssets,
   sectionsOf,
 } from '../../mesh/themeAssets';
+import { useListSelection } from '../../hooks/useListSelection';
+import { useConfirm } from '../DialogProvider';
+import type { ContextMenuItem } from './ContextMenu';
 import { useLooks, useThemes } from '../../mesh/looks';
 import {
   applyFrameImage,
@@ -229,6 +233,73 @@ export function AssetManager() {
   const images = assets.filter((a) => a.kind === 'image');
   const videos = assets.filter((a) => a.kind === 'video');
   const audioAssets = assets.filter((a) => a.kind === 'audio');
+
+  // The file tabs' cards, as shown: the tab's files matching the search,
+  // grouped by theme. `fileOrder` is their visual order (collapsed sections
+  // left out) — the order Shift-click ranges and Ctrl+A follow.
+  const tabFiles =
+    tab === 'models'
+      ? models
+      : tab === 'animations'
+        ? animations
+        : tab === 'images'
+          ? images
+          : tab === 'videos'
+            ? videos
+            : tab === 'audio'
+              ? audioAssets
+              : [];
+  const fileQuery = assetQuery.trim().toLowerCase();
+  const fileList = fileQuery
+    ? tabFiles.filter((a) => a.name.toLowerCase().includes(fileQuery))
+    : tabFiles;
+  const fileSections = sectionsOf(
+    fileList,
+    (a) => owners.get(a.id),
+    themes,
+    editedThemeId
+  );
+  const collapsed = useEditorStore((s) => s.collapsedSections);
+  const fileOrderKey = (
+    fileSections.some((s) => s.theme)
+      ? fileSections.filter(
+          (s) => !collapsed.includes(s.theme?.id ?? '__project')
+        )
+      : fileSections
+  )
+    .flatMap((s) => s.items.map((a) => a.id))
+    .join('\n');
+  const fileOrder = useMemo(
+    () => (fileOrderKey ? fileOrderKey.split('\n') : []),
+    [fileOrderKey]
+  );
+  const fileSel = useListSelection('asset', fileOrder);
+  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  // Only what is shown stays selected (another tab, a search, a collapsed
+  // section or a deleted file drops out).
+  useEffect(() => {
+    const shown = new Set(fileOrder);
+    pruneSelection('asset', (id) => shown.has(id));
+  }, [fileOrder, pruneSelection]);
+  const confirm = useConfirm();
+  /** The files an action on `id` covers: the selection when `id` is in it. */
+  const filesFor = (id: string) =>
+    fileSel.isSelected(id) ? fileSel.ids : [id];
+  const deleteFiles = async (ids: readonly string[]) => {
+    const one = ids.length === 1 ? assets.find((a) => a.id === ids[0]) : null;
+    const ok = await confirm({
+      title: t('selection.confirmTitle'),
+      message: one
+        ? t('selection.confirmOne', { name: one.name })
+        : t('selection.confirmMany', { count: ids.length }),
+      confirmLabel: t('selection.confirmLabel'),
+      danger: true,
+    });
+    if (!ok) return;
+    deleteAssets(ids).catch((e: unknown) =>
+      alert(e instanceof Error ? e.message : t('alerts.deleteFailed'))
+    );
+  };
 
   // ── Live2D bundle ingestion ────────────────────────────────────────────────
   //
@@ -784,7 +855,7 @@ export function AssetManager() {
 
   const handleDelete = async (asset: AssetFile) => {
     try {
-      await api.deleteAsset(asset.id);
+      await deleteAssets([asset.id]);
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : t('alerts.deleteFailed'));
     }
@@ -1496,20 +1567,8 @@ export function AssetManager() {
             tab === 'videos' ||
             tab === 'audio') &&
             (() => {
-              const all =
-                tab === 'models'
-                  ? models
-                  : tab === 'animations'
-                    ? animations
-                    : tab === 'images'
-                      ? images
-                      : tab === 'videos'
-                        ? videos
-                        : audioAssets;
-              const q = assetQuery.trim().toLowerCase();
-              const list = q
-                ? all.filter((a) => a.name.toLowerCase().includes(q))
-                : all;
+              const all = tabFiles;
+              const list = fileList;
               if (all.length === 0)
                 return (
                   <div
@@ -1561,16 +1620,41 @@ export function AssetManager() {
               const renderCard = (asset: AssetFile) => (
                 <div
                   key={asset.id}
+                  className={
+                    fileSel.isSelected(asset.id)
+                      ? 'vs-asset-card vs-asset-card-selected'
+                      : 'vs-asset-card'
+                  }
+                  aria-selected={fileSel.isSelected(asset.id)}
                   data-attach-kind="asset"
                   data-attach-id={asset.id}
                   data-attach-name={asset.name}
                   data-attach-url={asset.url}
-                  style={{ ...cardStyle, cursor: 'grab' }}
+                  style={{
+                    ...cardStyle,
+                    cursor: 'grab',
+                    ...(fileSel.isSelected(asset.id)
+                      ? {
+                          background: '#1c2a36',
+                          border: '1px solid #4a8ac0',
+                        }
+                      : {}),
+                  }}
                   draggable
-                  title={t('card.dragHint')}
+                  title={`${t('card.dragHint')}\n${t('selection.hint')}`}
+                  onClick={(e) => {
+                    // The card's own buttons act on that one file.
+                    if ((e.target as HTMLElement).closest('button')) return;
+                    fileSel.onItemClick(e, asset.id);
+                  }}
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'copyMove';
+                    // Dragging a selected card drags the selection; any
+                    // other card is selected alone first.
+                    fileSel.ensureSelected(asset.id);
+                    const ids = filesFor(asset.id);
                     e.dataTransfer.setData(DND_ASSET, asset.id);
+                    e.dataTransfer.setData(DND_ASSETS, JSON.stringify(ids));
                     assetDrag.current = { id: asset.id, kind: asset.kind };
                   }}
                   onDragEnd={() => {
@@ -1996,38 +2080,100 @@ export function AssetManager() {
                   </div>
                 </div>
               );
-              const place = (id: string, to: string | null, copy: boolean) => {
+              const place = (
+                ids: readonly string[],
+                to: string | null,
+                copy: boolean
+              ) => {
                 if (copy)
-                  copyAsset(id, to).catch((e: unknown) =>
+                  copyAssets(ids, to).catch((e: unknown) =>
                     alert(
                       e instanceof Error ? e.message : t('alerts.copyFailed')
                     )
                   );
-                else moveAsset(id, to);
+                else moveAssets(ids, to);
+              };
+              const droppedIds = (data: DataTransfer): string[] => {
+                try {
+                  const ids = JSON.parse(data.getData(DND_ASSETS)) as unknown;
+                  if (Array.isArray(ids) && ids.length)
+                    return ids.filter(
+                      (x): x is string => typeof x === 'string'
+                    );
+                } catch {
+                  /* a single file */
+                }
+                const id = data.getData(DND_ASSET);
+                return id ? [id] : [];
+              };
+              const deleteEntry = (a: AssetFile): ContextMenuItem[] => {
+                const ids = filesFor(a.id);
+                return [
+                  { kind: 'divider' },
+                  {
+                    kind: 'item',
+                    danger: true,
+                    label:
+                      ids.length > 1
+                        ? t('selection.deleteN', { count: ids.length })
+                        : t('selection.delete'),
+                    onClick: () => void deleteFiles(ids),
+                  },
+                ];
               };
               return (
-                <ThemeSections
-                  sections={sectionsOf(
-                    list,
-                    (a) => owners.get(a.id),
-                    themes,
-                    editedThemeId
-                  )}
-                  renderItem={renderCard}
-                  accepts={(types) => types.includes(DND_ASSET)}
-                  onDrop={(to, copy, data) => {
-                    const id = data.getData(DND_ASSET);
-                    if (id) place(id, to, copy);
+                <div
+                  className="vs-asset-grid"
+                  tabIndex={-1}
+                  style={{ outline: 'none' }}
+                  onClick={(e) => {
+                    // A click on empty space clears the selection.
+                    if (
+                      !(e.target as HTMLElement).closest(
+                        '[data-attach-kind="asset"], button'
+                      )
+                    )
+                      fileSel.clear();
                   }}
-                  onPlace={(a, to, copy) => place(a.id, to, copy)}
-                  itemKey={(a) => a.id}
-                  labels={{
-                    theme: (name) => t('sections.theme', { name }),
-                    project: t('sections.project'),
-                    emptyTheme: t('sections.emptyTheme'),
-                    help: t('sections.help'),
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && fileSel.ids.length) {
+                      e.stopPropagation();
+                      fileSel.clear();
+                    } else if (
+                      (e.ctrlKey || e.metaKey) &&
+                      e.key.toLowerCase() === 'a'
+                    ) {
+                      e.preventDefault();
+                      fileSel.selectAll();
+                    } else if (e.key === 'Delete' && fileSel.ids.length) {
+                      // The files, not the selected scene element.
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void deleteFiles(fileSel.ids);
+                    }
                   }}
-                />
+                >
+                  <ThemeSections
+                    sections={fileSections}
+                    renderItem={renderCard}
+                    accepts={(types) => types.includes(DND_ASSET)}
+                    onDrop={(to, copy, data) => {
+                      const ids = droppedIds(data);
+                      if (ids.length) place(ids, to, copy);
+                    }}
+                    onPlace={(a, to, copy) => place(filesFor(a.id), to, copy)}
+                    itemKey={(a) => a.id}
+                    onItemMenu={(a) => fileSel.ensureSelected(a.id)}
+                    menuCount={(a) => filesFor(a.id).length}
+                    extraMenuItems={deleteEntry}
+                    labels={{
+                      theme: (name) => t('sections.theme', { name }),
+                      project: t('sections.project'),
+                      emptyTheme: t('sections.emptyTheme'),
+                      help: t('sections.help'),
+                    }}
+                  />
+                </div>
               );
             })()}
         </div>

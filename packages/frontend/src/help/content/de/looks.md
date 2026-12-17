@@ -157,7 +157,9 @@ den eigenen Dateien und Vorlagen des Projekts einen Abschnitt pro Theme.
   Vorlage zu verschieben verschiebt ihre Dateien nicht.
 - Oder klicke mit der rechten Maustaste auf eine Datei oder Vorlage:
   **Verschieben nach** und **Kopieren nach** führen das Projekt und jedes
-  Theme auf.
+  Theme auf. Wähle vorher mehrere Dateien aus, um sie zusammen zu
+  verschieben oder zu kopieren (siehe
+  [Mehrere Dateien auswählen](topic:assets#select)).
 - Ein Klick auf die Überschrift eines Abschnitts klappt ihn ein; vspark
   merkt sich das.
 - Während du ein Theme (oder eines seiner Designs) bearbeitest, erscheint

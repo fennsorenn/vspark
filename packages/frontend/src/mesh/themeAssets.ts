@@ -7,7 +7,8 @@
  * to at most one theme (user decision 2026-12-17): moving it writes the new
  * owner and clears the old one in one batch; if two themes ever list the same
  * file, the first in theme order owns it. Copies are separate files, made by
- * the server (`library_command` copy_asset). Theme presets live in
+ * the server (`library_command` copy_assets; undoable through a recorded
+ * undo step). Theme presets live in
  * `Theme.presets`; project presets in the project's preset list (REST), and a
  * preset leaving its theme for the project is created there by the server
  * (`library_command` create_preset).
@@ -19,7 +20,7 @@ import { useEditorStore } from '../store/editorStore';
 import * as api from '../api/client';
 import type { AssetFile } from '../api/client';
 import { collectionOf } from './docs';
-import { getMeshHandles, meshBatch } from './peer';
+import { getMeshHandles, meshBatch, meshRecordUndoStep } from './peer';
 import { setThemeField, themesNow } from './looks';
 
 /** Where a file or preset lives: a theme's id, or null for the project. */
@@ -104,26 +105,67 @@ export function pickerGroups<T extends { id: string }>(
   return [own, ...sections];
 }
 
-/** Move a file to a theme (or to the project: `to` null). */
-export function moveAsset(assetId: string, to: Place): void {
+/** Move files to a theme (or to the project: `to` null), as one undo step. */
+export function moveAssets(assetIds: readonly string[], to: Place): void {
   const themes = themesNow();
   meshBatch(() => {
-    for (const t of themes)
-      if (t.id !== to && t.assets?.[assetId])
-        setThemeField(t.id, `assets.${assetId}`, null);
-    if (to) setThemeField(to, `assets.${assetId}`, true);
+    for (const id of assetIds) {
+      for (const t of themes)
+        if (t.id !== to && t.assets?.[id])
+          setThemeField(t.id, `assets.${id}`, null);
+      if (to && !themes.find((t) => t.id === to)?.assets?.[id])
+        setThemeField(to, `assets.${id}`, true);
+    }
   });
 }
 
-/** A separate copy of a file, placed in a theme (or the project). Returns
- *  the copy's id. */
-export async function copyAsset(assetId: string, to: Place): Promise<string> {
+export const moveAsset = (assetId: string, to: Place): void =>
+  moveAssets([assetId], to);
+
+/** Separate copies of files, placed in a theme (or the project), as one
+ *  undo step (user decision 2026-12-17): undo deletes the copies on the
+ *  server, redo copies again under the same ids. Returns the copies' ids. */
+export async function copyAssets(
+  assetIds: readonly string[],
+  to: Place
+): Promise<string[]> {
   const projectId = useEditorStore.getState().projectId;
   if (!projectId) throw new Error('no project');
-  const reply = await sendLibrary({ action: 'copy_asset', projectId, assetId });
-  if (!reply.ok || !reply.newId) throw new Error(reply.message ?? reply.error);
-  if (to) setThemeField(to, `assets.${reply.newId}`, true);
-  return reply.newId;
+  const copies = assetIds.map((from) => ({ from, id: randomUUID() }));
+  const ids = copies.map((c) => c.id);
+  const copy = () => sendLibrary({ action: 'copy_assets', projectId, copies });
+  const reply = await copy();
+  if (!reply.ok) throw new Error(reply.message ?? reply.error);
+  meshBatch(() => {
+    meshRecordUndoStep({
+      undo: () =>
+        void sendLibrary({ action: 'delete_assets', projectId, assetIds: ids }),
+      redo: () =>
+        void copy().then((r) => {
+          if (!r.ok) console.warn('[themeAssets] redo copy failed', r);
+        }),
+    });
+    if (to) for (const id of ids) setThemeField(to, `assets.${id}`, true);
+  });
+  return ids;
+}
+
+/** One file copied (see `copyAssets`). Returns the copy's id. */
+export async function copyAsset(assetId: string, to: Place): Promise<string> {
+  return (await copyAssets([assetId], to))[0];
+}
+
+/** Delete files with their files on disk (a Live2D model's whole folder).
+ *  Not undoable (user decision 2026-12-17: deleting asks first instead). */
+export async function deleteAssets(assetIds: readonly string[]): Promise<void> {
+  const projectId = useEditorStore.getState().projectId;
+  if (!projectId) throw new Error('no project');
+  const reply = await sendLibrary({
+    action: 'delete_assets',
+    projectId,
+    assetIds: [...assetIds],
+  });
+  if (!reply.ok) throw new Error(reply.message ?? reply.error);
 }
 
 // ── Presets ─────────────────────────────────────────────────────────────────

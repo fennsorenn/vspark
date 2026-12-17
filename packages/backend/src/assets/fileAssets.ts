@@ -15,7 +15,9 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  rmSync,
   statSync,
+  unlinkSync,
 } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { getDb } from '../db/index.js';
@@ -29,7 +31,7 @@ import {
   sanitizeStem,
 } from '../routes/shared.js';
 import { extractVrmMetadata } from '../vrm/metadata.js';
-import { assetDoc, putAsset, setAssetMtime } from './store.js';
+import { assetDoc, putAsset, removeAsset, setAssetMtime } from './store.js';
 import { resolveAbsPath } from '../presets/assets.js';
 
 /** SHA-256 of a file, read in chunks (models can be large). */
@@ -95,18 +97,23 @@ function metadataFor(absPath: string) {
 }
 
 export class FileAssetError extends Error {
-  constructor(readonly code: 'not_found' | 'missing_file') {
+  constructor(readonly code: 'not_found' | 'missing_file' | 'id_taken') {
     super(code);
   }
 }
 
-/** A separate copy of a project file, as a new asset of the same project.
- *  Returns the new asset's id. */
-export function copyAsset(projectId: string, assetId: string): string {
+/** A separate copy of a project file, as a new asset of the same project,
+ *  under `id` (new, or one a tab chose — redoing an undone copy brings it
+ *  back under the same id). Returns the new asset's id. */
+export function copyAsset(
+  projectId: string,
+  assetId: string,
+  id: string = randomUUID()
+): string {
   const src = assetDoc(assetId);
   if (!src || src.projectId !== projectId)
     throw new FileAssetError('not_found');
-  const id = randomUUID();
+  if (assetDoc(id)) throw new FileAssetError('id_taken');
   if (isLive2dMime(src.mimeType)) {
     const f = live2dFolderOf(projectId, src.storedPath);
     if (!f || !existsSync(f.dirAbs)) throw new FileAssetError('missing_file');
@@ -144,6 +151,30 @@ export function copyAsset(projectId: string, assetId: string): string {
   });
   setAssetMtime(id, statSync(destAbs).mtimeMs.toString());
   return id;
+}
+
+/** Delete a project file: its row, its file on disk (a Live2D model's whole
+ *  folder) and its cached thumbnail. Used to undo a copy, so the copy's own
+ *  file goes with it and the uploads-folder scan does not bring it back. */
+export function deleteAssetFiles(projectId: string, id: string): void {
+  const doc = assetDoc(id);
+  if (!doc || doc.projectId !== projectId) return;
+  const quiet = (fn: () => void) => {
+    try {
+      fn();
+    } catch {
+      /* already gone */
+    }
+  };
+  const folder = isLive2dMime(doc.mimeType)
+    ? live2dFolderOf(projectId, doc.storedPath)
+    : null;
+  if (folder) quiet(() => rmSync(folder.dirAbs, { recursive: true }));
+  else quiet(() => unlinkSync(resolveAbsPath(doc.storedPath)));
+  quiet(() =>
+    unlinkSync(join(UPLOADS_DIR, projectId, 'thumbnails', `${id}.png`))
+  );
+  removeAsset(id);
 }
 
 /** Ids of the project's files with this content hash (and mime, for Live2D:

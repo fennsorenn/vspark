@@ -173,6 +173,17 @@
     "moveTo": "Verschieben nach",
     "copyTo": "Kopieren nach",
     "collapse": "Einklappen",
-    "expand": "Ausklappen"
+    "expand": "Ausklappen",
+    "moveToN": "{{count}} Elemente verschieben nach",
+    "copyToN": "{{count}} Elemente kopieren nach"
+  },
+  "selection": {
+    "delete": "Löschen",
+    "deleteN": "{{count}} Dateien löschen",
+    "confirmTitle": "Dateien löschen?",
+    "confirmOne": "„{{name}}“ löschen? Das lässt sich nicht rückgängig machen.",
+    "confirmMany": "{{count}} Dateien löschen? Das lässt sich nicht rückgängig machen.",
+    "confirmLabel": "Löschen",
+    "hint": "Klicken zum Auswählen, Strg-Klick zum Hinzufügen oder Entfernen, Umschalt-Klick für einen Bereich."
   }
 }

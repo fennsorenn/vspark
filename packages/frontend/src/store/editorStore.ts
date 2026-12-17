@@ -14,6 +14,15 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
+import {
+  EMPTY_SELECTION,
+  nextSelection,
+  pruneSelection as prune,
+  singleSelection,
+  type ListSelection,
+  type SelectMode,
+  type SelectionKind,
+} from './listSelection';
 
 /** One entry on an avatar's animation timeline (a scheduled_animation doc). */
 /** What a viewer or audio page may play (see EditorState.outputAudio). */
@@ -324,6 +333,11 @@ export interface EditorState {
    *  state, merged over the documents by mesh/nodes.ts. */
   liveNodes: Record<string, Record<string, number>>;
   selectedNodeId: string | null;
+  /** Multi-selection per list (store/listSelection.ts). For scene nodes and
+   *  compose layers the primary is also `selectedNodeId` /
+   *  `selectedComposeLayerId`; only one of those two kinds has a set at a
+   *  time. Not undoable (user decision 2026-12-17). */
+  selections: Partial<Record<SelectionKind, ListSelection>>;
   sceneSelected: boolean;
   selectedBehaviorId: string | null;
   vrmBonesByNode: Record<string, string[]>; // nodeId → VRM humanoid bone names
@@ -436,6 +450,20 @@ export interface EditorState {
   /** Merge live transform fields for a node; `null` drops them. */
   setLiveNode: (id: string, fields: Record<string, number> | null) => void;
   selectNode: (id: string | null) => void;
+  /** Click `id` in a list of `kind` (see listSelection.ts); `order` is the
+   *  list's visual order, for Shift ranges. */
+  select: (
+    kind: SelectionKind,
+    id: string,
+    mode: SelectMode,
+    order?: readonly string[]
+  ) => void;
+  /** Set a kind's selection to exactly `ids` (in that order; the last is the
+   *  primary). Empty clears it. */
+  setSelection: (kind: SelectionKind, ids: readonly string[]) => void;
+  clearSelection: (kind: SelectionKind) => void;
+  /** Drop ids that no longer exist (deleted, here or by another peer). */
+  pruneSelection: (kind: SelectionKind, alive: (id: string) => boolean) => void;
   selectBehavior: (id: string | null) => void;
   setVrmBonesForNode: (nodeId: string, bones: string[]) => void;
   clearVrmBonesForNode: (nodeId: string) => void;
@@ -555,6 +583,47 @@ export interface EditorState {
   setPendingReload: (pending: boolean) => void;
 }
 
+/** A primary setter's effect on the sets: the kind's set becomes just `id`
+ *  (or empty) unless `id` is already in it — then the set stays and `id`
+ *  becomes its primary. */
+function primaryOf(
+  kind: SelectionKind,
+  id: string | null,
+  sels: EditorState['selections']
+): Pick<EditorState, 'selections'> {
+  const cur = sels[kind];
+  const next =
+    id && cur?.ids.includes(id) ? { ...cur, primary: id } : singleSelection(id);
+  const out = { ...sels, [kind]: next };
+  if (id) delete out[otherElementKind(kind)!];
+  return { selections: out };
+}
+
+function otherElementKind(kind: SelectionKind): SelectionKind | null {
+  if (kind === 'scene_node') return 'compose_layer';
+  if (kind === 'compose_layer') return 'scene_node';
+  return null;
+}
+
+/** Store a kind's new selection and move its primary field along. */
+function applySelection(kind: SelectionKind, next: ListSelection): void {
+  const s = useEditorStore.getState();
+  if (kind === 'scene_node') {
+    s.selectNode(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, scene_node: next },
+    }));
+  } else if (kind === 'compose_layer') {
+    s.selectComposeLayer(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, compose_layer: next },
+    }));
+  } else
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, [kind]: next },
+    }));
+}
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   projectId: null,
   projectName: '',
@@ -562,6 +631,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   projectedNodes: [],
   liveNodes: {},
   selectedNodeId: null,
+  selections: {},
   sceneSelected: false,
   selectedBehaviorId: null,
   vrmBonesByNode: {},
@@ -629,6 +699,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
   selectNode: (id) =>
     set((s) => ({
+      ...primaryOf('scene_node', id, s.selections),
       selectedNodeId: id,
       // Only clear the scene selection when actually selecting a node, not when clearing.
       sceneSelected: id != null ? false : s.sceneSelected,
@@ -797,8 +868,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     lsSet(LS.composeAttach, on ? '1' : '0');
     set({ composeAttachEnabled: on });
   },
+  select: (kind, id, mode, order) =>
+    applySelection(
+      kind,
+      nextSelection(get().selections[kind], id, mode, order)
+    ),
+  setSelection: (kind, ids) =>
+    applySelection(kind, {
+      ids: [...ids],
+      anchor: ids[ids.length - 1] ?? null,
+      primary: ids[ids.length - 1] ?? null,
+    }),
+  clearSelection: (kind) => applySelection(kind, EMPTY_SELECTION),
+  pruneSelection: (kind, alive) => {
+    const cur = get().selections[kind];
+    if (!cur) return;
+    const next = prune(cur, alive);
+    if (next !== cur) applySelection(kind, next);
+  },
   selectComposeLayer: (id) =>
     set((s) => ({
+      ...primaryOf('compose_layer', id, s.selections),
       selectedComposeLayerId: id,
       lookEditing: id != null ? null : s.lookEditing,
     })),

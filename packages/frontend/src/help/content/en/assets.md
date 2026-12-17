@@ -78,3 +78,20 @@ Once a file is uploaded, you can put it to work in several ways:
 If a button does not appear on a card, check that the right kind of object is
 selected in the scene. For example, the **Apply** button for an animation only
 shows up when an avatar or model is selected.
+
+## Selecting several files {#select}
+
+You can work with several files at once in the Assets dock:
+
+- **Click** a card to select it. **Ctrl-click** (**⌘-click** on a Mac) adds
+  a card or takes it out again; **Shift-click** selects every card between
+  the last one you clicked and this one. **Ctrl+A** selects all cards shown.
+- Click an empty spot or press **Esc** to clear the selection.
+- **Drag** one of the selected cards onto a theme's section to move them all
+  there; hold **Ctrl** while dropping to copy them instead.
+- **Right-click** a selected card: **Move to**, **Copy to** and **Delete**
+  act on all selected files.
+- **Ctrl+Z** undoes a move or a copy of several files in one step (undoing
+  a copy deletes the copies). Deleting can't be undone, so vspark asks first.
+- Only the cards you can see stay selected: switching tabs, searching or
+  folding a section away deselects the cards it hides.

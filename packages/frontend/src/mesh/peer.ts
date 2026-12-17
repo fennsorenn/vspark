@@ -17,6 +17,7 @@ import {
   type Collection,
   type MeshPeer,
   type UndoStatus,
+  type UndoStep,
 } from '@vspark/mesh';
 import { WsBackendTransport } from '@vspark/mesh-transports/wsClient';
 import { WebRtcTransport } from '@vspark/mesh-transports/webrtc';
@@ -113,6 +114,13 @@ export function meshRedo(): boolean {
 export function meshBatch<T>(fn: () => T): T {
   const peer = _handles?.peer;
   return peer ? peer.batch(fn) : fn();
+}
+
+/** Log a step that isn't a mesh write of this tab — e.g. files the server
+ *  copied for it — into the open `meshBatch` action (or as its own). Undo
+ *  calls `step.undo`, redo `step.redo`. No-op without a peer. */
+export function meshRecordUndoStep(step: UndoStep): void {
+  _handles?.peer.recordUndoStep(step);
 }
 
 /** Current undo/redo availability (button enablement). */

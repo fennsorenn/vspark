@@ -622,3 +622,36 @@ describe('removeTree', () => {
     expect(behs.get('b')).toBeUndefined();
   });
 });
+
+describe('mesh undo/redo — recorded steps', () => {
+  it('a step joins its batch: undo runs it after the inverses, redo before', () => {
+    const { p, nodes } = solo();
+    const log: string[] = [];
+    p.batch(() => {
+      p.recordUndoStep({
+        undo: () => log.push(`undo:${nodes.get('n1') ? 'has' : 'gone'}`),
+        redo: () => log.push(`redo:${nodes.get('n1') ? 'has' : 'gone'}`),
+      });
+      nodes.create({ id: 'n1', name: 'a' });
+    });
+    expect(p.undo()).toBe(true);
+    expect(nodes.get('n1')).toBeUndefined();
+    expect(p.redo()).toBe(true);
+    expect(nodes.get('n1')?.name).toBe('a');
+    // Reverse order on undo (the write's inverse first), forward on redo.
+    expect(log).toEqual(['undo:gone', 'redo:gone']);
+  });
+
+  it('a step alone is an action; the guarded policy never blocks it', () => {
+    const { p, nodes } = solo();
+    nodes.create({ id: 'n1', name: 'a' });
+    let undone = 0;
+    p.recordUndoStep({ undo: () => undone++, redo: () => undone-- });
+    expect(p.undoStatus()).toEqual({ canUndo: true, canRedo: false });
+    expect(p.undo()).toBe(true);
+    expect(undone).toBe(1);
+    expect(nodes.get('n1')).toBeDefined();
+    expect(p.redo()).toBe(true);
+    expect(undone).toBe(0);
+  });
+});

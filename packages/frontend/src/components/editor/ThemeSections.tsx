@@ -27,6 +27,14 @@ export interface ThemeSectionsProps<T> {
   onPlace: (item: T, to: string | null, copy: boolean) => void;
   /** A stable key per item. */
   itemKey: (item: T) => string;
+  /** Called on an item's right-click before its menu opens (a list with a
+   *  selection selects the item there if it isn't already). */
+  onItemMenu?: (item: T) => void;
+  /** How many items the menu acts on (the selection, when the item is in
+   *  it); above 1 the entries say so. */
+  menuCount?: (item: T) => number;
+  /** More menu entries for an item (e.g. delete), after Move to / Copy to. */
+  extraMenuItems?: (item: T) => ContextMenuItem[];
   labels: {
     theme: (name: string) => string;
     project: string;
@@ -56,6 +64,9 @@ export function ThemeSections<T>({
   onDrop,
   onPlace,
   itemKey,
+  onItemMenu,
+  menuCount,
+  extraMenuItems,
   labels,
   minColumn = 150,
   beforeProject,
@@ -83,8 +94,9 @@ export function ThemeSections<T>({
       key={itemKey(it)}
       style={{ display: 'contents' }}
       onContextMenu={(e) => {
-        if (themes.length === 0) return;
+        if (themes.length === 0 && !extraMenuItems?.(it).length) return;
         e.preventDefault();
+        onItemMenu?.(it);
         setMenu({ x: e.clientX, y: e.clientY, item: it, from });
       }}
     >
@@ -104,9 +116,23 @@ export function ThemeSections<T>({
           label: p.label,
           onClick: () => onPlace(it, p.key, copy),
         }));
+    const count = menuCount?.(it) ?? 1;
+    const extra = extraMenuItems?.(it) ?? [];
+    if (themes.length === 0) return extra;
     return [
-      { kind: 'submenu', label: t('sections.moveTo'), items: entries(false) },
-      { kind: 'submenu', label: t('sections.copyTo'), items: entries(true) },
+      {
+        kind: 'submenu',
+        label:
+          count > 1 ? t('sections.moveToN', { count }) : t('sections.moveTo'),
+        items: entries(false),
+      },
+      {
+        kind: 'submenu',
+        label:
+          count > 1 ? t('sections.copyToN', { count }) : t('sections.copyTo'),
+        items: entries(true),
+      },
+      ...extra,
     ];
   };
   const contextMenu = menu && (
