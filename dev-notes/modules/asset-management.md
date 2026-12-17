@@ -220,3 +220,12 @@ in `api/client.ts`, classified by `guessAssetKind` in `src/assetKind.ts`):
 - `live2d` — a `.model3.json` manifest
 
 This is set client-side from the file name; it is not stored in the DB or the document.
+
+## Theme assets (WIP)
+
+In progress on `feature/theme-assets`; see [../plans/theme-assets.md](../plans/theme-assets.md)
+and [looks.md](looks.md#theme-assets-wip). The asset manager will list files in one
+section per theme plus a Project section (files in no theme); dropping a file onto a
+section moves it, Ctrl-drop copies it (server-side copy, Live2D folders included). An
+asset belongs to at most one theme (**Decided**, user, 2026-12-17). Details will be added
+when the feature lands.

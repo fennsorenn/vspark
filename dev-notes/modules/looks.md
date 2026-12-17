@@ -289,6 +289,15 @@ layers start with no look unless a theme names a default; the plain look has a c
 radius variable; `--image` / `--image-size` are injected via `LookView`'s `style` prop
 rather than declared as look variables; 3D image nodes are not covered.
 
+## Theme assets (WIP)
+
+In progress on `feature/theme-assets`; see [../plans/theme-assets.md](../plans/theme-assets.md).
+Themes will own project files (any asset type) and presets, shown as one section per theme
+in the asset manager and preset library; theme files will carry theme assets and be
+streamed instead of read whole (64 MB cap dropped). User decisions and Claude's design
+choices (e.g. ownership stored as `Theme.assets` in the theme doc, Ctrl-drop = copy) are
+kept apart in the plan; this section will be filled in when the feature lands.
+
 ## Elements using a look
 
 `elementsUsingLooks` (`mesh/lookActions.ts`) finds frame layers (`config.look`),
