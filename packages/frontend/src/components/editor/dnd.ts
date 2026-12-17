@@ -58,6 +58,10 @@ export async function handleSceneFileDrop(
 export const DND_CREATE_NODE = 'application/x-vspark-create-node';
 export const DND_CREATE_LAYER = 'application/x-vspark-create-layer';
 export const DND_ASSET = 'application/x-vspark-asset';
+/** With `DND_ASSET` when files are dragged from the Assets dock: JSON of every
+ *  dragged file's id (the selection). Targets that take one file read
+ *  `DND_ASSET` (the card under the pointer). */
+export const DND_ASSETS = 'application/x-vspark-assets';
 /** A preset dragged in the preset library (theme assets plan): JSON of
  *  `PresetSource` (mesh/themeAssets.ts). */
 export const DND_PRESET = 'application/x-vspark-preset';

@@ -1207,6 +1207,13 @@ export type ThemeFileCommand =
 export type LibraryCommand =
   | { action: 'copy_asset'; projectId: string; assetId: string }
   | {
+      action: 'copy_assets';
+      projectId: string;
+      /** Each source file and the id its copy gets. */
+      copies: { from: string; id: string }[];
+    }
+  | { action: 'delete_assets'; projectId: string; assetIds: string[] }
+  | {
       action: 'create_preset';
       projectId: string;
       name: string;
@@ -1221,6 +1228,8 @@ export interface LibraryReply {
   message?: string;
   /** `copy_asset`: the new asset's id. `create_preset`: the new preset's. */
   newId?: string;
+  /** `copy_assets`: the copies' ids, in order. */
+  newIds?: string[];
 }
 
 export interface ThemeFileReply {

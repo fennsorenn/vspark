@@ -21,7 +21,9 @@ const theme = (id: string, order: string): Theme => ({
   defaults: {},
 });
 
-function setup() {
+function setup(
+  extra: Partial<Parameters<typeof ThemeSections<string>>[0]> = {}
+) {
   const themes = [theme('a', 'a0'), theme('b', 'a1')];
   seedEditor({ projectId: 'p', themes, collapsedSections: [] });
   const onPlace = vi.fn();
@@ -42,6 +44,7 @@ function setup() {
         emptyTheme: '',
         help: '',
       }}
+      {...extra}
     />
   );
   return onPlace;
@@ -74,5 +77,23 @@ describe('ThemeSections', () => {
     fireEvent.mouseEnter(screen.getByText('Copy to'));
     fireEvent.click(screen.getByText('A'));
     expect(onPlace).toHaveBeenLastCalledWith('y', 'a', true);
+  });
+
+  it('the menu says how many items it covers and adds extra entries', () => {
+    const onItemMenu = vi.fn();
+    const remove = vi.fn();
+    setup({
+      onItemMenu,
+      menuCount: () => 3,
+      extraMenuItems: () => [
+        { kind: 'item', label: 'Delete 3 files', onClick: remove },
+      ],
+    });
+    fireEvent.contextMenu(screen.getByText('item x'));
+    expect(onItemMenu).toHaveBeenCalledWith('x');
+    expect(screen.getByText('Move 3 items to')).toBeTruthy();
+    expect(screen.getByText('Copy 3 items to')).toBeTruthy();
+    fireEvent.click(screen.getByText('Delete 3 files'));
+    expect(remove).toHaveBeenCalled();
   });
 });

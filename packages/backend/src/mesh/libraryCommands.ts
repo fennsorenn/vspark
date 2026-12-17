@@ -4,6 +4,9 @@
  *
  *   copy_asset     a separate copy of a project file — a Live2D model's whole
  *                  folder too — as a new asset (copied into another theme)
+ *   copy_assets    several copies at once, under ids the tab chose (so a redo
+ *                  brings them back under the same ids); all or nothing
+ *   delete_assets  delete files with their files on disk (undoing a copy)
  *   create_preset  a project preset from a payload (a theme preset moved out
  *                  of its theme, or kept when its theme is deleted)
  *
@@ -14,7 +17,11 @@ import { randomUUID } from 'node:crypto';
 import type { Collection, MeshPeer } from '@vspark/mesh';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
 import { getDb } from '../db/index.js';
-import { FileAssetError, copyAsset } from '../assets/fileAssets.js';
+import {
+  FileAssetError,
+  copyAsset,
+  deleteAssetFiles,
+} from '../assets/fileAssets.js';
 
 export const LIBRARY_RTYPE = 'library_command';
 
@@ -67,6 +74,32 @@ function run(cmd: LibraryCommand | undefined): LibraryReply {
     if (typeof cmd.assetId !== 'string')
       return { ok: false, error: 'not_found' };
     return { ok: true, newId: copyAsset(cmd.projectId, cmd.assetId) };
+  }
+  if (cmd.action === 'copy_assets') {
+    const copies = Array.isArray(cmd.copies) ? cmd.copies : null;
+    if (
+      !copies ||
+      !copies.every(
+        (c) =>
+          c && typeof c.from === 'string' && typeof c.id === 'string' && c.id
+      )
+    )
+      return { ok: false, error: 'failed', message: 'invalid copies' };
+    const made: string[] = [];
+    try {
+      for (const c of copies) made.push(copyAsset(cmd.projectId, c.from, c.id));
+    } catch (e) {
+      for (const id of made) deleteAssetFiles(cmd.projectId, id);
+      throw e;
+    }
+    return { ok: true, newIds: made };
+  }
+  if (cmd.action === 'delete_assets') {
+    if (!Array.isArray(cmd.assetIds))
+      return { ok: false, error: 'failed', message: 'invalid ids' };
+    for (const id of cmd.assetIds)
+      if (typeof id === 'string') deleteAssetFiles(cmd.projectId, id);
+    return { ok: true };
   }
   if (cmd.action === 'create_preset') {
     const { name, description, rootKind, payload } = cmd;

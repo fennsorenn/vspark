@@ -173,6 +173,17 @@
     "moveTo": "Move to",
     "copyTo": "Copy to",
     "collapse": "Collapse",
-    "expand": "Expand"
+    "expand": "Expand",
+    "moveToN": "Move {{count}} items to",
+    "copyToN": "Copy {{count}} items to"
+  },
+  "selection": {
+    "delete": "Delete",
+    "deleteN": "Delete {{count}} files",
+    "confirmTitle": "Delete files?",
+    "confirmOne": "Delete “{{name}}”? This can’t be undone.",
+    "confirmMany": "Delete {{count}} files? This can’t be undone.",
+    "confirmLabel": "Delete",
+    "hint": "Click to select, Ctrl-click to add or remove, Shift-click for a range."
   }
 }

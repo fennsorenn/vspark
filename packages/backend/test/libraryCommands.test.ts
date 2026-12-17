@@ -68,6 +68,72 @@ describe('library commands', () => {
     ).toBe(true);
   });
 
+  it('copies several files under chosen ids, and deletes them again', () => {
+    const svg = (n: string) =>
+      materializeAsset(
+        p,
+        `${n}.svg`,
+        'image/svg+xml',
+        Buffer.from(`<svg id="${n}"/>`).toString('base64')
+      ).assetFileId;
+    const a = svg('a');
+    const kira = live2dModel(p, 'kira');
+    const out = runLibraryCommand({
+      action: 'copy_assets',
+      projectId: p,
+      copies: [
+        { from: a, id: 'copy-a' },
+        { from: kira, id: 'copy-k' },
+      ],
+    });
+    expect(out).toMatchObject({ ok: true, newIds: ['copy-a', 'copy-k'] });
+    const fileA = resolveAbsPath(row('copy-a').stored_path);
+    const dirK = dirname(resolveAbsPath(row('copy-k').stored_path));
+    expect(existsSync(fileA)).toBe(true);
+    expect(existsSync(join(dirK, 'tex', 'skin.png'))).toBe(true);
+
+    expect(
+      runLibraryCommand({
+        action: 'delete_assets',
+        projectId: p,
+        assetIds: ['copy-a', 'copy-k'],
+      }).ok
+    ).toBe(true);
+    expect(row('copy-a')).toBeUndefined();
+    expect(row('copy-k')).toBeUndefined();
+    expect(existsSync(fileA)).toBe(false);
+    expect(existsSync(dirK)).toBe(false);
+    // The originals stay.
+    expect(existsSync(resolveAbsPath(row(a).stored_path))).toBe(true);
+    expect(existsSync(resolveAbsPath(row(kira).stored_path))).toBe(true);
+  });
+
+  it('copies all or nothing, and never over an existing id', () => {
+    const a = materializeAsset(
+      p,
+      'a.svg',
+      'image/svg+xml',
+      Buffer.from('<svg/>').toString('base64')
+    ).assetFileId;
+    const out = runLibraryCommand({
+      action: 'copy_assets',
+      projectId: p,
+      copies: [
+        { from: a, id: 'c1' },
+        { from: 'nope', id: 'c2' },
+      ],
+    });
+    expect(out).toMatchObject({ ok: false, error: 'not_found' });
+    expect(row('c1')).toBeUndefined();
+    expect(
+      runLibraryCommand({
+        action: 'copy_assets',
+        projectId: p,
+        copies: [{ from: a, id: a }],
+      })
+    ).toMatchObject({ ok: false, error: 'id_taken' });
+  });
+
   it('refuses unknown files and projects', () => {
     expect(
       runLibraryCommand({ action: 'copy_asset', projectId: p, assetId: 'nope' })

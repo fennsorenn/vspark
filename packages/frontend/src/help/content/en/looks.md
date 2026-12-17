@@ -146,7 +146,8 @@ project's own files and presets.
   **Ctrl** (**⌘** on a Mac) while dropping to copy it instead. A file
   belongs to one theme at most; moving a preset doesn't move its files.
 - Or right-click a file or preset: **Move to** and **Copy to** list the
-  project and every theme.
+  project and every theme. Select several files first to move or copy
+  them together (see [Selecting several files](topic:assets#select)).
 - Click a section's heading to fold it away; vspark remembers it.
 - While you edit a theme (or one of its looks), its section shows even when
   it is empty, so you can drop things into it.

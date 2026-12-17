@@ -17,7 +17,7 @@
   "components/editor/actions/TemplateInput.tsx": "5a92aeb3ac0d",
   "components/editor/actions/TriggerForms.tsx": "8e6e4020b522",
   "components/editor/AddToObsSection.tsx": "9d270b7ce08c",
-  "components/editor/AssetManager.tsx": "174fd0cea934",
+  "components/editor/AssetManager.tsx": "24326c97def6",
   "components/editor/AssistantWindow.tsx": "d19dbbc96f5a",
   "components/editor/AttachOverlay.tsx": "ddc57671901f",
   "components/editor/AudioPanel.tsx": "4fcdbf3bb0d9",
