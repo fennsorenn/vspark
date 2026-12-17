@@ -53,7 +53,8 @@
       "branchMsg_other": "{{count}} davon haben untergeordnete Elemente. Was soll damit geschehen?",
       "skippedParts_one": "{{count}} ausgewählter Knoten gehört zu einem Widget und bleibt erhalten.",
       "skippedParts_other": "{{count}} ausgewählte Knoten gehören zu einem Widget und bleiben erhalten.",
-      "ctxDelete": "{{count}} Knoten löschen"
+      "ctxDelete": "{{count}} Knoten löschen",
+      "ctxCopy": "{{count}} Knoten kopieren"
     }
   },
   "bones": {

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore, type PresetSummary } from '../../store/editorStore';
@@ -175,16 +176,19 @@ export function PresetLibrary() {
 
   const handleSave = async () => {
     if (!projectId || !name.trim()) return;
-    const rootKind = selectedComposeLayerId ? 'compose_layer' : 'scene_node';
-    const rootId = selectedComposeLayerId ?? selectedNodeId;
-    if (!rootId) return;
+    // Several selected elements of one kind make one preset (multi-select
+    // step 5): each is a top-level entry.
+    const roots = elementRoots(useEditorStore.getState());
+    if (!roots) return;
     setSaving(true);
     try {
       const preset = await createPreset(projectId, {
         name: name.trim(),
         description: description.trim(),
-        rootKind,
-        rootId,
+        rootKind: roots.rootKind,
+        ...(roots.ids.length > 1
+          ? { rootIds: roots.ids }
+          : { rootId: roots.ids[0] }),
         embedAssets,
       });
       addPreset(preset as unknown as PresetSummary);
@@ -287,11 +291,14 @@ export function PresetLibrary() {
   };
 
   const handleCopy = async () => {
-    const rootKind = selectedComposeLayerId ? 'compose_layer' : 'scene_node';
-    const rootId = selectedComposeLayerId ?? selectedNodeId;
-    if (!rootId) return;
+    const roots = elementRoots(useEditorStore.getState());
+    if (!roots) return;
     try {
-      const payload = await serializePreset(rootKind, rootId, false);
+      const payload = await serializePreset(
+        roots.rootKind,
+        roots.ids.length > 1 ? roots.ids : roots.ids[0]!,
+        false
+      );
       await navigator.clipboard.writeText(JSON.stringify(payload));
     } catch (e) {
       console.error('Failed to copy:', e);

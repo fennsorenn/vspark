@@ -134,3 +134,29 @@ export function topmostIds(
     return true;
   });
 }
+
+/** The elements a copy, a preset or a duplicate acts on: the selected
+ *  compose layers (they take precedence, as for Delete and Ctrl+C), else the
+ *  selected scene nodes — several when the primary is part of a
+ *  multi-selection, else just the primary. Null when nothing is selected. */
+export function elementRoots(state: {
+  selectedComposeLayerId: string | null;
+  selectedNodeId: string | null;
+  selections: Partial<Record<SelectionKind, ListSelection>>;
+}): { rootKind: 'compose_layer' | 'scene_node'; ids: string[] } | null {
+  const pick = (
+    kind: 'compose_layer' | 'scene_node',
+    primary: string | null
+  ) => {
+    if (!primary) return null;
+    const ids = state.selections[kind]?.ids ?? [];
+    return {
+      rootKind: kind,
+      ids: ids.length > 1 && ids.includes(primary) ? [...ids] : [primary],
+    };
+  };
+  return (
+    pick('compose_layer', state.selectedComposeLayerId) ??
+    pick('scene_node', state.selectedNodeId)
+  );
+}

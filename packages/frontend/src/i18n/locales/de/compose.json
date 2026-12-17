@@ -56,7 +56,8 @@
       "branchMsg_other": "{{count}} davon enthalten verschachtelte Ebenen. Was soll damit geschehen?",
       "skippedParts_one": "{{count}} ausgewählte Ebene gehört zu einem Widget und bleibt erhalten.",
       "skippedParts_other": "{{count}} ausgewählte Ebenen gehören zu einem Widget und bleiben erhalten.",
-      "ctxDelete": "{{count}} Ebenen löschen"
+      "ctxDelete": "{{count}} Ebenen löschen",
+      "ctxCopy": "{{count}} Ebenen kopieren"
     }
   },
   "view": {

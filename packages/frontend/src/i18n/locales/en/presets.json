@@ -2,7 +2,7 @@
   "header": "Preset Library",
   "actions": {
     "save": "Save",
-    "saveTitle": "Save the selected node/layer as a preset",
+    "saveTitle": "Save the selected nodes or layers as one preset",
     "saveDisabledTitle": "Select a node or layer first",
     "copy": "Copy",
     "copyTitle": "Copy selected to clipboard",

@@ -56,7 +56,8 @@
       "branchMsg_other": "{{count}} of them contain nested layers. What should happen to those?",
       "skippedParts_one": "{{count}} selected layer is part of a composite and stays.",
       "skippedParts_other": "{{count}} selected layers are parts of a composite and stay.",
-      "ctxDelete": "Delete {{count}} layers"
+      "ctxDelete": "Delete {{count}} layers",
+      "ctxCopy": "Copy {{count}} layers"
     }
   },
   "view": {

@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useRef, useState } from 'react';
+import { elementRoots } from '../store/listSelection';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -185,14 +186,17 @@ export function Editor() {
         // Only copy the selected element when nothing is text-selected.
         const sel = window.getSelection();
         if (sel && sel.toString().length > 0) return;
-        const rootKind = state.selectedComposeLayerId
-          ? 'compose_layer'
-          : 'scene_node';
-        const rootId = state.selectedComposeLayerId ?? state.selectedNodeId;
-        if (!rootId) return;
+        // Several selected elements of one kind copy as one preset with a
+        // top-level entry each (multi-select step 5).
+        const roots = elementRoots(state);
+        if (!roots) return;
         e.preventDefault();
         try {
-          const payload = await serializePreset(rootKind, rootId, false);
+          const payload = await serializePreset(
+            roots.rootKind,
+            roots.ids.length > 1 ? roots.ids : roots.ids[0]!,
+            false
+          );
           await navigator.clipboard.writeText(JSON.stringify(payload));
         } catch {
           /* ignore */

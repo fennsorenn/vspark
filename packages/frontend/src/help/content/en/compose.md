@@ -66,8 +66,12 @@ the preview too, and the new layer appears where you drop it.
   in one step. Parts of a composite stay where they are.
 - **Drag** one of the selected layers to move them all to that spot, in the
   same compose scene; their order stays the same, and **Ctrl+Z** undoes it in
-  one step. Copying several layers at once is not available yet — Ctrl+C and
-  a Ctrl-drag copy the layer you clicked last.
+  one step.
+- **Copy** several layers at once: **Ctrl+C**, **Copy N layers** in the
+  right-click menu, or a drag with **Ctrl** held (dragging them into another
+  compose scene moves them there). **Save** in the Presets tab makes one
+  preset of all selected layers; pasting or adding it brings them back side
+  by side.
 
 ## Layer ordering {#ordering}
 

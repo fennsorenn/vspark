@@ -2,7 +2,7 @@
   "header": "Vorlagenbibliothek",
   "actions": {
     "save": "Speichern",
-    "saveTitle": "Ausgewählten Knoten/Ebene als Vorlage speichern",
+    "saveTitle": "Ausgewählte Knoten oder Ebenen als eine Vorlage speichern",
     "saveDisabledTitle": "Zuerst einen Knoten oder eine Ebene auswählen",
     "copy": "Kopieren",
     "copyTitle": "Auswahl in Zwischenablage kopieren",

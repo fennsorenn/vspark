@@ -16,6 +16,7 @@ import {
   commitLayerPath,
   commitComposeSceneCreate,
   commitLayersMove,
+  commitLayersDelete,
 } from '../../mesh/layerWrites';
 import { commitLogicCreate } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
@@ -218,7 +219,7 @@ function moveComposeLayer(
  *  use the cheaper in-place `moveComposeLayer`). Re-homes the whole subtree
  *  (nested layers, attached graphs/clips) and refreshes the project's layers. */
 async function transferComposeLayer(
-  draggedId: string,
+  dragged: string | readonly string[],
   targetSceneId: string,
   parentId: string | null,
   copy: boolean,
@@ -227,11 +228,23 @@ async function transferComposeLayer(
   onError: (msg: string) => void,
   errFallback: string
 ) {
+  // Several layers (a multi-selection) travel as one preset with a
+  // top-level entry each (multi-select step 5).
+  let ids = typeof dragged === 'string' ? [dragged] : [...dragged];
   // A move re-creates the subtree elsewhere and deletes the original — not
   // for a composite's part, which stays where it is.
-  if (!copy && refusePartMove('compose_layer', draggedId)) return;
+  if (!copy) {
+    const parts = ids.filter((id) => owningCompositeId('compose_layer', id));
+    if (parts.length) refusePartMove('compose_layer', parts[0]!);
+    ids = ids.filter((id) => !parts.includes(id));
+    if (ids.length === 0) return;
+  }
   try {
-    const preset = await api.serializePreset('compose_layer', draggedId, true);
+    const preset = await api.serializePreset(
+      'compose_layer',
+      ids.length > 1 ? ids : ids[0]!,
+      true
+    );
     await api.instantiatePreset(
       preset as never,
       projectId,
@@ -239,7 +252,10 @@ async function transferComposeLayer(
       targetSceneId,
       parentId
     );
-    if (!copy) await commitLayerDelete(draggedId);
+    if (!copy)
+      await (ids.length > 1
+        ? commitLayersDelete(ids, false)
+        : commitLayerDelete(ids[0]!));
     // The instantiated layers arrive through the mesh (deserialize writes
     // through it), like any other write.
   } catch (e) {
@@ -399,6 +415,19 @@ function LayerRow({
     }
   };
 
+  /** Several layers to the clipboard as one preset (multi-select step 5). */
+  const handleCopyLayers = async (ids: readonly string[]) => {
+    try {
+      const preset = await api.serializePreset('compose_layer', ids, true);
+      await copyToClipboard(
+        { kind: 'compose-layer', preset: preset as never },
+        setClipboard
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('tree.errors.copyFailed'));
+    }
+  };
+
   const handlePasteLayer = async () => {
     if (!projectId || !activeSceneId) return;
     const payload = await pasteFromClipboard(clipboardPayload);
@@ -449,6 +478,12 @@ function LayerRow({
     const current = useEditorStore.getState().selections.compose_layer?.ids;
     if (current && current.length > 1 && current.includes(layer.id))
       return [
+        {
+          kind: 'item',
+          label: t('tree.multi.ctxCopy', { count: current.length }),
+          onClick: () => void handleCopyLayers(current),
+        },
+        { kind: 'divider' },
         {
           kind: 'item',
           label: t('tree.multi.ctxDelete', { count: current.length }),
@@ -552,8 +587,8 @@ function LayerRow({
           // Allow copy so Ctrl/⌘ over a drop target shows the copy affordance.
           e.dataTransfer.effectAllowed = 'copyMove';
           e.dataTransfer.setData('text/compose-layer', layer.id);
-          // A selected row drags the selection (a plain move within the
-          // scene; copying several waits for multi-root presets, step 5).
+          // A selected row drags the selection: a plain drop moves it
+          // within the scene, Ctrl or another scene copies / re-homes it.
           if (many) e.dataTransfer.setData(DND_LAYERS, JSON.stringify(sel.ids));
           else sel.ensureSelected(layer.id);
         }}
@@ -676,11 +711,12 @@ function LayerRow({
           const targetSceneId = layer.rootComposeSceneId ?? layer.id;
           const sameScene = dragged?.rootComposeSceneId === targetSceneId;
 
-          // Cross-scene drag, or a Ctrl/⌘ copy → preset-based transfer.
-          if (copy || !sameScene) {
+          // Cross-scene drag, or a Ctrl/⌘ copy → preset-based transfer (of
+          // the whole selection when a selected row was dragged).
+          if (copy || !sameScene || several) {
             if (!projectId || !activeSceneId) return;
             void transferComposeLayer(
-              draggedId,
+              several ?? draggedId,
               targetSceneId,
               targetParentId,
               copy,
@@ -944,15 +980,19 @@ function ComposeSceneRoot({
   // Drop a layer at this compose scene's top level (parentId = null). A
   // same-scene plain move reorders to the front of the root list; a cross-scene
   // drag or a Ctrl/⌘ copy re-homes the subtree via the preset transfer path.
-  const dropAtRoot = (draggedId: string, copy: boolean) => {
+  const dropAtRoot = (
+    draggedId: string,
+    copy: boolean,
+    several: string[] | null = null
+  ) => {
     const sameScene = sceneLayerIds.has(draggedId);
-    if (!copy && sameScene) {
+    if (!copy && sameScene && !several) {
       moveComposeLayer(roots, draggedId, null, 0);
       return;
     }
     if (!projectId || !activeSceneId) return;
     void transferComposeLayer(
-      draggedId,
+      several ?? draggedId,
       scene.id,
       null,
       copy,
@@ -1099,7 +1139,7 @@ function ComposeSceneRoot({
           const copy = e.ctrlKey || e.metaKey;
           if (several && !copy && several.every((id) => sceneLayerIds.has(id)))
             commitLayersMove(several, null, 0);
-          else dropAtRoot(draggedId, copy);
+          else dropAtRoot(draggedId, copy, several);
         }
       }}
       tabIndex={-1}
