@@ -211,8 +211,8 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    *As built (2026-12-17):* steps 1–2 are described in
    [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts) and
    [asset-management.md](../modules/asset-management.md#selecting-several-files).
-   Delete acts on the selection through the Delete key (with confirmation). Preset cards
-   were not part of this pass.
+   Delete acts on the selection through the Delete key and a *Delete* / *Delete N files*
+   context-menu entry (both confirm first). Preset cards were not part of this pass.
 3. **Compose tree** — multi-highlight (tree and canvas outline), multi-delete (loop in
    `meshBatch`, composite-part protection per id), multi-drag reparent/reorder keeping
    relative order, Ctrl+C of several layers.
