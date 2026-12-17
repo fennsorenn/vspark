@@ -19,5 +19,8 @@
     "eyedropper": "Pick a colour from the screen",
     "noTransparency": "This colour has no transparency.",
     "help": "Colour fields: transparency and picking from the screen"
+  },
+  "selection": {
+    "showing": "{{count}} selected — showing {{name}}"
   }
 }

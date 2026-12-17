@@ -51,6 +51,24 @@ layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
 group, it goes into the group. Tiles from the Create palette can be dropped onto
 the preview too, and the new layer appears where you drop it.
 
+## Selecting several layers {#select-layers}
+
+- **Click** a layer to select it; **Ctrl-click** (**⌘-click** on a Mac) adds
+  a layer or takes it out again; **Shift-click** selects every layer between
+  the last one you clicked and this one, as the list shows them. **Ctrl+A**
+  selects all layers of that compose scene, **Esc** clears the selection.
+- The preview outlines every selected layer. The handles to move, resize and
+  rotate belong to the layer you clicked last, and the Properties panel
+  shows that one too ("3 selected — showing …").
+- **Delete** (the key or the right-click menu) removes all selected layers
+  after one question — and if some of them contain other layers, one choice
+  for all: delete those too, or keep them. **Ctrl+Z** brings everything back
+  in one step. Parts of a composite stay where they are.
+- **Drag** one of the selected layers to move them all to that spot, in the
+  same compose scene; their order stays the same, and **Ctrl+Z** undoes it in
+  one step. Copying several layers at once is not available yet — Ctrl+C and
+  a Ctrl-drag copy the layer you clicked last.
+
 ## Layer ordering {#ordering}
 
 ![Layer stacking order](/help/diagrams/compose-order.svg)

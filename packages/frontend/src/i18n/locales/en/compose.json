@@ -47,7 +47,17 @@
       "transferFailed": "Transfer failed",
       "duplicateFailed": "Failed to duplicate scene"
     },
-    "framed": "Frame: {{look}}"
+    "framed": "Frame: {{look}}",
+    "multi": {
+      "deleteTitle": "Delete {{count}} layers",
+      "deleteConfirm_one": "Delete {{count}} layer?",
+      "deleteConfirm_other": "Delete {{count}} layers?",
+      "branchMsg_one": "One of them contains nested layers. What should happen to those?",
+      "branchMsg_other": "{{count}} of them contain nested layers. What should happen to those?",
+      "skippedParts_one": "{{count}} selected layer is part of a composite and stays.",
+      "skippedParts_other": "{{count}} selected layers are parts of a composite and stay.",
+      "ctxDelete": "Delete {{count}} layers"
+    }
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",

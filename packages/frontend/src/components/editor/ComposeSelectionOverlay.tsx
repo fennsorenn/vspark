@@ -78,6 +78,9 @@ export function ComposeSelectionOverlay({
   // All layers, so the frame can be composed through this layer's ancestors
   // (nested layers are positioned relative to their parent).
   const composeLayers = useComposeLayers();
+  // The rest of a multi-selection: outlined, without handles (the shared box
+  // that moves them all is step 7 of dev-notes/plans/multi-select.md).
+  const selectedIds = useEditorStore((s) => s.selections.compose_layer?.ids);
   const snap = useSyncExternalStore(subscribeSnapGuides, getSnapGuides);
   const [viewportRect, setViewportRect] = useState<DOMRect | null>(null);
 
@@ -183,6 +186,20 @@ export function ComposeSelectionOverlay({
     }
   }
 
+  const otherOutlines = (selectedIds ?? [])
+    .filter((id) => id !== layer.id)
+    .map((id) => byId.get(id))
+    .filter((l): l is ComposeLayerRecord => !!l)
+    .map((l) => {
+      const of = layerFrame(canonViewport, l, byId);
+      return [
+        pointAt(of, -1, -1),
+        pointAt(of, 1, -1),
+        pointAt(of, 1, 1),
+        pointAt(of, -1, 1),
+      ];
+    });
+
   // Containing div fills the viewport and is pointer-events: none so it never
   // intercepts clicks meant for layers. Individual chrome elements opt in.
   const baseStyle: CSSProperties = {
@@ -256,6 +273,16 @@ export function ComposeSelectionOverlay({
             stroke="#ff3d8b"
             strokeWidth={strokeW}
             strokeDasharray={`${4 / s} ${3 / s}`}
+          />
+        ))}
+        {otherOutlines.map((pts, i) => (
+          <polygon
+            key={`sel-${i}`}
+            points={pts.map((c) => `${c.x},${c.y}`).join(' ')}
+            fill="none"
+            stroke="#4a9eff"
+            strokeOpacity={0.8}
+            strokeWidth={strokeW}
           />
         ))}
         <polygon

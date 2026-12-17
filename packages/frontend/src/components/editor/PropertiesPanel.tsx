@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { SelectionHeader } from './SelectionHeader';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
@@ -7483,7 +7484,13 @@ export function PropertiesPanel() {
       : null;
     if (selectedComposeLayer) {
       return panelShell(
-        <ComposeLayerProperties layer={selectedComposeLayer} />
+        <>
+          <SelectionHeader
+            kind="compose_layer"
+            name={selectedComposeLayer.name}
+          />
+          <ComposeLayerProperties layer={selectedComposeLayer} />
+        </>
       );
     }
     // No layer selected → show the active compose scene's own settings

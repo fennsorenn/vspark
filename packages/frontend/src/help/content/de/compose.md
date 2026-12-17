@@ -57,6 +57,27 @@ stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er i
 der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
 Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
 
+## Mehrere Ebenen auswählen {#select-layers}
+
+- **Klicke** auf eine Ebene, um sie auszuwählen; mit **Strg-Klick**
+  (**⌘-Klick** auf dem Mac) fügst du eine Ebene hinzu oder nimmst sie wieder
+  heraus; **Umschalt-Klick** wählt alle Ebenen zwischen der zuletzt
+  angeklickten und dieser aus, so wie die Liste sie zeigt. **Strg+A** wählt
+  alle Ebenen dieser Compose-Szene aus, **Esc** hebt die Auswahl auf.
+- Die Vorschau umrandet jede ausgewählte Ebene. Die Griffe zum Verschieben,
+  Skalieren und Drehen gehören zur zuletzt angeklickten Ebene, und das
+  Eigenschaften-Panel zeigt ebenfalls diese („3 ausgewählt – angezeigt: …“).
+- **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
+  ausgewählten Ebenen nach einer einzigen Rückfrage – und wenn einige davon
+  andere Ebenen enthalten, entscheidest du einmal für alle: diese mitlöschen
+  oder behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
+  Widgets bleiben, wo sie sind.
+- **Ziehe** eine der ausgewählten Ebenen, um alle an diese Stelle derselben
+  Compose-Szene zu verschieben; ihre Reihenfolge bleibt erhalten, und
+  **Strg+Z** macht es in einem Schritt rückgängig. Mehrere Ebenen auf einmal
+  zu kopieren geht noch nicht – Strg+C und Ziehen mit Strg kopieren die
+  zuletzt angeklickte Ebene.
+
 ## Reihenfolge der Ebenen {#ordering}
 
 ![Stapelreihenfolge der Ebenen](/help/diagrams/compose-order.svg)
