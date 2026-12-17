@@ -6,6 +6,8 @@ import { commitNodeDelete, commitNodeDeleteKeepChildren } from '../mesh/writes';
 import {
   commitLayerDelete,
   commitLayerDeleteKeepChildren,
+  commitLayersDelete,
+  layersDeletePlan,
 } from '../mesh/layerWrites';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
@@ -70,6 +72,57 @@ export function useDeleteElement() {
       }
     },
     [confirm, choose, t]
+  );
+
+  /** Several layers (a multi-selection): one question, one undo action
+   *  (plan: dev-notes/plans/multi-select.md). One layer takes the single
+   *  flow above. */
+  const deleteComposeLayers = useCallback(
+    async (ids: readonly string[]) => {
+      if (ids.length === 1) return deleteComposeLayer(ids[0]!);
+      const plan = layersDeletePlan(ids);
+      if (plan.ids.length === 0) {
+        // Only composite parts: say why nothing happens.
+        partDeleteBlocked('compose_layer', ids[0]!);
+        return;
+      }
+      if (plan.ids.length === 1) return deleteComposeLayer(plan.ids[0]!);
+      const count = plan.ids.length;
+      const skipped = plan.skippedParts
+        ? '\n\n' +
+          t('compose:tree.multi.skippedParts', { count: plan.skippedParts })
+        : '';
+      if (plan.withChildren === 0) {
+        if (
+          !(await confirm({
+            title: t('compose:tree.multi.deleteTitle', { count }),
+            message: t('compose:tree.multi.deleteConfirm', { count }) + skipped,
+            confirmLabel: t('common:actions.delete'),
+            danger: true,
+          }))
+        )
+          return;
+        await commitLayersDelete(plan.ids, false);
+        return;
+      }
+      const choice = await choose({
+        title: t('compose:tree.multi.deleteTitle', { count }),
+        message:
+          t('compose:tree.multi.branchMsg', { count: plan.withChildren }) +
+          skipped,
+        choices: [
+          {
+            value: 'with',
+            label: t('compose:tree.deleteWithChildren'),
+            danger: true,
+          },
+          { value: 'without', label: t('compose:tree.deleteKeepChildren') },
+        ],
+      });
+      if (!choice) return;
+      await commitLayersDelete(plan.ids, choice === 'without');
+    },
+    [confirm, choose, deleteComposeLayer, t]
   );
 
   const deleteSceneNode = useCallback(
@@ -138,7 +191,10 @@ export function useDeleteElement() {
   const deleteSelected = useCallback(async (): Promise<boolean> => {
     const state = useEditorStore.getState();
     if (state.selectedComposeLayerId) {
-      await deleteComposeLayer(state.selectedComposeLayerId);
+      const many = state.selections.compose_layer?.ids ?? [];
+      await (many.length > 1
+        ? deleteComposeLayers(many)
+        : deleteComposeLayer(state.selectedComposeLayerId));
       return true;
     }
     if (state.selectedNodeId) {
@@ -146,7 +202,12 @@ export function useDeleteElement() {
       return true;
     }
     return false;
-  }, [deleteComposeLayer, deleteSceneNode]);
+  }, [deleteComposeLayer, deleteComposeLayers, deleteSceneNode]);
 
-  return { deleteComposeLayer, deleteSceneNode, deleteSelected };
+  return {
+    deleteComposeLayer,
+    deleteComposeLayers,
+    deleteSceneNode,
+    deleteSelected,
+  };
 }

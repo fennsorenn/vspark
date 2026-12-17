@@ -19,5 +19,8 @@
     "eyedropper": "Farbe vom Bildschirm aufnehmen",
     "noTransparency": "Diese Farbe hat keine Transparenz.",
     "help": "Farbfelder: Transparenz und Farbe vom Bildschirm aufnehmen"
+  },
+  "selection": {
+    "showing": "{{count}} ausgewählt – angezeigt: {{name}}"
   }
 }

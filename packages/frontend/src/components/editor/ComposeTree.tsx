@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { useListSelection } from '../../hooks/useListSelection';
+import { useDeleteElement } from '../../hooks/useDeleteElement';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,6 +15,7 @@ import {
   commitLayerPatch,
   commitLayerPath,
   commitComposeSceneCreate,
+  commitLayersMove,
 } from '../../mesh/layerWrites';
 import { commitLogicCreate } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
@@ -244,16 +247,52 @@ async function transferComposeLayer(
   }
 }
 
+/** A drag of several selected layers: JSON of their ids (front-first), set
+ *  beside `text/compose-layer` (the row under the pointer). */
+const DND_LAYERS = 'text/compose-layers';
+
+/** The dragged layers of a multi-layer drag, or null for a single one. */
+function draggedLayers(e: React.DragEvent): string[] | null {
+  try {
+    const ids = JSON.parse(e.dataTransfer.getData(DND_LAYERS)) as unknown;
+    return Array.isArray(ids) && ids.length > 1
+      ? ids.filter((x): x is string => typeof x === 'string')
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A scene's layers as the tree lists them: depth-first, front-first. */
+function visualOrder(
+  layersByParent: Map<string | null, ComposeLayerRecord[]>
+): string[] {
+  const out: string[] = [];
+  const walk = (pid: string | null) => {
+    for (const l of (layersByParent.get(pid) ?? [])
+      .slice()
+      .sort((a, b) => compareByOrder(b, a))) {
+      out.push(l.id);
+      walk(l.id);
+    }
+  };
+  walk(null);
+  return out;
+}
+
 // ---- Layer row (recursive for parentId nesting) -----------------------------
 
 function LayerRow({
   layer,
   layersByParent,
   depth,
+  order,
 }: {
   layer: ComposeLayerRecord;
   layersByParent: Map<string | null, ComposeLayerRecord[]>;
   depth: number;
+  /** The scene's rows in visual order (Shift ranges). */
+  order: string[];
 }) {
   const { t } = useTranslation('compose');
   const nodes = useSceneNodes();
@@ -274,7 +313,12 @@ function LayerRow({
     .slice()
     .sort((a, b) => compareByOrder(b, a));
 
-  const selected = selectedComposeLayerId === layer.id;
+  const sel = useListSelection('compose_layer', order);
+  const primary = selectedComposeLayerId === layer.id;
+  const selected = primary || sel.isSelected(layer.id);
+  /** Several layers selected, this one among them: actions cover them all. */
+  const many = selected && sel.ids.length > 1;
+  const { deleteComposeLayers } = useDeleteElement();
   const children = layersByParent.get(layer.id) ?? [];
   // Every layer in this compose scene (flattened from the parent buckets) —
   // used for the cycle guard when re-parenting via drag.
@@ -396,9 +440,22 @@ function LayerRow({
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
+    sel.ensureSelected(layer.id);
     setCtxMenu({ x: e.clientX, y: e.clientY });
   };
   const buildContextMenuItems = (): ContextMenuItem[] => {
+    // Several selected: only what acts on all of them (user decision
+    // 2026-12-17); single-layer entries are hidden.
+    const current = useEditorStore.getState().selections.compose_layer?.ids;
+    if (current && current.length > 1 && current.includes(layer.id))
+      return [
+        {
+          kind: 'item',
+          label: t('tree.multi.ctxDelete', { count: current.length }),
+          onClick: () => void deleteComposeLayers(current),
+          danger: true,
+        },
+      ];
     const canPasteLayer = clipboardPayload?.kind === 'compose-layer';
     const canPasteLogic = clipboardPayload?.kind === 'graph';
     const items: ContextMenuItem[] = [
@@ -495,6 +552,10 @@ function LayerRow({
           // Allow copy so Ctrl/⌘ over a drop target shows the copy affordance.
           e.dataTransfer.effectAllowed = 'copyMove';
           e.dataTransfer.setData('text/compose-layer', layer.id);
+          // A selected row drags the selection (a plain move within the
+          // scene; copying several waits for multi-root presets, step 5).
+          if (many) e.dataTransfer.setData(DND_LAYERS, JSON.stringify(sel.ids));
+          else sel.ensureSelected(layer.id);
         }}
         onDragOver={(e) => {
           // A look chip from the Looks dock: onto a layer that takes it.
@@ -579,6 +640,32 @@ function LayerRow({
           if (!draggedId || draggedId === layer.id) return;
           const targetParentId =
             zone === 'inside' ? layer.id : (layer.parentId ?? null);
+          // Several layers, moved within this scene: one undo action.
+          const several = draggedLayers(e);
+          const sceneOf = layer.rootComposeSceneId ?? layer.id;
+          if (
+            several &&
+            !copy &&
+            several.every(
+              (id) =>
+                composeLayersNow().find((l) => l.id === id)
+                  ?.rootComposeSceneId === sceneOf
+            )
+          ) {
+            if (several.includes(layer.id)) return;
+            if (zone === 'inside') {
+              commitLayersMove(several, layer.id, 0);
+              return;
+            }
+            const rest = siblings.filter((l) => !several.includes(l.id));
+            const at = rest.findIndex((l) => l.id === layer.id);
+            commitLayersMove(
+              several,
+              targetParentId,
+              (at < 0 ? rest.length : at) + (zone === 'after' ? 1 : 0)
+            );
+            return;
+          }
           if (
             !copy &&
             isSelfOrDescendant(allSceneLayers, draggedId, targetParentId)
@@ -637,8 +724,9 @@ function LayerRow({
             dropPos === 'after' ? '2px solid #4a9eff' : '2px solid transparent',
           outline: dropPos === 'inside' ? '1px solid #4a9eff' : 'none',
         }}
-        onClick={() => {
-          selectComposeLayer(layer.id);
+        aria-selected={selected}
+        onClick={(e) => {
+          sel.onItemClick(e, layer.id);
           selectNode(null);
         }}
       >
@@ -771,7 +859,7 @@ function LayerRow({
           ×
         </button>
       </div>
-      {selected && (
+      {primary && (
         <>
           <ClipsSection owner={{ kind: 'layer', id: layer.id }} />
           <LogicSection owner={{ kind: 'layer', id: layer.id }} />
@@ -786,6 +874,7 @@ function LayerRow({
             layer={child}
             layersByParent={layersByParent}
             depth={depth + 1}
+            order={order}
           />
         ))}
       {ctxMenu && (
@@ -838,6 +927,12 @@ function ComposeSceneRoot({
   const roots = (layersByParent.get(null) ?? [])
     .slice()
     .sort((a, b) => compareByOrder(b, a));
+  const orderKey = visualOrder(layersByParent).join('\n');
+  const order = useMemo(
+    () => (orderKey ? orderKey.split('\n') : []),
+    [orderKey]
+  );
+  const sceneSel = useListSelection('compose_layer', order);
 
   const handleDeleteScene = async () => {
     if (!confirm(t('tree.deleteSceneConfirm', { name: scene.name }))) return;
@@ -1000,7 +1095,24 @@ function ComposeSceneRoot({
         if (draggedId) {
           e.preventDefault();
           e.stopPropagation();
-          dropAtRoot(draggedId, e.ctrlKey || e.metaKey);
+          const several = draggedLayers(e);
+          const copy = e.ctrlKey || e.metaKey;
+          if (several && !copy && several.every((id) => sceneLayerIds.has(id)))
+            commitLayersMove(several, null, 0);
+          else dropAtRoot(draggedId, copy);
+        }
+      }}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        const target = e.target as HTMLElement;
+        if (target.closest('input, textarea, [contenteditable="true"]')) return;
+        if (e.key === 'Escape' && sceneSel.ids.length) {
+          e.stopPropagation();
+          sceneSel.clear();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          sceneSel.selectAll();
+          selectNode(null);
         }
       }}
       style={{
@@ -1139,6 +1251,7 @@ function ComposeSceneRoot({
               layer={l}
               layersByParent={layersByParent}
               depth={1}
+              order={order}
             />
           ))
         ))}

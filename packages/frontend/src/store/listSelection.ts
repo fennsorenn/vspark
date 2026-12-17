@@ -115,3 +115,22 @@ export function inOrder(
   const pos = (x: string) => at.get(x) ?? order.length;
   return [...ids].sort((a, b) => pos(a) - pos(b));
 }
+
+/** The ids with no ancestor among `ids` — acting on a tree selection, a
+ *  selected item inside another selected one goes with its ancestor. */
+export function topmostIds(
+  ids: readonly string[],
+  parentOf: (id: string) => string | null | undefined
+): string[] {
+  const set = new Set(ids);
+  return ids.filter((id) => {
+    const seen = new Set<string>();
+    let p = parentOf(id) ?? null;
+    while (p && !seen.has(p)) {
+      if (set.has(p)) return false;
+      seen.add(p);
+      p = parentOf(p) ?? null;
+    }
+    return true;
+  });
+}

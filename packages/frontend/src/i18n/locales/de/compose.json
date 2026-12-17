@@ -47,7 +47,17 @@
       "transferFailed": "Übertragung fehlgeschlagen",
       "duplicateFailed": "Szene konnte nicht dupliziert werden"
     },
-    "framed": "Rahmen: {{look}}"
+    "framed": "Rahmen: {{look}}",
+    "multi": {
+      "deleteTitle": "{{count}} Ebenen löschen",
+      "deleteConfirm_one": "{{count}} Ebene löschen?",
+      "deleteConfirm_other": "{{count}} Ebenen löschen?",
+      "branchMsg_one": "Eine davon enthält verschachtelte Ebenen. Was soll damit geschehen?",
+      "branchMsg_other": "{{count}} davon enthalten verschachtelte Ebenen. Was soll damit geschehen?",
+      "skippedParts_one": "{{count}} ausgewählte Ebene gehört zu einem Widget und bleibt erhalten.",
+      "skippedParts_other": "{{count}} ausgewählte Ebenen gehören zu einem Widget und bleiben erhalten.",
+      "ctxDelete": "{{count}} Ebenen löschen"
+    }
   },
   "view": {
     "noSceneSelected": "Keine Compose-Szene ausgewählt.",

@@ -25,7 +25,7 @@
   "components/editor/ClipsSection.tsx": "098bbd7a3e62",
   "components/editor/ComposeLayerProperties.tsx": "ef828165798a",
   "components/editor/ComposeSelectionOverlay.tsx": "51cafe40e419",
-  "components/editor/ComposeTree.tsx": "1071b69455ed",
+  "components/editor/ComposeTree.tsx": "a1e002b0e137",
   "components/editor/ComposeView.tsx": "9d3513ea8049",
   "components/editor/composites/CompositeControls.tsx": "4d5749b6e80e",
   "components/editor/composites/CompositeSettings.tsx": "28aa2c46a3be",
