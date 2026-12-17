@@ -351,8 +351,9 @@ delete option lists files that are still in use, found by `assetUses`.
 thumbnail; `deleteAssetFiles` in `assets/fileAssets.ts`);
 `create_preset {projectId, name, description, rootKind, payload}` inserts a project preset.
 `copyAsset` takes an optional id and fails with `FileAssetError` `id_taken` if it exists.
-Server-made single copies and payload-created presets are not undoable (like uploads);
-a batch copy from the Assets dock is, through a recorded mesh undo step — see
+File copies are undoable: the frontend's `copyAsset` and `copyAssets` both go through
+`copy_assets` and record a mesh undo step. Payload-created presets are not undoable
+(like uploads) — see
 [asset-management.md](asset-management.md#selecting-several-files).
 
 **Theme files.** `theme.json` gains `assets: [ids]`; owned files are packed under
