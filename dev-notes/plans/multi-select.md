@@ -1,6 +1,6 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–2 done (merged into `dev` 2026-12-17); steps 3+ planned
+> **Status:** adoption steps 1–3 done (merged into `dev` 2026-12-17); steps 4+ planned
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -213,7 +213,7 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    [asset-management.md](../modules/asset-management.md#selecting-several-files).
    Delete acts on the selection through the Delete key and a *Delete* / *Delete N files*
    context-menu entry (both confirm first). Preset cards were not part of this pass.
-3. **Compose tree** — multi-highlight (tree and canvas outline), multi-delete (loop in
+3. **[done 2026-12-17] Compose tree** — multi-highlight (tree and canvas outline), multi-delete (loop in
    `meshBatch`, composite-part protection per id), multi-drag reparent/reorder keeping
    relative order. **[decided]** (user, 2026-12-17): copying several layers (Ctrl+C,
    Ctrl-drag, cross-scene drag) moves to step 5, which builds the multi-root preset it
@@ -223,6 +223,13 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    the row menu shows only entries that act on all (Delete N); single-layer entries
    are hidden. Canvas: outlines on all, handles on the primary until step 7;
    Properties: "N selected — showing <name>".
+
+   *As built (2026-12-17):* described in
+   [compose.md](../modules/compose.md#selecting-several-layers) and
+   [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts)
+   (`topmostIds`, `SelectionHeader`). A plain same-scene drop of several selected rows
+   moves them together; copy and cross-scene drops still act on the row under the
+   pointer only.
 4. **Scene tree** — the same; the gizmo stays on the primary.
 5. **Multi-root presets and clipboard** (format unchanged, v2; also copying several
    layers / nodes — Ctrl+C, Ctrl-drag, cross-scene drag) — the create / serialize

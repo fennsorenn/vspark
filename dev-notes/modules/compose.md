@@ -346,6 +346,62 @@ Implementation:
 - MCP: `LAYER_KINDS` in `backend/src/mcp/tools.ts` includes `cutout`; the `create_compose_layer` description explains it (see [mcp-assistant.md](mcp-assistant.md)).
 - Tests: `packages/frontend/test/composeCutout.test.ts` (mask maths), `e2e/tests/cov-cutout.spec.ts`.
 
+## Selecting several layers
+
+Step 3 of [plans/multi-select.md](../plans/multi-select.md); the selection model itself
+(`useListSelection`, `topmostIds`, `SelectionHeader`) is in
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
+
+**Tree** ([ComposeTree.tsx](../../packages/frontend/src/components/editor/ComposeTree.tsx)).
+Rows use `useListSelection('compose_layer', order)`, where `order` is the compose
+scene's visual order (depth-first, front-first, `visualOrder`). Click / Ctrl / Shift
+follow the shared rules; selected rows carry `aria-selected` on `.vs-layer-row`. Each
+scene root is focusable (`tabIndex -1`): Esc clears the selection, Ctrl+A selects all
+layers of that scene. `ClipsSection` / `LogicSection` show only under the primary row.
+With several selected, the row context menu shows only "Delete N layers".
+
+**Drag.** Dragging a selected row while several are selected sets
+`text/compose-layers` (JSON ids) beside the existing `text/compose-layer`. A plain
+same-scene drop of several calls `commitLayersMove` (row before / after / inside; a
+scene root drop moves them to the front of the top level). Copy drops and cross-scene
+drops still move or copy only the row under the pointer.
+
+**Writes** ([mesh/layerWrites.ts](../../packages/frontend/src/mesh/layerWrites.ts)):
+
+- `layersDeletePlan(ids)` → `{ids, skippedParts, withChildren}`: `ids` with composite
+  parts removed, the skipped parts, and the layers that have children which are not
+  themselves being deleted.
+- `commitLayersDelete(ids, keepChildren)` — one `meshBatch`, one undo action. Without
+  `keepChildren` it removes each topmost subtree via `peer.removeTree`. With
+  `keepChildren` it moves each deleted layer's non-deleted children to its nearest
+  surviving ancestor (dissolving composite roots first, as the single-layer path
+  does), then removes the layers.
+- `commitLayersMove(ids, parentId, index)` — moves the topmost ids, front-first, into
+  slot `index` among the target parent's children listed front-first; keys come from
+  `keysBetween`; one undo action. It skips composite parts that would leave their
+  parent, and skips moves into a layer's own subtree. Siblings are restricted to the moved
+  layers' compose scene, because top-level layers have `parentId: null` just like
+  compose scenes themselves (a bug found in e2e and fixed in `a5928639`).
+
+**Delete flow** ([hooks/useDeleteElement.ts](../../packages/frontend/src/hooks/useDeleteElement.ts)).
+`deleteComposeLayers(ids)` asks once ("Delete N layers?"), or — if any have children —
+offers the with/without-children choice once for all; it mentions skipped composite
+parts. `deleteSelected` uses it when several layers are selected.
+
+**Canvas.** [ComposeSelectionOverlay.tsx](../../packages/frontend/src/components/editor/ComposeSelectionOverlay.tsx)
+outlines every other selected layer (no handles); handles stay on the primary.
+**Properties.** `SelectionHeader` shows "N selected — showing <name>" above the panel.
+
+**Decided** (user, 2026-12-17): copying several layers (Ctrl+C, Ctrl-drag, cross-scene
+drag) moves to step 5; until then a copy takes the primary. Delete asks once, with the
+with/without-children choice once for all; selected layers nested in another selected
+layer go with their ancestor; composite parts are skipped. With several selected, the
+row menu shows only entries that act on all of them.
+
+i18n: `compose.json` `tree.multi.*`, `common.json` `selection.showing` (en/de); help:
+`compose.md` `{#select-layers}` (en/de). Tests: `packages/frontend/test/layerBatch.test.ts`,
+`e2e/tests/cov-compose-multiselect.spec.ts`.
+
 ## Frontend Pieces
 
 - [store/editorStore.ts](../../packages/frontend/src/store/editorStore.ts) — adds `composeLayers`, `composeScenes`, `activeComposeSceneId`, `leftTab` (`'scene' | 'compose' | 'graphs'`), `selectedComposeLayerId` and matching actions.
