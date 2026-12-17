@@ -35,6 +35,7 @@ import {
 import {
   FRAME_LOOK_IDS,
   defaultLookFor,
+  initialImageLook,
   initialTextLook,
 } from '@vspark/shared/looks';
 import { initialFrame } from './elementFrame';
@@ -489,6 +490,11 @@ export async function createLayer(
               : {};
   if (kind === 'text') {
     const look = initialTextLook(themesNow());
+    if (look) config.look = look;
+  }
+  // Images start with the theme's image look, if a theme names one.
+  if (kind === 'image') {
+    const look = initialImageLook(themesNow());
     if (look) config.look = look;
   }
 

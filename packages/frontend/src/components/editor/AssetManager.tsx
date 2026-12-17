@@ -1239,7 +1239,7 @@ export function AssetManager() {
             <input
               ref={imageInputRef}
               type="file"
-              accept=".jpg,.jpeg,.png,.webp,.gif,.avif"
+              accept=".jpg,.jpeg,.png,.webp,.gif,.avif,.svg"
               style={{ display: 'none' }}
               multiple
               onChange={(e) => {

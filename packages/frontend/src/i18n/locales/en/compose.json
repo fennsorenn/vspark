@@ -158,7 +158,8 @@
       "bottom-right": "Bottom-right"
     },
     "sectionTextLook": "Text look",
-    "cutoutHint": "Layers below this one (in the same group) are see-through inside its box — put it over the spot where OBS shows your game capture. Give it a frame to draw a window around the hole."
+    "cutoutHint": "Layers below this one (in the same group) are see-through inside its box — put it over the spot where OBS shows your game capture. Give it a frame to draw a window around the hole.",
+    "sectionImageLook": "Image look"
   },
   "stack": {
     "noCamera": "No camera",
@@ -180,7 +181,8 @@
     "frame": "How frames work: styles, custom CSS and 9-slice images",
     "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks",
     "textLook": "Text looks: font, colour, outline, shadow and panel",
-    "cutout": "Cut-outs: see-through holes for a game capture behind the overlay"
+    "cutout": "Cut-outs: see-through holes for a game capture behind the overlay",
+    "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour"
   },
   "addToObs": {
     "header": "Add to OBS",

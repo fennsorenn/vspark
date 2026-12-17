@@ -20,6 +20,10 @@
       "shadow": "Schatten",
       "pill": "Pille",
       "banner": "Banner"
+    },
+    "image": {
+      "plain": "Schlicht",
+      "mask": "Maske (Farbe)"
     }
   },
   "var": {
@@ -103,7 +107,8 @@
   },
   "kind": {
     "frame": "Rahmen",
-    "text": "Text"
+    "text": "Text",
+    "image": "Bild"
   },
   "slot": {
     "frame": "Rahmen-Ebenen",
@@ -113,7 +118,8 @@
     "browser_frame": "Browser-Rahmen",
     "feed_frame": "Feed-Rahmen",
     "cutout_frame": "Ausschnitt-Rahmen",
-    "text": "Text"
+    "text": "Text",
+    "image": "Bildebenen"
   },
   "type": {
     "color": "Farbe",
