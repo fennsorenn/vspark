@@ -19,9 +19,10 @@ creating a preset from several elements.
 - **[decided]** (user, 2026-12-17) A plan first, before any code.
 - **[decided]** (user, 2026-12-17) App-wide scope: multi-select is a shared capability,
   not an Assets-dock feature.
-- **[decided]** (user, 2026-12-17) What may be selected together: 3D nodes and compose
-  layers in one selection (mixed); files of any types in the Assets dock (mixed); never
-  files together with elements.
+- **[decided]** (user, 2026-12-17, revised the same day) What may be selected
+  together: several 3D nodes, or several compose layers, or files of any types in the
+  Assets dock. Never 3D nodes with compose layers ("mixing 3D and 2D doesn't make much
+  sense"), never files with elements.
 - **[decided]** (user, 2026-12-17) Ctrl/⌘-click toggles an item (the standard
   multi-select), Shift-click selects a range.
 - **[decided]** (user, 2026-12-17) Plain click selects only that row, in every tree —
@@ -33,9 +34,9 @@ creating a preset from several elements.
   of the same kind; full common-field editing can come later.
 - **[decided]** (user, 2026-12-17) Bulk operations are batches that undo in one step —
   including copying several files (a batch library command, not N separate copies).
-- **[decided]** (user, 2026-12-17) Presets: drop `rootKind`; a preset is its per-kind
-  lists (`sceneNodes`, `composeLayers`, …), any of which may hold several top-level
-  entries. New format version `vspark.preset.v3`; v1/v2 stay readable.
+- **[decided]** (user, 2026-12-17, revised the same day) Presets keep their format
+  (v2, with `rootKind`): a preset from several elements of one kind is several top-level
+  entries in its list. No v3, no mixed 3D/2D presets.
 - **[observed]** All editor selection is single, in per-kind fields of
   `packages/frontend/src/store/editorStore.ts` (see Inventory). Undo is mesh-native
   (`mesh/peer.ts` `meshUndo`/`meshRedo`) and does not touch selection.
@@ -156,8 +157,9 @@ with `'replace'`.
 
 ### Recommendation
 
-Given Q1's answer (nodes and layers may mix), the slice's `kind` is a *group* —
-`elements` (scene nodes + compose layers) or `assets` — with each id tagged by its kind.
+Per Q1's answer a selection holds one kind — `scene_node`, `compose_layer` or `asset`
+(files of any type) — so the slice's `kind` is that kind; selecting another kind
+replaces the selection.
 
 (b) for editor entities (scene nodes, compose layers, later track clips and behaviors),
 with (c)'s helper as the shared click/toggle/range logic so every list behaves alike. The
@@ -204,18 +206,13 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    `meshBatch`, composite-part protection per id), multi-drag reparent/reorder keeping
    relative order, Ctrl+C of several layers.
 4. **Scene tree** — the same; the gizmo stays on the primary.
-5. **Multi-root presets (format v3) and clipboard** — no `rootKind`: the create /
-   serialize requests take the selected element ids (nodes and layers); serialize walks
-   each root, drops roots nested under another selected root, keeps visual order, and
-   keeps node↔layer references (e.g. a camera-view layer's camera) inside the preset;
-   instantiate places top-level nodes in the active scene and top-level layers in the
-   active compose scene, returns the new root ids and gives sibling roots their own
-   order keys. Where placing works it out from the contents: *Use* is enabled only when
-   every needed target is open (with a hint which is missing); Ctrl+V routes the same
-   way; the clipboard's scene-node / compose-layer kinds merge. `rootKind` also leaves
-   the `presets` table (a migration), `ThemePreset`, the built-in presets helpers and
-   the MCP tools (derived where something still needs it). *Save preset from N
-   selected*.
+5. **Multi-root presets and clipboard** (format unchanged, v2) — the create / serialize
+   requests take `rootIds: string[]` of one `rootKind` (`rootId` kept as an alias);
+   serialize walks each root, drops roots nested under another selected root and keeps
+   visual order; `exportedFrom.rootIds` is added as an optional field (older builds
+   ignore it and already place several parentless entries). Instantiate returns the new
+   root ids and gives sibling roots their own order keys. The clipboard carries such a
+   preset unchanged. *Save preset from N selected*.
 6. **Duplicate** (Ctrl+D / menu) on the selection.
 7. **Later** — gizmo for several nodes (centroid pivot, batched commit), common-field
    editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
@@ -250,7 +247,8 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
 
 ## Open questions
 
-Answered 2026-12-17 (see Constraints): Q1, Q2, Q3, Q4, Q5 (Ctrl/⌘ to add, Shift for a
+Answered 2026-12-17 (see Constraints; Q1 and Q3 revised the same day — no mixing of
+3D and 2D, presets keep their format): Q1, Q2, Q3, Q4, Q5 (Ctrl/⌘ to add, Shift for a
 range; whether viewports show and pick multi-selections and a multi-node gizmo is still
 to be designed), Q6, Q8. Still open: **Q7** — to be discussed once the first lists are
 done. Original questions:
