@@ -82,8 +82,8 @@ test('cov-compose-group-edit: move two layers together and edit both', async ({
   await page.mouse.up();
   await expect
     .poll(async () => {
-      const y = await pick(request, sceneId, 'y');
-      return y.Left > 100 && y.Left === y.Right;
+      const y = (await pick(request, sceneId, 'y')) as Record<string, number>;
+      return y.Left! > 100 && y.Left === y.Right;
     })
     .toBe(true);
   expect(await pick(request, sceneId, 'x')).toEqual({ Left: 100, Right: 600 });
