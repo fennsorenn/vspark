@@ -20,6 +20,10 @@
       "shadow": "Shadow",
       "pill": "Pill",
       "banner": "Banner"
+    },
+    "image": {
+      "plain": "Plain",
+      "mask": "Mask (colour)"
     }
   },
   "var": {
@@ -103,7 +107,8 @@
   },
   "kind": {
     "frame": "Frame",
-    "text": "Text"
+    "text": "Text",
+    "image": "Image"
   },
   "slot": {
     "frame": "Frame layers",
@@ -113,7 +118,8 @@
     "browser_frame": "Browser frame",
     "feed_frame": "Feed frame",
     "cutout_frame": "Cut-out frame",
-    "text": "Text"
+    "text": "Text",
+    "image": "Image layers"
   },
   "type": {
     "color": "Colour",

@@ -248,6 +248,21 @@ theme says none).
   (`Text3dLookSection.tsx`); `useTextLook3d` (`textLook3d.ts`) resolves it to plain
   values for the renderers in Viewport.tsx.
 
+## Image looks (WIP)
+
+Status: WIP on `feature/image-looks`; details follow at completion.
+
+Kind `image` for 2D `image` compose layers (rendering: [compose.md](compose.md)),
+modelled on text looks. Built-ins: plain (image as-is) and mask (image alpha used as a
+mask, filled with a colour variable that follows the theme's accent). The look receives
+the layer's image URL as the CSS variable `--image`. Default slot `image`.
+
+Motivation: themes can ship icon images (SVG) as image layers in presets and recolour
+them with the theme.
+
+**Decided** (user, 2026-12-17): image-layer colouring / masking goes through looks, not
+a direct layer → theme-variable reference, to keep a single theming mechanism.
+
 ## Elements using a look
 
 `elementsUsingLooks` (`mesh/lookActions.ts`) finds frame layers (`config.look`),

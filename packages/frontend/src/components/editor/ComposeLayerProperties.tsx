@@ -53,6 +53,7 @@ import {
 import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { ElementFrameSection } from './ElementFrameSection';
 import { TextLookSection } from './TextLookSection';
+import { ImageLookSection } from './ImageLookSection';
 import { textLookRef } from '@vspark/shared/looks';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
@@ -727,6 +728,7 @@ export function ComposeLayerProperties({
               <option value="fill">fill</option>
             </select>
           </div>
+          {layer.kind === 'image' && <ImageLookSection layer={layer} />}
         </>
       )}
 

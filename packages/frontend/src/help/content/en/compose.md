@@ -212,6 +212,22 @@ look: set one and it overrides the look; click its source icon to follow the
 look again. Pick **None** to draw the text as before looks. Size, alignment
 and HTML stay settings of the layer.
 
+## Image looks {#image-looks}
+
+An image layer can use an **image look**. Two are built in:
+
+- **Plain** draws the image as it is, with optional rounded **corners**.
+- **Mask (colour)** uses only the image's **shape** (its transparent parts
+  stay empty) and fills it with a **colour**. The colour follows your theme's
+  **accent** colour, so changing the theme recolours the image — handy for
+  icons. Use an image with a transparent background (an SVG or PNG).
+
+Set the colour on the layer to override the theme; click its source icon to
+follow the theme again. **None** draws the image as before looks. New image
+layers start with the look your themes name for **Image layers** (by default
+none). In a look's own code the image is available as `var(--image)` (a CSS
+url) and its fit as `var(--image-size)`.
+
 ## Cut-outs {#cutouts}
 
 A **cut-out** layer draws nothing itself: the layers **below** it are

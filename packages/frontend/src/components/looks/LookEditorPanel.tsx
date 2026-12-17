@@ -451,6 +451,12 @@ function ThemeEditor({ theme }: { theme: Theme }) {
 
 // ── Look ────────────────────────────────────────────────────────────────────
 
+/** The image an image look's preview shows: a two-colour star, so a mask
+ *  look visibly recolours it. */
+const SAMPLE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z' fill='#f5b342'/><circle cx='12' cy='12' r='3' fill='#e0533d'/></svg>"
+)}`;
+
 function Preview({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   return (
@@ -464,15 +470,40 @@ function Preview({ look }: { look: Look }) {
         boxSizing: 'border-box',
       }}
     >
-      <LookView lookRef={{ id: look.id }} name={t('editor.previewName')}>
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            background: 'linear-gradient(135deg, #3a6ea5, #8e44ad)',
-          }}
-        />
-      </LookView>
+      {look.kind === 'image' ? (
+        // An image look gets its image as `--image`: a sample shape.
+        <LookView
+          lookRef={{ id: look.id }}
+          name={t('editor.previewName')}
+          style={
+            {
+              '--image': `url("${SAMPLE_IMAGE}")`,
+              '--image-size': 'contain',
+            } as CSSProperties
+          }
+        >
+          <img
+            src={SAMPLE_IMAGE}
+            alt=""
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+        </LookView>
+      ) : (
+        <LookView lookRef={{ id: look.id }} name={t('editor.previewName')}>
+          <div
+            style={{
+              width: '100%',
+              height: '100%',
+              background: 'linear-gradient(135deg, #3a6ea5, #8e44ad)',
+            }}
+          />
+        </LookView>
+      )}
     </div>
   );
 }

@@ -238,6 +238,25 @@ Setzt du einen, überschreibt er das Design; klicke sein Quellen-Symbol, um
 wieder dem Design zu folgen. **Keiner** zeichnet den Text wie vor den
 Designs. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
 
+## Bilddesigns {#image-looks}
+
+Eine Bild-Ebene kann ein **Bilddesign** verwenden. Zwei sind eingebaut:
+
+- **Schlicht** zeichnet das Bild unverändert, auf Wunsch mit abgerundeten
+  **Ecken**.
+- **Maske (Farbe)** nutzt nur die **Form** des Bildes (durchsichtige Stellen
+  bleiben leer) und füllt sie mit einer **Farbe**. Die Farbe folgt der
+  **Akzentfarbe** deines Themes – änderst du das Theme, färbt sich das Bild
+  mit um, praktisch für Symbole. Nimm ein Bild mit durchsichtigem
+  Hintergrund (SVG oder PNG).
+
+Setzt du die Farbe an der Ebene, überschreibt sie das Theme; klicke ihr
+Quellen-Symbol, um wieder dem Theme zu folgen. **Keiner** zeichnet das Bild
+wie vor den Designs. Neue Bild-Ebenen starten mit dem Design, das deine
+Themes für **Bildebenen** nennen (standardmäßig keines). Im eigenen Code
+eines Designs steht das Bild als `var(--image)` (eine CSS-URL) bereit und
+seine Einpassung als `var(--image-size)`.
+
 ## Ausschnitte {#cutouts}
 
 Ein **Ausschnitt** zeichnet selbst nichts: Die Ebenen **unter** ihm sind in

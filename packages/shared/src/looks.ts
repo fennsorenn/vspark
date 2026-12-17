@@ -809,9 +809,76 @@ export function initialTextLook(themes: readonly Theme[]): LookRef | null {
   return id ? { id, vars: {} } : null;
 }
 
+// ── Image looks ─────────────────────────────────────────────────────────────
+//
+// An image look styles a 2D image layer. The element draws its image inside
+// the look's root and hands the look the image as `--image` (a CSS url) and
+// its fit as `--image-size` (a mask/background size), so a look's CSS can use
+// the image itself — as a mask that a theme colour fills, for one.
+
+export const IMAGE_LOOK_IDS = {
+  plain: 'builtin:image.plain',
+  mask: 'builtin:image.mask',
+} as const;
+
+export const BUILTIN_IMAGE_LOOKS: Look[] = [
+  {
+    id: IMAGE_LOOK_IDS.plain,
+    themeId: null,
+    kind: 'image',
+    name: 'plain',
+    template: '',
+    css: ':scope { border-radius: var(--radius); overflow: hidden; }',
+    vars: {
+      radius: { type: 'length', default: '0px', group: 'image', order: 0 },
+    },
+  },
+  {
+    id: IMAGE_LOOK_IDS.mask,
+    themeId: null,
+    kind: 'image',
+    name: 'mask',
+    template: '',
+    // The image's alpha cuts the colour; the image itself is not shown.
+    css: `:scope { background: var(--color); -webkit-mask: var(--image) center / var(--image-size) no-repeat; mask: var(--image) center / var(--image-size) no-repeat; }
+:scope img { visibility: hidden; }`,
+    vars: {
+      color: {
+        type: 'color',
+        alpha: true,
+        default: '#ffffff',
+        ref: 'accent',
+        group: 'image',
+        order: 0,
+      },
+    },
+  },
+];
+
+/** An image element's look; undefined: none (drawn as before looks). */
+export function imageLookRef(
+  config: Record<string, unknown> | undefined
+): LookRef | undefined {
+  const look = config?.look;
+  return look && typeof look === 'object' ? (look as LookRef) : undefined;
+}
+
+/** The CSS size an image's fit (`objectFit`) gives `--image-size`. */
+export function imageFitSize(fit: unknown): string {
+  return fit === 'contain' ? 'contain' : fit === 'fill' ? '100% 100%' : 'cover';
+}
+
+/** The look a new image layer starts with: the topmost theme's default for
+ *  images; null (none) when no theme names one. */
+export function initialImageLook(themes: readonly Theme[]): LookRef | null {
+  const id = defaultLookFor('image', themes, null);
+  return id ? { id, vars: {} } : null;
+}
+
 export const BUILTIN_LOOKS: Look[] = [
   ...BUILTIN_FRAME_LOOKS,
   ...BUILTIN_TEXT_LOOKS,
+  ...BUILTIN_IMAGE_LOOKS,
 ];
 
 /** The CSS a `text` variable needs to be shown with `content:` — a text
@@ -974,6 +1041,7 @@ export function frameSlotKey(kind: string): string {
 export const DEFAULT_SLOTS: { key: string; lookKind: LookKind }[] = [
   { key: 'frame', lookKind: 'frame' },
   { key: 'text', lookKind: 'text' },
+  { key: 'image', lookKind: 'image' },
   ...ELEMENT_FRAME_KINDS.map((k) => ({
     key: frameSlotKey(k),
     lookKind: 'frame',
@@ -993,7 +1061,7 @@ export function defaultFrameFor(
 
 /** The kinds of look a theme can hold (the Looks dock's "+ Look"); widget
  *  kinds join when their type is registered. */
-export const LOOK_KINDS: LookKind[] = ['frame', 'text'];
+export const LOOK_KINDS: LookKind[] = ['frame', 'text', 'image'];
 
 // ── Widget looks (themes plan phase 4) ──────────────────────────────────────
 //

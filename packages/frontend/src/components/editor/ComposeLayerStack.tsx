@@ -29,7 +29,7 @@ import {
   type LookRef,
 } from '@vspark/shared/looks';
 import { elementFrameOf } from './elementFrame';
-import { textLookRef } from '@vspark/shared/looks';
+import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
 import { LookView, useLookCode } from '../looks/LookView';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
@@ -415,7 +415,7 @@ function LayerContent({
   if (layer.kind === 'image') {
     const url = resolveAssetUrl(layer, assets);
     if (!url) return <Placeholder text={t('stack.noImage')} mode={mode} />;
-    return (
+    const img = (
       <img
         src={url}
         alt=""
@@ -428,6 +428,28 @@ function LayerContent({
           pointerEvents: 'none',
         }}
       />
+    );
+    const lookRef = imageLookRef(layer.config);
+    if (!lookRef) return img;
+    // The look gets the image itself (`--image`) and its fit, so it can use
+    // the image as a mask or background.
+    return (
+      <LookView
+        lookRef={lookRef}
+        own={{
+          template: layer.config.template as string | undefined,
+          css: layer.config.css as string | undefined,
+        }}
+        name={layer.name}
+        style={
+          {
+            '--image': `url(${JSON.stringify(url)})`,
+            '--image-size': imageFitSize(objectFit),
+          } as CSSProperties
+        }
+      >
+        {img}
+      </LookView>
     );
   }
   if (layer.kind === 'video') {

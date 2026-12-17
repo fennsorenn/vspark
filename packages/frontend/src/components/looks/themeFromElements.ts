@@ -13,6 +13,7 @@
 import {
   findLook,
   TEXT_FIELD_VARS,
+  imageLookRef,
   textLookRef,
   type Look,
   type LookRef,
@@ -107,6 +108,16 @@ export function customizedElements(
           for (const field of Object.values(TEXT_FIELD_VARS))
             commitLayerPath(l.id, `config.${field}`, null);
         },
+      });
+    const image = l.kind === 'image' ? imageLookRef(cfg) : undefined;
+    if (image)
+      add({
+        key: `${l.id}/image`,
+        name: l.name,
+        kind: 'image',
+        ref: image,
+        own: { template: str(cfg.template), css: str(cfg.css) },
+        use: (id) => commitLayerPath(l.id, 'config.look', { id, vars: {} }),
       });
     const frame = cfg.frame as
       | (LookRef & { template?: string; css?: string })

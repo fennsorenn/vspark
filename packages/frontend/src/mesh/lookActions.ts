@@ -68,7 +68,13 @@ export function elementsUsingLooks(ids: ReadonlySet<string>): LookUse[] {
     const cfg = (l.config ?? {}) as Record<string, unknown>;
     for (const slot of ['look', 'frame'] as const) {
       // A layer's own look is a frame layer's; a widget part's is found below.
-      if (slot === 'look' && l.kind !== 'frame' && l.kind !== 'text') continue;
+      if (
+        slot === 'look' &&
+        l.kind !== 'frame' &&
+        l.kind !== 'text' &&
+        l.kind !== 'image'
+      )
+        continue;
       const ref = cfg[slot] as LookRef | undefined;
       if (ref && typeof ref === 'object' && ref.id && ids.has(ref.id))
         out.push({

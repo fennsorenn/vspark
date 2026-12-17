@@ -301,6 +301,12 @@ The name of a layer and of a compose scene is the editable heading at the top of
 
 Text layers have `config.fontSizeUnit`: `'px'` (default) or `'%'` — percent of the layer height, rendered with container query units (`cqh`). The properties toggle converts the current size so the text keeps its rendered size (`layerPxSize` / `convertFontSize` in `composeHitTest.ts`). New alert presets use `%`; see [composites.md](composites.md#percent-alerts).
 
+## Image layer looks (WIP)
+
+WIP on `feature/image-looks`: `image` layers get a look (kind `image`, built-ins plain and
+mask), rendered with the layer's image URL as CSS variable `--image`. See
+[looks.md](looks.md#image-looks-wip). Rendering details follow at completion.
+
 ## Frame layer
 
 Kind `frame` (shared types + schema, frontend client type): a layer that shows only a frame. **Decided** (user, 2026-12-10): frames are a layer kind showing only a frame, drawn with CSS or a 9-slice image, from built-in styles or custom code.
