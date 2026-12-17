@@ -21,6 +21,7 @@ import { ColorPicker } from '../ColorPicker';
 import { DraftText, DraftNumber } from '../editor/actions/draftInputs';
 import { useFontSuggestions } from '../editor/fonts/fontList';
 import { useAssets } from '../../mesh/assets';
+import { AssetOptions } from '../editor/AssetOptions';
 
 export type LookLevel = 'element' | 'look' | 'theme';
 
@@ -193,13 +194,7 @@ function VarControl({
           style={{ flex: 1, minWidth: 0 }}
         >
           <option value="">{t('noImage')}</option>
-          {assets
-            .filter((a) => a.kind === 'image')
-            .map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+          <AssetOptions assets={assets.filter((a) => a.kind === 'image')} />
         </select>
       );
     default:

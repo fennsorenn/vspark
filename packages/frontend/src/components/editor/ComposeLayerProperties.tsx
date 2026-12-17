@@ -63,6 +63,7 @@ import {
 } from './composites/CompositeSettings';
 import { compositeOf } from '../../mesh/composites';
 import { useAssets } from '../../mesh/assets';
+import { AssetOptions } from './AssetOptions';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
@@ -706,11 +707,7 @@ export function ComposeLayerProperties({
             style={{ ...select, width: '100%' }}
           >
             <option value="">{t('properties.optionNoneAsset')}</option>
-            {compatibleAssets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <AssetOptions assets={compatibleAssets} />
           </select>
           <div style={{ ...row, marginTop: 6 }}>
             <span style={label}>{t('properties.labelFit')}</span>
@@ -913,11 +910,7 @@ export function ComposeLayerProperties({
             style={{ ...select, width: '100%' }}
           >
             <option value="">{t('properties.optionNoneAsset')}</option>
-            {compatibleAssets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <AssetOptions assets={compatibleAssets} />
           </select>
           <div style={sectionHeader}>{t('properties.sectionPlayback')}</div>
           <div style={row}>
@@ -1395,11 +1388,7 @@ export function ComposeSceneProperties({
           style={{ ...select, width: '100%' }}
         >
           <option value="">{t('properties.optionNoneAsset')}</option>
-          {imageAssets.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <AssetOptions assets={imageAssets} />
         </select>
       )}
     </div>

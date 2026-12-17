@@ -152,6 +152,7 @@ import {
   CompositeSettings,
 } from './composites/CompositeSettings';
 import { useAssets } from '../../mesh/assets';
+import { AssetOptions, AssetSuggestions } from './AssetOptions';
 
 interface Transform {
   x: number;
@@ -5384,7 +5385,7 @@ function SimpleRigGrid({
   const { t } = useTranslation('properties');
   const derived = deriveSimpleRig(effective);
 
-  const valueOf = (row: SimpleChannel, col: SimpleColumn) =>
+  const optionValue = (row: SimpleChannel, col: SimpleColumn) =>
     overrides[row]?.[col] ?? derived[row]?.[col] ?? 0;
 
   const setCell = (row: SimpleChannel, col: SimpleColumn, v: number) =>
@@ -5436,7 +5437,7 @@ function SimpleRigGrid({
                 <td key={col} style={{ padding: 1 }}>
                   <NumInput
                     className={`vs-stylize-cell-${row}-${col}`}
-                    value={valueOf(row, col)}
+                    value={optionValue(row, col)}
                     step={isShift(row) ? 0.01 : 1}
                     suffix={isShift(row) ? '×' : '°'}
                     precision={isShift(row) ? 2 : undefined}
@@ -7005,11 +7006,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
             onChange={(e) => saveLc({ modelUrl: e.target.value || null })}
           >
             <option value="">— none —</option>
-            {live2dAssets.map((a) => (
-              <option key={a.id} value={a.url}>
-                {a.name}
-              </option>
-            ))}
+            <AssetOptions assets={live2dAssets} optionValue={(a) => a.url} />
           </select>
         )}
         <span style={{ fontSize: 11, color: '#666' }}>
@@ -8604,9 +8601,7 @@ export function PropertiesPanel() {
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
                   <datalist id="cam-bg-list">
-                    {bgAssets.map((a) => (
-                      <option key={a.id} value={a.url} label={a.name} />
-                    ))}
+                    <AssetSuggestions assets={bgAssets} />
                   </datalist>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input
@@ -8972,9 +8967,7 @@ export function PropertiesPanel() {
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
                   <datalist id="billboard-img-list">
-                    {imageAssets.map((a) => (
-                      <option key={a.id} value={a.url} label={a.name} />
-                    ))}
+                    <AssetSuggestions assets={imageAssets} />
                   </datalist>
                   {row(
                     t('billboard.image'),
@@ -9103,9 +9096,7 @@ export function PropertiesPanel() {
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
                   <datalist id="video-src-list">
-                    {videoAssets.map((a) => (
-                      <option key={a.id} value={a.url} label={a.name} />
-                    ))}
+                    <AssetSuggestions assets={videoAssets} />
                   </datalist>
                   {row(
                     t('video.source'),
@@ -9444,9 +9435,7 @@ export function PropertiesPanel() {
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
                   <datalist id="audio-src-list">
-                    {audioAssets.map((a) => (
-                      <option key={a.id} value={a.url} label={a.name} />
-                    ))}
+                    <AssetSuggestions assets={audioAssets} />
                   </datalist>
                   {row(
                     t('audio.source'),
@@ -10119,9 +10108,7 @@ export function PropertiesPanel() {
                   </div>
                   {/* Custom image asset or URL */}
                   <datalist id="particle-img-list">
-                    {imageAssets.map((a) => (
-                      <option key={a.id} value={a.url} label={a.name} />
-                    ))}
+                    <AssetSuggestions assets={imageAssets} />
                   </datalist>
                   {row(
                     t('particle.textureCustom'),
@@ -10995,9 +10982,7 @@ export function PropertiesPanel() {
               <PickButton onClick={() => flashBottomTab('models')} />
             </div>
             <datalist id="model-list">
-              {modelAssets.map((a) => (
-                <option key={a.id} value={a.url} label={a.name} />
-              ))}
+              <AssetSuggestions assets={modelAssets} />
             </datalist>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <input
@@ -11095,9 +11080,7 @@ export function PropertiesPanel() {
               {t('avatar.idleAnimation')}
             </div>
             <datalist id="anim-list">
-              {animAssets.map((a) => (
-                <option key={a.id} value={a.url} label={a.name} />
-              ))}
+              <AssetSuggestions assets={animAssets} />
             </datalist>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <input

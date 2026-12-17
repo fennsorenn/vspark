@@ -51,6 +51,7 @@ import {
 import { useAssets } from '../../../mesh/assets';
 import { widgetLookSettings } from '@vspark/shared/looks';
 import { WidgetLookSection, widgetLookOf } from './WidgetLookSection';
+import { AssetOptions } from '../AssetOptions';
 
 const sectionHeader: CSSProperties = {
   fontSize: 10,
@@ -587,11 +588,7 @@ function SettingControl({
           style={{ ...inputStyle, flex: 1, minWidth: 0 }}
         >
           <option value="">{t('noAsset')}</option>
-          {fits.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <AssetOptions assets={fits} />
         </select>
       );
     }

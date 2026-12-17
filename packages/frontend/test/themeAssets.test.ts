@@ -9,6 +9,7 @@ import {
   assetOwners,
   assetUses,
   moveAsset,
+  pickerGroups,
   placePreset,
   sectionsOf,
   themeContents,
@@ -48,6 +49,22 @@ describe('theme assets', () => {
     expect([...owners]).toEqual([
       ['x', 'a'],
       ['z', 'b'],
+    ]);
+  });
+
+  it('pickers: the project own files first, then each theme with files, in theme order', () => {
+    const themes = [
+      theme('a', 'a0', { assets: { y: true } }),
+      theme('b', 'a1'),
+      theme('c', 'a2', { assets: { x: true } }),
+    ];
+    const out = pickerGroups([file('x'), file('y'), file('w')], themes);
+    expect(
+      out.map((s) => [s.theme?.id ?? null, s.items.map((f) => f.id)])
+    ).toEqual([
+      [null, ['w']],
+      ['a', ['y']],
+      ['c', ['x']],
     ]);
   });
 
