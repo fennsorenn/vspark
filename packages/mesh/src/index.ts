@@ -11,6 +11,7 @@ export type {
   MeshStatus,
   MeshSubscription,
   UndoEntry,
+  UndoStep,
   UndoOp,
   UndoPolicy,
   UndoStatus,
