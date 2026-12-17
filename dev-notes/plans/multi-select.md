@@ -1,6 +1,6 @@
 # Plan: App-wide multi-selection
 
-> **Status:** design-only
+> **Status:** in progress (phase 1 started 2026-12-17)
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -30,10 +30,10 @@ creating a preset from several elements.
   empty space deselect.
 - **[decided]** (user, 2026-12-17) Undo/redo does not restore the selection.
 - **[decided]** (user, 2026-12-17) Viewports show the multi-selection, with one shared
-  gizmo for all selected items. Proposal (not decided): in 3D the gizmo sits at the
-  selection's centre and applies its delta to every node; on the compose canvas all
-  selected layers are outlined and moved together by one bounding box; either commits
-  as one undo step.
+  gizmo for all selected items. **[decided]** (user, 2026-12-17, "shared editing like
+  you said"): in 3D the gizmo sits at the selection's centre and applies its delta to
+  every node; on the compose canvas all selected layers are outlined and moved together
+  by one bounding box; either commits as one undo step.
 - **[decided]** (user, 2026-12-17) Properties panel: the primary item plus "N selected"
   is enough at first. Early wins after that: transforms and edits across several items
   of the same kind; full common-field editing can come later.
