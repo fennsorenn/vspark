@@ -215,9 +215,17 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    context-menu entry (both confirm first). Preset cards were not part of this pass.
 3. **Compose tree** — multi-highlight (tree and canvas outline), multi-delete (loop in
    `meshBatch`, composite-part protection per id), multi-drag reparent/reorder keeping
-   relative order, Ctrl+C of several layers.
+   relative order. **[decided]** (user, 2026-12-17): copying several layers (Ctrl+C,
+   Ctrl-drag, cross-scene drag) moves to step 5, which builds the multi-root preset it
+   needs; until then a copy takes the primary. Delete asks once ("Delete N layers?"),
+   and the with/without-children choice once for all; layers inside another selected
+   layer go with it; composite parts are skipped and counted. With several selected,
+   the row menu shows only entries that act on all (Delete N); single-layer entries
+   are hidden. Canvas: outlines on all, handles on the primary until step 7;
+   Properties: "N selected — showing <name>".
 4. **Scene tree** — the same; the gizmo stays on the primary.
-5. **Multi-root presets and clipboard** (format unchanged, v2) — the create / serialize
+5. **Multi-root presets and clipboard** (format unchanged, v2; also copying several
+   layers / nodes — Ctrl+C, Ctrl-drag, cross-scene drag) — the create / serialize
    requests take `rootIds: string[]` of one `rootKind` (`rootId` kept as an alias);
    serialize walks each root, drops roots nested under another selected root and keeps
    visual order; `exportedFrom.rootIds` is added as an optional field (older builds
