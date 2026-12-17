@@ -140,6 +140,37 @@ hold children.
 - A **self/descendant cycle guard** (`isSelfOrDescendant`) rejects drops that would parent a node into itself or one of its own descendants.
 - Visual feedback: distinct before / after / inside drop indicators on the target row.
 
+### Selecting several nodes
+
+Step 4 of [plans/multi-select.md](../plans/multi-select.md); the selection model
+(`selectModeOf`, the store's `selections` slice, `SelectionHeader`) and the shared batch
+writes in `mesh/elementBatch.ts` are in
+[frontend.md](frontend.md#multi-selection--storelistselectionts). The compose tree
+counterpart is [compose.md](compose.md#selecting-several-layers).
+
+- **Click.** Rows call the store's `select('scene_node', id, selectModeOf(e), rowOrder())`.
+  `rowOrder()` reads the `data-attach-id` of the rendered `.vs-node-row` elements, so
+  rows in collapsed branches are not part of a Shift range. Rows carry `aria-selected`.
+  **Decided** (user, 2026-12-17): a plain click on a selected row keeps it selected; there
+  is no click-to-deselect.
+- **Keys.** The tree container is focusable: Esc clears the selection, Ctrl+A selects
+  all shown nodes of the active scene.
+- **Drag.** Dragging a selected row while several are selected records them (`dragMany`
+  ref); a plain same-scene drop moves them all with `commitNodesMove(ids, parentId, bone)`
+  — the topmost selected nodes get the new `parentId` and `boneAttachment` in one
+  `meshBatch` / undo action, skipping composite parts that would leave their parent and
+  moves into a node's own subtree. As there is no stored sibling order, a before/after
+  drop of several joins the target's parent group. Ctrl-copy and cross-scene drops still
+  act on the dragged row only (copying several is plan step 5).
+- **Context menu / delete.** With several selected, the row context menu shows only
+  "Delete N nodes" (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
+  selected nodes through `deleteSceneNodes(ids)` in `hooks/useDeleteElement.ts`.
+- **Properties / viewport.** The Properties panel shows `SelectionHeader`; the 3D gizmo
+  stays on the primary node (a shared gizmo is plan step 7).
+- **Help.** `scene.md` `{#select-nodes}` (en/de).
+- **Tests.** `packages/frontend/test/nodeBatch.test.ts`;
+  `e2e/tests/cov-scene-multiselect.spec.ts`.
+
 ### Node row controls
 
 - **Visibility toggle** (eye icon) → `PUT /scene-nodes/:id` with `{ hidden: !current }`

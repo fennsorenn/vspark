@@ -53,6 +53,19 @@ function mapPresetSummary(r: PresetRow) {
   };
 }
 
+/** The roots a preset is made from: `rootIds` (several elements of one kind,
+ *  a multi-selection) or the single `rootId`. Null when neither is given. */
+function rootsOf(body: unknown): string[] | null {
+  const b = (body ?? {}) as { rootId?: unknown; rootIds?: unknown };
+  if (Array.isArray(b.rootIds)) {
+    const ids = b.rootIds.filter(
+      (x): x is string => typeof x === 'string' && !!x
+    );
+    if (ids.length) return ids;
+  }
+  return typeof b.rootId === 'string' && b.rootId ? [b.rootId] : null;
+}
+
 router.get('/projects/:projectId/presets', (req, res) => {
   const rows = getDb()
     .prepare(
@@ -63,13 +76,14 @@ router.get('/projects/:projectId/presets', (req, res) => {
 });
 
 router.post('/projects/:projectId/presets', (req, res) => {
-  const { name, description, rootKind, rootId, embedAssets } = req.body ?? {};
+  const { name, description, rootKind, embedAssets } = req.body ?? {};
+  const rootId = rootsOf(req.body);
   if (!name || !rootKind || !rootId) {
     return res.status(400).json({
       ok: false,
       error: {
         status: 400,
-        message: 'name, rootKind, rootId required',
+        message: 'name, rootKind, rootId (or rootIds) required',
         code: 'VALIDATION_ERROR',
       },
     });
@@ -189,13 +203,14 @@ router.delete('/presets/:id', (req, res) => {
 });
 
 router.post('/presets/serialize', (req, res) => {
-  const { rootKind, rootId, embedAssets } = req.body ?? {};
+  const { rootKind, embedAssets } = req.body ?? {};
+  const rootId = rootsOf(req.body);
   if (!rootKind || !rootId) {
     return res.status(400).json({
       ok: false,
       error: {
         status: 400,
-        message: 'rootKind, rootId required',
+        message: 'rootKind, rootId (or rootIds) required',
         code: 'VALIDATION_ERROR',
       },
     });

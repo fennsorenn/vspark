@@ -1407,7 +1407,9 @@ export const createPreset = (
     name: string;
     description?: string;
     rootKind: string;
-    rootId: string;
+    /** One root, or several of `rootKind` (a multi-selection). */
+    rootId?: string;
+    rootIds?: string[];
     embedAssets?: boolean;
   }
 ) =>
@@ -1438,14 +1440,20 @@ export const getBuiltinPreset = (id: string) =>
 export const deletePreset = (id: string) =>
   request<void>(`/presets/${id}`, { method: 'DELETE' });
 
+/** A preset payload of one element's subtree — or of several elements of
+ *  `rootKind` (a multi-selection), each a top-level entry. */
 export const serializePreset = (
   rootKind: string,
-  rootId: string,
+  rootId: string | readonly string[],
   embedAssets?: boolean
 ) =>
   request<unknown>(`/presets/serialize`, {
     method: 'POST',
-    body: JSON.stringify({ rootKind, rootId, embedAssets }),
+    body: JSON.stringify(
+      typeof rootId === 'string'
+        ? { rootKind, rootId, embedAssets }
+        : { rootKind, rootIds: rootId, embedAssets }
+    ),
   });
 
 /** Duplicate a compose scene (layers, logic, clips) in its project. */
@@ -1468,6 +1476,8 @@ export const instantiatePreset = (
 ) =>
   request<{
     rootId: string;
+    /** Every new top-level element (several from a multi-root preset). */
+    rootIds?: string[];
     idMap: Record<string, string>;
     missingAssets: string[];
   }>(`/presets/instantiate`, {

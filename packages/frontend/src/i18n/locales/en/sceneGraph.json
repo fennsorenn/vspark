@@ -53,7 +53,8 @@
       "branchMsg_other": "{{count}} of them have children. What should happen to them?",
       "skippedParts_one": "{{count}} selected node is part of a composite and stays.",
       "skippedParts_other": "{{count}} selected nodes are parts of a composite and stay.",
-      "ctxDelete": "Delete {{count}} nodes"
+      "ctxDelete": "Delete {{count}} nodes",
+      "ctxCopy": "Copy {{count}} nodes"
     }
   },
   "bones": {

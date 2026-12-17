@@ -60,9 +60,13 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
 - **Ziehe** einen der ausgewählten Knoten auf einen anderen Knoten, um alle
   zu dessen Unterknoten zu machen, oder zwischen zwei Zeilen, um alle auf
   diese Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
-  in einem Schritt rückgängig. Mehrere Knoten auf einmal zu kopieren geht
-  noch nicht – Strg+C und Ziehen mit Strg kopieren den zuletzt angeklickten
-  Knoten.
+  in einem Schritt rückgängig.
+- **Kopiere** mehrere Knoten auf einmal: mit **Strg+C**, mit **N Knoten
+  kopieren** im Rechtsklick-Menü oder durch Ziehen mit gedrückter
+  **Strg**-Taste (ziehst du sie auf eine andere Szene, werden sie dorthin
+  verschoben). **Speichern** im Vorlagen-Tab macht aus allen
+  ausgewählten Knoten eine Vorlage; beim Einfügen oder Hinzufügen erscheinen
+  sie wieder nebeneinander.
 
 ## Kameras {#cameras}
 

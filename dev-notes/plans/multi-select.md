@@ -1,6 +1,6 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–3 done (merged into `dev` 2026-12-17); steps 4+ planned
+> **Status:** adoption steps 1–4 done (merged into `dev` 2026-12-17); steps 5+ planned
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -230,7 +230,19 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    (`topmostIds`, `SelectionHeader`). A plain same-scene drop of several selected rows
    moves them together; copy and cross-scene drops still act on the row under the
    pointer only.
-4. **Scene tree** — the same; the gizmo stays on the primary.
+4. **[done 2026-12-17] Scene tree** — the same; the gizmo stays on the primary.
+
+   *As built (2026-12-17):* described in
+   [scene-graph.md](../modules/scene-graph.md#selecting-several-nodes) and
+   [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
+   **[decided]** (user, 2026-12-17): a plain click on a selected row keeps it selected
+   (no click-to-deselect), as in the Q2 answer above. Batch delete and move go through
+   the new `mesh/elementBatch.ts`, generic over `scene_node` / `compose_layer` (the
+   compose tree's `layersDeletePlan` / `commitLayersDelete` are now thin wrappers over
+   it). Scene nodes have no stored sibling order, so a before/after drop of several
+   just joins the target's parent group. Ctrl-copy and cross-scene drops still act on
+   the dragged row only (copying several is step 5); the gizmo stays on the primary
+   (step 7).
 5. **Multi-root presets and clipboard** (format unchanged, v2; also copying several
    layers / nodes — Ctrl+C, Ctrl-drag, cross-scene drag) — the create / serialize
    requests take `rootIds: string[]` of one `rootKind` (`rootId` kept as an alias);

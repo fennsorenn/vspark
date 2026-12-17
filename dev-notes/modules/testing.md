@@ -153,6 +153,13 @@ over real WebRTC. Separate from the main suite (five processes, fixed ports
 pnpm --filter @vspark/e2e e2e:mp
 ```
 
+### Synthetic drags in the scene tree
+
+The scene tree keeps the dragged node in React state, so a spec that fires a synthetic
+drag (`dispatchEvent` in `page.evaluate`) dispatches `dragstart` and `drop` in separate
+`evaluate` calls with a short wait between them, so the state is set before the drop
+reads it. Example: `e2e/tests/cov-scene-multiselect.spec.ts`.
+
 ### Controlled inputs (PATCH round-trips)
 
 Checkbox / select values driven by server state must be clicked, not `.check()`-ed — `.check()` requires the checkbox to flip synchronously, but the state only updates after the PATCH round-trip. Use `.click()` and verify via REST poll.

@@ -53,8 +53,11 @@ at the scene's top level.
   one step. Parts of a composite stay where they are.
 - **Drag** one of the selected nodes onto another node to make them all its
   children, or between rows to move them all to that level — within the same
-  scene. **Ctrl+Z** undoes it in one step. Copying several nodes at once is
-  not available yet — Ctrl+C and a Ctrl-drag copy the node you clicked last.
+  scene. **Ctrl+Z** undoes it in one step.
+- **Copy** several nodes at once: **Ctrl+C**, **Copy N nodes** in the
+  right-click menu, or a drag with **Ctrl** held (dragging them onto another
+  scene moves them there). **Save** in the Presets tab makes one preset
+  of all selected nodes; pasting or adding it brings them back side by side.
 
 ## Cameras {#cameras}
 

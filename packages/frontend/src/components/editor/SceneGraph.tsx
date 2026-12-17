@@ -85,11 +85,13 @@ import {
 import {
   dissolveComposite,
   isCompositeRoot,
+  owningCompositeId,
   partDeleteBlocked,
+  refusePartMove,
 } from '../../mesh/composites';
 import { CompositeTag } from './composites/CompositeTag';
 import { selectModeOf } from '../../store/listSelection';
-import { commitNodesMove } from '../../mesh/elementBatch';
+import { commitElementsDelete, commitNodesMove } from '../../mesh/elementBatch';
 import { useDeleteElement } from '../../hooks/useDeleteElement';
 
 /** Inline scene-node kind icon (lucide), replacing the old emoji map. */
@@ -2673,6 +2675,19 @@ export function SceneGraph() {
     }
   };
 
+  /** Several nodes to the clipboard as one preset (multi-select step 5). */
+  const handleCopyNodes = async (ids: readonly string[]) => {
+    try {
+      const preset = await api.serializePreset('scene_node', ids, true);
+      await copyToClipboard(
+        { kind: 'scene-node', preset: preset as never },
+        setClipboard
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('nodes.failCopy'));
+    }
+  };
+
   const handlePasteNodeAsChild = async (
     parentNodeId: string | null,
     bone: string | null = null,
@@ -2738,8 +2753,8 @@ export function SceneGraph() {
   const handleDragStart = (e: React.DragEvent, nodeId: string) => {
     e.stopPropagation();
     setDragNodeId(nodeId);
-    // A selected row drags the selection (a plain move within the scene;
-    // copying several waits for multi-root presets); any other row is
+    // A selected row drags the selection (a plain drop moves it within the
+    // scene; Ctrl or another scene copies / re-homes it); any other row is
     // selected alone first.
     const sel = useEditorStore.getState().selections.scene_node?.ids ?? [];
     if (sel.length > 1 && sel.includes(nodeId)) dragMany.current = sel;
@@ -2815,9 +2830,22 @@ export function SceneGraph() {
     }
 
     if (!projectId) return;
+    // Several selected nodes copied, or moved to another scene: one preset
+    // with a top-level entry each (multi-select step 5).
+    let ids = many ?? [draggedId];
+    if (many && !copy) {
+      const parts = ids.filter((id) => owningCompositeId('scene_node', id));
+      if (parts.length) refusePartMove('scene_node', parts[0]!);
+      ids = ids.filter((id) => !parts.includes(id));
+      if (ids.length === 0) return;
+    }
     try {
-      const preset = await api.serializePreset('scene_node', draggedId, true);
-      const { rootId } = await api.instantiatePreset(
+      const preset = await api.serializePreset(
+        'scene_node',
+        ids.length > 1 ? ids : ids[0]!,
+        true
+      );
+      const { rootId, rootIds } = await api.instantiatePreset(
         preset,
         projectId,
         targetSceneId,
@@ -2827,9 +2855,14 @@ export function SceneGraph() {
       );
       // The instantiated subtree (and the removal, for a move) arrives through
       // the mesh: the routes write through it.
-      if (!copy) await api.deleteNode(draggedId);
+      if (!copy)
+        await (ids.length > 1
+          ? commitElementsDelete('scene_node', ids, false)
+          : api.deleteNode(ids[0]!));
       setActiveScene(targetSceneId);
-      selectNode(rootId);
+      if (rootIds && rootIds.length > 1)
+        useEditorStore.getState().setSelection('scene_node', rootIds);
+      else selectNode(rootId);
       setSceneSelected(false);
     } catch (err) {
       alert(err instanceof Error ? err.message : t('nodes.failMove'));
@@ -3805,6 +3838,14 @@ export function SceneGraph() {
               y={ctxMenu.y}
               onClose={() => setCtxMenu(null)}
               items={[
+                {
+                  kind: 'item',
+                  label: t('nodes.multi.ctxCopy', {
+                    count: selectedNodeIds!.length,
+                  }),
+                  onClick: () => void handleCopyNodes(selectedNodeIds!),
+                },
+                { kind: 'divider' },
                 {
                   kind: 'item',
                   label: t('nodes.multi.ctxDelete', {

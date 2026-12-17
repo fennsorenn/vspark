@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
+  elementRoots,
   inOrder,
   nextSelection,
   pruneSelection,
@@ -136,5 +137,49 @@ describe('store selections', () => {
     useEditorStore.getState().setSelection('asset', ['f1', 'f2']);
     useEditorStore.getState().pruneSelection('asset', (id) => id === 'f2');
     expect(useEditorStore.getState().selections.asset?.ids).toEqual(['f2']);
+  });
+});
+
+describe('elementRoots', () => {
+  const sel = (ids: string[], primary: string) => ({
+    ids,
+    anchor: primary,
+    primary,
+  });
+  test('nothing selected', () => {
+    expect(
+      elementRoots({
+        selectedComposeLayerId: null,
+        selectedNodeId: null,
+        selections: {},
+      })
+    ).toBeNull();
+  });
+  test('compose layers take precedence over scene nodes', () => {
+    expect(
+      elementRoots({
+        selectedComposeLayerId: 'l1',
+        selectedNodeId: 'n1',
+        selections: { compose_layer: sel(['l1', 'l2'], 'l1') },
+      })
+    ).toEqual({ rootKind: 'compose_layer', ids: ['l1', 'l2'] });
+  });
+  test('a single primary when the set does not include it', () => {
+    expect(
+      elementRoots({
+        selectedComposeLayerId: null,
+        selectedNodeId: 'n3',
+        selections: { scene_node: sel(['n1', 'n2'], 'n1') },
+      })
+    ).toEqual({ rootKind: 'scene_node', ids: ['n3'] });
+  });
+  test('several scene nodes', () => {
+    expect(
+      elementRoots({
+        selectedComposeLayerId: null,
+        selectedNodeId: 'n2',
+        selections: { scene_node: sel(['n1', 'n2'], 'n2') },
+      })
+    ).toEqual({ rootKind: 'scene_node', ids: ['n1', 'n2'] });
   });
 });

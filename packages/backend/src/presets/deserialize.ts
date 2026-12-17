@@ -149,6 +149,9 @@ interface PresetPayload {
 
 export interface InstantiateResult {
   rootId: string;
+  /** Every new top-level element, in the preset's order (several when the
+   *  preset was made from a multi-selection). */
+  rootIds: string[];
   idMap: Record<string, string>;
   missingAssets: string[];
 }
@@ -313,13 +316,16 @@ export async function instantiatePreset(
   }
 
   let rootId = '';
+  const rootIds: string[] = [];
 
   if (payload.rootKind === 'scene_node' && payload.sceneNodes) {
     // Insert scene nodes parents-first (they're subtree-ordered)
     for (const node of payload.sceneNodes) {
       const realId = mintId(node.presetId);
-      const isRoot = !rootId;
-      if (isRoot) rootId = realId;
+      // Every parentless entry is a root (several from a multi-selection).
+      const isRoot = !node.parentPresetId;
+      if (!rootId) rootId = realId;
+      if (isRoot) rootIds.push(realId);
 
       const parentId = node.parentPresetId
         ? resolveId(node.parentPresetId)
@@ -452,6 +458,7 @@ export async function instantiatePreset(
     for (const layer of payload.composeLayers) {
       const realId = mintId(layer.presetId);
       if (!rootId) rootId = realId;
+      if (!layer.parentPresetId) rootIds.push(realId);
 
       const isSceneRoot = layer === sceneRoot;
       const parentId = sceneRoot
@@ -589,5 +596,5 @@ export async function instantiatePreset(
     });
   }
 
-  return { rootId, idMap, missingAssets };
+  return { rootId, rootIds, idMap, missingAssets };
 }

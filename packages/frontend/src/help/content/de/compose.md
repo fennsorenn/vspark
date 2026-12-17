@@ -74,9 +74,13 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   Widgets bleiben, wo sie sind.
 - **Ziehe** eine der ausgewählten Ebenen, um alle an diese Stelle derselben
   Compose-Szene zu verschieben; ihre Reihenfolge bleibt erhalten, und
-  **Strg+Z** macht es in einem Schritt rückgängig. Mehrere Ebenen auf einmal
-  zu kopieren geht noch nicht – Strg+C und Ziehen mit Strg kopieren die
-  zuletzt angeklickte Ebene.
+  **Strg+Z** macht es in einem Schritt rückgängig.
+- **Kopiere** mehrere Ebenen auf einmal: mit **Strg+C**, mit **N Ebenen
+  kopieren** im Rechtsklick-Menü oder durch Ziehen mit gedrückter **Strg**-Taste
+  (ziehst du sie in eine andere Compose-Szene, werden sie dorthin verschoben).
+  **Speichern** im Vorlagen-Tab macht aus allen ausgewählten Ebenen
+  eine Vorlage; beim Einfügen oder Hinzufügen erscheinen sie wieder
+  nebeneinander.
 
 ## Reihenfolge der Ebenen {#ordering}
 

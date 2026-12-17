@@ -79,7 +79,7 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–3 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
+Phases 1–4 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
   'scene_node' | 'compose_layer' | 'asset'`; `ListSelection {ids, anchor, primary}`.
@@ -103,13 +103,24 @@ Phases 1–3 of [plans/multi-select.md](../plans/multi-select.md). Three layers:
 its items in display order, and wiring `onItemClick` / `isSelected` to its rows. A list
 with a new kind of item adds it to `SelectionKind`. Users: the Assets dock
 ([asset-management.md](asset-management.md#selecting-several-files)) and the compose
-tree ([compose.md](compose.md#selecting-several-layers)); the scene tree is planned.
+tree ([compose.md](compose.md#selecting-several-layers)). The scene tree
+([scene-graph.md](scene-graph.md#selecting-several-nodes)) calls the store's `select`
+directly with `selectModeOf(e)` and a row order read from the rendered tree, rather
+than `useListSelection`.
 
 [components/editor/SelectionHeader.tsx](../../packages/frontend/src/components/editor/SelectionHeader.tsx)
 shows "N selected — showing <name>" (`common:selection.showing`) above the Properties
-panel when several items are selected; compose layers use it.
+panel when several items are selected; compose layers and scene nodes use it.
 
-Tests: `packages/frontend/test/listSelection.test.ts`.
+**Batch writes** — [mesh/elementBatch.ts](../../packages/frontend/src/mesh/elementBatch.ts),
+generic over `rtype` `'scene_node' | 'compose_layer'`: `elementsDeletePlan(rtype, ids)`,
+`commitElementsDelete(rtype, ids, keepChildren)` (moved here from `layerWrites`, whose
+`layersDeletePlan` / `commitLayersDelete` now wrap it), `parentIn(rtype)`, and the
+scene-node-only `commitNodesMove(ids, parentId, bone)`. On the delete side,
+`hooks/useDeleteElement.ts` has a generic `deleteMany(rtype, ids, single)` behind
+`deleteComposeLayers(ids)` and `deleteSceneNodes(ids)`.
+
+Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/nodeBatch.test.ts`.
 
 ## WebSocket sync — `hooks/useWsSync.ts`
 
