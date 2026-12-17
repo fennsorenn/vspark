@@ -3,8 +3,8 @@
 > **Status:** design-only
 
 > Branch: `feature/multi-select` (suggested)
-> Drafted 2026-12-17 for the user's review. Nothing here is decided except what is
-> marked **[decided]**; the open questions at the end need answers before work starts.
+> Drafted 2026-12-17; the user answered most open questions the same day (recorded as
+> **[decided]** below). Only Q7 (further lists) is still open.
 
 ## Goal
 
@@ -19,6 +19,23 @@ creating a preset from several elements.
 - **[decided]** (user, 2026-12-17) A plan first, before any code.
 - **[decided]** (user, 2026-12-17) App-wide scope: multi-select is a shared capability,
   not an Assets-dock feature.
+- **[decided]** (user, 2026-12-17) What may be selected together: 3D nodes and compose
+  layers in one selection (mixed); files of any types in the Assets dock (mixed); never
+  files together with elements.
+- **[decided]** (user, 2026-12-17) Ctrl/⌘-click toggles an item (the standard
+  multi-select), Shift-click selects a range.
+- **[decided]** (user, 2026-12-17) Plain click selects only that row, in every tree —
+  the scene tree's "click a selected row to deselect" goes; Ctrl-click, Esc or a click on
+  empty space deselect.
+- **[decided]** (user, 2026-12-17) Undo/redo does not restore the selection.
+- **[decided]** (user, 2026-12-17) Properties panel: the primary item plus "N selected"
+  is enough at first. Early wins after that: transforms and edits across several items
+  of the same kind; full common-field editing can come later.
+- **[decided]** (user, 2026-12-17) Bulk operations are batches that undo in one step —
+  including copying several files (a batch library command, not N separate copies).
+- **[decided]** (user, 2026-12-17) Presets: drop `rootKind`; a preset is its per-kind
+  lists (`sceneNodes`, `composeLayers`, …), any of which may hold several top-level
+  entries. New format version `vspark.preset.v3`; v1/v2 stay readable.
 - **[observed]** All editor selection is single, in per-kind fields of
   `packages/frontend/src/store/editorStore.ts` (see Inventory). Undo is mesh-native
   (`mesh/peer.ts` `meshUndo`/`meshRedo`) and does not touch selection.
@@ -139,6 +156,9 @@ with `'replace'`.
 
 ### Recommendation
 
+Given Q1's answer (nodes and layers may mix), the slice's `kind` is a *group* —
+`elements` (scene nodes + compose layers) or `assets` — with each id tagged by its kind.
+
 (b) for editor entities (scene nodes, compose layers, later track clips and behaviors),
 with (c)'s helper as the shared click/toggle/range logic so every list behaves alike. The
 Assets dock can keep its set in the slice (kind `asset`) or locally, depending on Q1.
@@ -184,11 +204,18 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    `meshBatch`, composite-part protection per id), multi-drag reparent/reorder keeping
    relative order, Ctrl+C of several layers.
 4. **Scene tree** — the same; the gizmo stays on the primary.
-5. **Multi-root presets and clipboard** — `rootIds: string[]` in the create/serialize
-   schemas (`rootId` kept as an alias), one `rootKind`; serialize walks each root, drops
-   roots nested under another selected root, keeps visual order; instantiate returns
-   `rootIds[]` and gives each sibling root its own order key; clipboard and
-   `ThemePreset` inherit it; *Save preset from N selected*.
+5. **Multi-root presets (format v3) and clipboard** — no `rootKind`: the create /
+   serialize requests take the selected element ids (nodes and layers); serialize walks
+   each root, drops roots nested under another selected root, keeps visual order, and
+   keeps node↔layer references (e.g. a camera-view layer's camera) inside the preset;
+   instantiate places top-level nodes in the active scene and top-level layers in the
+   active compose scene, returns the new root ids and gives sibling roots their own
+   order keys. Where placing works it out from the contents: *Use* is enabled only when
+   every needed target is open (with a hint which is missing); Ctrl+V routes the same
+   way; the clipboard's scene-node / compose-layer kinds merge. `rootKind` also leaves
+   the `presets` table (a migration), `ThemePreset`, the built-in presets helpers and
+   the MCP tools (derived where something still needs it). *Save preset from N
+   selected*.
 6. **Duplicate** (Ctrl+D / menu) on the selection.
 7. **Later** — gizmo for several nodes (centroid pivot, batched commit), common-field
    editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
@@ -221,7 +248,12 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
   in one step; preset from two nodes instantiates as two sibling roots.
 - `node e2e/scripts/controls.mjs check`, bless new handles.
 
-## Open questions (none decided)
+## Open questions
+
+Answered 2026-12-17 (see Constraints): Q1, Q2, Q3, Q4, Q5 (Ctrl/⌘ to add, Shift for a
+range; whether viewports show and pick multi-selections and a multi-node gizmo is still
+to be designed), Q6, Q8. Still open: **Q7** — to be discussed once the first lists are
+done. Original questions:
 
 - **Q1 Scope of a selection.** One selection for the whole app (selecting files clears
   the scene/compose selection) or one per list? If app-wide, may it mix kinds (scene
