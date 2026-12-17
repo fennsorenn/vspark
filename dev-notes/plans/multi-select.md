@@ -29,6 +29,11 @@ creating a preset from several elements.
   the scene tree's "click a selected row to deselect" goes; Ctrl-click, Esc or a click on
   empty space deselect.
 - **[decided]** (user, 2026-12-17) Undo/redo does not restore the selection.
+- **[decided]** (user, 2026-12-17) Viewports show the multi-selection, with one shared
+  gizmo for all selected items. Proposal (not decided): in 3D the gizmo sits at the
+  selection's centre and applies its delta to every node; on the compose canvas all
+  selected layers are outlined and moved together by one bounding box; either commits
+  as one undo step.
 - **[decided]** (user, 2026-12-17) Properties panel: the primary item plus "N selected"
   is enough at first. Early wins after that: transforms and edits across several items
   of the same kind; full common-field editing can come later.
@@ -214,8 +219,10 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    root ids and gives sibling roots their own order keys. The clipboard carries such a
    preset unchanged. *Save preset from N selected*.
 6. **Duplicate** (Ctrl+D / menu) on the selection.
-7. **Later** — gizmo for several nodes (centroid pivot, batched commit), common-field
-   editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
+7. **Viewports and same-kind edits** (early wins, user 2026-12-17) — the shared
+   gizmo in 3D and on the compose canvas; transforms and edits across several items of
+   the same kind.
+8. **Later** — full common-field editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
 
 ## Files in scope
 
@@ -249,8 +256,7 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
 
 Answered 2026-12-17 (see Constraints; Q1 and Q3 revised the same day — no mixing of
 3D and 2D, presets keep their format): Q1, Q2, Q3, Q4, Q5 (Ctrl/⌘ to add, Shift for a
-range; whether viewports show and pick multi-selections and a multi-node gizmo is still
-to be designed), Q6, Q8. Still open: **Q7** — to be discussed once the first lists are
+range; viewports show the selection with one shared gizmo), Q6, Q8. Still open: **Q7** — to be discussed once the first lists are
 done. Original questions:
 
 - **Q1 Scope of a selection.** One selection for the whole app (selecting files clears
