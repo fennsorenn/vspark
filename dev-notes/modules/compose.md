@@ -359,7 +359,17 @@ follow the shared rules; selected rows carry `aria-selected` on `.vs-layer-row`.
 scene root is focusable (`tabIndex -1`): Esc clears the selection, Ctrl+A selects all
 layers of that scene. `ClipsSection` / `LogicSection` show only under the primary row.
 With several selected, the row context menu shows only entries that act on all:
-"Copy N layers" (step 5) and "Delete N layers".
+"Copy N layers" (step 5), "Duplicate N layers" (step 6) and "Delete N layers".
+
+**Duplicate** (step 6). Ctrl+D in the editor (a layer selection takes precedence over
+a node selection, via `elementRoots`), the single-layer menu entry "Duplicate layer"
+(`compose:tree.ctx.duplicateLayer`) and the multi menu "Duplicate N layers"
+(`tree.multi.ctxDuplicate`) call `duplicateElements('compose_layer', ids)`
+([frontend.md](frontend.md#multi-selection--storelistselectionts)): one preset per
+parent group, new roots selected. Compose scenes (they have their own Duplicate) and
+composite parts are skipped. Observed, not decided: new layers land where instantiate
+places sibling roots, not necessarily right after the original, and a duplicate is not
+undone by Ctrl+Z (server-side instantiate, as with paste).
 
 **Drag.** Dragging a selected row while several are selected sets
 `text/compose-layers` (JSON ids) beside the existing `text/compose-layer`. A plain
@@ -400,14 +410,18 @@ outlines every other selected layer (no handles); handles stay on the primary.
 **Properties.** `SelectionHeader` shows "N selected — showing <name>" above the panel.
 
 **Decided** (user, 2026-12-17): copying several layers (Ctrl+C, Ctrl-drag, cross-scene
-drag) moves to step 5 — built 2026-12-17 on `feature/multi-select`, see above.
+drag) moves to step 5 — built 2026-12-17 and merged into `dev` (`6d65eef1`), see above.
 Delete asks once, with the
 with/without-children choice once for all; selected layers nested in another selected
 layer go with their ancestor; composite parts are skipped. With several selected, the
 row menu shows only entries that act on all of them.
 
 i18n: `compose.json` `tree.multi.*`, `common.json` `selection.showing` (en/de); help:
-`compose.md` `{#select-layers}` (en/de). Tests: `packages/frontend/test/layerBatch.test.ts`,
+`compose.md` `{#select-layers}` (en/de; also carries the step 5 copy and step 6
+Duplicate bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
+`tree.multi.ctxDuplicate`, `composites.json` `partDuplicateSkipped`, `common.json`
+`selection.duplicateFailed`. Tests: `packages/frontend/test/layerBatch.test.ts`,
+`packages/frontend/test/duplicateElements.test.ts`,
 `e2e/tests/cov-compose-multiselect.spec.ts`.
 
 ## Frontend Pieces

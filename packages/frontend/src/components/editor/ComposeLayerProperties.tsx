@@ -1,4 +1,6 @@
 import { useLayerField } from '../../hooks/useMeshField';
+import { commitWithPeers } from '../../mesh/sameKindEdits';
+import { collectionOf } from '../../mesh/docs';
 import { useTranslation } from 'react-i18next';
 import {
   useEditorStore,
@@ -124,8 +126,17 @@ export function ComposeLayerProperties({
       })
     : t('properties.scopeAllCameras');
 
+  // With several layers of this kind selected, an edit goes to all of them
+  // (only the fields it changes; one undo step — mesh/sameKindEdits.ts).
   const commit = (patch: Partial<ComposeLayerRecord>) =>
-    commitLayerPatch(layer.id, patch);
+    commitWithPeers(
+      'compose_layer',
+      layer.id,
+      collectionOf('compose_layer').get(layer.id) ?? layer,
+      patch as Record<string, unknown>,
+      () => commitLayerPatch(layer.id, patch),
+      commitLayerPath
+    );
 
   // Text fields bind to the layer document: a local draft while typing (so a
   // replica echo can't clobber it), one committed write on blur. The URL and

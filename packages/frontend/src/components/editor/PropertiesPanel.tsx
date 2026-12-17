@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { commitWithPeers } from '../../mesh/sameKindEdits';
 import { SelectionHeader } from './SelectionHeader';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
@@ -7488,6 +7489,8 @@ export function PropertiesPanel() {
           <SelectionHeader
             kind="compose_layer"
             name={selectedComposeLayer.name}
+            primaryId={selectedComposeLayer.id}
+            appliesToAll="most"
           />
           <ComposeLayerProperties layer={selectedComposeLayer} />
         </>
@@ -7696,10 +7699,17 @@ export function PropertiesPanel() {
   // Uses the ref (not state) so the value is always current regardless of render timing.
   const saveTransform = () => {
     const t = transformRef.current;
-    commitNodePath(node.id, 'components.transform', {
-      type: 'transform',
-      ...t,
-    });
+    const value = { type: 'transform', ...t };
+    // Several nodes of this kind selected: the changed fields go to all of
+    // them, as one undo step (mesh/sameKindEdits.ts).
+    commitWithPeers(
+      'scene_node',
+      node.id,
+      node,
+      { components: { transform: value } },
+      () => commitNodePath(node.id, 'components.transform', value),
+      commitNodePath
+    );
   };
 
   const saveLight = (l: LightProps) => {
@@ -7742,7 +7752,14 @@ export function PropertiesPanel() {
           {t('header')}
         </span>
       </div>
-      {node && <SelectionHeader kind="scene_node" name={node.name} />}
+      {node && (
+        <SelectionHeader
+          kind="scene_node"
+          name={node.name}
+          primaryId={node.id}
+          appliesToAll="transform"
+        />
+      )}
 
       <div style={{ padding: '12px 14px' }}>
         {/* Name */}

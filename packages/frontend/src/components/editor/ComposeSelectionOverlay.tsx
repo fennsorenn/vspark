@@ -78,8 +78,9 @@ export function ComposeSelectionOverlay({
   // All layers, so the frame can be composed through this layer's ancestors
   // (nested layers are positioned relative to their parent).
   const composeLayers = useComposeLayers();
-  // The rest of a multi-selection: outlined, without handles (the shared box
-  // that moves them all is step 7 of dev-notes/plans/multi-select.md).
+  // The rest of a multi-selection: outlined, without handles, inside one
+  // box around them all; a drag on the canvas moves them together
+  // (multi-select step 7, composeLayerInteractions.startDragMany).
   const selectedIds = useEditorStore((s) => s.selections.compose_layer?.ids);
   const snap = useSyncExternalStore(subscribeSnapGuides, getSnapGuides);
   const [viewportRect, setViewportRect] = useState<DOMRect | null>(null);
@@ -200,6 +201,20 @@ export function ComposeSelectionOverlay({
       ];
     });
 
+  // The box around the whole selection (screen-aligned).
+  const groupBox = (() => {
+    if (otherOutlines.length === 0) return null;
+    const pts = [...corners, ...otherOutlines.flat()];
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    return {
+      x0: Math.min(...xs),
+      y0: Math.min(...ys),
+      x1: Math.max(...xs),
+      y1: Math.max(...ys),
+    };
+  })();
+
   // Containing div fills the viewport and is pointer-events: none so it never
   // intercepts clicks meant for layers. Individual chrome elements opt in.
   const baseStyle: CSSProperties = {
@@ -275,6 +290,20 @@ export function ComposeSelectionOverlay({
             strokeDasharray={`${4 / s} ${3 / s}`}
           />
         ))}
+        {groupBox && (
+          <rect
+            className="vs-compose-group-box"
+            x={groupBox.x0}
+            y={groupBox.y0}
+            width={groupBox.x1 - groupBox.x0}
+            height={groupBox.y1 - groupBox.y0}
+            fill="none"
+            stroke="#4a9eff"
+            strokeOpacity={0.6}
+            strokeWidth={strokeW}
+            strokeDasharray={`${6 / s} ${4 / s}`}
+          />
+        )}
         {otherOutlines.map((pts, i) => (
           <polygon
             key={`sel-${i}`}

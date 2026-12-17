@@ -88,6 +88,16 @@ import {
   previewNodeTransform,
 } from '../../mesh/writes';
 import { mergedTransform } from './transformMerge';
+import {
+  applyMultiDrag,
+  selectionCentre,
+  startMultiDrag,
+  transformOf,
+  type MultiDrag,
+} from './multiTransform';
+import { meshBatch } from '../../mesh/peer';
+import { topmostIds } from '../../store/listSelection';
+import { parentIn } from '../../mesh/elementBatch';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 
 import type { AnimEntry } from '../../animRegistry';
@@ -6156,7 +6166,110 @@ export function SceneNodes({
   );
 }
 
-function TransformGizmo({
+function TransformGizmo(props: {
+  mode: GizmoMode;
+  orbitRef: React.RefObject<any>;
+}) {
+  // Several nodes selected (the primary among them): one shared gizmo at
+  // their centre (multi-select step 7).
+  const multi = useEditorStore((s) => {
+    const ids = s.selections.scene_node?.ids;
+    return ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '')
+      ? ids
+      : null;
+  });
+  return multi ? (
+    <MultiTransformGizmo ids={multi} {...props} />
+  ) : (
+    <SingleTransformGizmo {...props} />
+  );
+}
+
+/** The gizmo for several selected nodes: it sits on a pivot at the centre of
+ *  the topmost selected nodes (a node inside another selected one moves with
+ *  it), the drag is applied to each around that centre, and the release
+ *  commits every node's transform as ONE undo step. */
+function MultiTransformGizmo({
+  ids,
+  mode,
+  orbitRef,
+}: {
+  ids: readonly string[];
+  mode: GizmoMode;
+  orbitRef: React.RefObject<any>;
+}) {
+  const [pivot, setPivot] = useState<THREE.Group | null>(null);
+  const dragRef = useRef<MultiDrag | null>(null);
+  const lastPreviewAtRef = useRef(0);
+  const rootIds = useMemo(() => topmostIds(ids, parentIn('scene_node')), [ids]);
+  // Looked up when used: a node's group can remount.
+  const targets = () =>
+    rootIds
+      .map((id) => ({ id, group: getNodeGroup(id) }))
+      .filter((t): t is { id: string; group: THREE.Group } => t.group != null);
+
+  // Follow the selection's centre while nothing is dragged (undo, other
+  // tabs and the panels move the nodes too).
+  useFrame(() => {
+    if (!pivot || dragRef.current) return;
+    selectionCentre(
+      targets().map((t) => t.group),
+      pivot.position
+    );
+    pivot.quaternion.identity();
+    pivot.scale.set(1, 1, 1);
+  });
+
+  const onChange = () => {
+    const drag = dragRef.current;
+    if (!drag || !pivot) return;
+    applyMultiDrag(drag, pivot);
+    const now = performance.now();
+    if (now - lastPreviewAtRef.current < 33) return;
+    lastPreviewAtRef.current = now;
+    for (const it of drag.items)
+      previewNodeTransform(it.id, transformOf(it.group));
+  };
+
+  const onEnd = () => {
+    if (orbitRef.current) orbitRef.current.enabled = true;
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag) return;
+    const nodes = new Map(sceneNodesNow().map((n) => [n.id, n]));
+    meshBatch(() => {
+      for (const it of drag.items) {
+        const node = nodes.get(it.id);
+        if (!node) continue;
+        commitNodePath(
+          node.id,
+          'components.transform',
+          mergedTransform(node, transformOf(it.group))
+        );
+      }
+    });
+  };
+
+  return (
+    <>
+      <group ref={setPivot} />
+      {pivot && rootIds.length > 0 && (
+        <TransformControls
+          object={pivot}
+          mode={mode}
+          onMouseDown={() => {
+            if (orbitRef.current) orbitRef.current.enabled = false;
+            if (pivot) dragRef.current = startMultiDrag(pivot, targets());
+          }}
+          onObjectChange={onChange}
+          onMouseUp={onEnd}
+        />
+      )}
+    </>
+  );
+}
+
+function SingleTransformGizmo({
   mode,
   orbitRef,
 }: {

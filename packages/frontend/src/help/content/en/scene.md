@@ -45,8 +45,13 @@ at the scene's top level.
   last one you clicked and this one, as the list shows them. **Ctrl+A**
   selects all shown nodes of the active scene, **Esc** clears the selection.
   Clicking a selected node keeps it selected.
-- The gizmo in the 3D view and the **Properties** panel follow the node you
-  clicked last ("3 selected — showing …").
+- The gizmo in the 3D view sits in the middle of all selected nodes: moving,
+  turning or scaling it does the same to every one of them, around that
+  middle, and **Ctrl+Z** undoes it in one step.
+- The **Properties** panel shows the node you clicked last ("3 selected —
+  showing …"). If all selected nodes are of the same kind, a change to the
+  position, rotation or scale there goes to all of them — only the value you
+  changed.
 - **Delete** (the key or the right-click menu) removes all selected nodes
   after one question — and if some of them have children, one choice for
   all: delete those too, or keep them. **Ctrl+Z** brings everything back in

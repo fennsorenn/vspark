@@ -57,9 +57,14 @@ the preview too, and the new layer appears where you drop it.
   a layer or takes it out again; **Shift-click** selects every layer between
   the last one you clicked and this one, as the list shows them. **Ctrl+A**
   selects all layers of that compose scene, **Esc** clears the selection.
-- The preview outlines every selected layer. The handles to move, resize and
-  rotate belong to the layer you clicked last, and the Properties panel
-  shows that one too ("3 selected — showing …").
+- The preview outlines every selected layer and draws one dashed box around
+  them all. Dragging on the preview moves all of them together (locked
+  layers stay put), and **Ctrl+Z** undoes it in one step. The handles to
+  resize and rotate belong to the layer you clicked last.
+- The Properties panel shows that layer too ("3 selected — showing …"). If
+  all selected layers are of the same kind, a change there goes to all of
+  them — only the value you changed, so their other settings stay. The name
+  and text fields stay per layer.
 - **Delete** (the key or the right-click menu) removes all selected layers
   after one question — and if some of them contain other layers, one choice
   for all: delete those too, or keep them. **Ctrl+Z** brings everything back
