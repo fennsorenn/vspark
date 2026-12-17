@@ -301,11 +301,16 @@ The name of a layer and of a compose scene is the editable heading at the top of
 
 Text layers have `config.fontSizeUnit`: `'px'` (default) or `'%'` — percent of the layer height, rendered with container query units (`cqh`). The properties toggle converts the current size so the text keeps its rendered size (`layerPxSize` / `convertFontSize` in `composeHitTest.ts`). New alert presets use `%`; see [composites.md](composites.md#percent-alerts).
 
-## Image layer looks (WIP)
+## Image layer looks
 
-WIP on `feature/image-looks`: `image` layers get a look (kind `image`, built-ins plain and
-mask), rendered with the layer's image URL as CSS variable `--image`. See
-[looks.md](looks.md#image-looks-wip). Rendering details follow at completion.
+`image` layers can carry a look (kind `image`; built-ins plain and mask) in
+`config.look`. With a look set, the image layer in `ComposeLayerStack.tsx` renders
+through `LookView` and passes `--image` (the asset's `url(...)`) and `--image-size`
+(from the layer's fit, `imageFitSize`) via `LookView`'s `style` prop; without one it
+renders the plain `<img>` as before. Properties: `ImageLookSection` below the asset / fit
+settings. New image layers get `initialImageLook(themes)` (none unless a theme names a
+default). SVG files are accepted as image assets. See
+[looks.md](looks.md#image-looks).
 
 ## Frame layer
 
