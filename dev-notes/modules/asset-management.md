@@ -221,11 +221,18 @@ in `api/client.ts`, classified by `guessAssetKind` in `src/assetKind.ts`):
 
 This is set client-side from the file name; it is not stored in the DB or the document.
 
-## Theme assets (WIP)
+## Theme assets
 
-In progress on `feature/theme-assets`; see [../plans/theme-assets.md](../plans/theme-assets.md)
-and [looks.md](looks.md#theme-assets-wip). The asset manager will list files in one
-section per theme plus a Project section (files in no theme); dropping a file onto a
-section moves it, Ctrl-drop copies it (server-side copy, Live2D folders included). An
-asset belongs to at most one theme (**Decided**, user, 2026-12-17). Details will be added
-when the feature lands.
+Implemented; theme-side detail (ownership doc, theme files, deletion) is in
+[looks.md](looks.md#theme-assets), plan [../plans/theme-assets.md](../plans/theme-assets.md).
+The asset manager lists files in one section per theme (theme order) plus a Project
+section (files in no theme), via `components/editor/ThemeSections.tsx`. Dropping a file
+onto a section moves it; Ctrl/⌘-drop copies it through the `library_command`
+`copy_asset` control command (server-side copy, Live2D folders included). **Decided**
+(user, 2026-12-17): a file belongs to at most one theme, copies allowed; every asset kind,
+models included, can be theme-owned.
+
+`backend/src/assets/fileAssets.ts` holds the file helpers used by copy and theme import:
+`copyAsset`, `addAssetFromFile`, `addLive2dFromFolder` (hash reuse of an identical file is
+gated by a `reuse(id)` predicate, so theme import never takes a file away from another
+theme), `hashFileStreamed`, `live2dFolderOf`.

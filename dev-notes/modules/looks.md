@@ -289,14 +289,64 @@ layers start with no look unless a theme names a default; the plain look has a c
 radius variable; `--image` / `--image-size` are injected via `LookView`'s `style` prop
 rather than declared as look variables; 3D image nodes are not covered.
 
-## Theme assets (WIP)
+## Theme assets
 
-In progress on `feature/theme-assets`; see [../plans/theme-assets.md](../plans/theme-assets.md).
-Themes will own project files (any asset type) and presets, shown as one section per theme
-in the asset manager and preset library; theme files will carry theme assets and be
-streamed instead of read whole (64 MB cap dropped). User decisions and Claude's design
-choices (e.g. ownership stored as `Theme.assets` in the theme doc, Ctrl-drop = copy) are
-kept apart in the plan; this section will be filled in when the feature lands.
+Implemented (merged into `dev` at ebddb74b); plan [../plans/theme-assets.md](../plans/theme-assets.md).
+A theme owns project files (any asset kind, VRM/GLB and Live2D models included) and
+presets. File-side detail (sections, copy, streaming helpers) is in
+[asset-management.md](asset-management.md#theme-assets).
+
+**Decided** (user, 2026-12-17):
+
+- A file belongs to at most one theme, but can be copied (the copy is a separate file
+  that can belong to another theme).
+- Deleting a theme asks each time whether its owned files / presets stay in the project
+  or are deleted with it.
+- Moving a preset into a theme moves only the preset, not the files it uses.
+- All asset kinds, models included, can be theme-owned.
+
+Storing ownership in the theme doc and Ctrl-drop = copy are Claude's design choices (see
+the plan), open to change.
+
+**Ownership.** `Theme.assets?: Record<assetId, true | null>` in the theme mesh doc
+(`shared/src/looks.ts`), persisted in column `themes.assets` (migration `063_theme_assets`),
+alongside `Theme.presets`. If two themes claim the same file, the first in theme order
+wins. A move is one `meshBatch` that clears the old owner and sets the new one, so it is a
+theme-doc write and undoes like other edits.
+
+**Frontend helpers** (`frontend/src/mesh/themeAssets.ts`): `assetOwners`, `sectionsOf`,
+`moveAsset`, `copyAsset`, `placePreset`, `assetUses`, `themeContents`,
+`releaseThemeContents`. `components/editor/ThemeSections.tsx` renders generic per-theme
+sections plus a Project section, each a drop target: drop moves, Ctrl/⌘-drop copies. The
+section of the theme being edited (`lookEditing`, the theme, or the look's theme) shows
+even when empty. It is used by `AssetManager.tsx` and `PresetLibrary.tsx` (preset drag
+type `DND_PRESET = application/x-vspark-preset`, JSON `PresetSource`).
+
+**Deleting a theme.** `LookEditorPanel` uses `useReleaseChooser` (keep / delete); the
+delete option lists files that are still in use, found by `assetUses`.
+
+*Extension point:* a new document type that references assets has to be added to
+`assetUses` in `themeAssets.ts`, otherwise theme deletion does not list its uses.
+
+**Library commands.** Control-channel rtype `library_command`
+(`backend/src/mesh/libraryCommands.ts`; shared `LibraryCommand`,
+`LibraryReply {ok, error?, message?, newId?}`), own projects only:
+`copy_asset {projectId, assetId}` duplicates a file or Live2D folder;
+`create_preset {projectId, name, description, rootKind, payload}` inserts a project preset.
+Server-made copies and payload-created presets are not undoable (like uploads).
+
+**Theme files.** `theme.json` gains `assets: [ids]`; owned files are packed under
+`files/`, Live2D models as folders `files/<id>/<dir>/…` with `manifest` on the files
+entry. `packThemeFile` writes the zip to a temp file (fflate `Zip` / `ZipPassThrough`) and
+sends it via `peer.blobs.putStream`; import unzips blob ranges into a staging dir
+`UPLOADS_DIR/.theme-import-<uuid>`. The former 64 MB whole-file cap is gone (verified
+with a 100 MB file). On import, an owned asset reuses an identical existing file only if
+no theme owns it or its owner has the same `sourceId`; otherwise a separate copy is
+written. `frontend/src/mesh/themeFiles.ts` carries owned ids in export / import plans.
+
+**Help.** `looks.md` `{#theme-assets}` (en/de), plus updates to `{#files}`, `{#presets}`,
+the delete-theme section, `presets.md` `{#themes}` and the `assets.md` intro; i18n keys in
+the `assets`, `presets` and `looks` namespaces.
 
 ## Elements using a look
 
@@ -316,4 +366,7 @@ Phases 4–6: backend `test/themeFile.test.ts`, frontend `test/themeFiles.test.t
 `test/themeFromElements.test.ts`, e2e `cov-theme-files.spec.ts` (plus the widget-look
 and found-in-code e2e added with phases 4 and 5). Phase 7: shared
 `test/textLooks.test.ts`, frontend `test/textLooks.test.ts`, e2e `cov-text-looks.spec.ts`. Image looks: shared `test/imageLooks.test.ts`, frontend
-`test/imageLooks.test.ts`, e2e `cov-image-looks.spec.ts`.
+`test/imageLooks.test.ts`, e2e `cov-image-looks.spec.ts`. Theme assets: backend
+`test/themeFile.test.ts`, `test/libraryCommands.test.ts`, `test/looks.mesh.test.ts`;
+frontend `test/themeAssets.test.ts`; e2e `cov-theme-assets.spec.ts` (handles
+`vs-theme-section`, `vs-project-section`, `vs-theme-preset-card`, `vs-preset-card`).

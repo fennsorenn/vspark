@@ -1,6 +1,6 @@
 # Plan: Theme assets — themes own files and presets, moved by drag and drop
 
-> **Status:** in progress
+> **Status:** done — merged into `dev` 2026-12-17 (ebddb74b; commits 3c774614, e53b2901, 8c340368)
 
 > Branch: `feature/theme-assets`
 
