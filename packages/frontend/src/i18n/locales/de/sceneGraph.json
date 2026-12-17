@@ -54,7 +54,8 @@
       "skippedParts_one": "{{count}} ausgewählter Knoten gehört zu einem Widget und bleibt erhalten.",
       "skippedParts_other": "{{count}} ausgewählte Knoten gehören zu einem Widget und bleiben erhalten.",
       "ctxDelete": "{{count}} Knoten löschen",
-      "ctxCopy": "{{count}} Knoten kopieren"
+      "ctxCopy": "{{count}} Knoten kopieren",
+      "ctxDuplicate": "{{count}} Knoten duplizieren"
     }
   },
   "bones": {
@@ -120,7 +121,8 @@
     "shareEveryone": "Alle Verbundenen",
     "shareNobody": "Niemand verbunden",
     "shareDisabled": "Multiplayer ist aus",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "duplicateNode": "Knoten duplizieren"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",

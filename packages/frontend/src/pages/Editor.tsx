@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { elementRoots } from '../store/listSelection';
+import { duplicateElements } from '../mesh/duplicateElements';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -201,6 +202,16 @@ export function Editor() {
         } catch {
           /* ignore */
         }
+      }
+
+      // Ctrl+D duplicates the selected nodes or layers beside the
+      // originals (multi-select step 6).
+      if (e.key.toLowerCase() === 'd' && !e.shiftKey && !e.altKey) {
+        const roots = elementRoots(state);
+        if (!roots) return;
+        e.preventDefault();
+        await duplicateElements(roots.rootKind, roots.ids);
+        return;
       }
 
       if (e.key === 'v') {

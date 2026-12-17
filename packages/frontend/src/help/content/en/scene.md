@@ -58,6 +58,10 @@ at the scene's top level.
   right-click menu, or a drag with **Ctrl** held (dragging them onto another
   scene moves them there). **Save** in the Presets tab makes one preset
   of all selected nodes; pasting or adding it brings them back side by side.
+- **Duplicate** with **Ctrl+D** or **Duplicate node** / **Duplicate N nodes** in the right-click menu: each
+  selected node is copied with everything below it and placed next to the
+  original, and the copies are selected. Parts of a composite aren't
+  duplicated on their own.
 
 ## Cameras {#cameras}
 

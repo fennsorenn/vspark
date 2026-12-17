@@ -21,6 +21,7 @@
     "help": "Colour fields: transparency and picking from the screen"
   },
   "selection": {
-    "showing": "{{count}} selected — showing {{name}}"
+    "showing": "{{count}} selected — showing {{name}}",
+    "duplicateFailed": "Couldn't duplicate the selection."
   }
 }

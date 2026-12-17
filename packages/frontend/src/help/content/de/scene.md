@@ -67,6 +67,10 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
   verschoben). **Speichern** im Vorlagen-Tab macht aus allen
   ausgewählten Knoten eine Vorlage; beim Einfügen oder Hinzufügen erscheinen
   sie wieder nebeneinander.
+- **Duplizieren** mit **Strg+D** oder **Knoten duplizieren** / **N Knoten duplizieren** im Rechtsklick-Menü:
+  Jeder ausgewählte Knoten wird mit allem darunter kopiert und neben das
+  Original gesetzt, und die Kopien sind danach ausgewählt. Teile eines
+  Widgets werden nicht einzeln dupliziert.
 
 ## Kameras {#cameras}
 

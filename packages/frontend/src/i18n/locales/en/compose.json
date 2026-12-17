@@ -36,7 +36,8 @@
       "deleteScene": "Delete scene",
       "duplicateScene": "Duplicate scene",
       "frame": "Frame",
-      "removeFrame": "Remove frame"
+      "removeFrame": "Remove frame",
+      "duplicateLayer": "Duplicate layer"
     },
     "duplicateName": "{{name}} (copy)",
     "errors": {
@@ -57,7 +58,8 @@
       "skippedParts_one": "{{count}} selected layer is part of a composite and stays.",
       "skippedParts_other": "{{count}} selected layers are parts of a composite and stay.",
       "ctxDelete": "Delete {{count}} layers",
-      "ctxCopy": "Copy {{count}} layers"
+      "ctxCopy": "Copy {{count}} layers",
+      "ctxDuplicate": "Duplicate {{count}} layers"
     }
   },
   "view": {

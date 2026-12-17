@@ -36,7 +36,8 @@
       "deleteScene": "Szene löschen",
       "duplicateScene": "Szene duplizieren",
       "frame": "Rahmen",
-      "removeFrame": "Rahmen entfernen"
+      "removeFrame": "Rahmen entfernen",
+      "duplicateLayer": "Ebene duplizieren"
     },
     "duplicateName": "{{name}} (Kopie)",
     "errors": {
@@ -57,7 +58,8 @@
       "skippedParts_one": "{{count}} ausgewählte Ebene gehört zu einem Widget und bleibt erhalten.",
       "skippedParts_other": "{{count}} ausgewählte Ebenen gehören zu einem Widget und bleiben erhalten.",
       "ctxDelete": "{{count}} Ebenen löschen",
-      "ctxCopy": "{{count}} Ebenen kopieren"
+      "ctxCopy": "{{count}} Ebenen kopieren",
+      "ctxDuplicate": "{{count}} Ebenen duplizieren"
     }
   },
   "view": {

@@ -81,6 +81,10 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   **Speichern** im Vorlagen-Tab macht aus allen ausgewählten Ebenen
   eine Vorlage; beim Einfügen oder Hinzufügen erscheinen sie wieder
   nebeneinander.
+- **Duplizieren** mit **Strg+D** oder **Ebene duplizieren** / **N Ebenen duplizieren** im Rechtsklick-Menü:
+  Jede ausgewählte Ebene wird mit den Ebenen darin kopiert und an dieselbe
+  Stelle im Baum gesetzt, und die Kopien sind danach ausgewählt. Teile eines
+  Widgets werden nicht einzeln dupliziert.
 
 ## Reihenfolge der Ebenen {#ordering}
 

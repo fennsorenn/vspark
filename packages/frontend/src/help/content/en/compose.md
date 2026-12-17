@@ -72,6 +72,10 @@ the preview too, and the new layer appears where you drop it.
   compose scene moves them there). **Save** in the Presets tab makes one
   preset of all selected layers; pasting or adding it brings them back side
   by side.
+- **Duplicate** with **Ctrl+D** or **Duplicate layer** / **Duplicate N layers** in the right-click menu: each
+  selected layer is copied with the layers inside it and placed in the same
+  spot of the tree, and the copies are selected. Parts of a composite aren't
+  duplicated on their own.
 
 ## Layer ordering {#ordering}
 

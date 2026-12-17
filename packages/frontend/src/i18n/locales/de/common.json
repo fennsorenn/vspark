@@ -21,6 +21,7 @@
     "help": "Farbfelder: Transparenz und Farbe vom Bildschirm aufnehmen"
   },
   "selection": {
-    "showing": "{{count}} ausgewählt – angezeigt: {{name}}"
+    "showing": "{{count}} ausgewählt – angezeigt: {{name}}",
+    "duplicateFailed": "Die Auswahl konnte nicht dupliziert werden."
   }
 }
