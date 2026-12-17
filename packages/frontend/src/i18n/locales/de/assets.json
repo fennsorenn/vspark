@@ -169,6 +169,10 @@
     "project": "Projekt",
     "emptyTheme": "Dateien hierher ziehen, um sie in dieses Theme zu verschieben – mit gedrückter Strg-Taste werden sie kopiert.",
     "help": "Dateien in einem Theme reisen mit seiner Theme-Datei. Zieh eine Datei auf einen Abschnitt, um sie dorthin zu verschieben; mit gedrückter Strg-Taste wird sie kopiert.",
-    "inTheme": "{{name}} ({{theme}})"
+    "inTheme": "{{name}} ({{theme}})",
+    "moveTo": "Verschieben nach",
+    "copyTo": "Kopieren nach",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen"
   }
 }

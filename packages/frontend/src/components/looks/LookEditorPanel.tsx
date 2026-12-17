@@ -27,7 +27,7 @@ import {
 } from '@vspark/shared/looks';
 import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
-import { useChoose } from '../DialogProvider';
+import { useChoose, useConfirm } from '../DialogProvider';
 import { exportTheme } from '../../mesh/themeFiles';
 import {
   assetUses,
@@ -331,6 +331,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const label = useVarLabel();
   const kindLabel = useKindLabel();
   const alert = useNotice();
+  const confirm = useConfirm();
   const [exporting, setExporting] = useState(false);
   const resolved: ResolvedVar[] = orderedVars(theme.vars).map(
     ([key, decl]) => ({
@@ -381,8 +382,16 @@ function ThemeEditor({ theme }: { theme: Theme }) {
           onClick={async () => {
             setExporting(true);
             try {
-              const r = await exportTheme(theme.id);
-              if (!r.ok)
+              const r = await exportTheme(theme.id, (bytes) =>
+                confirm({
+                  title: t('files.largeTitle'),
+                  message: t('files.largeMessage', {
+                    size: (bytes / (1024 * 1024)).toFixed(0),
+                  }),
+                  confirmLabel: t('files.largeSave'),
+                })
+              );
+              if (!r.ok && r.error !== 'cancelled')
                 await alert({
                   title: t('files.exportFailed'),
                   message: t(`files.error.${r.error}`, {

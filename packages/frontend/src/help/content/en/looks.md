@@ -120,7 +120,8 @@ carries, the files it owns (see *Files in a theme*) and the images its
 values use.
 
 - **Export** (in the theme's editor) saves the file. Set a **Version** first
-  if you hand out updates.
+  if you hand out updates. A file of 50 MB or more — usually because the
+  theme owns avatar models — is saved only after you confirm.
 - **Import** (in the Looks dock) reads a file. A theme the project doesn't
   have yet lands at the top of the list. A file of a theme the project
   already has — an update — changes that theme in place after you confirm:
@@ -144,6 +145,9 @@ project's own files and presets.
 - **Drag** a file or preset onto a section to move it there; hold
   **Ctrl** (**⌘** on a Mac) while dropping to copy it instead. A file
   belongs to one theme at most; moving a preset doesn't move its files.
+- Or right-click a file or preset: **Move to** and **Copy to** list the
+  project and every theme.
+- Click a section's heading to fold it away; vspark remembers it.
 - While you edit a theme (or one of its looks), its section shows even when
   it is empty, so you can drop things into it.
 - Where you pick a file (an image layer, a look's image value, …) the

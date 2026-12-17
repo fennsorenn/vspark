@@ -118,6 +118,13 @@ export function PresetLibrary() {
     }
   };
 
+  /** Move (or copy) a preset to a theme or (null) the project. */
+  const place = (from: PresetSource, to: string | null, copy: boolean) => {
+    placePreset(from, to, copy)
+      .then(loadPresets)
+      .catch((e: unknown) => console.error('Failed to move preset:', e));
+  };
+
   /** Instantiate a preset payload, routing it to the 3D scene or the compose
    *  scene depending on the preset's rootKind, then reload affected state. */
   const instantiatePayload = async (
@@ -655,12 +662,20 @@ export function PresetLibrary() {
             } catch {
               return;
             }
-            placePreset(from, to, copy)
-              .then(loadPresets)
-              .catch((e: unknown) =>
-                console.error('Failed to move preset:', e)
-              );
+            place(from, to, copy);
           }}
+          onPlace={(it, to, copy) =>
+            place(
+              it.kind === 'theme'
+                ? { kind: 'theme', themeId: it.themeId, key: it.key }
+                : { kind: 'project', id: it.preset.id },
+              to,
+              copy
+            )
+          }
+          itemKey={(it) =>
+            it.kind === 'theme' ? `${it.themeId}/${it.key}` : it.preset.id
+          }
           labels={{
             theme: (name) => t('groups.theme', { name }),
             project: t('groups.project'),

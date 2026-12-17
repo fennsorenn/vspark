@@ -169,6 +169,10 @@
     "project": "Project",
     "emptyTheme": "Drag files here to move them into this theme — hold Ctrl to copy instead.",
     "help": "Files in a theme travel with its theme file. Drag a file onto a section to move it there; hold Ctrl to copy it.",
-    "inTheme": "{{name}} ({{theme}})"
+    "inTheme": "{{name}} ({{theme}})",
+    "moveTo": "Move to",
+    "copyTo": "Copy to",
+    "collapse": "Collapse",
+    "expand": "Expand"
   }
 }

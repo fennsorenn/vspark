@@ -1996,6 +1996,15 @@ export function AssetManager() {
                   </div>
                 </div>
               );
+              const place = (id: string, to: string | null, copy: boolean) => {
+                if (copy)
+                  copyAsset(id, to).catch((e: unknown) =>
+                    alert(
+                      e instanceof Error ? e.message : t('alerts.copyFailed')
+                    )
+                  );
+                else moveAsset(id, to);
+              };
               return (
                 <ThemeSections
                   sections={sectionsOf(
@@ -2008,17 +2017,10 @@ export function AssetManager() {
                   accepts={(types) => types.includes(DND_ASSET)}
                   onDrop={(to, copy, data) => {
                     const id = data.getData(DND_ASSET);
-                    if (!id) return;
-                    if (copy)
-                      copyAsset(id, to).catch((e: unknown) =>
-                        alert(
-                          e instanceof Error
-                            ? e.message
-                            : t('alerts.copyFailed')
-                        )
-                      );
-                    else moveAsset(id, to);
+                    if (id) place(id, to, copy);
                   }}
+                  onPlace={(a, to, copy) => place(a.id, to, copy)}
+                  itemKey={(a) => a.id}
                   labels={{
                     theme: (name) => t('sections.theme', { name }),
                     project: t('sections.project'),
