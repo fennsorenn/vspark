@@ -229,5 +229,12 @@
       "values": "Elemente mit eigenen Werten auf einem Design"
     },
     "help": "Ein Theme aus deinen Elementen machen"
+  },
+  "release": {
+    "title": "Theme löschen",
+    "message": "„{{name}}“ enthält Dateien und Vorlagen (Dateien: {{files}}, Vorlagen: {{presets}}). Sollen sie im Projekt bleiben oder zusammen mit dem Theme gelöscht werden?",
+    "used": "Noch in Verwendung:",
+    "keep": "Im Projekt behalten",
+    "delete": "Mit dem Theme löschen"
   }
 }

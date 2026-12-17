@@ -1199,6 +1199,30 @@ export type ThemeFileCommand =
     }
   | { action: 'import'; projectId: string; file: BlobRefValue };
 
+/** `library_command` requests (control channel): what the editor's file
+ *  and preset library asks the server for (backend mesh/libraryCommands.ts).
+ *  `copy_asset`: a separate copy of a project file (a Live2D model's whole
+ *  folder too) as a new asset. `create_preset`: a project preset from a
+ *  payload (a theme preset moved out of its theme). */
+export type LibraryCommand =
+  | { action: 'copy_asset'; projectId: string; assetId: string }
+  | {
+      action: 'create_preset';
+      projectId: string;
+      name: string;
+      description?: string;
+      rootKind: string;
+      payload: unknown;
+    };
+
+export interface LibraryReply {
+  ok: boolean;
+  error?: 'offline' | 'not_found' | 'failed' | string;
+  message?: string;
+  /** `copy_asset`: the new asset's id. `create_preset`: the new preset's. */
+  newId?: string;
+}
+
 export interface ThemeFileReply {
   ok: boolean;
   error?: 'offline' | 'not_a_theme' | 'too_large' | 'failed' | string;

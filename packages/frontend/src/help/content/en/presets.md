@@ -49,4 +49,6 @@ or **Paste** one you copied to the clipboard on another machine.
 
 **Theme** on a preset card copies the preset into a theme. A theme's presets
 show at the top of the library under the theme's name and travel with the
-theme's file (see **Looks & themes** → *Presets in a theme*).
+theme's file (see **Looks & themes** → *Presets in a theme*). Drag a
+preset onto another section to move it; hold **Ctrl** (**⌘** on a Mac) to
+copy it (see **Looks & themes** → *Files in a theme*).

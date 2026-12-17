@@ -130,7 +130,18 @@ export interface ThemeFile {
     order?: string;
   }[];
   presets: Record<string, ThemePreset>;
-  files: { id: string; name: string; mime: string; path: string }[];
+  /** The files in the zip, by the id they had where the theme was exported.
+   *  A Live2D model is a folder: `path` is the folder in the zip and
+   *  `manifest` the model file's path inside it. */
+  files: {
+    id: string;
+    name: string;
+    mime: string;
+    path: string;
+    manifest?: string;
+  }[];
+  /** Ids (in `files`) of the files the theme owns. */
+  assets?: string[];
 }
 
 export interface Theme {
@@ -150,6 +161,9 @@ export interface Theme {
   defaults: Record<string, string | null>;
   /** Presets the theme carries, keyed by id (null: removed). */
   presets?: Record<string, ThemePreset | null>;
+  /** Project files the theme owns, keyed by asset id (null: removed). A file
+   *  belongs to at most one theme (plan: dev-notes/plans/theme-assets.md). */
+  assets?: Record<string, true | null>;
 }
 
 /** An element's look: which one, and the element's own values. `id: null`:

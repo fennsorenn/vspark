@@ -1,0 +1,1 @@
+export default "-- 063_theme_assets: the project files a theme owns (plan:\n-- dev-notes/plans/theme-assets.md). JSON, keyed by asset id (true: owned,\n-- null: removed), like `presets`. A file belongs to at most one theme; the\n-- editor keeps that when it moves a file between themes.\nALTER TABLE themes ADD COLUMN assets TEXT NOT NULL DEFAULT '{}';\n";

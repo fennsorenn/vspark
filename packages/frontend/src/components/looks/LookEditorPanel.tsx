@@ -29,6 +29,13 @@ import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useChoose } from '../DialogProvider';
 import { exportTheme } from '../../mesh/themeFiles';
+import {
+  assetUses,
+  releaseThemeContents,
+  themeContents,
+  type ThemeContents,
+} from '../../mesh/themeAssets';
+import { useAssets } from '../../mesh/assets';
 import { DraftText } from '../editor/actions/draftInputs';
 import {
   previewLookField,
@@ -170,6 +177,46 @@ export function useRemoveChooser() {
     })) as RemoveChoice | null;
 }
 
+/** Deleting a theme that owns files or presets: keep them in the project or
+ *  delete them with it. '' : the theme owns nothing (no question); null:
+ *  cancelled. Files still in use are named. */
+export function useReleaseChooser() {
+  const { t } = useTranslation('looks');
+  const choose = useChoose();
+  return async (
+    theme: Theme,
+    contents: ThemeContents
+  ): Promise<'keep' | 'delete' | '' | null> => {
+    if (contents.assets.length === 0 && contents.presets.length === 0)
+      return '';
+    const used = contents.assets.flatMap((a) =>
+      assetUses(a, theme.id).map((u) => `${a.name} → ${u.name}`)
+    );
+    const message =
+      t('release.message', {
+        name: theme.name,
+        files: contents.assets.length,
+        presets: contents.presets.length,
+      }) +
+      (used.length
+        ? '\n\n' +
+          t('release.used', { count: used.length }) +
+          '\n' +
+          used.slice(0, 8).join('\n') +
+          (used.length > 8 ? '\n…' : '')
+        : '');
+    return (await choose({
+      title: t('release.title'),
+      message,
+      choices: [
+        { value: 'keep', label: t('release.keep') },
+        { value: 'delete', label: t('release.delete'), danger: true },
+      ],
+      cancelLabel: t('remove.cancel'),
+    })) as 'keep' | 'delete' | null;
+  };
+}
+
 /** Add a variable: key and type. */
 function AddVar({
   onAdd,
@@ -279,6 +326,8 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const editLook = useEditorStore((s) => s.editLook);
   const lookName = useLookName();
   const removeChooser = useRemoveChooser();
+  const chooseRelease = useReleaseChooser();
+  const assets = useAssets();
   const label = useVarLabel();
   const kindLabel = useKindLabel();
   const alert = useNotice();
@@ -437,8 +486,21 @@ function ThemeEditor({ theme }: { theme: Theme }) {
           type="button"
           className="vs-theme-delete"
           onClick={async () => {
-            if (await removeLooksWithUses({ themeId: theme.id }, removeChooser))
-              editLook(null);
+            // What the theme owns: kept in the project or deleted with it
+            // (user decision 2026-12-17: asked each time).
+            const contents = themeContents(theme, assets);
+            const release = await chooseRelease(theme, contents);
+            if (release === null) return;
+            if (
+              !(await removeLooksWithUses({ themeId: theme.id }, removeChooser))
+            )
+              return;
+            editLook(null);
+            if (release)
+              await releaseThemeContents(contents, release).catch(
+                (e: unknown) =>
+                  console.error('Failed to release theme contents:', e)
+              );
           }}
           style={{ ...btn, color: '#f99' }}
         >

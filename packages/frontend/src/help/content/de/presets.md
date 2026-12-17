@@ -56,3 +56,6 @@ Vorlage **einfügen**.
 **Theme** an einer Vorlage kopiert sie in ein Theme. Die Vorlagen eines
 Themes stehen oben in der Bibliothek unter dem Namen des Themes und reisen
 mit der Theme-Datei (siehe **Designs & Themes** → *Vorlagen in einem Theme*).
+Ziehe eine Vorlage auf einen anderen Abschnitt, um sie zu verschieben; halte
+**Strg** (**⌘** auf dem Mac), um sie zu kopieren (siehe **Designs & Themes**
+→ *Dateien in einem Theme*).

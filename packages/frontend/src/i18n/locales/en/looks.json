@@ -229,5 +229,12 @@
       "values": "Elements with their own values on a look"
     },
     "help": "Making a theme from your elements"
+  },
+  "release": {
+    "title": "Delete theme",
+    "message": "“{{name}}” owns files and presets (files: {{files}}, presets: {{presets}}). Keep them in the project, or delete them together with the theme?",
+    "used": "Still in use:",
+    "keep": "Keep in project",
+    "delete": "Delete with theme"
   }
 }

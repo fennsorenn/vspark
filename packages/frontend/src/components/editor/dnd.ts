@@ -58,6 +58,9 @@ export async function handleSceneFileDrop(
 export const DND_CREATE_NODE = 'application/x-vspark-create-node';
 export const DND_CREATE_LAYER = 'application/x-vspark-create-layer';
 export const DND_ASSET = 'application/x-vspark-asset';
+/** A preset dragged in the preset library (theme assets plan): JSON of
+ *  `PresetSource` (mesh/themeAssets.ts). */
+export const DND_PRESET = 'application/x-vspark-preset';
 /** A look chip from the Looks dock (payload: the look id); dropped onto an
  *  element it becomes the element's look or frame. */
 export const DND_LOOK = 'application/x-vspark-look';

@@ -133,7 +133,8 @@ function remapPresets(
 export type ThemeFileBody = Omit<ThemeFile, 'format' | 'files'>;
 
 /** What goes into a theme's file: `theme.json` (less format and files) and
- *  the assets its image values use. Look ids become their source ids. */
+ *  the assets its image values use and it owns. Look ids become their source
+ *  ids. */
 export function themeFileOf(
   theme: Theme,
   looks: readonly Look[]
@@ -150,6 +151,11 @@ export function themeFileOf(
   for (const [k, v] of Object.entries(theme.defaults ?? {}))
     defaults[k] = typeof v === 'string' ? (srcOf.get(v) ?? v) : v;
   const presets = remapPresets(theme.presets, srcOf);
+  // The files the theme owns (theme assets plan).
+  const owned = Object.entries(theme.assets ?? {})
+    .filter(([, v]) => v === true)
+    .map(([id]) => id);
+  for (const id of owned) assets.add(id);
   return {
     body: {
       sourceId: theme.sourceId || theme.id,
@@ -167,6 +173,7 @@ export function themeFileOf(
         ...(l.order ? { order: l.order } : {}),
       })),
       presets,
+      assets: owned,
     },
     assetIds: [...assets],
   };
@@ -191,6 +198,7 @@ export interface ThemeImportPlan {
     vars: VarDecls;
     defaults: Record<string, string | null>;
     presets: Record<string, ThemePreset | null>;
+    assets: Record<string, true | null>;
   };
   looks: {
     id: string;
@@ -250,6 +258,9 @@ export function planThemeImport(
     defaults[k] = typeof v === 'string' ? (idOf.get(v) ?? v) : v;
   const vars = remapImages(liveDecls(file.vars), assets);
   const presets = remapPresets(file.presets, idOf);
+  // The files the theme owns, by their id in this project.
+  const owned: Record<string, true> = {};
+  for (const id of file.assets ?? []) if (assets[id]) owned[assets[id]] = true;
   return {
     existing,
     themeId,
@@ -260,6 +271,7 @@ export function planThemeImport(
       vars: existing ? withRemoved(vars, existing.vars) : vars,
       defaults: existing ? withRemoved(defaults, existing.defaults) : defaults,
       presets: existing ? withRemoved(presets, existing.presets) : presets,
+      assets: existing ? withRemoved(owned, existing.assets) : owned,
     },
     looks: planned,
     removed,

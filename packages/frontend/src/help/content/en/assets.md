@@ -16,6 +16,10 @@ files vspark accepts are:
 - **Videos** — video clips placed in the scene or in the Compose view (`.mp4`, `.webm`, `.mov`, and more).
 - **Audio** — sound files played as part of the scene (`.mp3`, `.wav`, `.ogg`, and more).
 
+Files can also belong to a theme: they then show in the theme's own section
+and travel with its theme file. Drag a file onto a section to move it (see
+**Looks & themes** → *Files in a theme*).
+
 ## Uploading files {#uploading}
 
 There are two ways to add files to the Assets dock:

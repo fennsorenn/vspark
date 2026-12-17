@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
@@ -29,6 +29,14 @@ import { LooksLibrary } from '../looks/LooksLibrary';
 import { CreatePalette } from './CreatePalette';
 import { AssetThumb } from './AssetThumb';
 import { DND_ASSET, assetDrag } from './dnd';
+import { ThemeSections } from './ThemeSections';
+import {
+  assetOwners,
+  copyAsset,
+  moveAsset,
+  sectionsOf,
+} from '../../mesh/themeAssets';
+import { useLooks, useThemes } from '../../mesh/looks';
 import {
   applyFrameImage,
   behaviorCompatibleWith,
@@ -79,6 +87,18 @@ export function AssetManager() {
   const { activeSceneId, projectId, selectedNodeId, behaviorKinds } =
     useEditorStore();
   const assets = useAssets();
+  // Theme assets: which theme owns which file, and the theme open in the
+  // look editor (its section shows even when empty, as a drop target).
+  const themes = useThemes();
+  const looks = useLooks();
+  const lookEditing = useEditorStore((s) => s.lookEditing);
+  const editedThemeId =
+    lookEditing?.kind === 'theme'
+      ? lookEditing.id
+      : lookEditing?.kind === 'look'
+        ? (looks.find((l) => l.id === lookEditing.id)?.themeId ?? null)
+        : null;
+  const owners = useMemo(() => assetOwners(themes), [themes]);
   const nodes = useSceneNodes();
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
   const selectedEffects = useCameraEffects(selectedNode?.id);
@@ -1538,458 +1558,474 @@ export function AssetManager() {
                 color: '#888',
                 alignSelf: 'flex-start',
               };
-              return (
+              const renderCard = (asset: AssetFile) => (
                 <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns:
-                      'repeat(auto-fill, minmax(150px, 1fr))',
-                    gap: 10,
+                  key={asset.id}
+                  data-attach-kind="asset"
+                  data-attach-id={asset.id}
+                  data-attach-name={asset.name}
+                  data-attach-url={asset.url}
+                  style={{ ...cardStyle, cursor: 'grab' }}
+                  draggable
+                  title={t('card.dragHint')}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'copyMove';
+                    e.dataTransfer.setData(DND_ASSET, asset.id);
+                    assetDrag.current = { id: asset.id, kind: asset.kind };
+                  }}
+                  onDragEnd={() => {
+                    assetDrag.current = null;
                   }}
                 >
-                  {list.map((asset) => (
-                    <div
-                      key={asset.id}
-                      data-attach-kind="asset"
-                      data-attach-id={asset.id}
-                      data-attach-name={asset.name}
-                      data-attach-url={asset.url}
-                      style={{ ...cardStyle, cursor: 'grab' }}
-                      draggable
-                      title={t('card.dragHint')}
-                      onDragStart={(e) => {
-                        e.dataTransfer.effectAllowed = 'copy';
-                        e.dataTransfer.setData(DND_ASSET, asset.id);
-                        assetDrag.current = { id: asset.id, kind: asset.kind };
-                      }}
-                      onDragEnd={() => {
-                        assetDrag.current = null;
-                      }}
-                    >
-                      {/* Thumbnail (image preview, lazy 3D render for models) */}
-                      <AssetThumb asset={asset} />
-                      <div
-                        style={{
-                          fontSize: 13,
-                          color: '#e0e0e0',
-                          fontWeight: 500,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {asset.name}
-                      </div>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        <div style={extBadge}>
-                          {asset.name.split('.').pop()?.toUpperCase()}
-                        </div>
-                        {asset.missing && (
-                          <div
-                            style={{
-                              ...extBadge,
-                              background: '#4a2020',
-                              color: '#f0a0a0',
-                            }}
-                            title={t('card.missingHint')}
-                          >
-                            {t('card.missing')}
-                          </div>
-                        )}
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: 6,
-                          marginTop: 2,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        {asset.kind === 'model' && (
-                          <button
-                            className="vs-asset-add-to-scene"
-                            style={{
-                              background: '#1a3a5a',
-                              border: 'none',
-                              color: '#7ab',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            onClick={() => handleAddToScene(asset)}
-                          >
-                            {t('actions.addToScene')}
-                          </button>
-                        )}
-                        {asset.kind === 'model' && canApplyModel && (
-                          <button
-                            className="vs-asset-apply-model"
-                            style={{
-                              background: '#1a3a2a',
-                              border: 'none',
-                              color: '#7c9',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyToNodeTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() => handleApplyModel(asset)}
-                          >
-                            {t('actions.applyToNode', {
-                              name: selectedNode!.name,
-                            })}
-                          </button>
-                        )}
-                        {asset.kind === 'live2d' && (
-                          <button
-                            style={{
-                              background: '#1a3a5a',
-                              border: 'none',
-                              color: '#7ab',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            onClick={() => handleAddAsLive2d(asset)}
-                          >
-                            Add to Scene
-                          </button>
-                        )}
-                        {asset.kind === 'live2d' && canApplyLive2d && (
-                          <button
-                            style={{
-                              background: '#1a3a2a',
-                              border: 'none',
-                              color: '#7c9',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={`Set as model for "${selectedNode!.name}"`}
-                            onClick={() => handleApplyLive2dModel(asset)}
-                          >
-                            Apply to {selectedNode!.name}
-                          </button>
-                        )}
-                        {asset.kind === 'animation' && canApplyAnim && (
-                          <button
-                            className="vs-asset-apply-animation"
-                            style={{
-                              background: '#1a3a2a',
-                              border: 'none',
-                              color: '#7c9',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyAnimIdleTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() => handleApplyAnimation(asset)}
-                          >
-                            {t('actions.applyAnimIdle')}
-                          </button>
-                        )}
-                        {asset.kind === 'animation' && canApplyAnim && (
-                          <button
-                            className="vs-asset-apply-animation-base"
-                            style={{
-                              background: '#2a2a4a',
-                              border: 'none',
-                              color: '#99c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyAnimBaseTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() => handleApplyAnimationAsBase(asset)}
-                          >
-                            {t('actions.applyAnimBase')}
-                          </button>
-                        )}
-                        {asset.kind === 'animation' && !canApplyAnim && (
-                          <span
-                            style={{
-                              fontSize: 10,
-                              color: '#555',
-                              alignSelf: 'center',
-                            }}
-                          >
-                            {t('empty.selectAvatar')}
-                          </span>
-                        )}
-                        {asset.kind === 'image' && (
-                          <button
-                            className="vs-asset-add-image"
-                            style={{
-                              background: '#1a2a4a',
-                              border: 'none',
-                              color: '#78b',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={
-                              composeMode
-                                ? t('actions.addAsBillboardTitle')
-                                : t('actions.addAsBillboard3dTitle')
-                            }
-                            onClick={() =>
-                              composeMode
-                                ? handleAddAsLayer(asset, 'image')
-                                : handleAddAsBillboard(asset)
-                            }
-                          >
-                            {composeMode
-                              ? t('actions.addAsLayer')
-                              : t('actions.addAsBillboard')}
-                          </button>
-                        )}
-                        {asset.kind === 'image' && canApplyTexture && (
-                          <button
-                            className="vs-asset-apply-texture"
-                            style={{
-                              background: '#2a1a3a',
-                              border: 'none',
-                              color: '#a7c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyTextureTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() => handleApplyTexture(asset)}
-                          >
-                            {t('actions.applyTexture', {
-                              name: selectedNode!.name,
-                            })}
-                          </button>
-                        )}
-                        {asset.kind === 'image' && canApplyCameraBg && (
-                          <button
-                            className="vs-asset-set-camera-bg"
-                            style={{
-                              background: '#1a2a1a',
-                              border: 'none',
-                              color: '#7c9',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.setAsBgTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() => handleApplyCameraBg(asset)}
-                          >
-                            {t('actions.setAsBg')}
-                          </button>
-                        )}
-                        {asset.kind === 'image' && canApplyImageLayer && (
-                          <button
-                            className="vs-asset-apply-image-layer"
-                            style={{
-                              background: '#2a1a3a',
-                              border: 'none',
-                              color: '#a7c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyToLayerTitle', {
-                              name: selectedComposeLayer!.name,
-                            })}
-                            onClick={() => handleApplyMediaSourceToLayer(asset)}
-                          >
-                            {t('actions.applyToLayer', {
-                              name: selectedComposeLayer!.name,
-                            })}
-                          </button>
-                        )}
-                        {asset.kind === 'image' &&
-                          !canApplyTexture &&
-                          !canApplyCameraBg &&
-                          selectedNode && (
-                            <span
-                              style={{
-                                fontSize: 10,
-                                color: '#555',
-                                alignSelf: 'center',
-                              }}
-                            >
-                              {t('empty.selectBillboardOrCamera')}
-                            </span>
-                          )}
-                        {asset.kind === 'video' && (
-                          <button
-                            className="vs-asset-add-video"
-                            style={{
-                              background: '#1a2a4a',
-                              border: 'none',
-                              color: '#78b',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={
-                              composeMode
-                                ? t('actions.addAsVideoLayerTitle')
-                                : t('actions.addAsVideo3dTitle')
-                            }
-                            onClick={() =>
-                              composeMode
-                                ? handleAddAsLayer(asset, 'video')
-                                : handleAddAsVideo(asset)
-                            }
-                          >
-                            {composeMode
-                              ? t('actions.addAsLayer')
-                              : t('actions.addAsVideo')}
-                          </button>
-                        )}
-                        {asset.kind === 'video' && canApplyVideo && (
-                          <button
-                            className="vs-asset-apply-video"
-                            style={{
-                              background: '#2a1a3a',
-                              border: 'none',
-                              color: '#a7c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyVideoTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() =>
-                              handleApplyMediaSource(asset, 'video')
-                            }
-                          >
-                            {t('actions.applyToNode', {
-                              name: selectedNode!.name,
-                            })}
-                          </button>
-                        )}
-                        {asset.kind === 'video' && canApplyVideoLayer && (
-                          <button
-                            className="vs-asset-apply-video-layer"
-                            style={{
-                              background: '#2a1a3a',
-                              border: 'none',
-                              color: '#a7c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyToLayerTitle', {
-                              name: selectedComposeLayer!.name,
-                            })}
-                            onClick={() => handleApplyMediaSourceToLayer(asset)}
-                          >
-                            {t('actions.applyToLayer', {
-                              name: selectedComposeLayer!.name,
-                            })}
-                          </button>
-                        )}
-                        {asset.kind === 'audio' && (
-                          <button
-                            className="vs-asset-add-audio"
-                            style={{
-                              background: '#1a3a2a',
-                              border: 'none',
-                              color: '#7c9',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            onClick={() => handleAddAsAudio(asset)}
-                          >
-                            {t('actions.addAsAudio')}
-                          </button>
-                        )}
-                        {asset.kind === 'audio' && canApplyAudio && (
-                          <button
-                            className="vs-asset-apply-audio"
-                            style={{
-                              background: '#2a1a3a',
-                              border: 'none',
-                              color: '#a7c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyAudioTitle', {
-                              name: selectedNode!.name,
-                            })}
-                            onClick={() =>
-                              handleApplyMediaSource(asset, 'audio')
-                            }
-                          >
-                            {t('actions.applyToNode', {
-                              name: selectedNode!.name,
-                            })}
-                          </button>
-                        )}
-                        {asset.kind === 'audio' && canApplyAudioLayer && (
-                          <button
-                            className="vs-asset-apply-audio-layer"
-                            style={{
-                              background: '#2a1a3a',
-                              border: 'none',
-                              color: '#a7c',
-                              borderRadius: 4,
-                              padding: '2px 8px',
-                              cursor: 'pointer',
-                              fontSize: 11,
-                            }}
-                            title={t('actions.applyToLayerTitle', {
-                              name: selectedComposeLayer!.name,
-                            })}
-                            onClick={() => handleApplyMediaSourceToLayer(asset)}
-                          >
-                            {t('actions.applyToLayer', {
-                              name: selectedComposeLayer!.name,
-                            })}
-                          </button>
-                        )}
-                        <button
-                          className="vs-asset-delete"
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: '#666',
-                            cursor: 'pointer',
-                            fontSize: 14,
-                            padding: '0 2px',
-                          }}
-                          onClick={() => handleDelete(asset)}
-                          title={t('card.remove')}
-                        >
-                          ×
-                        </button>
-                      </div>
+                  {/* Thumbnail (image preview, lazy 3D render for models) */}
+                  <AssetThumb asset={asset} />
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: '#e0e0e0',
+                      fontWeight: 500,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {asset.name}
+                  </div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <div style={extBadge}>
+                      {asset.name.split('.').pop()?.toUpperCase()}
                     </div>
-                  ))}
+                    {asset.missing && (
+                      <div
+                        style={{
+                          ...extBadge,
+                          background: '#4a2020',
+                          color: '#f0a0a0',
+                        }}
+                        title={t('card.missingHint')}
+                      >
+                        {t('card.missing')}
+                      </div>
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 6,
+                      marginTop: 2,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    {asset.kind === 'model' && (
+                      <button
+                        className="vs-asset-add-to-scene"
+                        style={{
+                          background: '#1a3a5a',
+                          border: 'none',
+                          color: '#7ab',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        onClick={() => handleAddToScene(asset)}
+                      >
+                        {t('actions.addToScene')}
+                      </button>
+                    )}
+                    {asset.kind === 'model' && canApplyModel && (
+                      <button
+                        className="vs-asset-apply-model"
+                        style={{
+                          background: '#1a3a2a',
+                          border: 'none',
+                          color: '#7c9',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyToNodeTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyModel(asset)}
+                      >
+                        {t('actions.applyToNode', {
+                          name: selectedNode!.name,
+                        })}
+                      </button>
+                    )}
+                    {asset.kind === 'live2d' && (
+                      <button
+                        style={{
+                          background: '#1a3a5a',
+                          border: 'none',
+                          color: '#7ab',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        onClick={() => handleAddAsLive2d(asset)}
+                      >
+                        Add to Scene
+                      </button>
+                    )}
+                    {asset.kind === 'live2d' && canApplyLive2d && (
+                      <button
+                        style={{
+                          background: '#1a3a2a',
+                          border: 'none',
+                          color: '#7c9',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={`Set as model for "${selectedNode!.name}"`}
+                        onClick={() => handleApplyLive2dModel(asset)}
+                      >
+                        Apply to {selectedNode!.name}
+                      </button>
+                    )}
+                    {asset.kind === 'animation' && canApplyAnim && (
+                      <button
+                        className="vs-asset-apply-animation"
+                        style={{
+                          background: '#1a3a2a',
+                          border: 'none',
+                          color: '#7c9',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyAnimIdleTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyAnimation(asset)}
+                      >
+                        {t('actions.applyAnimIdle')}
+                      </button>
+                    )}
+                    {asset.kind === 'animation' && canApplyAnim && (
+                      <button
+                        className="vs-asset-apply-animation-base"
+                        style={{
+                          background: '#2a2a4a',
+                          border: 'none',
+                          color: '#99c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyAnimBaseTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyAnimationAsBase(asset)}
+                      >
+                        {t('actions.applyAnimBase')}
+                      </button>
+                    )}
+                    {asset.kind === 'animation' && !canApplyAnim && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          color: '#555',
+                          alignSelf: 'center',
+                        }}
+                      >
+                        {t('empty.selectAvatar')}
+                      </span>
+                    )}
+                    {asset.kind === 'image' && (
+                      <button
+                        className="vs-asset-add-image"
+                        style={{
+                          background: '#1a2a4a',
+                          border: 'none',
+                          color: '#78b',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={
+                          composeMode
+                            ? t('actions.addAsBillboardTitle')
+                            : t('actions.addAsBillboard3dTitle')
+                        }
+                        onClick={() =>
+                          composeMode
+                            ? handleAddAsLayer(asset, 'image')
+                            : handleAddAsBillboard(asset)
+                        }
+                      >
+                        {composeMode
+                          ? t('actions.addAsLayer')
+                          : t('actions.addAsBillboard')}
+                      </button>
+                    )}
+                    {asset.kind === 'image' && canApplyTexture && (
+                      <button
+                        className="vs-asset-apply-texture"
+                        style={{
+                          background: '#2a1a3a',
+                          border: 'none',
+                          color: '#a7c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyTextureTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyTexture(asset)}
+                      >
+                        {t('actions.applyTexture', {
+                          name: selectedNode!.name,
+                        })}
+                      </button>
+                    )}
+                    {asset.kind === 'image' && canApplyCameraBg && (
+                      <button
+                        className="vs-asset-set-camera-bg"
+                        style={{
+                          background: '#1a2a1a',
+                          border: 'none',
+                          color: '#7c9',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.setAsBgTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyCameraBg(asset)}
+                      >
+                        {t('actions.setAsBg')}
+                      </button>
+                    )}
+                    {asset.kind === 'image' && canApplyImageLayer && (
+                      <button
+                        className="vs-asset-apply-image-layer"
+                        style={{
+                          background: '#2a1a3a',
+                          border: 'none',
+                          color: '#a7c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyToLayerTitle', {
+                          name: selectedComposeLayer!.name,
+                        })}
+                        onClick={() => handleApplyMediaSourceToLayer(asset)}
+                      >
+                        {t('actions.applyToLayer', {
+                          name: selectedComposeLayer!.name,
+                        })}
+                      </button>
+                    )}
+                    {asset.kind === 'image' &&
+                      !canApplyTexture &&
+                      !canApplyCameraBg &&
+                      selectedNode && (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: '#555',
+                            alignSelf: 'center',
+                          }}
+                        >
+                          {t('empty.selectBillboardOrCamera')}
+                        </span>
+                      )}
+                    {asset.kind === 'video' && (
+                      <button
+                        className="vs-asset-add-video"
+                        style={{
+                          background: '#1a2a4a',
+                          border: 'none',
+                          color: '#78b',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={
+                          composeMode
+                            ? t('actions.addAsVideoLayerTitle')
+                            : t('actions.addAsVideo3dTitle')
+                        }
+                        onClick={() =>
+                          composeMode
+                            ? handleAddAsLayer(asset, 'video')
+                            : handleAddAsVideo(asset)
+                        }
+                      >
+                        {composeMode
+                          ? t('actions.addAsLayer')
+                          : t('actions.addAsVideo')}
+                      </button>
+                    )}
+                    {asset.kind === 'video' && canApplyVideo && (
+                      <button
+                        className="vs-asset-apply-video"
+                        style={{
+                          background: '#2a1a3a',
+                          border: 'none',
+                          color: '#a7c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyVideoTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyMediaSource(asset, 'video')}
+                      >
+                        {t('actions.applyToNode', {
+                          name: selectedNode!.name,
+                        })}
+                      </button>
+                    )}
+                    {asset.kind === 'video' && canApplyVideoLayer && (
+                      <button
+                        className="vs-asset-apply-video-layer"
+                        style={{
+                          background: '#2a1a3a',
+                          border: 'none',
+                          color: '#a7c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyToLayerTitle', {
+                          name: selectedComposeLayer!.name,
+                        })}
+                        onClick={() => handleApplyMediaSourceToLayer(asset)}
+                      >
+                        {t('actions.applyToLayer', {
+                          name: selectedComposeLayer!.name,
+                        })}
+                      </button>
+                    )}
+                    {asset.kind === 'audio' && (
+                      <button
+                        className="vs-asset-add-audio"
+                        style={{
+                          background: '#1a3a2a',
+                          border: 'none',
+                          color: '#7c9',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        onClick={() => handleAddAsAudio(asset)}
+                      >
+                        {t('actions.addAsAudio')}
+                      </button>
+                    )}
+                    {asset.kind === 'audio' && canApplyAudio && (
+                      <button
+                        className="vs-asset-apply-audio"
+                        style={{
+                          background: '#2a1a3a',
+                          border: 'none',
+                          color: '#a7c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyAudioTitle', {
+                          name: selectedNode!.name,
+                        })}
+                        onClick={() => handleApplyMediaSource(asset, 'audio')}
+                      >
+                        {t('actions.applyToNode', {
+                          name: selectedNode!.name,
+                        })}
+                      </button>
+                    )}
+                    {asset.kind === 'audio' && canApplyAudioLayer && (
+                      <button
+                        className="vs-asset-apply-audio-layer"
+                        style={{
+                          background: '#2a1a3a',
+                          border: 'none',
+                          color: '#a7c',
+                          borderRadius: 4,
+                          padding: '2px 8px',
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                        title={t('actions.applyToLayerTitle', {
+                          name: selectedComposeLayer!.name,
+                        })}
+                        onClick={() => handleApplyMediaSourceToLayer(asset)}
+                      >
+                        {t('actions.applyToLayer', {
+                          name: selectedComposeLayer!.name,
+                        })}
+                      </button>
+                    )}
+                    <button
+                      className="vs-asset-delete"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#666',
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        padding: '0 2px',
+                      }}
+                      onClick={() => handleDelete(asset)}
+                      title={t('card.remove')}
+                    >
+                      ×
+                    </button>
+                  </div>
                 </div>
+              );
+              return (
+                <ThemeSections
+                  sections={sectionsOf(
+                    list,
+                    (a) => owners.get(a.id),
+                    themes,
+                    editedThemeId
+                  )}
+                  renderItem={renderCard}
+                  accepts={(types) => types.includes(DND_ASSET)}
+                  onDrop={(to, copy, data) => {
+                    const id = data.getData(DND_ASSET);
+                    if (!id) return;
+                    if (copy)
+                      copyAsset(id, to).catch((e: unknown) =>
+                        alert(
+                          e instanceof Error
+                            ? e.message
+                            : t('alerts.copyFailed')
+                        )
+                      );
+                    else moveAsset(id, to);
+                  }}
+                  labels={{
+                    theme: (name) => t('sections.theme', { name }),
+                    project: t('sections.project'),
+                    emptyTheme: t('sections.emptyTheme'),
+                    help: t('sections.help'),
+                  }}
+                />
               );
             })()}
         </div>

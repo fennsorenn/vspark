@@ -89,7 +89,9 @@ A theme has a name, **theme values** and **defaults**:
   the help). **No say** leaves it to the next theme in the list; **None**
   means no look (no frame).
 
-**Delete theme** removes the theme and its looks. If elements use them, you
+**Delete theme** removes the theme and its looks. If the theme owns files
+or presets, you first choose whether they stay in the project or go with
+it; files elements still use are listed. If elements use its looks, you
 choose: **Keep as custom** keeps exactly what they show as their own code
 (nothing changes on stream), **Switch to the next default** gives them the
 look that would be the default without this theme.
@@ -114,7 +116,8 @@ editable copy.
 
 A theme can travel to another project — or to someone else — as a **theme
 file** (`.vstheme`): its theme values, defaults, looks, the presets it
-carries and the images its values use.
+carries, the files it owns (see *Files in a theme*) and the images its
+values use.
 
 - **Export** (in the theme's editor) saves the file. Set a **Version** first
   if you hand out updates.
@@ -128,8 +131,25 @@ carries and the images its values use.
 
 A theme can carry presets. In the **Presets** library, **Theme** on a
 preset copies it into a theme; the theme's presets appear at the top of the
-library under the theme's name, travel with its file and go when the theme
-is deleted. The files a preset uses travel with it.
+library under the theme's name and travel with its file. You can also drag
+a preset between the sections (see *Files in a theme*). The files a preset
+uses travel with it.
+
+## Files in a theme {#theme-assets}
+
+A theme can own files — images, sounds, fonts, even avatar models. The
+**Assets** dock and the **Presets** library show a section per theme above the
+project's own files and presets.
+
+- **Drag** a file or preset onto a section to move it there; hold
+  **Ctrl** (**⌘** on a Mac) while dropping to copy it instead. A file
+  belongs to one theme at most; moving a preset doesn't move its files.
+- While you edit a theme (or one of its looks), its section shows even when
+  it is empty, so you can drop things into it.
+- A theme's files travel with its theme file. Elements keep using them
+  wherever they sit.
+- **Delete theme** asks whether its files and presets stay in the project
+  or go with the theme.
 
 ## A theme from your elements {#from-elements}
 

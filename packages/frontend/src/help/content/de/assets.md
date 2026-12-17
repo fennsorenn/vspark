@@ -17,6 +17,11 @@ Sitzungen zur Verfügung. Folgende Dateitypen werden unterstützt:
 - **Videos** — Videoclips in der Szene oder in der Compose-Ansicht (`.mp4`, `.webm`, `.mov` und mehr).
 - **Audio** — Sounddateien, die als Teil der Szene abgespielt werden (`.mp3`, `.wav`, `.ogg` und mehr).
 
+Dateien können auch einem Theme gehören: Dann stehen sie im eigenen
+Abschnitt des Themes und reisen mit seiner Theme-Datei. Ziehe eine Datei auf
+einen Abschnitt, um sie zu verschieben (siehe **Designs & Themes** →
+*Dateien in einem Theme*).
+
 ## Dateien hochladen {#uploading}
 
 Es gibt zwei Wege, Dateien in den Assets-Bereich zu laden:

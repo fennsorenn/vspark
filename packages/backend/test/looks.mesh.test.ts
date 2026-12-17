@@ -38,6 +38,7 @@ describe('theme / look documents', () => {
       own: false,
       vars: { accent: { type: 'color', default: '#ff8800' } },
       defaults: { frame: 'l1', video: null },
+      assets: { a1: true },
     });
     getMeshCollection('look')!.create({
       id: 'l1',
@@ -67,6 +68,17 @@ describe('theme / look documents', () => {
     });
     expect(JSON.parse(row('looks', 'l1')!.vars as string)).toEqual({
       color: { type: 'color', ref: 'accent' },
+    });
+
+    // The files the theme owns (theme assets plan).
+    expect(JSON.parse(row('themes', 't1')!.assets as string)).toEqual({
+      a1: true,
+    });
+    getMeshCollection('theme')!.set('t1', 'assets.a2', true);
+    getMeshCollection('theme')!.set('t1', 'assets.a1', null);
+    expect(JSON.parse(row('themes', 't1')!.assets as string)).toEqual({
+      a1: null,
+      a2: true,
     });
 
     getMeshCollection('look')!.set('l1', 'vars.color.value', '#000000');
