@@ -169,8 +169,23 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   "Copy N nodes" (step 5, `handleCopyNodes` → clipboard), "Duplicate N nodes" (step 6)
   and "Delete N nodes" (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
   selected nodes through `deleteSceneNodes(ids)` in `hooks/useDeleteElement.ts`.
-- **Properties / viewport.** The Properties panel shows `SelectionHeader`; the 3D gizmo
-  stays on the primary node (a shared gizmo is plan step 7).
+- **Properties / viewport** (step 7). The Properties panel shows `SelectionHeader`;
+  a transform edit there is copied to the other selected nodes when they all share the
+  primary's kind (`saveTransform` → `commitWithPeers`, changed leaves only; see
+  [frontend.md](frontend.md#multi-selection--storelistselectionts)). In the viewport,
+  `TransformGizmo` (`Viewport.tsx`) uses `MultiTransformGizmo` when the `scene_node`
+  selection has more than one id including the primary, else `SingleTransformGizmo`
+  (the earlier behaviour). The multi gizmo attaches `TransformControls` to an invisible
+  pivot group at the centre of the topmost selected nodes (`topmostIds` +
+  `parentIn('scene_node')`); while not dragging, `useFrame` re-centres it with identity
+  rotation and scale. Node groups are looked up via `getNodeGroup` on each use, since
+  they can remount. Previews go through `previewNodeTransform` throttled to ~30 Hz;
+  mouse-up commits every node's merged transform in one `meshBatch` (one undo step).
+  The maths is in [components/editor/multiTransform.ts](../../packages/frontend/src/components/editor/multiTransform.ts)
+  (pure three.js): `selectionCentre`; `startMultiDrag(pivot, nodes)` snapshots the
+  pivot's inverse and each node's world matrix and parent inverse; `applyMultiDrag`
+  sets each node's local position / quaternion / scale to
+  `parentInv · (pivotNow · pivotStartInv) · worldStart`; `transformOf`.
 - **Duplicate** (step 6). Ctrl+D in the editor, the single-node menu entry "Duplicate
   node" (`vs-node-ctx-duplicate`, `sceneGraph:context.duplicateNode`) and the multi menu
   "Duplicate N nodes" (`nodes.multi.ctxDuplicate`) call `duplicateElements('scene_node',
@@ -178,10 +193,12 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   per (parent, bone) group, placed under the same parent and bone, new roots selected.
   The scene node itself and composite parts are skipped. Observed, not decided: not
   undone by Ctrl+Z (server-side instantiate, as with paste).
-- **Help.** `scene.md` `{#select-nodes}` (en/de) — also carries the step 5 copy and step
-  6 Duplicate bullets.
+- **Help.** `scene.md` `{#select-nodes}` (en/de) — also carries the step 5 copy, step
+  6 Duplicate and step 7 shared gizmo / same-kind edit bullets.
 - **Tests.** `packages/frontend/test/nodeBatch.test.ts`,
-  `packages/frontend/test/duplicateElements.test.ts`;
+  `packages/frontend/test/duplicateElements.test.ts`,
+  `packages/frontend/test/multiTransform.test.ts`; the 3D multi-gizmo drag has no e2e
+  (WebGL);
   `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
   and paste of several nodes; second test: duplicate with Ctrl+D and the row menu).
 

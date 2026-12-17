@@ -1,7 +1,8 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–6 done (steps 1–4 merged into `dev` 2026-12-17; step 5
-> merged in `6d65eef1`, step 6 in `075400ca`, both 2026-12-17); steps 7+ planned
+> **Status:** adoption steps 1–7 done (steps 1–4 merged into `dev` 2026-12-17; step 5
+> merged in `6d65eef1`, step 6 in `075400ca`, step 7 in `84e95347`, all 2026-12-17);
+> step 8 planned (next)
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -281,8 +282,33 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    sibling roots, not necessarily right after the original.
 7. **Viewports and same-kind edits** (early wins, user 2026-12-17) — the shared
    gizmo in 3D and on the compose canvas; transforms and edits across several items of
-   the same kind.
-8. **Later** — full common-field editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
+   the same kind. **Done.**
+
+   *As built (2026-12-17, commit `39b061e8` + an e2e commit; merged in `84e95347`):*
+   - *3D.* `components/editor/multiTransform.ts` (pure three.js) — `selectionCentre`,
+     `startMultiDrag` / `applyMultiDrag` (each node keeps its world transform relative to
+     a pivot). `Viewport.tsx` `TransformGizmo` uses `MultiTransformGizmo` when several
+     scene nodes including the primary are selected (gizmo on a pivot at the centre of
+     the topmost selected nodes), else the old single gizmo. Mouse-up commits all nodes
+     in one `meshBatch` = one undo step. Described in
+     [scene-graph.md](../modules/scene-graph.md#selecting-several-nodes).
+   - *Compose canvas.* Dragging a selected layer while several are selected moves the
+     topmost selected layers by the same screen delta (`startDragMany` /
+     `movedLayerPosition` in `composeLayerInteractions.ts`); locked layers stay; one undo
+     step. A dashed group box surrounds the selection; resize / rotate handles stay on
+     the primary — group resize / rotate is not built. Described in
+     [compose.md](../modules/compose.md#selecting-several-layers).
+   - *Same-kind edits.* New `mesh/sameKindEdits.ts`: an edit in the Properties panel is
+     copied to the other selected items when they all share the primary's `kind` — only
+     the leaf values that changed. Covers the compose layer panel's `commit` fields and
+     the node transform. Described in
+     [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
+   - *Proposals, not user decisions* (chosen by the implementing agent): a multi-layer
+     drag does not snap; edits apply to all same-kind items automatically (Figma-style)
+     rather than behind a toggle; a mixed-kind selection edits only the primary.
+   - The 3D multi-gizmo drag has no e2e (WebGL); the compose group drag and edits are
+     covered by `e2e/tests/cov-compose-group-edit.spec.ts`.
+8. **Later** (next) — full common-field editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
 
 ## Files in scope
 

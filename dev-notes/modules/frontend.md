@@ -79,7 +79,7 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–6 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
+Phases 1–7 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
   'scene_node' | 'compose_layer' | 'asset'`; `ListSelection {ids, anchor, primary}`.
@@ -114,7 +114,10 @@ than `useListSelection`.
 
 [components/editor/SelectionHeader.tsx](../../packages/frontend/src/components/editor/SelectionHeader.tsx)
 shows "N selected — showing <name>" (`common:selection.showing`) above the Properties
-panel when several items are selected; compose layers and scene nodes use it.
+panel when several items are selected; compose layers and scene nodes use it. Since step
+7 it takes `primaryId` and `appliesToAll` (`'transform'` | `'most'`) and appends
+`common:selection.allTransform` / `allMost` when the other selected items share the
+primary's kind, i.e. when edits are copied to them (below).
 
 **Batch writes** — [mesh/elementBatch.ts](../../packages/frontend/src/mesh/elementBatch.ts),
 generic over `rtype` `'scene_node' | 'compose_layer'`: `elementsDeletePlan(rtype, ids)`,
@@ -143,7 +146,35 @@ selection takes precedence), and the scene / compose tree row menus. Observed (i
 from the implementation, not decided): a duplicate is not undone by Ctrl+Z, because
 instantiate is a server-side REST write, as with paste.
 
-Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/nodeBatch.test.ts`.
+**Same-kind edits** (step 7) — [mesh/sameKindEdits.ts](../../packages/frontend/src/mesh/sameKindEdits.ts),
+generic over `rtype`:
+
+- `changedLeaves(prev, patch)` — dotted-path diff of a patch against the current doc,
+  recursing into plain objects; returns only the leaves whose value changed.
+- `sameKindPeers(ids, primary, kindOf)` — the other selected ids when all of them share
+  the primary's `kind`, else none. `selectedPeers` reads the ids from the store.
+- `commitWithPeers(rtype, primaryId, before, patch, writePrimary, writePath)` — writes the
+  patch to the primary and copies only the changed leaves to the peers, all in one
+  `meshBatch` (one undo step).
+
+Why a leaf diff: the panels write whole objects such as `config: {...layer.config,
+opacity}`; copying that object would also copy the primary's other settings onto the
+peers. Users: `ComposeLayerProperties` `commit` (all fields that go through it — not
+name / url / content / template / css, which use `useLayerField`, nor the look sections)
+and `PropertiesPanel` `saveTransform` for scene nodes (transform only). Proposals by the
+implementing agent, not user decisions: edits apply to all same-kind items
+automatically (no toggle), and a mixed-kind selection edits only the primary.
+
+*Extension point:* to make another Properties field apply to the selection, route its
+write through `commitWithPeers` with the doc before the edit, and widen the
+`SelectionHeader` `appliesToAll` hint if the set of covered fields changes.
+
+Shared 3D gizmo and compose group drag: see
+[scene-graph.md](scene-graph.md#selecting-several-nodes) and
+[compose.md](compose.md#selecting-several-layers).
+
+Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/nodeBatch.test.ts`,
+`packages/frontend/test/sameKindEdits.test.ts`.
 
 ## WebSocket sync — `hooks/useWsSync.ts`
 
