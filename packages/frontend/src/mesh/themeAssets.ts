@@ -91,6 +91,19 @@ export function sectionsOf<T>(
   return out;
 }
 
+/** Files grouped for a picker (a dropdown or suggestion list): the files of
+ *  no theme first, then one group per theme that has some, in theme order
+ *  (user decision 2026-12-17 — the Assets dock puts themes first). */
+export function pickerGroups<T extends { id: string }>(
+  items: readonly T[],
+  themes: readonly Theme[]
+): Section<T>[] {
+  const owners = assetOwners(themes);
+  const sections = sectionsOf(items, (it) => owners.get(it.id), themes);
+  const own = sections.pop()!;
+  return [own, ...sections];
+}
+
 /** Move a file to a theme (or to the project: `to` null). */
 export function moveAsset(assetId: string, to: Place): void {
   const themes = themesNow();

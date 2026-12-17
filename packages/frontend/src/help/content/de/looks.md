@@ -155,6 +155,9 @@ den eigenen Dateien und Vorlagen des Projekts einen Abschnitt pro Theme.
   Vorlage zu verschieben verschiebt ihre Dateien nicht.
 - Während du ein Theme (oder eines seiner Designs) bearbeitest, erscheint
   sein Abschnitt auch leer, damit du etwas hineinziehen kannst.
+- Wo du eine Datei auswählst (eine Bildebene, ein Bildwert eines Designs, …),
+  stehen die eigenen Dateien des Projekts zuerst, danach die jedes Themes
+  unter seinem Namen.
 - Die Dateien eines Themes reisen mit seiner Theme-Datei. Elemente
   verwenden sie weiter, egal wo sie liegen.
 - **Theme löschen** fragt, ob seine Dateien und Vorlagen im Projekt bleiben

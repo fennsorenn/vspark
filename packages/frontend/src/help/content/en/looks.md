@@ -146,6 +146,8 @@ project's own files and presets.
   belongs to one theme at most; moving a preset doesn't move its files.
 - While you edit a theme (or one of its looks), its section shows even when
   it is empty, so you can drop things into it.
+- Where you pick a file (an image layer, a look's image value, …) the
+  project's own files come first, then each theme's under its name.
 - A theme's files travel with its theme file. Elements keep using them
   wherever they sit.
 - **Delete theme** asks whether its files and presets stay in the project
