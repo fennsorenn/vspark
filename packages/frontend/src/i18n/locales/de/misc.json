@@ -30,5 +30,7 @@
     "rejected": "{{subject}} konnte nicht gespeichert werden – vom Server abgelehnt.",
     "rejectedWithReason": "{{subject}} konnte nicht gespeichert werden: {{reason}}",
     "failed": "{{subject}} konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut."
-  }
+  },
+  "mixed": "gemischt",
+  "mixedTitle": "Die ausgewählten Elemente haben hier unterschiedliche Werte."
 }

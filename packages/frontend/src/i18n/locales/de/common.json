@@ -21,9 +21,15 @@
     "help": "Farbfelder: Transparenz und Farbe vom Bildschirm aufnehmen"
   },
   "selection": {
-    "showing": "{{count}} ausgewählt – angezeigt: {{name}}",
     "duplicateFailed": "Die Auswahl konnte nicht dupliziert werden.",
-    "allTransform": "Änderungen an der Transformation gelten für alle {{count}}.",
-    "allMost": "Änderungen gelten für alle {{count}} (außer Name und Textfeldern)."
+    "count": "{{count}} ausgewählt",
+    "help": "Mehrere gleichzeitig bearbeiten",
+    "position": "Position",
+    "rotation": "Drehung",
+    "scale": "Skalierung",
+    "size": "Größe",
+    "kinds": "Arten",
+    "pickKind": "Klicke auf eine Art, um ihre Einstellungen für alle zu bearbeiten.",
+    "editingKind": "Änderungen hier gelten für alle {{count}} × {{kind}}."
   }
 }

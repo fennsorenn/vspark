@@ -54,10 +54,14 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
   Verschiebst, drehst oder skalierst du es, passiert dasselbe mit jedem von
   ihnen, um diese Mitte herum, und **Strg+Z** macht es in einem Schritt
   rückgängig.
-- Der **Eigenschaften**-Bereich zeigt den zuletzt angeklickten Knoten („3
-  ausgewählt – angezeigt: …“). Sind alle ausgewählten Knoten von derselben
-  Art, gilt eine Änderung an Position, Drehung oder Skalierung dort für alle –
-  nur der Wert, den du geändert hast.
+- Der **Eigenschaften**-Bereich zeigt, was die ausgewählten Knoten gemeinsam
+  haben: oben Position, Drehung und Skalierung, darunter ihre Arten mit
+  Anzahl (zum Beispiel „2 Kamera · 3 Licht“). Eine Änderung oben gilt für
+  jeden ausgewählten Knoten. Klicke auf eine Art, um ihre Einstellungen zu
+  öffnen: Eine Änderung dort gilt für jeden ausgewählten Knoten dieser Art –
+  nur der Wert, den du geändert hast. Ist nur eine Art ausgewählt, sind ihre
+  Einstellungen gleich offen. Ein Feld zeigt **gemischt**, wenn die Knoten
+  darin unterschiedliche Werte haben. Der Name bleibt je Knoten.
 - **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
   ausgewählten Knoten nach einer einzigen Rückfrage – und wenn einige davon
   Unterknoten haben, entscheidest du einmal für alle: diese mitlöschen oder

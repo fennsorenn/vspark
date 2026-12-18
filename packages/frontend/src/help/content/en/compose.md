@@ -61,10 +61,14 @@ the preview too, and the new layer appears where you drop it.
   them all. Dragging on the preview moves all of them together (locked
   layers stay put), and **Ctrl+Z** undoes it in one step. The handles to
   resize and rotate belong to the layer you clicked last.
-- The Properties panel shows that layer too ("3 selected — showing …"). If
-  all selected layers are of the same kind, a change there goes to all of
-  them — only the value you changed, so their other settings stay. The name
-  and text fields stay per layer.
+- The Properties panel shows what the selected layers have in common:
+  position, size and rotation at the top, then their kinds with a count (for
+  example "3 Image · 1 Text"). A change at the top goes to every selected
+  layer. Click a kind to open its settings: a change there goes to every
+  selected layer of that kind — only the value you changed, so their other
+  settings stay. With only one kind selected, its settings are open right
+  away. A field shows **mixed** when the layers have different values in it.
+  The name stays per layer.
 - **Delete** (the key or the right-click menu) removes all selected layers
   after one question — and if some of them contain other layers, one choice
   for all: delete those too, or keep them. **Ctrl+Z** brings everything back

@@ -21,9 +21,15 @@
     "help": "Colour fields: transparency and picking from the screen"
   },
   "selection": {
-    "showing": "{{count}} selected — showing {{name}}",
     "duplicateFailed": "Couldn't duplicate the selection.",
-    "allTransform": "Transform changes apply to all {{count}}.",
-    "allMost": "Changes apply to all {{count}} (except the name and text fields)."
+    "count": "{{count}} selected",
+    "help": "Editing several at once",
+    "position": "Position",
+    "rotation": "Rotation",
+    "scale": "Scale",
+    "size": "Size",
+    "kinds": "Kinds",
+    "pickKind": "Click a kind to edit its settings for all of them.",
+    "editingKind": "Changes here go to all {{count}} × {{kind}}."
   }
 }
