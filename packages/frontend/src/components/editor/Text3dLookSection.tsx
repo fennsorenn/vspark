@@ -9,7 +9,8 @@ import type { StageObject } from '../../store/editorStore';
 import { LookSection } from '../looks/LookSection';
 import { useLooks } from '../../mesh/looks';
 import { saveAsLook } from '../../mesh/lookActions';
-import { commitNodePath, previewNodePath } from '../../mesh/writes';
+import { previewNodePath } from '../../mesh/writes';
+import { commitNodePath } from '../../mesh/multiEdit';
 import { meshBatch } from '../../mesh/peer';
 import { pickedLook } from './composeFrame';
 

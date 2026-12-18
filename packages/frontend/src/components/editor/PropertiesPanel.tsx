@@ -1,6 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { commitWithPeers } from '../../mesh/sameKindEdits';
-import { SelectionHeader } from './SelectionHeader';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
@@ -76,12 +74,10 @@ import type { Live2dParamMap, ParamMapEntry } from '../../lib/live2dParamMap';
 import { MicCapture, type VowelTemplates } from '../../media/MicCapture';
 import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { useMeshField } from '../../hooks/useMeshField';
-import {
-  commitNodePatch,
-  commitNodePath,
-  previewNodePath,
-  previewNodeTransform,
-} from '../../mesh/writes';
+import { previewNodePath, previewNodeTransform } from '../../mesh/writes';
+import { commitNodePatch, commitNodePath } from '../../mesh/multiEdit';
+import { MultiSelectionProperties } from './MultiSelectionProperties';
+import { MixedMark } from './mixedValues';
 import { Text3dLookSection } from './Text3dLookSection';
 import { textLookRef } from '@vspark/shared/looks';
 import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
@@ -7239,7 +7235,12 @@ function Live2DProperties({ node }: { node: StageObject }) {
   );
 }
 
-export function PropertiesPanel() {
+/** `embeddedNodeId`: render only that node's own fields, without the shell,
+ *  name and transform — the per-kind part of the multi-selection panel
+ *  (MultiSelectionProperties). */
+export function PropertiesPanel({
+  embeddedNodeId,
+}: { embeddedNodeId?: string } = {}) {
   const { t } = useTranslation('properties');
   const { projectId } = useParams<{ projectId: string }>();
   const {
@@ -7271,7 +7272,20 @@ export function PropertiesPanel() {
   const animAssets: AssetFile[] = assets.filter((a) => a.kind === 'animation');
   const modelAssets: AssetFile[] = assets.filter((a) => a.kind === 'model');
   // With its live transform: the transform fields follow a drag in progress.
-  const node = useSceneNode(selectedNodeId) ?? null;
+  const node = useSceneNode(embeddedNodeId ?? selectedNodeId) ?? null;
+  const embedded = embeddedNodeId != null;
+  // Several nodes or layers selected (the primary among them): the
+  // multi-selection panel (multi-select step 8).
+  const multiNodes = useEditorStore((s) => {
+    const ids = s.selections.scene_node?.ids;
+    return !!ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '');
+  });
+  const multiLayers = useEditorStore((s) => {
+    const ids = s.selections.compose_layer?.ids;
+    return (
+      !!ids && ids.length > 1 && ids.includes(s.selectedComposeLayerId ?? '')
+    );
+  });
   const animationClips = useAnimationClips();
   const selectedBehavior = selectedBehaviorDoc ?? null;
   const selectedCompType = selectedBehavior
@@ -7478,238 +7492,231 @@ export function PropertiesPanel() {
     </div>
   );
 
-  // Compose tab: the inspector targets compose layers only.
-  if (leftTab === 'compose') {
-    const selectedComposeLayer = selectedComposeLayerId
-      ? composeLayers.find((l) => l.id === selectedComposeLayerId)
-      : null;
-    if (selectedComposeLayer) {
+  if (!embedded) {
+    // Compose tab: the inspector targets compose layers only.
+    if (leftTab === 'compose') {
+      if (multiLayers)
+        return panelShell(<MultiSelectionProperties rtype="compose_layer" />);
+      const selectedComposeLayer = selectedComposeLayerId
+        ? composeLayers.find((l) => l.id === selectedComposeLayerId)
+        : null;
+      if (selectedComposeLayer) {
+        return panelShell(
+          <ComposeLayerProperties layer={selectedComposeLayer} />
+        );
+      }
+      // No layer selected → show the active compose scene's own settings
+      // (resolution + preview background).
+      const activeComposeScene = composeScenes.find(
+        (s) => s.id === activeComposeSceneId
+      );
+      if (activeComposeScene) {
+        return panelShell(
+          <ComposeSceneProperties scene={activeComposeScene} />
+        );
+      }
+      return emptyState(t('emptyState.selectLayer'));
+    }
+
+    // Graphs tab: signal nodes are edited inline on the canvas, so the right
+    // inspector has nothing node-shaped to show here. Only claim a graph is being
+    // edited once one is actually open, otherwise the hint contradicts the
+    // canvas' "select or create a graph" prompt.
+    if (leftTab === 'graphs') {
+      return emptyState(
+        activeLogicId
+          ? t('emptyState.graphsTab')
+          : t('emptyState.graphsTabNoGraph')
+      );
+    }
+
+    // Scene tab (everything below): the inspector targets 3D scene nodes only.
+
+    // Effect selected — show focused effect panel.
+    if (
+      selectedEffect &&
+      selectedEffectRecord &&
+      selectedEffectNode &&
+      selectedEffectKind
+    ) {
       return panelShell(
         <>
-          <SelectionHeader
-            kind="compose_layer"
-            name={selectedComposeLayer.name}
-            primaryId={selectedComposeLayer.id}
-            appliesToAll="most"
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 14,
+            }}
+          >
+            <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
+              {(() => {
+                const I =
+                  CAMERA_EFFECT_ICON[selectedEffectKind.kind] ??
+                  CAMERA_EFFECT_FALLBACK;
+                return <I size={18} />;
+              })()}
+            </span>
+            <div>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: '#e0e0e0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {t(`kinds:effect.${selectedEffectKind.kind}.label`, {
+                  defaultValue: selectedEffectKind.label,
+                })}
+                <HelpButton
+                  topic="camera-effects"
+                  anchor={EFFECT_KIND_ANCHOR[selectedEffect.kind] ?? 'what'}
+                  tip={t('help.cameraEffects')}
+                />
+              </div>
+              <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
+                {selectedEffectNode.name}
+              </div>
+            </div>
+          </div>
+          <EffectPanel
+            effectId={selectedEffectRecord.id}
+            kind={selectedEffect.kind}
           />
-          <ComposeLayerProperties layer={selectedComposeLayer} />
         </>
       );
     }
-    // No layer selected → show the active compose scene's own settings
-    // (resolution + preview background).
-    const activeComposeScene = composeScenes.find(
-      (s) => s.id === activeComposeSceneId
-    );
-    if (activeComposeScene) {
-      return panelShell(<ComposeSceneProperties scene={activeComposeScene} />);
-    }
-    return emptyState(t('emptyState.selectLayer'));
-  }
 
-  // Graphs tab: signal nodes are edited inline on the canvas, so the right
-  // inspector has nothing node-shaped to show here. Only claim a graph is being
-  // edited once one is actually open, otherwise the hint contradicts the
-  // canvas' "select or create a graph" prompt.
-  if (leftTab === 'graphs') {
-    return emptyState(
-      activeLogicId
-        ? t('emptyState.graphsTab')
-        : t('emptyState.graphsTabNoGraph')
-    );
-  }
-
-  // Scene tab (everything below): the inspector targets 3D scene nodes only.
-
-  // Effect selected — show focused effect panel.
-  if (
-    selectedEffect &&
-    selectedEffectRecord &&
-    selectedEffectNode &&
-    selectedEffectKind
-  ) {
-    return panelShell(
-      <>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 14,
+    if (sceneSelected && activeScene) {
+      return panelShell(
+        <SceneSettings
+          sceneId={activeScene.id}
+          sceneName={activeScene.name}
+          broadcastTickHz={activeScene.runtimeSettings.broadcastTickHz ?? 60}
+          onChange={(hz) => {
+            // The route writes through the mesh, so the change shows everywhere.
+            void updateScene(activeScene.id, {
+              runtimeSettings: { broadcastTickHz: hz },
+            });
           }}
-        >
-          <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
-            {(() => {
-              const I =
-                CAMERA_EFFECT_ICON[selectedEffectKind.kind] ??
-                CAMERA_EFFECT_FALLBACK;
-              return <I size={18} />;
-            })()}
-          </span>
-          <div>
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: '#e0e0e0',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              {t(`kinds:effect.${selectedEffectKind.kind}.label`, {
-                defaultValue: selectedEffectKind.label,
-              })}
-              <HelpButton
-                topic="camera-effects"
-                anchor={EFFECT_KIND_ANCHOR[selectedEffect.kind] ?? 'what'}
-                tip={t('help.cameraEffects')}
-              />
-            </div>
-            <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-              {selectedEffectNode.name}
-            </div>
-          </div>
-        </div>
-        <EffectPanel
-          effectId={selectedEffectRecord.id}
-          kind={selectedEffect.kind}
         />
-      </>
-    );
-  }
+      );
+    }
 
-  if (sceneSelected && activeScene) {
-    return panelShell(
-      <SceneSettings
-        sceneId={activeScene.id}
-        sceneName={activeScene.name}
-        broadcastTickHz={activeScene.runtimeSettings.broadcastTickHz ?? 60}
-        onChange={(hz) => {
-          // The route writes through the mesh, so the change shows everywhere.
-          void updateScene(activeScene.id, {
-            runtimeSettings: { broadcastTickHz: hz },
-          });
-        }}
-      />
-    );
-  }
-
-  if (!node && !selectedBehavior) {
-    return (
-      <div
-        style={{
-          width: 280,
-          flexShrink: 0,
-          background: '#141414',
-          borderLeft: '1px solid #2a2a2a',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#555',
-          fontSize: 13,
-          fontFamily: 'system-ui, sans-serif',
-        }}
-      >
-        {t('emptyState.selectNode')}
-      </div>
-    );
-  }
-
-  // Component selected without a parent node selected — show a focused component panel.
-  if (!node && selectedBehavior && selectedCompType) {
-    return panelShell(
-      <>
+    if (!node && !selectedBehavior) {
+      return (
         <div
           style={{
+            width: 280,
+            flexShrink: 0,
+            background: '#141414',
+            borderLeft: '1px solid #2a2a2a',
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
-            marginBottom: 14,
+            justifyContent: 'center',
+            color: '#555',
+            fontSize: 13,
+            fontFamily: 'system-ui, sans-serif',
           }}
         >
-          <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
-            {(() => {
-              const I =
-                BEHAVIOR_ICON[selectedCompType.kind] ?? BEHAVIOR_FALLBACK;
-              return <I size={18} />;
-            })()}
-          </span>
-          <div style={{ flex: 1 }}>
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: '#e0e0e0',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}
-            >
-              {selectedCompType.label}
-              {selectedBehavior.kind === 'breathing' && (
-                <HelpButton
-                  topic="behaviors"
-                  anchor="breathing"
-                  tip={t('help.breathing')}
-                />
-              )}
-              {selectedBehavior.kind === 'pose_stylizer' && (
-                <HelpButton
-                  topic="behaviors"
-                  anchor="stylized"
-                  tip={t('help.stylizedTracking')}
-                />
-              )}
-              {selectedBehavior.kind === 'learned_tracker' && (
-                <HelpButton
-                  topic="behaviors"
-                  anchor="learned"
-                  tip={t('help.learnedTracking')}
-                />
-              )}
-              {selectedBehavior.kind === 'ifacialmocap_receiver' && (
-                <HelpButton
-                  topic="behaviors"
-                  anchor="ifacialmocap"
-                  tip={t('help.ifacialmocap')}
-                />
-              )}
-            </div>
-            <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-              {selectedCompType.description}
+          {t('emptyState.selectNode')}
+        </div>
+      );
+    }
+
+    // Component selected without a parent node selected — show a focused component panel.
+    if (!node && selectedBehavior && selectedCompType) {
+      return panelShell(
+        <>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 14,
+            }}
+          >
+            <span style={{ display: 'inline-flex', color: '#cfcfcf' }}>
+              {(() => {
+                const I =
+                  BEHAVIOR_ICON[selectedCompType.kind] ?? BEHAVIOR_FALLBACK;
+                return <I size={18} />;
+              })()}
+            </span>
+            <div style={{ flex: 1 }}>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: '#e0e0e0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                {selectedCompType.label}
+                {selectedBehavior.kind === 'breathing' && (
+                  <HelpButton
+                    topic="behaviors"
+                    anchor="breathing"
+                    tip={t('help.breathing')}
+                  />
+                )}
+                {selectedBehavior.kind === 'pose_stylizer' && (
+                  <HelpButton
+                    topic="behaviors"
+                    anchor="stylized"
+                    tip={t('help.stylizedTracking')}
+                  />
+                )}
+                {selectedBehavior.kind === 'learned_tracker' && (
+                  <HelpButton
+                    topic="behaviors"
+                    anchor="learned"
+                    tip={t('help.learnedTracking')}
+                  />
+                )}
+                {selectedBehavior.kind === 'ifacialmocap_receiver' && (
+                  <HelpButton
+                    topic="behaviors"
+                    anchor="ifacialmocap"
+                    tip={t('help.ifacialmocap')}
+                  />
+                )}
+              </div>
+              <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
+                {selectedCompType.description}
+              </div>
             </div>
           </div>
-        </div>
-        {selectedCompType.hasGraph && (
-          <BehaviorGraphBar
-            behavior={selectedBehavior}
-            label={selectedCompType.label}
-          />
-        )}
-        <BehaviorProps comp={selectedBehavior} />
-      </>
-    );
+          {selectedCompType.hasGraph && (
+            <BehaviorGraphBar
+              behavior={selectedBehavior}
+              label={selectedCompType.label}
+            />
+          )}
+          <BehaviorProps comp={selectedBehavior} />
+        </>
+      );
+    }
   }
 
   // At this point node is guaranteed to be non-null (component-only path handled above).
   if (!node) return null;
+  if (!embedded && multiNodes && leftTab !== 'compose')
+    return panelShell(<MultiSelectionProperties rtype="scene_node" />);
 
   // Called on blur: applies to Viewport + persists to DB in one shot.
   // Uses the ref (not state) so the value is always current regardless of render timing.
   const saveTransform = () => {
     const t = transformRef.current;
-    const value = { type: 'transform', ...t };
-    // Several nodes of this kind selected: the changed fields go to all of
-    // them, as one undo step (mesh/sameKindEdits.ts).
-    commitWithPeers(
-      'scene_node',
-      node.id,
-      node,
-      { components: { transform: value } },
-      () => commitNodePath(node.id, 'components.transform', value),
-      commitNodePath
-    );
+    commitNodePath(node.id, 'components.transform', {
+      type: 'transform',
+      ...t,
+    });
   };
 
   const saveLight = (l: LightProps) => {
@@ -7728,48 +7735,52 @@ export function PropertiesPanel() {
 
   return (
     <div
-      style={{
-        width: 280,
-        flexShrink: 0,
-        background: '#141414',
-        borderLeft: '1px solid #2a2a2a',
-        fontFamily: 'system-ui, sans-serif',
-        color: '#e0e0e0',
-        overflowY: 'auto',
-      }}
+      style={
+        embedded
+          ? undefined
+          : {
+              width: 280,
+              flexShrink: 0,
+              background: '#141414',
+              borderLeft: '1px solid #2a2a2a',
+              fontFamily: 'system-ui, sans-serif',
+              color: '#e0e0e0',
+              overflowY: 'auto',
+            }
+      }
     >
       {/* Header */}
-      <div style={{ padding: '10px 14px', borderBottom: '1px solid #2a2a2a' }}>
-        <span
-          style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: '#888',
-            textTransform: 'uppercase',
-            letterSpacing: 0.5,
-          }}
+      {!embedded && (
+        <div
+          style={{ padding: '10px 14px', borderBottom: '1px solid #2a2a2a' }}
         >
-          {t('header')}
-        </span>
-      </div>
-      {node && (
-        <SelectionHeader
-          kind="scene_node"
-          name={node.name}
-          primaryId={node.id}
-          appliesToAll="transform"
-        />
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: '#888',
+              textTransform: 'uppercase',
+              letterSpacing: 0.5,
+            }}
+          >
+            {t('header')}
+          </span>
+        </div>
       )}
 
-      <div style={{ padding: '12px 14px' }}>
-        {/* Name */}
-        <div style={sectionHeader}>{t('name')}</div>
-        <input
-          ref={nameInputRef}
-          className="vs-node-name"
-          style={textInput}
-          {...nameField.bind()}
-        />
+      <div style={{ padding: embedded ? 0 : '12px 14px' }}>
+        {/* Name — one item's own; not shown when several are edited. */}
+        {!embedded && (
+          <>
+            <div style={sectionHeader}>{t('name')}</div>
+            <input
+              ref={nameInputRef}
+              className="vs-node-name"
+              style={textInput}
+              {...nameField.bind()}
+            />
+          </>
+        )}
 
         {/* Kind badge */}
         <div style={{ marginTop: 10 }}>
@@ -7793,226 +7804,235 @@ export function PropertiesPanel() {
           <CompositeSettings rtype="scene_node" rootId={node.id} />
         </div>
 
-        {/* Transform */}
-        <div style={sectionHeader}>{t('transform.header')}</div>
+        {/* Transform — the multi-selection panel has its own. */}
+        {!embedded && (
+          <>
+            <div style={sectionHeader}>{t('transform.header')}</div>
 
-        <VecInput
-          className="vs-transform-position"
-          groupLabel={t('transform.position')}
-          labels={['X', 'Y', 'Z']}
-          values={[transform.x, transform.y, transform.z]}
-          onChange={(next, axis) => {
-            isEditingTransform.current = true;
-            const t = {
-              ...transformRef.current,
-              x: next[0],
-              y: next[1],
-              z: next[2],
-            };
-            transformRef.current = t;
-            setTransform(t);
-            // Live feedback while dragging: fan the in-flight value out on the
-            // mesh preview channel so the 3D viewport and every watching tab
-            // track the gesture. Committed on release by saveTransform.
-            previewNodeTransform(node.id, { x: t.x, y: t.y, z: t.z });
-            // Suppress any active clip override for this axis so the user sees
-            // their typed value land; cleared on the next clip event.
-            const path =
-              axis === 0
-                ? 'position.x'
-                : axis === 1
-                  ? 'position.y'
-                  : 'position.z';
-            useEditorStore
-              .getState()
-              .suppressOverride('scene_node', node.id, path);
-          }}
-          onCommit={() => {
-            isEditingTransform.current = false;
-            saveTransform();
-          }}
-          canRecord={canRecord}
-          onSetAxisKeyframe={(axis, value) => {
-            const path =
-              axis === 0
-                ? 'position.x'
-                : axis === 1
-                  ? 'position.y'
-                  : 'position.z';
-            return recordKeyframe({
-              targetKind: 'scene_node',
-              targetId: node.id,
-              paramPath: path,
-              value,
-            });
-          }}
-          onSetGroupKeyframe={() =>
-            recordKeyframes([
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'position.x',
-                value: transformRef.current.x,
-              },
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'position.y',
-                value: transformRef.current.y,
-              },
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'position.z',
-                value: transformRef.current.z,
-              },
-            ])
-          }
-          style={{ marginBottom: 8 }}
-        />
+            <VecInput
+              className="vs-transform-position"
+              groupLabel={t('transform.position')}
+              labels={['X', 'Y', 'Z']}
+              values={[transform.x, transform.y, transform.z]}
+              onChange={(next, axis) => {
+                isEditingTransform.current = true;
+                const t = {
+                  ...transformRef.current,
+                  x: next[0],
+                  y: next[1],
+                  z: next[2],
+                };
+                transformRef.current = t;
+                setTransform(t);
+                // Live feedback while dragging: fan the in-flight value out on the
+                // mesh preview channel so the 3D viewport and every watching tab
+                // track the gesture. Committed on release by saveTransform.
+                previewNodeTransform(node.id, { x: t.x, y: t.y, z: t.z });
+                // Suppress any active clip override for this axis so the user sees
+                // their typed value land; cleared on the next clip event.
+                const path =
+                  axis === 0
+                    ? 'position.x'
+                    : axis === 1
+                      ? 'position.y'
+                      : 'position.z';
+                useEditorStore
+                  .getState()
+                  .suppressOverride('scene_node', node.id, path);
+              }}
+              onCommit={() => {
+                isEditingTransform.current = false;
+                saveTransform();
+              }}
+              canRecord={canRecord}
+              onSetAxisKeyframe={(axis, value) => {
+                const path =
+                  axis === 0
+                    ? 'position.x'
+                    : axis === 1
+                      ? 'position.y'
+                      : 'position.z';
+                return recordKeyframe({
+                  targetKind: 'scene_node',
+                  targetId: node.id,
+                  paramPath: path,
+                  value,
+                });
+              }}
+              onSetGroupKeyframe={() =>
+                recordKeyframes([
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'position.x',
+                    value: transformRef.current.x,
+                  },
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'position.y',
+                    value: transformRef.current.y,
+                  },
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'position.z',
+                    value: transformRef.current.z,
+                  },
+                ])
+              }
+              style={{ marginBottom: 8 }}
+            />
 
-        {/* Rotation is stored in radians on the transform component but edited in degrees;
+            {/* Rotation is stored in radians on the transform component but edited in degrees;
             convert at the UI boundary so VecInput stays unit-agnostic. */}
-        <VecInput
-          className="vs-transform-rotation"
-          groupLabel={t('transform.rotation')}
-          labels={['X', 'Y', 'Z']}
-          values={[transform.rx / RAD, transform.ry / RAD, transform.rz / RAD]}
-          step={1}
-          precision={2}
-          onChange={(next, axis) => {
-            isEditingTransform.current = true;
-            const t = {
-              ...transformRef.current,
-              rx: next[0] * RAD,
-              ry: next[1] * RAD,
-              rz: next[2] * RAD,
-            };
-            transformRef.current = t;
-            setTransform(t);
-            // Live feedback while dragging: fan the in-flight value out on the
-            // mesh preview channel so the 3D viewport and every watching tab
-            // track the gesture. Committed on release by saveTransform.
-            previewNodeTransform(node.id, { rx: t.rx, ry: t.ry, rz: t.rz });
-            const path =
-              axis === 0
-                ? 'rotation.x'
-                : axis === 1
-                  ? 'rotation.y'
-                  : 'rotation.z';
-            useEditorStore
-              .getState()
-              .suppressOverride('scene_node', node.id, path);
-          }}
-          onCommit={() => {
-            isEditingTransform.current = false;
-            saveTransform();
-          }}
-          canRecord={canRecord}
-          onSetAxisKeyframe={(axis) => {
-            const [path, rad] =
-              axis === 0
-                ? (['rotation.x', transformRef.current.rx] as const)
-                : axis === 1
-                  ? (['rotation.y', transformRef.current.ry] as const)
-                  : (['rotation.z', transformRef.current.rz] as const);
-            return recordKeyframe({
-              targetKind: 'scene_node',
-              targetId: node.id,
-              paramPath: path,
-              value: rad,
-            });
-          }}
-          onSetGroupKeyframe={() =>
-            recordKeyframes([
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'rotation.x',
-                value: transformRef.current.rx,
-              },
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'rotation.y',
-                value: transformRef.current.ry,
-              },
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'rotation.z',
-                value: transformRef.current.rz,
-              },
-            ])
-          }
-          style={{ marginBottom: 8 }}
-        />
+            <VecInput
+              className="vs-transform-rotation"
+              groupLabel={t('transform.rotation')}
+              labels={['X', 'Y', 'Z']}
+              values={[
+                transform.rx / RAD,
+                transform.ry / RAD,
+                transform.rz / RAD,
+              ]}
+              step={1}
+              precision={2}
+              onChange={(next, axis) => {
+                isEditingTransform.current = true;
+                const t = {
+                  ...transformRef.current,
+                  rx: next[0] * RAD,
+                  ry: next[1] * RAD,
+                  rz: next[2] * RAD,
+                };
+                transformRef.current = t;
+                setTransform(t);
+                // Live feedback while dragging: fan the in-flight value out on the
+                // mesh preview channel so the 3D viewport and every watching tab
+                // track the gesture. Committed on release by saveTransform.
+                previewNodeTransform(node.id, { rx: t.rx, ry: t.ry, rz: t.rz });
+                const path =
+                  axis === 0
+                    ? 'rotation.x'
+                    : axis === 1
+                      ? 'rotation.y'
+                      : 'rotation.z';
+                useEditorStore
+                  .getState()
+                  .suppressOverride('scene_node', node.id, path);
+              }}
+              onCommit={() => {
+                isEditingTransform.current = false;
+                saveTransform();
+              }}
+              canRecord={canRecord}
+              onSetAxisKeyframe={(axis) => {
+                const [path, rad] =
+                  axis === 0
+                    ? (['rotation.x', transformRef.current.rx] as const)
+                    : axis === 1
+                      ? (['rotation.y', transformRef.current.ry] as const)
+                      : (['rotation.z', transformRef.current.rz] as const);
+                return recordKeyframe({
+                  targetKind: 'scene_node',
+                  targetId: node.id,
+                  paramPath: path,
+                  value: rad,
+                });
+              }}
+              onSetGroupKeyframe={() =>
+                recordKeyframes([
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'rotation.x',
+                    value: transformRef.current.rx,
+                  },
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'rotation.y',
+                    value: transformRef.current.ry,
+                  },
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'rotation.z',
+                    value: transformRef.current.rz,
+                  },
+                ])
+              }
+              style={{ marginBottom: 8 }}
+            />
 
-        <VecInput
-          className="vs-transform-scale"
-          groupLabel={t('transform.scale')}
-          labels={['X', 'Y', 'Z']}
-          values={[transform.sx, transform.sy, transform.sz]}
-          onChange={(next, axis) => {
-            isEditingTransform.current = true;
-            const t = {
-              ...transformRef.current,
-              sx: next[0],
-              sy: next[1],
-              sz: next[2],
-            };
-            transformRef.current = t;
-            setTransform(t);
-            // Live feedback while dragging: fan the in-flight value out on the
-            // mesh preview channel so the 3D viewport and every watching tab
-            // track the gesture. Committed on release by saveTransform.
-            previewNodeTransform(node.id, { sx: t.sx, sy: t.sy, sz: t.sz });
-            const path =
-              axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
-            useEditorStore
-              .getState()
-              .suppressOverride('scene_node', node.id, path);
-          }}
-          onCommit={() => {
-            isEditingTransform.current = false;
-            saveTransform();
-          }}
-          canRecord={canRecord}
-          onSetAxisKeyframe={(axis, value) => {
-            const path =
-              axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
-            return recordKeyframe({
-              targetKind: 'scene_node',
-              targetId: node.id,
-              paramPath: path,
-              value,
-            });
-          }}
-          onSetGroupKeyframe={() =>
-            recordKeyframes([
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'scale.x',
-                value: transformRef.current.sx,
-              },
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'scale.y',
-                value: transformRef.current.sy,
-              },
-              {
-                targetKind: 'scene_node',
-                targetId: node.id,
-                paramPath: 'scale.z',
-                value: transformRef.current.sz,
-              },
-            ])
-          }
-        />
+            <VecInput
+              className="vs-transform-scale"
+              groupLabel={t('transform.scale')}
+              labels={['X', 'Y', 'Z']}
+              values={[transform.sx, transform.sy, transform.sz]}
+              onChange={(next, axis) => {
+                isEditingTransform.current = true;
+                const t = {
+                  ...transformRef.current,
+                  sx: next[0],
+                  sy: next[1],
+                  sz: next[2],
+                };
+                transformRef.current = t;
+                setTransform(t);
+                // Live feedback while dragging: fan the in-flight value out on the
+                // mesh preview channel so the 3D viewport and every watching tab
+                // track the gesture. Committed on release by saveTransform.
+                previewNodeTransform(node.id, { sx: t.sx, sy: t.sy, sz: t.sz });
+                const path =
+                  axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
+                useEditorStore
+                  .getState()
+                  .suppressOverride('scene_node', node.id, path);
+              }}
+              onCommit={() => {
+                isEditingTransform.current = false;
+                saveTransform();
+              }}
+              canRecord={canRecord}
+              onSetAxisKeyframe={(axis, value) => {
+                const path =
+                  axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
+                return recordKeyframe({
+                  targetKind: 'scene_node',
+                  targetId: node.id,
+                  paramPath: path,
+                  value,
+                });
+              }}
+              onSetGroupKeyframe={() =>
+                recordKeyframes([
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'scale.x',
+                    value: transformRef.current.sx,
+                  },
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'scale.y',
+                    value: transformRef.current.sy,
+                  },
+                  {
+                    targetKind: 'scene_node',
+                    targetId: node.id,
+                    paramPath: 'scale.z',
+                    value: transformRef.current.sz,
+                  },
+                ])
+              }
+            />
+          </>
+        )}
 
         {/* Opacity — walked across descendant materials by the viewport. */}
+        <MixedMark path="components.transform.opacity" />
         <SliderInput
           className="vs-transform-opacity"
           label={t('transform.opacity')}
@@ -8117,6 +8137,7 @@ export function PropertiesPanel() {
                   }}
                 >
                   {t('light.type')}
+                  <MixedMark path="components.light.lightType" />
                   <HelpButton
                     topic="lighting"
                     anchor="type"
@@ -8145,6 +8166,7 @@ export function PropertiesPanel() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12, color: '#888', width: 60 }}>
                   {t('light.color')}
+                  <MixedMark path="components.light.color" />
                 </span>
                 <ColorPicker
                   className="vs-light-color"
@@ -8181,6 +8203,7 @@ export function PropertiesPanel() {
                   />
                 </span>
                 <NumInput
+                  mixedPath="components.light.intensity"
                   className="vs-light-intensity"
                   value={light.intensity}
                   step={0.1}
@@ -8220,6 +8243,7 @@ export function PropertiesPanel() {
                       }}
                     />
                     {t('light.castShadow')}
+                    <MixedMark path="components.light.castShadow" />
                     <HelpButton
                       topic="lighting"
                       anchor="shadows"
@@ -8240,6 +8264,7 @@ export function PropertiesPanel() {
                           style={{ fontSize: 12, color: '#888', width: 60 }}
                         >
                           {t('light.mapSize')}
+                          <MixedMark path="components.light.shadowMapSize" />
                         </span>
                         <select
                           style={{ ...textInput, width: 'auto', flex: 1 }}
@@ -8273,6 +8298,7 @@ export function PropertiesPanel() {
                           {t('light.bias')}
                         </span>
                         <NumInput
+                          mixedPath="components.light.shadowBias"
                           value={light.shadowBias ?? -0.0005}
                           step={0.0001}
                           style={{ flex: 1, minWidth: 0 }}
@@ -8301,6 +8327,7 @@ export function PropertiesPanel() {
                             {t('light.area')}
                           </span>
                           <NumInput
+                            mixedPath="components.light.shadowCameraSize"
                             value={light.shadowCameraSize ?? 10}
                             step={1}
                             min={1}
@@ -8341,6 +8368,7 @@ export function PropertiesPanel() {
                   }}
                 >
                   {t('camera.projection')}
+                  <MixedMark path="components.camera.projection" />
                   <HelpButton
                     topic="camera"
                     anchor="projection"
@@ -8390,6 +8418,7 @@ export function PropertiesPanel() {
                     />
                   </span>
                   <NumInput
+                    mixedPath="components.camera.fov"
                     className="vs-camera-fov"
                     value={camera.fov}
                     step={1}
@@ -8425,6 +8454,7 @@ export function PropertiesPanel() {
                     />
                   </span>
                   <NumInput
+                    mixedPath="components.camera.orthoSize"
                     value={camera.orthoSize}
                     step={0.1}
                     style={{ flex: 1, minWidth: 0 }}
@@ -8516,6 +8546,7 @@ export function PropertiesPanel() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 12, color: '#888', width: 60 }}>
                     {t('camera.shadowQuality')}
+                    <MixedMark path="components.camera.shadowQuality" />
                   </span>
                   <select
                     style={{ ...textInput, width: 'auto', flex: 1 }}
@@ -8560,6 +8591,7 @@ export function PropertiesPanel() {
                   }}
                 >
                   {t('camera.envIntensity')}
+                  <MixedMark path="components.camera.envIntensity" />
                   <HelpButton
                     topic="camera"
                     anchor="env"
@@ -8607,6 +8639,7 @@ export function PropertiesPanel() {
               }}
             >
               {t('camera.bgHeader')}
+              <MixedMark path="components.camera.backgroundImage" />
               <PickButton onClick={() => flashBottomTab('images')} />
             </div>
             {(() => {

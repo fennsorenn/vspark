@@ -48,10 +48,13 @@ at the scene's top level.
 - The gizmo in the 3D view sits in the middle of all selected nodes: moving,
   turning or scaling it does the same to every one of them, around that
   middle, and **Ctrl+Z** undoes it in one step.
-- The **Properties** panel shows the node you clicked last ("3 selected —
-  showing …"). If all selected nodes are of the same kind, a change to the
-  position, rotation or scale there goes to all of them — only the value you
-  changed.
+- The **Properties** panel shows what the selected nodes have in common:
+  position, rotation and scale at the top, then their kinds with a count (for
+  example "2 Camera · 3 Light"). A change at the top goes to every selected
+  node. Click a kind to open its settings: a change there goes to every
+  selected node of that kind — only the value you changed. With only one kind
+  selected, its settings are open right away. A field shows **mixed** when
+  the nodes have different values in it. The name stays per node.
 - **Delete** (the key or the right-click menu) removes all selected nodes
   after one question — and if some of them have children, one choice for
   all: delete those too, or keep them. **Ctrl+Z** brings everything back in

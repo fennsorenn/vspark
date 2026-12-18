@@ -23,6 +23,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMixed } from './mixedValues';
 import { HelpButton } from '../../help/HelpButton';
 
 /** Field-level help: a doc topic/anchor + an explanatory hover tooltip. */
@@ -88,6 +89,9 @@ const kfGroupBtnStyle: CSSProperties = {
 
 export interface NumInputProps {
   value: number;
+  /** Inside a multi-selection: the document path this field edits, so it
+   *  shows "mixed" when the selected items differ (mixedValues.tsx). */
+  mixedPath?: string;
   /** Fired on every change (typing, drag, wheel). Use for optimistic UI / live preview. */
   onChange?: (v: number) => void;
   /** Fired on blur, Enter, drag release, or after a wheel-idle debounce. Use for persistence. */
@@ -144,8 +148,10 @@ export function NumInput({
   style,
   disabled,
   className,
+  mixedPath,
 }: NumInputProps) {
   const { t } = useTranslation('misc');
+  const mixed = useMixed(mixedPath);
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState<string>(formatValue(value, precision));
   // Sync external value into the local text buffer when not actively editing.
@@ -345,13 +351,19 @@ export function NumInput({
         type="text"
         inputMode="decimal"
         disabled={disabled}
-        value={text}
+        value={mixed && !focused ? '' : text}
+        placeholder={mixed ? t('mixed') : undefined}
         onChange={(e) => {
           setText(e.target.value);
           const parsed = parseFloat(e.target.value);
           if (Number.isFinite(parsed)) onChangeRef.current?.(clamp(parsed));
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true);
+          // A mixed field starts empty: leaving it untouched must not write
+          // one item's value to all of them (an empty field commits nothing).
+          if (mixed) setText('');
+        }}
         onBlur={() => {
           setFocused(false);
           commit();
@@ -443,6 +455,8 @@ function formatValue(v: number, precision?: number): string {
 
 export interface VecInputProps {
   values: number[];
+  /** Per axis: the document path, for "mixed" (see NumInput.mixedPath). */
+  mixedPaths?: readonly (string | undefined)[];
   labels?: readonly string[];
   /** Fired live for the axis the user is changing. */
   onChange?: (next: number[], axis: number) => void;
@@ -499,6 +513,7 @@ export function VecInput({
   style,
   inputStyle,
   className,
+  mixedPaths,
 }: VecInputProps) {
   const { t } = useTranslation('misc');
   const hasHeader =
@@ -555,6 +570,7 @@ export function VecInput({
             <NumInput
               key={i}
               value={v}
+              mixedPath={mixedPaths?.[i]}
               prefix={labels?.[i]}
               suffix={suffix}
               suffixNode={axisSuffix?.(i)}

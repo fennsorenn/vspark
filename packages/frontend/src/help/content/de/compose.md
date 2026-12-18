@@ -69,10 +69,15 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   gemeinsam (gesperrte Ebenen bleiben, wo sie sind), und **Strg+Z** macht es
   in einem Schritt rückgängig. Die Griffe zum Skalieren und Drehen gehören zur
   zuletzt angeklickten Ebene.
-- Das Eigenschaften-Panel zeigt ebenfalls diese („3 ausgewählt – angezeigt:
-  …“). Sind alle ausgewählten Ebenen von derselben Art, gilt eine Änderung
-  dort für alle – nur der Wert, den du geändert hast, ihre übrigen
-  Einstellungen bleiben. Name und Textfelder bleiben je Ebene.
+- Das Eigenschaften-Panel zeigt, was die ausgewählten Ebenen gemeinsam
+  haben: oben Position, Größe und Drehung, darunter ihre Arten mit Anzahl
+  (zum Beispiel „3 Bild · 1 Text“). Eine Änderung oben gilt für jede
+  ausgewählte Ebene. Klicke auf eine Art, um ihre Einstellungen zu öffnen:
+  Eine Änderung dort gilt für jede ausgewählte Ebene dieser Art – nur der
+  Wert, den du geändert hast, ihre übrigen Einstellungen bleiben. Ist nur eine
+  Art ausgewählt, sind ihre Einstellungen gleich offen. Ein Feld zeigt
+  **gemischt**, wenn die Ebenen darin unterschiedliche Werte haben. Der Name
+  bleibt je Ebene.
 - **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
   ausgewählten Ebenen nach einer einzigen Rückfrage – und wenn einige davon
   andere Ebenen enthalten, entscheidest du einmal für alle: diese mitlöschen

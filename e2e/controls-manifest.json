@@ -37,6 +37,7 @@
   "components/editor/Live2dBundleReportWindow.tsx": "fd0e8ffbbdcf",
   "components/editor/Live2dManifestPicker.tsx": "7d93e7701309",
   "components/editor/LogicSection.tsx": "aec31b4569f9",
+  "components/editor/MultiSelectionProperties.tsx": "03370c895265",
   "components/editor/PluginAccountsSection.tsx": "ec7e75f26309",
   "components/editor/PluginFieldExtras.tsx": "8e5a05844e9d",
   "components/editor/PluginsPanel.tsx": "dffb75d9f153",
