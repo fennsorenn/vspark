@@ -48,7 +48,7 @@
   "components/editor/signal/SignalNodeCard.tsx": "5ca7d0d99ff4",
   "components/editor/ThemeSections.tsx": "6e7e28e3c707",
   "components/editor/TopBar.tsx": "9e4da6e696a2",
-  "components/editor/TrackClipTimeline.tsx": "12d1ce5e8b1d",
+  "components/editor/TrackClipTimeline.tsx": "6f9ca0ce675e",
   "components/editor/TrackingMix.tsx": "b7cce35666d1",
   "components/editor/UpdatesPanel.tsx": "2dd97c78b65a",
   "components/editor/VideoPanel.tsx": "3cacdd32b9db",

@@ -56,13 +56,32 @@ Zwischenwerte aus) entsprechend dem gewählten **Easing**:
 **Keyframe hinzufügen:** Ziehe den Abspielkopf (die senkrechte Linie) an den
 gewünschten Zeitpunkt und klicke dann in den Timeline-Bereich einer Spur.
 **Keyframe verschieben:** Ziehe ihn entlang der Spur nach links oder rechts.
-**Keyframe löschen:** Rechtsklick und Löschen wählen, oder ihn auswählen und
-die Schaltfläche „Keyframe löschen" im Inspektor unterhalb der Timeline
-verwenden.
+**Keyframe löschen:** Rechtsklick darauf (er verschwindet sofort; Strg+Z holt
+ihn zurück), oder ihn auswählen und die Schaltfläche „Keyframe löschen" im
+Inspektor unterhalb der Timeline verwenden.
 
 Klicke auf einen Keyframe, um ihn auszuwählen und den Inspektor zu öffnen, in
 dem du einen genauen Wert eingeben, den Easing-Modus wählen und die
 Bezier-Griffe zur Kurvenformung ziehen kannst.
+
+
+## Mehrere Keyframes oder Clips auswählen {#select-several}
+
+- **Keyframes:** Mit Strg-Klick (⌘-Klick auf dem Mac) fügst du einen Keyframe
+  zur Auswahl hinzu oder nimmst ihn heraus; Umschalt-Klick wählt alle
+  Keyframes dieser Spur zwischen dem zuletzt angeklickten und diesem aus.
+  **Strg+A** in der Timeline wählt alle Keyframes des Clips aus, **Esc** hebt
+  die Auswahl auf.
+- **Ziehe** einen der ausgewählten Keyframes, um alle um dieselbe Zeit zu
+  verschieben – der, den du hältst, übernimmt auch seinen neuen Wert. Ein
+  einfacher Klick auf einen davon wählt wieder nur diesen aus.
+- **Entf** (oder Rücktaste) in der Timeline oder die Schaltfläche **N
+  Keyframes löschen** entfernt alle ausgewählten Keyframes. **Strg+Z** holt
+  sie in einem Schritt zurück.
+- **Clips:** In der Clip-Liste eines Knotens oder einer Ebene wählst du mit
+  Strg-Klick und Umschalt-Klick mehrere Clips aus; **N Clips löschen** im
+  Rechtsklick-Menü entfernt sie alle in einem Schritt, den du rückgängig
+  machen kannst.
 
 ## Transport — Abspielen, Pause, Stoppen, Fortsetzen {#transport}
 

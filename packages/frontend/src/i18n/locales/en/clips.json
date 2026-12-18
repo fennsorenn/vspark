@@ -11,7 +11,8 @@
     "pasteClipTitle": "Paste the clip from clipboard onto this owner",
     "ctx": {
       "copyClip": "Copy clip",
-      "deleteClip": "Delete clip"
+      "deleteClip": "Delete clip",
+      "deleteClips": "Delete {{count}} clips"
     },
     "errors": {
       "pasteFailed": "Failed to paste clip"
@@ -46,7 +47,9 @@
     "easingBezier": "bezier",
     "dotTitle": "t={{t}}s  v={{v}}  ({{easing}})\nright-click to delete",
     "outHandle": "out handle",
-    "inHandle": "in handle"
+    "inHandle": "in handle",
+    "multiSelected": "{{count}} keyframes selected — drag one to move them all in time, Delete removes them",
+    "deleteN": "Delete {{count}} keyframes"
   },
   "lane": {
     "removeLaneTitle": "Remove lane",

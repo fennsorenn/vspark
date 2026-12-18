@@ -181,3 +181,9 @@ export async function commitClipDelete(clipId: string): Promise<void> {
   });
   for (const o of await Promise.all(acks)) settled(o, subject());
 }
+
+/** Delete several clips (with their transport documents) as ONE undo step
+ *  (multi-select step 8). */
+export async function commitClipsDelete(ids: readonly string[]): Promise<void> {
+  await Promise.all(meshBatch(() => ids.map((id) => commitClipDelete(id))));
+}

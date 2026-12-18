@@ -11,7 +11,8 @@
     "pasteClipTitle": "Clip aus der Zwischenablage hier einfügen",
     "ctx": {
       "copyClip": "Clip kopieren",
-      "deleteClip": "Clip löschen"
+      "deleteClip": "Clip löschen",
+      "deleteClips": "{{count}} Clips löschen"
     },
     "errors": {
       "pasteFailed": "Clip konnte nicht eingefügt werden"
@@ -46,7 +47,9 @@
     "easingBezier": "Bezier",
     "dotTitle": "t={{t}}s  v={{v}}  ({{easing}})\nRechtsklick zum Löschen",
     "outHandle": "Ausgehender Griff",
-    "inHandle": "Eingehender Griff"
+    "inHandle": "Eingehender Griff",
+    "multiSelected": "{{count}} Keyframes ausgewählt – zieh einen, um alle zeitlich zu verschieben, Entf entfernt sie",
+    "deleteN": "{{count}} Keyframes löschen"
   },
   "lane": {
     "removeLaneTitle": "Spur entfernen",

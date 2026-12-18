@@ -595,7 +595,8 @@ function primaryOf(
   const next =
     id && cur?.ids.includes(id) ? { ...cur, primary: id } : singleSelection(id);
   const out = { ...sels, [kind]: next };
-  if (id) delete out[otherElementKind(kind)!];
+  const other = otherElementKind(kind);
+  if (id && other) delete out[other];
   return { selections: out };
 }
 
@@ -617,6 +618,11 @@ function applySelection(kind: SelectionKind, next: ListSelection): void {
     s.selectComposeLayer(next.primary);
     useEditorStore.setState((st) => ({
       selections: { ...st.selections, compose_layer: next },
+    }));
+  } else if (kind === 'track_clip') {
+    s.selectTrackClip(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, track_clip: next },
     }));
   } else
     useEditorStore.setState((st) => ({
@@ -993,7 +999,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
   },
 
-  selectTrackClip: (id) => set({ selectedTrackClipId: id }),
+  selectTrackClip: (id) =>
+    set((s) => ({
+      ...primaryOf('track_clip', id, s.selections),
+      selectedTrackClipId: id,
+    })),
   setNodeTransformOverride: (nodeId, override) =>
     set((s) => {
       const next = { ...s.nodeTransformOverrides };

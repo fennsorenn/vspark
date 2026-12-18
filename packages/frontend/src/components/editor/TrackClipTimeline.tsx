@@ -1,4 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  allKfKeys,
+  kfKey,
+  nextKfSelection,
+  parseKfKey,
+  pruneKfSelection,
+  shiftKfs,
+  snapshotKfs,
+  type KfSnapshot,
+} from './keyframeSelection';
+import { meshBatch } from '../../mesh/peer';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
 import {
@@ -120,6 +131,108 @@ function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
 
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<SelectedKey | null>(null);
+  // Several keyframes (multi-select step 8): every selected key, the
+  // primary (`selected`, whose handles and properties show) among them.
+  const [kfSel, setKfSel] = useState<Set<string>>(() => new Set());
+  const anchorRef = useRef<string | null>(null);
+  // A group drag: the selected keyframes when it started, and which one the
+  // pointer holds.
+  const groupRef = useRef<{
+    snap: Map<string, KfSnapshot>;
+    dragged: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setKfSel((cur) => {
+      const next = pruneKfSelection(clip, cur);
+      return next.size === cur.size ? cur : next;
+    });
+  }, [clip]);
+
+  const selectKey = (
+    laneId: string,
+    keyframeId: string,
+    mods: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }
+  ) => {
+    const key = kfKey(laneId, keyframeId);
+    const next = nextKfSelection(clip, kfSel, anchorRef.current, key, mods);
+    if (!mods.shiftKey) anchorRef.current = key;
+    setKfSel(next);
+    if (next.has(key)) setSelected({ laneId, keyframeId });
+    else {
+      const last = [...next].pop();
+      setSelected(last ? parseKfKey(last) : null);
+    }
+    groupRef.current =
+      next.size > 1 && next.has(key)
+        ? { snap: snapshotKfs(clip, next), dragged: key }
+        : null;
+  };
+
+  const clearKeys = () => {
+    setKfSel(new Set());
+    setSelected(null);
+    groupRef.current = null;
+  };
+
+  /** A keyframe drag moved: with a group, every selected keyframe shifts by
+   *  the same time; only the held one takes the pointer's value. */
+  const groupMove = (
+    laneId: string,
+    kf: TrackClipKeyframeRecord,
+    write: (laneId: string, kf: TrackClipKeyframeRecord) => void,
+    settle: boolean
+  ): boolean => {
+    const g = groupRef.current;
+    const key = kfKey(laneId, kf.id);
+    if (!g || g.dragged !== key) return false;
+    const start = g.snap.get(key)!.kf;
+    const { dt, moved } = shiftKfs(g.snap, kf.t - start.t, clip.duration);
+    const run = () => {
+      for (const m of moved) {
+        if (kfKey(m.laneId, m.kf.id) === key)
+          write(laneId, { ...kf, t: start.t + dt });
+        else if (dt !== 0 || settle) write(m.laneId, m.kf);
+      }
+    };
+    if (settle) meshBatch(run);
+    else run();
+    if (settle) groupRef.current = null;
+    return true;
+  };
+
+  const deleteKeys = (keys: Iterable<string>) => {
+    meshBatch(() => {
+      for (const k of keys) {
+        const { laneId, keyframeId } = parseKfKey(k);
+        commitKeyframeDelete(clip.id, laneId, keyframeId);
+      }
+    });
+    clearKeys();
+  };
+
+  const onTimelineKeyDown = (e: React.KeyboardEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && kfSel.size > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteKeys(kfSel);
+    } else if (e.key === 'Escape' && kfSel.size > 0) {
+      e.stopPropagation();
+      clearKeys();
+    } else if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === 'a' &&
+      clip.lanes.some((l) => l.keyframes.length > 0)
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      const all = allKfKeys(clip);
+      setKfSel(new Set(all));
+      if (!selected) setSelected(parseKfKey(all[0]!));
+    }
+  };
 
   // Drop the selection if the underlying keyframe no longer exists (deleted, lane removed).
   useEffect(() => {
@@ -198,11 +311,15 @@ function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
 
   return (
     <div
+      className="vs-clip-timeline"
+      tabIndex={-1}
+      onKeyDown={onTimelineKeyDown}
       style={{
         display: 'flex',
         flexDirection: 'column',
         flex: 1,
         minHeight: 0,
+        outline: 'none',
       }}
     >
       {/* Header */}
@@ -329,7 +446,30 @@ function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
       />
 
       {/* Selected-keyframe properties bar */}
-      {selectedLane && selectedKeyframe ? (
+      {kfSel.size > 1 ? (
+        <div
+          style={{
+            padding: '4px 8px',
+            color: '#9cc4ee',
+            fontSize: 11,
+            borderBottom: '1px solid #2a2a2a',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <span role="status" style={{ flex: 1 }}>
+            {t('keyframe.multiSelected', { count: kfSel.size })}
+          </span>
+          <button
+            className="vs-keyframes-delete"
+            onClick={() => deleteKeys(kfSel)}
+            style={btnDanger}
+          >
+            {t('keyframe.deleteN', { count: kfSel.size })}
+          </button>
+        </div>
+      ) : selectedLane && selectedKeyframe ? (
         <KeyframeProperties
           lane={selectedLane}
           kf={selectedKeyframe}
@@ -338,7 +478,7 @@ function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
           }
           onDelete={() => {
             commitKeyframeDelete(clip.id, selectedLane.id, selectedKeyframe.id);
-            setSelected(null);
+            clearKeys();
           }}
         />
       ) : (
@@ -367,15 +507,41 @@ function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
             clip={clip}
             lane={lane}
             selected={selected && selected.laneId === lane.id ? selected : null}
-            onSelectKey={(keyframeId) =>
-              setSelected({ laneId: lane.id, keyframeId })
+            selectedKeys={kfSel}
+            onSelectKey={(keyframeId, mods) =>
+              selectKey(lane.id, keyframeId, mods)
             }
-            onClearSelection={() => {
-              if (selected?.laneId === lane.id) setSelected(null);
+            onSelectOnly={(keyframeId) => {
+              const key = kfKey(lane.id, keyframeId);
+              anchorRef.current = key;
+              setKfSel(new Set([key]));
+              setSelected({ laneId: lane.id, keyframeId });
+              groupRef.current = null;
             }}
+            onClearSelection={clearKeys}
             onDeleteLane={() => handleDeleteLane(lane.id)}
-            onPreviewKeyframe={(kf) => previewKeyframe(clip.id, lane.id, kf)}
-            onCommitKeyframe={(kf) => commitKeyframe(clip.id, lane.id, kf)}
+            onPreviewKeyframe={(kf) => {
+              if (
+                !groupMove(
+                  lane.id,
+                  kf,
+                  (l, k) => previewKeyframe(clip.id, l, k),
+                  false
+                )
+              )
+                previewKeyframe(clip.id, lane.id, kf);
+            }}
+            onCommitKeyframe={(kf) => {
+              if (
+                !groupMove(
+                  lane.id,
+                  kf,
+                  (l, k) => commitKeyframe(clip.id, l, k),
+                  true
+                )
+              )
+                commitKeyframe(clip.id, lane.id, kf);
+            }}
             onDeleteKeyframe={(kfId) =>
               commitKeyframeDelete(clip.id, lane.id, kfId)
             }
@@ -881,7 +1047,9 @@ function LaneRow({
   clip,
   lane,
   selected,
+  selectedKeys,
   onSelectKey,
+  onSelectOnly,
   onClearSelection,
   onDeleteLane,
   onPreviewKeyframe,
@@ -891,7 +1059,14 @@ function LaneRow({
   clip: TrackClipRecord;
   lane: TrackClipLaneRecord;
   selected: SelectedKey | null;
-  onSelectKey: (keyframeId: string) => void;
+  /** Every selected keyframe of the clip (kfKey). */
+  selectedKeys: ReadonlySet<string>;
+  onSelectKey: (
+    keyframeId: string,
+    mods: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }
+  ) => void;
+  /** Make this keyframe the only selected one. */
+  onSelectOnly: (keyframeId: string) => void;
   onClearSelection: () => void;
   onDeleteLane: () => void;
   /** In-flight drag value — preview channel, no undo entry. */
@@ -977,7 +1152,7 @@ function LaneRow({
       ...defaultBezierHandles(draft),
     };
     onCommitKeyframe(next);
-    onSelectKey(next.id);
+    onSelectKey(next.id, {});
   };
 
   // Segment curves: each pair of consecutive keyframes produces an SVG path
@@ -1117,6 +1292,7 @@ function LaneRow({
         {/* Keyframe dots + (when selected & bezier) handle dots — interactive layer */}
         {lane.keyframes.map((kf) => {
           const isSelected = selected?.keyframeId === kf.id;
+          const inSelection = selectedKeys.has(kfKey(lane.id, kf.id));
           const { prev, next } = siblings(lane, kf);
           return (
             <KeyframeDot
@@ -1125,11 +1301,13 @@ function LaneRow({
               prev={prev}
               next={next}
               selected={isSelected}
+              highlighted={isSelected || inSelection}
               duration={clip.duration}
               trackRef={trackRef}
               size={size}
               range={range}
-              onSelect={() => onSelectKey(kf.id)}
+              onSelect={(mods) => onSelectKey(kf.id, mods)}
+              onClickOnly={() => onSelectOnly(kf.id)}
               onChange={(updated) => onPreviewKeyframe(updated)}
               onCommit={(updated) => onCommitKeyframe(updated)}
               onDelete={() => {
@@ -1206,11 +1384,13 @@ function KeyframeDot({
   prev,
   next,
   selected,
+  highlighted,
   duration,
   trackRef,
   size,
   range,
   onSelect,
+  onClickOnly,
   onChange,
   onCommit,
   onDelete,
@@ -1219,11 +1399,19 @@ function KeyframeDot({
   prev: TrackClipKeyframeRecord | null;
   next: TrackClipKeyframeRecord | null;
   selected: boolean;
+  /** Part of the selection (the primary shows its handles too). */
+  highlighted: boolean;
   duration: number;
   trackRef: React.RefObject<HTMLDivElement | null>;
   size: { w: number; h: number };
   range: { min: number; max: number };
-  onSelect: () => void;
+  onSelect: (mods: {
+    ctrlKey?: boolean;
+    metaKey?: boolean;
+    shiftKey?: boolean;
+  }) => void;
+  /** A plain click released without dragging. */
+  onClickOnly: () => void;
   /** Called on every pointer move of a drag — the live value, not model state. */
   onChange: (kf: TrackClipKeyframeRecord) => void;
   /** Called once when the drag ends, with the value that settled. */
@@ -1232,6 +1420,8 @@ function KeyframeDot({
 }) {
   const { t } = useTranslation('clips');
   const dragKindRef = useRef<'kf' | 'in' | 'out' | null>(null);
+  const kindAtDown = useRef<'kf' | 'in' | 'out' | null>(null);
+  const plainDown = useRef(false);
   // The last previewed value, so pointerup can commit what the user sees. `kf`
   // itself is not enough: it comes from the store, which during a drag holds
   // the composed preview overlay and lags the pointer by a frame.
@@ -1257,7 +1447,9 @@ function KeyframeDot({
         onDelete();
         return;
       }
-      onSelect();
+      onSelect(kind === 'kf' ? e : {});
+      kindAtDown.current = kind;
+      plainDown.current = !(e.ctrlKey || e.metaKey || e.shiftKey);
       dragKindRef.current = kind;
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     };
@@ -1304,6 +1496,7 @@ function KeyframeDot({
     // One committed write per drag, so undo steps back over the whole gesture
     // rather than each pixel of it.
     if (draggedRef.current) onCommit(draggedRef.current);
+    else if (kindAtDown.current === 'kf' && plainDown.current) onClickOnly();
     draggedRef.current = null;
   };
   const onContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1367,8 +1560,8 @@ function KeyframeDot({
           height: KF_RADIUS * 2,
           borderRadius: 2,
           background: color,
-          border: selected ? '1px solid #fff' : '1px solid #000',
-          boxShadow: selected ? '0 0 0 1px #fff8' : undefined,
+          border: highlighted ? '1px solid #fff' : '1px solid #000',
+          boxShadow: highlighted ? '0 0 0 1px #fff8' : undefined,
           cursor: 'move',
         }}
       />
