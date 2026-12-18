@@ -1543,6 +1543,8 @@ function KeyframeDot({
   return (
     <>
       <div
+        className="vs-keyframe-dot"
+        aria-selected={highlighted}
         onPointerDown={handleDotDown('kf')}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
