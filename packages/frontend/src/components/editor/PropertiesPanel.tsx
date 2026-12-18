@@ -8195,7 +8195,6 @@ export function PropertiesPanel({
                   }}
                 >
                   {t('light.intensity')}
-                  <MixedMark path="components.light.intensity" />
                   <HelpButton
                     topic="lighting"
                     anchor="intensity"
@@ -8204,6 +8203,7 @@ export function PropertiesPanel({
                   />
                 </span>
                 <NumInput
+                  mixedPath="components.light.intensity"
                   className="vs-light-intensity"
                   value={light.intensity}
                   step={0.1}
@@ -8296,9 +8296,9 @@ export function PropertiesPanel({
                           title={t('light.biasTip')}
                         >
                           {t('light.bias')}
-                          <MixedMark path="components.light.shadowBias" />
                         </span>
                         <NumInput
+                          mixedPath="components.light.shadowBias"
                           value={light.shadowBias ?? -0.0005}
                           step={0.0001}
                           style={{ flex: 1, minWidth: 0 }}
@@ -8325,9 +8325,9 @@ export function PropertiesPanel({
                             title={t('light.areaTip')}
                           >
                             {t('light.area')}
-                            <MixedMark path="components.light.shadowCameraSize" />
                           </span>
                           <NumInput
+                            mixedPath="components.light.shadowCameraSize"
                             value={light.shadowCameraSize ?? 10}
                             step={1}
                             min={1}
@@ -8410,7 +8410,6 @@ export function PropertiesPanel({
                     }}
                   >
                     {t('camera.fov')}
-                    <MixedMark path="components.camera.fov" />
                     <HelpButton
                       topic="camera"
                       anchor="fov"
@@ -8419,6 +8418,7 @@ export function PropertiesPanel({
                     />
                   </span>
                   <NumInput
+                    mixedPath="components.camera.fov"
                     className="vs-camera-fov"
                     value={camera.fov}
                     step={1}
@@ -8446,7 +8446,6 @@ export function PropertiesPanel({
                     title={t('camera.sizeTip')}
                   >
                     {t('camera.size')}
-                    <MixedMark path="components.camera.orthoSize" />
                     <HelpButton
                       topic="camera"
                       anchor="projection"
@@ -8455,6 +8454,7 @@ export function PropertiesPanel({
                     />
                   </span>
                   <NumInput
+                    mixedPath="components.camera.orthoSize"
                     value={camera.orthoSize}
                     step={0.1}
                     style={{ flex: 1, minWidth: 0 }}

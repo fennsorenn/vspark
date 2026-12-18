@@ -1081,11 +1081,9 @@ export function ComposeLayerProperties({
             style={{ ...textInput, resize: 'vertical' }}
           />
           <div style={{ ...row, marginTop: 6 }}>
-            <span style={label}>
-              {t('properties.labelFontSize')}
-              <MixedMark path="config.fontSize" />
-            </span>
+            <span style={label}>{t('properties.labelFontSize')}</span>
             <NumInput
+              mixedPath="config.fontSize"
               className="vs-text-fontsize"
               value={
                 typeof layer.config.fontSize === 'number'
