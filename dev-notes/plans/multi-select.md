@@ -1,8 +1,8 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–7 done (steps 1–4 merged into `dev` 2026-12-17; step 5
-> merged in `6d65eef1`, step 6 in `075400ca`, step 7 in `84e95347`, all 2026-12-17);
-> step 8 planned (next)
+> **Status:** adoption steps 1–8 done (steps 1–4 merged into `dev` 2026-12-17; step 5
+> merged in `6d65eef1`, step 6 in `075400ca`, step 7 in `84e95347`, all 2026-12-17;
+> step 8 merged in `980df0f1` and `12c9cbb0`, 2026-12-18). Q7 (further lists) is open.
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -301,14 +301,39 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    - *Same-kind edits.* New `mesh/sameKindEdits.ts`: an edit in the Properties panel is
      copied to the other selected items when they all share the primary's `kind` — only
      the leaf values that changed. Covers the compose layer panel's `commit` fields and
-     the node transform. Described in
-     [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
+     the node transform. *Replaced in step 8* by `mesh/multiEdit.ts` and the
+     multi-selection Properties panel (below); `sameKindEdits.ts` and `SelectionHeader`
+     are gone.
    - *Proposals, not user decisions* (chosen by the implementing agent): a multi-layer
      drag does not snap; edits apply to all same-kind items automatically (Figma-style)
      rather than behind a toggle; a mixed-kind selection edits only the primary.
    - The 3D multi-gizmo drag has no e2e (WebGL); the compose group drag and edits are
      covered by `e2e/tests/cov-compose-group-edit.spec.ts`.
-8. **Later** (next) — full common-field editing, track-clip multi-select, `select_entity` with `ids[]` for MCP/UI control.
+8. **Common-field editing, track clips, `select_entity` ids** — **Done.**
+
+   **[decided]** (user, 2026-12-18): the Properties panel for several items shows basic
+   props (position etc.) on top, then a list of kinds with counts ("3 Image · 4
+   Alert"); clicking one opens the fields for that kind only, with "mixed" where values
+   differ; with one kind it is open by default. **[decided]** (user, 2026-12-18): the
+   per-kind fields reuse the existing panels (no per-kind field schemas); with several
+   selected the name field and the behaviors / effects / clips / logic lists are hidden.
+   **[decided]** (user, 2026-12-18): "track-clip multi-select" means both clips in the
+   clip list and keyframes in the timeline.
+
+   *As built (2026-12-18; merged in `980df0f1` and `12c9cbb0`):*
+   - *MCP* (`1f270172`). `ui_select_entity` takes `ids` (one kind, `scene_node` or
+     `compose_layer`; last is primary) besides `id`; the editor's `select_entity` UI
+     action calls `setSelection` when `ids` has more than one. Not built: the assistant
+     cannot read the selection (sessions do not report it). See
+     [mcp-assistant.md](../modules/mcp-assistant.md).
+   - *Track clips* (`e602e055`, e2e `e25e2170`). Selection kind `track_clip` for the
+     clip list (only "Delete N clips"; no "Copy N clips", the clipboard holds one clip);
+     keyframes multi-select in the timeline (local view state, group drag in time, Delete,
+     Esc, Ctrl+A). See [track-clips.md](../modules/track-clips.md#selecting-several-clips-and-keyframes).
+   - *Properties panel* (`566d8916`, `9ea43664`, `49af6caa`).
+     `MultiSelectionProperties.tsx` + `mesh/multiEdit.ts` (replaces step 7's
+     `sameKindEdits.ts`) + `mixedValues.tsx`. See
+     [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
 
 ## Files in scope
 
@@ -342,7 +367,7 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
 
 Answered 2026-12-17 (see Constraints; Q1 and Q3 revised the same day — no mixing of
 3D and 2D, presets keep their format): Q1, Q2, Q3, Q4, Q5 (Ctrl/⌘ to add, Shift for a
-range; viewports show the selection with one shared gizmo), Q6, Q8. Still open: **Q7** — to be discussed once the first lists are
+range; viewports show the selection with one shared gizmo), Q6, Q8; Q6 extended 2026-12-18 by the step 8 panel decisions. Still open: **Q7** — to be discussed once the first lists are
 done. Original questions:
 
 - **Q1 Scope of a selection.** One selection for the whole app (selecting files clears

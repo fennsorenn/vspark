@@ -260,12 +260,47 @@ Sixth tab `'clips'` in `packages/frontend/src/components/editor/AssetManager.tsx
     - Stopped → seek creates a paused entry at the dragged `t`.
     - Playing → shifts the document's `startEpoch` anchor.
     - Paused → moves the frozen playhead.
-  - **Lane rows**: one per lane with a delete button; click-to-insert-keyframe, draggable dots, double-click to edit value, right-click to delete. A live red playhead is drawn through each row.
+  - **Lane rows**: one per lane with a delete button; click-to-insert-keyframe, draggable dots, double-click to edit value, right-click deletes the keyframe straight away (no menu). A live red playhead is drawn through each row. Several keyframes can be selected, see below.
   - Both `ScrubRuler` and the per-lane playhead share a single `computePlayheadT` helper so they always agree.
 
 Adding a lane pre-seeds the target dropdown from current selection (`selectedNodeId` → scene-node params; `selectedComposeLayerId` → compose-layer params).
 
-Keyframe edits are optimistic during drag and persisted on `pointerup` via `PUT /track-clip-lanes/:id/keyframes` (bulk replace) — same pattern as compose-layer drags.
+Keyframe edits ride the mesh preview channel during a drag and are committed on `pointerup` as one write of the moved keyframe (`clipWrites.commitKeyframe`). The bulk `PUT /track-clip-lanes/:id/keyframes` route still exists for REST callers (`api.replaceTrackClipKeyframes`), but the editor doesn't use it.
+
+### Selecting several clips and keyframes
+
+Step 8 of [plans/multi-select.md](../plans/multi-select.md) (commit `e602e055`, e2e
+`e25e2170`). **Decided** (user, 2026-12-18): both the clip list and keyframes get
+multi-select. The selection model is in
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
+
+- **Clips.** `SelectionKind` `'track_clip'` (`store/listSelection.ts`);
+  `applySelection` keeps `selectedTrackClipId` as the set's primary, and `selectTrackClip`
+  goes through `primaryOf`. `ClipsSection` rows use `useListSelection`: Ctrl/Shift-click
+  select, a plain click still opens the clip; rows carry `aria-selected`. With several
+  selected the row menu shows only "Delete N clips" → `clipWrites.commitClipsDelete(ids)`
+  (one `meshBatch`; nested batches join it). There is no "Copy N clips" — the clipboard
+  holds one clip.
+- **Keyframes.** Pure helpers in
+  [components/editor/keyframeSelection.ts](../../packages/frontend/src/components/editor/keyframeSelection.ts):
+  `kfKey` / `parseKfKey` (`"laneId:kfId"`), `allKfKeys`, `nextKfSelection` (plain click
+  keeps a group it is part of, Ctrl toggles, Shift adds the clicked lane's keyframes
+  between anchor and click by time), `pruneKfSelection`, `snapshotKfs`, `shiftKfs`
+  (clamps the group shift so all stay in `[0, duration]`, keeping their spacing).
+  `TrackClipTimeline` keeps the set in local state (view state of one clip, not in the
+  store). Dragging a selected keyframe shifts all selected ones in time (only the held
+  one also takes the pointer's value), committed in one `meshBatch`; a plain click
+  without drag reduces the set to that keyframe. The timeline root `vs-clip-timeline`
+  (`tabIndex -1`) handles Delete / Backspace (one batch), Esc, Ctrl+A, and stops
+  propagation so the editor's Delete does not delete the selected node. A bar shows "N
+  keyframes selected" with `vs-keyframes-delete`; dots carry `vs-keyframe-dot` and
+  `aria-selected`.
+- **Help.** `track-clips.md` `{#select-several}` (en/de).
+- **Observed, pre-existing (not fixed):** in a small bottom dock (~166 px) the lane rows
+  get 0 px height because the event lane and footer take the space; the e2e enlarges the
+  dock via localStorage `vspark.bottomDockHeight`.
+- **Tests.** `packages/frontend/test/keyframeSelection.test.ts`,
+  `e2e/tests/cov-clip-multiselect.spec.ts`.
 
 ## Set-Keyframe Buttons (Properties Panel)
 
@@ -308,7 +343,8 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 - `packages/frontend/src/hooks/useTrackClipRecorder.ts` — **new**; `canRecord`, `currentPlayhead`, lane-find-or-create + keyframe upsert
 - `packages/frontend/src/components/editor/Viewport.tsx` — `useTransformWithOverride` per-node hook
 - `packages/frontend/src/components/editor/ComposeLayerStack.tsx` — `LayerView` per-layer override subscription merged into `layerStyle`
-- `packages/frontend/src/components/editor/TrackClipTimeline.tsx` — timeline editor with `ScrubRuler`, transport state machine, shared `computePlayheadT`
+- `packages/frontend/src/components/editor/TrackClipTimeline.tsx` — timeline editor with `ScrubRuler`, transport state machine, shared `computePlayheadT`, keyframe multi-select
+- `packages/frontend/src/components/editor/keyframeSelection.ts` — pure keyframe selection rules (multi-select step 8)
 - `packages/frontend/src/components/editor/PropertiesPanel.tsx` — ◆ set-keyframe buttons on scene-node transform inputs and group headers
 - `packages/frontend/src/components/editor/ComposeLayerProperties.tsx` — ◆ set-keyframe buttons on compose-layer x/y/rotation
 - `packages/frontend/src/components/editor/AssetManager.tsx` — sixth `'clips'` tab; reads/writes `bottomTab` from the store instead of local state
@@ -320,4 +356,4 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 - [signal-graph.md](signal-graph.md) — the `track_clip_trigger` node lives alongside other input-source / trigger nodes.
 - [media.md](media.md) — the event/marker lane's media commands land in the target's shared playback document; video/audio nodes and video compose layers are its targets.
 - [animation.md](animation.md) — distinguishes the two clip systems; track clips do **not** go through `AnimationMixer` or the retargeting pipeline.
-- [frontend.md](modules/frontend.md) — `bottomTab` is one of the lifted-to-store dock selectors; the Properties panel gates the ◆ recorder buttons on it.
+- [frontend.md](frontend.md) — `bottomTab` is one of the lifted-to-store dock selectors; the Properties panel gates the ◆ recorder buttons on it.

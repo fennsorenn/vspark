@@ -349,7 +349,7 @@ Implementation:
 ## Selecting several layers
 
 Step 3 of [plans/multi-select.md](../plans/multi-select.md); the selection model itself
-(`useListSelection`, `topmostIds`, `SelectionHeader`) is in
+(`useListSelection`, `topmostIds`, the multi-selection Properties panel) is in
 [frontend.md](frontend.md#multi-selection--storelistselectionts).
 
 **Tree** ([ComposeTree.tsx](../../packages/frontend/src/components/editor/ComposeTree.tsx)).
@@ -417,12 +417,15 @@ x/y through the parent's rotation, units, anchor signs and stage scale); locked 
 stay put; the commit is one `meshBatch` (one undo step). Proposal by the implementing
 agent, not a user decision: a group drag does not snap, since one pull cannot line up
 several boxes.
-**Properties.** `SelectionHeader` shows "N selected — showing <name>" above the panel.
-Since step 7, fields written through `ComposeLayerProperties`' `commit` are copied to the
-other selected layers when they all share the primary's kind — changed leaves only, via
-`mesh/sameKindEdits.ts` ([frontend.md](frontend.md#multi-selection--storelistselectionts)).
-Not covered: name / url / content / template / css (`useLayerField`) and the look
-sections; a mixed-kind selection edits only the primary.
+**Properties** (step 8; replaced step 7's `SelectionHeader` + same-kind edits).
+With several layers selected, `MultiSelectionProperties` shows x/y, width/height and
+rotation for all of them, then the layer kinds with counts; the open kind renders
+`<ComposeLayerProperties layer multi />` for a representative layer (`multi` hides name,
+position, size, rotation and stack order). Edits there go through the `mesh/multiEdit.ts`
+wrappers (also in the look sections and for `useLayerField` drafts on blur) and reach
+every selected layer of that kind, changed leaves only, one undo step; differing values
+show "mixed". Details:
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
 
 **Decided** (user, 2026-12-17): copying several layers (Ctrl+C, Ctrl-drag, cross-scene
 drag) moves to step 5 — built 2026-12-17 and merged into `dev` (`6d65eef1`), see above.
@@ -431,14 +434,15 @@ with/without-children choice once for all; selected layers nested in another sel
 layer go with their ancestor; composite parts are skipped. With several selected, the
 row menu shows only entries that act on all of them.
 
-i18n: `compose.json` `tree.multi.*`, `common.json` `selection.showing` (en/de); help:
+i18n: `compose.json` `tree.multi.*`, `common.json` `selection.*` (en/de; `selection.showing` was removed in step 8); help:
 `compose.md` `{#select-layers}` (en/de; also carries the step 5 copy, step 6
-Duplicate and step 7 group box / same-kind edit bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
+Duplicate, step 7 group box and step 8 Properties panel bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
 `tree.multi.ctxDuplicate`, `composites.json` `partDuplicateSkipped`, `common.json`
 `selection.duplicateFailed`. Tests: `packages/frontend/test/layerBatch.test.ts`,
 `packages/frontend/test/duplicateElements.test.ts`,
 `packages/frontend/test/layerDragMany.test.ts`,
-`e2e/tests/cov-compose-multiselect.spec.ts`, `e2e/tests/cov-compose-group-edit.spec.ts`.
+`e2e/tests/cov-compose-multiselect.spec.ts`, `e2e/tests/cov-compose-group-edit.spec.ts`,
+`e2e/tests/cov-multi-properties.spec.ts`.
 
 ## Frontend Pieces
 

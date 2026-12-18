@@ -79,10 +79,12 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–7 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
+Phases 1–8 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
-  'scene_node' | 'compose_layer' | 'asset'`; `ListSelection {ids, anchor, primary}`.
+  'scene_node' | 'compose_layer' | 'asset' | 'track_clip'` (`track_clip` since step 8;
+  `applySelection` keeps `selectedTrackClipId` as its primary and `selectTrackClip` goes
+  through `primaryOf`, see [track-clips.md](track-clips.md#selecting-several-clips-and-keyframes)); `ListSelection {ids, anchor, primary}`.
   `selectModeOf(e)` maps a pointer event to a mode: plain click = replace, Ctrl/⌘ =
   toggle, Shift = range from the anchor, Ctrl/⌘+Shift = add range. Helpers:
   `nextSelection`, `pruneSelection` (drop ids no longer present), `singleSelection`,
@@ -112,12 +114,9 @@ tree ([compose.md](compose.md#selecting-several-layers)). The scene tree
 directly with `selectModeOf(e)` and a row order read from the rendered tree, rather
 than `useListSelection`.
 
-[components/editor/SelectionHeader.tsx](../../packages/frontend/src/components/editor/SelectionHeader.tsx)
-shows "N selected — showing <name>" (`common:selection.showing`) above the Properties
-panel when several items are selected; compose layers and scene nodes use it. Since step
-7 it takes `primaryId` and `appliesToAll` (`'transform'` | `'most'`) and appends
-`common:selection.allTransform` / `allMost` when the other selected items share the
-primary's kind, i.e. when edits are copied to them (below).
+The Properties panel for several selected nodes or layers is described under
+*Properties panel for several items* below (step 8; it replaced step 7's
+`SelectionHeader`).
 
 **Batch writes** — [mesh/elementBatch.ts](../../packages/frontend/src/mesh/elementBatch.ts),
 generic over `rtype` `'scene_node' | 'compose_layer'`: `elementsDeletePlan(rtype, ids)`,
@@ -146,35 +145,71 @@ selection takes precedence), and the scene / compose tree row menus. Observed (i
 from the implementation, not decided): a duplicate is not undone by Ctrl+Z, because
 instantiate is a server-side REST write, as with paste.
 
-**Same-kind edits** (step 7) — [mesh/sameKindEdits.ts](../../packages/frontend/src/mesh/sameKindEdits.ts),
-generic over `rtype`:
+**Properties panel for several items** (step 8). **Decided** (user, 2026-12-18): basic
+props on top, then the kinds with counts ("3 Image · 4 Alert"); clicking a kind opens the
+fields for that kind only, with "mixed" where the values differ; with one kind it is open
+by default. **Decided** (user, 2026-12-18): the existing panels are reused (no per-kind
+field schemas); the name field and the behaviors / effects / clips / logic lists are
+hidden (those lists live in the trees); composite settings stay.
 
-- `changedLeaves(prev, patch)` — dotted-path diff of a patch against the current doc,
-  recursing into plain objects; returns only the leaves whose value changed.
-- `sameKindPeers(ids, primary, kindOf)` — the other selected ids when all of them share
-  the primary's `kind`, else none. `selectedPeers` reads the ids from the store.
-- `commitWithPeers(rtype, primaryId, before, patch, writePrimary, writePath)` — writes the
-  patch to the primary and copies only the changed leaves to the peers, all in one
-  `meshBatch` (one undo step).
+- [components/editor/MultiSelectionProperties.tsx](../../packages/frontend/src/components/editor/MultiSelectionProperties.tsx)
+  — `kindGroups` groups the selection by kind. Basic section: for nodes position /
+  rotation (degrees) / scale on `components.transform.*`; for layers x/y, width/height,
+  rotation; written to every selected item via `multiEdit.commitAll` (one batch). Kind
+  chips `vs-multi-kind`. The open kind renders `<PropertiesPanel embeddedNodeId={rep} />`
+  (embedded mode: no shell / header, name or transform) or `<ComposeLayerProperties
+  layer multi />` (`multi` hides name, position, size, rotation, stack order). The
+  representative is the primary if it is of that kind, else the kind's first id. Kind
+  labels come from the `kinds` i18n namespace; the component does not import
+  `createKinds` (that pulls remote-edit wiring into component tests).
+- [mesh/multiEdit.ts](../../packages/frontend/src/mesh/multiEdit.ts) (replaces step 7's
+  `sameKindEdits.ts`) — a module-level scope `{rtype, ids, representativeId}`, set by
+  `MultiSelectionProperties` while a kind is open. Wrappers `commitNodePath` /
+  `commitNodePatch` / `commitLayerPath` / `commitLayerPatch` are what the panel files
+  import instead of `mesh/writes` / `mesh/layerWrites` (`PropertiesPanel`,
+  `ComposeLayerProperties`, `TextLookSection`, `ImageLookSection`,
+  `Text3dLookSection`, `TrackingMix`). A write to the representative also writes the
+  changed leaves (`changedLeaves` / `pathLeaves`, a diff against the representative's
+  current doc) to the other ids, in one `meshBatch`. Own fields (`id`, `name`, `kind`,
+  `parentId`, `boneAttachment`, `orderKey`, `rootSceneNodeId`, `rootComposeSceneId`)
+  are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
+  (url / content / template / css): copied on blur only if the value changed. Previews
+  (a drag in flight) show only on the representative. Why a leaf diff: panels write
+  whole objects such as `config: {...layer.config, opacity}`; copying the object would
+  copy the representative's other settings too.
+- [components/editor/mixedValues.tsx](../../packages/frontend/src/components/editor/mixedValues.tsx)
+  — `MixedValuesProvider` (the docs), `isMixed` (JSON compare of `getPath`; a missing
+  value counts as its own value), `useMixed`, `MixedMark` badge (`vs-mixed-mark`).
+  `NumInput` `mixedPath` / `VecInput` `mixedPaths`: empty with placeholder "mixed"; a
+  mixed field starts empty on focus, so leaving it untouched commits nothing.
+- **Tagged as mixed-aware so far:** the basic fields; layer visible, clip contents,
+  opacity, blend, asset, fit, autoplay, loop, on-end, muted, volume, font size (field),
+  colour, align, weight, lock; node light type / colour / intensity / castShadow /
+  mapSize / bias / area, camera projection / fov / size / shadow quality / env intensity
+  / background, transform opacity. Untagged fields still edit all items but show the
+  representative's value.
+- Known limitation (inferred by the implementing agent): if the representative lacks a
+  component object that its peers have, a path write copies the whole object to them.
 
-Why a leaf diff: the panels write whole objects such as `config: {...layer.config,
-opacity}`; copying that object would also copy the primary's other settings onto the
-peers. Users: `ComposeLayerProperties` `commit` (all fields that go through it — not
-name / url / content / template / css, which use `useLayerField`, nor the look sections)
-and `PropertiesPanel` `saveTransform` for scene nodes (transform only). Proposals by the
-implementing agent, not user decisions: edits apply to all same-kind items
-automatically (no toggle), and a mixed-kind selection edits only the primary.
+i18n: `common:selection.{count,help,position,rotation,scale,size,kinds,pickKind,editingKind}`,
+`misc:{mixed,mixedTitle}`, `kinds` gained `node.light` / `node.audio` / `node.live2d`;
+`common:selection.showing/allTransform/allMost` were removed with `SelectionHeader`.
+Help: `scene.md` `{#select-nodes}`, `compose.md` `{#select-layers}` (en/de).
 
-*Extension point:* to make another Properties field apply to the selection, route its
-write through `commitWithPeers` with the doc before the edit, and widen the
-`SelectionHeader` `appliesToAll` hint if the set of covered fields changes.
+*Extension point:* to make another field show "mixed", pass `mixedPath` (`NumInput`) /
+`mixedPaths` (`VecInput`) or use `useMixed` + `MixedMark` for other controls. A new
+panel file that writes node or layer docs imports the `multiEdit` wrappers instead of
+`mesh/writes` / `mesh/layerWrites`, so its edits reach the whole selection.
 
 Shared 3D gizmo and compose group drag: see
 [scene-graph.md](scene-graph.md#selecting-several-nodes) and
 [compose.md](compose.md#selecting-several-layers).
 
 Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/nodeBatch.test.ts`,
-`packages/frontend/test/sameKindEdits.test.ts`.
+`packages/frontend/test/multiEdit.test.ts`, `multiSelectionProperties.test.ts`,
+`mixedNumInput.test.tsx`; e2e `cov-multi-properties.spec.ts` (mixed kinds, two lights
+keep their own colours, one undo), `cov-compose-group-edit.spec.ts` (shared X "mixed",
+then a typed value), `cov-compose-multiselect.spec.ts`.
 
 ## WebSocket sync — `hooks/useWsSync.ts`
 

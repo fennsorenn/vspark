@@ -179,8 +179,12 @@ standalone MCP client. Each targets one open editor tab by `sessionId`:
 - **`list_ui_sessions`** → `GET /api/ui-sessions`: the active editor sessions
   (`{sessionId, projectId, connectedAt}`). The in-app assistant is told its own
   sessionId; external clients pick the session for the project they want to drive.
-- **`ui_select_entity({sessionId, entityKind, id})`** — select a `scene_node` /
-  `compose_layer` / `scene` (also switches to the matching left tab).
+- **`ui_select_entity({sessionId, entityKind, id?, ids?})`** — select a `scene_node` /
+  `compose_layer` / `scene` (also switches to the matching left tab). `ids` (multi-select
+  step 8) selects several of one kind, `scene_node` or `compose_layer` only, the last
+  being the primary; the tool errors without `id` or `ids`, or with several ids of
+  another kind. Not built: the assistant cannot read the current selection (sessions do
+  not report it).
 - **`ui_open_panel({sessionId, dock, tab})`** — open a left
   (`scene|compose|graphs`) or bottom (`create|models|…|clips|presets`) dock tab
   (the bottom tab also pulses).
@@ -520,7 +524,7 @@ with **`ui_register`** carrying the open project id; on **`ui_action`** it calls
 switches on the action type:
 
 - `select_entity` — `selectNode` / `selectComposeLayer` / `setActiveScene` and
-  `setLeftTab` to the matching tab.
+  `setLeftTab` to the matching tab; with more than one `ids`, `setSelection`.
 - `open_panel` — `setLeftTab` (left dock) or `flashBottomTab` (bottom dock, which
   pulses).
 - `open_help` — `useHelpStore.openHelp(topic, anchor)`.
