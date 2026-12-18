@@ -143,7 +143,7 @@ hold children.
 ### Selecting several nodes
 
 Step 4 of [plans/multi-select.md](../plans/multi-select.md); the selection model
-(`selectModeOf`, the store's `selections` slice, `SelectionHeader`) and the shared batch
+(`selectModeOf`, the store's `selections` slice, the multi-selection Properties panel) and the shared batch
 writes in `mesh/elementBatch.ts` are in
 [frontend.md](frontend.md#multi-selection--storelistselectionts). The compose tree
 counterpart is [compose.md](compose.md#selecting-several-layers).
@@ -169,10 +169,15 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   "Copy N nodes" (step 5, `handleCopyNodes` → clipboard), "Duplicate N nodes" (step 6)
   and "Delete N nodes" (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
   selected nodes through `deleteSceneNodes(ids)` in `hooks/useDeleteElement.ts`.
-- **Properties / viewport** (step 7). The Properties panel shows `SelectionHeader`;
-  a transform edit there is copied to the other selected nodes when they all share the
-  primary's kind (`saveTransform` → `commitWithPeers`, changed leaves only; see
-  [frontend.md](frontend.md#multi-selection--storelistselectionts)). In the viewport,
+- **Properties** (step 8; replaced step 7's `SelectionHeader` + same-kind transform
+  edits). With several nodes selected, `MultiSelectionProperties` shows position /
+  rotation (degrees) / scale on `components.transform.*` for all of them, then the node
+  kinds with counts; the open kind renders `<PropertiesPanel embeddedNodeId={rep} />`
+  (embedded: no shell, header, name or transform; behaviors / effects lists hidden).
+  Its writes go through the `mesh/multiEdit.ts` wrappers and reach every selected node
+  of that kind; differing values show "mixed". See
+  [frontend.md](frontend.md#multi-selection--storelistselectionts).
+- **Viewport** (step 7). In the viewport,
   `TransformGizmo` (`Viewport.tsx`) uses `MultiTransformGizmo` when the `scene_node`
   selection has more than one id including the primary, else `SingleTransformGizmo`
   (the earlier behaviour). The multi gizmo attaches `TransformControls` to an invisible
@@ -194,12 +199,12 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   The scene node itself and composite parts are skipped. Observed, not decided: not
   undone by Ctrl+Z (server-side instantiate, as with paste).
 - **Help.** `scene.md` `{#select-nodes}` (en/de) — also carries the step 5 copy, step
-  6 Duplicate and step 7 shared gizmo / same-kind edit bullets.
+  6 Duplicate, step 7 shared gizmo and step 8 Properties panel bullets.
 - **Tests.** `packages/frontend/test/nodeBatch.test.ts`,
   `packages/frontend/test/duplicateElements.test.ts`,
   `packages/frontend/test/multiTransform.test.ts`; the 3D multi-gizmo drag has no e2e
   (WebGL);
-  `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
+  `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-properties.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
   and paste of several nodes; second test: duplicate with Ctrl+D and the row menu).
 
 ### Node row controls
