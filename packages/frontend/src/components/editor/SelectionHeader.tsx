@@ -29,7 +29,7 @@ export function SelectionHeader({
   const sameKind =
     appliesToAll &&
     primaryId &&
-    kind !== 'asset' &&
+    (kind === 'scene_node' || kind === 'compose_layer') &&
     selectedPeers(kind, primaryId).length > 0;
   return (
     <div

@@ -595,7 +595,8 @@ function primaryOf(
   const next =
     id && cur?.ids.includes(id) ? { ...cur, primary: id } : singleSelection(id);
   const out = { ...sels, [kind]: next };
-  if (id) delete out[otherElementKind(kind)!];
+  const other = otherElementKind(kind);
+  if (id && other) delete out[other];
   return { selections: out };
 }
 
@@ -617,6 +618,11 @@ function applySelection(kind: SelectionKind, next: ListSelection): void {
     s.selectComposeLayer(next.primary);
     useEditorStore.setState((st) => ({
       selections: { ...st.selections, compose_layer: next },
+    }));
+  } else if (kind === 'track_clip') {
+    s.selectTrackClip(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, track_clip: next },
     }));
   } else
     useEditorStore.setState((st) => ({
@@ -900,6 +906,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     switch (a.type) {
       case 'select_entity': {
         const id = typeof a.id === 'string' ? a.id : null;
+        // Several scene nodes or compose layers at once (multi-select
+        // step 8): the last id is the primary.
+        const ids = Array.isArray(a.ids)
+          ? a.ids.filter((x): x is string => typeof x === 'string')
+          : [];
+        if (
+          ids.length > 1 &&
+          (a.entityKind === 'scene_node' || a.entityKind === 'compose_layer')
+        ) {
+          s.setLeftTab(a.entityKind === 'scene_node' ? 'scene' : 'compose');
+          s.setSelection(a.entityKind, ids);
+          break;
+        }
         if (a.entityKind === 'scene_node') {
           s.setLeftTab('scene');
           s.selectNode(id);
@@ -980,7 +999,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
   },
 
-  selectTrackClip: (id) => set({ selectedTrackClipId: id }),
+  selectTrackClip: (id) =>
+    set((s) => ({
+      ...primaryOf('track_clip', id, s.selections),
+      selectedTrackClipId: id,
+    })),
   setNodeTransformOverride: (nodeId, override) =>
     set((s) => {
       const next = { ...s.nodeTransformOverrides };

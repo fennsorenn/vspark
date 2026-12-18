@@ -1271,7 +1271,9 @@ export function buildToolSpecs(): ToolSpec[] {
         'Select an entity in the user’s editor so its properties open and it is highlighted. ' +
         'entityKind: "scene_node" (Scene tab), "compose_layer" or "compose_scene" (Compose tab), ' +
         '"scene" (the 3D scene), or "behavior" (a behavior by its id). Helpful to show the user what ' +
-        'you just created or are talking about. For a camera effect use ui_select_camera_effect.',
+        'you just created or are talking about. For a camera effect use ui_select_camera_effect. ' +
+        'To select several scene nodes or several compose layers at once, pass `ids` (one kind; the ' +
+        'last one is shown in Properties) instead of `id`.',
       inputShape: {
         sessionId: z.string(),
         entityKind: z.enum([
@@ -1281,13 +1283,32 @@ export function buildToolSpecs(): ToolSpec[] {
           'scene',
           'behavior',
         ]),
-        id: z.string(),
+        id: z.string().optional(),
+        ids: z.array(z.string()).optional(),
       },
-      handler: (c, a) =>
-        c.post('/api/ui-actions', {
+      handler: (c, a) => {
+        const ids = Array.isArray(a.ids) ? (a.ids as string[]) : undefined;
+        if (!a.id && !ids?.length)
+          throw new Error('ui_select_entity needs `id` or `ids`');
+        if (
+          ids &&
+          ids.length > 1 &&
+          a.entityKind !== 'scene_node' &&
+          a.entityKind !== 'compose_layer'
+        )
+          throw new Error(
+            'several ids are only for scene_node or compose_layer'
+          );
+        return c.post('/api/ui-actions', {
           sessionId: a.sessionId,
-          action: { type: 'select_entity', entityKind: a.entityKind, id: a.id },
-        }),
+          action: {
+            type: 'select_entity',
+            entityKind: a.entityKind,
+            id: a.id ?? ids![ids!.length - 1],
+            ...(ids ? { ids } : {}),
+          },
+        });
+      },
     },
     {
       name: 'ui_select_camera_effect',

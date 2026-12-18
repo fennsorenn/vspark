@@ -11,7 +11,11 @@
 /** What can be selected together. Scene nodes and compose layers are never
  *  selected together (user decision 2026-12-17); files are a list of their
  *  own beside either. */
-export type SelectionKind = 'scene_node' | 'compose_layer' | 'asset';
+export type SelectionKind =
+  | 'scene_node'
+  | 'compose_layer'
+  | 'asset'
+  | 'track_clip';
 
 export interface ListSelection {
   /** The selected ids, in the order they were added. */
