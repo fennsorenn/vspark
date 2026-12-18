@@ -265,7 +265,7 @@ Sixth tab `'clips'` in `packages/frontend/src/components/editor/AssetManager.tsx
 
 Adding a lane pre-seeds the target dropdown from current selection (`selectedNodeId` → scene-node params; `selectedComposeLayerId` → compose-layer params).
 
-Keyframe edits are optimistic during drag and persisted on `pointerup` via `PUT /track-clip-lanes/:id/keyframes` (bulk replace) — same pattern as compose-layer drags.
+Keyframe edits ride the mesh preview channel during a drag and are committed on `pointerup` as one write of the moved keyframe (`clipWrites.commitKeyframe`). The bulk `PUT /track-clip-lanes/:id/keyframes` route still exists for REST callers (`api.replaceTrackClipKeyframes`), but the editor doesn't use it.
 
 ### Selecting several clips and keyframes
 
@@ -356,4 +356,4 @@ Each numeric input in the Properties panel gets a small **◆** button next to i
 - [signal-graph.md](signal-graph.md) — the `track_clip_trigger` node lives alongside other input-source / trigger nodes.
 - [media.md](media.md) — the event/marker lane's media commands land in the target's shared playback document; video/audio nodes and video compose layers are its targets.
 - [animation.md](animation.md) — distinguishes the two clip systems; track clips do **not** go through `AnimationMixer` or the retargeting pipeline.
-- [frontend.md](modules/frontend.md) — `bottomTab` is one of the lifted-to-store dock selectors; the Properties panel gates the ◆ recorder buttons on it.
+- [frontend.md](frontend.md) — `bottomTab` is one of the lifted-to-store dock selectors; the Properties panel gates the ◆ recorder buttons on it.
