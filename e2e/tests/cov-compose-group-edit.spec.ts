@@ -3,7 +3,8 @@
  * dev-notes/plans/multi-select.md, step 7). With two layers selected, one
  * dashed box surrounds them, a drag on the canvas moves both (one undo step),
  * and a change in the Properties panel goes to both because they are the
- * same kind. Results are read back over REST.
+ * same kind; the shared position field shows "mixed" until a typed value
+ * puts both at the same place. Results are read back over REST.
  */
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
@@ -66,9 +67,10 @@ test('cov-compose-group-edit: move two layers together and edit both', async ({
     page.locator('.vs-layer-row').filter({ hasText: name });
   await row('Left').click();
   await row('Right').click({ modifiers: ['ControlOrMeta'] });
-  await expect(page.getByRole('status')).toContainText(
-    'Changes apply to all 2'
-  );
+  // One kind selected: its settings are open at once.
+  await expect(page.getByRole('status')).toContainText('2 selected');
+  await expect(page.locator('.vs-multi-kind')).toHaveText('2 Group');
+  await expect(page.getByText('Changes here go to all 2')).toBeVisible();
 
   // ── One box around both; a drag on the canvas moves both ──
   const box = page.locator('.vs-compose-group-box');
@@ -98,4 +100,14 @@ test('cov-compose-group-edit: move two layers together and edit both', async ({
   await expect
     .poll(() => pick(request, sceneId, 'visible'))
     .toEqual({ Left: false, Right: false });
+
+  // ── The shared X shows "mixed"; a typed value goes to both ──
+  const x = page.locator('.vs-multi-position input').first();
+  await expect(x).toHaveAttribute('placeholder', 'mixed');
+  await x.fill('50');
+  await x.press('Enter');
+  await expect
+    .poll(() => pick(request, sceneId, 'x'))
+    .toEqual({ Left: 50, Right: 50 });
+  await expect(x).toHaveValue('50');
 });

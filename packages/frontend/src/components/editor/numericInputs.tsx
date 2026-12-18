@@ -358,7 +358,12 @@ export function NumInput({
           const parsed = parseFloat(e.target.value);
           if (Number.isFinite(parsed)) onChangeRef.current?.(clamp(parsed));
         }}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          setFocused(true);
+          // A mixed field starts empty: leaving it untouched must not write
+          // one item's value to all of them (an empty field commits nothing).
+          if (mixed) setText('');
+        }}
         onBlur={() => {
           setFocused(false);
           commit();
