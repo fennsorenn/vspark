@@ -107,3 +107,69 @@ test('cov-cutout: a cut-out makes the layers below it see-through', async ({
   expect(all[id('Above')]).toBe('');
   expect(all[cut!.id]).toBe('');
 });
+
+test('cov-cutout: a framed cut-out cuts only the inside of its frame', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const sceneId = (
+    await (
+      await request.post(`/api/projects/${projectId}/compose-scenes`, {
+        data: { name: 'FramedCut' },
+      })
+    ).json()
+  ).data.id as string;
+  const add = async (data: Record<string, unknown>) =>
+    (
+      await (
+        await request.post(`/api/compose-scenes/${sceneId}/layers`, { data })
+      ).json()
+    ).data.id as string;
+  const below = await add({
+    name: 'Background',
+    kind: 'frame',
+    x: 0,
+    y: 0,
+    width: 1920,
+    height: 1080,
+    config: { look: { id: 'builtin:frame.solid', vars: {} } },
+  });
+  // A 20px border frame on a 640 × 360 cut-out at 100, 200.
+  const cut = await add({
+    name: 'Cut',
+    kind: 'cutout',
+    x: 100,
+    y: 200,
+    width: 640,
+    height: 360,
+    config: {
+      frame: { id: 'builtin:frame.solid', vars: { thickness: '20px' } },
+    },
+  });
+
+  await page.goto(`/viewer/${projectId}/compose/${sceneId}`);
+  const mask = () =>
+    page.evaluate((id) => {
+      const el = document.querySelector(`[data-compose-layer-id="${id}"]`);
+      const host = el?.parentElement as HTMLElement | undefined;
+      return {
+        position: host?.style.maskPosition || host?.style.webkitMaskPosition,
+        size: host?.style.maskSize || host?.style.webkitMaskSize,
+      };
+    }, below);
+  // The hole is the frame's inside: 20px in from each edge.
+  await expect
+    .poll(async () => (await mask()).position)
+    .toContain('left calc(0% + 120px) top calc(0% + 220px)');
+  expect((await mask()).size).toContain(
+    'max(0px, calc(0% + 600px)) max(0px, calc(0% + 320px))'
+  );
+  // The frame's boxes behind the hole draw no background.
+  const behind = await page.evaluate((id) => {
+    const el = document.querySelector(`[data-compose-layer-id="${id}"]`);
+    const root = el?.querySelector('[data-look-scope]');
+    return root?.hasAttribute('data-cutout-behind') ?? false;
+  }, cut);
+  expect(behind).toBe(true);
+});

@@ -1,12 +1,22 @@
-import { cutoutMask, cutoutsAbove } from './composeCutout';
+import {
+  cutoutInsetsOf,
+  cutoutInsetsVersion,
+  cutoutMask,
+  cutoutsAbove,
+  setCutoutInsets,
+  subscribeCutoutInsets,
+  type CutoutInsets,
+} from './composeCutout';
 import { compareByOrder } from '@vspark/shared/fracIndex';
 import {
   createContext,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -382,6 +392,109 @@ function FramedContent({
   );
 }
 
+/** Where the cut-out's inside (its `[data-cutout-inside]` box) sits in its
+ *  frame's root, in px of the root's own (untransformed) layout; null when
+ *  it is not laid out. */
+function measureInside(inside: HTMLElement, root: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  for (let e: HTMLElement = inside; e !== root; ) {
+    const p = e.offsetParent as HTMLElement | null;
+    if (!p || !root.contains(p)) return null;
+    // offsetLeft counts from the parent's padding edge: add its border.
+    x += e.offsetLeft + p.clientLeft;
+    y += e.offsetTop + p.clientTop;
+    e = p;
+  }
+  const insets: CutoutInsets = {
+    top: y,
+    left: x,
+    right: root.offsetWidth - x - inside.offsetWidth,
+    bottom: root.offsetHeight - y - inside.offsetHeight,
+  };
+  return insets;
+}
+
+// The boxes behind a cut-out frame's inside (the inside's ancestors up to the
+// frame's root) draw no background, so the frame cannot cover its own hole.
+// Only those: a title bar painted with a background keeps it.
+const BEHIND = 'data-cutout-behind';
+const BEHIND_CSS = `[${BEHIND}] { background: transparent !important; }`;
+
+/** A cut-out's frame: measures where the frame's inside is, so the hole is
+ *  only that (composeCutout), and keeps the boxes behind it see-through. */
+function CutoutFrame({
+  layer,
+  children,
+}: {
+  layer: ComposeLayerRecord;
+  children: ReactNode;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const owner = useRef({}).current;
+  const framed = !!elementFrameOf(layer);
+  const id = layer.id;
+
+  const measure = () => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const inside = wrap.querySelector<HTMLElement>('[data-cutout-inside]');
+    const root = inside?.closest<HTMLElement>('[data-look-scope]') ?? null;
+    const chain = new Set<Element>();
+    if (framed && inside && root && wrap.contains(root)) {
+      for (let e = inside.parentElement; e; e = e.parentElement) {
+        chain.add(e);
+        if (e === root) break;
+      }
+      const insets = measureInside(inside, root);
+      if (insets) setCutoutInsets(id, insets, owner);
+    } else {
+      setCutoutInsets(id, null, owner);
+    }
+    for (const el of Array.from(wrap.querySelectorAll(`[${BEHIND}]`)))
+      if (!chain.has(el)) el.removeAttribute(BEHIND);
+    for (const el of chain)
+      if (!el.hasAttribute(BEHIND)) el.setAttribute(BEHIND, '');
+  };
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+
+  // Every render (the look or the box may have changed)…
+  useLayoutEffect(() => measureRef.current());
+  // …and whenever the frame's boxes resize or its template re-renders.
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const run = () => measureRef.current();
+    const ro = new ResizeObserver(run);
+    const observe = () => {
+      ro.disconnect();
+      const inside = wrap.querySelector('[data-cutout-inside]');
+      const root = inside?.closest('[data-look-scope]');
+      if (inside) ro.observe(inside);
+      if (root) ro.observe(root);
+    };
+    observe();
+    const mo = new MutationObserver(() => {
+      observe();
+      run();
+    });
+    mo.observe(wrap, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      setCutoutInsets(id, null, owner);
+    };
+  }, [id, owner]);
+
+  return (
+    <div ref={wrapRef} style={{ display: 'contents' }}>
+      <style>{BEHIND_CSS}</style>
+      <FramedContent layer={layer}>{children}</FramedContent>
+    </div>
+  );
+}
+
 function LayerContent({
   layer,
   assets,
@@ -470,16 +583,19 @@ function LayerContent({
     return <FeedLayer layer={layer} mode={mode} />;
   }
   if (layer.kind === 'cutout') {
-    // Nothing of its own: the layers below are see-through here. The editor
-    // outlines the hole so it can be found.
-    if (mode === 'viewer') return null;
+    // Nothing of its own: the layers below are see-through here. The box
+    // fills the frame's inside, where CutoutFrame measures the hole; the
+    // editor outlines it so it can be found.
     return (
       <div
+        data-cutout-inside=""
         style={{
           width: '100%',
           height: '100%',
           boxSizing: 'border-box',
-          border: '2px dashed rgba(160, 160, 160, 0.8)',
+          ...(mode === 'editor'
+            ? { border: '2px dashed rgba(160, 160, 160, 0.8)' }
+            : {}),
           pointerEvents: 'none',
         }}
       />
@@ -784,14 +900,25 @@ function LayerView({
         // Framed kinds always render through the look root (empty without a
         // frame), so putting a frame on or off never remounts the content —
         // a video keeps playing. The frame is drawn inside the box.
-        <FramedContent layer={layer}>
-          <LayerContent
-            layer={layer}
-            assets={assets}
-            includeChain={includeChain}
-            mode={mode}
-          />
-        </FramedContent>
+        layer.kind === 'cutout' ? (
+          <CutoutFrame layer={layer}>
+            <LayerContent
+              layer={layer}
+              assets={assets}
+              includeChain={includeChain}
+              mode={mode}
+            />
+          </CutoutFrame>
+        ) : (
+          <FramedContent layer={layer}>
+            <LayerContent
+              layer={layer}
+              assets={assets}
+              includeChain={includeChain}
+              mode={mode}
+            />
+          </FramedContent>
+        )
       ) : (
         <LayerContent
           layer={layer}
@@ -826,6 +953,8 @@ function Siblings({
   boostOpacityIds: Set<string>;
 }) {
   const above = cutoutsAbove(list);
+  // Re-render when a framed cut-out's measured inside changes.
+  useSyncExternalStore(subscribeCutoutInsets, cutoutInsetsVersion);
   return (
     <>
       {list.map((k, i) => (
@@ -835,7 +964,7 @@ function Siblings({
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            ...cutoutMask(above[i]),
+            ...cutoutMask(above[i], cutoutInsetsOf),
           }}
         >
           <LayerView layer={k} {...rest} />

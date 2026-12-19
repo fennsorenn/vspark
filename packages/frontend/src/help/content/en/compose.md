@@ -275,11 +275,18 @@ under the cut-out leave a hole, so the capture shows there.
   Layers above it are drawn as usual.
 - Give it a **frame** (a window look, for example) to draw a window around
   the hole; new cut-outs start with the frame your themes name for
-  **Cut-out frame**. The frame is drawn inside the box, so it stays visible.
+  **Cut-out frame**. With a frame, the hole is only the frame's **inside**:
+  the frame's border, title bar and rounded corners show what lies below
+  them, and the frame's inside is always see-through, whatever colour its
+  look gives it.
+- Two cut-outs on top of each other look like stacked windows: the upper one
+  also cuts through the lower one's frame. Move one up or down in the list to
+  bring it to the front.
 - In the editor a dashed outline marks the hole; the output shows nothing
   there.
-- The hole is the cut-out's box without its rotation, at its set position
-  (an animated position does not move the hole).
+- The hole is the cut-out's box (or its frame's inside) without its
+  rotation, at its set position (an animated position does not move the
+  hole).
 
 ## OBS window capture {#obs-window-capture}
 

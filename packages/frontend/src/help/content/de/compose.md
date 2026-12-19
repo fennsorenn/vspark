@@ -309,12 +309,18 @@ unter dem Ausschnitt bekommen ein Loch, und die Aufnahme ist dort zu sehen.
   Ebenen über ihm werden normal gezeichnet.
 - Gib ihm einen **Rahmen** (zum Beispiel ein Fenster-Design), um ein Fenster
   um das Loch zu zeichnen; neue Ausschnitte starten mit dem Rahmen, den deine
-  Themes für **Ausschnitt-Rahmen** nennen. Der Rahmen liegt innerhalb des
-  Kastens und bleibt sichtbar.
+  Themes für **Ausschnitt-Rahmen** nennen. Mit Rahmen ist das Loch nur das
+  **Innere** des Rahmens: Rand, Titelleiste und runde Ecken des Rahmens
+  zeigen, was unter ihnen liegt, und das Innere des Rahmens ist immer
+  durchsichtig, egal welche Farbe sein Design ihm gibt.
+- Zwei übereinanderliegende Ausschnitte sehen aus wie gestapelte Fenster: Der
+  obere schneidet auch durch den Rahmen des unteren. Schieb einen in der Liste
+  nach oben oder unten, um ihn nach vorn zu holen.
 - Im Editor markiert eine gestrichelte Linie das Loch; die Ausgabe zeigt dort
   nichts.
-- Das Loch ist der Kasten des Ausschnitts ohne Drehung, an seiner
-  eingestellten Position (eine animierte Position verschiebt das Loch nicht).
+- Das Loch ist der Kasten des Ausschnitts (oder das Innere seines Rahmens)
+  ohne Drehung, an seiner eingestellten Position (eine animierte Position
+  verschiebt das Loch nicht).
 
 ## OBS-Fensteraufnahme {#obs-window-capture}
 
