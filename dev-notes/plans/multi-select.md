@@ -405,9 +405,18 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
      and duplicates). Paste fix (user decision): the tree's "+ Add…" menu
      (`MergedSections`) offers "Paste behavior(s)" / "Paste effect(s)". See
      [scene-graph.md](../modules/scene-graph.md#selecting-several-behaviors-or-effects).
-   - *Observed, not fixed:* behavior / effect rows have no keyboard handling in the
-     tree (its Delete key acts on nodes); the existing behavior menu strings still say
-     "Copy component" / "Remove component".
+   - *Follow-up fixes* (`9c9d9097`, merged into `dev` as `7e8fac64`; the user asked for
+     the three items first recorded here as "observed, not fixed", 2026-12-19):
+     behavior / effect rows are focusable (`tabIndex -1`) and
+     `useComponentSelection.onRowKeyDown` handles Delete / Backspace (removes the row's
+     item, or the selection it is in — several ask once — and stops propagation so the
+     editor's document-level Delete in `pages/Editor.tsx` does not delete the node) and
+     Esc (clears the selection); the Graphs tab (`LogicListPanel`) shows "N selected"
+     (`role=status`) with a `HelpButton` to `logic.md` `{#select-several}` (string
+     `sceneGraph` `logic.selectSeveral`); `sceneGraph` `behaviors.ctxCopy` /
+     `ctxRemove` / `pasteTitle` (en) say "behavior" instead of "component". e2e
+     `cov-behavior-multiselect` / `cov-logic-multiselect` cover them; help `scene.md`
+     `{#select-components}` mentions the keys.
    - *Verification:* frontend 1066 tests pass; 98 related e2e specs pass.
 
 ## Files in scope

@@ -225,10 +225,13 @@ tree — the "+ Add…" menu of `MergedSections` offers "Paste behavior(s)" / "P
 effect(s)"; the older paste buttons exist only in non-flat sections, which the tree does
 not use. See [clipboard.md](clipboard.md#several-items).
 
-Observed, not fixed: behavior / effect rows have no keyboard handling (the tree's
-Delete key acts on nodes); the existing single-item menu strings still say "Copy
-component" / "Remove component" (old naming). Help `scene.md` `{#select-components}`
-(en/de). Test `componentPaste.test.ts`; e2e `cov-behavior-multiselect.spec.ts`.
+Keys (`9c9d9097`): behavior / effect rows are focusable (`tabIndex -1`) and
+`useComponentSelection.onRowKeyDown` handles them — Delete / Backspace removes the
+row's item, or the selection it is in (several ask once), and stops propagation so the
+editor's document-level Delete (`pages/Editor.tsx`) does not delete the node; Esc clears
+the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
+`pasteTitle`) say "behavior" (they said "component" before). Help `scene.md`
+`{#select-components}` (en/de). Test `componentPaste.test.ts`; e2e `cov-behavior-multiselect.spec.ts`.
 
 ### Node row controls
 
