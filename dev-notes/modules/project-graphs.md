@@ -113,7 +113,9 @@ Multi-select step 9 (`ffa47a57`; model in
 `LogicListPanel` (Graphs tab), so one selection spans owners. Only graphs owned by a
 scene node, compose layer or the project are selectable (`selectableGraph`); action and
 behavior graphs are not. Rows `vs-logic-row`; the Graphs tab list (`vs-logic-list`)
-handles Esc / Ctrl+A / Delete. Menu with several: **Copy N / Enable N / Disable N /
+handles Esc / Ctrl+A / Delete and shows "N selected" (`role=status`, string
+`sceneGraph` `logic.selectSeveral`, `9c9d9097`) with a `HelpButton` to `logic.md`
+`{#select-several}`. Menu with several: **Copy N / Enable N / Disable N /
 Delete N** (confirm once); the single-row menu is unchanged (the Graphs tab keeps Rename
 for project graphs).
 
