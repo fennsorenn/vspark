@@ -55,22 +55,7 @@
     "shadow-blur": "Shadow blur",
     "shadow-color": "Shadow colour",
     "background": "Background",
-    "padding": "Padding",
-    "w-font": "Font",
-    "w-size": "Text size",
-    "w-color": "Text colour",
-    "w-accent": "Accent colour",
-    "w-weight": "Weight",
-    "w-shadow": "Text shadow",
-    "w-row": "Row background",
-    "w-radius": "Corners",
-    "w-pad": "Padding",
-    "w-gap": "Row spacing",
-    "w-track": "Bar background",
-    "chat-font": "Font",
-    "chat-size": "Text size",
-    "chat-color": "Text colour",
-    "chat-bubble": "Bubble colour"
+    "padding": "Padding"
   },
   "option": {
     "repeat": {
