@@ -1,16 +1,11 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import {
   commitBehaviorCreate,
-  commitBehaviorDelete,
   commitBehaviorPatch,
 } from '../../mesh/behaviorWrites';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  commitEffectCreate,
-  commitEffectDelete,
-  commitEffectPatch,
-} from '../../mesh/effectWrites';
+import { commitEffectCreate, commitEffectPatch } from '../../mesh/effectWrites';
 import { commitClipCreate } from '../../mesh/clipWrites';
 import {
   commitLogicCreate,
@@ -144,6 +139,7 @@ function MergedSections({
   const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
+  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const setBottomTab = useEditorStore((s) => s.setBottomTab);
 
   const [logicCount, setLogicCount] = useState(0);
@@ -224,6 +220,31 @@ function MergedSections({
         })),
       });
     }
+    // Copied behaviors / effects (the flat tree has no paste buttons).
+    const copiedBehaviors = include.behaviors
+      ? clipboardItems(clipboardPayload, 'node-component').length
+      : 0;
+    if (copiedBehaviors)
+      items.push({
+        kind: 'item',
+        label: t('sections.pasteBehaviors', { count: copiedBehaviors }),
+        onClick: () => void pasteBehaviors(nodeId, clipboardPayload),
+      });
+    const copiedEffects =
+      include.effects && isCamera
+        ? clipboardItems(clipboardPayload, 'camera-effect').length
+        : 0;
+    if (copiedEffects)
+      items.push({
+        kind: 'item',
+        label: t('sections.pasteEffects', { count: copiedEffects }),
+        onClick: () =>
+          void pasteEffects(
+            nodeId,
+            clipboardPayload,
+            effects.map((e) => e.kind)
+          ),
+      });
     items.push(
       {
         kind: 'item',
@@ -1039,38 +1060,20 @@ function BehaviorsSection({
   const receiverStatus = useTrackingStatuses();
   const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteBehavior = clipboardPayload?.kind === 'node-component';
+  const canPasteBehavior =
+    clipboardItems(clipboardPayload, 'node-component').length > 0;
   const components = nodeBehaviors.filter(
     (c) => !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
   );
+  // Several behaviors, also across nodes (multi-select step 9).
+  const behaviorOrder = useMemo(
+    () => components.map((c) => c.id),
+    [components]
+  );
+  const behaviorSel = useComponentSelection('behavior', behaviorOrder);
 
-  const handleCopyBehavior = async (comp: Behavior) => {
-    await copyToClipboard(
-      {
-        kind: 'node-component',
-        component: {
-          kind: comp.kind,
-          enabled: comp.enabled,
-          config: comp.config,
-        },
-      },
-      setClipboard
-    );
-  };
-
-  const handlePasteBehavior = async () => {
-    const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'node-component') return;
-    const comp: Behavior = {
-      id: newBehaviorId(),
-      nodeId,
-      kind: payload.component.kind,
-      enabled: payload.component.enabled,
-      config: { ...payload.component.config },
-    };
-    await commitBehaviorCreate(nodeId, comp);
-  };
+  const handlePasteBehavior = async () =>
+    void pasteBehaviors(nodeId, await pasteFromClipboard(clipboardPayload));
   const [showAddMenu, setShowAddMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -1099,10 +1102,6 @@ function BehaviorsSection({
   const handleToggleEnabled = async (comp: Behavior) => {
     const next = !comp.enabled;
     commitBehaviorPatch(comp.id, { enabled: next });
-  };
-
-  const handleRemove = async (comp: Behavior) => {
-    await commitBehaviorDelete(comp.id);
   };
 
   return (
@@ -1159,6 +1158,8 @@ function BehaviorsSection({
         return (
           <div
             key={comp.id}
+            className="vs-behavior-row"
+            aria-selected={behaviorSel.sel.isSelected(comp.id)}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -1167,11 +1168,20 @@ function BehaviorsSection({
               borderBottom: '1px solid #1a1a1a',
               fontSize: 12,
               cursor: 'pointer',
-              background: isSelected ? '#1a3a5a' : 'transparent',
+              background: isSelected
+                ? '#1a3a5a'
+                : behaviorSel.sel.isSelected(comp.id)
+                  ? '#1c2a36'
+                  : 'transparent',
             }}
-            onClick={() => selectBehavior(isSelected ? null : comp.id)}
+            onClick={(e) =>
+              behaviorSel.onRowClick(e, comp.id, () =>
+                selectBehavior(isSelected ? null : comp.id)
+              )
+            }
             onContextMenu={(e) => {
               e.preventDefault();
+              behaviorSel.onRowMenu(comp.id);
               setCtxMenu({ x: e.clientX, y: e.clientY, comp });
             }}
           >
@@ -1389,27 +1399,7 @@ function BehaviorsSection({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('behaviors.ctxCopy'),
-              onClick: () => void handleCopyBehavior(ctxMenu.comp),
-            },
-            {
-              kind: 'item',
-              label: ctxMenu.comp.enabled
-                ? t('behaviors.disable')
-                : t('behaviors.enable'),
-              onClick: () => handleToggleEnabled(ctxMenu.comp),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('behaviors.ctxRemove'),
-              onClick: () => handleRemove(ctxMenu.comp),
-              danger: true,
-            },
-          ]}
+          items={behaviorSel.menuFor(ctxMenu.comp.id)}
         />
       )}
     </div>
@@ -1430,44 +1420,23 @@ function CameraEffectsSection({
   const selectEffect = useEditorStore((s) => s.selectEffect);
   const clearSelectedEffect = useEditorStore((s) => s.clearSelectedEffect);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteEffect = clipboardPayload?.kind === 'camera-effect';
+  const canPasteEffect =
+    clipboardItems(clipboardPayload, 'camera-effect').length > 0;
+  // Several effects, also across cameras (multi-select step 9).
+  const effectOrder = useMemo(() => effects.map((e) => e.id), [effects]);
+  const effectSel = useComponentSelection('camera_effect', effectOrder);
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
     effect: import('../../store/editorStore').CameraEffectRecord;
   } | null>(null);
 
-  const handleCopyEffect = async (
-    effect: import('../../store/editorStore').CameraEffectRecord
-  ) => {
-    await copyToClipboard(
-      {
-        kind: 'camera-effect',
-        effect: {
-          kind: effect.kind,
-          enabled: effect.enabled,
-          config: effect.config,
-        },
-      },
-      setClipboard
-    );
-  };
-
-  const handlePasteEffect = async () => {
-    const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'camera-effect') return;
-    // Refuse silently if this kind is already present (mirrors handleAdd).
-    if (effects.some((e) => e.kind === payload.effect.kind)) return;
-    const effect = {
-      id: newBehaviorId(),
+  const handlePasteEffect = async () =>
+    void pasteEffects(
       nodeId,
-      kind: payload.effect.kind,
-      enabled: payload.effect.enabled,
-      config: { ...payload.effect.config },
-    };
-    await commitEffectCreate(nodeId, effect);
-  };
+      await pasteFromClipboard(clipboardPayload),
+      effects.map((e) => e.kind)
+    );
   const [showAddMenu, setShowAddMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -1499,17 +1468,6 @@ function CameraEffectsSection({
   ) => {
     const next = !effect.enabled;
     commitEffectPatch(effect.id, { enabled: next });
-  };
-
-  const handleRemove = async (
-    effect: import('../../store/editorStore').CameraEffectRecord
-  ) => {
-    if (
-      selectedEffect?.nodeId === nodeId &&
-      selectedEffect.kind === effect.kind
-    )
-      clearSelectedEffect();
-    await commitEffectDelete(effect.id);
   };
 
   return (
@@ -1563,6 +1521,8 @@ function CameraEffectsSection({
         return (
           <div
             key={effect.id}
+            className="vs-effect-row"
+            aria-selected={effectSel.sel.isSelected(effect.id)}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -1571,15 +1531,22 @@ function CameraEffectsSection({
               borderBottom: '1px solid #1a1a2a',
               fontSize: 12,
               cursor: 'pointer',
-              background: isSelected ? '#1a3a5a' : 'transparent',
+              background: isSelected
+                ? '#1a3a5a'
+                : effectSel.sel.isSelected(effect.id)
+                  ? '#1c2a36'
+                  : 'transparent',
             }}
-            onClick={() =>
-              isSelected
-                ? clearSelectedEffect()
-                : selectEffect(nodeId, effect.kind)
+            onClick={(e) =>
+              effectSel.onRowClick(e, effect.id, () =>
+                isSelected
+                  ? clearSelectedEffect()
+                  : selectEffect(nodeId, effect.kind)
+              )
             }
             onContextMenu={(e) => {
               e.preventDefault();
+              effectSel.onRowMenu(effect.id);
               setCtxMenu({ x: e.clientX, y: e.clientY, effect });
             }}
           >
@@ -1754,27 +1721,7 @@ function CameraEffectsSection({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('effects.ctxCopy'),
-              onClick: () => void handleCopyEffect(ctxMenu.effect),
-            },
-            {
-              kind: 'item',
-              label: ctxMenu.effect.enabled
-                ? t('effects.disable')
-                : t('effects.enable'),
-              onClick: () => handleToggleEnabled(ctxMenu.effect),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('effects.ctxRemove'),
-              onClick: () => handleRemove(ctxMenu.effect),
-              danger: true,
-            },
-          ]}
+          items={effectSel.menuFor(ctxMenu.effect.id)}
         />
       )}
     </div>
@@ -1788,6 +1735,11 @@ const formatBoneName = (name: string) =>
 import type { GraphDescriptor } from '@vspark/shared/signal';
 import type { LogicRecord, ScopedLogicRecord } from '../../api/client';
 import { useLogicSelection } from '../../hooks/useLogicSelection';
+import {
+  pasteBehaviors,
+  pasteEffects,
+  useComponentSelection,
+} from '../../hooks/useComponentSelection';
 import {
   useAllBehaviors,
   useCameraEffects,

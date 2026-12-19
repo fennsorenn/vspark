@@ -11,7 +11,11 @@
     "add": "+ Add…",
     "addClip": "New clip",
     "addLogic": "New logic graph",
-    "empty": "Nothing added yet"
+    "empty": "Nothing added yet",
+    "pasteBehaviors_one": "Paste behavior",
+    "pasteBehaviors_other": "Paste {{count}} behaviors",
+    "pasteEffects_one": "Paste effect",
+    "pasteEffects_other": "Paste {{count}} effects"
   },
   "collab": {
     "badgeSharing": "You're sharing this scene",
@@ -73,7 +77,14 @@
     "enable": "Enable",
     "ctxCopy": "Copy component",
     "ctxRemove": "Remove component",
-    "failPaste": "Failed to paste logic"
+    "failPaste": "Failed to paste logic",
+    "selection": {
+      "copyN": "Copy {{count}} behaviors",
+      "enableN": "Enable {{count}} behaviors",
+      "disableN": "Disable {{count}} behaviors",
+      "removeN": "Remove {{count}} behaviors",
+      "confirmMany": "Remove {{count}} behaviors?"
+    }
   },
   "effects": {
     "header": "Effects",
@@ -84,7 +95,14 @@
     "ctxCopy": "Copy effect",
     "ctxRemove": "Remove effect",
     "disable": "Disable",
-    "enable": "Enable"
+    "enable": "Enable",
+    "selection": {
+      "copyN": "Copy {{count}} effects",
+      "enableN": "Enable {{count}} effects",
+      "disableN": "Disable {{count}} effects",
+      "removeN": "Remove {{count}} effects",
+      "confirmMany": "Remove {{count}} effects?"
+    }
   },
   "camera": {
     "previewEnable": "Preview effects in viewport",

@@ -71,6 +71,19 @@ at the scene's top level.
   original, and the copies are selected. Parts of a composite aren't
   duplicated on their own.
 
+## Several behaviors or effects {#select-components}
+
+Under the nodes in the tree, **Ctrl**-click (**⌘** on a Mac) behaviors to
+select several — also under different nodes, for example *Breathing* on all
+your avatars — and **Shift**-click for a range. Camera effects work the same
+way; behaviors and effects are selected separately. Right-click one of them
+to **Copy**, **Enable**, **Disable** or **Remove** them all; removing several
+asks once, and one **Ctrl+Z** brings them back.
+
+To paste copied behaviors or effects, open **+ Add…** under the node you want
+them on and pick **Paste**. A camera has each effect only once, so effects it
+already has are skipped.
+
 ## Cameras {#cameras}
 
 The camera decides what your viewers see. You can position it, point it at your

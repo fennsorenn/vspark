@@ -19,7 +19,9 @@ export type SelectionKind =
   | 'preset'
   | 'look'
   | 'action'
-  | 'logic';
+  | 'logic'
+  | 'behavior'
+  | 'camera_effect';
 
 export interface ListSelection {
   /** The selected ids, in the order they were added. */
