@@ -449,6 +449,7 @@ export function lookDecls(look: {
   template?: string;
   css?: string;
   id?: string;
+  kind?: LookKind;
 }): VarDecls {
   if (look.id?.startsWith('builtin:')) return look.vars;
   const found = discoverVars(look);
@@ -456,7 +457,15 @@ export function lookDecls(look: {
   const merged: VarDecls = {};
   for (const [k, d] of Object.entries(found))
     merged[k] = { ...d, order: base + (d.order ?? 0) };
-  return { ...merged, ...(look.vars ?? {}) };
+  const out: VarDecls = { ...merged, ...(look.vars ?? {}) };
+  // A widget look's values without a label of their own are named like the
+  // widget's settings they stand for (as on the built-in looks).
+  const def = look.kind ? COMPOSITE_TYPES[look.kind] : undefined;
+  if (def)
+    for (const [k, w] of Object.entries(widgetVarDecls(def)))
+      if (out[k] && !out[k].label && !out[k].labelKey)
+        out[k] = { ...out[k], labelKey: w.labelKey };
+  return out;
 }
 
 /** `css` for rendering: the declarations of variables that resolve to a
