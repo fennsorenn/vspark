@@ -196,7 +196,9 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
   CSS wrapped in `@scope`, template sees `vars`, `name`, `Content`; content is passed
   through a stable context component so it does not remount), `LookVarsEditor` (source
   icons), `LookPicker` (None / Custom / themes / built-in), `LookSection`,
-  `LooksLibrary` (bottom dock "Looks" tab; looks are draggable as `DND_LOOK`),
+  `LooksLibrary` (bottom dock "Looks" tab; looks are draggable as `DND_LOOK`; each
+  theme's looks are listed one row per kind, labelled with the kind name like the
+  built-in rows — see [Looks dock rows](#looks-dock-rows)),
   `LookEditorPanel` (shown in place of the Properties panel while
   `editorStore.lookEditing` is set).
 - Frame layers: `components/editor/composeFrame.ts` — see
@@ -403,10 +405,24 @@ a single look, which previously took two undo steps. Help `looks.md`
 `{#select-several}` (en/de). Tests: `lookActions.test.ts` (one question, one undo); e2e
 `cov-looks-multiselect.spec.ts`.
 
+## Looks dock rows
+
+`lookGroups(looks, themeId)` (exported from `LooksLibrary.tsx`) returns a theme's
+looks grouped by kind: kinds in `LOOK_KINDS` order first (frame, text, image, then
+widget kinds in registration order), any other kind after, by name; each group in the
+theme's fractional `order`. The dock renders one labelled row per group. The
+multi-select range order (`ordered`) is built from the same grouping, so a Shift-click
+range follows what is shown. Help `looks.md` `{#dock}` (en/de) mentions the grouping.
+Test: `frontend/test/lookGroups.test.ts`.
+
+The user asked (2026-12-20) for a theme's looks to be "grouped or at least flagged by
+type"; grouping into one row per kind was Claude's choice (it mirrors the built-in
+rows), open to change.
+
 ## Tests
 
 `shared/test/looks.test.ts`, `backend/test/looks.mesh.test.ts`, frontend
-`test/composeFrame.test.tsx`, `lookActions.test.ts`, `elementFrame.test.ts`; e2e
+`test/composeFrame.test.tsx`, `lookActions.test.ts`, `elementFrame.test.ts`, `lookGroups.test.ts`; e2e
 `cov-looks.spec.ts`, `cov-element-frames.spec.ts`, frame test in `cov-compose`.
 Phases 4–6: backend `test/themeFile.test.ts`, frontend `test/themeFiles.test.ts`,
 `test/themeFromElements.test.ts`, e2e `cov-theme-files.spec.ts` (plus the widget-look
