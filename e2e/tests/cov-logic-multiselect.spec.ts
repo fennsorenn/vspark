@@ -39,6 +39,7 @@ test('cov-logic-multiselect: copy, disable and delete several graphs', async ({
   await row('Beta').click({ modifiers: ['ControlOrMeta'] });
   await expect(row('Alpha')).toHaveAttribute('aria-selected', 'true');
   await expect(row('Gamma')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByRole('status')).toContainText('2 selected');
 
   await row('Beta').click({ button: 'right' });
   await page.getByText('Copy 2 graphs').click();

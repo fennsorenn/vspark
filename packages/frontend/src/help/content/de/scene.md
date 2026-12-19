@@ -90,7 +90,9 @@ mehrere Verhalten aus – auch unter verschiedenen Knoten, zum Beispiel
 Kamera-Effekte funktionieren genauso; Verhalten und Effekte werden getrennt
 ausgewählt. Rechtsklicke eines davon, um alle zu **kopieren**, zu
 **aktivieren**, zu **deaktivieren** oder zu **entfernen**; beim Entfernen
-mehrerer wird einmal nachgefragt, und ein **Strg+Z** holt sie zurück.
+mehrerer wird einmal nachgefragt, und ein **Strg+Z** holt sie zurück. Die
+**Entf**-Taste auf einem angeklickten Verhalten oder Effekt entfernt es (oder
+alle ausgewählten) – nicht den Knoten –, und **Esc** hebt die Auswahl auf.
 
 Um kopierte Verhalten oder Effekte einzufügen, öffne **+ Hinzufügen…** unter
 dem Knoten, auf den sie sollen, und wähle **Einfügen**. Eine Kamera hat jeden

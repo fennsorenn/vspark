@@ -78,7 +78,9 @@ select several — also under different nodes, for example *Breathing* on all
 your avatars — and **Shift**-click for a range. Camera effects work the same
 way; behaviors and effects are selected separately. Right-click one of them
 to **Copy**, **Enable**, **Disable** or **Remove** them all; removing several
-asks once, and one **Ctrl+Z** brings them back.
+asks once, and one **Ctrl+Z** brings them back. The **Delete** key on a
+clicked behavior or effect removes it (or all selected ones) — not the node —
+and **Esc** clears the selection.
 
 To paste copied behaviors or effects, open **+ Add…** under the node you want
 them on and pick **Paste**. A camera has each effect only once, so effects it

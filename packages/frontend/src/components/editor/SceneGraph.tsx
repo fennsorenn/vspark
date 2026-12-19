@@ -1161,6 +1161,7 @@ function BehaviorsSection({
             className="vs-behavior-row"
             aria-selected={behaviorSel.sel.isSelected(comp.id)}
             style={{
+              outline: 'none',
               display: 'flex',
               alignItems: 'center',
               gap: 6,
@@ -1179,6 +1180,9 @@ function BehaviorsSection({
                 selectBehavior(isSelected ? null : comp.id)
               )
             }
+            // Focusable, so Delete / Esc act on the row (not the node).
+            tabIndex={-1}
+            onKeyDown={(e) => behaviorSel.onRowKeyDown(e, comp.id)}
             onContextMenu={(e) => {
               e.preventDefault();
               behaviorSel.onRowMenu(comp.id);
@@ -1524,6 +1528,7 @@ function CameraEffectsSection({
             className="vs-effect-row"
             aria-selected={effectSel.sel.isSelected(effect.id)}
             style={{
+              outline: 'none',
               display: 'flex',
               alignItems: 'center',
               gap: 6,
@@ -1544,6 +1549,9 @@ function CameraEffectsSection({
                   : selectEffect(nodeId, effect.kind)
               )
             }
+            // Focusable, so Delete / Esc act on the row (not the node).
+            tabIndex={-1}
+            onKeyDown={(e) => effectSel.onRowKeyDown(e, effect.id)}
             onContextMenu={(e) => {
               e.preventDefault();
               effectSel.onRowMenu(effect.id);
@@ -1972,6 +1980,27 @@ function LogicListPanel() {
         }
       }}
     >
+      {logicSel.sel.ids.length > 1 && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: '2px 12px 4px',
+            fontSize: 11,
+            color: '#8ab',
+          }}
+        >
+          {t('common:selection.count', { count: logicSel.sel.ids.length })}
+          <HelpButton
+            topic="logic"
+            anchor="select-several"
+            tip={t('logic.selectSeveral')}
+            size={12}
+          />
+        </div>
+      )}
       {/* Standalone (project) graphs */}
       <div
         style={{
