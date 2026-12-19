@@ -61,8 +61,10 @@ type, label and theme value can then be set).
 ## The Looks dock {#dock}
 
 The **Looks** tab of the bottom dock lists your project's themes, each with
-its looks, and below them the built-in looks. Click a theme or a look to edit
-it on the right; select a layer again to get its settings back.
+its looks, and below them the built-in looks. A theme's looks are grouped by
+what they are for — frames, text, images and each widget type get their own
+row. Click a theme or a look to edit it on the right; select a layer again to
+get its settings back.
 
 The order of the themes matters: the look lists show the top theme's looks
 first, and for new elements the top theme that names a default wins. Drag a

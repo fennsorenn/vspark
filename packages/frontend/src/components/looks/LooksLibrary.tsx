@@ -72,6 +72,22 @@ const iconBtn: CSSProperties = {
   display: 'flex',
 };
 
+/** The looks of theme `themeId` by kind: one list per kind (LOOK_KINDS
+ *  order first, then other kinds by name), each in the theme's order. */
+export function lookGroups(looks: readonly Look[], themeId: string): Look[][] {
+  const own = looks
+    .filter((l) => l.themeId === themeId)
+    .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
+  const rank = (k: string) => {
+    const i = LOOK_KINDS.indexOf(k);
+    return i < 0 ? LOOK_KINDS.length : i;
+  };
+  const kinds = [...new Set(own.map((l) => l.kind))].sort(
+    (a, b) => rank(a) - rank(b) || a.localeCompare(b)
+  );
+  return kinds.map((k) => own.filter((l) => l.kind === k));
+}
+
 function LookChip({
   look,
   selected,
@@ -180,18 +196,11 @@ export function LooksLibrary() {
   const lookName = useLookName();
 
   // ── Several looks (multi-select step 9) ──────────────────────────────────
-  const ownOf = (themeId: string) =>
-    looks
-      .filter((l) => l.themeId === themeId)
-      .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
-  // The chips in visual order: each theme's looks, then the built-ins.
+  // The chips in visual order: each theme's looks (one row per kind), then
+  // the built-ins.
   const ordered = useMemo<Look[]>(
     () => [
-      ...themes.flatMap((th) =>
-        looks
-          .filter((l) => l.themeId === th.id)
-          .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1))
-      ),
+      ...themes.flatMap((th) => lookGroups(looks, th.id).flat()),
       ...builtinKinds.flatMap((k) => BUILTIN_LOOKS.filter((l) => l.kind === k)),
     ],
     // builtinKinds is derived from a constant.
@@ -472,7 +481,7 @@ export function LooksLibrary() {
       )}
 
       {themes.map((theme, i) => {
-        const own = ownOf(theme.id);
+        const groups = lookGroups(looks, theme.id);
         const selected = editing?.kind === 'theme' && editing.id === theme.id;
         return (
           <div
@@ -553,8 +562,24 @@ export function LooksLibrary() {
                 <ArrowDown size={13} />
               </button>
             </div>
+            {groups.map((group) => (
+              <div
+                key={group[0]!.kind}
+                className="vs-looks-kind-row"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span style={{ color: '#777', width: 110, fontSize: 11 }}>
+                  {kindLabel(group[0]!.kind)}
+                </span>
+                {group.map(chipFor)}
+              </div>
+            ))}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {own.map(chipFor)}
               <select
                 className="vs-looks-add-look"
                 value=""
