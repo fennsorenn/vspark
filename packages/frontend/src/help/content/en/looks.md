@@ -28,6 +28,9 @@ Hover the icon to see what the value is bound to. Click a highlighted icon to
 remove your own value: the element then follows the look (or the theme)
 again.
 
+Values you have not set where you are editing (they follow the look, the
+theme or the default) are drawn paler, so the ones you changed stand out.
+
 Values are set on three levels — theme, look, element — and each level
 overrides the one before.
 

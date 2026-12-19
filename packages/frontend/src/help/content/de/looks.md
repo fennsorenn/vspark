@@ -29,6 +29,10 @@ Fahre mit der Maus über das Symbol, um zu sehen, woran der Wert gebunden ist.
 Klicke ein hervorgehobenes Symbol, um deinen eigenen Wert zu entfernen: Das
 Element folgt dann wieder dem Design (oder dem Theme).
 
+Werte, die du dort, wo du gerade bearbeitest, nicht gesetzt hast (sie folgen
+dem Design, dem Theme oder der Voreinstellung), sind blasser dargestellt –
+so fallen die geänderten auf.
+
 Werte werden auf drei Ebenen gesetzt – Theme, Design, Element –, und jede Ebene
 hat Vorrang vor der davor.
 

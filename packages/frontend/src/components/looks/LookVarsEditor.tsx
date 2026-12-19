@@ -3,7 +3,7 @@
  * an icon per value saying where it comes from: the theme, the look, or the
  * element (user decision 2026-12-16). The icon's tooltip says what the value
  * is bound to; it is a reset button only when the value is set on the level
- * being edited.
+ * being edited. Values not set on the level being edited are drawn paler.
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -279,6 +279,9 @@ export function LookVarsEditor({
   );
 
   function row(r: ResolvedVar) {
+    // A value not set on this level (it follows the look, the theme or the
+    // default) is drawn paler, so what this level changes stands out.
+    const inherited = r.source !== level;
     return (
       <div
         key={r.key}
@@ -289,7 +292,7 @@ export function LookVarsEditor({
             width: 86,
             flexShrink: 0,
             fontSize: 12,
-            color: '#aaa',
+            color: inherited ? '#777' : '#ddd',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -306,6 +309,7 @@ export function LookVarsEditor({
             display: 'flex',
             alignItems: 'center',
             gap: 4,
+            opacity: inherited ? 0.5 : 1,
           }}
         >
           <VarControl
