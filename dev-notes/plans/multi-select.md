@@ -2,11 +2,11 @@
 
 > **Status:** adoption steps 1–8 done (steps 1–4 merged into `dev` 2026-12-17; step 5
 > merged in `6d65eef1`, step 6 in `075400ca`, step 7 in `84e95347`, all 2026-12-17;
-> step 8 merged in `980df0f1` and `12c9cbb0`, 2026-12-18). Q7 (further lists) is open.
+> step 8 merged in `980df0f1` and `12c9cbb0`, 2026-12-18). Step 9 (further lists, Q7 answered 2026-12-19) planned.
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
-> **[decided]** below). Only Q7 (further lists) is still open.
+> **[decided]** below). Q7 answered 2026-12-19 (step 9).
 
 ## Goal
 
@@ -335,6 +335,31 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
      `sameKindEdits.ts`) + `mixedValues.tsx`. See
      [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
 
+9. **Further lists: presets, Looks, actions, logic graphs, behaviors / effects** — planned.
+
+   **[decided]** (user, 2026-12-19, Q7): all of them — preset cards, Looks, behaviors /
+   effects, logic graphs, actions. **[decided]** (user, 2026-12-19): one selection of
+   behaviors (or of effects) can span several nodes; the clipboard holds several items
+   (paste creates them all in one undo step); several preset cards can also be used
+   (inserted) and exported (one file each); the missing Paste for behaviors / effects in
+   the scene tree is fixed as part of this step.
+
+   *Proposal (implementing agent, not decided by the user)*, following steps 1–8: a plain
+   click keeps its current meaning (open the item; preset cards have none today and get
+   selected); Ctrl/Shift select; the menu with several shows only actions that work on
+   all; delete asks once. One selection kind per list (`preset`, `look`, `action`,
+   `logic`, `behavior`, `camera_effect`); behaviors and effects are separate kinds.
+   Order: presets → Looks → actions → logic graphs → behaviors / effects.
+   - *Presets*: delete (project presets via REST, not undoable — theme presets are),
+     Move to / Copy to, Add to theme, Use all, Export all; built-ins selectable but not
+     deletable.
+   - *Looks*: a new chip context menu — delete (the keep/switch question once for all
+     used looks), move to theme, duplicate. Themes are not selectable.
+   - *Actions*: a new row context menu — enable / disable, delete.
+   - *Logic graphs* (tree and Graphs tab): enable / disable, copy, delete; action and
+     behavior graphs are not deletable on their own.
+   - *Behaviors / effects*: enable / disable, copy, remove.
+
 ## Files in scope
 
 - `packages/frontend/src/store/editorStore.ts` — slice and setters.
@@ -367,8 +392,7 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
 
 Answered 2026-12-17 (see Constraints; Q1 and Q3 revised the same day — no mixing of
 3D and 2D, presets keep their format): Q1, Q2, Q3, Q4, Q5 (Ctrl/⌘ to add, Shift for a
-range; viewports show the selection with one shared gizmo), Q6, Q8; Q6 extended 2026-12-18 by the step 8 panel decisions. Still open: **Q7** — to be discussed once the first lists are
-done. Original questions:
+range; viewports show the selection with one shared gizmo), Q6, Q8; Q6 extended 2026-12-18 by the step 8 panel decisions. **Q7** answered 2026-12-19 (step 9). Original questions:
 
 - **Q1 Scope of a selection.** One selection for the whole app (selecting files clears
   the scene/compose selection) or one per list? If app-wide, may it mix kinds (scene
