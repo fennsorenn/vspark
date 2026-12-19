@@ -207,6 +207,29 @@ counterpart is [compose.md](compose.md#selecting-several-layers).
   `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-properties.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
   and paste of several nodes; second test: duplicate with Ctrl+D and the row menu).
 
+### Selecting several behaviors or effects
+
+Multi-select step 9 (`7faaa158`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)).
+`hooks/useComponentSelection.ts` (kinds `behavior`, `camera_effect`) is used by
+`BehaviorsSection` and `CameraEffectsSection`. **Decided** (user, 2026-12-19): one
+selection can span several nodes (e.g. disable breathing on all avatars at once); the
+effect side reads `mesh/hooks.useAllCameraEffects()`. Rows `vs-behavior-row` /
+`vs-effect-row`. Menu with several: **Copy N / Enable N / Disable N / Remove N** —
+Remove confirms only for several (a single remove never asked); removing closes the
+behavior / effect settings if they were open.
+
+Paste: `pasteBehaviors` / `pasteEffects` (one batch; effects skip kinds the camera
+already has, and duplicates). **Decided** (user, 2026-12-19): paste is reachable in the
+tree — the "+ Add…" menu of `MergedSections` offers "Paste behavior(s)" / "Paste
+effect(s)"; the older paste buttons exist only in non-flat sections, which the tree does
+not use. See [clipboard.md](clipboard.md#several-items).
+
+Observed, not fixed: behavior / effect rows have no keyboard handling (the tree's
+Delete key acts on nodes); the existing single-item menu strings still say "Copy
+component" / "Remove component" (old naming). Help `scene.md` `{#select-components}`
+(en/de). Test `componentPaste.test.ts`; e2e `cov-behavior-multiselect.spec.ts`.
+
 ### Node row controls
 
 - **Visibility toggle** (eye icon) → `PUT /scene-nodes/:id` with `{ hidden: !current }`
@@ -240,6 +263,8 @@ to metadata.
 **BehaviorsSection** (component renamed from `NodeComponentsSection`): shows ordered list of `behaviors` rows for the selected node (sorted by `sort_order`). Excludes camera effects. Supports enable toggle and remove.
 
 **CameraEffectsSection**: shown only for camera nodes. Lists `camera_effects` rows for this node. Supports enable toggle and remove.
+
+Both sections support selecting several rows, across nodes — see *Selecting several behaviors or effects* above.
 
 **LogicListPanel** (renamed from `GraphListPanel`): browsable list of the project's Logic and behavior signal graphs (VMC pipeline, breathing, etc.). Selecting a logic sets `activeLogicId` in the store, which opens the `SignalGraphCanvas` (the signal-graph substrate editor).
 

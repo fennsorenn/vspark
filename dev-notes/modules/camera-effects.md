@@ -79,7 +79,7 @@ On value change → `api.updateCameraEffect(effectId, { config })` → `PUT /cam
 
 Camera nodes in the scene tree show:
 - **✦ button** — sets `previewEffectsCamera` to this nodeId, enabling the `CameraEffects` component in the viewport
-- **CameraEffectsSection** — inline list of effects with enable toggle and remove button
+- **CameraEffectsSection** — inline list of effects with enable toggle and remove button; several effects (also across cameras) can be selected, copied, enabled / disabled and removed together, and pasted from the tree's "+ Add…" menu — see [scene-graph.md](scene-graph.md#selecting-several-behaviors-or-effects)
 
 `setPreviewEffectsCamera(null)` disables post-processing entirely (useful during performance-sensitive work).
 

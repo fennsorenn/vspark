@@ -36,6 +36,30 @@ layers first, else scene nodes; several only when the primary is part of a
 multi-selection), and the scene / compose row menus offer "Copy N nodes" / "Copy N
 layers" when several are selected.
 
+## Several items
+
+Since multi-select step 9 the clipboard can hold several items. **Decided** (user,
+2026-12-19): the clipboard holds several; paste creates them all in one undo step. The
+representation is an implementation choice by the implementing agent, not a user
+decision:
+
+- `ClipboardContent = ClipboardPayload | { kind: 'many', items: ClipboardPayload[] }`
+  — what is wrapped and stored; the store's `clipboardPayload` is a `ClipboardContent`.
+  The wrapper tag stayed `vspark.clipboard.v1` (a single item is written as before).
+- `clipboardOf(items)` — one item as itself, several as a `many` entry.
+- `clipboardItems(content, kind)` — the items of `kind`, whether one, several or none.
+  The graph, behavior and effect paste sites read through it.
+
+Writers of several items: *Copy N* in the logic menus (`graph` items), and *Copy N* on
+behavior / camera-effect rows (`node-component` / `camera-effect` items). Paste sites:
+every graph paste (`LogicSection`, `ComposeTree` ×2, `SceneGraph` ×2) uses
+`mesh/logicWrites.commitLogicPaste(owner, items)` (one batch); behaviors / effects use
+`pasteBehaviors` / `pasteEffects` in `hooks/useComponentSelection.ts` (one batch;
+effects skip kinds the camera already has, and duplicates). Several scene nodes or
+compose layers still travel as one multi-root preset (above), not as `many`. The track
+clip list has no *Copy N* (step 8). Tests: `packages/frontend/test/clipboardMany.test.ts`,
+`logicWrites.test.ts`, `componentPaste.test.ts`.
+
 Inner ids that the paste-side will re-mint (clip id, lane ids, kf ids, lane.clipId) are **deliberately omitted** so the destination can mint them.
 
 ## Wrapper tag
@@ -44,7 +68,7 @@ Inner ids that the paste-side will re-mint (clip id, lane ids, kf ids, lane.clip
 
 ## Context-menu integration
 
-Cmd/Ctrl+C / Cmd/Ctrl+V are handled at keyboard scope per panel; right-click context menus surface explicit "Copy" / "Paste …" entries that gate on `clipboardPayload?.kind` matching the menu's accepted kinds. All consumers use the generic `components/editor/ContextMenu.tsx` (see `13f0021`, `47af189`).
+Cmd/Ctrl+C / Cmd/Ctrl+V are handled at keyboard scope per panel; right-click context menus surface explicit "Copy" / "Paste …" entries that gate on the clipboard holding items of the menu's accepted kinds (`clipboardItems`, see *Several items*). In the scene tree, behaviors and effects are pasted from the "+ Add…" menu (`MergedSections`: "Paste behavior(s)" / "Paste effect(s)") — added in step 9 because the older paste buttons exist only in non-flat sections, which the tree does not use. All consumers use the generic `components/editor/ContextMenu.tsx` (see `13f0021`, `47af189`).
 
 ## Cross-references
 
