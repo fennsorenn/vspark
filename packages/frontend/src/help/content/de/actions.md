@@ -61,6 +61,15 @@ Aktion, ihren Auslöser und je Schritt eine Zeile.
 - **Aktion löschen** (unten in den Einstellungen) löscht die Aktion samt Graph
   (**Rückgängig** holt beides zurück).
 
+## Mehrere Aktionen auswählen {#select-several}
+
+Ein Klick öffnet eine Aktion. Mit **Strg**-Klick (**⌘** auf dem Mac) fügst
+du eine zur Auswahl hinzu oder entfernst sie, mit **Umschalt**-Klick wählst
+du einen Bereich, mit **Strg+A** alle; **Esc** hebt die Auswahl auf.
+Rechtsklicke eine davon, um alle **einzuschalten**, **auszuschalten** oder zu
+**löschen**. Löschen (oder die **Entf**-Taste) fragt einmal nach und entfernt
+jede Aktion samt ihrem Graphen; ein Rückgängig holt sie zurück.
+
 ## Auslöser, Optionen und Schritte {#steps}
 
 Die Einstellungen einer Aktion haben drei Teile:

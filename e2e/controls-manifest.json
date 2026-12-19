@@ -6,7 +6,7 @@
   "components/editor/AccountsPanel.tsx": "645693ce44db",
   "components/editor/actions/ActionEditor.tsx": "63e3bb9822fe",
   "components/editor/actions/ActionKindDrawer.tsx": "16e9397d1397",
-  "components/editor/actions/ActionsPanel.tsx": "4c6dacce96cb",
+  "components/editor/actions/ActionsPanel.tsx": "5410e4fda9fb",
   "components/editor/actions/FieldEditor.tsx": "cda30e38aa99",
   "components/editor/actions/fields.tsx": "00034102382e",
   "components/editor/actions/HotkeyStatusNote.tsx": "bbaa6e3b7bbc",

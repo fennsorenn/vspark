@@ -54,6 +54,14 @@ step. Each row shows the action's name, its trigger, and one line per step.
 - **Delete action** (at the bottom of the settings) deletes the action and its
   graph (**Undo** brings both back).
 
+## Selecting several actions {#select-several}
+
+Click an action to open it. **Ctrl**-click (**⌘** on a Mac) adds or removes
+one from the selection, **Shift**-click selects a range, **Ctrl+A** all;
+**Esc** clears. Right-click one of them to **Enable**, **Disable** or
+**Delete** all of them. Delete (or the **Delete** key) asks once and removes
+each action with its graph; one undo brings them back.
+
 ## Trigger, options and steps {#steps}
 
 An action's settings have three parts:

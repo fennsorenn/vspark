@@ -17,7 +17,8 @@ export type SelectionKind =
   | 'asset'
   | 'track_clip'
   | 'preset'
-  | 'look';
+  | 'look'
+  | 'action';
 
 export interface ListSelection {
   /** The selected ids, in the order they were added. */
