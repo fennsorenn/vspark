@@ -119,6 +119,28 @@ describe('logic writes', () => {
     });
   });
 
+  it('pasting several graphs creates each on the owner', async () => {
+    const { commitLogicPaste } = await import('../src/mesh/logicWrites');
+    const d = (label: string) => ({
+      id: label,
+      label,
+      readonly: false,
+      nodes: [],
+      edges: [],
+    });
+
+    const made = await commitLogicPaste({ kind: 'compose_layer', id: 'L' }, [
+      { name: 'A', descriptor: d('A') },
+      { name: 'B', descriptor: d('B') },
+    ]);
+
+    expect(made.map((g) => g.name)).toEqual(['A', 'B']);
+    expect(writes.map((w) => w.value)).toMatchObject([
+      { ownerKind: 'compose_layer', ownerId: 'L', name: 'A' },
+      { ownerKind: 'compose_layer', ownerId: 'L', name: 'B' },
+    ]);
+  });
+
   it('mints its own id, so the create is authored by this tab', async () => {
     const { commitLogicCreate } = await import('../src/mesh/logicWrites');
 

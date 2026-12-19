@@ -239,5 +239,19 @@
     "used": "Still in use:",
     "keep": "Keep in project",
     "delete": "Delete with theme"
+  },
+  "selection": {
+    "count": "{{count}} selected",
+    "help": "Select several looks to duplicate, move or delete them together.",
+    "duplicate": "Duplicate",
+    "duplicateN": "Duplicate {{count}} looks",
+    "moveTo": "Move to",
+    "moveToN": "Move {{count}} looks to",
+    "delete": "Delete",
+    "deleteN": "Delete {{count}} looks",
+    "confirmTitle": "Delete looks?",
+    "confirmOne": "Delete “{{name}}”?",
+    "confirmMany": "Delete {{count}} looks?",
+    "confirmLabel": "Delete"
   }
 }

@@ -72,6 +72,11 @@ export function useAllBehaviors(): Behavior[] {
   return useMeshAll(useCollection<Behavior>('behavior'));
 }
 
+/** Every camera effect in the project (several selected across cameras). */
+export function useAllCameraEffects(): CameraEffectRecord[] {
+  return useMeshAll(useCollection<CameraEffectRecord>('camera_effect'));
+}
+
 /** A mocap receiver behavior's live status (backend mesh/status.ts, kind
  *  'tracking'). It goes when the behavior does, so it cannot outlive it. */
 export interface TrackingStatus {

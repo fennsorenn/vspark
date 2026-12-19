@@ -19,12 +19,16 @@ import {
   commitLayersMove,
   commitLayersDelete,
 } from '../../mesh/layerWrites';
-import { commitLogicCreate } from '../../mesh/logicWrites';
+import { commitLogicPaste } from '../../mesh/logicWrites';
 import type { ComposeLayerKind } from '../../api/client';
 import { ClipsSection } from './ClipsSection';
 import { LogicSection } from './LogicSection';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
-import { copyToClipboard, pasteFromClipboard } from '../../clipboard';
+import {
+  copyToClipboard,
+  pasteFromClipboard,
+  clipboardItems,
+} from '../../clipboard';
 import { createLayer, dropAssetIntoCompose } from './createKinds';
 import {
   DND_ASSET,
@@ -455,13 +459,10 @@ function LayerRow({
 
   const handlePasteLogicAtLayer = async () => {
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
-      await commitLogicCreate(
-        { kind: 'compose_layer', id: layer.id },
-        payload.name,
-        payload.descriptor
-      );
+      await commitLogicPaste({ kind: 'compose_layer', id: layer.id }, items);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('tree.errors.pasteGraphFailed'));
     }
@@ -498,7 +499,7 @@ function LayerRow({
         },
       ];
     const canPasteLayer = clipboardPayload?.kind === 'compose-layer';
-    const canPasteLogic = clipboardPayload?.kind === 'graph';
+    const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
     const items: ContextMenuItem[] = [
       {
         kind: 'item',
@@ -1046,13 +1047,10 @@ function ComposeSceneRoot({
 
   const handlePasteLogicAtScene = async () => {
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
-      await commitLogicCreate(
-        { kind: 'compose_layer', id: scene.id },
-        payload.name,
-        payload.descriptor
-      );
+      await commitLogicPaste({ kind: 'compose_layer', id: scene.id }, items);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('tree.errors.pasteGraphFailed'));
     }
@@ -1060,7 +1058,7 @@ function ComposeSceneRoot({
 
   const buildSceneMenuItems = (): ContextMenuItem[] => {
     const canPasteLayer = clipboardPayload?.kind === 'compose-layer';
-    const canPasteLogic = clipboardPayload?.kind === 'graph';
+    const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
     const items: ContextMenuItem[] = [];
     if (canPasteLayer) {
       items.push({

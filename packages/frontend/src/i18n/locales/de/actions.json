@@ -384,5 +384,19 @@
     "retry": "Erneut versuchen",
     "retrying": "Versuche…",
     "help": "Warum Tastenkürzel nicht auslösen"
+  },
+  "selection": {
+    "count": "{{count}} ausgewählt",
+    "help": "Wähle mehrere Aktionen aus, um sie gemeinsam ein- oder auszuschalten oder zu löschen.",
+    "enable": "Einschalten",
+    "enableN": "{{count}} Aktionen einschalten",
+    "disable": "Ausschalten",
+    "disableN": "{{count}} Aktionen ausschalten",
+    "delete": "Löschen",
+    "deleteN": "{{count}} Aktionen löschen",
+    "confirmTitle": "Aktionen löschen?",
+    "confirmOne": "„{{name}}“ löschen?",
+    "confirmMany": "{{count}} Aktionen löschen?",
+    "confirmLabel": "Löschen"
   }
 }

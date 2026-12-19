@@ -384,5 +384,19 @@
     "retry": "Retry",
     "retrying": "Trying…",
     "help": "Why hotkeys may not fire"
+  },
+  "selection": {
+    "count": "{{count}} selected",
+    "help": "Select several actions to turn them on or off or delete them together.",
+    "enable": "Enable",
+    "enableN": "Enable {{count}} actions",
+    "disable": "Disable",
+    "disableN": "Disable {{count}} actions",
+    "delete": "Delete",
+    "deleteN": "Delete {{count}} actions",
+    "confirmTitle": "Delete actions?",
+    "confirmOne": "Delete “{{name}}”?",
+    "confirmMany": "Delete {{count}} actions?",
+    "confirmLabel": "Delete"
   }
 }

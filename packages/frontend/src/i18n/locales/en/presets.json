@@ -41,7 +41,8 @@
     "saving": "Saving…"
   },
   "help": {
-    "presets": "Save any node or layer as a reusable preset and drop it into any scene with one click."
+    "presets": "Save any node or layer as a reusable preset and drop it into any scene with one click.",
+    "selectSeveral": "Select several cards to use, export, move or delete them together."
   },
   "theme": {
     "add": "Theme",
@@ -54,5 +55,18 @@
   "dragHint": "Drag onto a theme or the project to move it there — hold Ctrl to copy.",
   "sections": {
     "emptyTheme": "Drag presets here to move them into this theme — hold Ctrl to copy instead."
+  },
+  "selection": {
+    "useN": "Use {{count}} presets",
+    "exportN": "Export {{count}} presets",
+    "addToTheme": "Add to theme",
+    "addToThemeN": "Add {{count}} to a theme",
+    "delete": "Delete",
+    "deleteN": "Delete {{count}} presets",
+    "confirmTitle": "Delete presets?",
+    "confirmOne": "Delete “{{name}}”?",
+    "confirmMany": "Delete {{count}} presets?",
+    "noUndo": "Presets saved in the project can’t be brought back with undo.",
+    "confirmLabel": "Delete"
   }
 }

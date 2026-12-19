@@ -76,6 +76,18 @@ give it that frame (on a frame layer, that look).
 the code) saves what the element shows as a new look in your project's own
 theme — **My looks** — and switches the element to it.
 
+### Selecting several looks {#select-several}
+
+**Ctrl**-click (**⌘** on a Mac) looks to select several, **Shift**-click for
+a range, **Ctrl+A** for all; **Esc** clears. Right-click one of them:
+
+- **Duplicate** makes a copy of each, in the same theme (a built-in look's
+  copy goes to **My looks**).
+- **Move to** moves them to another theme.
+- **Delete** (or the **Delete** key) removes them. If elements use them, you
+  are asked once whether those keep how they look or switch to another look.
+  Built-in looks can't be moved or deleted. One undo brings everything back.
+
 ## Themes {#themes}
 
 A theme has a name, **theme values** and **defaults**:

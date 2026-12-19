@@ -13,6 +13,16 @@ An **automation** is a single logic setup: a canvas of connected nodes that does
 one job. You can have several automations, each handling a different scenario.
 Automations can belong to the whole project, to one scene node, or to a layer.
 
+### Several graphs at once {#select-several}
+
+In the Graphs tab or under an element in the tree, **Ctrl**-click (**⌘** on a
+Mac) graphs to select several — also from different elements — and
+**Shift**-click for a range. Right-click one of them to **Copy**, **Enable**,
+**Disable** or **Delete** them all. Pasting copied graphs adds them all to
+the element (or the project) you paste on; delete asks once, and one undo
+brings everything back. Graphs that belong to an action or a behavior can't
+be selected — they go with their action or behavior.
+
 ## Nodes and wires {#nodes}
 
 ![Event and value wires](/help/diagrams/logic-wire.svg)

@@ -238,36 +238,41 @@ export function switchUse(use: LookUse, to: string | null): void {
 export type RemoveChoice = 'keep' | 'switch';
 
 /** Remove looks (or a theme with its looks). `choose` asks the user when
- *  elements use them; it resolves null to cancel. Returns whether removed. */
+ *  elements use them — once, for several looks too; it resolves null to
+ *  cancel. Returns whether removed. */
 export async function removeLooksWithUses(
-  target: { themeId: string } | { lookId: string },
+  target: { themeId: string } | { lookId: string } | { lookIds: string[] },
   choose: (uses: LookUse[]) => Promise<RemoveChoice | null>
 ): Promise<boolean> {
   const looks = looksNow();
   const ids = new Set(
     'themeId' in target
       ? looks.filter((l) => l.themeId === target.themeId).map((l) => l.id)
-      : [target.lookId]
+      : 'lookIds' in target
+        ? target.lookIds
+        : [target.lookId]
   );
   const uses = elementsUsingLooks(ids);
-  if (uses.length > 0) {
-    const choice = await choose(uses);
-    if (!choice) return false;
-    const themes = themesNow();
-    // Without the removed theme: its defaults no longer count.
-    const remaining =
-      'themeId' in target
-        ? themes.filter((t) => t.id !== target.themeId)
-        : themes;
+  const choice = uses.length > 0 ? await choose(uses) : null;
+  if (uses.length > 0 && !choice) return false;
+  const themes = themesNow();
+  // Without the removed theme: its defaults no longer count.
+  const remaining =
+    'themeId' in target
+      ? themes.filter((t) => t.id !== target.themeId)
+      : themes;
+  // The elements' changes and the removal are one undo step.
+  const done = await Promise.all(
     meshBatch(() => {
       for (const u of uses)
         if (choice === 'keep') detachUse(u, looks, themes);
         else switchUse(u, nextDefaultFor(u, remaining, ids));
-    });
-  }
-  return 'themeId' in target
-    ? removeTheme(target.themeId)
-    : removeLook(target.lookId);
+      return 'themeId' in target
+        ? [removeTheme(target.themeId)]
+        : [...ids].map(removeLook);
+    })
+  );
+  return done.every(Boolean);
 }
 
 /** A new look from what an element shows now: its look's code (or its own)

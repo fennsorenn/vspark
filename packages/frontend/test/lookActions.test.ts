@@ -179,6 +179,29 @@ describe('removing looks in use', () => {
     expect((cfg('f1').look as { id: string }).id).toBe('wood');
   });
 
+  it('several looks: one question, all removed, one undo step', async () => {
+    seed();
+    let asked = 0;
+    const ok = await removeLooksWithUses(
+      { lookIds: ['wood', 'plain'] },
+      async (uses) => {
+        asked++;
+        expect(uses.map((u) => u.layerId).sort()).toEqual(['f1', 'f2']);
+        return 'keep';
+      }
+    );
+    expect(ok).toBe(true);
+    expect(asked).toBe(1);
+    expect(looksNow()).toHaveLength(0);
+    expect((cfg('f1').look as { id: string | null }).id).toBeNull();
+    expect((cfg('f2').look as { id: string | null }).id).toBeNull();
+    // One undo brings back the looks and the elements' references.
+    expect(testPeer().undo()).toBe(true);
+    expect(looksNow()).toHaveLength(2);
+    expect((cfg('f1').look as { id: string }).id).toBe('wood');
+    expect((cfg('f2').look as { id: string }).id).toBe('plain');
+  });
+
   it('removing a single look still in use asks too', async () => {
     seed();
     let asked = false;

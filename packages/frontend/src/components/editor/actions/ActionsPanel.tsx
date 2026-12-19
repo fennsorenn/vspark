@@ -14,6 +14,7 @@
  * opens it in the main view (ActionEditor). All writes go through the mesh
  * (mesh/actions.ts).
  */
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ACTION_KIND,
@@ -35,6 +36,7 @@ import {
   type ActionGrouping,
 } from '../../../store/editorStore';
 import {
+  commitActionDelete,
   commitActionPatch,
   statusOf,
   useActionGraphs,
@@ -53,6 +55,10 @@ import { useAddAction } from './useAddAction';
 import { useCategoryLabel } from './useCategoryLabel';
 import { PreviewLine, RenderBoundary, StatusBadges } from './parts';
 import { buttonStyle } from './styles';
+import { useListSelection } from '../../../hooks/useListSelection';
+import { meshBatch } from '../../../mesh/peer';
+import { useConfirm } from '../../DialogProvider';
+import { ContextMenu, type ContextMenuItem } from '../ContextMenu';
 import './actions.css';
 
 const GROUPINGS: ActionGrouping[] = [
@@ -80,12 +86,21 @@ function ActionRow({
   action,
   graph,
   selected,
+  picked,
   onSelect,
+  onPick,
+  onMenu,
 }: {
   action: ActionRecord;
   graph: ReturnType<typeof useActionGraphs>[string] | undefined;
+  /** Open in the main view. */
   selected: boolean;
+  /** In the multi-selection (step 9). */
+  picked: boolean;
   onSelect: () => void;
+  /** A click: plain opens it, Ctrl/Shift select. */
+  onPick: (e: React.MouseEvent) => void;
+  onMenu: (e: React.MouseEvent) => void;
 }) {
   const { t } = useTranslation('actions');
   const def = actionKind(action.kind);
@@ -100,7 +115,9 @@ function ActionRow({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      onClick={onSelect}
+      aria-selected={picked}
+      onClick={onPick}
+      onContextMenu={onMenu}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
@@ -297,6 +314,84 @@ export function ActionsPanel({
   }
   const groups = [...byKey.values()].sort(compareGroups);
 
+  // ── Several actions (multi-select step 9) ────────────────────────────────
+  const order = useMemo(
+    () => groups.flatMap((g) => g.items.map((a) => a.id)),
+    // The groups are rebuilt each render; their ids are what counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups.map((g) => g.items.map((a) => a.id).join()).join('|')]
+  );
+  const sel = useListSelection('action', order);
+  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  useEffect(() => {
+    const shown = new Set(order);
+    pruneSelection('action', (id) => shown.has(id));
+  }, [order, pruneSelection]);
+  const confirm = useConfirm();
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(
+    null
+  );
+  /** The actions a menu on `id` covers: the selection when `id` is in it. */
+  const actionsFor = (id: string) =>
+    (sel.isSelected(id) ? sel.ids : [id])
+      .map((x) => actions.find((a) => a.id === x))
+      .filter((a): a is ActionRecord => !!a);
+  const setEnabled = (list: ActionRecord[], enabled: boolean) =>
+    meshBatch(() => {
+      for (const a of list)
+        if (a.enabled !== enabled) commitActionPatch(a.id, { enabled });
+    });
+  /** Delete the actions (and their graphs) after asking once; one undo step. */
+  const deleteMany = async (list: ActionRecord[]) => {
+    if (list.length === 0) return;
+    const ok = await confirm({
+      title: t('selection.confirmTitle'),
+      message:
+        list.length === 1
+          ? t('selection.confirmOne', { name: list[0]!.name })
+          : t('selection.confirmMany', { count: list.length }),
+      confirmLabel: t('selection.confirmLabel'),
+      danger: true,
+    });
+    if (!ok) return;
+    const ids = list.map((a) => a.id);
+    if (activeId && ids.includes(activeId)) setActiveAction(null);
+    sel.clear();
+    await Promise.all(meshBatch(() => ids.map(commitActionDelete)));
+  };
+  const menuItems = (id: string): ContextMenuItem[] => {
+    const list = actionsFor(id);
+    const n = list.length;
+    const out: ContextMenuItem[] = [];
+    if (list.some((a) => !a.enabled))
+      out.push({
+        kind: 'item',
+        label:
+          n > 1 ? t('selection.enableN', { count: n }) : t('selection.enable'),
+        onClick: () => setEnabled(list, true),
+      });
+    if (list.some((a) => a.enabled))
+      out.push({
+        kind: 'item',
+        label:
+          n > 1
+            ? t('selection.disableN', { count: n })
+            : t('selection.disable'),
+        onClick: () => setEnabled(list, false),
+      });
+    out.push(
+      { kind: 'divider' },
+      {
+        kind: 'item',
+        danger: true,
+        label:
+          n > 1 ? t('selection.deleteN', { count: n }) : t('selection.delete'),
+        onClick: () => void deleteMany(list),
+      }
+    );
+    return out;
+  };
+
   return (
     <div
       style={{
@@ -327,6 +422,25 @@ export function ActionsPanel({
             tip={t('help.overview')}
             size={12}
           />
+          {sel.ids.length > 1 && (
+            <span
+              role="status"
+              style={{
+                fontSize: 11,
+                color: '#8ab',
+                display: 'flex',
+                alignItems: 'center',
+              }}
+            >
+              {t('selection.count', { count: sel.ids.length })}
+              <HelpButton
+                topic="actions"
+                anchor="select-several"
+                tip={t('selection.help')}
+                size={12}
+              />
+            </span>
+          )}
         </div>
         <select
           className="vs-action-grouping"
@@ -342,8 +456,40 @@ export function ActionsPanel({
           ))}
         </select>
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems(menu.id)}
+          onClose={() => setMenu(null)}
+        />
+      )}
       <div
+        className="vs-action-list"
+        tabIndex={-1}
+        onClick={(e) => {
+          // A click on empty space clears the selection.
+          if (!(e.target as HTMLElement).closest('.ac-row, button, select'))
+            sel.clear();
+        }}
+        onKeyDown={(e) => {
+          if ((e.target as HTMLElement).closest('input, select, textarea'))
+            return;
+          if (e.key === 'Escape' && sel.ids.length) {
+            e.stopPropagation();
+            sel.clear();
+          } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+            e.preventDefault();
+            sel.selectAll();
+          } else if (e.key === 'Delete' && sel.ids.length) {
+            // The actions, not the selected scene element.
+            e.preventDefault();
+            e.stopPropagation();
+            void deleteMany(actionsFor(sel.ids[0]!));
+          }
+        }}
         style={{
+          outline: 'none',
           flex: 1,
           overflowY: 'auto',
           padding: 8,
@@ -429,7 +575,18 @@ export function ActionsPanel({
                     action={a}
                     graph={graphs[a.id]}
                     selected={a.id === activeId}
+                    picked={sel.isSelected(a.id)}
                     onSelect={() => setActiveAction(a.id)}
+                    onPick={(e) => {
+                      sel.onItemClick(e, a.id);
+                      if (!(e.ctrlKey || e.metaKey || e.shiftKey))
+                        setActiveAction(a.id);
+                    }}
+                    onMenu={(e) => {
+                      e.preventDefault();
+                      sel.ensureSelected(a.id);
+                      setMenu({ x: e.clientX, y: e.clientY, id: a.id });
+                    }}
                   />
                 </RenderBoundary>
               ))}

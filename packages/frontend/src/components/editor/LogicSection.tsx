@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   commitLogicCreate,
-  commitLogicDelete,
+  commitLogicPaste,
   commitLogicPatch,
 } from '../../mesh/logicWrites';
+import { useLogicSelection } from '../../hooks/useLogicSelection';
 import { useEditorStore } from '../../store/editorStore';
 import { type LogicRecord } from '../../api/client';
-import { copyToClipboard, pasteFromClipboard } from '../../clipboard';
-import { ContextMenu, type ContextMenuItem } from './ContextMenu';
+import { pasteFromClipboard, clipboardItems } from '../../clipboard';
+import { ContextMenu } from './ContextMenu';
 import { HelpButton } from '../../help/HelpButton';
-import { useConfirm, usePrompt } from '../DialogProvider';
+import { usePrompt } from '../DialogProvider';
 import { useLogicRecords } from '../../mesh/hooks';
 
 /** Inline, expandable list of standalone logic attached to a single scene
@@ -32,13 +33,11 @@ export function LogicSection({
   onCount?: (n: number) => void;
 }) {
   const { t } = useTranslation('signalGraph');
-  const confirm = useConfirm();
   const prompt = usePrompt();
   const setActiveLogic = useEditorStore((s) => s.setActiveLogic);
   const activeLogicId = useEditorStore((s) => s.activeLogicId);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteLogic = clipboardPayload?.kind === 'graph';
+  const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
 
   // Fed from the mesh replica. This used to be local state refreshed by a
   // 3-second REST poll, which is why another tab's edit took up to 3s to show
@@ -56,6 +55,9 @@ export function LogicSection({
         .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')),
     [allLogic, owner.kind, owner.id]
   );
+  const order = useMemo(() => logic.map((g) => g.id), [logic]);
+  // Several graphs, also across owners (multi-select step 9).
+  const logicSel = useLogicSelection(order);
   /** Open context menu state. Null when no menu is currently up. */
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
@@ -93,23 +95,6 @@ export function LogicSection({
     onCount?.(logic.length);
   }, [logic.length, onCount]);
 
-  const handleDelete = async (g: LogicRecord) => {
-    if (
-      !(await confirm({
-        message: t('logic.confirmDelete', { name: g.name }),
-        confirmLabel: t('common:actions.delete'),
-        danger: true,
-      }))
-    )
-      return;
-    try {
-      await commitLogicDelete(g.id);
-      if (activeLogicId === g.id) setActiveLogic(null);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failDelete'));
-    }
-  };
-
   const handleToggleEnabled = async (g: LogicRecord) => {
     try {
       commitLogicPatch(g.id, { enabled: !g.enabled });
@@ -123,36 +108,21 @@ export function LogicSection({
   // tab in the left dock) returns to the viewport.
   const openLogic = (id: string) => setActiveLogic(id);
 
-  const handleCopy = async (g: LogicRecord) => {
-    // LogicRecord.descriptor lacks the wrapper fields (id, label, readonly)
-    // that the canvas expects internally, but those are reconstructed on
-    // paste — we only need the nodes + edges + name.
-    await copyToClipboard(
-      {
-        kind: 'graph',
-        name: g.name,
-        descriptor: g.descriptor,
-        sourceOwnerKind: owner.kind === 'node' ? 'scene_node' : 'compose_layer',
-      },
-      setClipboard
-    );
-  };
-
   const handlePaste = async () => {
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
       // Name and descriptor land in one committed write, so a paste is a
       // single undoable action rather than the create + PUT pair it used to be.
-      const created = await commitLogicCreate(
+      const created = await commitLogicPaste(
         {
           kind: owner.kind === 'node' ? 'scene_node' : 'compose_layer',
           id: owner.id,
         },
-        payload.name,
-        payload.descriptor
+        items
       );
-      openLogic(created.id);
+      if (created.length === 1) openLogic(created[0]!.id);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('logic.failPaste'));
     }
@@ -191,6 +161,8 @@ export function LogicSection({
         return (
           <div
             key={g.id}
+            className="vs-logic-row"
+            aria-selected={logicSel.sel.isSelected(g.id)}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -199,11 +171,16 @@ export function LogicSection({
               borderBottom: '1px solid #1a1a1a',
               fontSize: 12,
               cursor: 'pointer',
-              background: isActive ? '#1a3a5a' : 'transparent',
+              background: isActive
+                ? '#1a3a5a'
+                : logicSel.sel.isSelected(g.id)
+                  ? '#1c2a36'
+                  : 'transparent',
             }}
-            onClick={() => openLogic(g.id)}
+            onClick={(e) => logicSel.onRowClick(e, g.id, () => openLogic(g.id))}
             onContextMenu={(e) => {
               e.preventDefault();
+              logicSel.onRowMenu(g.id);
               setCtxMenu({ x: e.clientX, y: e.clientY, graph: g });
             }}
           >
@@ -304,44 +281,9 @@ export function LogicSection({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={buildLogicRowMenu({
-            graph: ctxMenu.graph,
-            t,
-            onCopy: () => void handleCopy(ctxMenu.graph),
-            onToggleEnabled: () => handleToggleEnabled(ctxMenu.graph),
-            onDelete: () => handleDelete(ctxMenu.graph),
-          })}
+          items={logicSel.menuFor(ctxMenu.graph.id)}
         />
       )}
     </div>
   );
-}
-
-/** Build the per-graph-row menu. Pulled out so the same shape is reused
- *  (and trivially extended) without inlining a 30-line array literal at the
- *  call site. */
-function buildLogicRowMenu(args: {
-  graph: LogicRecord;
-  t: (key: string) => string;
-  onCopy: () => void;
-  onToggleEnabled: () => void;
-  onDelete: () => void;
-}): ContextMenuItem[] {
-  return [
-    { kind: 'item', label: args.t('logic.ctxCopy'), onClick: args.onCopy },
-    {
-      kind: 'item',
-      label: args.graph.enabled
-        ? args.t('logic.disable')
-        : args.t('logic.enable'),
-      onClick: args.onToggleEnabled,
-    },
-    { kind: 'divider' },
-    {
-      kind: 'item',
-      label: args.t('logic.ctxDelete'),
-      onClick: args.onDelete,
-      danger: true,
-    },
-  ];
 }

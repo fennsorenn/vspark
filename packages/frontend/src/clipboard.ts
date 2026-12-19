@@ -10,6 +10,10 @@
  *
  * Both surfaces hold a discriminated `ClipboardPayload` union plus a wrapper
  * tag so foreign clipboard contents are ignored cleanly.
+ *
+ * Several copied items of one kind (multi-select step 9: graphs, behaviors,
+ * effects) travel as `{ kind: 'many', items }`; paste sites read either form
+ * through `clipboardItems`.
  */
 import type {
   GraphDescriptor,
@@ -60,20 +64,42 @@ export type ClipboardPayload =
       sourceOwnerKind: 'scene_node' | 'compose_layer';
     };
 
+/** What the clipboard holds: one item, or several items of one kind. */
+export type ClipboardContent =
+  | ClipboardPayload
+  | { kind: 'many'; items: ClipboardPayload[] };
+
 export type ClipboardKind = ClipboardPayload['kind'];
+
+/** The items of `kind` on the clipboard — one, several, or none. */
+export function clipboardItems<K extends ClipboardKind>(
+  p: ClipboardContent | null | undefined,
+  kind: K
+): Extract<ClipboardPayload, { kind: K }>[] {
+  if (!p) return [];
+  const all = p.kind === 'many' ? p.items : [p];
+  return all.filter(
+    (x): x is Extract<ClipboardPayload, { kind: K }> => x.kind === kind
+  );
+}
+
+/** One item as it is, several as a `many` entry. */
+export function clipboardOf(items: ClipboardPayload[]): ClipboardContent {
+  return items.length === 1 ? items[0]! : { kind: 'many', items };
+}
 
 const WRAPPER_TAG = 'vspark.clipboard.v1';
 
 interface Wrapper {
   vspark: typeof WRAPPER_TAG;
-  payload: ClipboardPayload;
+  payload: ClipboardContent;
 }
 
 /** Serialise a payload and best-effort write to the OS clipboard.
  *  Returns the JSON so the caller can also stash it in memory.
  *  OS-clipboard failures are non-fatal: the in-memory mirror still works. */
 export async function writeClipboard(
-  payload: ClipboardPayload
+  payload: ClipboardContent
 ): Promise<string> {
   const wrapper: Wrapper = { vspark: WRAPPER_TAG, payload };
   const json = JSON.stringify(wrapper);
@@ -87,7 +113,7 @@ export async function writeClipboard(
 
 /** Read + parse the OS clipboard. Returns null when the clipboard is empty,
  *  unreadable, or holds something that isn't a vspark payload. */
-export async function readClipboard(): Promise<ClipboardPayload | null> {
+export async function readClipboard(): Promise<ClipboardContent | null> {
   try {
     const text = await navigator.clipboard.readText();
     return parseClipboardJson(text);
@@ -100,9 +126,9 @@ export async function readClipboard(): Promise<ClipboardPayload | null> {
  *  Returns the parsed payload echoed back. Callers can ignore the return
  *  value; it's there to make optimistic UI ("you copied 3 nodes") trivial. */
 export async function copyToClipboard(
-  payload: ClipboardPayload,
-  setMemoryClipboard: (p: ClipboardPayload | null) => void
-): Promise<ClipboardPayload> {
+  payload: ClipboardContent,
+  setMemoryClipboard: (p: ClipboardContent | null) => void
+): Promise<ClipboardContent> {
   await writeClipboard(payload);
   setMemoryClipboard(payload);
   return payload;
@@ -112,8 +138,8 @@ export async function copyToClipboard(
  *  but fall back to an async OS-clipboard read so paste works across page
  *  reloads. Returns null when neither has anything usable. */
 export async function pasteFromClipboard(
-  memoryClipboard: ClipboardPayload | null
-): Promise<ClipboardPayload | null> {
+  memoryClipboard: ClipboardContent | null
+): Promise<ClipboardContent | null> {
   if (memoryClipboard) return memoryClipboard;
   return readClipboard();
 }
@@ -121,12 +147,12 @@ export async function pasteFromClipboard(
 /** Parse the in-memory string form (used when we wrote a JSON snapshot to
  *  the store at copy-time but the OS read failed). Exposed for testing /
  *  fallbacks. */
-export function parseClipboardJson(text: string): ClipboardPayload | null {
+export function parseClipboardJson(text: string): ClipboardContent | null {
   if (!text) return null;
   try {
     const obj = JSON.parse(text) as Partial<Wrapper>;
     if (obj?.vspark !== WRAPPER_TAG) return null;
-    const p = obj.payload as ClipboardPayload | undefined;
+    const p = obj.payload as ClipboardContent | undefined;
     if (!p || typeof p !== 'object' || !('kind' in p)) return null;
     return p;
   } catch {

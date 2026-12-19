@@ -5,7 +5,13 @@
  * with its looks, then the built-in looks. Clicking a theme or a look opens
  * it in the look editor on the right.
  */
-import { useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
@@ -27,8 +33,23 @@ import { useConfirm, usePrompt } from '../DialogProvider';
 import { importTheme } from '../../mesh/themeFiles';
 import { useNotice, useRemoveChooser } from './LookEditorPanel';
 import { ThemeFromElementsDialog } from './ThemeFromElementsDialog';
-import { createTheme, moveTheme, useLooks, useThemes } from '../../mesh/looks';
-import { builtinLooksOf, duplicateLook } from '../../mesh/lookActions';
+import {
+  createTheme,
+  ensureOwnTheme,
+  moveTheme,
+  setLookField,
+  useLooks,
+  useThemes,
+} from '../../mesh/looks';
+import {
+  builtinLooksOf,
+  duplicateLook,
+  elementsUsingLooks,
+  removeLooksWithUses,
+} from '../../mesh/lookActions';
+import { useListSelection } from '../../hooks/useListSelection';
+import { meshBatch } from '../../mesh/peer';
+import { ContextMenu, type ContextMenuItem } from '../editor/ContextMenu';
 import { useKindLabel, useLookName } from './LookPicker';
 import { DND_LOOK } from '../editor/dnd';
 
@@ -51,14 +72,25 @@ const iconBtn: CSSProperties = {
   display: 'flex',
 };
 
-function LookChip({ look, selected }: { look: Look; selected: boolean }) {
+function LookChip({
+  look,
+  selected,
+  onPick,
+  onMenu,
+}: {
+  look: Look;
+  selected: boolean;
+  /** A click: a plain one opens the look, Ctrl/Shift select (step 9). */
+  onPick: (e: React.MouseEvent) => void;
+  onMenu: (e: React.MouseEvent) => void;
+}) {
   const { t } = useTranslation('looks');
   const name = useLookName();
-  const editLook = useEditorStore((s) => s.editLook);
   return (
     <button
       type="button"
       className="vs-looks-look"
+      aria-selected={selected}
       style={chip(selected)}
       draggable
       title={t('dock.lookTip', {
@@ -68,7 +100,8 @@ function LookChip({ look, selected }: { look: Look; selected: boolean }) {
         e.dataTransfer.effectAllowed = 'copy';
         e.dataTransfer.setData(DND_LOOK, look.id);
       }}
-      onClick={() => editLook({ kind: 'look', id: look.id })}
+      onClick={onPick}
+      onContextMenu={onMenu}
     >
       {name(look)}
     </button>
@@ -144,10 +177,183 @@ export function LooksLibrary() {
     editLook({ kind: 'look', id: look.id });
   };
   const builtinKinds = [...new Set(BUILTIN_LOOKS.map((l) => l.kind))];
+  const lookName = useLookName();
+
+  // ── Several looks (multi-select step 9) ──────────────────────────────────
+  const ownOf = (themeId: string) =>
+    looks
+      .filter((l) => l.themeId === themeId)
+      .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
+  // The chips in visual order: each theme's looks, then the built-ins.
+  const ordered = useMemo<Look[]>(
+    () => [
+      ...themes.flatMap((th) =>
+        looks
+          .filter((l) => l.themeId === th.id)
+          .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1))
+      ),
+      ...builtinKinds.flatMap((k) => BUILTIN_LOOKS.filter((l) => l.kind === k)),
+    ],
+    // builtinKinds is derived from a constant.
+    [themes, looks]
+  );
+  const order = useMemo(() => ordered.map((l) => l.id), [ordered]);
+  const sel = useListSelection('look', order);
+  const pruneSelection = useEditorStore((s) => s.pruneSelection);
+  useEffect(() => {
+    const shown = new Set(order);
+    pruneSelection('look', (id) => shown.has(id));
+  }, [order, pruneSelection]);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(
+    null
+  );
+  /** The looks an action on `id` covers: the selection when `id` is in it. */
+  const looksFor = (id: string): Look[] => {
+    const ids = sel.isSelected(id) ? sel.ids : [id];
+    return ids
+      .map((x) => ordered.find((l) => l.id === x))
+      .filter((l): l is Look => !!l);
+  };
+  /** Built-in looks have no theme; they can't be moved or deleted. */
+  const ownLooks = (ls: Look[]) => ls.filter((l) => !!l.themeId);
+  const pick = (e: React.MouseEvent, look: Look) => {
+    sel.onItemClick(e, look.id);
+    if (!(e.ctrlKey || e.metaKey || e.shiftKey))
+      editLook({ kind: 'look', id: look.id });
+  };
+  const openMenu = (e: React.MouseEvent, look: Look) => {
+    e.preventDefault();
+    sel.ensureSelected(look.id);
+    setMenu({ x: e.clientX, y: e.clientY, id: look.id });
+  };
+  /** Copies of the looks, each in its own theme (a built-in one in the
+   *  project's own theme) — one undo step. */
+  const duplicateMany = async (ls: Look[]) => {
+    const own = ls.some((l) => !l.themeId)
+      ? await ensureOwnTheme(t('dock.ownThemeName'))
+      : null;
+    const made = await Promise.all(
+      meshBatch(() =>
+        ls.map((l) =>
+          duplicateLook(
+            l,
+            l.themeId ?? own!.id,
+            t('editor.copyName', { name: lookName(l) })
+          )
+        )
+      )
+    );
+    sel.clear();
+    if (made.length === 1) editLook({ kind: 'look', id: made[0]!.id });
+  };
+  const moveMany = (ls: Look[], themeId: string) =>
+    meshBatch(() => {
+      for (const l of ownLooks(ls))
+        if (l.themeId !== themeId) setLookField(l.id, 'themeId', themeId);
+    });
+  /** Delete the looks: one question — the keep/switch choice when elements
+   *  use them, else a confirmation. One undo step. */
+  const deleteMany = async (ls: Look[]) => {
+    const own = ownLooks(ls);
+    if (own.length === 0) return;
+    const ids = own.map((l) => l.id);
+    if (elementsUsingLooks(new Set(ids)).length === 0) {
+      const ok = await confirm({
+        title: t('selection.confirmTitle'),
+        message:
+          own.length === 1
+            ? t('selection.confirmOne', { name: lookName(own[0]!) })
+            : t('selection.confirmMany', { count: own.length }),
+        confirmLabel: t('selection.confirmLabel'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    if (!(await removeLooksWithUses({ lookIds: ids }, removeChooser))) return;
+    if (editing?.kind === 'look' && ids.includes(editing.id)) editLook(null);
+    sel.clear();
+  };
+  const menuItems = (id: string): ContextMenuItem[] => {
+    const ls = looksFor(id);
+    const own = ownLooks(ls);
+    const out: ContextMenuItem[] = [
+      {
+        kind: 'item',
+        label:
+          ls.length > 1
+            ? t('selection.duplicateN', { count: ls.length })
+            : t('selection.duplicate'),
+        onClick: () => void duplicateMany(ls),
+      },
+    ];
+    if (own.length && themes.length > 1)
+      out.push({
+        kind: 'submenu',
+        label:
+          own.length > 1
+            ? t('selection.moveToN', { count: own.length })
+            : t('selection.moveTo'),
+        items: themes.map((th) => ({
+          kind: 'item' as const,
+          label: th.name || t('dock.unnamed'),
+          onClick: () => moveMany(own, th.id),
+        })),
+      });
+    if (own.length)
+      out.push(
+        { kind: 'divider' },
+        {
+          kind: 'item',
+          danger: true,
+          label:
+            own.length > 1
+              ? t('selection.deleteN', { count: own.length })
+              : t('selection.delete'),
+          onClick: () => void deleteMany(ls),
+        }
+      );
+    return out;
+  };
+  const chipFor = (l: Look) => (
+    <LookChip
+      key={l.id}
+      look={l}
+      selected={
+        sel.isSelected(l.id) ||
+        (editing?.kind === 'look' && editing.id === l.id)
+      }
+      onPick={(e) => pick(e, l)}
+      onMenu={(e) => openMenu(e, l)}
+    />
+  );
 
   return (
     <div
+      className="vs-looks-list"
+      tabIndex={-1}
+      onClick={(e) => {
+        // A click on empty space clears the selection.
+        if (!(e.target as HTMLElement).closest('button, select, input'))
+          sel.clear();
+      }}
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest('input, select, textarea'))
+          return;
+        if (e.key === 'Escape' && sel.ids.length) {
+          e.stopPropagation();
+          sel.clear();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          sel.selectAll();
+        } else if (e.key === 'Delete' && sel.ids.length) {
+          // The looks, not the selected scene element.
+          e.preventDefault();
+          e.stopPropagation();
+          void deleteMany(looksFor(sel.ids[0]!));
+        }
+      }}
       style={{
+        outline: 'none',
         flex: 1,
         minHeight: 0,
         overflowY: 'auto',
@@ -237,17 +443,36 @@ export function LooksLibrary() {
         />
         <span style={{ color: '#777' }}>{t('dock.orderHint')}</span>
         <div style={{ flex: 1 }} />
+        {sel.ids.length > 1 && (
+          <span
+            role="status"
+            style={{ color: '#8ab', display: 'flex', alignItems: 'center' }}
+          >
+            {t('selection.count', { count: sel.ids.length })}
+            <HelpButton
+              topic="looks"
+              anchor="select-several"
+              tip={t('selection.help')}
+            />
+          </span>
+        )}
         <HelpButton topic="looks" anchor="dock" tip={t('dock.help')} />
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems(menu.id)}
+          onClose={() => setMenu(null)}
+        />
+      )}
 
       {themes.length === 0 && (
         <div style={{ color: '#777' }}>{t('dock.empty')}</div>
       )}
 
       {themes.map((theme, i) => {
-        const own = looks
-          .filter((l) => l.themeId === theme.id)
-          .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
+        const own = ownOf(theme.id);
         const selected = editing?.kind === 'theme' && editing.id === theme.id;
         return (
           <div
@@ -329,13 +554,7 @@ export function LooksLibrary() {
               </button>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {own.map((l) => (
-                <LookChip
-                  key={l.id}
-                  look={l}
-                  selected={editing?.kind === 'look' && editing.id === l.id}
-                />
-              ))}
+              {own.map(chipFor)}
               <select
                 className="vs-looks-add-look"
                 value=""
@@ -371,13 +590,7 @@ export function LooksLibrary() {
           <span style={{ color: '#777', width: 110, fontSize: 11 }}>
             {kindLabel(kind)}
           </span>
-          {BUILTIN_LOOKS.filter((l) => l.kind === kind).map((l) => (
-            <LookChip
-              key={l.id}
-              look={l}
-              selected={editing?.kind === 'look' && editing.id === l.id}
-            />
-          ))}
+          {BUILTIN_LOOKS.filter((l) => l.kind === kind).map(chipFor)}
         </div>
       ))}
     </div>

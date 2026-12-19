@@ -51,7 +51,14 @@
     "failToggle": "Logik konnte nicht umgeschaltet werden",
     "failPaste": "Logik konnte nicht eingefügt werden",
     "ctxCopy": "Graph kopieren",
-    "ctxDelete": "Löschen"
+    "ctxDelete": "Löschen",
+    "selection": {
+      "copyN": "{{count}} Graphen kopieren",
+      "enableN": "{{count}} Graphen aktivieren",
+      "disableN": "{{count}} Graphen deaktivieren",
+      "deleteN": "{{count}} Graphen löschen",
+      "confirmMany": "{{count}} Graphen löschen?"
+    }
   },
   "help": {
     "nodes": "Knoten im Logik-Canvas kennenlernen",

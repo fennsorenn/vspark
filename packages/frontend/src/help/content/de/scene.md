@@ -82,6 +82,20 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
   Original gesetzt, und die Kopien sind danach ausgewählt. Teile eines
   Widgets werden nicht einzeln dupliziert.
 
+## Mehrere Verhalten oder Effekte {#select-components}
+
+Unter den Knoten im Baum wählst du mit **Strg**-Klick (**⌘** auf dem Mac)
+mehrere Verhalten aus – auch unter verschiedenen Knoten, zum Beispiel
+*Atmung* auf all deinen Avataren –, mit **Umschalt**-Klick einen Bereich.
+Kamera-Effekte funktionieren genauso; Verhalten und Effekte werden getrennt
+ausgewählt. Rechtsklicke eines davon, um alle zu **kopieren**, zu
+**aktivieren**, zu **deaktivieren** oder zu **entfernen**; beim Entfernen
+mehrerer wird einmal nachgefragt, und ein **Strg+Z** holt sie zurück.
+
+Um kopierte Verhalten oder Effekte einzufügen, öffne **+ Hinzufügen…** unter
+dem Knoten, auf den sie sollen, und wähle **Einfügen**. Eine Kamera hat jeden
+Effekt nur einmal, daher werden Effekte übersprungen, die sie schon hat.
+
 ## Kameras {#cameras}
 
 Die Kamera bestimmt, was deine Zuschauer sehen. Du kannst sie positionieren, auf

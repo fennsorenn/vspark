@@ -15,7 +15,13 @@ export type SelectionKind =
   | 'scene_node'
   | 'compose_layer'
   | 'asset'
-  | 'track_clip';
+  | 'track_clip'
+  | 'preset'
+  | 'look'
+  | 'action'
+  | 'logic'
+  | 'behavior'
+  | 'camera_effect';
 
 export interface ListSelection {
   /** The selected ids, in the order they were added. */

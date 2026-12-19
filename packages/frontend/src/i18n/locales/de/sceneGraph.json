@@ -11,7 +11,11 @@
     "add": "+ Hinzufügen…",
     "addClip": "Neuer Clip",
     "addLogic": "Neuer Logikgraph",
-    "empty": "Noch nichts hinzugefügt"
+    "empty": "Noch nichts hinzugefügt",
+    "pasteBehaviors_one": "Verhalten einfügen",
+    "pasteBehaviors_other": "{{count}} Verhalten einfügen",
+    "pasteEffects_one": "Effekt einfügen",
+    "pasteEffects_other": "{{count}} Effekte einfügen"
   },
   "collab": {
     "badgeSharing": "Du teilst diese Szene",
@@ -73,7 +77,14 @@
     "enable": "Aktivieren",
     "ctxCopy": "Verhalten kopieren",
     "ctxRemove": "Verhalten entfernen",
-    "failPaste": "Logik konnte nicht eingefügt werden"
+    "failPaste": "Logik konnte nicht eingefügt werden",
+    "selection": {
+      "copyN": "{{count}} Verhalten kopieren",
+      "enableN": "{{count}} Verhalten aktivieren",
+      "disableN": "{{count}} Verhalten deaktivieren",
+      "removeN": "{{count}} Verhalten entfernen",
+      "confirmMany": "{{count}} Verhalten entfernen?"
+    }
   },
   "effects": {
     "header": "Effekte",
@@ -84,7 +95,14 @@
     "ctxCopy": "Effekt kopieren",
     "ctxRemove": "Effekt entfernen",
     "disable": "Deaktivieren",
-    "enable": "Aktivieren"
+    "enable": "Aktivieren",
+    "selection": {
+      "copyN": "{{count}} Effekte kopieren",
+      "enableN": "{{count}} Effekte aktivieren",
+      "disableN": "{{count}} Effekte deaktivieren",
+      "removeN": "{{count}} Effekte entfernen",
+      "confirmMany": "{{count}} Effekte entfernen?"
+    }
   },
   "camera": {
     "previewEnable": "Effekte im Ansichtsfenster vorschauen",

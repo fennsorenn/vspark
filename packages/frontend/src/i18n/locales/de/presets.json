@@ -41,7 +41,8 @@
     "saving": "Speichern…"
   },
   "help": {
-    "presets": "Speichere jeden Knoten oder jede Ebene als wiederverwendbare Vorlage und füge sie mit einem Klick in jede Szene ein."
+    "presets": "Speichere jeden Knoten oder jede Ebene als wiederverwendbare Vorlage und füge sie mit einem Klick in jede Szene ein.",
+    "selectSeveral": "Wähle mehrere Kacheln aus, um sie gemeinsam zu verwenden, zu exportieren, zu verschieben oder zu löschen."
   },
   "theme": {
     "add": "Theme",
@@ -54,5 +55,18 @@
   "dragHint": "Auf ein Theme oder das Projekt ziehen, um die Vorlage dorthin zu verschieben – mit gedrückter Strg-Taste wird sie kopiert.",
   "sections": {
     "emptyTheme": "Vorlagen hierher ziehen, um sie in dieses Theme zu verschieben – mit gedrückter Strg-Taste werden sie kopiert."
+  },
+  "selection": {
+    "useN": "{{count}} Vorlagen verwenden",
+    "exportN": "{{count}} Vorlagen exportieren",
+    "addToTheme": "Zu Theme hinzufügen",
+    "addToThemeN": "{{count}} zu einem Theme hinzufügen",
+    "delete": "Löschen",
+    "deleteN": "{{count}} Vorlagen löschen",
+    "confirmTitle": "Vorlagen löschen?",
+    "confirmOne": "„{{name}}“ löschen?",
+    "confirmMany": "{{count}} Vorlagen löschen?",
+    "noUndo": "Im Projekt gespeicherte Vorlagen lassen sich nicht mit Rückgängig zurückholen.",
+    "confirmLabel": "Löschen"
   }
 }

@@ -110,7 +110,9 @@ vi.mock('../src/sync/remoteEdit', () => ({
 }));
 
 // Clipboard helpers
-vi.mock('../src/clipboard', () => ({
+vi.mock('../src/clipboard', async (importOriginal) => ({
+  // The pure helpers (clipboardItems, clipboardOf) stay real.
+  ...(await importOriginal<typeof import('../src/clipboard')>()),
   copyToClipboard: vi.fn().mockResolvedValue(undefined),
   pasteFromClipboard: vi.fn().mockResolvedValue(null),
 }));
