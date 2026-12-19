@@ -82,6 +82,20 @@ du einen Wert oder den Code geändert hast) speichert, was das Element zeigt,
 als neues Design im eigenen Theme deines Projekts – **Meine Designs** – und
 stellt das Element darauf um.
 
+### Mehrere Designs auswählen {#select-several}
+
+Mit **Strg**-Klick (**⌘** auf dem Mac) wählst du mehrere Designs aus, mit
+**Umschalt**-Klick einen Bereich, mit **Strg+A** alle; **Esc** hebt die
+Auswahl auf. Rechtsklicke eines davon:
+
+- **Duplizieren** legt von jedem eine Kopie im selben Theme an (die Kopie
+  eines mitgelieferten Designs kommt in **Meine Designs**).
+- **Verschieben nach** verschiebt sie in ein anderes Theme.
+- **Löschen** (oder die **Entf**-Taste) entfernt sie. Nutzen Elemente sie,
+  wirst du einmal gefragt, ob diese ihr Aussehen behalten oder auf ein anderes
+  Design wechseln. Mitgelieferte Designs lassen sich nicht verschieben oder
+  löschen. Ein Rückgängig holt alles zurück.
+
 ## Themes {#themes}
 
 Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:

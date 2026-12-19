@@ -239,5 +239,19 @@
     "used": "Noch in Verwendung:",
     "keep": "Im Projekt behalten",
     "delete": "Mit dem Theme löschen"
+  },
+  "selection": {
+    "count": "{{count}} ausgewählt",
+    "help": "Wähle mehrere Designs aus, um sie gemeinsam zu duplizieren, zu verschieben oder zu löschen.",
+    "duplicate": "Duplizieren",
+    "duplicateN": "{{count}} Designs duplizieren",
+    "moveTo": "Verschieben nach",
+    "moveToN": "{{count}} Designs verschieben nach",
+    "delete": "Löschen",
+    "deleteN": "{{count}} Designs löschen",
+    "confirmTitle": "Designs löschen?",
+    "confirmOne": "„{{name}}“ löschen?",
+    "confirmMany": "{{count}} Designs löschen?",
+    "confirmLabel": "Löschen"
   }
 }
