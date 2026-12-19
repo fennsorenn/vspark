@@ -1,8 +1,9 @@
 # Plan: App-wide multi-selection
 
-> **Status:** adoption steps 1–8 done (steps 1–4 merged into `dev` 2026-12-17; step 5
+> **Status:** adoption steps 1–9 done (steps 1–4 merged into `dev` 2026-12-17; step 5
 > merged in `6d65eef1`, step 6 in `075400ca`, step 7 in `84e95347`, all 2026-12-17;
-> step 8 merged in `980df0f1` and `12c9cbb0`, 2026-12-18). Step 9 (further lists, Q7 answered 2026-12-19) planned.
+> step 8 merged in `980df0f1` and `12c9cbb0`, 2026-12-18; step 9 — further lists, Q7
+> answered 2026-12-19 — merged in `0c0f3523`, 2026-12-19).
 
 > Branch: `feature/multi-select` (suggested)
 > Drafted 2026-12-17; the user answered most open questions the same day (recorded as
@@ -335,7 +336,7 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
      `sameKindEdits.ts`) + `mixedValues.tsx`. See
      [frontend.md](../modules/frontend.md#multi-selection--storelistselectionts).
 
-9. **Further lists: presets, Looks, actions, logic graphs, behaviors / effects** — planned.
+9. **Further lists: presets, Looks, actions, logic graphs, behaviors / effects** — **Done.**
 
    **[decided]** (user, 2026-12-19, Q7): all of them — preset cards, Looks, behaviors /
    effects, logic graphs, actions. **[decided]** (user, 2026-12-19): one selection of
@@ -359,6 +360,55 @@ Assets dock can keep its set in the slice (kind `asset`) or locally, depending o
    - *Logic graphs* (tree and Graphs tab): enable / disable, copy, delete; action and
      behavior graphs are not deletable on their own.
    - *Behaviors / effects*: enable / disable, copy, remove.
+
+   *As built (2026-12-19; merged in `0c0f3523`).* The proposal above was built as
+   written. New `SelectionKind`s `preset`, `look`, `action`, `logic`, `behavior`,
+   `camera_effect`. Most lists show "N selected" with a `HelpButton` to a
+   `{#select-several}` anchor and handle Esc / Ctrl+A / Delete on their container; bulk
+   writes are one `meshBatch` (one undo step) unless noted.
+   - *Presets* (`0b348c3d`, `PresetLibrary.tsx`). Selection ids `<themeId>/<key>`
+     (theme preset), the preset id (project), `builtin:<id>` (built-in; selectable,
+     never deleted). Card menu (via `ThemeSections` `extraMenuItems` / `onItemMenu` /
+     `menuCount`, plus its own `ContextMenu` for built-in cards): Use N (instantiated
+     one after another over REST), Export N (one `.json` download each), Add to theme
+     (project presets; theme asked once; one batch), Move to / Copy to, Delete N
+     (confirm once; theme presets undoable, project presets deleted over REST and not
+     undoable — the dialog says so). Dragging a selected card carries a `DND_PRESET`
+     array of `PresetSource`. See [presets.md](../modules/presets.md#selecting-several-presets).
+   - *Context menus* (`abd0e4fc`). `ContextMenu.tsx` clamps itself into the window
+     (opens left / up near the edges); a pre-existing bug the longer bottom-dock menus
+     hit.
+   - *Looks* (`cb8f9139`, `LooksLibrary.tsx`). New chip menu: Duplicate N (into each
+     look's theme, built-ins into the own theme; one batch), Move to theme, Delete N
+     (confirm when unused, else the keep/switch chooser once). `removeLooksWithUses`
+     takes `{ lookIds }` and does the keep/switch changes and the removal in one batch
+     (also for a theme or a single look — previously two undo steps). Themes are not
+     selectable. See [looks.md](../modules/looks.md#selecting-several-looks).
+   - *Actions* (`c54426e0`, `ActionsPanel.tsx`). New row menu: Enable N / Disable N /
+     Delete N (confirm once; each action removed with its graph; one batch). Rows carry
+     `aria-selected` (multi) beside `aria-pressed` (open). See
+     [actions.md](../modules/actions.md#selecting-several-actions).
+   - *Logic graphs and the clipboard* (`ffa47a57`). `hooks/useLogicSelection.ts`,
+     shared by `LogicSection` (tree) and `LogicListPanel` (Graphs tab); only graphs
+     owned by a scene node, compose layer or the project are selectable. Menu Copy N /
+     Enable N / Disable N / Delete N. The clipboard holds several items
+     (`ClipboardContent`, a `{ kind: 'many', items }` wrapper — an implementation
+     choice by the agent; the user decided only that the clipboard holds several);
+     every graph paste site goes through `mesh/logicWrites.commitLogicPaste` (one
+     batch). See [project-graphs.md](../modules/project-graphs.md#selecting-several-logic-graphs)
+     and [clipboard.md](../modules/clipboard.md#several-items).
+   - *Behaviors / effects* (`7faaa158`). `hooks/useComponentSelection.ts` (kinds
+     `behavior`, `camera_effect`; spans nodes, per the user's decision) in
+     `BehaviorsSection` / `CameraEffectsSection`: Copy N / Enable N / Disable N /
+     Remove N (confirm only for several, as a single remove never asked).
+     `pasteBehaviors` / `pasteEffects` (one batch; effects skip kinds the camera has
+     and duplicates). Paste fix (user decision): the tree's "+ Add…" menu
+     (`MergedSections`) offers "Paste behavior(s)" / "Paste effect(s)". See
+     [scene-graph.md](../modules/scene-graph.md#selecting-several-behaviors-or-effects).
+   - *Observed, not fixed:* behavior / effect rows have no keyboard handling in the
+     tree (its Delete key acts on nodes); the existing behavior menu strings still say
+     "Copy component" / "Remove component".
+   - *Verification:* frontend 1066 tests pass; 98 related e2e specs pass.
 
 ## Files in scope
 

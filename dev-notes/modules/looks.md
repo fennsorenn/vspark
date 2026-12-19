@@ -383,6 +383,26 @@ widgets, 2D and 3D, through their composite marker (`slot: 'widget'`, the look a
 collection and prefix). An element whose look goes switches to the next default for its
 kind, else the kind's first built-in look (an element frame: none).
 
+## Selecting several looks
+
+Multi-select step 9 (`cb8f9139`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)). Selection kind
+`look` in `LooksLibrary` (container `vs-looks-list`); a plain click keeps its old
+meaning, Ctrl/Shift select. Themes are not selectable. A new chip context menu, acting
+on all selected looks when the chip is selected:
+
+- **Duplicate N** — each into its own look's theme, built-ins into the own theme; one
+  batch.
+- **Move to theme**.
+- **Delete N** — a confirmation when no element uses them, else the keep/switch chooser
+  once for all.
+
+`removeLooksWithUses` (`mesh/lookActions.ts`) takes `{ lookIds }` and does the elements'
+keep/switch changes and the removal in one `meshBatch` — also when removing a theme or
+a single look, which previously took two undo steps. Help `looks.md`
+`{#select-several}` (en/de). Tests: `lookActions.test.ts` (one question, one undo); e2e
+`cov-looks-multiselect.spec.ts`.
+
 ## Tests
 
 `shared/test/looks.test.ts`, `backend/test/looks.mesh.test.ts`, frontend

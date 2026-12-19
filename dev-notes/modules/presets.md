@@ -143,6 +143,30 @@ Bottom-dock drawer (one of the editor's `bottomTab` options, alongside Assets an
 
 Preset payloads also flow through the clipboard for copy/paste of scene-node and compose-layer subtrees — see [clipboard.md](clipboard.md). The clipboard path serialises via `POST /api/presets/serialize`, ships the payload in a `ClipboardPayload` of kind `'scene-node'` / `'compose-layer'`, and re-instantiates on paste via `POST /api/presets/instantiate`.
 
+### Selecting several presets
+
+Multi-select step 9 (`0b348c3d`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)). Selection kind
+`preset`; ids are `<themeId>/<key>` for a theme preset, the preset id for a project
+preset, `builtin:<id>` for a built-in. Preset cards had no click action, so a plain click
+selects; Ctrl/Shift extend. The grid (`vs-preset-grid`) handles Esc / Ctrl+A / Delete
+and shows "N selected" with a help button.
+
+Card menu with several selected (theme and project cards through `ThemeSections`
+`extraMenuItems` / `onItemMenu` / `menuCount`; built-in cards, `vs-preset-builtin-card`,
+have their own `ContextMenu`):
+
+- **Use N** — instantiates them one after another over REST. **Export N** — one `.json`
+  download each. (**Decided**, user, 2026-12-19: Use all and Export all.)
+- **Add to theme** (project presets) — the theme is asked once; one `meshBatch`.
+- **Move to / Copy to**.
+- **Delete N** — confirmation once. Theme presets are removed in one batch and are
+  undoable; project presets are deleted over REST and are not undoable, which the
+  dialog says. Built-ins are selectable but never deleted.
+
+Dragging a selected card carries a `DND_PRESET` array of `PresetSource`. Help
+`presets.md` `{#select-several}` (en/de). e2e `e2e/tests/cov-preset-multiselect.spec.ts`.
+
 ## Cross-references
 
 - [scene-graph.md](scene-graph.md) — `scene_nodes` table + bone attachment (the paste-onto-bone target).

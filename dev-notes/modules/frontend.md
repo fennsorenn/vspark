@@ -79,10 +79,12 @@ Actions are standard Zustand setters. Document edits are not store actions; they
 
 ## Multi-selection — `store/listSelection.ts`
 
-Phases 1–8 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
+Steps 1–9 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
 
 - **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
-  'scene_node' | 'compose_layer' | 'asset' | 'track_clip'` (`track_clip` since step 8;
+  'scene_node' | 'compose_layer' | 'asset' | 'track_clip' | 'preset' | 'look' | 'action'
+  | 'logic' | 'behavior' | 'camera_effect'` (the last six since step 9, see *Further
+  lists* below; `track_clip` since step 8;
   `applySelection` keeps `selectedTrackClipId` as its primary and `selectTrackClip` goes
   through `primaryOf`, see [track-clips.md](track-clips.md#selecting-several-clips-and-keyframes)); `ListSelection {ids, anchor, primary}`.
   `selectModeOf(e)` maps a pointer event to a mode: plain click = replace, Ctrl/⌘ =
@@ -113,6 +115,34 @@ tree ([compose.md](compose.md#selecting-several-layers)). The scene tree
 ([scene-graph.md](scene-graph.md#selecting-several-nodes)) calls the store's `select`
 directly with `selectModeOf(e)` and a row order read from the rendered tree, rather
 than `useListSelection`.
+
+**Further lists** (step 9). Users of the same model: preset cards
+([presets.md](presets.md#selecting-several-presets)), Looks
+([looks.md](looks.md#selecting-several-looks)), actions
+([actions.md](actions.md#selecting-several-actions)), logic graphs
+([project-graphs.md](project-graphs.md#selecting-several-logic-graphs)), behaviors and
+camera effects ([scene-graph.md](scene-graph.md#selecting-several-behaviors-or-effects)).
+The pattern they share (proposed by the implementing agent, following steps 1–8; the
+user decided which lists, not the pattern): a plain click keeps its old meaning (open /
+edit the item; preset cards had no click action, so a click selects); Ctrl/Shift
+select; the context menu on a selected item acts on all of them; delete asks once; bulk
+writes are one `meshBatch` (one undo step). Most lists show "N selected" with a
+`HelpButton` to a `{#select-several}` help anchor and handle Esc / Ctrl+A / Delete on
+their container. Two hooks build on `useListSelection` for lists whose items span owners:
+
+- `hooks/useLogicSelection.ts` — kind `logic`, shared by `LogicSection` (tree) and
+  `LogicListPanel` (Graphs tab in `SceneGraph.tsx`).
+- `hooks/useComponentSelection.ts` — kinds `behavior` / `camera_effect`; one selection
+  can span several nodes (**decided**, user, 2026-12-19). Also exports `pasteBehaviors` /
+  `pasteEffects`.
+
+`mesh/hooks.useAllCameraEffects()` (new in step 9) returns every camera effect in the
+replica, used for selections across nodes. `ContextMenu.tsx` clamps itself into the
+window (opens left / up near the edges; `abd0e4fc`).
+
+The clipboard can hold several items since step 9 (**decided**, user, 2026-12-19) —
+`ClipboardContent`, `clipboardItems`, `clipboardOf`; see
+[clipboard.md](clipboard.md#several-items).
 
 The Properties panel for several selected nodes or layers is described under
 *Properties panel for several items* below (step 8; it replaced step 7's
