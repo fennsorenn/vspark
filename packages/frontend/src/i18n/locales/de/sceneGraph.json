@@ -174,7 +174,8 @@
     "failRename": "Logik konnte nicht umbenannt werden",
     "failToggle": "Logik konnte nicht umgeschaltet werden",
     "failDelete": "Logik konnte nicht gelöscht werden",
-    "failPaste": "Logik konnte nicht eingefügt werden"
+    "failPaste": "Logik konnte nicht eingefügt werden",
+    "selectSeveral": "Wähle mehrere Graphen aus, um sie gemeinsam zu kopieren, ein- oder auszuschalten oder zu löschen."
   },
   "palette": {
     "tileTitle": "Klicken zum Hinzufügen oder in die Szene / Ansicht ziehen",

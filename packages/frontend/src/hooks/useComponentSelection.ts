@@ -91,6 +91,10 @@ export interface ComponentSelectionApi {
   /** Before a row's menu opens: select it unless it is already selected. */
   onRowMenu: (id: string) => void;
   menuFor: (id: string) => ContextMenuItem[];
+  /** A key on a focused row: Delete removes it (or the selection it is in),
+   *  Esc clears the selection. Handled keys don't reach the editor's own
+   *  Delete (which would delete the node). */
+  onRowKeyDown: (e: React.KeyboardEvent, id: string) => void;
 }
 
 export function useComponentSelection(
@@ -179,6 +183,16 @@ export function useComponentSelection(
       if (!(e.ctrlKey || e.metaKey || e.shiftKey)) open();
     },
     onRowMenu: (id) => sel.ensureSelected(id),
+    onRowKeyDown: (e, id) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopPropagation();
+        void remove(itemsFor(id));
+      } else if (e.key === 'Escape' && sel.ids.length) {
+        e.stopPropagation();
+        sel.clear();
+      }
+    },
     menuFor: (id) => {
       const list = itemsFor(id);
       const n = list.length;

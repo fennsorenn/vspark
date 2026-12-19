@@ -70,13 +70,13 @@
   "behaviors": {
     "empty": "No behaviors",
     "addButton": "+ Add Behavior",
-    "pasteTitle": "Paste component from clipboard onto this node",
+    "pasteTitle": "Paste a copied behavior onto this node",
     "pasteButton": "⧉ Paste",
     "other": "Other",
     "disable": "Disable",
     "enable": "Enable",
-    "ctxCopy": "Copy component",
-    "ctxRemove": "Remove component",
+    "ctxCopy": "Copy behavior",
+    "ctxRemove": "Remove behavior",
     "failPaste": "Failed to paste logic",
     "selection": {
       "copyN": "Copy {{count}} behaviors",
@@ -174,7 +174,8 @@
     "failRename": "Failed to rename logic",
     "failToggle": "Failed to toggle logic",
     "failDelete": "Failed to delete logic",
-    "failPaste": "Failed to paste logic"
+    "failPaste": "Failed to paste logic",
+    "selectSeveral": "Select several graphs to copy, turn on or off, or delete them together."
   },
   "palette": {
     "tileTitle": "Click to add, or drag onto the scene / viewport",

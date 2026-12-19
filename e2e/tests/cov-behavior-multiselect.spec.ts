@@ -4,7 +4,7 @@
  * behavior on two nodes, "Disable 2 behaviors", "Copy 2 behaviors" and
  * "Paste 2 behaviors" from a third node's "+ Add…" menu, then "Remove 2
  * behaviors" asks once; one undo brings them back. Seeded and read back over
- * REST.
+ * REST. The Delete key on a clicked row removes the behavior, not the node.
  */
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, seedNode } from '../fixtures/seed';
@@ -79,4 +79,16 @@ test('cov-behavior-multiselect: several behaviors across nodes', async ({
       ...(await behaviorsOf(request, b)),
     ])
     .toEqual(['breathing (off)', 'breathing (off)']);
+
+  // The Delete key on a clicked row removes that behavior, not the node.
+  await rows.nth(0).click();
+  await rows.nth(0).press('Delete');
+  await expect
+    .poll(async () => [
+      ...(await behaviorsOf(request, a)),
+      ...(await behaviorsOf(request, b)),
+    ])
+    .toEqual(['breathing (off)']);
+  await expect(node('Ava')).toBeVisible();
+  await expect(node('Bea')).toBeVisible();
 });
