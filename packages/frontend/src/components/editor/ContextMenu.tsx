@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
 /** A single line in a context menu. `divider` renders a hairline separator;
@@ -82,8 +82,23 @@ export function ContextMenu({ x, y, items, onClose, minWidth = 180 }: Props) {
     return () => document.removeEventListener('mousedown', handler);
   }, [onClose]);
 
+  // Keep the menu inside the window: near the right or bottom edge it opens
+  // to the left of / above the anchor instead of running off-screen.
+  const [pos, setPos] = useState({ x, y });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const nx = Math.max(4, Math.min(x, window.innerWidth - r.width - 4));
+    const ny =
+      y + r.height > window.innerHeight - 4
+        ? Math.max(4, window.innerHeight - r.height - 4)
+        : y;
+    setPos({ x: nx, y: ny });
+  }, [x, y, items.length]);
+
   return (
-    <div ref={ref} role="menu" style={menuStyle(x, y, minWidth)}>
+    <div ref={ref} role="menu" style={menuStyle(pos.x, pos.y, minWidth)}>
       {items.map((it, i) => (
         <MenuRow key={i} item={it} onClose={onClose} />
       ))}

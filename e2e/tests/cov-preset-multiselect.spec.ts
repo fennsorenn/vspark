@@ -58,13 +58,16 @@ test('cov-preset-multiselect: use and delete several presets', async ({
   await page.locator('.vs-preset-grid').press('Escape');
   await expect(card('Alpha')).toHaveAttribute('aria-selected', 'false');
   await card('Alpha').click();
+  // Ctrl+A selects every card, built-ins included; deleting skips those.
   await page.locator('.vs-preset-grid').press('ControlOrMeta+a');
-  await expect(page.getByRole('status')).toContainText('3 selected');
+  const builtins = await page.locator('.vs-preset-builtin-card').count();
+  await expect(page.getByRole('status')).toContainText(
+    `${3 + builtins} selected`
+  );
 
   await card('Gamma').click({ button: 'right' });
   await page.getByText('Delete 3 presets').click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Delete 3 presets?');
-  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Delete 3 presets?')).toBeVisible();
+  await page.locator('.vs-dialog-confirm').click();
   await expect.poll(() => presetNames(request, projectId)).toEqual([]);
 });
