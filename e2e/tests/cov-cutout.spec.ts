@@ -162,8 +162,9 @@ test('cov-cutout: a framed cut-out cuts only the inside of its frame', async ({
   await expect
     .poll(async () => (await mask()).position)
     .toContain('left calc(0% + 120px) top calc(0% + 220px)');
-  expect((await mask()).size).toContain(
-    'max(0px, calc(0% + 600px)) max(0px, calc(0% + 320px))'
+  // (The browser may drop the inner calc() when it reads the style back.)
+  expect((await mask()).size).toMatch(
+    /max\(0px, (calc\()?0% \+ 600px\)?\) max\(0px, (calc\()?0% \+ 320px\)?\)/
   );
   // The frame's boxes behind the hole draw no background.
   const behind = await page.evaluate((id) => {
