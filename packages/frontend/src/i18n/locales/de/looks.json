@@ -55,7 +55,22 @@
     "shadow-blur": "Schattenunschärfe",
     "shadow-color": "Schattenfarbe",
     "background": "Hintergrund",
-    "padding": "Innenabstand"
+    "padding": "Innenabstand",
+    "w-font": "Schrift",
+    "w-size": "Textgröße",
+    "w-color": "Textfarbe",
+    "w-accent": "Akzentfarbe",
+    "w-weight": "Stärke",
+    "w-shadow": "Textschatten",
+    "w-row": "Zeilenhintergrund",
+    "w-radius": "Ecken",
+    "w-pad": "Innenabstand",
+    "w-gap": "Zeilenabstand",
+    "w-track": "Balkenhintergrund",
+    "chat-font": "Schrift",
+    "chat-size": "Textgröße",
+    "chat-color": "Textfarbe",
+    "chat-bubble": "Blasenfarbe"
   },
   "option": {
     "repeat": {
