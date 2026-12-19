@@ -15,6 +15,18 @@ verbundenen Knoten, die eine Aufgabe erfüllt. Du kannst mehrere Automatisierung
 haben, von denen jede ein anderes Szenario behandelt. Automatisierungen können
 zum gesamten Projekt, zu einem Szenenknoten oder zu einer Ebene gehören.
 
+### Mehrere Graphen auf einmal {#select-several}
+
+Im Reiter Graphen oder unter einem Element im Baum wählst du mit
+**Strg**-Klick (**⌘** auf dem Mac) mehrere Graphen aus – auch von
+verschiedenen Elementen –, mit **Umschalt**-Klick einen Bereich. Rechtsklicke
+einen davon, um alle zu **kopieren**, zu **aktivieren**, zu **deaktivieren**
+oder zu **löschen**. Eingefügte Graphen landen alle beim Element (oder im
+Projekt), auf dem du einfügst; Löschen fragt einmal nach, und ein Rückgängig
+holt alles zurück. Graphen, die zu einer Aktion oder einem Verhalten gehören,
+lassen sich nicht auswählen – sie gehören zu ihrer Aktion oder ihrem
+Verhalten.
+
 ## Knoten und Verbindungen {#nodes}
 
 ![Ereignis- und Wertverbindungen](/help/diagrams/logic-wire.svg)

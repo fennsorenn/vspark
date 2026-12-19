@@ -393,7 +393,7 @@ export interface EditorState {
    *  applicable. Null when the editor hasn't seen a copy in this session
    *  (a paste can still succeed via async OS-clipboard read). See
    *  packages/frontend/src/clipboard.ts. */
-  clipboardPayload: import('../clipboard').ClipboardPayload | null;
+  clipboardPayload: import('../clipboard').ClipboardContent | null;
   /** Height of the bottom dock (AssetManager / NodePalette) in pixels.
    *  Persisted in-session only; clamped at the call site. */
   bottomDockHeight: number;
@@ -533,7 +533,7 @@ export interface EditorState {
   toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
   setClipboard: (
-    payload: import('../clipboard').ClipboardPayload | null
+    payload: import('../clipboard').ClipboardContent | null
   ) => void;
   selectComposeLayer: (id: string | null) => void;
 

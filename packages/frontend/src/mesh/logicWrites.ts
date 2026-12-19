@@ -136,6 +136,21 @@ export function commitGraphPaste(
   });
 }
 
+/** Create graphs (pasted ones) on one owner — one undo step. */
+export function commitLogicPaste(
+  owner: LogicOwner,
+  items: readonly {
+    name: string;
+    descriptor: LogicRecord['descriptor'];
+  }[]
+): Promise<LogicRecord[]> {
+  return Promise.all(
+    meshBatch(() =>
+      items.map((i) => commitLogicCreate(owner, i.name, i.descriptor))
+    )
+  );
+}
+
 /** Create a graph on any owner. */
 export function commitLogicCreate(
   owner: LogicOwner,

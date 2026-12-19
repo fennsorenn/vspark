@@ -51,7 +51,14 @@
     "failToggle": "Failed to toggle logic",
     "failPaste": "Failed to paste logic",
     "ctxCopy": "Copy graph",
-    "ctxDelete": "Delete"
+    "ctxDelete": "Delete",
+    "selection": {
+      "copyN": "Copy {{count}} graphs",
+      "enableN": "Enable {{count}} graphs",
+      "disableN": "Disable {{count}} graphs",
+      "deleteN": "Delete {{count}} graphs",
+      "confirmMany": "Delete {{count}} graphs?"
+    }
   },
   "help": {
     "nodes": "Learn how to use nodes in the logic canvas",

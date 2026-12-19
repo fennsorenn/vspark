@@ -14,7 +14,7 @@ import {
 import { commitClipCreate } from '../../mesh/clipWrites';
 import {
   commitLogicCreate,
-  commitLogicDelete,
+  commitLogicPaste,
   commitLogicPatch,
   commitLogicPath,
 } from '../../mesh/logicWrites';
@@ -45,7 +45,11 @@ import {
   getCollabScenes,
 } from '../../api/client';
 import { useConfirm, usePrompt, useChoose } from '../DialogProvider';
-import { copyToClipboard, pasteFromClipboard } from '../../clipboard';
+import {
+  copyToClipboard,
+  pasteFromClipboard,
+  clipboardItems,
+} from '../../clipboard';
 import {
   NODE_KIND_DEFS,
   createSceneNode,
@@ -1783,6 +1787,7 @@ const formatBoneName = (name: string) =>
 // ---------- Graph list panel ----------
 import type { GraphDescriptor } from '@vspark/shared/signal';
 import type { LogicRecord, ScopedLogicRecord } from '../../api/client';
+import { useLogicSelection } from '../../hooks/useLogicSelection';
 import {
   useAllBehaviors,
   useCameraEffects,
@@ -1801,7 +1806,6 @@ import { useAssets } from '../../mesh/assets';
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
   const { projectId } = useParams<{ projectId: string }>();
-  const confirm = useConfirm();
   const prompt = usePrompt();
   const { activeLogicId, setActiveLogic } = useEditorStore();
   const [behaviorLogic, setBehaviorLogic] = useState<GraphDescriptor[]>([]);
@@ -1809,8 +1813,7 @@ function LogicListPanel() {
   const [actionLogicOpen, setActionLogicOpen] = useState(true);
   const [behaviorLogicOpen, setBehaviorLogicOpen] = useState(false);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteLogic = clipboardPayload?.kind === 'graph';
+  const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
@@ -1902,6 +1905,18 @@ function LogicListPanel() {
       );
   }, [storeLogic, projectActions]);
 
+  // Several graphs (multi-select step 9): project and node/layer graphs, in
+  // the order shown.
+  const logicOrder = useMemo(
+    () => [...projectLogic.map((g) => g.id), ...scopedLogic.map((g) => g.id)],
+    [projectLogic, scopedLogic]
+  );
+  const logicSel = useLogicSelection(logicOrder);
+  const pickedStyle = (id: string): React.CSSProperties =>
+    logicSel.sel.isSelected(id) && id !== activeLogicId
+      ? { background: '#1c2a36' }
+      : {};
+
   const handleToggleScopedEnabled = (g: ScopedLogicRecord) => {
     commitLogicPatch(g.id, { enabled: !g.enabled });
   };
@@ -1964,55 +1979,47 @@ function LogicListPanel() {
     commitLogicPath(g.id, 'enabled', !g.enabled);
   };
 
-  const handleDelete = async (g: LogicRecord) => {
-    if (
-      !(await confirm({
-        message: t('logic.confirmDelete', { name: g.name }),
-        confirmLabel: t('common:actions.delete'),
-        danger: true,
-      }))
-    )
-      return;
-    try {
-      await commitLogicDelete(g.id);
-      if (activeLogicId === g.id) setActiveLogic(null);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failDelete'));
-    }
-  };
-
-  const handleCopy = async (g: LogicRecord) => {
-    await copyToClipboard(
-      {
-        kind: 'graph',
-        name: g.name,
-        descriptor: g.descriptor,
-        sourceOwnerKind: 'project',
-      },
-      setClipboard
-    );
-  };
-
   const handlePaste = async () => {
     if (!projectId) return;
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
       // Name and descriptor land in one committed write, so a paste is a single
       // undoable action rather than the create + PUT pair it used to be.
-      const created = await commitLogicCreate(
+      const created = await commitLogicPaste(
         { kind: 'project', id: projectId },
-        payload.name,
-        payload.descriptor
+        items
       );
-      setActiveLogic(created.id);
+      if (created.length === 1) setActiveLogic(created[0]!.id);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('logic.failPaste'));
     }
   };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '4px 0' }}>
+    <div
+      className="vs-logic-list"
+      tabIndex={-1}
+      style={{ flex: 1, overflowY: 'auto', padding: '4px 0', outline: 'none' }}
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest('input, select, textarea'))
+          return;
+        const ids = logicSel.sel.ids;
+        if (e.key === 'Escape' && ids.length) {
+          e.stopPropagation();
+          logicSel.sel.clear();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          logicSel.sel.selectAll();
+        } else if (e.key === 'Delete' && ids.length) {
+          // The graphs, not the selected scene element.
+          e.preventDefault();
+          e.stopPropagation();
+          logicSel.deleteSelected();
+        }
+      }}
+    >
       {/* Standalone (project) graphs */}
       <div
         style={{
@@ -2081,10 +2088,17 @@ function LogicListPanel() {
           return (
             <div
               key={g.id}
-              style={rowStyle(active)}
-              onClick={() => setActiveLogic(active ? null : g.id)}
+              className="vs-logic-row"
+              aria-selected={logicSel.sel.isSelected(g.id)}
+              style={{ ...rowStyle(active), ...pickedStyle(g.id) }}
+              onClick={(e) =>
+                logicSel.onRowClick(e, g.id, () =>
+                  setActiveLogic(active ? null : g.id)
+                )
+              }
               onContextMenu={(e) => {
                 e.preventDefault();
+                logicSel.onRowMenu(g.id);
                 setCtxMenu({ x: e.clientX, y: e.clientY, graph: g });
               }}
             >
@@ -2180,8 +2194,19 @@ function LogicListPanel() {
             return (
               <div
                 key={g.id}
-                style={rowStyle(active)}
-                onClick={() => setActiveLogic(active ? null : g.id)}
+                className="vs-logic-row"
+                aria-selected={logicSel.sel.isSelected(g.id)}
+                style={{ ...rowStyle(active), ...pickedStyle(g.id) }}
+                onClick={(e) =>
+                  logicSel.onRowClick(e, g.id, () =>
+                    setActiveLogic(active ? null : g.id)
+                  )
+                }
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  logicSel.onRowMenu(g.id);
+                  setCtxMenu({ x: e.clientX, y: e.clientY, graph: g });
+                }}
               >
                 <span style={{ opacity: g.enabled ? 0.9 : 0.35 }}>⊕</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -2403,32 +2428,18 @@ function LogicListPanel() {
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('logic.ctxCopy'),
-              onClick: () => void handleCopy(ctxMenu.graph),
-            },
-            {
-              kind: 'item',
-              label: t('logic.ctxRename'),
-              onClick: () => handleRename(ctxMenu.graph),
-            },
-            {
-              kind: 'item',
-              label: ctxMenu.graph.enabled
-                ? t('logic.disable')
-                : t('logic.enable'),
-              onClick: () => handleToggleEnabled(ctxMenu.graph),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('logic.ctxDelete'),
-              onClick: () => handleDelete(ctxMenu.graph),
-              danger: true,
-            },
-          ]}
+          items={logicSel.menuFor(
+            ctxMenu.graph.id,
+            ctxMenu.graph.ownerKind === 'project'
+              ? [
+                  {
+                    kind: 'item',
+                    label: t('logic.ctxRename'),
+                    onClick: () => handleRename(ctxMenu.graph),
+                  },
+                ]
+              : []
+          )}
         />
       )}
     </div>
@@ -2490,7 +2501,8 @@ export function SceneGraph() {
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const setClipboard = useEditorStore((s) => s.setClipboard);
   const canPasteSceneNodeClipboard = clipboardPayload?.kind === 'scene-node';
-  const canPasteLogicClipboard = clipboardPayload?.kind === 'graph';
+  const canPasteLogicClipboard =
+    clipboardItems(clipboardPayload, 'graph').length > 0;
   // Collapsed scene roots (scene id set).
   const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(
     new Set()
@@ -2730,13 +2742,10 @@ export function SceneGraph() {
 
   const handlePasteLogicAtNode = async (nodeId: string) => {
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
-      await commitLogicCreate(
-        { kind: 'scene_node', id: nodeId },
-        payload.name,
-        payload.descriptor
-      );
+      await commitLogicPaste({ kind: 'scene_node', id: nodeId }, items);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('logic.failPaste'));
     }
