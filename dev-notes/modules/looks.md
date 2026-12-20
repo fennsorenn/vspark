@@ -148,6 +148,29 @@ looks generated from that setting's `TemplatePreset`s (still declared in
   not repeated when a look interleaves groups. Help `looks.md` `{#sources}` (en/de)
   mentions the paler values. Test: `frontend/test/lookVarsEditor.test.tsx`.
 
+## Widget default frames and plugin-widget looks (WIP)
+
+Status: **WIP** on branch `feature/widget-default-frames` (started 2026-12-20).
+Planned scope; details below are the task as given, not yet the implementation.
+
+- **Default frame per widget type.** A theme can name a default frame per widget
+  type in slot `<widgetType>_frame` (e.g. `latest_event_frame`), next to the existing
+  default look per widget type. Applied when a widget is placed from the Create
+  palette (`placeComposite` / `withThemeDefaults`), like the default look.
+- **Theme panel "Defaults for new elements" redesign.** Split into sections:
+  Layers, Element frames, Widgets (a table with Look and Frame columns), with plugin
+  widgets under their own sub-heading. **Decided:** by the user (2026-12-20) —
+  "table by section" layout.
+- **Plugin-widget look path.** Make theme looks for plugin widget types work
+  end-to-end: theme looks of a plugin widget kind, theme values flowing into plugin
+  look values through `SettingLink.themeVar`, and plugin-author docs for this. The
+  user chose (2026-12-20) to change the Spotify plugin (`vspark_spotify`) to link its
+  look values (`--sp-font`, `--sp-color`, `--sp-accent`, `--sp-bg`, …) via
+  `SettingLink.themeVar`; that change is in the plugin repo, not here.
+
+Still unclear: how widget frame slots are declared (static `DEFAULT_SLOTS` entries vs
+generated on composite-type registration), and where the plugin-author docs live.
+
 ## Variables found in code (phase 5)
 
 - `discoverVars(code)` finds CSS declarations `--x: v;` (optionally annotated
