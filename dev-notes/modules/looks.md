@@ -137,13 +137,27 @@ looks generated from that setting's `TemplatePreset`s (still declared in
   the Viewport `FeedCanvasNode` renders 3D widgets through the look;
   `withThemeDefaults` in `compositeModel` `placeComposite` applies theme defaults on
   placement only (not on paste / duplicate). `LookVarsEditor` groups are foldable.
+- Look values editor (`LookVarsEditor.tsx`): a value not set on the level being
+  edited (element / look / theme) is drawn paler (label `#777`, control at opacity
+  0.5); on the look level the look's fallback (`source === 'default'`) counts as its
+  own and is not paler. The user asked (2026-12-20) for inherited fields to be "a bit
+  paler"; the exact styling is Claude's choice. Values are reordered so each group's
+  values are contiguous (groups in order of their first value), so a group header is
+  not repeated when a look interleaves groups. Help `looks.md` `{#sources}` (en/de)
+  mentions the paler values. Test: `frontend/test/lookVarsEditor.test.tsx`.
 
 ## Variables found in code (phase 5)
 
 - `discoverVars(code)` finds CSS declarations `--x: v;` (optionally annotated
   `/* @type Label */`) and template uses `vars.x` / `vars["x"]`.
 - `lookDecls(look)` merges discovered variables under the declared ones (declared
-  wins).
+  wins). It takes the look's `kind`: for a widget kind (`COMPOSITE_TYPES[kind]`) any
+  value without its own `label` / `labelKey` gets the `labelKey` of the widget setting
+  it stands for (`widgetVarDecls(def)`, i.e. `composites:setting.*` /
+  `plugin-*:setting.*`), as on the built-in widget looks — so theme widget looks no
+  longer show raw keys like `w-size`. Callers pass `kind` for this to apply. (A first
+  attempt that added duplicate `var.w-*` keys to `looks.json` was reverted in favour
+  of this.) Test: `shared/test/discoverVars.test.ts`.
 - `cssForResolved` strips the in-code declarations of variables that have a value, so
   the value set in the UI applies.
 - The look editor lists "found in code" variables with a Declare button.
