@@ -38,16 +38,15 @@ const row: CSSProperties = {
 const lbl: CSSProperties = { width: 86, flexShrink: 0, color: '#aaa' };
 const grid: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: '74px minmax(0, 1fr) minmax(0, 1fr)',
+  gridTemplateColumns: '78px minmax(0, 1fr) minmax(0, 1fr)',
   alignItems: 'center',
   columnGap: 4,
   rowGap: 5,
 };
 const cell: CSSProperties = {
   color: '#aaa',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
+  overflowWrap: 'break-word',
+  lineHeight: 1.2,
 };
 const head: CSSProperties = { color: '#777', fontSize: 11 };
 
