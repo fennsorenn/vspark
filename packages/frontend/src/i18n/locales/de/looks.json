@@ -171,7 +171,16 @@
     "version": "Version",
     "versionTip": "Wird beim Importieren angezeigt; eine Datei desselben Themes aktualisiert es an Ort und Stelle.",
     "export": "Exportieren",
-    "exportTip": "Dieses Theme als Datei (.vstheme) speichern, mit Designs, Vorlagen und Bildern"
+    "exportTip": "Dieses Theme als Datei (.vstheme) speichern, mit Designs, Vorlagen und Bildern",
+    "defaultsLayers": "Ebenen",
+    "defaultsFrames": "Rahmen an Elementen",
+    "defaultsWidgets": "Widgets",
+    "defaultsPluginWidgets": "Widgets: {{name}}",
+    "defaultsLook": "Design",
+    "defaultsFrame": "Rahmen",
+    "defaultsLookOf": "Design eines neuen Widgets „{{name}}“",
+    "defaultsFrameOf": "Rahmen um ein neues Widget „{{name}}“",
+    "defaultsNoFrame": "3D-Widgets haben keinen Rahmen"
   },
   "remove": {
     "title": "Noch in Verwendung",
@@ -253,5 +262,13 @@
     "confirmOne": "„{{name}}“ löschen?",
     "confirmMany": "{{count}} Designs löschen?",
     "confirmLabel": "Löschen"
+  },
+  "frameKind": {
+    "image": "Bilder",
+    "video": "Videos",
+    "camera_view": "Kameraansichten",
+    "browser": "Browser",
+    "feed": "Einfache Feeds",
+    "cutout": "Ausschnitte"
   }
 }

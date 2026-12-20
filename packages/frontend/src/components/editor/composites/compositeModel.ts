@@ -28,6 +28,7 @@ import {
 } from '@vspark/shared/composites';
 import {
   defaultLookFor,
+  defaultWidgetFrameFor,
   TEXT_FIELD_VARS,
   widgetLookSite,
   type Theme,
@@ -263,18 +264,30 @@ export function withThemeDefaults<P>(payload: P, themes: readonly Theme[]): P {
     const def = marker?.type ? COMPOSITE_TYPES[marker.type] : undefined;
     const site = def ? widgetLookSite(def) : undefined;
     if (!def || !site) continue;
-    const id = defaultLookFor(def.type, themes, null);
     const partRef = marker?.parts?.[site.part] ?? '';
     const part = docs.get(partRef.replace(/^__preset:/, ''));
-    if (!id || !part) continue;
-    const keys = site.lookPath.split('.');
-    let cur = part;
-    for (const k of keys.slice(0, -1)) {
-      if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
-      cur = cur[k] as Record<string, unknown>;
+    if (!part) continue;
+    const id = defaultLookFor(def.type, themes, null);
+    if (id) {
+      const keys = site.lookPath.split('.');
+      let cur = part;
+      for (const k of keys.slice(0, -1)) {
+        if (!cur[k] || typeof cur[k] !== 'object') cur[k] = {};
+        cur = cur[k] as Record<string, unknown>;
+      }
+      cur[keys[keys.length - 1]] = { id, vars: {} };
+      changed = true;
     }
-    cur[keys[keys.length - 1]] = { id, vars: {} };
-    changed = true;
+    // …and the frame the themes name for the type (a compose widget's
+    // panel layer; one the preset already frames keeps its frame).
+    const frame = defaultWidgetFrameFor(def.type, themes);
+    if (frame) {
+      const config = ((part.config as Record<string, unknown>) ??= {});
+      if (!config.frame) {
+        config.frame = frame;
+        changed = true;
+      }
+    }
   }
   return (changed ? next : payload) as P;
 }

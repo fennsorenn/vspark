@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_LOOKS,
   DEFAULT_SLOTS,
+  defaultWidgetFrameFor,
   LOOK_KINDS,
   presetLook,
   registerWidgetLooks,
@@ -47,6 +48,10 @@ describe('built-in widget looks', () => {
       expect(BUILTIN_LOOKS.some((l) => l.kind === type)).toBe(true);
       expect(LOOK_KINDS).toContain(type);
       expect(DEFAULT_SLOTS.some((s) => s.key === type)).toBe(true);
+      // A frame slot for each compose widget; 3D widgets have no frame.
+      expect(DEFAULT_SLOTS.some((s) => s.key === `${type}_frame`)).toBe(
+        type !== 'chat_overlay_3d'
+      );
     }
     expect(BUILTIN_LOOKS.some((l) => l.kind === 'alert')).toBe(false);
     expect(widgetLookSite(ALERT_COMPOSITE)).toBeUndefined();
@@ -185,5 +190,46 @@ describe('plugin widget looks', () => {
     unregisterWidgetLooks('acme_card');
     expect(BUILTIN_LOOKS.some((l) => l.kind === 'acme_card')).toBe(false);
     expect(LOOK_KINDS).not.toContain('acme_card');
+  });
+  it('a compose widget gets a frame slot; it goes with the type', () => {
+    registerWidgetLooks(def);
+    expect(DEFAULT_SLOTS).toContainEqual({
+      key: 'acme_card_frame',
+      lookKind: 'frame',
+      widget: 'acme_card',
+    });
+    unregisterWidgetLooks('acme_card');
+    expect(DEFAULT_SLOTS.some((s) => s.widget === 'acme_card')).toBe(false);
+  });
+});
+
+describe("a widget type's default frame", () => {
+  const theme = (defaults: Record<string, string | null>) =>
+    ({
+      id: 't',
+      projectId: 'p',
+      name: 'T',
+      sourceId: '',
+      version: '',
+      order: 'a0',
+      own: false,
+      vars: {},
+      defaults,
+    }) as Parameters<typeof defaultWidgetFrameFor>[1][number];
+  it('comes from `<type>_frame`, not from `feed_frame`', () => {
+    expect(defaultWidgetFrameFor('goal', [theme({ goal_frame: 'w' })])).toEqual(
+      { id: 'w', vars: {} }
+    );
+    expect(
+      defaultWidgetFrameFor('goal', [theme({ feed_frame: 'w' })])
+    ).toBeNull();
+    expect(
+      defaultWidgetFrameFor('chat_overlay_3d', [
+        theme({ chat_overlay_3d_frame: 'w' }),
+      ])
+    ).toBeNull();
+    expect(
+      defaultWidgetFrameFor('nope', [theme({ nope_frame: 'w' })])
+    ).toBeNull();
   });
 });
