@@ -331,7 +331,10 @@ Kind `cutout` (shared `ComposeLayerKind` + `composeLayerKindSchema`, frontend cl
 
 Behaviour (descriptive, as implemented):
 
-- A cut-out draws nothing itself: the editor shows a dashed outline, the viewer nothing (apart from its frame, if it has one).
+- A cut-out draws nothing itself: its content is a `[data-cutout-inside]` box filling the frame's inside (or the whole box without a frame) — a dashed outline in the editor, invisible in the viewer. Only its frame, if it has one, is drawn.
+- **Without a frame**, the hole is the cut-out's whole box. **With a frame**, the hole is only the frame's inside (measured on the page); the frame's border, title bar and rounded corners show what lies below them. **Decided** (user, 2026-12-20): a framed cut-out's hole is the frame's actual, measured inside, and cut-outs force the frame's background off with an `!important` style.
+- The background is forced off only on the boxes behind the inside (the inside's ancestors up to the look root), so other parts of a look — e.g. a title bar painted with a background — keep theirs. This narrowing is Claude's implementation choice (inferred, not a user decision).
+- Overlapping framed cut-outs: the upper one cuts the lower one's frame where its inside is, and each frame's border/corners show what lies below — it reads as stacked windows.
 - It masks the layers **below** it among its **siblings** (same parent: a group, or the compose scene's top level), including those layers' children. Layers above it are not affected; layers in other parents are not affected.
 - A hidden cut-out (`layer.visible === false`) cuts nothing.
 - The hole is the cut-out's **unrotated** box at its **stored** position: rotation is ignored, and track-clip / runtime overrides of the cut-out are not applied to the hole.
@@ -339,12 +342,14 @@ Behaviour (descriptive, as implemented):
 
 Implementation:
 
-- [components/editor/composeCutout.ts](../../packages/frontend/src/components/editor/composeCutout.ts) — `cutoutsAbove(siblings)` (for each sibling, the visible cut-outs above it) and `cutoutMask(cutouts)` (the CSS mask style).
+- [components/editor/composeCutout.ts](../../packages/frontend/src/components/editor/composeCutout.ts) — `cutoutsAbove(siblings)` (for each sibling, the visible cut-outs above it) and `cutoutMask(cutouts, insetsOf?)` (the CSS mask style; with `insetsOf`, each hole shrinks by its frame insets — `holeAxis` takes `inStart`/`inEnd`, the offset grows by the inset of the edge it counts from, and the size is wrapped in `max(0px, …)` only when insets are present, so unframed holes produce the same strings as before). It also holds a small module store of measured `CutoutInsets` keyed by cut-out layer id: `setCutoutInsets(id, insets | null, owner)` (a clear only removes that owner's own value, so a second copy of the layer on the page keeps working; changes under 0.5px are ignored), `cutoutInsetsOf`, `subscribeCutoutInsets`, `cutoutInsetsVersion`.
+- `CutoutFrame` (in `ComposeLayerStack.tsx`) wraps `FramedContent` for cut-outs. On every render it measures the `[data-cutout-inside]` box's offsets within the look root (`[data-look-scope]`) via the offsetParent chain (layout px, untransformed), and re-measures on ResizeObserver (inside + root) and a MutationObserver (`childList`, `subtree`) for template re-renders; it clears its insets on unmount. It marks the inside's ancestors up to the look root with `data-cutout-behind`; the rule `[data-cutout-behind] { background: transparent !important; }` makes them see-through. This is done in JS rather than CSS `:has()` because older OBS browser sources (CEF) lack `:has()`.
+- `Siblings` subscribes to the insets store (`useSyncExternalStore`) and passes `cutoutInsetsOf` to `cutoutMask`.
 - `ComposeLayerStack.tsx` renders every sibling list through a `Siblings` component that wraps each layer in a host div (`position: absolute; inset: 0` in the parent's box). The host is always present, so adding or removing a cut-out does not remount the layers below (videos keep playing). A layer with cut-outs above it gets a CSS mask on its host: the full box minus the union of the holes, combined with `mask-composite: subtract, add, …` and the legacy `-webkit-mask-composite: source-out, source-over, …` for older OBS browser sources (CEF).
 - Hole positions are solved for the CSS background-/mask-position percentage semantics (`q × (box − hole) + px`), so px and % units and left / right / center anchors line up with where the cut-out is drawn.
 - Properties panel: cut-out layers show a hint and a `HelpButton` to `compose#cutouts`.
 - MCP: `LAYER_KINDS` in `backend/src/mcp/tools.ts` includes `cutout`; the `create_compose_layer` description explains it (see [mcp-assistant.md](mcp-assistant.md)).
-- Tests: `packages/frontend/test/composeCutout.test.ts` (mask maths), `e2e/tests/cov-cutout.spec.ts`.
+- Tests: `packages/frontend/test/composeCutout.test.ts` (mask maths, insets maths, insets store), `e2e/tests/cov-cutout.spec.ts` (incl. "a framed cut-out cuts only the inside of its frame": 20px solid frame → hole at 120/220, 600×320).
 
 ## Selecting several layers
 
