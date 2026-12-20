@@ -75,6 +75,11 @@ jede Widget-Art bekommen eine eigene Zeile. Klicke ein Theme oder ein Design,
 um es rechts zu bearbeiten; wähle wieder eine Ebene, um ihre Einstellungen
 zurückzubekommen.
 
+Ein Theme kann Designs für die Widgets eines Plugins mitbringen (zum Beispiel
+ein *Now playing* für Spotify). Ohne das Plugin bleiben sie im Theme, in einer
+Zeile mit **Plugin nicht installiert**; sobald das Plugin installiert ist,
+funktionieren sie und seine Widgets können sie verwenden.
+
 Die Reihenfolge der Themes zählt: Die Design-Listen zeigen die Designs des
 obersten Themes zuerst, und für neue Elemente gilt das oberste Theme, das einen
 Standard nennt. Ziehe ein Theme an seinem Griff oder nutze die Pfeile, um die

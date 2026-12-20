@@ -69,6 +69,11 @@ what they are for — frames, text, images and each widget type get their own
 row. Click a theme or a look to edit it on the right; select a layer again to
 get its settings back.
 
+A theme can bring looks for a plugin's widgets (for example a *Now playing*
+for Spotify). Without that plugin they stay in the theme, in a row marked
+**plugin not installed**; once the plugin is installed they work and its
+widgets can use them.
+
 The order of the themes matters: the look lists show the top theme's looks
 first, and for new elements the top theme that names a default wins. Drag a
 theme by its handle, or use the arrows, to change the order. **New theme**

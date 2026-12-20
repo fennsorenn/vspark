@@ -108,7 +108,8 @@
   "kind": {
     "frame": "Frame",
     "text": "Text",
-    "image": "Image"
+    "image": "Image",
+    "missingPlugin": "{{plugin}}: {{name}} (plugin not installed)"
   },
   "slot": {
     "frame": "Frame layers",

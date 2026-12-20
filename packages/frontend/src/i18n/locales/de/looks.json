@@ -108,7 +108,8 @@
   "kind": {
     "frame": "Rahmen",
     "text": "Text",
-    "image": "Bild"
+    "image": "Bild",
+    "missingPlugin": "{{plugin}}: {{name}} (Plugin nicht installiert)"
   },
   "slot": {
     "frame": "Rahmen-Ebenen",
