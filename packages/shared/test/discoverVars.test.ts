@@ -91,4 +91,20 @@ describe('discovering variables', () => {
     expect(cssForResolved(css, resolved)).toBe('.x { color: var(--glow); }');
     expect(resolved.find((r) => r.key === 'glow')?.value).toBe('#00ff00');
   });
+
+  it("a theme's widget look names its values like the widget's settings", () => {
+    const d = lookDecls({
+      themeId: 't',
+      kind: 'goal',
+      css: ':scope { --w-size: 20px; --w-accent: #5e825e; --mine: 1px; }',
+      template: '',
+      vars: { 'w-font': { type: 'font', default: 'serif', label: 'Own' } },
+    });
+    expect(d['w-size']?.labelKey).toMatch(/^composites:setting\./);
+    expect(d['w-accent']?.labelKey).toMatch(/^composites:setting\./);
+    // Its own label stays; a value the widget has no setting for gets none.
+    expect(d['w-font']?.label).toBe('Own');
+    expect(d['w-font']?.labelKey).toBeUndefined();
+    expect(d.mine?.labelKey).toBeUndefined();
+  });
 });

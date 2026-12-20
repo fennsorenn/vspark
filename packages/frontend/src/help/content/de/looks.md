@@ -29,6 +29,10 @@ Fahre mit der Maus über das Symbol, um zu sehen, woran der Wert gebunden ist.
 Klicke ein hervorgehobenes Symbol, um deinen eigenen Wert zu entfernen: Das
 Element folgt dann wieder dem Design (oder dem Theme).
 
+Werte, die du dort, wo du gerade bearbeitest, nicht gesetzt hast (sie folgen
+dem Design, dem Theme oder der Voreinstellung), sind blasser dargestellt –
+so fallen die geänderten auf.
+
 Werte werden auf drei Ebenen gesetzt – Theme, Design, Element –, und jede Ebene
 hat Vorrang vor der davor.
 
@@ -65,9 +69,11 @@ Name und Theme-Wert sind dann einstellbar).
 ## Die Designs-Leiste {#dock}
 
 Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,
-jedes mit seinen Designs, und darunter die mitgelieferten Designs. Klicke ein
-Theme oder ein Design, um es rechts zu bearbeiten; wähle wieder eine Ebene, um
-ihre Einstellungen zurückzubekommen.
+jedes mit seinen Designs, und darunter die mitgelieferten Designs. Die Designs
+eines Themes sind danach gruppiert, wofür sie sind – Rahmen, Text, Bilder und
+jede Widget-Art bekommen eine eigene Zeile. Klicke ein Theme oder ein Design,
+um es rechts zu bearbeiten; wähle wieder eine Ebene, um ihre Einstellungen
+zurückzubekommen.
 
 Die Reihenfolge der Themes zählt: Die Design-Listen zeigen die Designs des
 obersten Themes zuerst, und für neue Elemente gilt das oberste Theme, das einen

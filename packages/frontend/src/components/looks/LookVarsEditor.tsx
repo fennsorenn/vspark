@@ -3,7 +3,7 @@
  * an icon per value saying where it comes from: the theme, the look, or the
  * element (user decision 2026-12-16). The icon's tooltip says what the value
  * is bound to; it is a reset button only when the value is set on the level
- * being edited.
+ * being edited. Values not set on the level being edited are drawn paler.
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -241,7 +241,20 @@ export function LookVarsEditor({
       resolved.some((r) => r.decl.group === g && r.source === level));
   const rows: ReactNode[] = [];
   let group: string | undefined;
-  for (const r of resolved) {
+  // A group's values together, the groups in order of their first value (a
+  // look may list them interleaved).
+  const firstOf = new Map<string | undefined, number>();
+  resolved.forEach((r, i) => {
+    if (!firstOf.has(r.decl.group)) firstOf.set(r.decl.group, i);
+  });
+  const ordered = resolved
+    .map((r, i) => ({ r, i }))
+    .sort(
+      (a, b) =>
+        firstOf.get(a.r.decl.group)! - firstOf.get(b.r.decl.group)! || a.i - b.i
+    )
+    .map((x) => x.r);
+  for (const r of ordered) {
     const g = r.decl.group;
     if (g && g !== group) {
       const o = isOpen(g);
@@ -279,6 +292,11 @@ export function LookVarsEditor({
   );
 
   function row(r: ResolvedVar) {
+    // A value not set on this level (it follows the look, the theme or the
+    // default) is drawn paler, so what this level changes stands out.
+    // (On the look itself, its fallback is its own value too.)
+    const inherited =
+      r.source !== level && !(level === 'look' && r.source === 'default');
     return (
       <div
         key={r.key}
@@ -289,7 +307,7 @@ export function LookVarsEditor({
             width: 86,
             flexShrink: 0,
             fontSize: 12,
-            color: '#aaa',
+            color: inherited ? '#777' : '#ddd',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -306,6 +324,7 @@ export function LookVarsEditor({
             display: 'flex',
             alignItems: 'center',
             gap: 4,
+            opacity: inherited ? 0.5 : 1,
           }}
         >
           <VarControl
