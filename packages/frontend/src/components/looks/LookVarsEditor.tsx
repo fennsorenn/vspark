@@ -241,7 +241,20 @@ export function LookVarsEditor({
       resolved.some((r) => r.decl.group === g && r.source === level));
   const rows: ReactNode[] = [];
   let group: string | undefined;
-  for (const r of resolved) {
+  // A group's values together, the groups in order of their first value (a
+  // look may list them interleaved).
+  const firstOf = new Map<string | undefined, number>();
+  resolved.forEach((r, i) => {
+    if (!firstOf.has(r.decl.group)) firstOf.set(r.decl.group, i);
+  });
+  const ordered = resolved
+    .map((r, i) => ({ r, i }))
+    .sort(
+      (a, b) =>
+        firstOf.get(a.r.decl.group)! - firstOf.get(b.r.decl.group)! || a.i - b.i
+    )
+    .map((x) => x.r);
+  for (const r of ordered) {
     const g = r.decl.group;
     if (g && g !== group) {
       const o = isOpen(g);
@@ -281,7 +294,9 @@ export function LookVarsEditor({
   function row(r: ResolvedVar) {
     // A value not set on this level (it follows the look, the theme or the
     // default) is drawn paler, so what this level changes stands out.
-    const inherited = r.source !== level;
+    // (On the look itself, its fallback is its own value too.)
+    const inherited =
+      r.source !== level && !(level === 'look' && r.source === 'default');
     return (
       <div
         key={r.key}
