@@ -169,6 +169,7 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
 
   // ── A theme default frames new widgets of a type (Latest event) ──
   await page.locator('.vs-tab-looks').click();
+  await page.locator('.vs-looks-theme').filter({ hasText: 'Framed' }).click();
   await page
     .locator('.vs-theme-default-latest_event_frame')
     .selectOption({ label: 'Double' });
