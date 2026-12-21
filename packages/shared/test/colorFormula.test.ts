@@ -7,6 +7,7 @@ import {
   isColorFormula,
   parseColor,
   convert,
+  contrastRatio,
 } from '../src/colorFormula';
 
 const val = (src: string, vars: Record<string, string> = {}) => {
@@ -86,6 +87,51 @@ describe('relative colours and calc()', () => {
       l('#5e825e') - 0.1,
       2
     );
+  });
+});
+
+describe('readable() (not CSS: vspark computes it)', () => {
+  const ratio = (a: string, b: string) =>
+    contrastRatio((parseColor(a) as any).color, (parseColor(b) as any).color);
+  const lch = (v: string) =>
+    convert((parseColor(v) as any).color, 'oklch').c as number[];
+
+  it('keeps a colour that already reads', () => {
+    expect(val('readable(#3f5c3f, #fcfff9)')).toBe('#3f5c3f'); // 7.4
+    expect(val('readable(#5e825e, #fcfff9, 4)')).toBe('#5e825e'); // 4.31
+  });
+  it('darkens on a light background until the ratio is met (4.5 by default)', () => {
+    const out = val('readable(#5e825e, #fcfff9)');
+    expect(out).not.toBe('#5e825e');
+    expect(ratio(out, '#fcfff9')).toBeGreaterThanOrEqual(4.5);
+    expect(lch(out)[0]!).toBeLessThan(lch('#5e825e')[0]!);
+    expect(Math.abs(lch(out)[2]! - lch('#5e825e')[2]!)).toBeLessThan(2);
+  });
+  it('lightens on a dark background, with any ratio given', () => {
+    const out = val('readable(#c2456a, #101014, 7)');
+    expect(ratio(out, '#101014')).toBeGreaterThanOrEqual(7);
+    expect(lch(out)[0]!).toBeGreaterThan(lch('#c2456a')[0]!);
+  });
+  it('turns the other way when one way runs out', () => {
+    // Light grey on mid grey: white only reaches 3.5, a dark grey reaches 5.
+    const out = val('readable(#bbbbbb, #888888, 5)');
+    expect(ratio(out, '#888888')).toBeGreaterThanOrEqual(5);
+    expect(lch(out)[0]!).toBeLessThan(lch('#888888')[0]!);
+  });
+  it('ends at black or white when no colour reaches the ratio', () => {
+    // On #888888 nothing reaches 7 (black: 5.9); black is the closest.
+    expect(val('readable(#bbbbbb, #888888, 7)')).toBe('#000000');
+  });
+  it('keeps the colour’s opacity and reads other values', () => {
+    expect(
+      val('readable(var(--a), var(--bg))', { a: '#5e825e80', bg: '#ffffff' })
+    ).toMatch(/^#[0-9a-f]{6}80$/);
+  });
+  it('is a formula, and reports bad input', () => {
+    expect(isColorFormula('readable(#000, #fff)')).toBe(true);
+    expect(err('readable(#000)')?.code).toBe('syntax');
+    expect(err('readable(#000, #fff, 30)')?.code).toBe('value');
+    expect(err('readable(#000, #fff, 4%)')?.code).toBe('syntax');
   });
 });
 

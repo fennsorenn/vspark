@@ -48,6 +48,14 @@ anything you learn about CSS colours works here:
 - `oklch(from var(--accent) l c h / 40%)` — the accent, see-through
 - `color-mix(in oklch, var(--accent) 30%, var(--surface))` — mostly the panel colour, a little accent
 - `contrast-color(var(--surface))` — black or white, whichever reads better on the panel
+- `readable(var(--accent), var(--surface))` — the accent, made lighter or darker just enough to read well on the panel
+
+`readable()` is vspark's own, not CSS: `readable(colour, background, ratio)`.
+It keeps the colour as it is when it already reads well; otherwise it
+moves its lightness (the hue stays) until the two reach the contrast ratio.
+The ratio is optional: 4.5 when left out (what normal-size text needs), 3
+for large text, up to 21 (black on white). A see-through background counts
+as solid, since vspark can't know what will be behind it.
 
 `var(--name)` reads another value: in a theme its other values, in a look
 (and on an element) the look's own values. When the colour it reads

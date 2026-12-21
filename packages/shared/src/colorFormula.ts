@@ -12,7 +12,10 @@
  * `oklch()`, `color(<space> …)` — absolute and relative (`from <color>`),
  * channel keywords and `calc()` / `min()` / `max()` / `clamp()` in them;
  * `color-mix(in <space> [<hue> hue], …)`; `contrast-color()` (white or
- * black); `var(--name[, fallback])`. Out-of-gamut results are mapped into
+ * black); `var(--name[, fallback])`. Not CSS: `readable(<colour>, <background>
+ * [, <ratio>])` — the colour with its lightness moved until it reads on the
+ * background (user request 2026-12-21; vspark computes it, so the page never
+ * sees it). Out-of-gamut results are mapped into
  * sRGB in OKLCH (CSS Color 4 gamut mapping).
  */
 
@@ -56,7 +59,7 @@ const fail = (code: ColorError['code'], detail?: string): never => {
 export function isColorFormula(v: unknown): v is string {
   return (
     typeof v === 'string' &&
-    /\b(var|color-mix|contrast-color)\s*\(|\(\s*from\s/i.test(v)
+    /\b(var|color-mix|contrast-color|readable)\s*\(|\(\s*from\s/i.test(v)
   );
 }
 
@@ -741,6 +744,59 @@ export function contrastRatio(a: Color, b: Color): number {
   return (x + 0.05) / (y + 0.05);
 }
 
+/** The ratio `readable()` aims for when none is given: WCAG AA for
+ *  normal-size text. */
+export const READABLE_RATIO = 4.5;
+
+/** `f` with its OKLCH lightness moved away from `b` until the two contrast by
+ *  `min` (WCAG ratio, both taken as opaque); the other way when that one runs
+ *  out. Hue kept; chroma halved near black and white. `f` itself when it
+ *  already contrasts enough. */
+export function readableColor(f: Color, b: Color, min: number): Color {
+  const flat: Color = { ...b, alpha: 1 };
+  if (contrastRatio({ ...f, alpha: 1 }, flat) >= min) return f;
+  const [l0, a0, b0] = convert(f, 'oklab').c.map((v) => v ?? 0) as [
+    number,
+    number,
+    number,
+  ];
+  const c0 = Math.hypot(a0, b0);
+  const h = Math.atan2(b0, a0);
+  const bl = convert(b, 'oklab').c[0] ?? 0;
+  const at = (l: number): Color => {
+    const c = l > 0.9 || l < 0.15 ? c0 * 0.5 : c0;
+    return {
+      space: 'oklab',
+      c: [l, c * Math.cos(h), c * Math.sin(h)],
+      alpha: f.alpha,
+    };
+  };
+  for (const dir of l0 >= bl ? [1, -1] : [-1, 1])
+    for (let l = l0; l >= 0 && l <= 1; l += dir * 0.02) {
+      const c = at(l);
+      if (contrastRatio({ ...c, alpha: 1 }, flat) >= min) return c;
+    }
+  return at(bl > 0.6 ? 0 : 1);
+}
+
+function readableFn(args: Node[], ctx: Ctx): Color {
+  const parts = splitCommas(args);
+  if (parts.length < 2 || parts.length > 3 || parts.some((p) => p.length !== 1))
+    return fail('syntax', 'readable');
+  let min = READABLE_RATIO;
+  if (parts[2]) {
+    const r = parts[2][0]!;
+    if (r.k !== 'num' || r.unit !== '') return fail('syntax', 'readable');
+    if (r.v < 1 || r.v > 21) return fail('value', String(r.v));
+    min = r.v;
+  }
+  return readableColor(
+    evalColor(parts[0]![0]!, ctx),
+    evalColor(parts[1]![0]!, ctx),
+    min
+  );
+}
+
 const WHITE: Color = { space: 'srgb', c: [1, 1, 1], alpha: 1 };
 const BLACK: Color = { space: 'srgb', c: [0, 0, 0], alpha: 1 };
 
@@ -755,6 +811,7 @@ function evalColor(n: Node, ctx: Ctx): Color {
     case 'fn': {
       if (n.name === 'var') return varFn(n.args, ctx);
       if (n.name === 'color-mix') return mixFn(n.args, ctx);
+      if (n.name === 'readable') return readableFn(n.args, ctx);
       if (n.name === 'contrast-color') {
         if (n.args.length !== 1) fail('syntax', 'contrast-color');
         const c = evalColor(n.args[0]!, ctx);

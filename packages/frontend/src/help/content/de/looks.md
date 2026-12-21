@@ -51,6 +51,15 @@ CSS-Farben lernst, gilt also auch hier:
 - `oklch(from var(--accent) l c h / 40%)` – der Akzent, durchscheinend
 - `color-mix(in oklch, var(--accent) 30%, var(--surface))` – vor allem die Panel-Farbe, etwas Akzent
 - `contrast-color(var(--surface))` – Schwarz oder Weiß, je nachdem, was auf dem Panel besser lesbar ist
+- `readable(var(--accent), var(--surface))` – der Akzent, gerade so viel heller oder dunkler, dass er auf dem Panel gut lesbar ist
+
+`readable()` gibt es nur in vspark, nicht in CSS: `readable(Farbe, Hintergrund, Verhältnis)`.
+Ist die Farbe schon gut lesbar, bleibt sie, wie sie ist; sonst verschiebt
+vspark ihre Helligkeit (der Farbton bleibt), bis beide das
+Kontrastverhältnis erreichen. Das Verhältnis ist optional: ohne Angabe 4,5
+(was normal große Schrift braucht), 3 für große Schrift, höchstens 21
+(Schwarz auf Weiß). Ein durchscheinender Hintergrund zählt als deckend,
+weil vspark nicht wissen kann, was dahinter liegen wird.
 
 `var(--name)` liest einen anderen Wert: in einem Theme seine anderen Werte,
 in einem Design (und an einem Element) die eigenen Werte des Designs.

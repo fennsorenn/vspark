@@ -15,6 +15,7 @@ import {
   convert,
   isColorFormula,
   parseColor,
+  readableColor,
   toHex,
   type Color,
 } from './colorFormula.js';
@@ -239,26 +240,6 @@ const READ: [string, string, number, number][] = [
   ['accent', 'surface', 2, 1.3],
 ];
 
-/** `f` with its lightness moved away from `b` until they contrast by
- *  `min` (WCAG, both opaque); the other way when that one runs out. */
-function readable(f: Color, b: Color, min: number): Color {
-  const flat: Color = { ...b, alpha: 1 };
-  const [l0, c0, h] = lchOf(convert(f, 'oklab').c.map((v) => v ?? 0));
-  const bl = lchOf(convert(b, 'oklab').c.map((v) => v ?? 0))[0];
-  const at = (l: number): Color => ({
-    space: 'oklab',
-    c: labOf([l, l > 0.9 || l < 0.15 ? c0 * 0.5 : c0, h]),
-    alpha: f.alpha,
-  });
-  if (contrastRatio({ ...f, alpha: 1 }, flat) >= min) return f;
-  for (const dir of l0 >= bl ? [1, -1] : [-1, 1])
-    for (let l = l0; l >= 0 && l <= 1; l += dir * 0.02) {
-      const c = at(l);
-      if (contrastRatio({ ...c, alpha: 1 }, flat) >= min) return c;
-    }
-  return at(bl > 0.6 ? 0 : 1);
-}
-
 /** A theme as `schemeColors` reads it. */
 export interface SchemeTheme {
   /** The slots to colour. */
@@ -381,7 +362,7 @@ export function schemeColors(
         ? contrastRatio(fromLab(labOf(rf.lch)), fromLab(labOf(rb.lch)))
         : need;
     const min = Math.min(need, rule.contrast, Math.max(themeContrast, floor));
-    out.set(fg, readable(f, b, min));
+    out.set(fg, readableColor(f, b, min));
   }
 
   const result: Record<string, string> = {};

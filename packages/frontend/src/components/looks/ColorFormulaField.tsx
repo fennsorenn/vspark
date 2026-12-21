@@ -1,8 +1,9 @@
 /**
  * A colour value that can be a formula in CSS syntax (user decision
  * 2026-12-21): `oklch(from var(--accent) calc(l - 0.1) c h)`,
- * `color-mix(…)`, `contrast-color(…)`. vspark computes the result; the field
- * shows it as a swatch next to the formula, and why when it can't. The ƒ
+ * `color-mix(…)`, `contrast-color(…)`, and vspark's own `readable(…)`. vspark
+ * computes the result; the field shows it as a swatch next to the formula,
+ * and why when it can't. The Σ
  * button switches between a plain colour and a formula; "Adjust" writes the
  * formula from a base value and sliders (lightness, saturation, hue,
  * opacity, mixing with another value).
