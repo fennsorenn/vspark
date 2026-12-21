@@ -306,8 +306,8 @@ controls (being run next). Plan:
 so existing links to this anchor stay valid.)
 
 - **Derived colours** (step 1, implemented): theme, look and element values can be CSS
-  colour formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`),
-  computed by `resolveLookVars` into a plain hex colour.
+  colour formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`, and the
+  non-CSS `readable()`), computed by `resolveLookVars` into a plain hex colour.
 - **Colour slots** (step 2, implemented): a shared set of colour slots for all themes,
   with default formulas for the derived ones.
 - **Sampling schemes** (step 3, implemented): turn a picture into a full slot set per
@@ -393,16 +393,27 @@ the browser):
   under 100 %); `contrast-color()` → white or black by WCAG ratio (white on a tie);
   `var(--x[, fallback])` through a caller-supplied lookup, with loop detection; named
   colours and `transparent`.
+- `readable(<colour>, <background>[, <ratio>])` — **not CSS**, a vspark function added at
+  the user's request (2026-12-21; commit 16d4764e). Returns the colour unchanged when its
+  WCAG contrast against the background (both taken as opaque) already reaches the ratio.
+  Otherwise it moves the colour's OKLab lightness away from the background's lightness in
+  0.02 steps (hue kept, chroma halved when lightness > 0.9 or < 0.15) until the ratio is
+  met; if that direction runs out it tries the other one, and if nothing reaches the ratio
+  it returns black or white (whichever lies away from the background). The colour's alpha
+  is kept. Ratio default `READABLE_RATIO = 4.5` (WCAG AA normal text); allowed 1–21; a
+  non-number or a `%` is a `syntax` error, out of range a `value` error.
 - A percentage in a channel counts against that channel's reference range (oklch `l`
   100 % = 1, `c` 100 % = 0.4; lab `a`/`b` 125; lch `c` 150; rgb 255).
 - Leniency: a signed number right after a value is added (`l -0.1`); `l-0.1` is an
   unknown name, as in CSS (which needs the spaces).
 - Output `#rrggbb[aa]`; out-of-gamut colours are mapped with the CSS Color 4 OKLCH chroma
   binary search (JND 0.02).
-- API: `isColorFormula` (true for `var(`, `color-mix(`, `contrast-color(` or `(from `),
+- API: `isColorFormula` (true for `var(`, `color-mix(`, `contrast-color(`, `readable(`
+  or `(from `),
   `parseColor`, `computeColor` → `{ value }` | `{ error: { code, detail } }` with `code`
   one of `syntax` | `unknown-name` | `loop` | `unknown-function` | `value`;
-  `formulaNames`, `convert`, `luminance`, `contrastRatio`, `toHex`.
+  `formulaNames`, `convert`, `luminance`, `contrastRatio`, `toHex`,
+  `readableColor(f, b, min)` (the algorithm behind `readable()`), `READABLE_RATIO`.
 - Adjust helper: `ColorAdjust { base, lightness (OKLCH l delta), saturation (chroma
   factor), hue (deg), opacity, mix?: { with, amount } }`, `adjustFormula` / `readAdjust`,
   `NO_ADJUST`. `readAdjust` round-trips only the one shape `adjustFormula` writes:
@@ -439,15 +450,17 @@ line). `ThemeEditor` uses `resolveThemeVars`.
 (de).
 
 **Tests.** `shared/test/colorFormula.test.ts` (absolute colours against browser values,
-relative + calc, color-mix, contrast-color, var / fallback / loops / errors, adjust
-round-trip); `shared/test/looks.test.ts` "derived colours in values" (theme scope, look
+relative + calc, color-mix, contrast-color, readable, var / fallback / loops / errors,
+adjust round-trip); `shared/test/looks.test.ts` "derived colours in values" (theme scope, look
 scope, element formula, broken → fallback + error, theme editor rows);
 `frontend/test/colorFormulaField.test.tsx`; e2e `e2e/tests/cov-color-formulas.spec.ts`
 (theme value via the adjust helper, bad formula, back to plain, element formula read back
 over REST). Controls blessed.
 
 Observed (not a decision): on Kiraya's mid green `#5e825e`, `contrast-color()` gives
-black (WCAG 4.8 vs 4.4 for white).
+black (WCAG 4.8 vs 4.4 for white). On Kiraya Fern the accent `#5e825e` on the panel
+`#fcfff9` has a WCAG ratio of 4.31, below `readable()`'s default 4.5 — so a Kiraya look
+that wraps it in `readable()` would need a ratio ≤ 4.31 (e.g. `4`) to look unchanged.
 
 ### Colour slots (step 2, as built)
 
@@ -502,7 +515,9 @@ Commit 02039f8c on `feature/colour-sources`.
   Surfaces that are apart in the theme stay apart. Slots the theme writes as formulas are
   computed over the new colours, then snapped. Readability is re-checked (text/surface,
   frame-text/frame, accent-text/accent, muted/surface, accent/surface) by moving
-  lightness. The theme's alpha per slot is kept.
+  lightness — through `readableColor` from `colorFormula.ts` since commit 16d4764e (the
+  scheme's private `readable()` was removed; same algorithm), so picture colours and
+  hand-written `readable()` formulas behave alike. The theme's alpha per slot is kept.
 
 **`looks.ts`:**
 
