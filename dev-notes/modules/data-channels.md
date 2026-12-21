@@ -257,14 +257,33 @@ scope for both the renderer and `validateFeedTemplate`.
 `validateFeedTemplate` in `packages/shared/src/feedValidation.ts` mirrors the extra
 `Countdown` parameter, so templates using it validate.
 
-**Function-child form for `Progress` / `Countdown` — WIP (`feature/progress-render-template`):**
-both helpers are getting an optional function child (render prop),
-`<${Progress} state=${…}>${(p) => html`…`}<//>`, which receives the current position
-(fraction, elapsed / remaining ms and the formatted text) so a look or template can use
-it in any markup, not only the bar width. Without a function child the helpers render as
-described above. **Decided (user, 2026-12-21):** the function (render-prop) syntax, over
-CSS variables + nested helper components, because it is more versatile. The exact
-argument shape is not documented yet; fill in when the task completes.
+**Function-child form for `Progress` / `Countdown` — implemented:** both helpers
+take an optional function child (render prop) that receives the current position, so a
+look or template can use it in any markup, not only the bar width:
+
+```
+<${Progress} state=${spotifyNowPlaying}>${(p) => html`
+  <span className="time">-${p.remaining}</span>
+`}<//>
+```
+
+- `Progress` with a function child draws nothing of its own and calls the function every
+  250 ms with `ProgressInfo` = `{ fraction (0–1), elapsedMs, remainingMs, durationMs,
+  playing, elapsed, remaining }`. `elapsed` / `remaining` are clock strings via
+  `formatCountdown` (elapsed rounds down, remaining rounds up). `progressInfo(state,
+  nowMs)` is exported alongside `progressFraction`.
+- `Countdown` with a function child calls it with `CountdownInfo` = `{ seconds (≥ 0),
+  text (formatted in the helper's `format`), running }`.
+- Without a function child both helpers render as described above.
+- `validateFeedTemplate` (shared) needed no change — it only parses the template.
+- Everything inside the function re-renders 4×/s; the user help recommends keeping only
+  the moving part inside it (title, cover etc. outside).
+- **Decided (user, 2026-12-21):** the function (render-prop) syntax, over CSS variables +
+  nested helper components, because it is more versatile.
+- Docs: user help `help/content/{en,de}/looks.md` section `{#time}` ("Time in a
+  template"); the plugin SDK README's looks section mentions it (as of vspark 0.23).
+  Tests: `packages/frontend/test/feedTemplate.progress.test.tsx`. No built-in look
+  presets use the function-child form yet.
 
 ### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
 `dataChannels: Record<scope, Record<field, value>>` slice with
