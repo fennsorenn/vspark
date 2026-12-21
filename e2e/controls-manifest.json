@@ -23,7 +23,7 @@
   "components/editor/AudioPanel.tsx": "4fcdbf3bb0d9",
   "components/editor/BehaviorGraphBar.tsx": "ef981ef2b5d7",
   "components/editor/ClipsSection.tsx": "098bbd7a3e62",
-  "components/editor/ComposeLayerProperties.tsx": "ef828165798a",
+  "components/editor/ComposeLayerProperties.tsx": "9d5a2fc47bb6",
   "components/editor/ComposeSelectionOverlay.tsx": "51cafe40e419",
   "components/editor/ComposeTree.tsx": "a1e002b0e137",
   "components/editor/ComposeView.tsx": "9d3513ea8049",

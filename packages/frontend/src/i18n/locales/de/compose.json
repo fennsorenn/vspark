@@ -172,7 +172,11 @@
     },
     "sectionTextLook": "Textdesign",
     "cutoutHint": "Ebenen unter dieser (in derselben Gruppe) sind in ihrem Kasten durchsichtig – leg sie dorthin, wo OBS deine Spielaufnahme zeigt. Mit einem Rahmen bekommt das Loch ein Fenster drumherum.",
-    "sectionImageLook": "Bilddesign"
+    "sectionImageLook": "Bilddesign",
+    "sectionIdle": "Im Leerlauf",
+    "labelIdleOpacity": "Deckkraft",
+    "idleOpacityTip": "Wie sichtbar das Element ist, während sein Inhalt im Leerlauf ist, zum Beispiel während der Song pausiert. Gilt für das ganze Element samt Rahmen.",
+    "labelIdleFade": "Übergang (s)"
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -195,7 +199,8 @@
     "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen",
     "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
     "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay",
-    "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen"
+    "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen",
+    "elementIdle": "Im Leerlauf: ein Element ausblenden, dessen Inhalt ruht"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

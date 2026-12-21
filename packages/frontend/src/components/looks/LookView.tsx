@@ -164,6 +164,7 @@ export function LookView({
   children,
   style,
   lookOverride,
+  rootData,
 }: {
   lookRef: LookRef | undefined;
   own?: { template?: string; css?: string };
@@ -172,6 +173,8 @@ export function LookView({
   style?: CSSProperties;
   /** Draw with this look in place of `lookRef.id`'s (effectiveLook). */
   lookOverride?: Look;
+  /** More `data-*` attributes on the root (`data-idle`). */
+  rootData?: Record<string, string>;
 }) {
   const eff = useEffectiveLook(lookRef, own, name, lookOverride);
   const urlOf = useAssetUrlOf();
@@ -196,6 +199,7 @@ export function LookView({
     <div
       data-look-scope={scopeId}
       {...root.data}
+      {...rootData}
       style={{
         position: 'relative',
         width: '100%',

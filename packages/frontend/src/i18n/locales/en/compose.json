@@ -172,7 +172,11 @@
     },
     "sectionTextLook": "Text look",
     "cutoutHint": "Layers below this one (in the same group) are see-through inside its box — put it over the spot where OBS shows your game capture. Give it a frame to draw a window around the hole.",
-    "sectionImageLook": "Image look"
+    "sectionImageLook": "Image look",
+    "sectionIdle": "When idle",
+    "labelIdleOpacity": "Opacity",
+    "idleOpacityTip": "How visible the element is while its content says it is idle, for example while the song is paused. Applies to the whole element, frame included.",
+    "labelIdleFade": "Fade (s)"
   },
   "stack": {
     "noCamera": "No camera",
@@ -195,7 +199,8 @@
     "elementFrame": "Frames on elements: per-kind defaults, Alt-drop and dropping looks",
     "textLook": "Text looks: font, colour, outline, shadow and panel",
     "cutout": "Cut-outs: see-through holes for a game capture behind the overlay",
-    "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour"
+    "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour",
+    "elementIdle": "When idle: fading an element whose content is idle"
   },
   "addToObs": {
     "header": "Add to OBS",

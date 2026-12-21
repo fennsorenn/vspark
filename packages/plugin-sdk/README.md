@@ -75,6 +75,13 @@ your widgets:
   a second — `${(p) => html`…`}` with `p.fraction`, `p.elapsed`,
   `p.remaining` and the same in ms — so a look can draw any progress display.
   Publish the state when it changes, never every second.
+- `<${State} idle=${!song.isPlaying} />` (vspark 0.23) tells the host your
+  widget's content is idle. The host fades the whole element, its frame
+  included, to the user's "When idle" opacity, and sets `data-idle` on it.
+  Use it instead of fading your own root (which can't reach the frame).
+  `State` is not defined on older hosts: guard it with
+  `${typeof State === 'function' && html`<${State} idle=${…} />`}` if your
+  presets must keep working there.
 
 A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview

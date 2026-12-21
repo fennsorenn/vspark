@@ -239,6 +239,19 @@ box, so the content shrinks by the frame's width and rounded corners clip it.
 
 A small frame icon in the tree marks the elements that carry a frame.
 
+## When idle {#element-idle}
+
+A feed can say its content is idle — a song widget while the song is paused,
+for example. The element then fades, its frame with it, so the whole thing
+steps back until something happens again.
+
+- **Opacity** is how visible the element stays while idle (40 % unless you
+  change it).
+- **Fade (s)** is how long the fade in and out takes.
+
+What counts as idle is up to the feed's look (see _Idle content_ in the
+**Looks & themes** help); how the element shows it is set here, per element.
+
 ## Text looks {#text-looks}
 
 A text layer can use a **text look** — font, colour, weight, letter spacing,
@@ -309,7 +322,7 @@ vspark downloads the window runtime once (about 100 MB); the settings panel
 shows the progress. In OBS:
 
 1. Add a **Window Capture** source.
-2. Pick the window named **vspark – *scene name*** (the settings panel shows
+2. Pick the window named **vspark – _scene name_** (the settings panel shows
    the exact name).
 3. Remove the old Browser Source for this scene.
 
@@ -335,9 +348,9 @@ windows by hand.
 
 What vspark adds depends on **Enable for OBS window capture**:
 
-- **Off:** a **Browser Source** named **vspark – *scene name***, showing this
+- **Off:** a **Browser Source** named **vspark – _scene name_**, showing this
   compose scene at its resolution.
-- **On:** a **Window Capture** source named **vspark – *scene name* (window)**,
+- **On:** a **Window Capture** source named **vspark – _scene name_ (window)**,
   pointed at the scene's hidden window. This works with OBS on Windows and on
   Linux with X11. On macOS, or with OBS on Wayland, add the Window Capture
   source by hand (see above). On Linux the hidden window is kept on a

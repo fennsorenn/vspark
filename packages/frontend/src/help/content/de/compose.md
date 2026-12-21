@@ -270,6 +270,20 @@ und runde Ecken schneiden ihn ab.
 
 Ein kleines Rahmen-Symbol im Baum zeigt, welche Elemente einen Rahmen tragen.
 
+## Im Leerlauf {#element-idle}
+
+Ein Feed kann sagen, dass sein Inhalt ruht – ein Song-Widget etwa, während
+der Song pausiert. Das Element blendet dann ab, sein Rahmen mit, und tritt
+zurück, bis wieder etwas passiert.
+
+- **Deckkraft** ist, wie sichtbar das Element im Leerlauf bleibt (40 %, wenn
+  du nichts änderst).
+- **Übergang (s)** ist, wie lange das Ab- und Einblenden dauert.
+
+Was als Leerlauf zählt, legt das Design des Feeds fest (siehe _Ruhender
+Inhalt_ in der Hilfe **Designs & Themes**); wie das Element es zeigt, stellst
+du hier ein, pro Element.
+
 ## Textdesigns {#text-looks}
 
 Eine Text-Ebene kann ein **Textdesign** verwenden – Schrift, Farbe, Stärke,
@@ -346,7 +360,7 @@ Fenster-Laufzeit herunter (etwa 100 MB); das Einstellungsfeld zeigt den
 Fortschritt. In OBS:
 
 1. Füge eine **Fensteraufnahme**-Quelle hinzu.
-2. Wähle das Fenster **vspark – *Szenenname*** (das Einstellungsfeld zeigt den
+2. Wähle das Fenster **vspark – _Szenenname_** (das Einstellungsfeld zeigt den
    genauen Namen).
 3. Entferne die alte Browserquelle für diese Szene.
 
@@ -373,9 +387,9 @@ zu kopieren oder Fenster von Hand auszuwählen.
 
 Was vspark hinzufügt, hängt von **Für OBS-Fensteraufnahme aktivieren** ab:
 
-- **Aus:** eine **Browserquelle** namens **vspark – *Szenenname***, die diese
+- **Aus:** eine **Browserquelle** namens **vspark – _Szenenname_**, die diese
   Compose-Szene in ihrer Auflösung zeigt.
-- **An:** eine **Fensteraufnahme**-Quelle namens **vspark – *Szenenname*
+- **An:** eine **Fensteraufnahme**-Quelle namens **vspark – _Szenenname_
   (window)**, die auf das versteckte Fenster der Szene zeigt. Das funktioniert
   mit OBS unter Windows und unter Linux mit X11. Unter macOS oder mit OBS unter
   Wayland fügst du die Fensteraufnahme von Hand hinzu (siehe oben). Unter Linux

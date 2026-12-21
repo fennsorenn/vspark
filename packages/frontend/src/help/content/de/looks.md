@@ -12,7 +12,7 @@ Zuerst kommen die Designs aus den Themes deines Projekts, in der Reihenfolge
 deiner Theme-Liste, dann die mitgelieferten. **Eigenes** heißt, dass das
 Element statt eines Designs seinen eigenen Code verwendet.
 
-Ein Element *folgt* seinem Design: Änderst du das Design, ändern sich alle
+Ein Element _folgt_ seinem Design: Änderst du das Design, ändern sich alle
 Elemente, die es verwenden.
 
 ## Woher ein Wert kommt {#sources}
@@ -93,6 +93,15 @@ Zahl kann als Wert ins CSS – `style=${{ '--p': p.fraction }}`, dann
 Sekunde neu gezeichnet, also nimm nur den Teil hinein, der sich bewegt: Titel,
 Cover und der Rest bleiben draußen.
 
+### Ruhender Inhalt {#idle}
+
+`<${State} idle=${!spotifyNowPlaying.isPlaying} />` sagt dem Element, dass
+sein Inhalt im Leerlauf ist (hier: der Song pausiert). Es zeichnet nichts.
+Im Leerlauf blendet das ganze Element – samt Rahmen – auf seine Deckkraft
+**Im Leerlauf** ab (siehe _Im Leerlauf_ in der Ebenen-Hilfe), und Element und
+Rahmen tragen `data-idle`, sodass auch das CSS eines Rahmens reagieren kann:
+`:scope[data-idle] .title { opacity: .5; }`.
+
 ## Die Designs-Leiste {#dock}
 
 Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,
@@ -103,7 +112,7 @@ um es rechts zu bearbeiten; wähle wieder eine Ebene, um ihre Einstellungen
 zurückzubekommen.
 
 Ein Theme kann Designs für die Widgets eines Plugins mitbringen (zum Beispiel
-ein *Now playing* für Spotify). Ohne das Plugin bleiben sie im Theme, in einer
+ein _Now playing_ für Spotify). Ohne das Plugin bleiben sie im Theme, in einer
 Zeile mit **Plugin nicht installiert**; sobald das Plugin installiert ist,
 funktionieren sie und seine Widgets können sie verwenden.
 
@@ -144,13 +153,13 @@ Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
 - **Standards** legen fest, mit welchem Design neue Elemente starten. Das
   Theme-Panel zeigt sie in drei Teilen:
   - **Ebenen**: Rahmen-Ebenen, Text-Ebenen und 3D-Text (siehe **Compose** →
-    *Textdesigns*) und Bild-Ebenen.
+    _Textdesigns_) und Bild-Ebenen.
   - **Rahmen an Elementen**: der Rahmen, mit dem Bilder, Videos,
     Kameraansichten, Browser-Quellen, einfache Feed-Ebenen und Ausschnitte
-    starten (siehe **Compose** → *Rahmen an Elementen* in der Hilfe).
+    starten (siehe **Compose** → _Rahmen an Elementen_ in der Hilfe).
   - **Widgets**: eine Zeile je Art von Widget, mit dem **Design**, mit dem es
     startet, und dem **Rahmen** drumherum – zum Beispiel ein kleines Fenster
-    um jedes neue *Letzte Ereignis*. 3D-Widgets haben keinen Rahmen. Widgets
+    um jedes neue _Letzte Ereignis_. 3D-Widgets haben keinen Rahmen. Widgets
     aus einem Plugin stehen unter dem Namen des Plugins.
 
   **Keine Vorgabe** überlässt es dem nächsten Theme in der Liste; **Keiner**
@@ -175,12 +184,12 @@ seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
   Symbol, um wieder dem Theme zu folgen.
 - **Variablen bearbeiten** fügt Variablen hinzu oder entfernt sie, legt ihren
   Typ fest und lässt eine Variable **einem Theme-Wert folgen**.
-- **CSS** und **Template** funktionieren wie unter *Eigener Code* beschrieben.
+- **CSS** und **Template** funktionieren wie unter _Eigener Code_ beschrieben.
 - **Rahmen** (nicht bei Rahmen-Designs) nennt den Rahmen, für den das Design
   gemacht ist: **Keine Vorgabe**, **Keiner** (das Design ist dafür gemacht,
   ohne Rahmen zu stehen) oder ein Rahmen-Design. Darunter füllst du die Werte
   dieses Rahmens für das Design aus – zum Beispiel den Fenstertitel. Elemente,
-  deren Rahmen **Vom Design** ist, tragen ihn; siehe *Rahmen an Elementen* in
+  deren Rahmen **Vom Design** ist, tragen ihn; siehe _Rahmen an Elementen_ in
   der Ebenen-Hilfe.
 
 Mitgelieferte Designs lassen sich nicht ändern: **In meine Designs
@@ -190,8 +199,8 @@ duplizieren** macht eine bearbeitbare Kopie.
 
 Ein Theme kann als **Theme-Datei** (`.vstheme`) in ein anderes Projekt –
 oder zu jemand anderem – reisen: mit Theme-Werten, Standards, Designs, den
-Vorlagen, die es enthält, den Dateien, die ihm gehören (siehe *Dateien in
-einem Theme*), und den Bildern, die seine Werte verwenden.
+Vorlagen, die es enthält, den Dateien, die ihm gehören (siehe _Dateien in
+einem Theme_), und den Bildern, die seine Werte verwenden.
 
 - **Exportieren** (im Editor des Themes) speichert die Datei. Setze vorher
   eine **Version**, wenn du Aktualisierungen weitergibst. Eine Datei ab
@@ -211,7 +220,7 @@ Ein Theme kann Vorlagen enthalten. In der **Vorlagenbibliothek** kopiert
 **Theme** an einer Vorlage sie in ein Theme; die Vorlagen eines Themes stehen
 oben in der Bibliothek unter dem Namen des Themes und reisen mit seiner
 Datei. Du kannst eine Vorlage auch zwischen den Abschnitten ziehen (siehe
-*Dateien in einem Theme*). Die Dateien einer Vorlage reisen mit.
+_Dateien in einem Theme_). Die Dateien einer Vorlage reisen mit.
 
 ## Dateien in einem Theme {#theme-assets}
 

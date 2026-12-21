@@ -11,7 +11,7 @@ your project's themes come first, in the order of your theme list, then the
 built-in ones. **Custom** means the element uses its own code instead of a
 look.
 
-An element *follows* its look: change the look, and every element using it
+An element _follows_ its look: change the look, and every element using it
 changes too.
 
 ## Where a value comes from {#sources}
@@ -87,6 +87,15 @@ then `width: calc(var(--p) * 100%)`. Everything inside the function is drawn
 again four times a second, so put only the part that moves inside it: the
 title, the cover and the rest stay outside.
 
+### Idle content {#idle}
+
+`<${State} idle=${!spotifyNowPlaying.isPlaying} />` tells the element its
+content is idle (here: the song is paused). It draws nothing. While idle,
+the whole element — frame included — fades to its **When idle** opacity
+(see _When idle_ in the layers help), and the element and its frame carry
+`data-idle`, so a frame's CSS can react too: `:scope[data-idle] .title {
+opacity: .5; }`.
+
 ## The Looks dock {#dock}
 
 The **Looks** tab of the bottom dock lists your project's themes, each with
@@ -95,7 +104,7 @@ what they are for — frames, text, images and each widget type get their own
 row. Click a theme or a look to edit it on the right; select a layer again to
 get its settings back.
 
-A theme can bring looks for a plugin's widgets (for example a *Now playing*
+A theme can bring looks for a plugin's widgets (for example a _Now playing_
 for Spotify). Without that plugin they stay in the theme, in a row marked
 **plugin not installed**; once the plugin is installed they work and its
 widgets can use them.
@@ -134,13 +143,13 @@ A theme has a name, **theme values** and **defaults**:
 - **Defaults** say which look new elements start with. The theme panel
   lists them in three parts:
   - **Layers**: frame layers, text layers and 3D text (see **Compose** →
-    *Text looks*), and image layers.
+    _Text looks_), and image layers.
   - **Frames on elements**: the frame that images, videos, camera views,
     browser sources, plain feed layers and cut-outs start with (see
-    **Compose** → *Frames on elements* in the help).
+    **Compose** → _Frames on elements_ in the help).
   - **Widgets**: one row per kind of widget, with the **Look** it starts with
     and the **Frame** drawn around it, for example a small window around
-    every new *Latest event*. 3D widgets have no frame. Widgets from a plugin
+    every new _Latest event_. 3D widgets have no frame. Widgets from a plugin
     are listed under the plugin's name.
 
   **No say** leaves it to the next theme in the list; **None** means no look
@@ -165,12 +174,12 @@ A look has a name, the theme it belongs to, its **values**, its
   theme again.
 - **Edit variables** adds or removes variables, sets their type and lets a
   variable **follow a theme value**.
-- The **CSS** and **Template** work as described under *Your own code*.
+- The **CSS** and **Template** work as described under _Your own code_.
 - **Frame** (not on frame looks) names the frame the look is made for:
   **No preference**, **None** (the look is meant to stand without a frame),
   or a frame look. Below it you fill in that frame's values for this look —
   for example the window title. Elements whose frame is **From look** wear
-  it; see *Frames on elements* in the layers help.
+  it; see _Frames on elements_ in the layers help.
 
 Built-in looks can't be changed: **Duplicate into my looks** makes an
 editable copy.
@@ -179,7 +188,7 @@ editable copy.
 
 A theme can travel to another project — or to someone else — as a **theme
 file** (`.vstheme`): its theme values, defaults, looks, the presets it
-carries, the files it owns (see *Files in a theme*) and the images its
+carries, the files it owns (see _Files in a theme_) and the images its
 values use.
 
 - **Export** (in the theme's editor) saves the file. Set a **Version** first
@@ -196,7 +205,7 @@ values use.
 A theme can carry presets. In the **Presets** library, **Theme** on a
 preset copies it into a theme; the theme's presets appear at the top of the
 library under the theme's name and travel with its file. You can also drag
-a preset between the sections (see *Files in a theme*). The files a preset
+a preset between the sections (see _Files in a theme_). The files a preset
 uses travel with it.
 
 ## Files in a theme {#theme-assets}
