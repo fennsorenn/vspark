@@ -35,26 +35,20 @@ import {
   type ColorError,
 } from './colorFormula.js';
 import {
-  COLOR_SCHEMES,
   COLOUR_ROLES,
-  DEFAULT_SCHEME,
   DEFAULT_SPREAD,
   HARMONIES,
   fitHarmony,
   harmonicColors,
   harmonyHues,
   intensityLevels,
-  schemeColors,
-  type ColorScheme,
   type FitHue,
   type Harmony,
   type PictureColor,
   type RoleLevels,
 } from './colorSchemes.js';
 export {
-  COLOR_SCHEMES,
   COLOUR_ROLES,
-  DEFAULT_SCHEME,
   DEFAULT_SPREAD,
   HARMONIES,
   INTENSITIES,
@@ -66,8 +60,6 @@ export {
   harmonyOffsets,
   intensityLevels,
   pictureColors,
-  schemeColors,
-  type ColorScheme,
   type ColourRole,
   type FitHue,
   type Harmony,
@@ -423,50 +415,9 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
   return [...own.slice(0, at), ...slots, ...own.slice(at)];
 }
 
-/** The colours a theme falls back to for a base slot it does not set,
- *  when a picture colours it: the built-in looks' own defaults. */
-const PICTURE_FALLBACK: Record<string, string> = {
-  backdrop: '#111111',
-  surface: '#1e1e1e',
-  frame: '#ffffff',
-  text: '#ffffff',
-  accent: '#9146ff',
-};
-
-/** Id of the stand-in theme a picture adds below the project's, for the
- *  built-in looks' slots no theme sets. */
-export const PICTURE_THEME_ID = '@picture';
-
-/** A theme's colour slots in a picture's colours (`#rrggbb[aa]` by slot),
- *  `scheme` deciding how (colorSchemes). A base slot the theme does not set
- *  starts from the built-in looks' default. */
-export function themePictureColors(
-  theme: Pick<Theme, 'vars'>,
-  pic: readonly PictureColor[],
-  scheme: ColorScheme
-): Record<string, string> {
-  const filled: Pick<Theme, 'vars'> = { vars: { ...theme.vars } };
-  for (const [k, v] of Object.entries(PICTURE_FALLBACK))
-    if (filled.vars[k] == null)
-      filled.vars[k] = { type: 'color', alpha: true, default: v };
-  const raw = (k: string) => {
-    const v = themeRaw(filled, k);
-    return v === null || v === undefined ? null : String(v);
-  };
-  return schemeColors(pic, scheme, {
-    slots: COLOR_SLOTS.map((s) => s.key),
-    raw,
-    color: (k) => {
-      const v = themeColor(filled, k).value;
-      return typeof v === 'string' ? v : null;
-    },
-  });
-}
-
 /** `themes` with their colour slots set to `colors` (theme id → slot →
- *  colour; `PICTURE_THEME_ID` adds a stand-in theme at the bottom). What a
- *  colour source does to resolution: looks follow theme values by `ref`, so
- *  they need no change (user decision 2026-12-21). */
+ *  colour): looks follow theme values by `ref`, so a colour set reaches
+ *  them through this (user decision 2026-12-21). */
 export function themesWithColors(
   themes: readonly Theme[],
   colors: ReadonlyMap<string, Record<string, string>>
@@ -485,29 +436,10 @@ export function themesWithColors(
     }
     return { ...t, vars };
   };
-  const out = themes.map((t) => {
+  return themes.map((t) => {
     const c = colors.get(t.id);
     return c ? withSlots(t, c) : t;
   });
-  const stand = colors.get(PICTURE_THEME_ID);
-  if (stand)
-    out.push(
-      withSlots(
-        {
-          id: PICTURE_THEME_ID,
-          projectId: '',
-          name: '',
-          sourceId: '',
-          version: '',
-          order: '\uffff',
-          own: false,
-          vars: {},
-          defaults: {},
-        },
-        stand
-      )
-    );
-  return out;
 }
 
 // ── Colour sets (plan dev-notes/plans/colour-sets.md) ────────────────────────
@@ -887,57 +819,6 @@ export function themesWithSetColours(
 ): Theme[] {
   if (!Object.keys(colours).length) return [...themes];
   return themesWithColors(themes, new Map(themes.map((t) => [t.id, colours])));
-}
-
-// ── Colour sources (colour-sources plan step 4) ─────────────────────────────
-
-/** A project's look settings (the Looks dock): the theme's colours follow
- *  the picture of `colourSource` (an element; null: none), used as
- *  `colourScheme` says (user decision 2026-12-21). */
-export interface LookSettingsDoc {
-  /** `ls:<projectId>` */
-  id: string;
-  projectId: string;
-  colourSource: string | null;
-  colourScheme: ColorScheme;
-}
-
-export const lookSettingsId = (projectId: string): string => `ls:${projectId}`;
-
-export function defaultLookSettings(projectId: string): LookSettingsDoc {
-  return {
-    id: lookSettingsId(projectId),
-    projectId,
-    colourSource: null,
-    colourScheme: DEFAULT_SCHEME,
-  };
-}
-
-/** Whose picture an element's colours follow: the project's colour source,
- *  none (the theme's own colours), or the element's own picture. */
-export const COLOUR_FOLLOW = ['project', 'theme', 'own'] as const;
-export type ColourFollow = (typeof COLOUR_FOLLOW)[number];
-
-/** An element's colour setting (`config.colours`). */
-export interface ElementColours {
-  follow: ColourFollow;
-  /** `own`: how its picture's colours are used. */
-  scheme: ColorScheme;
-}
-
-/** An element's colour setting, filled in (absent: follow the project). */
-export function elementColoursOf(
-  config: Record<string, unknown> | undefined
-): ElementColours {
-  const c = config?.colours as Partial<ElementColours> | undefined;
-  return {
-    follow: (COLOUR_FOLLOW as readonly unknown[]).includes(c?.follow)
-      ? c!.follow!
-      : 'project',
-    scheme: (COLOR_SCHEMES as readonly unknown[]).includes(c?.scheme)
-      ? c!.scheme!
-      : DEFAULT_SCHEME,
-  };
 }
 
 const byOrder = <T extends { order?: string }>(a: T, b: T) =>

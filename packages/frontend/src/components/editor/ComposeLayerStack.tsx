@@ -39,18 +39,14 @@ import {
   type LookRef,
 } from '@vspark/shared/looks';
 import { drawnElementFrame } from './elementFrame';
+import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
 import {
-  elementColoursOf,
-  imageFitSize,
-  imageLookRef,
-  textLookRef,
-} from '@vspark/shared/looks';
-import {
-  ElementColors,
-  ProjectColors,
+  colourChoiceOf,
+  ElementColours,
+  InheritColours,
   ReportPicture,
   useReportPicture,
-} from '../looks/pictureColors';
+} from '../looks/colourSets';
 import { LookView, useLookCode } from '../looks/LookView';
 import { useLooks } from '../../mesh/looks';
 import { opacityFor, visibilityOf } from './elementVisibility';
@@ -256,12 +252,14 @@ function SceneIncludeLayer({
   }
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-      <ComposeLayerStack
-        layers={targetLayers ?? []}
-        assets={assets}
-        includeChain={[...includeChain, targetId]}
-        mode={mode}
-      />
+      <InheritColours choice={colourChoiceOf(layer.config)}>
+        <ComposeLayerStack
+          layers={targetLayers ?? []}
+          assets={assets}
+          includeChain={[...includeChain, targetId]}
+          mode={mode}
+        />
+      </InheritColours>
     </div>
   );
 }
@@ -410,8 +408,8 @@ function FramedContent({
   const drawn = useMemo(() => drawnElementFrame(layer, looks), [layer, looks]);
   const frame = drawn?.frame;
   const vis = visibilityOf(layer.config);
-  // Whose picture the element's colours follow (colour sources).
-  const colours = elementColoursOf(layer.config);
+  // The element's colour-set choice (colour sets).
+  const colours = useMemo(() => colourChoiceOf(layer.config), [layer.config]);
   const { state, recent, sink } = useElementState(vis.hold);
   const target = Math.max(opacityFor(vis, state), minOpacity);
   // Fade in and out at their own speeds: the duration is picked when the
@@ -440,7 +438,7 @@ function FramedContent({
       }}
     >
       <ElementStateContext.Provider value={sink}>
-        <ElementColors follow={colours.follow} scheme={colours.scheme}>
+        <ElementColours choice={colours}>
           <LookView
             lookRef={frame}
             own={frame ?? {}}
@@ -450,7 +448,7 @@ function FramedContent({
           >
             {children}
           </LookView>
-        </ElementColors>
+        </ElementColours>
       </ElementStateContext.Provider>
     </div>
   );
@@ -1063,14 +1061,19 @@ function LayerView({
           mode={mode}
         />
       )}
-      <Siblings
-        list={kids}
-        assets={assets}
-        includeChain={includeChain}
-        childrenByParent={childrenByParent}
-        mode={mode}
-        boostOpacityIds={boostOpacityIds}
-      />
+      {kids.length > 0 && (
+        // A group's (any element's) colour set is what is inside it uses.
+        <InheritColours choice={colourChoiceOf(layer.config)}>
+          <Siblings
+            list={kids}
+            assets={assets}
+            includeChain={includeChain}
+            childrenByParent={childrenByParent}
+            mode={mode}
+            boostOpacityIds={boostOpacityIds}
+          />
+        </InheritColours>
+      )}
     </div>
   );
 }
@@ -1171,6 +1174,10 @@ export function ComposeLayerStack({
     return ids;
   }, [layers, selectedId, mode]);
 
+  const sceneId =
+    layers.find((l) => l.kind === 'compose_scene')?.id ??
+    layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
+  const sceneRow = useComposeLayers().find((l) => l.id === sceneId);
   const siblings = (
     <Siblings
       list={roots}
@@ -1194,13 +1201,11 @@ export function ComposeLayerStack({
         pointerEvents: 'none',
       }}
     >
-      {includeChain.length === 0 ? (
-        // The project's colour source, over the whole scene (an included
-        // scene inherits it).
-        <ProjectColors editor={mode === 'editor'}>{siblings}</ProjectColors>
-      ) : (
-        siblings
-      )}
+      {/* The scene's colour set (an included scene without one inherits
+          the including scene's). */}
+      <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
+        {siblings}
+      </InheritColours>
     </div>
   );
 }

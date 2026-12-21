@@ -160,9 +160,9 @@ describe('Migration runner — expected tables', () => {
 
 describe('Migration runner — behaviors table schema', () => {
   function getBehaviorColumns(): string[] {
-    const rows = getDb()
-      .prepare('PRAGMA table_info(behaviors)')
-      .all() as { name: string }[];
+    const rows = getDb().prepare('PRAGMA table_info(behaviors)').all() as {
+      name: string;
+    }[];
     return rows.map((r) => r.name);
   }
 
@@ -210,30 +210,30 @@ describe('Migration runner — idempotency', () => {
 
   it('_migrations rows are not duplicated on a second run', async () => {
     const countBefore = (
-      getDb()
-        .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
-        .all() as { cnt: number }[]
+      getDb().prepare('SELECT COUNT(*) AS cnt FROM _migrations').all() as {
+        cnt: number;
+      }[]
     )[0].cnt;
 
     await runMigrations();
 
     const countAfter = (
-      getDb()
-        .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
-        .all() as { cnt: number }[]
+      getDb().prepare('SELECT COUNT(*) AS cnt FROM _migrations').all() as {
+        cnt: number;
+      }[]
     )[0].cnt;
 
     expect(countAfter).toBe(countBefore);
   });
 
-  it('all 66 migrations are recorded in _migrations after a full run', () => {
+  it('all 67 migrations are recorded in _migrations after a full run', () => {
     const count = (
-      getDb()
-        .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
-        .all() as { cnt: number }[]
+      getDb().prepare('SELECT COUNT(*) AS cnt FROM _migrations').all() as {
+        cnt: number;
+      }[]
     )[0].cnt;
-    // One row per registered migration; 066 is the latest.
-    expect(count).toBe(66);
+    // One row per registered migration; 067 is the latest.
+    expect(count).toBe(67);
   });
 
   it('each migration name appears exactly once in _migrations', () => {
@@ -290,9 +290,7 @@ describe('Migration runner — basic DML after migrations', () => {
     ).run();
     const row = db
       .prepare('SELECT id, name, duration FROM animation_clips WHERE id = ?')
-      .get('ac3') as
-      | { id: string; name: string; duration: number }
-      | undefined;
+      .get('ac3') as { id: string; name: string; duration: number } | undefined;
     expect(row).toBeDefined();
     expect(row!.name).toBe('Idle');
     expect(row!.duration).toBe(5);
@@ -328,7 +326,9 @@ describe('035_tracking_grace_period_to_node', () => {
   const nodeProps = (db: ReturnType<typeof getDb>) =>
     JSON.parse(
       (
-        db.prepare('SELECT properties FROM scene_nodes WHERE id = ?').get('nm') as {
+        db
+          .prepare('SELECT properties FROM scene_nodes WHERE id = ?')
+          .get('nm') as {
           properties: string;
         }
       ).properties
@@ -373,10 +373,9 @@ describe('035_tracking_grace_period_to_node', () => {
   });
 
   it('leaves an existing node value alone', () => {
-    const db = seedAndMigrate(
-      [{ id: 'b1', config: { poseTimeout: 5 } }],
-      { trackingGracePeriod: 9 }
-    );
+    const db = seedAndMigrate([{ id: 'b1', config: { poseTimeout: 5 } }], {
+      trackingGracePeriod: 9,
+    });
 
     expect(nodeProps(db).trackingGracePeriod).toBe(9);
   });
@@ -398,9 +397,7 @@ describe('035_tracking_grace_period_to_node', () => {
 
   it('strips an unusable value without writing it to the node', () => {
     // A dead setting left behind is what made this ambiguous to begin with.
-    const db = seedAndMigrate([
-      { id: 'b1', config: { poseTimeout: 'soon' } },
-    ]);
+    const db = seedAndMigrate([{ id: 'b1', config: { poseTimeout: 'soon' } }]);
 
     expect(nodeProps(db).trackingGracePeriod).toBeUndefined();
     expect(behaviorConfig(db, 'b1').poseTimeout).toBeUndefined();

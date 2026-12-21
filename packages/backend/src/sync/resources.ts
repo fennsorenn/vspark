@@ -20,7 +20,6 @@
  *
  * Design: dev-notes/plans/unified-sync-layer.md
  */
-import { DEFAULT_SCHEME } from '@vspark/shared/looks';
 import { getDb } from '../db/index.js';
 import { defineResource } from './registry.js';
 import { rowToLayer, type LayerRow } from '../routes/compose-layers.js';
@@ -1117,59 +1116,6 @@ defineResource({
   },
   remove: (id) => {
     getDb().prepare('DELETE FROM video_settings WHERE id = ?').run(id);
-  },
-});
-
-/** A project's look settings (the Looks dock; @vspark/shared/looks
- *  `LookSettingsDoc`). */
-defineResource({
-  rtype: 'look_settings',
-  cls: 'document',
-  load: (id) => {
-    const r = getDb()
-      .prepare('SELECT * FROM look_settings WHERE id = ?')
-      .get(id) as unknown as
-      | {
-          id: string;
-          project_id: string;
-          colour_source: string | null;
-          colour_scheme: string;
-        }
-      | undefined;
-    if (!r) return undefined;
-    return {
-      id: r.id,
-      projectId: r.project_id,
-      colourSource: r.colour_source,
-      colourScheme: r.colour_scheme,
-    };
-  },
-  save: (dto) => {
-    const d = dto as {
-      id: string;
-      projectId: string;
-      colourSource?: string | null;
-      colourScheme?: string;
-    };
-    getDb()
-      .prepare(
-        `INSERT INTO look_settings (id, project_id, colour_source, colour_scheme)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           project_id    = excluded.project_id,
-           colour_source = excluded.colour_source,
-           colour_scheme = excluded.colour_scheme,
-           updated_at    = datetime('now')`
-      )
-      .run(
-        d.id,
-        d.projectId,
-        d.colourSource ?? null,
-        d.colourScheme ?? DEFAULT_SCHEME
-      );
-  },
-  remove: (id) => {
-    getDb().prepare('DELETE FROM look_settings WHERE id = ?').run(id);
   },
 });
 
