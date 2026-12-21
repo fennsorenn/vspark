@@ -17,6 +17,7 @@ import {
   discoverVars,
   lookDecls,
   resolveLookVars,
+  resolveThemeVars,
   type Look,
   type ResolvedVar,
   type Theme,
@@ -332,17 +333,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const alert = useNotice();
   const confirm = useConfirm();
   const [exporting, setExporting] = useState(false);
-  const resolved: ResolvedVar[] = orderedVars(theme.vars).map(
-    ([key, decl]) => ({
-      key,
-      decl,
-      value: decl.default ?? null,
-      source: 'theme',
-      bound: decl.default ?? null,
-      boundSource: 'theme',
-      boundTheme: { id: theme.id, name: theme.name, key },
-    })
-  );
+  const resolved: ResolvedVar[] = resolveThemeVars(theme);
   return (
     <>
       <Header

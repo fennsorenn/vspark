@@ -17,6 +17,7 @@ import {
   lookRootProps,
   looksForPicker,
   resolveLookVars,
+  resolveThemeVars,
   type Look,
   type Theme,
   FROM_LOOK,
@@ -422,5 +423,78 @@ describe('a look names its frame (user decision 2026-12-21)', () => {
       own
     );
     expect(resolveElementFrame(null, { id: 'withPanel' }, looks)).toBeNull();
+  });
+});
+
+describe('derived colours in values (user decision 2026-12-21)', () => {
+  const t = theme('a', 'a', {
+    accent: { type: 'color', default: '#336699' },
+    line: {
+      type: 'color',
+      default: 'oklch(from var(--accent) calc(l - 0.1) c h)',
+    },
+    broken: { type: 'color', default: 'var(--nothing)' },
+  });
+  const lk: Look = {
+    ...look,
+    themeId: 'a',
+    vars: {
+      accent: { type: 'color', ref: 'accent', order: 0 },
+      // The look's `line` follows the theme's line (a theme formula).
+      edge: { type: 'color', ref: 'line', order: 1 },
+      // The look's own formula reads the look's `accent`, not the theme's.
+      glow: {
+        type: 'color',
+        value: 'color-mix(in srgb, var(--accent) 50%, white)',
+        order: 2,
+      },
+      text: { type: 'color', default: 'contrast-color(var(--glow))', order: 3 },
+      bad: { type: 'color', ref: 'broken', default: '#ff0000', order: 4 },
+    },
+  };
+  const by = (rs: ReturnType<typeof resolveLookVars>) =>
+    Object.fromEntries(rs.map((r) => [r.key, r]));
+
+  it('a theme value is computed in the theme', () => {
+    const r = by(resolveLookVars(lk, {}, [t]));
+    expect(r.edge!.value).toMatch(/^#[0-9a-f]{6}$/);
+    expect(r.edge!.value).not.toBe('#336699');
+    expect(r.edge!.source).toBe('theme');
+  });
+
+  it('a look value is computed in the look: var(--accent) is the look’s accent', () => {
+    const plain = by(resolveLookVars(lk, {}, [t]));
+    expect(plain.glow).toMatchObject({
+      value: '#99b3cc',
+      formula: lk.vars.glow!.value,
+    });
+    const el = by(resolveLookVars(lk, { accent: '#000000' }, [t]));
+    expect(el.glow!.value).toBe('#808080');
+    expect(el.text!.value).toBe('#000000');
+  });
+
+  it('an element value can be a formula over the look’s values', () => {
+    const r = by(
+      resolveLookVars(lk, { edge: 'rgb(from var(--accent) r g b / 50%)' }, [t])
+    );
+    expect(r.edge).toMatchObject({ value: '#33669980', source: 'element' });
+    expect(r.edge!.bound).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('a broken formula reports why and falls back to the plain default', () => {
+    const r = by(resolveLookVars(lk, {}, [t]));
+    expect(r.bad).toMatchObject({
+      value: '#ff0000',
+      error: { code: 'unknown-name', detail: 'nothing' },
+    });
+    const loop = by(resolveLookVars(lk, { accent: 'var(--glow)' }, [t]));
+    expect(loop.glow!.error?.code).toBe('loop');
+  });
+
+  it('the theme editor rows show results too', () => {
+    const rows = Object.fromEntries(resolveThemeVars(t).map((r) => [r.key, r]));
+    expect(rows.line).toMatchObject({ formula: t.vars.line!.default });
+    expect(rows.line!.value).toMatch(/^#/);
+    expect(rows.broken!.error?.code).toBe('unknown-name');
   });
 });

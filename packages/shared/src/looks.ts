@@ -29,6 +29,27 @@ import {
   type CompositeTypeDef,
   type TemplatePreset,
 } from './composites.js';
+import {
+  computeColor,
+  isColorFormula,
+  type ColorError,
+} from './colorFormula.js';
+export {
+  computeColor,
+  contrastRatio,
+  formulaNames,
+  isColorFormula,
+  parseColor,
+  convert as convertColor,
+  toHex,
+  adjustFormula,
+  readAdjust,
+  NO_ADJUST,
+  type ColorAdjust,
+  type Color,
+  type ColorError,
+  type ColorSpace,
+} from './colorFormula.js';
 
 export type VarType =
   | 'color'
@@ -205,6 +226,50 @@ export interface ResolvedVar {
   bound: VarValue;
   boundSource: Exclude<VarSource, 'element'>;
   boundTheme?: { id: string; name: string; key: string };
+  /** A colour written as a formula (CSS syntax): the formula; `value` is its
+   *  result. */
+  formula?: string;
+  /** Why the formula gives no colour (`value` is then the declaration's
+   *  plain default, or null). */
+  error?: ColorError;
+}
+
+/** A theme's colour `key` computed: a formula reads the theme's own values
+ *  (`var(--x)` = that theme's `x`). */
+export function themeColor(
+  theme: Pick<Theme, 'vars'>,
+  key: string
+): { value: VarValue; formula?: string; error?: ColorError } {
+  const raw = theme.vars?.[key]?.default ?? null;
+  if (!isColorFormula(raw)) return { value: raw };
+  const r = computeColor(raw, (k) => {
+    const v = theme.vars?.[k]?.default;
+    return v === null || v === undefined ? undefined : String(v);
+  });
+  return 'value' in r
+    ? { value: r.value, formula: raw }
+    : { value: null, formula: raw, error: r.error };
+}
+
+/** A theme's own values as editor rows, colour formulas computed. */
+export function resolveThemeVars(theme: Theme): ResolvedVar[] {
+  return orderedVars(theme.vars).map(([key, decl]) => {
+    const c =
+      decl.type === 'color'
+        ? themeColor(theme, key)
+        : { value: decl.default ?? null };
+    return {
+      key,
+      decl,
+      value: c.value,
+      source: 'theme',
+      bound: c.value,
+      boundSource: 'theme',
+      boundTheme: { id: theme.id, name: theme.name, key },
+      ...(c.formula ? { formula: c.formula } : {}),
+      ...(c.error ? { error: c.error } : {}),
+    };
+  });
 }
 
 const byOrder = <T extends { order?: string }>(a: T, b: T) =>
@@ -244,6 +309,9 @@ export function resolveLookVars(
   ctx: { name?: string } = {}
 ): ResolvedVar[] {
   const out: ResolvedVar[] = [];
+  /** Where each value came from: the theme (computed in its scope) or the
+   *  look / element (computed in the look's scope, below). */
+  const themeOf = new Map<string, Theme>();
   const owning = look.themeId
     ? themes.find((t) => t.id === look.themeId)
     : undefined;
@@ -263,6 +331,7 @@ export function resolveLookVars(
       const tv = from?.vars[decl.ref];
       if (from && tv && isSet(tv.default) && compatible(tv.type, decl.type)) {
         bound = tv.default!;
+        if (decl.type === 'color') themeOf.set(key, from);
         boundSource = 'theme';
         boundTheme = { id: from.id, name: from.name, key: decl.ref };
       }
@@ -285,7 +354,63 @@ export function resolveLookVars(
       boundTheme,
     });
   }
-  return out;
+  return computeFormulas(out, themeOf);
+}
+
+/** Colour formulas of a look's values computed: a value from a theme in
+ *  that theme's scope, the look's and the element's own in the look's
+ *  (`var(--x)` = the look's `x`) — user decision 2026-12-16: a look follows
+ *  a theme value only through `ref`, never by name. */
+function computeFormulas(
+  out: ResolvedVar[],
+  themeOf: Map<string, Theme>
+): ResolvedVar[] {
+  if (!out.some((r) => isColorFormula(r.value) || isColorFormula(r.bound)))
+    return out;
+  const byKey = new Map(out.map((r) => [r.key, r]));
+  // In the look's scope a value from a theme is already a colour; the look's
+  // own formulas are read raw, so a loop among them is found.
+  const lookScope = (k: string): string | undefined => {
+    const r = byKey.get(k);
+    if (!r || r.value === null || r.value === undefined) return undefined;
+    const t = themeOf.get(k);
+    if (t && r.source === 'theme' && r.theme)
+      return String(themeColor(t, r.theme.key).value ?? '');
+    return String(r.value);
+  };
+  const compute = (r: ResolvedVar, v: VarValue, fromTheme: boolean) => {
+    if (r.decl.type !== 'color' || !isColorFormula(v)) return { value: v };
+    if (fromTheme) {
+      const t = themeOf.get(r.key)!;
+      return themeColor(t, r.boundTheme!.key);
+    }
+    const c = computeColor(v, lookScope);
+    return 'value' in c
+      ? { value: c.value as VarValue, formula: v }
+      : { value: null, formula: v, error: c.error };
+  };
+  const plainDefault = (r: ResolvedVar) =>
+    isColorFormula(r.decl.default) ? null : (r.decl.default ?? null);
+  return out.map((r) => {
+    const value = compute(
+      r,
+      r.value,
+      r.source === 'theme' && themeOf.has(r.key)
+    );
+    const bound = compute(
+      r,
+      r.bound,
+      r.boundSource === 'theme' && themeOf.has(r.key)
+    );
+    if (!('formula' in value) && !('formula' in bound)) return r;
+    return {
+      ...r,
+      value: value.error ? plainDefault(r) : value.value,
+      bound: bound.error ? plainDefault(r) : bound.value,
+      ...(value.formula ? { formula: value.formula } : {}),
+      ...(value.error ? { error: value.error } : {}),
+    };
+  });
 }
 
 const isSet = (v: VarValue | undefined): boolean =>

@@ -278,5 +278,31 @@
     "browser": "Browser",
     "feed": "Einfache Feeds",
     "cutout": "Ausschnitte"
+  },
+  "formula": {
+    "toFormula": "Als Formel schreiben (aus anderen Farben abgeleitet)",
+    "toPlain": "Zurück zu einer festen Farbe (behält, was sie gerade zeigt)",
+    "tip": "Eine Farbe in CSS-Schreibweise, von vspark berechnet: z. B. oklch(from var(--accent) calc(l - 0.1) c h), color-mix(in oklch, var(--accent) 30%, var(--surface)), contrast-color(var(--surface))",
+    "adjust": "Anpassen: die Formel mit Schiebereglern bauen",
+    "base": "Aus",
+    "baseOwn": "Diese Farbe ({{value}})",
+    "lightness": "Helligkeit",
+    "saturation": "Sättigung",
+    "hue": "Farbton",
+    "opacity": "Deckkraft",
+    "mixWith": "Mischen mit",
+    "mixNone": "Nichts",
+    "mixAmount": "Anteil",
+    "reset": "Zurücksetzen",
+    "cancel": "Abbrechen",
+    "apply": "Übernehmen",
+    "error": {
+      "syntax": "Keine Farbformel (bei „{{detail}}“)",
+      "unknown-name": "Unbekannter Wert: {{detail}}",
+      "loop": "Dreht sich im Kreis über {{detail}}",
+      "unknown-function": "Unbekannte Funktion: {{detail}}()",
+      "value": "Kein gültiger Wert: {{detail}}"
+    },
+    "help": "So funktionieren Farbformeln"
   }
 }

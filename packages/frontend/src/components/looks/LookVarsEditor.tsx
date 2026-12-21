@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { withPx, type CompositeSetting } from '@vspark/shared/composites';
 import type { ResolvedVar, VarSource, VarValue } from '@vspark/shared/looks';
-import { ColorPicker } from '../ColorPicker';
+import { ColorFormulaField, type ColorScopeEntry } from './ColorFormulaField';
 import { DraftText, DraftNumber } from '../editor/actions/draftInputs';
 import { useFontSuggestions } from '../editor/fonts/fontList';
 import { useAssets } from '../../mesh/assets';
@@ -107,10 +107,12 @@ export function SourceIcon({
 /** The editor control of one variable. */
 function VarControl({
   r,
+  scope,
   onSet,
   onPreview,
 }: {
   r: ResolvedVar;
+  scope: readonly ColorScopeEntry[];
   onSet: (v: VarValue) => void;
   onPreview: (v: VarValue) => void;
 }) {
@@ -122,14 +124,12 @@ function VarControl({
   switch (r.decl.type) {
     case 'color':
       return (
-        <ColorPicker
+        <ColorFormulaField
+          r={r}
+          scope={scope}
           className={`vs-look-var ${keyCls}`}
-          value={str}
-          fallback="#ffffff"
-          alpha={r.decl.alpha}
-          onPreview={(v) => onPreview(v)}
-          onChange={(v) => onSet(v)}
-          height={24}
+          onPreview={onPreview}
+          onSet={onSet}
         />
       );
     case 'length':
@@ -233,6 +233,10 @@ export function LookVarsEditor({
   const { t } = useTranslation('looks');
   const [open, setOpen] = useState<Record<string, boolean>>({});
   if (resolved.length === 0) return null;
+  // The colours a formula on this level can read (`var(--key)`).
+  const scope: ColorScopeEntry[] = resolved
+    .filter((r) => r.decl.type === 'color')
+    .map((r) => ({ key: r.key, label: label(r), value: r.value }));
   // Rows of a group follow its header; groups of extras (text, panel) start
   // closed unless one of their values is set on the level being edited.
   const isOpen = (g: string) =>
@@ -329,6 +333,7 @@ export function LookVarsEditor({
         >
           <VarControl
             r={r}
+            scope={scope}
             onSet={(v) => onSet(r.key, v)}
             onPreview={(v) => onPreview(r.key, v)}
           />

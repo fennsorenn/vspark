@@ -34,6 +34,29 @@ theme or the default) are drawn paler, so the ones you changed stand out.
 Values are set on three levels — theme, look, element — and each level
 overrides the one before.
 
+### Colours from other colours {#derived-colours}
+
+A colour value — in a theme, a look or on an element — can be worked out
+from other colours instead of being fixed. Click **Σ** next to the colour
+and either use **Adjust** (pick a colour to start **From**, then move
+**Lightness**, **Saturation**, **Hue**, **Opacity**, or **Mix with**
+another colour) or type the formula yourself. It is written in CSS, so
+anything you learn about CSS colours works here:
+
+- `oklch(from var(--accent) calc(l - 0.1) c h)` — the accent, 10 points darker
+- `oklch(from var(--accent) l c calc(h + 30))` — the accent with its hue turned
+- `oklch(from var(--accent) l c h / 40%)` — the accent, see-through
+- `color-mix(in oklch, var(--accent) 30%, var(--surface))` — mostly the panel colour, a little accent
+- `contrast-color(var(--surface))` — black or white, whichever reads better on the panel
+
+`var(--name)` reads another value: in a theme its other values, in a look
+(and on an element) the look's own values. When the colour it reads
+changes, this one follows. vspark works out the result itself, so it works
+in any browser; the swatch shows it, and a red note says what is wrong
+when a formula can't be worked out (the colour then falls back to the
+look's plain value). **Σ** again turns it back into a fixed colour — the
+one it shows now.
+
 ## Your own code {#custom}
 
 **Edit code** turns an element into your own code (**Custom**), starting from

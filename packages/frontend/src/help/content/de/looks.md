@@ -36,6 +36,31 @@ so fallen die geänderten auf.
 Werte werden auf drei Ebenen gesetzt – Theme, Design, Element –, und jede Ebene
 hat Vorrang vor der davor.
 
+### Farben aus anderen Farben {#derived-colours}
+
+Ein Farbwert – in einem Theme, einem Design oder an einem Element – kann
+aus anderen Farben berechnet werden, statt fest zu sein. Klick auf **Σ**
+neben der Farbe und nimm entweder **Anpassen** (wähle unter **Aus** eine
+Farbe als Start und verschiebe dann **Helligkeit**, **Sättigung**,
+**Farbton**, **Deckkraft** oder **Mischen mit** einer anderen Farbe) oder
+schreib die Formel selbst. Sie wird in CSS geschrieben, alles, was du über
+CSS-Farben lernst, gilt also auch hier:
+
+- `oklch(from var(--accent) calc(l - 0.1) c h)` – der Akzent, 10 Punkte dunkler
+- `oklch(from var(--accent) l c calc(h + 30))` – der Akzent mit gedrehtem Farbton
+- `oklch(from var(--accent) l c h / 40%)` – der Akzent, durchscheinend
+- `color-mix(in oklch, var(--accent) 30%, var(--surface))` – vor allem die Panel-Farbe, etwas Akzent
+- `contrast-color(var(--surface))` – Schwarz oder Weiß, je nachdem, was auf dem Panel besser lesbar ist
+
+`var(--name)` liest einen anderen Wert: in einem Theme seine anderen Werte,
+in einem Design (und an einem Element) die eigenen Werte des Designs.
+Ändert sich die gelesene Farbe, folgt diese mit. vspark rechnet das
+Ergebnis selbst aus, es klappt also in jedem Browser; das Farbfeld zeigt
+es, und ein roter Hinweis sagt, was nicht stimmt, wenn sich eine Formel
+nicht ausrechnen lässt (die Farbe fällt dann auf den festen Wert des
+Designs zurück). **Σ** macht wieder eine feste Farbe daraus – die, die sie
+gerade zeigt.
+
 ## Eigener Code {#custom}
 
 **Code bearbeiten** macht aus einem Element deinen eigenen Code (**Eigenes**),

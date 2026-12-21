@@ -278,5 +278,31 @@
     "browser": "Browsers",
     "feed": "Plain feeds",
     "cutout": "Cut-outs"
+  },
+  "formula": {
+    "toFormula": "Write it as a formula (derived from other colours)",
+    "toPlain": "Back to a plain colour (keeps what it shows now)",
+    "tip": "A colour in CSS syntax, computed by vspark: e.g. oklch(from var(--accent) calc(l - 0.1) c h), color-mix(in oklch, var(--accent) 30%, var(--surface)), contrast-color(var(--surface))",
+    "adjust": "Adjust: build the formula with sliders",
+    "base": "From",
+    "baseOwn": "This colour ({{value}})",
+    "lightness": "Lightness",
+    "saturation": "Saturation",
+    "hue": "Hue",
+    "opacity": "Opacity",
+    "mixWith": "Mix with",
+    "mixNone": "Nothing",
+    "mixAmount": "Amount",
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "error": {
+      "syntax": "Not a colour formula (near “{{detail}}”)",
+      "unknown-name": "Unknown value: {{detail}}",
+      "loop": "Goes round in a circle through {{detail}}",
+      "unknown-function": "Unknown function: {{detail}}()",
+      "value": "Not a valid value: {{detail}}"
+    },
+    "help": "How colour formulas work"
   }
 }
