@@ -113,7 +113,7 @@ colours; looks and elements pick a set; everything about where colours come from
 - **[decided]** (user, 2026-12-21) Scenes get a colour-set picker (e.g. a screen-capture
   set only on scenes that have a screen capture).
 
-## Proposed data model (Claude, 2026-12-21, awaiting the user's OK)
+## Proposed data model (Claude, 2026-12-21, approved by the user with "go ahead" — as amended by the decisions above)
 
 - A colour set is a `Look` with `kind: 'colours'`, no template or CSS. Its variables are
   the colour slots (`backdrop` … `accent-3`, custom colours too) plus its properties as

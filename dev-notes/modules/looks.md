@@ -431,10 +431,10 @@ User decisions (copied from the plan's `[decided]` entries):
 - Future idea (user, 2026-12-21, not planned): 3D scene lights as another consumer of
   colour sets.
 
-Still open (per the plan): the angle setting (only meaningful for a base-colour set), how
-a plugin declares a project-wide picture in the SDK, and the user's OK on Claude's
-proposed data model in the plan (colour set as a `Look` with `kind: 'colours'`,
-`theme.defaults.colours`, `look.colours`, `config.colours` as a `LookRef`).
+Still open (per the plan): how a plugin declares a project-wide picture in the SDK. The
+data model in the plan (colour set as a `Look` with `kind: 'colours'`,
+`theme.defaults.colours` / `colours_fallback`, `look.colours`, `config.colours`) was
+approved by the user and is built.
 
 ### Colour sets — frontend (phase 3, as built)
 
