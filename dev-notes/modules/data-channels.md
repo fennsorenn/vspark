@@ -257,6 +257,15 @@ scope for both the renderer and `validateFeedTemplate`.
 `validateFeedTemplate` in `packages/shared/src/feedValidation.ts` mirrors the extra
 `Countdown` parameter, so templates using it validate.
 
+**Function-child form for `Progress` / `Countdown` — WIP (`feature/progress-render-template`):**
+both helpers are getting an optional function child (render prop),
+`<${Progress} state=${…}>${(p) => html`…`}<//>`, which receives the current position
+(fraction, elapsed / remaining ms and the formatted text) so a look or template can use
+it in any markup, not only the bar width. Without a function child the helpers render as
+described above. **Decided (user, 2026-12-21):** the function (render-prop) syntax, over
+CSS variables + nested helper components, because it is more versatile. The exact
+argument shape is not documented yet; fill in when the task completes.
+
 ### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
 `dataChannels: Record<scope, Record<field, value>>` slice with
 `mergeDataChannels(scope, fields)` and `clearDataChannels(scope, field?)`.
