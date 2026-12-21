@@ -1,7 +1,6 @@
 # Plan: Colour sets
 
-> **Status:** design-only — awaiting the user's pick of where a harmony's 3rd / 4th
-> colours go (example sheet shown 2026-12-21). Reshapes the colour-sources work of
+> **Status:** design-only — extra-hue placement decided 2026-12-21; fitting still open. Reshapes the colour-sources work of
 > [colour-sources.md](./colour-sources.md) (steps 2–4), which is on the branch and not
 > released.
 > Branch: `feature/colour-sources` (or a follow-up branch from it)
@@ -50,6 +49,14 @@ colours; looks and elements pick a set; everything about where colours come from
 - **[decided]** (user, 2026-12-21) Replaces the project "Theme colours follow" setting
   (`look_settings`, migration 065) and the element Colours section (`config.colours`).
   Nothing of it is released, so no user migration is needed.
+- **[decided]** (user, 2026-12-21, after the example sheet) A harmony's 3rd and 4th
+  colours go into new slots `accent-2` / `accent-3` (each with a readable text colour),
+  not onto existing slots. The Kiraya Fern theme defaults to the monochrome harmony so it
+  looks as it does now, but its looks link `accent-2` / `accent-3` where a second or
+  third accent fits, so picking another harmony shows them.
+- **[proposed]** (Claude, not yet confirmed) In a set with fixed colours, monochrome
+  makes `accent-2` / `accent-3` equal to `accent`; other harmonies build them from the
+  accent's hue. This is what keeps Kiraya unchanged under monochrome.
 - **[observed]** The colour-sources code today: `packages/shared/src/colorSchemes.ts`
   (sampling, schemes, snapping), `looks.ts` (`COLOR_SLOTS`, `themesWithColors`,
   `themePictureColors`), frontend `components/looks/pictureColors.tsx`
@@ -59,10 +66,6 @@ colours; looks and elements pick a set; everything about where colours come from
 
 ## Open
 
-- **Where a harmony's 3rd and 4th colours go** — A: on existing slots (hue 3 on frame +
-  line, hue 4 on backdrop + row); C: new slots `accent-2` / `accent-3` (+ readable text
-  for each) that looks link to, optionally with A as their default. Example sheet:
-  scratch prototype, shown to the user 2026-12-21.
 - **Fitting:** the prototype anchors the template on the main colour and lets a range
   pick a colour close to one already chosen, so a picture with one hue family gives three
   near-identical hues (adjacent on a mostly-blue cover). Options: require a minimum
