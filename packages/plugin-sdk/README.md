@@ -85,6 +85,12 @@ your widgets:
   differently with `<${State} idle=${…} changed=${…} />`; `State` is not
   defined on older hosts, so guard it there with
   `${typeof State === 'function' && html`<${State} … />`}`.
+- `<${ImageColors} src=${…} className="…">…<//>` (vspark 0.23) gives a look
+  the colours of an image — e.g. your cover art — as `--img-background`,
+  `--img-accent`, `--img-text` and `--img-accent-text` on its box (or, with a
+  function child, as `c.background` etc.). The image's server has to allow
+  cross-origin reads. Undefined on older hosts: guard with `typeof
+  ImageColors === 'function'`.
 
 A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview

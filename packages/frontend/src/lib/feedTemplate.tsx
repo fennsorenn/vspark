@@ -13,6 +13,12 @@ import {
 import DOMPurify from 'dompurify';
 import htm from 'htm';
 import { TEXT_SANITIZE_OPTS } from './textSanitize';
+import {
+  imageColorVars,
+  knownImageColors,
+  loadImageColors,
+  type ImageColorSet,
+} from './imageColors';
 
 /**
  * Shared data-channel feed template engine. Used by both surfaces that render a
@@ -374,13 +380,72 @@ export function State(props: { idle?: unknown; changed?: unknown }) {
   return null;
 }
 
+/**
+ * The colours of an image — an album cover, an avatar — for a look:
+ *
+ *   <${ImageColors} src=${spotifyNowPlaying.coverUrl} className="np">…<//>
+ *
+ * draws a `div` (with `className`) that carries `--img-background`,
+ * `--img-accent`, `--img-text` and `--img-accent-text` once the colours are
+ * known, and `data-dark` on a dark image; the look's CSS uses them with its own
+ * fallback: `background: var(--img-background, var(--sp-bg))`. Given a
+ * function child instead it calls it with the colours (`null` until known) and
+ * draws nothing of its own. While a new image is read the previous colours
+ * stay, so a CSS `transition` blends one song into the next. User decision
+ * 2026-12-21: a general look helper, not a field of one widget.
+ */
+export function ImageColors({
+  src,
+  className,
+  style,
+  children,
+}: {
+  src?: string | null;
+  className?: string;
+  style?: Record<string, unknown>;
+  children?: ReactNode | ((c: ImageColorSet | null) => ReactNode);
+}) {
+  const [colors, setColors] = useState<ImageColorSet | null>(() =>
+    src ? (knownImageColors(src) ?? null) : null
+  );
+  useEffect(() => {
+    if (!src) {
+      setColors(null);
+      return;
+    }
+    const hit = knownImageColors(src);
+    if (hit !== undefined) {
+      setColors(hit);
+      return;
+    }
+    let live = true;
+    void loadImageColors(src).then((c) => {
+      if (live) setColors(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  if (typeof children === 'function') return <>{children(colors) ?? null}</>;
+  return (
+    <div
+      className={className}
+      style={{ ...style, ...imageColorVars(colors) }}
+      data-dark={colors?.dark ? '' : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 export type FeedRender = (
   html: unknown,
   Emote: unknown,
   channels: Record<string, unknown>,
   Countdown: unknown,
   Progress: unknown,
-  State: unknown
+  State: unknown,
+  ImageColors: unknown
 ) => ReactNode;
 
 export interface CompiledTemplate {
@@ -398,7 +463,7 @@ const _templateCache = new Map<string, CompiledTemplate>();
  * `new Function` — htm has no build step. The published fields visible to this
  * consumer are exposed as BARE NAMES via `with(channels)` (so a field labeled
  * `chat` is referenced as `${chat.map(...)}`); the `Emote`, `Countdown`, `Progress`
- * and `State` helpers are also in scope. Field names must be valid JS identifiers to be referenced bare.
+ * `State` and `ImageColors` helpers are also in scope. Field names must be valid JS identifiers to be referenced bare.
  *
  * NOTE: templates execute as code. This is acceptable under vspark's local /
  * single-user model — no worse than the `browser` compose layer, which already
@@ -420,6 +485,7 @@ export function compileTemplate(src: string): CompiledTemplate {
       'Countdown',
       'Progress',
       'State',
+      'ImageColors',
       `with (channels) { return html\`${src}\`; }`
     ) as FeedRender;
     result = { render: fn, error: null };
@@ -446,7 +512,11 @@ export function FeedContent({
   channels: Record<string, unknown>;
 }) {
   try {
-    return <>{render(html, Emote, channels, Countdown, Progress, State)}</>;
+    return (
+      <>
+        {render(html, Emote, channels, Countdown, Progress, State, ImageColors)}
+      </>
+    );
   } catch {
     return null;
   }

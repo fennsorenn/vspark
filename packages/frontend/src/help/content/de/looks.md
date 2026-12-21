@@ -110,6 +110,28 @@ kann auch das CSS des Rahmens oder Designs reagieren: `:scope[data-changed]
 `State` im Design ersetzt, was das Widget sagen würde, Teil für Teil (`idle`
 und `changed` getrennt).
 
+### Farben aus einem Bild {#image-colors}
+
+`<${ImageColors} src=${spotifyNowPlaying.coverUrl} className="card">…<//>`
+zeichnet einen Kasten (mit dieser Klasse), der seine Farben aus dem Bild
+nimmt – einem Albumcover, einem Avatar. Darin kann das CSS nutzen:
+
+- `--img-background` – die Farbe, die das Bild überwiegend hat,
+- `--img-accent` – eine kräftige Farbe aus dem Bild, die sich davon abhebt,
+- `--img-text` – lesbarer Text auf dem Hintergrund (fast weiß oder fast schwarz),
+- `--img-accent-text` – lesbarer Text auf dem Akzent.
+
+Ist das Bild dunkel, trägt der Kasten außerdem `data-dark`. Solange die
+Farben noch nicht bekannt sind – und bei einem Bild von einer Seite, die das
+nicht erlaubt – fehlen die Variablen, gib also immer eine eigene Farbe als
+Ersatz an: `background: var(--img-background, var(--card))`. Bei einem neuen
+Bild bleiben die alten Farben, bis die neuen da sind, so blendet
+`transition: background-color .8s` einen Song in den nächsten über. Gibst du
+ihm stattdessen eine Funktion, ruft es sie mit den Farben auf
+(`c.background`, `c.accent`, `c.text`, `c.accentText`, `c.dark`; `null`,
+solange sie nicht bekannt sind). Soll man es abschalten können, leg einen
+Schalter an und gib `src=${vars.album ? cover : null}` an.
+
 ## Die Designs-Leiste {#dock}
 
 Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,
