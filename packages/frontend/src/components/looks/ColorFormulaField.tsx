@@ -214,13 +214,16 @@ function AdjustPanel({
     <label
       style={{
         display: 'flex',
-        alignItems: 'center',
-        gap: 6,
+        flexDirection: 'column',
+        gap: 1,
         fontSize: 11,
         color: '#aaa',
       }}
     >
-      <span style={{ width: 70, flexShrink: 0 }}>{label}</span>
+      <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <span>{label}</span>
+        <span style={{ color: '#ccc' }}>{shown}</span>
+      </span>
       <input
         type="range"
         className={cls}
@@ -229,11 +232,8 @@ function AdjustPanel({
         step={step}
         value={value}
         onChange={(e) => on(Number(e.target.value))}
-        style={{ flex: 1, minWidth: 0 }}
+        style={{ width: '100%', minWidth: 60, margin: 0 }}
       />
-      <span style={{ width: 38, textAlign: 'right', color: '#ccc' }}>
-        {shown}
-      </span>
     </label>
   );
   const sign = (v: number) => (v > 0 ? `+${v}` : String(v));
@@ -253,18 +253,18 @@ function AdjustPanel({
       <label
         style={{
           display: 'flex',
-          alignItems: 'center',
-          gap: 6,
+          flexDirection: 'column',
+          gap: 1,
           fontSize: 11,
           color: '#aaa',
         }}
       >
-        <span style={{ width: 70, flexShrink: 0 }}>{t('formula.base')}</span>
+        <span>{t('formula.base')}</span>
         <select
           className="vs-color-adjust-base"
           value={baseChoice}
           onChange={(e) => set({ base: e.target.value || start.base })}
-          style={{ flex: 1, minWidth: 0 }}
+          style={{ width: '100%' }}
         >
           {!isVar(start.base) && (
             <option value="">
@@ -321,13 +321,13 @@ function AdjustPanel({
       <label
         style={{
           display: 'flex',
-          alignItems: 'center',
-          gap: 6,
+          flexDirection: 'column',
+          gap: 1,
           fontSize: 11,
           color: '#aaa',
         }}
       >
-        <span style={{ width: 70, flexShrink: 0 }}>{t('formula.mixWith')}</span>
+        <span>{t('formula.mixWith')}</span>
         <select
           className="vs-color-adjust-mix"
           value={a.mix?.with ?? ''}
