@@ -357,6 +357,7 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
         type: 'color',
         alpha: true,
         order: 1000 + i,
+        group: 'colours',
         labelKey: `looks:colorSlot.${s.key}`,
         ...(s.formula ? { default: s.formula } : {}),
       };
@@ -373,7 +374,14 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
       };
     }
   );
-  return [...own, ...slots];
+  // Right after the theme's own colours, under the same heading.
+  let at = own.length;
+  for (let i = own.length - 1; i >= 0; i--)
+    if (own[i]!.decl.group === 'colours') {
+      at = i + 1;
+      break;
+    }
+  return [...own.slice(0, at), ...slots, ...own.slice(at)];
 }
 
 /** The colours a theme falls back to for a base slot it does not set,

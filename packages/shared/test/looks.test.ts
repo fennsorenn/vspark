@@ -573,3 +573,18 @@ describe('colour slots (colour-sources step 2)', () => {
     expect(r.background!.value).toBe('#ffcc00');
   });
 });
+
+describe('theme editor rows', () => {
+  it('lists the unset colour slots after the theme’s own colours', () => {
+    const t = theme('a', 'a', {
+      accent: { type: 'color', default: '#ffcc00', group: 'colours', order: 0 },
+      gap: { type: 'length', default: '4px', group: 'spacing', order: 1 },
+    });
+    const keys = resolveThemeVars(t).map((r) => r.key);
+    expect(keys[0]).toBe('accent');
+    expect(keys.at(-1)).toBe('gap');
+    expect(resolveThemeVars(t).find((r) => r.key === 'muted')!.decl.group).toBe(
+      'colours'
+    );
+  });
+});
