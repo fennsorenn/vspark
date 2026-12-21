@@ -1265,6 +1265,8 @@ export function ComposeLayerProperties({
       <ElementFrameSection layer={layer} />
 
       {(canHaveFrame(layer.kind) ||
+        layer.kind === 'text' ||
+        layer.kind === 'frame' ||
         layer.kind === 'group' ||
         layer.kind === 'scene_include' ||
         layer.kind === 'compose_scene') && (

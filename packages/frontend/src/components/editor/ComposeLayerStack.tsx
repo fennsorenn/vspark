@@ -993,6 +993,9 @@ function LayerView({
    *  editor so the selection stays visible. */
   boostOpacityIds: Set<string>;
 }) {
+  // Its colour-set choice: what it wears (text and frame layers; framed kinds
+  // apply theirs in FramedContent) and what its children inherit.
+  const colours = useMemo(() => colourChoiceOf(layer.config), [layer.config]);
   // Per-layer subscription to its track-clip override: this keeps re-renders
   // localized to layers being animated; idle layers don't re-render each rAF.
   const clipOverride = useEditorStore((s) => s.composeLayerOverrides[layer.id]);
@@ -1053,6 +1056,15 @@ function LayerView({
             />
           </FramedContent>
         )
+      ) : layer.kind === 'text' || layer.kind === 'frame' ? (
+        <ElementColours choice={colours}>
+          <LayerContent
+            layer={layer}
+            assets={assets}
+            includeChain={includeChain}
+            mode={mode}
+          />
+        </ElementColours>
       ) : (
         <LayerContent
           layer={layer}
@@ -1063,7 +1075,7 @@ function LayerView({
       )}
       {kids.length > 0 && (
         // A group's (any element's) colour set is what is inside it uses.
-        <InheritColours choice={colourChoiceOf(layer.config)}>
+        <InheritColours choice={colours}>
           <Siblings
             list={kids}
             assets={assets}
