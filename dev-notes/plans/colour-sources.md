@@ -1,6 +1,7 @@
 # Plan: Derived colours, colour slots and colour sources
 
-> **Status:** in progress
+> **Status:** in progress — step 1 (derived colours) done on the branch (9c660c31, 2cf00e9e,
+> 526207ab, bda4731e; not merged); steps 2–4 not started
 > Branch: `feature/colour-sources` (from `feature/image-colors`)
 
 ## Goal

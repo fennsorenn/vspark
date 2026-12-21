@@ -295,14 +295,15 @@ Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched f
 
 ## Derived colours and colour sources (planned / WIP)
 
-Status: **WIP** on branch `feature/colour-sources` (2026-12-21, branched from
-`feature/image-colors`). Step 1 (derived colours) is in progress; steps 2–4 are
-**planned**. Plan: [plans/colour-sources.md](../plans/colour-sources.md). Nothing here is
-built yet; the outline below is the plan's intent, not running code.
+Status: on branch `feature/colour-sources` (2026-12-21, branched from
+`feature/image-colors`), not yet merged. Step 1 (derived colours) is **implemented**
+(see [below](#derived-colours-step-1-as-built)); steps 2–4 are **planned**. Plan:
+[plans/colour-sources.md](../plans/colour-sources.md). (The heading keeps "planned / WIP"
+so existing links to this anchor stay valid.)
 
-- **Derived colours** (step 1, WIP): theme, look and element values can be CSS colour
-  formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`), computed by
-  `resolveLookVars` into a plain hex colour.
+- **Derived colours** (step 1, implemented): theme, look and element values can be CSS
+  colour formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`),
+  computed by `resolveLookVars` into a plain hex colour.
 - **Colour slots** (step 2, planned): a shared set of colour slots for all themes, with
   default formulas for the derived ones.
 - **Sampling schemes** (step 3, planned): turn a picture into a full slot set per scheme
@@ -332,6 +333,80 @@ Decisions (copied from the plan's constraints):
 - **Decided** (user, 2026-12-16): a look follows a theme value only through an explicit
   `ref`, never by name. So `var(--x)` in a theme value means that theme's `x`; in a look
   or element value it means the look's own `x`.
+
+### Derived colours (step 1, as built)
+
+Commits 9c660c31, 2cf00e9e, 526207ab, bda4731e on `feature/colour-sources`.
+
+**Engine — `packages/shared/src/colorFormula.ts`** (re-exported from
+`@vspark/shared/looks`). A tokenizer + parser to a small tree, evaluated by vspark (not
+the browser):
+
+- Spaces: srgb, srgb-linear, hsl, hwb, lab (D50), lch, oklab, oklch, xyz-d50 / xyz-d65
+  (CSS Color 4 matrices, Bradford adaptation).
+- Functions: absolute and relative (`from`) `rgb`/`rgba`/`hsl`/`hsla`/`hwb`/`lab`/`lch`/
+  `oklab`/`oklch`/`color(srgb|srgb-linear|xyz|xyz-d50|xyz-d65 …)`; channel keywords;
+  `calc()` with `+ - * /`, brackets, `min`/`max`/`clamp`, `pi`/`e`;
+  `color-mix(in <space> [shorter|longer|increasing|decreasing hue], a [p%], b [p%])` per
+  spec (premultiplied alpha, percentage normalisation, alpha multiplier when the sum is
+  under 100 %); `contrast-color()` → white or black by WCAG ratio (white on a tie);
+  `var(--x[, fallback])` through a caller-supplied lookup, with loop detection; named
+  colours and `transparent`.
+- A percentage in a channel counts against that channel's reference range (oklch `l`
+  100 % = 1, `c` 100 % = 0.4; lab `a`/`b` 125; lch `c` 150; rgb 255).
+- Leniency: a signed number right after a value is added (`l -0.1`); `l-0.1` is an
+  unknown name, as in CSS (which needs the spaces).
+- Output `#rrggbb[aa]`; out-of-gamut colours are mapped with the CSS Color 4 OKLCH chroma
+  binary search (JND 0.02).
+- API: `isColorFormula` (true for `var(`, `color-mix(`, `contrast-color(` or `(from `),
+  `parseColor`, `computeColor` → `{ value }` | `{ error: { code, detail } }` with `code`
+  one of `syntax` | `unknown-name` | `loop` | `unknown-function` | `value`;
+  `formulaNames`, `convert`, `luminance`, `contrastRatio`, `toHex`.
+- Adjust helper: `ColorAdjust { base, lightness (OKLCH l delta), saturation (chroma
+  factor), hue (deg), opacity, mix?: { with, amount } }`, `adjustFormula` / `readAdjust`,
+  `NO_ADJUST`. `readAdjust` round-trips only the one shape `adjustFormula` writes:
+  `color-mix(in oklch, oklch(from <base> calc(l ± x) calc(c * k) calc(h ± d) / p%) q%, var(--other))`.
+
+**Resolution — `looks.ts`.** `ResolvedVar` gains `formula` and `error`. `resolveLookVars`
+chooses values as before, then computes colour formulas (`computeFormulas`; fast path
+when there are none, plain values untouched):
+
+- a value that came from a theme (`source` / `boundSource` `'theme'`) is computed in that
+  theme's scope — `var(--x)` is that theme's `x` (`themeColor(theme, key)`, exported);
+- look / element / default values are computed in the look's scope — `var(--x)` is the
+  look's `x`; a look value that itself came from a theme is read as its computed colour;
+- on error the value falls back to the declaration's plain default (or `null`) and
+  carries `error`.
+
+`resolveThemeVars(theme)` gives the theme editor rows with computed colours.
+
+**Editor — `components/looks/ColorFormulaField.tsx`.** A colour row shows the
+`ColorPicker` plus a Σ button (`vs-look-var-fx`). In formula mode the value line has the
+result swatch (`vs-look-var-result`, title = hex), the adjust button
+(`vs-look-var-adjust`) and Σ to go back (keeps the shown colour as a plain value). A
+full-width line under it holds the formula field (`vs-look-var-formula`, also
+`vs-look-var-<key>`), the error (`vs-look-var-error`, text from
+`looks:formula.error.<code>`) and the adjust panel (`vs-color-adjust`, with `-base`,
+`-lightness`, `-saturation`, `-hue`, `-opacity`, `-mix`, `-mix-amount`, `-reset`,
+`-cancel`, `-apply`; previews live via `onPreview`; `HelpButton` → `looks#derived-colours`).
+`LookVarsEditor` builds the scope list (the level's colour values, the edited one
+excluded) and lays colour rows out through the field's `layout` (value line + full-width
+line). `ThemeEditor` uses `resolveThemeVars`.
+
+**i18n / help.** `looks.json` `formula.*` (en/de); help `looks.md`
+`### Colours from other colours {#derived-colours}` (en) / `### Farben aus anderen Farben`
+(de).
+
+**Tests.** `shared/test/colorFormula.test.ts` (absolute colours against browser values,
+relative + calc, color-mix, contrast-color, var / fallback / loops / errors, adjust
+round-trip); `shared/test/looks.test.ts` "derived colours in values" (theme scope, look
+scope, element formula, broken → fallback + error, theme editor rows);
+`frontend/test/colorFormulaField.test.tsx`; e2e `e2e/tests/cov-color-formulas.spec.ts`
+(theme value via the adjust helper, bad formula, back to plain, element formula read back
+over REST). Controls blessed.
+
+Observed (not a decision): on Kiraya's mid green `#5e825e`, `contrast-color()` gives
+black (WCAG 4.8 vs 4.4 for white).
 
 ## Variables found in code (phase 5)
 
