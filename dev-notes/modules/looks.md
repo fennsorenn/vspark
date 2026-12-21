@@ -297,18 +297,20 @@ Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched f
 
 Status: on branch `feature/colour-sources` (2026-12-21, branched from
 `feature/image-colors`), not yet merged. Step 1 (derived colours) is **implemented**
-(see [below](#derived-colours-step-1-as-built)); steps 2–4 are **planned**. Plan:
+(see [below](#derived-colours-step-1-as-built)); steps 2–4 are **WIP** (approved by the
+user 2026-12-21, work started). Plan:
 [plans/colour-sources.md](../plans/colour-sources.md). (The heading keeps "planned / WIP"
 so existing links to this anchor stay valid.)
 
 - **Derived colours** (step 1, implemented): theme, look and element values can be CSS
   colour formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`),
   computed by `resolveLookVars` into a plain hex colour.
-- **Colour slots** (step 2, planned): a shared set of colour slots for all themes, with
+- **Colour slots** (step 2, WIP): a shared set of colour slots for all themes, with
   default formulas for the derived ones.
-- **Sampling schemes** (step 3, planned): turn a picture into a full slot set per scheme
-  (monochrome, two colours, high contrast, …).
-- **Colour sources** (step 4, planned): a source (a widget's picture now, e.g. the
+- **Sampling schemes** (step 3, WIP): turn a picture into a full slot set per scheme
+  (monochrome, two colours, high contrast, …); schemes, targets and snapping live in the
+  picture sampler (`packages/frontend/src/lib/imageColors.ts`).
+- **Colour sources** (step 4, WIP): a source (a widget's picture now, e.g. the
   Spotify cover; screen capture later) recolours the theme for one element or the whole
   project, frames included.
 
