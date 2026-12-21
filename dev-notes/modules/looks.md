@@ -342,14 +342,15 @@ Decisions (copied from the plan's constraints):
 
 ### Colour sets (planned)
 
-Status: **planned** (2026-12-21), not started. A reshape of steps 2–4 above. Plan:
-[plans/colour-sets.md](../plans/colour-sets.md) (being written by the main session).
-Until it lands, the step 2–4 "as built" sections below still describe the code on
-`feature/colour-sources` accurately: the project-wide `look_settings` doc (migration 065),
-element `config.colours`, and `ProjectColors` / `ElementColors` are what exists today; the
-reshape is planned to replace them.
+Status: **WIP** — implementation started 2026-12-21 on `feature/colour-sets` (branched
+from `feature/colour-sources`). A reshape of steps 2–4 above. Plan:
+[plans/colour-sets.md](../plans/colour-sets.md). (The heading keeps "planned" because
+other docs link to its anchor.) Until the reshape lands, the step 2–4 "as built" sections
+below still describe the code on `feature/colour-sources` accurately: the project-wide
+`look_settings` doc (migration 065), element `config.colours`, and `ProjectColors` /
+`ElementColors` are what exists today; the reshape is planned to replace them.
 
-User decisions:
+User decisions (copied from the plan's `[decided]` entries):
 
 - **Decided (user, 2026-12-21):** colour sets become a kind of look, like frame looks and
   text looks.
@@ -360,20 +361,77 @@ User decisions:
   back to the theme's default colour set.
 - **Decided (user, 2026-12-21):** widgets / elements can switch to a different colour set
   and can override individual colours.
-- **Decided (user, 2026-12-21):** the picture source is a property of the colour set, using
-  portable source kinds: none, this element's picture, a project-wide picture a plugin
-  publishes (e.g. Spotify's current cover), an image file in the theme, later screen
-  capture. A specific element id is only an element-level override.
-- **Decided (user, 2026-12-21):** colour schemes split into **harmony** (mono, two colours,
-  adjacent, triad, tetrad) and **intensity** (balanced, high contrast, vibrant, soft).
-  Harmonies act as templates fitted onto the picture's existing colours (sampled, not
-  constructed at fixed hue angles); given a base colour instead of a picture they also
-  work for non-sampled colour sets.
+- **Decided (user, 2026-12-21):** the picture source is a property of the colour set.
+  Source kinds (proposed by Claude, accepted by the user) work in any project: none (the
+  set's own colours), this element's picture, a project-wide picture a plugin publishes
+  (e.g. "Spotify: current cover", present without a widget), an image file in the theme,
+  later screen capture. A specific element id is only an element-level override, since
+  ids do not survive a `.vstheme` export.
+- **Decided (user, 2026-12-21):** colour schemes split into **harmony** (mono, two
+  colours, adjacent, triad, tetrad, plus main + adjacent and main + inverse
+  (complementary) — in those two-colour harmonies `accent-2` and `accent-3` are the same)
+  and **intensity** (balanced, high contrast, vibrant, soft).
+- **Decided (user, 2026-12-21):** with a picture, colours stay sampled: a harmony is a
+  template fitted onto the picture's existing colours, not hues constructed at fixed
+  angles; colours are built only where the picture has nothing near a part of the
+  template. A picked hue must differ from the hues already picked by a minimum amount;
+  where the picture has nothing far enough away, the colour is built. Harmonies also work
+  without a picture, from a base colour.
+- **Decided (user agreed to Claude's proposals, 2026-12-21):**
+  1. The theme's default set holds the standard slots plus any custom colour values;
+     looks keep linking by name (`frame`, `accent`), resolved against the active set.
+  2. A group's colour set flows into its children unless a child picks its own.
+  3. Frame and content: with no set chosen on the element, each look uses its own
+     declared set; a set chosen on the element applies to both.
+  4. Overriding one colour (e.g. `accent`) on an element changes every look value linked
+     to it inside that element, frame included. Overriding a single look value (e.g.
+     `sp-color`) stays as it is.
+  5. Text layers get the colour-set choice too.
+- **Decided (user, 2026-12-21):** colour sets replace the project "Theme colours follow"
+  setting (`look_settings`, migration 065) and the element Colours section
+  (`config.colours`). Nothing of it is released, so no user migration is needed.
+- **Decided (user, 2026-12-21, after the example sheet):** a harmony's 3rd and 4th colours
+  go into new slots `accent-2` / `accent-3` (each with a readable text colour), not onto
+  existing slots. Kiraya Fern defaults to the monochrome harmony so it looks as it does
+  now, but its looks link `accent-2` / `accent-3` where a second or third accent fits.
+- **Decided (user, 2026-12-21):** Kiraya links `accent-2` to its frame outlines and window
+  buttons ("V1"); title, window fill and content stay on `accent`. Kiraya puts `accent-3`
+  on the cover rim and ♪, names in lists, row lines and desktop dots (dots as a light
+  shade of `accent-3`); names use `readable(var(--accent-3), var(--surface), 4)` so they
+  look unchanged under monochrome.
+- **Decided (user, 2026-12-21):** in a set with fixed colours, monochrome makes
+  `accent-2` / `accent-3` equal to `accent`; other harmonies build them from the accent's
+  hue.
+- **Decided (user, 2026-12-21):** `accent-2` / `accent-3` and harmonies are built as the
+  first step of colour sets, not added to the colour-sources settings being replaced.
+- **Decided (user, 2026-12-21):** a colour set has two modes: **explicit colours** (each
+  colour picked by hand) or **harmonic** (a Paletton-style picker: harmony, hues,
+  intensity generate the colours). Static sets can use either. A source (picture) drives
+  the same harmonic picker automatically.
+- **Decided (user, 2026-12-21):** the harmonic mode has its own controls for how light
+  and how strong the colours are (no template set, not only fixed profiles).
+  **Proposed (Claude, 2026-12-21, not yet confirmed):** per role — background (backdrop,
+  surface, row), frame (frame, line), text (text, muted), accents — a lightness and a
+  strength slider; the intensities become presets that fill these sliders; with a source
+  the same sliders set the targets the picture's colours snap to.
+- **Decided (user, 2026-12-21):** a set that samples a picture needs a fallback for when
+  there is no picture (e.g. no song playing). The theme names a **fallback set**, which
+  must be static (no source). Each set may name an explicit fallback; while a set has no
+  picture the walk follows those fallbacks and ends at the theme's fallback set (also on a
+  loop or a missing set).
+- **Decided (user, 2026-12-21):** a scene's or a group's colour set replaces the default
+  set for everything inside it; a look that names its own set keeps it, and an element's
+  explicit choice wins over both. Chain: element's choice → look's own set → nearest
+  group's set → … → scene's set → theme's default set.
+- **Decided (user, 2026-12-21):** scenes get a colour-set picker (e.g. a screen-capture
+  set only on scenes that have a screen capture).
 - Future idea (user, 2026-12-21, not planned): 3D scene lights as another consumer of
   colour sets.
 
-Open (awaiting an example sheet from the user): where the 3rd / 4th harmony colours go —
-into existing slots, or new `accent-2` / `accent-3` slots with defaults.
+Still open (per the plan): the angle setting (only meaningful for a base-colour set), how
+a plugin declares a project-wide picture in the SDK, and the user's OK on Claude's
+proposed data model in the plan (colour set as a `Look` with `kind: 'colours'`,
+`theme.defaults.colours`, `look.colours`, `config.colours` as a `LookRef`).
 
 ### Derived colours (step 1, as built)
 
