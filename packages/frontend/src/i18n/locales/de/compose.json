@@ -183,7 +183,15 @@
     "visHold": "Für (s)",
     "visFadeIn": "Einblenden (s)",
     "visFadeOut": "Ausblenden (s)",
-    "visEditorHint": "Im Editor bleibt ein ausgewähltes Element mindestens zu {{percent}} % sichtbar."
+    "visEditorHint": "Im Editor bleibt ein ausgewähltes Element mindestens zu {{percent}} % sichtbar.",
+    "sectionColours": "Farben",
+    "coloursFollow": "Folgen",
+    "coloursScheme": "Schema",
+    "coloursFollowOption": {
+      "project": "Den Bildfarben des Projekts",
+      "theme": "Den eigenen Farben des Themes",
+      "own": "Seinem eigenen Bild"
+    }
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -207,7 +215,8 @@
     "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
     "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay",
     "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen",
-    "elementVisibility": "Sichtbarkeit: normal, im Leerlauf und nach einer Änderung"
+    "elementVisibility": "Sichtbarkeit: normal, im Leerlauf und nach einer Änderung",
+    "colours": "Farben aus einem Bild"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

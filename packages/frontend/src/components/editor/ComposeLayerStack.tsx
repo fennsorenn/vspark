@@ -39,7 +39,18 @@ import {
   type LookRef,
 } from '@vspark/shared/looks';
 import { drawnElementFrame } from './elementFrame';
-import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
+import {
+  elementColoursOf,
+  imageFitSize,
+  imageLookRef,
+  textLookRef,
+} from '@vspark/shared/looks';
+import {
+  ElementColors,
+  ProjectColors,
+  ReportPicture,
+  useReportPicture,
+} from '../looks/pictureColors';
 import { LookView, useLookCode } from '../looks/LookView';
 import { useLooks } from '../../mesh/looks';
 import { opacityFor, visibilityOf } from './elementVisibility';
@@ -399,6 +410,8 @@ function FramedContent({
   const drawn = useMemo(() => drawnElementFrame(layer, looks), [layer, looks]);
   const frame = drawn?.frame;
   const vis = visibilityOf(layer.config);
+  // Whose picture the element's colours follow (colour sources).
+  const colours = elementColoursOf(layer.config);
   const { state, recent, sink } = useElementState(vis.hold);
   const target = Math.max(opacityFor(vis, state), minOpacity);
   // Fade in and out at their own speeds: the duration is picked when the
@@ -427,15 +440,17 @@ function FramedContent({
       }}
     >
       <ElementStateContext.Provider value={sink}>
-        <LookView
-          lookRef={frame}
-          own={frame ?? {}}
-          name={layer.name}
-          lookOverride={drawn?.look}
-          rootData={rootData}
-        >
-          {children}
-        </LookView>
+        <ElementColors follow={colours.follow} scheme={colours.scheme}>
+          <LookView
+            lookRef={frame}
+            own={frame ?? {}}
+            name={layer.name}
+            lookOverride={drawn?.look}
+            rootData={rootData}
+          >
+            {children}
+          </LookView>
+        </ElementColors>
       </ElementStateContext.Provider>
     </div>
   );
@@ -596,7 +611,14 @@ function LayerContent({
       />
     );
     const lookRef = imageLookRef(layer.config);
-    if (!lookRef) return img;
+    const report = <ReportPicture src={url} />;
+    if (!lookRef)
+      return (
+        <>
+          {report}
+          {img}
+        </>
+      );
     // The look gets the image itself (`--image`) and its fit, so it can use
     // the image as a mask or background.
     return (
@@ -614,6 +636,7 @@ function LayerContent({
           } as CSSProperties
         }
       >
+        {report}
         {img}
       </LookView>
     );
@@ -855,7 +878,10 @@ function FeedLayer({
     mode === 'editor'
   );
   // The widget type's say on idle / changed (a look's `State` replaces it).
-  useWidgetStates(compositeOf('compose_layer', layer)?.def.states, fields);
+  const def = compositeOf('compose_layer', layer)?.def;
+  useWidgetStates(def?.states, fields);
+  // The picture it shows, for its own colours (colour sources).
+  useReportPicture(pictureOf(def, fields));
   // A widget on a look: the look's code, its values as custom properties on
   // the root and as `vars` in the template. Without one, the layer's code.
   const code = useLookCode(
@@ -1145,6 +1171,16 @@ export function ComposeLayerStack({
     return ids;
   }, [layers, selectedId, mode]);
 
+  const siblings = (
+    <Siblings
+      list={roots}
+      assets={assets}
+      includeChain={includeChain}
+      childrenByParent={childrenByParent}
+      mode={mode}
+      boostOpacityIds={boostOpacityIds}
+    />
+  );
   // The container stays pointer-transparent so empty space falls through to the
   // parent viewport (click-to-deselect). Individual layer wrappers re-enable
   // pointer events on their own bounds. Selection chrome lives on a separate
@@ -1158,14 +1194,26 @@ export function ComposeLayerStack({
         pointerEvents: 'none',
       }}
     >
-      <Siblings
-        list={roots}
-        assets={assets}
-        includeChain={includeChain}
-        childrenByParent={childrenByParent}
-        mode={mode}
-        boostOpacityIds={boostOpacityIds}
-      />
+      {includeChain.length === 0 ? (
+        // The project's colour source, over the whole scene (an included
+        // scene inherits it).
+        <ProjectColors editor={mode === 'editor'}>{siblings}</ProjectColors>
+      ) : (
+        siblings
+      )}
     </div>
   );
+}
+
+/** The picture a widget's feed fields show (its type's `picture`). */
+function pictureOf(
+  def: { picture?: (f: Record<string, unknown>) => unknown } | undefined,
+  fields: Record<string, unknown>
+): string | null {
+  try {
+    const v = def?.picture?.(fields);
+    return typeof v === 'string' && v ? v : null;
+  } catch {
+    return null;
+  }
 }

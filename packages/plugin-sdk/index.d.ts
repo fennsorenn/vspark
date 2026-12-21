@@ -474,9 +474,10 @@ export interface SettingLink {
   path: string;
   cssVar?: string;
   /** For a `cssVar` link of a widget with a Template setting: the theme
-   *  value this property follows in the widget's built-in looks — `font`,
-   *  `text`, `accent`, `surface`, `track`, `border`, `radius`, `shadow`,
-   *  `gap`, `padding` (SDK 0.2.5). Since vspark's looks, each preset of a
+   *  value this property follows in the widget's built-in looks — a colour
+   *  slot (`backdrop`, `surface`, `row`, `frame`, `frame-text`, `line`,
+   *  `text`, `muted`, `accent`, `accent-text`, `track`; vspark 0.23) or
+   *  `font`, `radius`, `shadow`, `gap`, `padding` (SDK 0.2.5). Since vspark's looks, each preset of a
    *  Template setting is a built-in look of the type; its `cssVar` settings
    *  are the look's values (the code keeps using `var(--name)`). */
   themeVar?: string;
@@ -556,6 +557,12 @@ export interface CompositeTypeDef {
       before: Record<string, unknown>
     ) => boolean;
   };
+  /** The picture the feed fields show (vspark 0.23): its address, or
+   *  null / undefined for none — e.g. `(f) => f.song?.coverUrl`. The user can
+   *  let the theme's colours follow it (one element, or the whole project).
+   *  The picture's server has to allow cross-origin reads. Older hosts
+   *  ignore it. */
+  picture?: (fields: Record<string, unknown>) => string | null | undefined;
 }
 
 /** A placeable composite: one feed layer (plus optional logic). */

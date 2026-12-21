@@ -35,6 +35,8 @@ import {
   type ColorError,
 } from './colorFormula.js';
 import {
+  COLOR_SCHEMES,
+  DEFAULT_SCHEME,
   schemeColors,
   type ColorScheme,
   type PictureColor,
@@ -459,6 +461,57 @@ export function themesWithColors(
       )
     );
   return out;
+}
+
+// ── Colour sources (colour-sources plan step 4) ─────────────────────────────
+
+/** A project's look settings (the Looks dock): the theme's colours follow
+ *  the picture of `colourSource` (an element; null: none), used as
+ *  `colourScheme` says (user decision 2026-12-21). */
+export interface LookSettingsDoc {
+  /** `ls:<projectId>` */
+  id: string;
+  projectId: string;
+  colourSource: string | null;
+  colourScheme: ColorScheme;
+}
+
+export const lookSettingsId = (projectId: string): string => `ls:${projectId}`;
+
+export function defaultLookSettings(projectId: string): LookSettingsDoc {
+  return {
+    id: lookSettingsId(projectId),
+    projectId,
+    colourSource: null,
+    colourScheme: DEFAULT_SCHEME,
+  };
+}
+
+/** Whose picture an element's colours follow: the project's colour source,
+ *  none (the theme's own colours), or the element's own picture. */
+export const COLOUR_FOLLOW = ['project', 'theme', 'own'] as const;
+export type ColourFollow = (typeof COLOUR_FOLLOW)[number];
+
+/** An element's colour setting (`config.colours`). */
+export interface ElementColours {
+  follow: ColourFollow;
+  /** `own`: how its picture's colours are used. */
+  scheme: ColorScheme;
+}
+
+/** An element's colour setting, filled in (absent: follow the project). */
+export function elementColoursOf(
+  config: Record<string, unknown> | undefined
+): ElementColours {
+  const c = config?.colours as Partial<ElementColours> | undefined;
+  return {
+    follow: (COLOUR_FOLLOW as readonly unknown[]).includes(c?.follow)
+      ? c!.follow!
+      : 'project',
+    scheme: (COLOR_SCHEMES as readonly unknown[]).includes(c?.scheme)
+      ? c!.scheme!
+      : DEFAULT_SCHEME,
+  };
 }
 
 const byOrder = <T extends { order?: string }>(a: T, b: T) =>

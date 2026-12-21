@@ -335,6 +335,10 @@ export interface CompositeTypeDef {
    *  a new follower). Every look of the type gets it; a look's own
    *  `<${State} …/>` replaces it. */
   states?: WidgetStates;
+  /** The picture the type's feed fields show (a song's cover, a follower's
+   *  avatar): its address, or null / undefined for none. The theme's
+   *  colours can follow it (colour-sources plan step 4). */
+  picture?: (fields: FeedFields) => string | null | undefined;
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;

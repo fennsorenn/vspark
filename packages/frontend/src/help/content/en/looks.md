@@ -81,6 +81,37 @@ theme. The derived ones (Row, Text on frame, Line, Muted text, Text on
 accent, Empty bar) follow a formula until you give them a value; the
 reset button next to one brings the formula back.
 
+### Colours from a picture {#colour-sources}
+
+The theme's colours can follow a picture — the cover of the song that is
+playing, a picture you placed — so the whole stream takes on its colours,
+frames included, and changes with it (blending over about a second).
+
+- **For the whole project:** at the top of the Looks dock, pick the
+  element under **Theme colours follow**: a widget that shows a picture
+  (Spotify's now playing) or an image. Then pick a **Scheme**.
+- **For one element:** in its properties under **Colours**, choose **Its
+  own picture** (widgets with a picture and images), or **The theme's own
+  colours** to keep it out of the project's picture colours.
+
+The schemes:
+
+| Scheme | What it does |
+| --- | --- |
+| Two colours | Surfaces in the picture's main colour, the accent in another of its colours |
+| Monochrome | Everything in the picture's main colour |
+| High contrast | Darker darks and lighter lights, for reading from afar |
+| Vibrant | More colour everywhere |
+| Soft | Muted, gentle colours |
+
+How it works: the picture gives the colours, your theme says how light
+each one is — a dark theme stays dark. Each colour then moves to a close
+colour that is really in the picture, if there is one. Colours your theme
+works out from others (see [Colours from other colours](#derived-colours))
+are worked out from the new ones, and text is kept readable. It changes the
+[standard colours](#colour-slots); a colour a look sets itself stays. The
+picture's site has to allow reading it (Spotify's covers do).
+
 ## Your own code {#custom}
 
 **Edit code** turns an element into your own code (**Custom**), starting from

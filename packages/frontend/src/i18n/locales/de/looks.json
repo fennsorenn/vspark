@@ -319,5 +319,27 @@
     "accent": "Akzent",
     "accent-text": "Text auf dem Akzent",
     "track": "Leere Leiste"
+  },
+  "colorSource": {
+    "follow": "Themefarben folgen",
+    "none": "Nichts (die eigenen des Themes)",
+    "missing": "(Element gelöscht)",
+    "help": "Farben aus einem Bild",
+    "schemeLabel": "Schema",
+    "noSources": "Platziere ein Widget mit Bild (Spotifys „Läuft gerade“) oder ein Bild, um seine Farben zu nutzen.",
+    "scheme": {
+      "two-colours": "Zwei Farben",
+      "monochrome": "Einfarbig",
+      "high-contrast": "Hoher Kontrast",
+      "vibrant": "Kräftig",
+      "soft": "Sanft"
+    },
+    "schemeTip": {
+      "two-colours": "Flächen in der Hauptfarbe des Bildes, der Akzent in einer anderen seiner Farben",
+      "monochrome": "Alles in der Hauptfarbe des Bildes",
+      "high-contrast": "Dunkleres Dunkel und helleres Hell, gut lesbar aus der Ferne",
+      "vibrant": "Überall mehr Farbe",
+      "soft": "Gedämpfte, sanfte Farben"
+    }
   }
 }

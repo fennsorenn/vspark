@@ -55,11 +55,12 @@ import {
 } from './composePropStyles';
 import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { ElementFrameSection } from './ElementFrameSection';
+import { ElementColorsSection } from '../looks/ColorSourceSettings';
 import { reportsState } from './elementVisibility';
 import { VisibilitySection } from './VisibilitySection';
 import { TextLookSection } from './TextLookSection';
 import { ImageLookSection } from './ImageLookSection';
-import { textLookRef } from '@vspark/shared/looks';
+import { canHaveFrame, textLookRef } from '@vspark/shared/looks';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -1262,6 +1263,13 @@ export function ComposeLayerProperties({
         )}
 
       <ElementFrameSection layer={layer} />
+
+      {canHaveFrame(layer.kind) && (
+        <ElementColorsSection
+          layer={layer}
+          commit={(c) => commit({ config: { ...layer.config, colours: c } })}
+        />
+      )}
 
       {reportsState(layer.kind) && (
         <VisibilitySection

@@ -85,6 +85,39 @@ gesetzt. Die abgeleiteten (Zeile, Text auf dem Rahmen, Linie, Gedämpfter
 Text, Text auf dem Akzent, Leere Leiste) folgen einer Formel, bis du ihnen
 einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
 
+### Farben aus einem Bild {#colour-sources}
+
+Die Farben des Themes können einem Bild folgen – dem Cover des laufenden
+Songs, einem Bild, das du platziert hast –, sodass der ganze Stream seine
+Farben annimmt, Rahmen eingeschlossen, und mit ihm wechselt (in etwa einer
+Sekunde überblendet).
+
+- **Für das ganze Projekt:** oben im Looks-Dock unter **Themefarben
+  folgen** das Element wählen: ein Widget, das ein Bild zeigt (Spotifys
+  „Läuft gerade“), oder ein Bild. Dann ein **Schema** wählen.
+- **Für ein Element:** in seinen Eigenschaften unter **Farben** **Seinem
+  eigenen Bild** wählen (Widgets mit Bild und Bilder), oder **Den eigenen
+  Farben des Themes**, um es aus den Bildfarben des Projekts herauszuhalten.
+
+Die Schemata:
+
+| Schema | Was es tut |
+| --- | --- |
+| Zwei Farben | Flächen in der Hauptfarbe des Bildes, der Akzent in einer anderen seiner Farben |
+| Einfarbig | Alles in der Hauptfarbe des Bildes |
+| Hoher Kontrast | Dunkleres Dunkel und helleres Hell, gut lesbar aus der Ferne |
+| Kräftig | Überall mehr Farbe |
+| Sanft | Gedämpfte, sanfte Farben |
+
+So funktioniert es: Das Bild gibt die Farben, dein Theme sagt, wie hell
+jede ist – ein dunkles Theme bleibt dunkel. Jede Farbe rückt dann zu einer
+nahen Farbe, die wirklich im Bild vorkommt, falls es eine gibt. Farben, die
+dein Theme aus anderen ausrechnet (siehe [Farben aus anderen
+Farben](#derived-colours)), werden aus den neuen ausgerechnet, und Text
+bleibt lesbar. Es ändert die [Standardfarben](#colour-slots); eine Farbe,
+die ein Design selbst setzt, bleibt. Die Seite des Bildes muss das Lesen
+erlauben (Spotifys Cover tun das).
+
 ## Eigener Code {#custom}
 
 **Code bearbeiten** macht aus einem Element deinen eigenen Code (**Eigenes**),
