@@ -518,12 +518,22 @@ already-placed instances show Custom (an observed consequence, not a user decisi
   `feature/plugin-api-2`, pushed) — three looks each for now playing
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
-- WIP in the Spotify plugin (2026-12-21, `../vspark_spotify`, not this repo): the
-  now-playing field gains the Spotify Code's 23 bar heights, fetched from the
-  undocumented public endpoint `scannables.scdn.co`, so a look can draw the scannable
-  code as a progress bar. Being undocumented, the endpoint may change without notice
-  (an observation, not a decision). Album colours for looks come from vspark's
-  general `ImageColors` helper instead ([looks.md](looks.md#image-colours-in-looks)).
+- Spotify Code bars — implemented in the Spotify plugin (2026-12-21, `../vspark_spotify`,
+  branch `feature/theme-values`, local commit d007736, not pushed; not this repo):
+  - `src/core/spotifyCode.ts` fetches and parses the SVG from
+    `https://scannables.scdn.co/uri/plain/svg/000000/white/640/<trackUri>` — an
+    undocumented public endpoint, so it may change without notice (an observation, not a
+    decision). After the background there are 23 rects; height 11 + 7·level gives a level
+    0–7. The first, middle and last bars are reference bars (0 / 7 / 0).
+  - `SpotifyCodes` caches per track URI (50 entries). The service adds `code` to the
+    now-playing field when it is known; otherwise it fetches it and republishes when it
+    arrives, if that track is still playing.
+  - `plugin.json` network permissions add `scannables.scdn.co`; the demo data has a
+    made-up code.
+  - Untested: whether a code drawn by a look (e.g. half-dimmed as a progress bar, without
+    the Spotify logo) still scans.
+  - Album colours for looks come from vspark's general `ImageColors` helper instead
+    ([looks.md](looks.md#image-colours-in-looks)).
 
 ### Themes and looks (widget looks)
 

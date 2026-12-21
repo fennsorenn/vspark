@@ -271,22 +271,27 @@ Decisions (user, 2026-12-21):
 
 ## Image colours in looks
 
-Status: **WIP** on branch `feature/image-colors` (2026-12-21, branched from
-`feature/element-visibility`).
+Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched from
+`feature/element-visibility`), not yet merged.
 
 - **Decided** (user, 2026-12-21): album colours are a **general vspark look helper for
   any image** ("option 2"), not computed in the Spotify plugin's backend.
-- What is being built: the `ImageColors` template helper — computes `background`,
-  `accent`, `text`, `accentText` and `dark` from an image URL in the browser (canvas,
-  CORS) and exposes them as `--img-background`, `--img-accent`, `--img-text`,
-  `--img-accent-text` on its wrapper, or to a function child. Detail:
+- The `ImageColors` template helper computes `background`, `accent`, `text`,
+  `accentText` and `dark` from an image URL in the browser and exposes them as
+  `--img-background`, `--img-accent`, `--img-text`, `--img-accent-text` (+ `data-dark`)
+  on its wrapper, or to a function child. Algorithm, CORS behaviour and API:
   [data-channels.md](data-channels.md#imagecolors-helper).
-- Related work in the Spotify plugin (`../vspark_spotify`, separate repo, WIP): the
-  now-playing field gets the Spotify Code's 23 bar heights, so a look can draw the
-  scannable code as a progress bar — see
+- The helper has no fallback of its own: when there are no colours (no image,
+  CORS-blocked, first image still loading) the variables are unset and the look's CSS
+  fallback applies, e.g. `var(--img-background, var(--card))`.
+- No built-in looks or theme variables use the `--img-*` variables. The only users so far
+  are three looks in the user's local Kiraya Fern theme 1.10.0 (not
+  committed), which add an "Album colours" toggle and pass
+  `src=${vars.album ? cover : null}`.
+- Related work in the Spotify plugin (separate repo): the now-playing field carries the
+  Spotify Code bar levels, so a look can draw the scannable code as a progress bar — see
   [composites.md](composites.md#plugin-sdk-and-first-user).
-- Not yet decided / unclear: whether theme variables or built-in looks pick up the
-  `--img-*` variables, and how looks without an image fall back.
+- Still open: whether built-in looks or themes should adopt image colours (no decision).
 
 ## Variables found in code (phase 5)
 
