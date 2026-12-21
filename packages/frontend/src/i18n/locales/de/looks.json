@@ -113,7 +113,8 @@
     "frame": "Rahmen",
     "text": "Text",
     "image": "Bild",
-    "missingPlugin": "{{plugin}}: {{name}} (Plugin nicht installiert)"
+    "missingPlugin": "{{plugin}}: {{name}} (Plugin nicht installiert)",
+    "colours": "Farbset"
   },
   "slot": {
     "frame": "Rahmen-Ebenen",
@@ -318,28 +319,71 @@
     "muted": "Gedämpfter Text",
     "accent": "Akzent",
     "accent-text": "Text auf dem Akzent",
-    "track": "Leere Leiste"
+    "track": "Leere Leiste",
+    "accent-2": "Zweiter Akzent",
+    "accent-2-text": "Text auf zweitem Akzent",
+    "accent-3": "Dritter Akzent",
+    "accent-3-text": "Text auf drittem Akzent"
   },
-  "colorSource": {
-    "follow": "Themefarben folgen",
-    "none": "Nichts (die eigenen des Themes)",
-    "missing": "(Element gelöscht)",
-    "help": "Farben aus einem Bild",
-    "schemeLabel": "Schema",
-    "noSources": "Platziere ein Widget mit Bild (Spotifys „Läuft gerade“) oder ein Bild, um seine Farben zu nutzen.",
-    "scheme": {
-      "two-colours": "Zwei Farben",
-      "monochrome": "Einfarbig",
+  "colourSet": {
+    "mode": "Farben",
+    "modes": {
+      "explicit": "Einzeln wählen",
+      "harmonic": "Harmonie"
+    },
+    "help": "Farbsets: Hilfe",
+    "source": "Folgt",
+    "sources": {
+      "none": "Nichts (von Hand)",
+      "picture": "Dem Bild des Elements"
+    },
+    "fallback": "Ohne Bild",
+    "fallbackTip": "Das Set, solange es kein Bild gibt (z. B. wenn kein Song läuft). Leer: das Ersatzset des Themes.",
+    "themeFallback": "Ersatzset des Themes",
+    "harmony": "Harmonie",
+    "harmonies": {
+      "mono": "Eine Farbe",
+      "two-adjacent": "Zwei Farben, benachbart",
+      "two-opposite": "Zwei Farben, gegenüber",
+      "adjacent": "Drei Nachbarn",
+      "triad": "Dreiklang",
+      "tetrad": "Vier Farben"
+    },
+    "autoHint": "Die Farben kommen aus dem Bild: Seine Hauptfarbe bestimmt den Farbton, die Harmonie wählt die anderen daraus.",
+    "hue": "Farbton",
+    "spread": "Abstand",
+    "levels": "Helligkeit und Stärke",
+    "intensities": {
+      "balanced": "Ausgewogen",
       "high-contrast": "Hoher Kontrast",
       "vibrant": "Kräftig",
       "soft": "Sanft"
     },
-    "schemeTip": {
-      "two-colours": "Flächen in der Hauptfarbe des Bildes, der Akzent in einer anderen seiner Farben",
-      "monochrome": "Alles in der Hauptfarbe des Bildes",
-      "high-contrast": "Dunkleres Dunkel und helleres Hell, gut lesbar aus der Ferne",
+    "intensityTips": {
+      "balanced": "Ruhige Hintergründe, klare Akzente",
+      "high-contrast": "Größter Unterschied zwischen Text und Hintergrund",
       "vibrant": "Überall mehr Farbe",
-      "soft": "Gedämpfte, sanfte Farben"
+      "soft": "Gedämpfte Pastellfarben"
+    },
+    "toLight": "Hell machen",
+    "toDark": "Dunkel machen",
+    "light": "Helligkeit",
+    "strength": "Stärke",
+    "roles": {
+      "background": "Hintergrund",
+      "frame": "Rahmen",
+      "text": "Text",
+      "accent": "Akzente"
+    },
+    "lookSection": "Farben",
+    "lookSet": "Farbset",
+    "lookSetTip": "Das Farbset dieses Designs. Geerbt: das Set seiner Gruppe oder Szene, sonst das Standard-Set des Themes.",
+    "inherited": "Geerbt",
+    "theme": {
+      "section": "Farben",
+      "colours": "Farbset",
+      "colours_fallback": "Ersatzset",
+      "fallbackTip": "Für Sets, die einem Bild folgen, solange es keins gibt – außer sie nennen ein eigenes. Wählbar sind nur Sets, die nichts folgen."
     }
   }
 }

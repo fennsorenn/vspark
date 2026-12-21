@@ -1,0 +1,217 @@
+/**
+ * vs-colour-set-* / vs-layer-colour-set / vs-layer-colours-single /
+ * vs-look-colour-set / vs-theme-default-colours* — colour sets (colour sets
+ * plan, user decisions 2026-12-21): a theme's harmonic set recolours a
+ * built-in look; an element picks another set and changes one of its
+ * colours; a set following the element's picture takes the picture's hue.
+ * Element choices are read back over REST, colours from the stage.
+ */
+import { test, expect } from '../fixtures/controlCoverage';
+import { seedProjectScene } from '../fixtures/seed';
+import type { APIRequestContext, Page } from '@playwright/test';
+
+type Layer = { id: string; config: Record<string, unknown> };
+
+// Mostly blue, a red band: the main colour is blue.
+const PICTURE =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><rect width='48' height='48' fill='#1e3ca0'/><rect width='48' height='14' fill='#dc2828'/></svg>";
+
+async function layerConfig(
+  request: APIRequestContext,
+  sceneId: string,
+  id: string
+) {
+  const res = await request.get(`/api/compose-scenes/${sceneId}/layers`);
+  return ((await res.json()).data as Layer[]).find((l) => l.id === id)!.config;
+}
+
+async function answerPrompt(page: Page, text: string) {
+  await expect(page.locator('.vs-dialog-confirm')).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type(text);
+  await page.locator('.vs-dialog-confirm').click();
+}
+
+/** A look value as drawn (the innermost look root's custom property). */
+const drawn = (page: Page, id: string, prop: string) =>
+  page
+    .locator(`[data-compose-layer-id="${id}"] [data-look-scope]`)
+    .last()
+    .evaluate((e, p) => getComputedStyle(e).getPropertyValue(p).trim(), prop);
+
+const rgb = (hex: string) =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
+const reddish = (hex: string) => {
+  const [r, , b] = rgb(hex);
+  return r > 150 && r > b + 40;
+};
+const bluish = (hex: string) => {
+  const [r, , b] = rgb(hex);
+  return b > r + 40;
+};
+
+/** Clicks the colour wheel at the top (hue 0, red) or bottom (180). */
+async function wheel(page: Page, at: 'top' | 'bottom') {
+  const w = page.locator('.vs-colour-set-wheel');
+  const box = (await w.boundingBox())!;
+  await w.click({
+    position: { x: box.width / 2, y: at === 'top' ? 4 : box.height - 4 },
+  });
+}
+
+test('cov-colour-sets: sets, choices, single colours, a picture', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  const asset = (
+    await (
+      await request.post(`/api/projects/${projectId}/assets`, {
+        data: {
+          name: 'cover.svg',
+          mimeType: 'image/svg+xml',
+          data: Buffer.from(PICTURE).toString('base64'),
+        },
+      })
+    ).json()
+  ).data as { id: string };
+  const sceneId = (
+    await (
+      await request.post(`/api/projects/${projectId}/compose-scenes`, {
+        data: { name: 'Sets' },
+      })
+    ).json()
+  ).data.id as string;
+  const layer = async (data: Record<string, unknown>) =>
+    (
+      await (
+        await request.post(`/api/compose-scenes/${sceneId}/layers`, { data })
+      ).json()
+    ).data.id as string;
+  const bannerId = await layer({
+    name: 'Banner',
+    kind: 'text',
+    width: 300,
+    height: 60,
+    config: {
+      content: 'Banner',
+      look: { id: 'builtin:text.banner', vars: {} },
+    },
+  });
+  // The Mask look fills the image's shape with the accent.
+  const coverId = await layer({
+    name: 'Cover',
+    kind: 'image',
+    assetId: asset.id,
+    y: 120,
+    width: 120,
+    height: 120,
+    config: { look: { id: 'builtin:image.mask', vars: {} } },
+  });
+
+  await page.goto(`/editor/${projectId}`);
+  await page.getByRole('button', { name: 'Compose', exact: true }).click();
+  await page
+    .locator('.vs-compose-scene-row')
+    .filter({ hasText: 'Sets' })
+    .first()
+    .click();
+  await expect
+    .poll(() => drawn(page, bannerId, '--background'))
+    .toBe('#9146ff');
+
+  // ── A theme with two harmonic sets ──
+  await page.locator('.vs-tab-looks').click();
+  await page.locator('.vs-looks-new-theme').click();
+  await answerPrompt(page, 'Sets');
+  const name = page.locator('.vs-look-name');
+  const newSet = async (label: string) => {
+    await page.locator('.vs-looks-add-look').first().selectOption('colours');
+    await expect(page.locator('.vs-colour-set-editor')).toBeVisible();
+    await name.fill(label);
+    await name.blur();
+    await expect(
+      page.locator('.vs-looks-look', { hasText: label })
+    ).toBeVisible();
+  };
+  await newSet('Red');
+  await page.locator('.vs-colour-set-harmony').selectOption('two-opposite');
+  await page.locator('.vs-colour-set-harmony').selectOption('adjacent');
+  await page.locator('.vs-colour-set-spread').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.locator('.vs-colour-set-hue').focus();
+  await page.keyboard.press('ArrowLeft');
+  await wheel(page, 'top');
+  await page.locator('.vs-colour-set-preset-vibrant').click();
+  await page.locator('.vs-colour-set-dark').click();
+  await page.locator('.vs-colour-set-dark').click();
+  await page.locator('.vs-colour-set-light-accent').focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.locator('.vs-colour-set-strength-accent').focus();
+  await page.keyboard.press('ArrowRight');
+
+  await newSet('Blue');
+  await wheel(page, 'bottom');
+  await page.locator('.vs-colour-set-mode-explicit').click();
+  await page.locator('.vs-colour-set-mode-harmonic').click();
+
+  // ── The theme's default: the built-in banner turns red ──
+  await page.locator('.vs-looks-theme', { hasText: 'Sets' }).first().click();
+  await page
+    .locator('.vs-theme-default-colours')
+    .selectOption({ label: 'Red' });
+  await page
+    .locator('.vs-theme-default-colours_fallback')
+    .selectOption({ label: 'Blue' });
+  await expect
+    .poll(async () => reddish(await drawn(page, bannerId, '--background')), {
+      timeout: 10_000,
+    })
+    .toBe(true);
+
+  // ── A look names its set ──
+  await page.locator('.vs-looks-add-look').first().selectOption('text');
+  await page.locator('.vs-look-colour-set').selectOption({ label: 'Blue' });
+  await expect(page.locator('.vs-look-colour-set')).not.toHaveValue('');
+
+  // ── The element picks Blue, then changes its accent ──
+  await page.locator('.vs-layer-row', { hasText: 'Banner' }).first().click();
+  const pick = page.locator('.vs-layer-colour-set');
+  await expect(pick).toHaveValue('');
+  await pick.selectOption({ label: 'Blue' });
+  await expect
+    .poll(async () => bluish(await drawn(page, bannerId, '--background')), {
+      timeout: 10_000,
+    })
+    .toBe(true);
+  const blueId = await pick.inputValue();
+  await page.locator('.vs-layer-colours-single').click();
+  await page.locator('.vs-look-var-accent').click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#00ff00');
+  await hex.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(async () => (await layerConfig(request, sceneId, bannerId)).colours)
+    .toEqual({ id: blueId, vars: { accent: '#00ff00' } });
+  await expect
+    .poll(() => drawn(page, bannerId, '--background'), { timeout: 10_000 })
+    .toBe('#00ff00');
+
+  // ── Red follows the element's picture: the cover turns blue ──
+  await page.locator('.vs-tab-looks').click();
+  await page.locator('.vs-looks-look', { hasText: 'Red' }).first().click();
+  await page.locator('.vs-colour-set-source').selectOption('picture');
+  await page
+    .locator('.vs-colour-set-fallback')
+    .selectOption({ label: 'Blue (Sets)' });
+  await expect
+    .poll(async () => bluish(await drawn(page, coverId, '--color')), {
+      timeout: 10_000,
+    })
+    .toBe(true);
+});

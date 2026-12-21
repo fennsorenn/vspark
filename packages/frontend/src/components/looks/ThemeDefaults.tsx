@@ -10,6 +10,11 @@ import { useTranslation } from 'react-i18next';
 import { useCollection, useMeshAll } from '@vspark/mesh-react';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import {
+  COLOURS_DEFAULT,
+  COLOURS_FALLBACK,
+  colourSets,
+  colourSetSettings,
+  isDynamicSet,
   DEFAULT_SLOTS,
   ELEMENT_FRAME_KINDS,
   FROM_LOOK,
@@ -134,6 +139,65 @@ function SlotSelect({
   );
 }
 
+/** The theme's colour sets (colour sets plan, user decision 2026-12-21):
+ *  the one looks use unless something picks another, and the one any
+ *  set following a source falls back to while it has no picture — which
+ *  must not follow a source itself. */
+function ColourDefaults({
+  theme,
+  looks,
+  themes,
+}: {
+  theme: Theme;
+  looks: readonly Look[];
+  themes: readonly Theme[];
+}) {
+  const { t } = useTranslation('looks');
+  const sets = colourSets(looks);
+  const name = new Map(themes.map((th) => [th.id, th.name]));
+  const pick = (slot: string, statics: boolean) => {
+    const v = theme.defaults?.[slot];
+    const list = statics
+      ? sets.filter((l) => !isDynamicSet(colourSetSettings(l.vars)))
+      : sets;
+    return (
+      <select
+        className={`vs-theme-default vs-theme-default-${slot}`}
+        aria-label={t(`colourSet.theme.${slot}`)}
+        value={typeof v === 'string' ? v : ''}
+        onChange={(e) =>
+          setThemeField(theme.id, `defaults.${slot}`, e.target.value || null)
+        }
+        style={{ width: '100%', minWidth: 0 }}
+      >
+        <option value="">{t('editor.noSay')}</option>
+        {list.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.themeId && l.themeId !== theme.id
+              ? `${l.name} (${name.get(l.themeId) ?? '…'})`
+              : l.name}
+          </option>
+        ))}
+      </select>
+    );
+  };
+  return (
+    <>
+      <div style={sub}>{t('colourSet.theme.section')}</div>
+      <div style={row}>
+        <span style={lbl}>{t(`colourSet.theme.${COLOURS_DEFAULT}`)}</span>
+        {pick(COLOURS_DEFAULT, false)}
+      </div>
+      <div style={row}>
+        <span style={lbl} title={t('colourSet.theme.fallbackTip')}>
+          {t(`colourSet.theme.${COLOURS_FALLBACK}`)}
+        </span>
+        {pick(COLOURS_FALLBACK, true)}
+      </div>
+    </>
+  );
+}
+
 export function ThemeDefaults({
   theme,
   looks,
@@ -214,6 +278,7 @@ export function ThemeDefaults({
 
   return (
     <>
+      <ColourDefaults theme={theme} looks={looks} themes={themes} />
       <div style={sub}>{t('editor.defaultsLayers')}</div>
       {DEFAULT_SLOTS.filter((s) => LAYER_SLOTS.includes(s.key)).map((s) => {
         const label = t(`slot.${s.key}`, { defaultValue: kindLabel(s.key) });

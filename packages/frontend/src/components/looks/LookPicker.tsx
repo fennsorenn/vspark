@@ -67,7 +67,7 @@ export interface LookPickerFromLook {
   onPick: () => void;
 }
 
-const BASE_KINDS = new Set(['frame', 'text', 'image']);
+const BASE_KINDS = new Set(['frame', 'text', 'image', 'colours']);
 
 const NONE = '__none';
 const FROM_LOOK_OPT = '__fromLook';

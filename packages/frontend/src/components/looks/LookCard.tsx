@@ -23,7 +23,12 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
-import { lookFrameOf, type Look } from '@vspark/shared/looks';
+import {
+  COLOUR_SET_KIND,
+  colourSetColours,
+  lookFrameOf,
+  type Look,
+} from '@vspark/shared/looks';
 import {
   compileTemplate,
   FeedClockContext,
@@ -32,6 +37,7 @@ import {
 } from '../../lib/feedTemplate';
 import { useLooks } from '../../mesh/looks';
 import { LookView, useLookCode } from './LookView';
+import { PALETTE } from './ColourSetEditor';
 
 /** The stage a preview is drawn on, before scaling. */
 const STAGE_W = 560;
@@ -110,11 +116,33 @@ function WidgetSample({ look }: { look: Look }) {
   );
 }
 
+/** A colour set: its colours as a palette (fixed, ignoring any source). */
+function SetSample({ look }: { look: Look }) {
+  const colours =
+    colourSetColours(look, undefined, null, { asStatic: true })?.colours ?? {};
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, 1fr)',
+        background: colours.backdrop,
+      }}
+    >
+      {PALETTE.map((k) => (
+        <div key={k} style={{ background: colours[k] }} />
+      ))}
+    </div>
+  );
+}
+
 /** The sample element wearing `look`. */
 function Sample({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const looks = useLooks();
   const name = t('editor.previewName');
+  if (look.kind === COLOUR_SET_KIND) return <SetSample look={look} />;
   if (look.kind === 'frame')
     return (
       <LookView lookRef={{ id: look.id }} name={name}>

@@ -113,7 +113,8 @@
     "frame": "Frame",
     "text": "Text",
     "image": "Image",
-    "missingPlugin": "{{plugin}}: {{name}} (plugin not installed)"
+    "missingPlugin": "{{plugin}}: {{name}} (plugin not installed)",
+    "colours": "Colour set"
   },
   "slot": {
     "frame": "Frame layers",
@@ -318,28 +319,71 @@
     "muted": "Muted text",
     "accent": "Accent",
     "accent-text": "Text on accent",
-    "track": "Empty bar"
+    "track": "Empty bar",
+    "accent-2": "Second accent",
+    "accent-2-text": "Text on second accent",
+    "accent-3": "Third accent",
+    "accent-3-text": "Text on third accent"
   },
-  "colorSource": {
-    "follow": "Theme colours follow",
-    "none": "Nothing (the theme’s own)",
-    "missing": "(element gone)",
-    "help": "Colours from a picture",
-    "schemeLabel": "Scheme",
-    "noSources": "Place a widget with a picture (Spotify’s now playing) or an image to use its colours.",
-    "scheme": {
-      "two-colours": "Two colours",
-      "monochrome": "Monochrome",
+  "colourSet": {
+    "mode": "Colours",
+    "modes": {
+      "explicit": "Pick each",
+      "harmonic": "Harmony"
+    },
+    "help": "Colour sets: help",
+    "source": "Follow",
+    "sources": {
+      "none": "Nothing (set by hand)",
+      "picture": "The element’s picture"
+    },
+    "fallback": "Without picture",
+    "fallbackTip": "The set used while there is no picture (no song playing, say). Unset: the theme’s fallback set.",
+    "themeFallback": "Theme’s fallback set",
+    "harmony": "Harmony",
+    "harmonies": {
+      "mono": "One colour",
+      "two-adjacent": "Two colours, neighbours",
+      "two-opposite": "Two colours, opposite",
+      "adjacent": "Three neighbours",
+      "triad": "Triad",
+      "tetrad": "Four colours"
+    },
+    "autoHint": "The colours come from the picture: its main colour sets the hue, the harmony picks the others from it.",
+    "hue": "Hue",
+    "spread": "Distance",
+    "levels": "Brightness and strength",
+    "intensities": {
+      "balanced": "Balanced",
       "high-contrast": "High contrast",
       "vibrant": "Vibrant",
       "soft": "Soft"
     },
-    "schemeTip": {
-      "two-colours": "Surfaces in the picture’s main colour, the accent in another of its colours",
-      "monochrome": "Everything in the picture’s main colour",
-      "high-contrast": "Darker darks and lighter lights, for reading from afar",
+    "intensityTips": {
+      "balanced": "Calm backgrounds, clear accents",
+      "high-contrast": "Strongest difference between text and background",
       "vibrant": "More colour everywhere",
-      "soft": "Muted, gentle colours"
+      "soft": "Muted, pastel colours"
+    },
+    "toLight": "Make light",
+    "toDark": "Make dark",
+    "light": "Lightness",
+    "strength": "Strength",
+    "roles": {
+      "background": "Background",
+      "frame": "Frame",
+      "text": "Text",
+      "accent": "Accents"
+    },
+    "lookSection": "Colours",
+    "lookSet": "Colour set",
+    "lookSetTip": "The colour set this look uses. Inherited: the set of its group or scene, else the theme’s default set.",
+    "inherited": "Inherited",
+    "theme": {
+      "section": "Colours",
+      "colours": "Colour set",
+      "colours_fallback": "Fallback set",
+      "fallbackTip": "Used by sets following a picture while there is none, unless they name their own. Only sets that follow nothing can be picked."
     }
   }
 }

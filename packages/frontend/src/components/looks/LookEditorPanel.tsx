@@ -11,6 +11,7 @@ import { Download, Trash2, X } from 'lucide-react';
 import {
   compatible,
   findFrameLook,
+  COLOUR_SET_KIND,
   findLook,
   looksForPicker,
   orderedVars,
@@ -58,6 +59,8 @@ import { LookVarsEditor, useVarLabel } from './LookVarsEditor';
 import { LookView } from './LookView';
 import { useKindLabel, useLookName } from './LookPicker';
 import { ThemeDefaults } from './ThemeDefaults';
+import { ColourSetEditor } from './ColourSetEditor';
+import { ColourSetOptions } from './ColourSetSection';
 import { useComposeLayers } from '../../mesh/compose';
 
 const VAR_TYPES: VarType[] = [
@@ -732,6 +735,30 @@ function LookFrameEditor({ look }: { look: Look }) {
   );
 }
 
+/** The colour set a look uses (user decision 2026-12-21): the inherited one
+ *  (a group's or scene's, else the theme's default), or one it names. */
+function LookColoursEditor({ look }: { look: Look }) {
+  const { t } = useTranslation('looks');
+  return (
+    <>
+      <div style={section}>{t('colourSet.lookSection')}</div>
+      <div style={row}>
+        <span style={lbl}>{t('colourSet.lookSet')}</span>
+        <select
+          className="vs-look-colour-set"
+          value={look.colours ?? ''}
+          title={t('colourSet.lookSetTip')}
+          onChange={(e) => setLookField(look.id, 'colours', e.target.value)}
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          <option value="">{t('colourSet.inherited')}</option>
+          <ColourSetOptions />
+        </select>
+      </div>
+    </>
+  );
+}
+
 function LookEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const themes = useThemes();
@@ -812,65 +839,75 @@ function LookEditor({ look }: { look: Look }) {
         {t('editor.usedBy', { count: uses })}
       </div>
 
-      {/* A widget look draws its widget's data: seen on the widget. */}
-      {look.kind === 'frame' && <Preview look={look} />}
-
-      <div style={section}>{t('editor.values')}</div>
-      {builtin ? (
-        <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
+      {look.kind === COLOUR_SET_KIND ? (
+        builtin ? null : (
+          <ColourSetEditor look={look} />
+        )
       ) : (
-        <LookVarsEditor
-          resolved={resolved}
-          level="look"
-          onSet={setValue}
-          onReset={(k) => {
-            if (declared(k)) setLookField(look.id, `vars.${k}.value`, null);
-          }}
-          onPreview={(k, v) => {
-            if (declared(k)) previewLookField(look.id, `vars.${k}.value`, v);
-          }}
-        />
-      )}
-
-      {look.kind !== 'frame' && <LookFrameEditor look={look} />}
-
-      {!builtin && (
         <>
-          <button
-            type="button"
-            className="vs-look-decls-toggle"
-            onClick={() => setShowDecls((s) => !s)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#8ab',
-              padding: 0,
-              margin: '8px 0',
-              fontSize: 11,
-              cursor: 'pointer',
-            }}
-          >
-            {showDecls ? t('editor.hideVars') : t('editor.editVars')}
-          </button>
-          {showDecls && <LookDeclarations look={look} theme={theme} />}
+          {/* A widget look draws its widget's data: seen on the widget. */}
+          {look.kind === 'frame' && <Preview look={look} />}
+
+          <div style={section}>{t('editor.values')}</div>
+          {builtin ? (
+            <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
+          ) : (
+            <LookVarsEditor
+              resolved={resolved}
+              level="look"
+              onSet={setValue}
+              onReset={(k) => {
+                if (declared(k)) setLookField(look.id, `vars.${k}.value`, null);
+              }}
+              onPreview={(k, v) => {
+                if (declared(k))
+                  previewLookField(look.id, `vars.${k}.value`, v);
+              }}
+            />
+          )}
+
+          {look.kind !== 'frame' && <LookFrameEditor look={look} />}
+          {!builtin && <LookColoursEditor look={look} />}
+
+          {!builtin && (
+            <>
+              <button
+                type="button"
+                className="vs-look-decls-toggle"
+                onClick={() => setShowDecls((s) => !s)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#8ab',
+                  padding: 0,
+                  margin: '8px 0',
+                  fontSize: 11,
+                  cursor: 'pointer',
+                }}
+              >
+                {showDecls ? t('editor.hideVars') : t('editor.editVars')}
+              </button>
+              {showDecls && <LookDeclarations look={look} theme={theme} />}
+            </>
+          )}
+
+          <div style={section}>{t('cssLabel')}</div>
+          <Code
+            className="vs-look-editor-css"
+            value={look.css}
+            readOnly={builtin}
+            onCommit={(v) => setLookField(look.id, 'css', v)}
+          />
+          <div style={section}>{t('templateLabel')}</div>
+          <Code
+            className="vs-look-editor-template"
+            value={look.template}
+            readOnly={builtin}
+            onCommit={(v) => setLookField(look.id, 'template', v)}
+          />
+          <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
         </>
       )}
-
-      <div style={section}>{t('cssLabel')}</div>
-      <Code
-        className="vs-look-editor-css"
-        value={look.css}
-        readOnly={builtin}
-        onCommit={(v) => setLookField(look.id, 'css', v)}
-      />
-      <div style={section}>{t('templateLabel')}</div>
-      <Code
-        className="vs-look-editor-template"
-        value={look.template}
-        readOnly={builtin}
-        onCommit={(v) => setLookField(look.id, 'template', v)}
-      />
-      <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
 
       <div style={{ ...row, marginTop: 16, flexWrap: 'wrap' }}>
         <button

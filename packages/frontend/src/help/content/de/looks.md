@@ -73,7 +73,7 @@ gerade zeigt.
 ### Standardfarben {#colour-slots}
 
 Alle Themes teilen dieselben Standardfarben, damit eingebaute Designs,
-Rahmen und Farben aus einem Bild wissen, was sie nehmen:
+Rahmen und [Farbsets](#colour-sets) wissen, was sie nehmen:
 
 | Farbe | Wofür |
 | --- | --- |
@@ -87,6 +87,8 @@ Rahmen und Farben aus einem Bild wissen, was sie nehmen:
 | Gedämpfter Text | weniger wichtiger Text (Text in die Fläche gemischt) |
 | Akzent | was hervorsticht: Hervorhebungen, Banner, gefüllte Balken |
 | Text auf dem Akzent | Text auf dem Akzent (Schwarz oder Weiß) |
+| Zweiter Akzent | eine zweite Hervorhebung: Umrisse, Knöpfe (folgt dem Akzent, bis du ihn setzt) |
+| Dritter Akzent | eine dritte Hervorhebung (folgt dem zweiten Akzent, bis du ihn setzt) |
 | Leere Leiste | der leere Teil eines Balkens (Text, durchscheinend) |
 
 Der Theme-Editor zeigt alle; die blasseren sind in diesem Theme nicht
@@ -94,38 +96,57 @@ gesetzt. Die abgeleiteten (Zeile, Text auf dem Rahmen, Linie, Gedämpfter
 Text, Text auf dem Akzent, Leere Leiste) folgen einer Formel, bis du ihnen
 einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
 
-### Farben aus einem Bild {#colour-sources}
+### Farbsets {#colour-sets}
 
-Die Farben des Themes können einem Bild folgen – dem Cover des laufenden
-Songs, einem Bild, das du platziert hast –, sodass der ganze Stream seine
-Farben annimmt, Rahmen eingeschlossen, und mit ihm wechselt (in etwa einer
-Sekunde überblendet).
+Ein **Farbset** gibt den [Standardfarben](#colour-slots) ihre Werte. Jedes
+Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
+alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Neues
+Design → Farbset** im Looks-Dock; seine Karte zeigt seine Farben.
 
-- **Für das ganze Projekt:** oben im Looks-Dock unter **Themefarben
-  folgen** das Element wählen: ein Widget, das ein Bild zeigt (Spotifys
-  „Läuft gerade“), oder ein Bild. Dann ein **Schema** wählen.
-- **Für ein Element:** in seinen Eigenschaften unter **Farben** **Seinem
-  eigenen Bild** wählen (Widgets mit Bild und Bilder), oder **Den eigenen
-  Farben des Themes**, um es aus den Bildfarben des Projekts herauszuhalten.
+Ein Set wählt seine Farben auf eine von zwei Arten (**Farben**):
 
-Die Schemata:
+- **Einzeln wählen** – du setzt jede Farbe selbst.
+- **Harmonie** – du wählst eine **Harmonie** und einen Farbton auf dem
+  Farbkreis; das Set rechnet seine Farben daraus aus:
 
-| Schema | Was es tut |
-| --- | --- |
-| Zwei Farben | Flächen in der Hauptfarbe des Bildes, der Akzent in einer anderen seiner Farben |
-| Einfarbig | Alles in der Hauptfarbe des Bildes |
-| Hoher Kontrast | Dunkleres Dunkel und helleres Hell, gut lesbar aus der Ferne |
-| Kräftig | Überall mehr Farbe |
-| Sanft | Gedämpfte, sanfte Farben |
+  | Harmonie | Farben |
+  | --- | --- |
+  | Eine Farbe | alles in einem Farbton |
+  | Zwei Farben, benachbart / gegenüber | ein zweiter Farbton neben dem ersten oder gegenüber auf dem Kreis |
+  | Drei Nachbarn | der Farbton und je einer links und rechts |
+  | Dreiklang | der Farbton und zwei ihm gegenüber |
+  | Vier Farben | zwei Paare gegenüber auf dem Kreis |
 
-So funktioniert es: Das Bild gibt die Farben, dein Theme sagt, wie hell
-jede ist – ein dunkles Theme bleibt dunkel. Jede Farbe rückt dann zu einer
-nahen Farbe, die wirklich im Bild vorkommt, falls es eine gibt. Farben, die
-dein Theme aus anderen ausrechnet (siehe [Farben aus anderen
-Farben](#derived-colours)), werden aus den neuen ausgerechnet, und Text
-bleibt lesbar. Es ändert die [Standardfarben](#colour-slots); eine Farbe,
-die ein Design selbst setzt, bleibt. Die Seite des Bildes muss das Lesen
-erlauben (Spotifys Cover tun das).
+  **Abstand** legt fest, wie weit die Farbtöne auseinanderliegen. Der erste
+  Farbton färbt Hintergründe, Rahmen, Text und **Akzent**; die anderen gehen
+  an **Zweiter Akzent** und **Dritter Akzent** (bei weniger Farbtönen
+  wiederholen sie sich). Die Vorlagen – **Ausgewogen**, **Hoher Kontrast**,
+  **Kräftig**, **Sanft** – und **Hell machen / Dunkel machen** füllen die
+  Regler darunter: **Helligkeit** und **Stärke** (wie farbig) für
+  Hintergründe, Rahmen, Text und Akzente. Text bleibt immer lesbar.
+
+**Einem Bild folgen.** Ein Harmonie-Set kann *dem Bild des Elements*
+**folgen** – dem Cover des laufenden Songs, einem Bild. Der Farbkreis
+dreht sich dann von selbst: Die Hauptfarbe des Bildes bestimmt den
+Farbton, die Harmonie wählt die anderen aus Farben, die wirklich im Bild
+vorkommen, und deine Regler bestimmen weiter, wie hell und kräftig jeder
+Teil ist. Ein neues Bild wird in etwa einer Sekunde eingeblendet. Solange
+es kein Bild gibt (kein Song läuft), nutzt das Set sein Set **Ohne Bild**,
+sonst das **Ersatzset** des Themes.
+
+**Welches Set gilt** – das nächste gewinnt:
+
+1. das eigene des Elements (seine Eigenschaften, unter **Farben**),
+2. das, das sein Design nennt (der Design-Editor, unter **Farben**),
+3. das seiner Gruppe, dann das der Szene (ihre Eigenschaften, unter
+   **Farben**),
+4. das Standard-**Farbset** des Themes (das Theme-Panel, unter
+   *Standards*).
+
+So kann eine Szene mit einer Bildschirmaufnahme ihr folgen, während andere
+Szenen die Farben des Themes behalten. **Einzelne Farben ändern** an einem
+Element (oder einer Gruppe) ändert eine Farbe seines Sets; Farben, die
+daraus ausgerechnet werden, ändern sich mit.
 
 ## Eigener Code {#custom}
 
