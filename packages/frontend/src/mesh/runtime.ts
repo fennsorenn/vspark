@@ -4,7 +4,12 @@ import { useMemo } from 'react';
  * published data fields that feed templates, and the server's live status
  * (backend mesh/runtime.ts and mesh/status.ts). Only the server writes these.
  */
-import { useCollection, useMeshDoc, useMeshSelector } from '@vspark/mesh-react';
+import {
+  useCollection,
+  useMeshAll,
+  useMeshDoc,
+  useMeshSelector,
+} from '@vspark/mesh-react';
 import type { AppliedChange } from '@vspark/mesh';
 import type { RuntimeOverrideMap } from '../store/editorStore';
 
@@ -86,21 +91,23 @@ export function useSceneNodeVisibleOverrides(): Record<string, boolean> {
 export function useDataFields(
   scope: string
 ): Record<string, unknown> | undefined {
-  return useMeshSelector(
-    useCollection<DataFieldDoc>('data_field'),
-    '**',
-    (c) => {
-      const mine = c.all().filter((d) => d.scope === scope);
-      return mine.length
-        ? Object.fromEntries(mine.map((d) => [d.field, d.value]))
-        : undefined;
-    }
-  );
+  // Every field, then this scope's: the selector's cached value is keyed by
+  // collection and selector only, so filtering inside it would keep the
+  // first scope when `scope` changes (a colour source whose layer loads
+  // after it mounts).
+  const all = useMeshAll(useCollection<DataFieldDoc>('data_field'));
+  return useMemo(() => {
+    const mine = all.filter((d) => d.scope === scope);
+    return mine.length
+      ? Object.fromEntries(mine.map((d) => [d.field, d.value]))
+      : undefined;
+  }, [all, scope]);
 }
 
 /** The data-field scope of a whole project: fields published there (e.g. by
  *  a plugin) are seen by that project's feeds only, never another project's. */
-export const projectDataScope = (projectId: string): string => `project:${projectId}`;
+export const projectDataScope = (projectId: string): string =>
+  `project:${projectId}`;
 
 /** What a feed consumer sees: GLOBAL, then its PROJECT's fields, then its OWN
  *  (later wins). */
@@ -109,10 +116,16 @@ export function useFeedFields(
   ownId: string
 ): Record<string, unknown> {
   const globalFields = useDataFields('');
-  const projectFields = useDataFields(projectId ? projectDataScope(projectId) : '\u0000none');
+  const projectFields = useDataFields(
+    projectId ? projectDataScope(projectId) : '\u0000none'
+  );
   const ownFields = useDataFields(ownId);
   return useMemo(
-    () => ({ ...(globalFields ?? {}), ...(projectFields ?? {}), ...(ownFields ?? {}) }),
+    () => ({
+      ...(globalFields ?? {}),
+      ...(projectFields ?? {}),
+      ...(ownFields ?? {}),
+    }),
     [globalFields, projectFields, ownFields]
   );
 }
