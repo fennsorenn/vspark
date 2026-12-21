@@ -295,6 +295,17 @@ document is gone). `FeedLayer` selects
 Shared by `Editor` and `ViewerPage` (both call `useWsSync` + render
 `ComposeLayerStack`), so streamed output matches the editor.
 
+## Idle state helper (WIP)
+
+Status: **WIP** on branch `feature/look-frames-idle-previews` (started 2026-12-21).
+
+**Decided** (user, 2026-12-21): feed content reports that it is "idle" (e.g. Spotify
+paused) through a template helper. The element showing the feed then applies its own
+"when idle" setting (opacity + fade time) to its whole box including the frame — see
+[compose.md](compose.md#element-idle-state-and-layer-list-wip) and
+[looks.md](looks.md#look-frames-idle-state-and-looks-library-wip). The helper's name
+and signature are not recorded yet.
+
 ## Wiring a chat overlay
 1. In a project (or scoped) graph: `overlive_chat_feed` → `set_data`. On
    `set_data`, add a field named `chat`, then wire `feed.update → set_data.fire`

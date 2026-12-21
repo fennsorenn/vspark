@@ -191,6 +191,34 @@ not yet merged into `dev`.
   2026-12-20); that change lives in the `vspark_spotify` repo (branch
   `feature/theme-values`, waiting on plugin SDK 0.2.5 being published).
 
+## Look frames, idle state and looks library (WIP)
+
+Status: **WIP** on branch `feature/look-frames-idle-previews` (started 2026-12-21).
+Implementation detail is not recorded yet; this section holds the decisions only.
+
+- **Decided** (user, 2026-12-21): **idle state belongs to the element, not the look.**
+  Feed content reports "idle" (e.g. Spotify paused) through a template helper
+  ([data-channels.md](data-channels.md#idle-state-helper-wip)); the element (layer)
+  has its own "when idle" setting — opacity and fade time — applied to the whole
+  element box including its frame
+  ([compose.md](compose.md#element-idle-state-and-layer-list-wip)). The box carries
+  `data-idle` so frame looks may style it. This replaces per-look paused opacity,
+  which was behaviour rather than look.
+- **Decided** (user, 2026-12-21): **looks library layout.** Collapsible sections per
+  kind / widget (plugin widgets grouped by plugin); looks shown as cards with a live,
+  scaled preview of a sample element wearing the look. Previews are lazy: only
+  visible cards render, and their animations are paused.
+- **Decided** (user, 2026-12-21): **a look can name a frame.** A look either names a
+  frame (frame look + values) or explicitly no frame. Frame pickers (on elements and
+  on theme default slots) get a "From look" option, resolved at render time, so
+  switching the element's look switches its frame; a frame picked by hand stays. A
+  frame that cannot be found falls back to none. Within a theme, the reference uses
+  the theme-file source id.
+
+Still unclear (not given yet): how the frame reference is stored on a look, how the
+"From look" choice is stored on elements / slots, and how the sample element for a
+preview card is chosen.
+
 ## Variables found in code (phase 5)
 
 - `discoverVars(code)` finds CSS declarations `--x: v;` (optionally annotated

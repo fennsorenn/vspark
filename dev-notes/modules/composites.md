@@ -373,6 +373,9 @@ As built:
     and planned start). Variable reads / writes go through `mesh/variables.ts`
     ([variables.md](variables.md)).
   - `CompositeTag.tsx` — the tag on palette tiles and scene / compose tree rows.
+    **WIP** (`feature/look-frames-idle-previews`): **Decided** (user, 2026-12-21) the
+    tag is removed from the layer list (compose tree) — it takes space and most users
+    don't care about the difference. Palette and scene tree not addressed.
 - Context menus: **Dissolve** in `ComposeTree` and the `SceneGraph` node menu.
   `ComposeTree` hides "send to 3D" for parts and refuses cross-scene moves of parts.
 - `vs-` handles: `vs-palette-composite`, `vs-composite-settings`,
