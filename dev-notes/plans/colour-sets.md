@@ -90,6 +90,15 @@ colours; looks and elements pick a set; everything about where colours come from
   and main + inverse (complementary); with these `accent-2` and `accent-3` are the same.
 - **[decided]** (user, 2026-12-21) A set that samples a picture needs a fallback for when
   there is no picture (no song playing). Explicit or by order: open.
+- **[decided]** (user, 2026-12-21) A scene's or a group's colour set replaces the default
+  set for everything inside it; a look that names its own set keeps it, and an element's
+  explicit choice wins over both. Scenes and groups are just more links in the chain:
+  element's choice → look's own set → nearest group's set → … → scene's set → theme's
+  default set.
+- **[proposed]** (Claude, 2026-12-21) Fallback: a dynamic set's `fallback` (default: the
+  theme's default set) is followed while the current set has no picture; a set reached
+  twice ends the walk, and the first set's own stored colours are used. So a theme whose
+  default set is dynamic falls back to that set's own colours.
 - **[decided]** (user, 2026-12-21) Scenes get a colour-set picker (e.g. a screen-capture
   set only on scenes that have a screen capture).
 
