@@ -3,7 +3,8 @@
 > **Status:** in progress on `feature/colour-sets` (started 2026-12-21), branched from
 > `feature/colour-sources`. Approach steps 1–3 and 5 implemented (2026-12-21, commits
 > f5dcaeb0..1fe0904b; as built: [looks.md](../modules/looks.md#colour-sets--frontend-phase-3-as-built));
-> step 4 (plugin SDK project-wide pictures) and the Kiraya theme update still to do. Reshapes the colour-sources work of
+> step 4 (plugin SDK project-wide pictures, with the three set modes) WIP from 2026-12-22;
+> the Kiraya theme update still to do. Reshapes the colour-sources work of
 > [colour-sources.md](./colour-sources.md) (steps 2–4), which is on the branch and not
 > released.
 
@@ -84,8 +85,15 @@ colours; looks and elements pick a set; everything about where colours come from
 ## Open
 
 - **Angle setting:** only meaningful for a base-colour set (nothing to fit to).
-- **Plugin SDK:** how a plugin declares a project-wide picture (next to the per-widget
-  `picture`).
+- **[decided]** (user, 2026-12-22) Plugin SDK, option B (chosen over "follow another
+  element's picture"): `SharedPlugin` gains `pictureSources` — a project-wide picture
+  computed from the project's feed fields, like a widget type's `picture` but without an
+  element. A dynamic set can follow one (e.g. Spotify's current song); it falls back
+  while the source gives no picture or the plugin is missing.
+- **[decided]** (user, 2026-12-22) Three set modes: **explicit** (colours by hand),
+  **harmonic** (hues by hand), **dynamic** (hues from a source: the element's picture or
+  a plugin picture source; has the fallback). Replaces "dynamic = harmonic with a
+  source".
 
 - **[decided]** (user, 2026-12-21) Two more harmonies with two colours: main + adjacent
   and main + inverse (complementary); with these `accent-2` and `accent-3` are the same.

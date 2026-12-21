@@ -347,7 +347,8 @@ branched from `feature/colour-sources`), not yet merged: shared model (commit f5
 storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
 [as built](#colour-sets--frontend-phase-3-as-built)). Still planned: project-wide picture
 sources (plugin SDK), the Kiraya theme update (the user's local, uncommitted theme), lights
-as set consumers (future idea). Plan: [plans/colour-sets.md](../plans/colour-sets.md).
+as set consumers (future idea). **WIP** (2026-12-22): three set modes and project-wide
+picture sources (decisions below). Plan: [plans/colour-sets.md](../plans/colour-sets.md).
 (The heading keeps "planned" because other docs link to its anchor.) The colour sets
 replace the step 4 colour sources: `look_settings` (dropped by migration 067),
 `ProjectColors` / `ElementColors` and `ColorSourceSettings.tsx` are gone, so the step 3–4
@@ -428,11 +429,20 @@ User decisions (copied from the plan's `[decided]` entries):
   group's set → … → scene's set → theme's default set.
 - **Decided (user, 2026-12-21):** scenes get a colour-set picker (e.g. a screen-capture
   set only on scenes that have a screen capture).
+- **Decided (user, 2026-12-22):** project-wide picture sources are declared by plugins
+  now (option B, chosen over "follow another element's picture"): the plugin SDK's
+  `SharedPlugin` gains `pictureSources` — a picture computed from the project's feed
+  fields, like a widget type's `picture`, but without an element. A dynamic set can follow
+  one (e.g. Spotify's current song) and falls back while it gives no picture or the
+  plugin is missing.
+- **Decided (user, 2026-12-22):** colour sets have three modes: **explicit** (colours by
+  hand), **harmonic** (hues by hand) and **dynamic** (hues from a source: the element's
+  picture or a plugin picture source; has the fallback). Before this, "dynamic" meant a
+  harmonic set with a source.
 - Future idea (user, 2026-12-21, not planned): 3D scene lights as another consumer of
   colour sets.
 
-Still open (per the plan): how a plugin declares a project-wide picture in the SDK. The
-data model in the plan (colour set as a `Look` with `kind: 'colours'`,
+The data model in the plan (colour set as a `Look` with `kind: 'colours'`,
 `theme.defaults.colours` / `colours_fallback`, `look.colours`, `config.colours`) was
 approved by the user and is built.
 
