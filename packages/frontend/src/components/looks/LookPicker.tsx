@@ -1,7 +1,8 @@
 /**
  * Picks an element's look: the project's themes' looks of that kind (themes
- * in their list order, user decision 2026-12-16), then the built-in ones, then
- * Custom (the element's own code).
+ * in their list order, user decision 2026-12-16), then the built-in ones, and
+ * Custom (the element's own code) — as preview tiles in a window
+ * (LookChooser, user decision 2026-12-22).
  */
 import { useTranslation } from 'react-i18next';
 import { looksForPicker, type Look } from '@vspark/shared/looks';
@@ -11,6 +12,7 @@ import { labelKey } from '../editor/composites/CompositeSettings';
 import { useCollection, useMeshAll } from '@vspark/mesh-react';
 import type { PluginDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../plugins/loader';
+import { LookChooser, type ChooserItem } from './LookChooser';
 
 /** A look's shown name: a theme look's own, a built-in one translated. */
 export function useLookName(): (
@@ -71,6 +73,34 @@ const BASE_KINDS = new Set(['frame', 'text', 'image', 'colours']);
 
 const NONE = '__none';
 const FROM_LOOK_OPT = '__fromLook';
+const CUSTOM = '__custom';
+
+/** The looks of `kind` as chooser items, by theme then built in. */
+export function useLookItems(): (kind: string) => ChooserItem[] {
+  const { t } = useTranslation('looks');
+  const looks = useLooks();
+  const themes = useThemes();
+  const name = useLookName();
+  return (kind) =>
+    looksForPicker(kind, looks, themes).flatMap((g) =>
+      g.looks.map((l) => ({
+        key: l.id,
+        label: name(l),
+        look: l,
+        group: g.theme ? g.theme.name : t('picker.builtin'),
+      }))
+    );
+}
+
+/** The chooser window's title for looks of `kind`. */
+export function useChooserTitle(): (kind: string) => string {
+  const { t } = useTranslation('looks');
+  const kindLabel = useKindLabel();
+  return (kind) =>
+    kind === 'frame'
+      ? t('chooser.frameTitle')
+      : t('chooser.lookTitle', { kind: kindLabel(kind) });
+}
 
 export function LookPicker({
   kind,
@@ -97,14 +127,30 @@ export function LookPicker({
 }) {
   const fromLookLabel = useFromLookLabel();
   const { t } = useTranslation('looks');
-  const looks = useLooks();
-  const themes = useThemes();
-  const name = useLookName();
-  const groups = looksForPicker(kind, looks, themes);
-  const known = groups.some((g) => g.looks.some((l) => l.id === value));
+  const lookItems = useLookItems();
+  const title = useChooserTitle();
+  const looks = lookItems(kind);
+  const items: ChooserItem[] = [
+    ...(fromLook
+      ? [
+          {
+            key: FROM_LOOK_OPT,
+            label: fromLookLabel(fromLook.frame),
+            look: fromLook.frame ?? undefined,
+            hint: t('chooser.fromLookHint'),
+          },
+        ]
+      : []),
+    ...(onNone ? [{ key: NONE, label: t('picker.none') }] : []),
+    { key: CUSTOM, label: t('picker.custom'), hint: t('chooser.customHint') },
+    ...looks,
+  ];
+  const known = looks.some((l) => l.key === value);
   return (
-    <select
+    <LookChooser
       className={`vs-look-picker ${className}`}
+      title={title(kind)}
+      items={items}
       value={
         fromLook?.selected
           ? FROM_LOOK_OPT
@@ -112,34 +158,15 @@ export function LookPicker({
             ? NONE
             : value && known
               ? value
-              : ''
+              : CUSTOM
       }
-      onChange={(e) =>
-        e.target.value === FROM_LOOK_OPT
+      onPick={(k) =>
+        k === FROM_LOOK_OPT
           ? fromLook?.onPick()
-          : e.target.value === NONE
+          : k === NONE
             ? onNone?.()
-            : onPick(e.target.value || null)
+            : onPick(k === CUSTOM ? null : k)
       }
-      style={{ flex: 1, minWidth: 0 }}
-    >
-      {fromLook && (
-        <option value={FROM_LOOK_OPT}>{fromLookLabel(fromLook.frame)}</option>
-      )}
-      {onNone && <option value={NONE}>{t('picker.none')}</option>}
-      <option value="">{t('picker.custom')}</option>
-      {groups.map((g) => (
-        <optgroup
-          key={g.theme?.id ?? 'builtin'}
-          label={g.theme ? g.theme.name : t('picker.builtin')}
-        >
-          {g.looks.map((l) => (
-            <option key={l.id} value={l.id}>
-              {name(l)}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+    />
   );
 }

@@ -190,7 +190,8 @@
     "colourSetMissing": "(gelöschtes Set)",
     "coloursSingle_one": "Einzelne Farben ändern (1 geändert)",
     "coloursSingle_other": "Einzelne Farben ändern ({{count}} geändert)",
-    "coloursSingleHide": "Einzelne Farben ausblenden"
+    "coloursSingleHide": "Einzelne Farben ausblenden",
+    "colourSetInheritedHint": "Von seiner Gruppe oder Szene, sonst das eigene des Designs oder das Standard-Set des Themes"
   },
   "stack": {
     "noCamera": "Keine Kamera",

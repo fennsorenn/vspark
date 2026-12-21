@@ -7,10 +7,15 @@ einer Akzentfarbe oder einer Schrift.
 
 ## Ein Design wählen {#picking}
 
-Ein Element mit Designs zeigt in seinen Einstellungen eine **Design**-Liste.
-Zuerst kommen die Designs aus den Themes deines Projekts, in der Reihenfolge
-deiner Theme-Liste, dann die mitgelieferten. **Eigenes** heißt, dass das
-Element statt eines Designs seinen eigenen Code verwendet.
+Ein Element mit Designs zeigt sein **Design** in seinen Einstellungen als
+kleine Vorschau mit dem Namen des Designs. Ein Klick darauf öffnet
+Vorschau-Kacheln zur Auswahl: zuerst Möglichkeiten wie **Eigenes** oder
+**Keiner**, dann die Designs aus den Themes deines Projekts in der
+Reihenfolge deiner Theme-Liste, dann die mitgelieferten. Tippe ins
+Suchfeld, um die Kacheln einzugrenzen; **Esc** schließt, ohne etwas zu
+ändern. **Eigenes** heißt, dass das Element statt eines Designs seinen
+eigenen Code verwendet. Rahmen, die Standards eines Themes und Farbsets
+wählst du genauso.
 
 Ein Element *folgt* seinem Design: Änderst du das Design, ändern sich alle
 Elemente, die es verwenden.

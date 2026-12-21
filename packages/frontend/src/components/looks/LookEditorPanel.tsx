@@ -13,7 +13,6 @@ import {
   findFrameLook,
   COLOUR_SET_KIND,
   findLook,
-  looksForPicker,
   orderedVars,
   discoverVars,
   lookDecls,
@@ -57,10 +56,16 @@ import {
 } from '../../mesh/lookActions';
 import { LookVarsEditor, useVarLabel } from './LookVarsEditor';
 import { LookView } from './LookView';
-import { useKindLabel, useLookName } from './LookPicker';
+import {
+  useChooserTitle,
+  useKindLabel,
+  useLookItems,
+  useLookName,
+} from './LookPicker';
+import { LookChooser } from './LookChooser';
 import { ThemeDefaults } from './ThemeDefaults';
 import { ColourSetEditor } from './ColourSetEditor';
-import { ColourSetOptions } from './ColourSetSection';
+import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
 import { useComposeLayers } from '../../mesh/compose';
 
 const VAR_TYPES: VarType[] = [
@@ -666,9 +671,10 @@ const NO_FRAME = '__none';
  *  whose frame is "From look" wears it. */
 function LookFrameEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
+  const lookItems = useLookItems();
+  const chooserTitle = useChooserTitle();
   const looks = useLooks();
   const themes = useThemes();
-  const lookName = useLookName();
   const builtin = !look.themeId;
   const lf = look.frame ?? null;
   const target = lf?.look
@@ -689,38 +695,30 @@ function LookFrameEditor({ look }: { look: Look }) {
       <div style={section}>{t('editor.frame')}</div>
       <div style={row}>
         <span style={lbl}>{t('editor.frameLook')}</span>
-        <select
+        <LookChooser
           className="vs-look-frame"
-          value={value}
+          title={chooserTitle('frame')}
           disabled={builtin}
-          title={t('editor.frameTip')}
-          onChange={(e) => {
-            const v = e.target.value;
+          value={value}
+          items={[
+            {
+              key: NO_PREF,
+              label: t('editor.frameNoPref'),
+              hint: t('editor.frameTip'),
+            },
+            { key: NO_FRAME, label: t('picker.none') },
+            ...lookItems('frame'),
+          ]}
+          onPick={(v) =>
             setLookField(
               look.id,
               'frame',
               v === NO_PREF
                 ? null
                 : { look: v === NO_FRAME ? null : v, vars: {} }
-            );
-          }}
-          style={{ flex: 1, minWidth: 0 }}
-        >
-          <option value={NO_PREF}>{t('editor.frameNoPref')}</option>
-          <option value={NO_FRAME}>{t('picker.none')}</option>
-          {looksForPicker('frame', looks, themes).map((g) => (
-            <optgroup
-              key={g.theme?.id ?? 'builtin'}
-              label={g.theme?.name ?? t('picker.builtin')}
-            >
-              {g.looks.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {lookName(l)}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+            )
+          }
+        />
       </div>
       {target && !builtin && (
         <LookVarsEditor
@@ -739,21 +737,28 @@ function LookFrameEditor({ look }: { look: Look }) {
  *  (a group's or scene's, else the theme's default), or one it names. */
 function LookColoursEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
+  const setItems = useColourSetItems();
   return (
     <>
       <div style={section}>{t('colourSet.lookSection')}</div>
       <div style={row}>
         <span style={lbl}>{t('colourSet.lookSet')}</span>
-        <select
+        <LookChooser
           className="vs-look-colour-set"
-          value={look.colours ?? ''}
-          title={t('colourSet.lookSetTip')}
-          onChange={(e) => setLookField(look.id, 'colours', e.target.value)}
-          style={{ flex: 1, minWidth: 0 }}
-        >
-          <option value="">{t('colourSet.inherited')}</option>
-          <ColourSetOptions />
-        </select>
+          title={t('colourSet.lookSet')}
+          value={look.colours || SET_INHERITED}
+          items={[
+            {
+              key: SET_INHERITED,
+              label: t('colourSet.inherited'),
+              hint: t('colourSet.lookSetTip'),
+            },
+            ...setItems,
+          ]}
+          onPick={(k) =>
+            setLookField(look.id, 'colours', k === SET_INHERITED ? '' : k)
+          }
+        />
       </div>
     </>
   );

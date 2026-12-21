@@ -391,5 +391,14 @@
       "harmonic": "Farben aus einer Harmonie und einem Farbton, den du auf dem Kreis wählst",
       "dynamic": "Wie Harmonie, aber ein Bild wählt den Farbton – das eigene des Elements oder eins, das ein Plugin anbietet (Spotifys aktueller Song)"
     }
+  },
+  "chooser": {
+    "search": "Suchen …",
+    "nothing": "Nichts gefunden.",
+    "frameTitle": "Rahmen wählen",
+    "lookTitle": "Design wählen: {{kind}}",
+    "fromLookHint": "Der Rahmen, für den das Design des Elements gemacht ist",
+    "customHint": "Der eigene Code des Elements",
+    "noSayHint": "Überlässt es dem nächsten Theme in der Liste"
   }
 }

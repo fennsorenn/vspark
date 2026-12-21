@@ -391,5 +391,14 @@
       "harmonic": "Colours worked out from a harmony and a hue you pick on the wheel",
       "dynamic": "Like Harmony, but a picture picks the hue — the element’s own, or one a plugin offers (Spotify’s current song)"
     }
+  },
+  "chooser": {
+    "search": "Search…",
+    "nothing": "Nothing matches.",
+    "frameTitle": "Pick a frame",
+    "lookTitle": "Pick a look: {{kind}}",
+    "fromLookHint": "The frame the element’s look is made for",
+    "customHint": "The element’s own code",
+    "noSayHint": "Leaves it to the next theme in the list"
   }
 }

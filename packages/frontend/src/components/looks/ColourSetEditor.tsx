@@ -18,7 +18,6 @@ import {
   colourSetColours,
   colourSetSettingDecls,
   colourSetSettings,
-  colourSets,
   harmonyHasSpread,
   harmonyHues,
   intensityLevels,
@@ -36,13 +35,10 @@ import {
   pictureSourcesSnapshot,
 } from '@vspark/shared/composites';
 import { HelpButton } from '../../help/HelpButton';
-import {
-  previewLookField,
-  setLookField,
-  useLooks,
-  useThemes,
-} from '../../mesh/looks';
+import { previewLookField, setLookField } from '../../mesh/looks';
 import { LookVarsEditor } from './LookVarsEditor';
+import { LookChooser } from './LookChooser';
+import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
 
 const btn: CSSProperties = {
   background: '#2a2a2a',
@@ -214,8 +210,6 @@ function Slider({
 
 export function ColourSetEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
-  const looks = useLooks();
-  const themes = useThemes();
   const s = colourSetSettings(look.vars);
   const decls = useMemo(() => colourSetSettingDecls(), []);
   /** Writes a setting (its declaration first, when the set lacks it). */
@@ -237,8 +231,7 @@ export function ColourSetEditor({ look }: { look: Look }) {
       {},
     [look]
   );
-  const others = colourSets(looks).filter((l) => l.id !== look.id);
-  const themeName = new Map(themes.map((th) => [th.id, th.name]));
+  const fallbackItems = useColourSetItems(look.id);
   const dark = s.levels.background.light < 0.5;
   const applyPreset = (preset: (typeof INTENSITIES)[number], d = dark) => {
     const lv = intensityLevels(preset, d);
@@ -336,21 +329,20 @@ export function ColourSetEditor({ look }: { look: Look }) {
               <span style={lbl} title={t('colourSet.fallbackTip')}>
                 {t('colourSet.fallback')}
               </span>
-              <select
+              <LookChooser
                 className="vs-colour-set-fallback"
-                value={s.fallback ?? ''}
-                onChange={(e) => write('fallback', e.target.value)}
-                style={sel}
-              >
-                <option value="">{t('colourSet.themeFallback')}</option>
-                {others.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.themeId && themeName.get(o.themeId)
-                      ? `${o.name} (${themeName.get(o.themeId)})`
-                      : o.name}
-                  </option>
-                ))}
-              </select>
+                title={t('colourSet.fallback')}
+                value={s.fallback || SET_INHERITED}
+                items={[
+                  {
+                    key: SET_INHERITED,
+                    label: t('colourSet.themeFallback'),
+                    hint: t('colourSet.fallbackTip'),
+                  },
+                  ...fallbackItems,
+                ]}
+                onPick={(k) => write('fallback', k === SET_INHERITED ? '' : k)}
+              />
             </div>
           )}
           <div style={row}>

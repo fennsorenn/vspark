@@ -30,7 +30,8 @@ import {
 import type { PluginDoc } from '@vspark/shared/types';
 import { setThemeField } from '../../mesh/looks';
 import { pluginForKind } from '../../plugins/loader';
-import { useFromLookLabel, useKindLabel, useLookName } from './LookPicker';
+import { useFromLookLabel, useKindLabel, useLookItems } from './LookPicker';
+import { LookChooser } from './LookChooser';
 
 const sub: CSSProperties = {
   fontSize: 11,
@@ -59,6 +60,9 @@ const cell: CSSProperties = {
 };
 const head: CSSProperties = { color: '#777', fontSize: 11 };
 
+const NO_SAY = '__noSay';
+const NONE = '__none';
+
 /** The keys of the layer slots (a look per layer kind). */
 const LAYER_SLOTS = ['frame', 'text', 'image'];
 
@@ -82,7 +86,7 @@ function SlotSelect({
   contentSlot?: string;
 }) {
   const { t } = useTranslation('looks');
-  const lookName = useLookName();
+  const lookItems = useLookItems();
   const fromLookLabel = useFromLookLabel();
   // The look new elements start with: the themes' default, else the
   // first built-in one of its kind.
@@ -98,44 +102,36 @@ function SlotSelect({
       )
     : undefined;
   const v = theme.defaults?.[slotKey];
-  const groups = looksForPicker(lookKind, looks, themes);
+  const fromFrame = contentLook ? lookFrameOf(contentLook, looks) : undefined;
   return (
-    <select
+    <LookChooser
       className={`vs-theme-default vs-theme-default-${slotKey}`}
-      aria-label={label}
       title={label}
-      value={v === undefined || v === '' ? '' : v === null ? '__none' : v}
-      onChange={(e) =>
+      compact
+      value={v === undefined || v === '' ? NO_SAY : v === null ? NONE : v}
+      items={[
+        { key: NO_SAY, label: t('editor.noSay'), hint: t('chooser.noSayHint') },
+        ...(lookKind === 'frame'
+          ? [
+              {
+                key: FROM_LOOK,
+                label: fromLookLabel(fromFrame),
+                look: fromFrame ?? undefined,
+                hint: t('chooser.fromLookHint'),
+              },
+            ]
+          : []),
+        { key: NONE, label: t('picker.none') },
+        ...lookItems(lookKind),
+      ]}
+      onPick={(k) =>
         setThemeField(
           theme.id,
           `defaults.${slotKey}`,
-          e.target.value === '__none' ? null : e.target.value
+          k === NONE ? null : k === NO_SAY ? '' : k
         )
       }
-      style={{ width: '100%', minWidth: 0 }}
-    >
-      <option value="">{t('editor.noSay')}</option>
-      {lookKind === 'frame' && (
-        <option value={FROM_LOOK}>
-          {fromLookLabel(
-            contentLook ? lookFrameOf(contentLook, looks) : undefined
-          )}
-        </option>
-      )}
-      <option value="__none">{t('picker.none')}</option>
-      {groups.map((g) => (
-        <optgroup
-          key={g.theme?.id ?? 'builtin'}
-          label={g.theme?.name ?? t('picker.builtin')}
-        >
-          {g.looks.map((l) => (
-            <option key={l.id} value={l.id}>
-              {lookName(l)}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+    />
   );
 }
 
@@ -161,24 +157,23 @@ function ColourDefaults({
       ? sets.filter((l) => !isDynamicSet(colourSetSettings(l.vars)))
       : sets;
     return (
-      <select
+      <LookChooser
         className={`vs-theme-default vs-theme-default-${slot}`}
-        aria-label={t(`colourSet.theme.${slot}`)}
-        value={typeof v === 'string' ? v : ''}
-        onChange={(e) =>
-          setThemeField(theme.id, `defaults.${slot}`, e.target.value || null)
+        title={t(`colourSet.theme.${slot}`)}
+        value={typeof v === 'string' && v ? v : NO_SAY}
+        items={[
+          { key: NO_SAY, label: t('editor.noSay') },
+          ...list.map((l) => ({
+            key: l.id,
+            label: l.name,
+            look: l,
+            group: (l.themeId && name.get(l.themeId)) || t('picker.builtin'),
+          })),
+        ]}
+        onPick={(k) =>
+          setThemeField(theme.id, `defaults.${slot}`, k === NO_SAY ? null : k)
         }
-        style={{ width: '100%', minWidth: 0 }}
-      >
-        <option value="">{t('editor.noSay')}</option>
-        {list.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.themeId && l.themeId !== theme.id
-              ? `${l.name} (${name.get(l.themeId) ?? '…'})`
-              : l.name}
-          </option>
-        ))}
-      </select>
+      />
     );
   };
   return (

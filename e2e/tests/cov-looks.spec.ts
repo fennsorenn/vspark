@@ -7,6 +7,7 @@
  * with no REST route, so they are checked in the UI; the frame's config is
  * read back over REST.
  */
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -142,13 +143,13 @@ test('cov-looks: themes, looks, defaults and removal', async ({
 
   // ── The theme's frame default ──
   await page.locator('.vs-looks-theme', { hasText: 'Cozy Stream' }).click();
-  await page.locator('.vs-theme-default-frame').selectOption({ label: 'Wood' });
-  await expect(page.locator('.vs-theme-default-frame')).not.toHaveValue('');
+  await chooseLook(page, '.vs-theme-default-frame', 'Wood');
+  await expect(chosenLook(page, '.vs-theme-default-frame')).toHaveText('Wood');
 
   // ── Use it on the frame ──
   await page.locator('.vs-layer-row', { hasText: 'MyFrame' }).first().click();
   await expect(editor).toHaveCount(0);
-  await page.locator('.vs-frame-look').selectOption({ label: 'Wood' });
+  await chooseLook(page, '.vs-frame-look', 'Wood');
   await expect
     .poll(async () => (await look()).id)
     .not.toBe('builtin:frame.solid');

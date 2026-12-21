@@ -44,7 +44,6 @@ const STAGE_W = 560;
 const STAGE_H = 315;
 /** The card's preview width (its height keeps the stage's ratio). */
 export const CARD_W = 168;
-const SCALE = CARD_W / STAGE_W;
 
 export const SAMPLE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z' fill='#f5b342'/><circle cx='12' cy='12' r='3' fill='#e0533d'/></svg>"
@@ -204,7 +203,15 @@ function Sample({ look }: { look: Look }) {
 }
 
 /** The preview area of a look card. */
-export function LookPreview({ look }: { look: Look }) {
+export function LookPreview({
+  look,
+  width = CARD_W,
+}: {
+  look: Look;
+  /** The preview's width (its height keeps the stage's ratio). */
+  width?: number;
+}) {
+  const scale = width / STAGE_W;
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const [live, setLive] = useState(false);
@@ -215,8 +222,8 @@ export function LookPreview({ look }: { look: Look }) {
       onMouseEnter={() => setLive(true)}
       onMouseLeave={() => setLive(false)}
       style={{
-        width: CARD_W,
-        height: STAGE_H * SCALE,
+        width,
+        height: STAGE_H * scale,
         overflow: 'hidden',
         borderRadius: 4,
         background:
@@ -237,7 +244,7 @@ export function LookPreview({ look }: { look: Look }) {
             height: STAGE_H,
             padding: 24,
             boxSizing: 'border-box',
-            transform: `scale(${SCALE})`,
+            transform: `scale(${scale})`,
             transformOrigin: '0 0',
             color: '#fff',
             fontFamily: 'system-ui, sans-serif',

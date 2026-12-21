@@ -6,10 +6,13 @@ of your project, with shared values such as an accent colour or a font.
 
 ## Picking a look {#picking}
 
-An element that has looks shows a **Look** list in its settings. The looks of
-your project's themes come first, in the order of your theme list, then the
-built-in ones. **Custom** means the element uses its own code instead of a
-look.
+An element that has looks shows its **Look** in its settings as a small
+preview with the look's name. Click it to pick another from preview tiles:
+choices like **Custom** or **None** first, then the looks of your project's
+themes in the order of your theme list, then the built-in ones. Type in the
+search field to narrow the tiles; **Esc** closes without changing anything.
+**Custom** means the element uses its own code instead of a look. Frames,
+a theme's defaults and colour sets are picked the same way.
 
 An element *follows* its look: change the look, and every element using it
 changes too.

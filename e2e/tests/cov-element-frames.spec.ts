@@ -7,6 +7,7 @@
  * from the Looks dock dropped onto an element. Asserted by REST read-back of
  * `config.frame`.
  */
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -90,7 +91,7 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   // ── The Frame section: a look, a value, own code, none ──
   const picker = page.locator('.vs-element-frame-look');
   await expect(picker).toBeVisible();
-  await picker.selectOption({ label: 'Dashed' });
+  await chooseLook(page, picker, 'Dashed');
   await expect
     .poll(async () => (await frameOf(imgId))?.id)
     .toBe('builtin:frame.dashed');
@@ -125,7 +126,7 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
     .toBe('#00ff00');
   await page.locator('.vs-element-frame-code-toggle').click();
 
-  await picker.selectOption({ label: 'None' });
+  await chooseLook(page, picker, 'None');
   await expect.poll(async () => frameOf(imgId)).toBeNull();
   await expect(row.locator('.vs-layer-frame-marker')).toHaveCount(0);
 
@@ -150,11 +151,9 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   await page.locator('.vs-tab-looks').click();
   await page.locator('.vs-looks-new-theme').click();
   await answerPrompt(page, 'Framed');
-  await page
-    .locator('.vs-theme-default-image_frame')
-    .selectOption({ label: 'Gradient' });
-  await expect(page.locator('.vs-theme-default-image_frame')).not.toHaveValue(
-    ''
+  await chooseLook(page, '.vs-theme-default-image_frame', 'Gradient');
+  await expect(chosenLook(page, '.vs-theme-default-image_frame')).toHaveText(
+    'Gradient'
   );
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('button', { name: 'Image', exact: true }).click();
@@ -170,12 +169,10 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   // ── A theme default frames new widgets of a type (Latest event) ──
   await page.locator('.vs-tab-looks').click();
   await page.locator('.vs-looks-theme').filter({ hasText: 'Framed' }).click();
-  await page
-    .locator('.vs-theme-default-latest_event_frame')
-    .selectOption({ label: 'Double' });
+  await chooseLook(page, '.vs-theme-default-latest_event_frame', 'Double');
   await expect(
-    page.locator('.vs-theme-default-latest_event_frame')
-  ).not.toHaveValue('');
+    chosenLook(page, '.vs-theme-default-latest_event_frame')
+  ).toHaveText('Double');
   await page.locator('.vs-tab-create').click();
   await page
     .locator('.vs-palette-composite')

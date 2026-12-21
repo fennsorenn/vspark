@@ -4,6 +4,7 @@
  * a CSS mask), and goes back to no look. Read back over REST and from the
  * drawn stage.
  */
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -74,7 +75,7 @@ test('cov-image-looks: an image layer takes the Mask look', async ({
   // ── The Mask look: the SVG becomes the mask of a filled box ──
   const picker = page.locator('.vs-image-look');
   await expect(picker).toBeVisible();
-  await picker.selectOption('builtin:image.mask');
+  await chooseLook(page, picker, 'Mask (colour)');
   await expect
     .poll(async () => ((await cfg()).look as Look)?.id)
     .toBe('builtin:image.mask');
@@ -93,6 +94,6 @@ test('cov-image-looks: an image layer takes the Mask look', async ({
     .toBe(true);
 
   // ── No look: the image as it is ──
-  await picker.selectOption('__none');
+  await chooseLook(page, picker, 'None');
   await expect.poll(async () => (await cfg()).look ?? null).toBeNull();
 });

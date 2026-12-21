@@ -6,6 +6,7 @@
  * colours; a set following the element's picture takes the picture's hue.
  * Element choices are read back over REST, colours from the stage.
  */
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -161,12 +162,8 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
 
   // ── The theme's default: the built-in banner turns red ──
   await page.locator('.vs-looks-theme', { hasText: 'Sets' }).first().click();
-  await page
-    .locator('.vs-theme-default-colours')
-    .selectOption({ label: 'Red' });
-  await page
-    .locator('.vs-theme-default-colours_fallback')
-    .selectOption({ label: 'Blue' });
+  await chooseLook(page, '.vs-theme-default-colours', 'Red');
+  await chooseLook(page, '.vs-theme-default-colours_fallback', 'Blue');
   await expect
     .poll(async () => reddish(await drawn(page, bannerId, '--background')), {
       timeout: 10_000,
@@ -175,20 +172,37 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
 
   // ── A look names its set ──
   await page.locator('.vs-looks-add-look').first().selectOption('text');
-  await page.locator('.vs-look-colour-set').selectOption({ label: 'Blue' });
-  await expect(page.locator('.vs-look-colour-set')).not.toHaveValue('');
+  // The chooser: search narrows the tiles, close leaves the choice.
+  await page.locator('.vs-look-colour-set').click();
+  const chooser = page.locator('.vs-look-chooser');
+  await chooser.locator('.vs-look-chooser-search').fill('blu');
+  await expect(chooser.locator('.vs-look-chooser-tile')).toHaveCount(1);
+  await chooser.locator('.vs-look-chooser-close').click();
+  await expect(chooser).toHaveCount(0);
+  await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Inherited');
+  await chooseLook(page, '.vs-look-colour-set', 'Blue');
+  await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Blue');
 
   // ── The element picks Blue, then changes its accent ──
   await page.locator('.vs-layer-row', { hasText: 'Banner' }).first().click();
   const pick = page.locator('.vs-layer-colour-set');
-  await expect(pick).toHaveValue('');
-  await pick.selectOption({ label: 'Blue' });
+  await expect(chosenLook(page, pick)).toHaveText('Inherited');
+  await chooseLook(page, pick, 'Blue');
   await expect
     .poll(async () => bluish(await drawn(page, bannerId, '--background')), {
       timeout: 10_000,
     })
     .toBe(true);
-  const blueId = await pick.inputValue();
+  let blueId = '';
+  await expect
+    .poll(async () => {
+      const c = (await layerConfig(request, sceneId, bannerId)).colours as
+        | { id?: string }
+        | undefined;
+      blueId = c?.id ?? '';
+      return blueId;
+    })
+    .not.toBe('');
   await page.locator('.vs-layer-colours-single').click();
   await page.locator('.vs-look-var-accent').click();
   const hex = page.locator('.vs-color-picker-hex');
@@ -208,9 +222,7 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   await page.locator('.vs-colour-set-mode-dynamic').click();
   await expect(page.locator('.vs-colour-set-wheel')).toBeVisible();
   await page.locator('.vs-colour-set-source').selectOption('picture');
-  await page
-    .locator('.vs-colour-set-fallback')
-    .selectOption({ label: 'Blue (Sets)' });
+  await chooseLook(page, '.vs-colour-set-fallback', 'Blue');
   await expect
     .poll(async () => bluish(await drawn(page, coverId, '--color')), {
       timeout: 10_000,

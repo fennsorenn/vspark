@@ -19,44 +19,26 @@ import {
 } from '@vspark/shared/looks';
 import { LookVarsEditor } from './LookVarsEditor';
 import { PALETTE } from './ColourSetEditor';
+import { LookChooser, type ChooserItem } from './LookChooser';
 import type { ComposeLayerRecord } from '../../api/client';
 import { HelpButton } from '../../help/HelpButton';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { colourChoiceOf, type ColourChoice } from './colourSets';
 import { label, row, sectionHeader } from '../editor/composePropStyles';
 
-const select = {
-  background: '#1e1e1e',
-  border: '1px solid #444',
-  color: '#ddd',
-  borderRadius: 3,
-  padding: '2px 4px',
-  fontSize: 12,
-  minWidth: 0,
-  flex: 1,
-} as const;
+/** The key of "Inherited" / "the theme's" in a colour set chooser. */
+export const SET_INHERITED = '__inherited';
 
-/** The project's colour sets as `<option>`s, by theme. */
-export function ColourSetOptions() {
+/** The project's colour sets as chooser items, by theme (`skip`: leave
+ *  one out, e.g. the set being edited). */
+export function useColourSetItems(skip?: string): ChooserItem[] {
   const looks = useLooks();
   const themes = useThemes();
   const sets = colourSets(looks);
-  return (
-    <>
-      {themes.map((t) => {
-        const mine = sets.filter((s) => s.themeId === t.id);
-        if (!mine.length) return null;
-        return (
-          <optgroup key={t.id} label={t.name}>
-            {mine.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </optgroup>
-        );
-      })}
-    </>
+  return themes.flatMap((th) =>
+    sets
+      .filter((s) => s.themeId === th.id && s.id !== skip)
+      .map((s) => ({ key: s.id, label: s.name, look: s, group: th.name }))
   );
 }
 
@@ -74,6 +56,7 @@ export function ColourSetSection({
   const id = choice?.id ?? '';
   const missing = !!id && !looks.some((l) => l.id === id);
   const vars: Record<string, VarValue> | undefined = choice?.vars;
+  const items = useColourSetItems();
   return (
     <>
       <div style={{ ...sectionHeader, display: 'flex', alignItems: 'center' }}>
@@ -86,23 +69,28 @@ export function ColourSetSection({
       </div>
       <div style={row}>
         <span style={label}>{t('properties.colourSet')}</span>
-        <select
+        <LookChooser
           className="vs-layer-colour-set"
-          value={id}
-          onChange={(e) => {
-            const next = e.target.value || null;
+          title={t('properties.colourSet')}
+          value={id || SET_INHERITED}
+          items={[
+            {
+              key: SET_INHERITED,
+              label: t('properties.colourSetInherited'),
+              hint: t('properties.colourSetInheritedHint'),
+            },
+            ...(missing
+              ? [{ key: id, label: t('properties.colourSetMissing') }]
+              : []),
+            ...items,
+          ]}
+          onPick={(k) => {
+            const next = k === SET_INHERITED ? null : k;
             commit(
               next || vars ? { id: next, ...(vars ? { vars } : {}) } : null
             );
           }}
-          style={select}
-        >
-          <option value="">{t('properties.colourSetInherited')}</option>
-          {missing && (
-            <option value={id}>{t('properties.colourSetMissing')}</option>
-          )}
-          <ColourSetOptions />
-        </select>
+        />
       </div>
       <SingleColours
         id={id}
