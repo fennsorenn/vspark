@@ -285,6 +285,23 @@ look or template can use it in any markup, not only the bar width:
   Tests: `packages/frontend/test/feedTemplate.progress.test.tsx`. No built-in look
   presets use the function-child form yet.
 
+**`<ImageColors>` helper — WIP** on branch `feature/image-colors` (2026-12-21), not
+yet built. Planned shape, as given in the task brief:
+
+- Takes an image URL and computes colours from it **in the browser** (canvas; the image
+  has to be loadable with CORS for the pixels to be readable).
+- Colours: `background`, `accent`, `text`, `accentText`, plus `dark`.
+- Either sets them as CSS variables `--img-background`, `--img-accent`, `--img-text`,
+  `--img-accent-text` on its own wrapper element, or hands them to a function child
+  (same render-prop pattern as `Progress` / `Countdown` above).
+- **Decided** (user, 2026-12-21): image colours are a general vspark look helper that
+  works for any image, not something the Spotify plugin computes in its backend
+  ("option 2"). Look-side context: [looks.md](looks.md#image-colours-in-looks).
+- Not yet specified: what `dark` holds exactly (presumably whether the image / background
+  is dark — inferred, not stated), the colour-extraction algorithm, behaviour when CORS
+  blocks the pixels, the helper's parameter position for compiled templates, and the
+  matching `validateFeedTemplate` / plugin SDK README changes.
+
 ### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
 `dataChannels: Record<scope, Record<field, value>>` slice with
 `mergeDataChannels(scope, fields)` and `clearDataChannels(scope, field?)`.

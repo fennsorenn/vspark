@@ -518,6 +518,12 @@ already-placed instances show Custom (an observed consequence, not a user decisi
   `feature/plugin-api-2`, pushed) — three looks each for now playing
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
+- WIP in the Spotify plugin (2026-12-21, `../vspark_spotify`, not this repo): the
+  now-playing field gains the Spotify Code's 23 bar heights, fetched from the
+  undocumented public endpoint `scannables.scdn.co`, so a look can draw the scannable
+  code as a progress bar. Being undocumented, the endpoint may change without notice
+  (an observation, not a decision). Album colours for looks come from vspark's
+  general `ImageColors` helper instead ([looks.md](looks.md#image-colours-in-looks)).
 
 ### Themes and looks (widget looks)
 

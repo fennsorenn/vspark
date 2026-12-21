@@ -269,6 +269,25 @@ Decisions (user, 2026-12-21):
 - Help: `looks.md` `#editing` (Frame), `#idle` (rewritten on `feature/element-visibility`
   to cover `changed` too), `#dock` (en + de).
 
+## Image colours in looks
+
+Status: **WIP** on branch `feature/image-colors` (2026-12-21, branched from
+`feature/element-visibility`).
+
+- **Decided** (user, 2026-12-21): album colours are a **general vspark look helper for
+  any image** ("option 2"), not computed in the Spotify plugin's backend.
+- What is being built: the `ImageColors` template helper — computes `background`,
+  `accent`, `text`, `accentText` and `dark` from an image URL in the browser (canvas,
+  CORS) and exposes them as `--img-background`, `--img-accent`, `--img-text`,
+  `--img-accent-text` on its wrapper, or to a function child. Detail:
+  [data-channels.md](data-channels.md#imagecolors-helper).
+- Related work in the Spotify plugin (`../vspark_spotify`, separate repo, WIP): the
+  now-playing field gets the Spotify Code's 23 bar heights, so a look can draw the
+  scannable code as a progress bar — see
+  [composites.md](composites.md#plugin-sdk-and-first-user).
+- Not yet decided / unclear: whether theme variables or built-in looks pick up the
+  `--img-*` variables, and how looks without an image fall back.
+
 ## Variables found in code (phase 5)
 
 - `discoverVars(code)` finds CSS declarations `--x: v;` (optionally annotated
