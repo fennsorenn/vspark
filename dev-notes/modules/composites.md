@@ -590,6 +590,50 @@ template select → ticker; code editor shows `--w-accent`).
 **Adding demo data to a type:** give its `CompositeTypeDef` a `demo(live)` returning
 only the event-driven feed fields (spread `live` fields you want to keep).
 
+## Widget states
+
+**Status:** implemented on `feature/element-visibility` (2026-12-21, commit
+9f1f57c5), not yet merged into `dev`.
+
+**Decided (user, 2026-12-21):** a widget type says by default what counts as idle
+and as a change, for the element's Visibility setting
+([compose.md](compose.md#element-visibility-and-layer-list)); a look's `State`
+helper can override it ([data-channels.md](data-channels.md#element-state-helper)).
+Widgets with change rules: song widgets (plugin), latest event, top supporter(s),
+recent events, goal (up only), subathon (time added), chat overlay. Countdown and
+ad break have none.
+
+### Model (`@vspark/shared/composites`)
+
+- `CompositeTypeDef.states?: WidgetStates`, `WidgetStates = { idle?(fields):
+  boolean; changed?(now, before): boolean }`.
+- `fieldChanged` helper compares by JSON.
+- Rules as built: `latest_event` — `last`; `top_supporter` — the first name;
+  `top_supporters` — `top`; `recent_events` — the first of `recent`; goal —
+  `current` rose; subathon — seconds left rose by more than 1 s (`timerLeft` uses the
+  publisher's `now`); `chat_overlay` — last message id. No built-in type has an
+  `idle` rule (only the Spotify plugin's types do, see below).
+- Frontend: `ComposeLayerStack`'s `FeedLayer` runs `useWidgetStates(def.states,
+  fields)`, reporting to the element state sink as fallback. 3D widgets ignore it.
+
+### Plugin SDK
+
+`packages/plugin-sdk/index.d.ts` gets the same `states` (vspark 0.23; older hosts
+ignore it). The Spotify plugin (`../vspark_spotify`, branch `feature/theme-values`,
+commit 95b4736, local, not pushed) gives its types `states`: idle while no song
+plays; changed on title / artist / cover; the requests widget changes when its queue
+changes. Its overlay's own fade moved from `.paused` to a `dim` class added only
+when `typeof State !== 'function'` (older hosts), so newer hosts don't fade twice;
+its `pausedOpacity` setting now only matters on older hosts.
+
+### Tests
+
+`packages/shared/test/widgetStates.test.ts`.
+
+**Adding change rules to a type:** give its `CompositeTypeDef` a `states` with
+`changed(now, before)` (and `idle(fields)` if it has an idle condition), using
+`fieldChanged` for JSON comparison.
+
 ## Composite extensions
 
 **Status: Implemented** (2026-12-07, commit `666a8896`, released in vspark v0.17.0; for the TTS plugin, [plans/tts-plugin.md](../plans/tts-plugin.md)).

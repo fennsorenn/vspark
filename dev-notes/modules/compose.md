@@ -449,28 +449,56 @@ Duplicate, step 7 group box and step 8 Properties panel bullets). Duplicate i18n
 `e2e/tests/cov-compose-multiselect.spec.ts`, `e2e/tests/cov-compose-group-edit.spec.ts`,
 `e2e/tests/cov-multi-properties.spec.ts`.
 
-## Element idle state and layer list
+## Element visibility and layer list
 
-Status: **implemented** on branch `feature/look-frames-idle-previews` (2026-12-21),
-not yet merged into `dev`.
+Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
+9f1f57c5; branched from `feature/look-frames-idle-previews`), not yet merged into
+`dev`. Replaces the earlier idle-only setting (`config.idle`, `elementIdle.ts`,
+`useElementIdle`, "When idle" section, help anchor `#element-idle`), which was never
+released.
 
-- **Decided** (user, 2026-12-21): an element (layer) has a "when idle" setting —
-  opacity and fade time — applied to the whole element box including its frame, when
-  its content reports idle (feed template helper, see
-  [data-channels.md](data-channels.md#idle-state-helper)). The box carries
-  `data-idle` so frame looks may style it. Replaces per-look paused opacity
-  ([looks.md](looks.md#look-frames-idle-state-and-looks-library)).
-- As built: stored as `config.idle = { opacity, fade }` on the layer;
-  `components/editor/elementIdle.ts` `idleOf` reads it with defaults 0.4 opacity /
-  0.4 s fade, clamped. `ComposeLayerStack` `FramedContent` wraps frame + content in a
-  div that carries `data-idle` and fades (opacity with a CSS transition); the frame
-  look's root also gets `data-idle` via `LookView` `rootData`. UI: "When idle" section
-  in `ComposeLayerProperties`, shown for feed layers (`reportsIdle`).
+Decisions (user, 2026-12-21):
+
+- **Decided:** an element (layer) has a **Visibility** section with three levels:
+  **Idle**, **Normal**, and **"Just changed"** for N seconds after a change. Applied
+  to the whole element box including its frame. Replaces per-look paused opacity
+  ([looks.md](looks.md#look-frames-element-visibility-and-looks-library)).
+- **Decided:** Idle wins over a change.
+- **Decided:** separate fade-in and fade-out times.
+- **Decided:** what counts as a change (and as idle) comes from the widget type by
+  default, and a look's `State` helper can override it — see
+  [composites.md](composites.md#widget-states) and
+  [data-channels.md](data-channels.md#element-state-helper).
 - **Decided** (user, 2026-12-21): the composite tag is removed from the layer list
   (compose tree) — it takes space and most users don't care about the difference.
   As built: removed from `ComposeTree` only; the scene tree and the create palette
   keep it (the user said "layer list"). See [composites.md](composites.md).
-- Help: `compose.md` `#element-frames` ("From look"), `#element-idle` (new), en + de.
+
+As built:
+
+- `components/editor/elementVisibility.ts`: stored as `config.visibility` =
+  `{ idle, normal, changed, hold, fadeIn, fadeOut }`; defaults idle 0.4, normal 1,
+  changed `null` (off) or 0–1, hold 8 s, fadeIn 0.3 s, fadeOut 0.6 s; clamped.
+  Exports `visibilityOf`, `opacityFor(visibility, state)`, `reportsState` (true for
+  feed layers).
+- `ComposeLayerStack`: `FeedLayer` calls `useWidgetStates(def.states, fields)` (def
+  = `compositeOf` the feed layer), which reports the type's rules to the element
+  state sink as fallback. `FramedContent` sets opacity = `opacityFor(visibility,
+  state)`; in the editor a selected layer is floored at `SELECTED_MIN_OPACITY`
+  (0.25) via a `minOpacity` prop (also passed through `CutoutFrame`). The transition
+  duration is `fadeIn` when the target opacity rises and `fadeOut` when it falls
+  (picked when the target moves).
+- `data-idle` / `data-changed` are set on the box and on the frame look's root, so
+  frame looks may style them. `data-changed` stays for the hold time even while idle
+  hides the change.
+- UI: `VisibilitySection.tsx` in `ComposeLayerProperties`, shown for feed layers —
+  Normal, Idle, a "Stand out after a change" checkbox that reveals "After a change"
+  + "For (s)", Fade in / Fade out, and a hint about the editor floor for the selected
+  layer.
+- Help: `compose.md` `#element-frames` ("From look"), `#element-visibility`
+  (replaces `#element-idle`), en + de.
+- Unclear / not given: which tests cover `elementVisibility.ts` and
+  `VisibilitySection` (only `shared/test/widgetStates.test.ts` was reported).
 
 ## Frontend Pieces
 

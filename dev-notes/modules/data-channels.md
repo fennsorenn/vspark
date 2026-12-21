@@ -295,30 +295,36 @@ document is gone). `FeedLayer` selects
 Shared by `Editor` and `ViewerPage` (both call `useWsSync` + render
 `ComposeLayerStack`), so streamed output matches the editor.
 
-## Idle state helper
+## Element state helper
 
-Status: **implemented** on branch `feature/look-frames-idle-previews` (2026-12-21),
-not yet merged into `dev`.
+Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
+9f1f57c5), not yet merged into `dev`. Replaces the idle-only helper
+(`useElementIdle`) from `feature/look-frames-idle-previews`, which was never
+released.
 
-**Decided** (user, 2026-12-21): feed content reports that it is "idle" (e.g. Spotify
-paused) through a template helper. The element showing the feed then applies its own
-"when idle" setting (opacity + fade time) to its whole box including the frame — see
-[compose.md](compose.md#element-idle-state-and-layer-list) and
-[looks.md](looks.md#look-frames-idle-state-and-looks-library).
+**Decided** (user, 2026-12-21): what counts as idle / as a change comes from the
+widget type by default ([composites.md](composites.md#widget-states)), and a look's
+template can override it with the `State` helper. The element then applies its
+Visibility setting — see
+[compose.md](compose.md#element-visibility-and-layer-list) and
+[looks.md](looks.md#look-frames-element-visibility-and-looks-library).
 
-As built:
+As built (`lib/feedTemplate.tsx`):
 
-- `lib/feedTemplate.tsx` exports a `State` helper, used as
-  `<${State} idle=${…} />`. It is passed to compiled templates as a new 6th
-  parameter.
-- `ElementStateContext` + `useElementIdle`: the element is idle while any `State` in
-  it says so.
-- 3D widgets (`Viewport` / `captureFeed`) provide no sink, so `State` is a no-op
-  there.
+- `State` helper, passed to compiled templates as the 6th parameter. Props: `idle`
+  (boolean) and `changed` (a key; a change is when its JSON value differs). The
+  presence of a prop decides whether that `State` reports that part.
+- `ElementStateSink` = `{ setIdle(owner, idle | null, fallback?), watchChanges(owner,
+  on, fallback?), changed(owner) }`. The widget type reports with `fallback`; the
+  look's reports (non-fallback) replace the type's — separately for idle and for
+  changes.
+- `useElementState(holdSeconds)` → `{ state: 'idle' | 'changed' | 'normal', recent,
+  sink }`. The first value seen is never a change; each change restarts the hold.
+  Idle wins over a change.
+- 3D widgets (`Viewport` / `captureFeed`) provide no sink, so `State` and the type's
+  `states` are no-ops there.
 - Plugin SDK README (`packages/plugin-sdk/README.md`) documents `State`, with a
   `typeof State === 'function'` guard for older hosts.
-- Plugin built-in presets are not changed yet: `vspark_spotify` still fades its own
-  root.
 
 ## Wiring a chat overlay
 1. In a project (or scoped) graph: `overlive_chat_feed` → `set_data`. On
