@@ -1,6 +1,7 @@
 # Plan: Colour sets
 
-> **Status:** design-only — extra-hue placement decided 2026-12-21; fitting still open. Reshapes the colour-sources work of
+> **Status:** in progress (started 2026-12-21) on `feature/colour-sets`, branched from
+> `feature/colour-sources`. Reshapes the colour-sources work of
 > [colour-sources.md](./colour-sources.md) (steps 2–4), which is on the branch and not
 > released.
 > Branch: `feature/colour-sources` (or a follow-up branch from it)
@@ -56,12 +57,20 @@ colours; looks and elements pick a set; everything about where colours come from
   third accent fits, so picking another harmony shows them.
 - **[decided]** (user, 2026-12-21, after a sheet of six placements on the real Kiraya CSS)
   Kiraya links `accent-2` to its frame outlines and window buttons ("V1"); title, window
-  fill and content stay on `accent`. Where `accent-3` goes in Kiraya is still open.
+  fill and content stay on `accent`. 
 - **[observed]** The backdrop and the window fill can be written as formulas of an accent
   that match Kiraya's current values under monochrome (`color-mix(in oklab, accent 9%,
   surface)` ≈ #eef3ea; `oklch(from accent 0.817 c calc(h - 11))` ≈ #b2cda2), if a later
   step wants them to follow a harmony.
-- **[proposed]** (Claude, not yet confirmed) In a set with fixed colours, monochrome
+- **[decided]** (user, 2026-12-21) Fitting: a picked hue must differ from the hues already
+  picked by a minimum amount; where the picture has nothing far enough away, the colour
+  is built.
+- **[decided]** (user, 2026-12-21) `accent-2` / `accent-3` and harmonies are built as the
+  first step of colour sets, not added to the colour-sources settings being replaced.
+- **[decided]** (user, 2026-12-21) Kiraya puts `accent-3` on the cover rim and ♪, names in
+  lists, row lines and desktop dots (dots as a light shade of `accent-3`); names use
+  `readable(var(--accent-3), var(--surface), 4)` so they look unchanged under monochrome.
+- **[decided]** (user, 2026-12-21) In a set with fixed colours, monochrome
   makes `accent-2` / `accent-3` equal to `accent`; other harmonies build them from the
   accent's hue. This is what keeps Kiraya unchanged under monochrome.
 - **[observed]** The colour-sources code today: `packages/shared/src/colorSchemes.ts`
@@ -73,14 +82,32 @@ colours; looks and elements pick a set; everything about where colours come from
 
 ## Open
 
-- **Fitting:** the prototype anchors the template on the main colour and lets a range
-  pick a colour close to one already chosen, so a picture with one hue family gives three
-  near-identical hues (adjacent on a mostly-blue cover). Options: require a minimum
-  difference between picked hues, or let the template rotate freely instead of anchoring
-  on the main colour.
 - **Angle setting:** only meaningful for a base-colour set (nothing to fit to).
 - **Plugin SDK:** how a plugin declares a project-wide picture (next to the per-widget
   `picture`).
+
+## Proposed data model (Claude, 2026-12-21, awaiting the user's OK)
+
+- A colour set is a `Look` with `kind: 'colours'`, no template or CSS. Its variables are
+  the colour slots (`backdrop` … `accent-3`, custom colours too) plus its properties as
+  ordinary variables: `source` (none / this element's picture / …), `harmony`,
+  `intensity`. So the Looks dock, the look editor and element overrides work for it as
+  for any look; an element can override `harmony` as well as `accent`.
+- The theme's default set is `theme.defaults.colours` (the existing per-kind defaults).
+  Theme colour values leave `theme.vars`; fonts, sizes and spacing stay.
+- A look names its set like it names its frame: `look.colours?: string | null` (absent:
+  the theme's default). An element's choice and colour overrides: `config.colours`, a
+  `LookRef` (`{ id, vars }`), replacing today's `{ follow, scheme }`.
+- Resolution of a look variable with a colour `ref`: element's set override → element's
+  set → look's set → its theme's default set (built-in looks: topmost theme's default
+  set) → `decl.default`. Non-colour refs still read `theme.vars`.
+- Harmony on a set with fixed colours: `accent` is the base; mono copies it into
+  `accent-2` / `accent-3`, the others build them from its hue at its lightness and
+  chroma. No separate "base colour" source. Intensity applies to pictures only.
+- Pictures are applied in the frontend (as today): a context maps set id → computed
+  colours, which resolution reads instead of the set's stored values.
+- Dev databases: a migration turns each theme's colour values into its default set and
+  drops `look_settings`. (Themes are not in any release yet: v0.22.0 predates them.)
 
 ## Future idea (not planned)
 
