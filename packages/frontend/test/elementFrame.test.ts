@@ -75,7 +75,11 @@ describe('element frames', () => {
     ] as Theme[];
     expect(initialFrame('image', themes)).toEqual({ id: 'wood', vars: {} });
     expect(initialFrame('image', themes, true)).toBeNull();
-    expect(initialFrame('video', themes)).toBeNull();
+    expect(initialFrame('video', themes)).toEqual({
+      id: null,
+      fromLook: true,
+      vars: {},
+    });
     expect(initialFrame('text', themes)).toBeUndefined();
   });
 

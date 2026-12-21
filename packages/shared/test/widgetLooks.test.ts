@@ -220,9 +220,9 @@ describe("a widget type's default frame", () => {
     expect(defaultWidgetFrameFor('goal', [theme({ goal_frame: 'w' })])).toEqual(
       { id: 'w', vars: {} }
     );
-    expect(
-      defaultWidgetFrameFor('goal', [theme({ feed_frame: 'w' })])
-    ).toBeNull();
+    expect(defaultWidgetFrameFor('goal', [theme({ feed_frame: 'w' })])).toEqual(
+      { id: null, fromLook: true, vars: {} }
+    );
     expect(
       defaultWidgetFrameFor('chat_overlay_3d', [
         theme({ chat_overlay_3d_frame: 'w' }),

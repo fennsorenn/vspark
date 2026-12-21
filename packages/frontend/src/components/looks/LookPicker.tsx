@@ -45,9 +45,32 @@ export function useKindLabel(): (kind: string) => string {
   };
 }
 
+/** The "From look" frame option's label: the frame the look names
+ *  ("Panel (from look)"), "None (from look)", or plain "From look" when
+ *  there is no look to ask (`frame` undefined). */
+export function useFromLookLabel(): (frame: Look | null | undefined) => string {
+  const { t } = useTranslation('looks');
+  const name = useLookName();
+  return (frame) =>
+    frame === undefined
+      ? t('picker.fromLook')
+      : t('picker.fromLookNamed', {
+          frame: frame ? name(frame) : t('picker.none'),
+        });
+}
+
+/** The picker's "From look" option (a frame): picked, the frame the look
+ *  names (null: none, undefined: unknown), and what picking it does. */
+export interface LookPickerFromLook {
+  selected: boolean;
+  frame: Look | null | undefined;
+  onPick: () => void;
+}
+
 const BASE_KINDS = new Set(['frame', 'text', 'image']);
 
 const NONE = '__none';
+const FROM_LOOK_OPT = '__fromLook';
 
 export function LookPicker({
   kind,
@@ -56,6 +79,7 @@ export function LookPicker({
   className,
   none,
   onNone,
+  fromLook,
 }: {
   kind: string;
   /** The look id; null: Custom. */
@@ -67,7 +91,11 @@ export function LookPicker({
   none?: boolean;
   /** Offer "None" (an element's optional frame). */
   onNone?: () => void;
+  /** Offer "From look" (a frame): picked, the frame the look names (null:
+   *  none, undefined: unknown), and what picking it does. */
+  fromLook?: LookPickerFromLook;
 }) {
+  const fromLookLabel = useFromLookLabel();
   const { t } = useTranslation('looks');
   const looks = useLooks();
   const themes = useThemes();
@@ -77,12 +105,27 @@ export function LookPicker({
   return (
     <select
       className={`vs-look-picker ${className}`}
-      value={none ? NONE : value && known ? value : ''}
+      value={
+        fromLook?.selected
+          ? FROM_LOOK_OPT
+          : none
+            ? NONE
+            : value && known
+              ? value
+              : ''
+      }
       onChange={(e) =>
-        e.target.value === NONE ? onNone?.() : onPick(e.target.value || null)
+        e.target.value === FROM_LOOK_OPT
+          ? fromLook?.onPick()
+          : e.target.value === NONE
+            ? onNone?.()
+            : onPick(e.target.value || null)
       }
       style={{ flex: 1, minWidth: 0 }}
     >
+      {fromLook && (
+        <option value={FROM_LOOK_OPT}>{fromLookLabel(fromLook.frame)}</option>
+      )}
       {onNone && <option value={NONE}>{t('picker.none')}</option>}
       <option value="">{t('picker.custom')}</option>
       {groups.map((g) => (

@@ -9,8 +9,10 @@ import {
   canHaveFrame,
   defaultFrameFor,
   findLook,
+  resolveElementFrame,
   type ElementFrame,
   type Look,
+  type LookRef,
   type Theme,
 } from '@vspark/shared/looks';
 import { commitLayerPath, previewLayerPath } from '../../mesh/layerWrites';
@@ -27,6 +29,44 @@ export function elementFrameOf(layer: FramedLayerLike): ElementFrame | null {
   if (!canHaveFrame(layer.kind)) return null;
   const f = layer.config?.frame;
   return f && typeof f === 'object' ? (f as ElementFrame) : null;
+}
+
+/** The element's look (`config.look`: a widget's, a feed's, an image's),
+ *  which a "From look" frame follows. */
+export function contentLookOf(layer: FramedLayerLike): LookRef | undefined {
+  const l = layer.config?.look;
+  return l && typeof l === 'object' ? (l as LookRef) : undefined;
+}
+
+/** What the element's frame draws (a "From look" frame through its look),
+ *  or null: no frame. */
+export function drawnElementFrame(
+  layer: FramedLayerLike,
+  looks: readonly Look[]
+): ReturnType<typeof resolveElementFrame> {
+  return resolveElementFrame(
+    elementFrameOf(layer),
+    contentLookOf(layer),
+    looks
+  );
+}
+
+/** The frame the element shows as one plain reference: a "From look"
+ *  frame as its frame look with the look's values for it under the
+ *  element's own (what switching away or saving it keeps). */
+export function shownElementFrame(
+  layer: FramedLayerLike,
+  looks: readonly Look[]
+): ElementFrame | null {
+  const frame = elementFrameOf(layer);
+  if (!frame?.fromLook) return frame;
+  const drawn = drawnElementFrame(layer, looks);
+  if (!drawn) return null;
+  const named = findLook(contentLookOf(layer)?.id, looks)?.frame?.vars ?? {};
+  const vars: ElementFrame['vars'] = {};
+  for (const [k, v] of Object.entries({ ...named, ...frame.vars }))
+    if (v !== null && v !== undefined) vars[k] = v;
+  return { id: drawn.frame.id, vars };
 }
 
 /** Put `frame` on the element (null removes it). */
@@ -63,7 +103,7 @@ export function pickElementFrame(
   id: string | null,
   looks: readonly Look[]
 ): void {
-  const cur = elementFrameOf(layer);
+  const cur = shownElementFrame(layer, looks);
   const r = pickedLook(cur ?? undefined, cur ?? {}, id, looks);
   setElementFrame(layer.id, {
     ...r.ref,

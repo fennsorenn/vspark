@@ -166,6 +166,11 @@ A look has a name, the theme it belongs to, its **values**, its
 - **Edit variables** adds or removes variables, sets their type and lets a
   variable **follow a theme value**.
 - The **CSS** and **Template** work as described under *Your own code*.
+- **Frame** (not on frame looks) names the frame the look is made for:
+  **No preference**, **None** (the look is meant to stand without a frame),
+  or a frame look. Below it you fill in that frame's values for this look —
+  for example the window title. Elements whose frame is **From look** wear
+  it; see *Frames on elements* in the layers help.
 
 Built-in looks can't be changed: **Duplicate into my looks** makes an
 editable copy.

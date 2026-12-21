@@ -19,6 +19,12 @@ import {
   resolveLookVars,
   type Look,
   type Theme,
+  FROM_LOOK,
+  fromLookFrame,
+  findFrameLook,
+  lookFrameOf,
+  resolveElementFrame,
+  type Look,
 } from '../src/looks';
 
 const theme = (
@@ -153,10 +159,22 @@ describe('defaults and the picker follow the theme order', () => {
     expect(defaultLookFor('frame', [mid, top], 'builtin')).toBeNull();
     expect(defaultLookFor('video', [mid, top], 'builtin')).toBe('builtin');
   });
-  it('a framed kind starts with its theme default, else no frame', () => {
-    const t = theme('t', 'a', {}, { image_frame: 'F1', video_frame: '' });
+  it('a framed kind starts with its theme default, else "From look"', () => {
+    const t = theme(
+      't',
+      'a',
+      {},
+      {
+        image_frame: 'F1',
+        video_frame: '',
+        feed_frame: null,
+        cutout_frame: FROM_LOOK,
+      }
+    );
     expect(defaultFrameFor('image', [t])).toEqual({ id: 'F1', vars: {} });
-    expect(defaultFrameFor('video', [t])).toBeNull();
+    expect(defaultFrameFor('video', [t])).toEqual(fromLookFrame());
+    expect(defaultFrameFor('feed', [t])).toBeNull();
+    expect(defaultFrameFor('cutout', [t])).toEqual(fromLookFrame());
     expect(defaultFrameFor('text', [t])).toBeNull();
     expect(canHaveFrame('feed')).toBe(true);
     expect(canHaveFrame('frame')).toBe(false);
@@ -328,5 +346,81 @@ describe('edges', () => {
     expect(p.data).toEqual({});
     expect(p.vars).toEqual({ fill: false, image: null, n: null });
     expect(p.style).toEqual({ '--fill': '0', '--image': 'none' });
+  });
+});
+
+describe('a look names its frame (user decision 2026-12-21)', () => {
+  const frame = (
+    id: string,
+    themeId: string | null,
+    sourceId?: string
+  ): Look => ({
+    id,
+    themeId,
+    kind: 'frame',
+    name: id,
+    template: '',
+    css: '',
+    vars: { title: { type: 'text', default: 'window.exe' } },
+    ...(sourceId ? { sourceId } : {}),
+  });
+  const content = (id: string, f: Look['frame'], themeId = 'T'): Look => ({
+    id,
+    themeId,
+    kind: 'feed',
+    name: id,
+    template: '',
+    css: '',
+    vars: {},
+    frame: f,
+  });
+  const panel = frame('P', 'T', 'kf-panel');
+  const other = frame('P2', 'U', 'kf-panel');
+  const looks = [
+    panel,
+    other,
+    content('withPanel', { look: 'P', vars: { title: 'Now playing' } }),
+    content('bySource', { look: 'kf-panel' }),
+    content('bare', { look: null }),
+    content('noPref', null),
+    content('gone', { look: 'missing' }),
+  ];
+
+  it('finds the frame by id, else by source id (its own theme first)', () => {
+    expect(findFrameLook('P', looks)?.id).toBe('P');
+    expect(findFrameLook('kf-panel', looks, 'U')?.id).toBe('P2');
+    expect(findFrameLook('kf-panel', looks, 'T')?.id).toBe('P');
+    expect(findFrameLook('withPanel', looks)).toBeUndefined();
+  });
+
+  it("carries the look's values for the frame as the frame's own", () => {
+    const f = lookFrameOf(looks[2], looks)!;
+    expect(f.id).toBe('P');
+    expect(f.vars.title?.value).toBe('Now playing');
+    expect(lookFrameOf(looks[4], looks)).toBeNull();
+    expect(lookFrameOf(looks[5], looks)).toBeNull();
+    expect(lookFrameOf(looks[6], looks)).toBeNull();
+  });
+
+  it('a "From look" frame follows the element\'s look; others stay', () => {
+    const r = resolveElementFrame(
+      { ...fromLookFrame(), vars: { title: 'Mine' } },
+      { id: 'withPanel' },
+      looks
+    )!;
+    expect(r.frame).toEqual({ id: 'P', vars: { title: 'Mine' } });
+    expect(r.look?.vars.title?.value).toBe('Now playing');
+    expect(
+      resolveElementFrame(fromLookFrame(), { id: 'bare' }, looks)
+    ).toBeNull();
+    expect(resolveElementFrame(fromLookFrame(), undefined, looks)).toBeNull();
+    expect(
+      resolveElementFrame(fromLookFrame(), { id: 'bySource' }, looks)?.frame.id
+    ).toBe('P');
+    const own = { id: 'P2', vars: {} };
+    expect(resolveElementFrame(own, { id: 'withPanel' }, looks)?.frame).toBe(
+      own
+    );
+    expect(resolveElementFrame(null, { id: 'withPanel' }, looks)).toBeNull();
   });
 });

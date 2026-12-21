@@ -3,7 +3,9 @@
   "picker": {
     "custom": "Custom (own code)",
     "none": "None",
-    "builtin": "Built-in"
+    "builtin": "Built-in",
+    "fromLook": "From look",
+    "fromLookNamed": "{{frame}} (from look)"
   },
   "builtin": {
     "frame": {
@@ -181,7 +183,11 @@
     "defaultsFrame": "Frame",
     "defaultsLookOf": "Look of a new {{name}}",
     "defaultsFrameOf": "Frame around a new {{name}}",
-    "defaultsNoFrame": "3D widgets have no frame"
+    "defaultsNoFrame": "3D widgets have no frame",
+    "frame": "Frame",
+    "frameLook": "Frame",
+    "frameNoPref": "No preference",
+    "frameTip": "The frame this look is made for. Elements whose frame is set to \"From look\" wear it; values below fill in the frame."
   },
   "remove": {
     "title": "Still in use",

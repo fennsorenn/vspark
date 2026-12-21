@@ -38,9 +38,10 @@ import {
   canHaveFrame,
   type LookRef,
 } from '@vspark/shared/looks';
-import { elementFrameOf } from './elementFrame';
+import { drawnElementFrame } from './elementFrame';
 import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
 import { LookView, useLookCode } from '../looks/LookView';
+import { useLooks } from '../../mesh/looks';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
@@ -384,9 +385,16 @@ function FramedContent({
   layer: ComposeLayerRecord;
   children: ReactNode;
 }) {
-  const frame = elementFrameOf(layer);
+  const looks = useLooks();
+  const drawn = useMemo(() => drawnElementFrame(layer, looks), [layer, looks]);
+  const frame = drawn?.frame;
   return (
-    <LookView lookRef={frame ?? undefined} own={frame ?? {}} name={layer.name}>
+    <LookView
+      lookRef={frame}
+      own={frame ?? {}}
+      name={layer.name}
+      lookOverride={drawn?.look}
+    >
       {children}
     </LookView>
   );
@@ -432,7 +440,7 @@ function CutoutFrame({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const owner = useRef({}).current;
-  const framed = !!elementFrameOf(layer);
+  const framed = !!drawnElementFrame(layer, useLooks());
   const id = layer.id;
 
   const measure = () => {

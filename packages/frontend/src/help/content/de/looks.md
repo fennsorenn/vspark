@@ -176,6 +176,12 @@ seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
 - **Variablen bearbeiten** fügt Variablen hinzu oder entfernt sie, legt ihren
   Typ fest und lässt eine Variable **einem Theme-Wert folgen**.
 - **CSS** und **Template** funktionieren wie unter *Eigener Code* beschrieben.
+- **Rahmen** (nicht bei Rahmen-Designs) nennt den Rahmen, für den das Design
+  gemacht ist: **Keine Vorgabe**, **Keiner** (das Design ist dafür gemacht,
+  ohne Rahmen zu stehen) oder ein Rahmen-Design. Darunter füllst du die Werte
+  dieses Rahmens für das Design aus – zum Beispiel den Fenstertitel. Elemente,
+  deren Rahmen **Vom Design** ist, tragen ihn; siehe *Rahmen an Elementen* in
+  der Ebenen-Hilfe.
 
 Mitgelieferte Designs lassen sich nicht ändern: **In meine Designs
 duplizieren** macht eine bearbeitbare Kopie.

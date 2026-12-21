@@ -59,8 +59,20 @@ describe('widgets start with the theme default', () => {
   });
 
   it('leaves widgets alone without a default (or with “none”)', () => {
-    expect(withThemeDefaults(payload, [theme({ goal: '' })])).toBe(payload);
-    expect(withThemeDefaults(payload, [theme({ goal: null })])).toBe(payload);
+    const none = { goal_frame: null };
+    expect(withThemeDefaults(payload, [theme({ goal: '', ...none })])).toBe(
+      payload
+    );
+    expect(withThemeDefaults(payload, [theme({ goal: null, ...none })])).toBe(
+      payload
+    );
+  });
+
+  it('a frame no theme names is "From look" (user decision 2026-12-21)', () => {
+    const out = withThemeDefaults(payload, [theme({ goal: '' })]);
+    expect(
+      (out.composeLayers[0].config as Record<string, unknown>).frame
+    ).toEqual({ id: null, fromLook: true, vars: {} });
   });
 
   it("frames a compose widget with its type's default frame, never a 3D one", () => {
@@ -79,9 +91,12 @@ describe('widgets start with the theme default', () => {
         .frame
     ).toBeUndefined();
     // Plain feeds' default is not a widget's.
-    expect(withThemeDefaults(payload, [theme({ feed_frame: 'x' })])).toBe(
-      payload
-    );
+    expect(
+      (
+        withThemeDefaults(payload, [theme({ feed_frame: 'x' })])
+          .composeLayers[0].config as Record<string, unknown>
+      ).frame
+    ).toEqual({ id: null, fromLook: true, vars: {} });
   });
 
   it('keeps a frame the preset already has', () => {

@@ -165,4 +165,57 @@ describe('theme files', () => {
     expect(read.composeLayers[0].config.look?.vars).toEqual({ title: 'x' });
     expect(read.composeLayers[0].presetId).toBe('a');
   });
+
+  it("a look's frame goes by source id in the file and comes back by id", () => {
+    const panel = look({ id: 'l1', sourceId: 'kf-panel' });
+    const np = look({
+      id: 'l2',
+      kind: 'spotify_now_playing',
+      sourceId: 'kf-np',
+      order: 'b',
+      frame: { look: 'l1', vars: { title: 'Now playing', gone: null } },
+    });
+    const bare = look({
+      id: 'l3',
+      kind: 'spotify_cover',
+      order: 'c',
+      frame: { look: null },
+    });
+    const { body } = themeFileOf(theme(), [panel, np, bare]);
+    expect(body.looks[1]!.frame).toEqual({
+      look: 'kf-panel',
+      vars: { title: 'Now playing' },
+    });
+    expect(body.looks[2]!.frame).toEqual({ look: null });
+    expect(body.looks[0]!.frame).toBeUndefined();
+
+    const plan = planThemeImport(body, {}, [], [], ids);
+    const panelId = plan.looks[0]!.id;
+    expect(plan.looks[1]!.look.frame).toEqual({
+      look: panelId,
+      vars: { title: 'Now playing' },
+    });
+    expect(plan.looks[2]!.look.frame).toEqual({ look: null, vars: {} });
+    expect(plan.looks[0]!.look.frame).toBeNull();
+
+    // An update drops a value the file no longer has.
+    const have = plan.looks.map((l) => ({
+      ...l.look,
+      id: l.id,
+      themeId: plan.themeId,
+    })) as Look[];
+    const next = structuredClone(body);
+    next.looks[1]!.frame = { look: 'kf-panel' };
+    const upd = planThemeImport(
+      next,
+      {},
+      [theme({ id: plan.themeId, sourceId: body.sourceId })],
+      have,
+      ids
+    );
+    expect(upd.looks[1]!.look.frame).toEqual({
+      look: panelId,
+      vars: { title: null },
+    });
+  });
 });

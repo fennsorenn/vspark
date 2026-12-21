@@ -59,12 +59,16 @@ export function effectiveLook(
   own: { template?: string; css?: string },
   looks: readonly Look[],
   themes: readonly Theme[],
-  name: string
+  name: string,
+  /** The look to draw with in place of `ref.id`'s (a frame carrying the
+   *  values its element's look names for it). */
+  override?: Look
 ): EffectiveLook {
   // A theme's look and own code (Custom) also get the variables their code
   // uses (themes plan phase 5); the code's declarations of variables with a
   // value are dropped so the value reaches it.
-  const look = findLook(ref?.id, looks);
+  const look =
+    override && override.id === ref?.id ? override : findLook(ref?.id, looks);
   if (look) {
     const resolved = resolveLookVars(
       { ...look, vars: lookDecls(look) },
@@ -101,15 +105,16 @@ export function effectiveLook(
 export function useEffectiveLook(
   ref: LookRef | undefined,
   own: { template?: string; css?: string },
-  name: string
+  name: string,
+  override?: Look
 ): EffectiveLook {
   const looks = useLooks();
   const themes = useThemes();
   return useMemo(
-    () => effectiveLook(ref, own, looks, themes, name),
+    () => effectiveLook(ref, own, looks, themes, name, override),
     // `own` is usually a fresh object; its fields are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ref, own.template, own.css, looks, themes, name]
+    [ref, own.template, own.css, looks, themes, name, override]
   );
 }
 
@@ -158,14 +163,17 @@ export function LookView({
   name,
   children,
   style,
+  lookOverride,
 }: {
   lookRef: LookRef | undefined;
   own?: { template?: string; css?: string };
   name: string;
   children?: ReactNode;
   style?: CSSProperties;
+  /** Draw with this look in place of `lookRef.id`'s (effectiveLook). */
+  lookOverride?: Look;
 }) {
-  const eff = useEffectiveLook(lookRef, own, name);
+  const eff = useEffectiveLook(lookRef, own, name, lookOverride);
   const urlOf = useAssetUrlOf();
   const root = useMemo(
     () => lookRootProps(eff.resolved, urlOf),

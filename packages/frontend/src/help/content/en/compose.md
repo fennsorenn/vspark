@@ -222,9 +222,14 @@ box, so the content shrinks by the frame's width and rounded corners clip it.
 - In the layer's settings, **Frame** picks the frame look (**None** removes
   it). The values and **Edit code** work as for a frame layer (see
   [Frames](#frames)).
+- **From look** wears the frame the element's look is made for, shown as
+  for example "Panel (from look)" or "None (from look)". Change the look and
+  the frame follows. The values the look fills in show paler; set your own
+  over them. Picking a frame yourself keeps it, whatever the look.
 - New elements start with the frame your themes name for their kind — for
   example images with a wood frame, videos with none. Set it under
-  **Defaults** of a theme (see **Looks & themes** in the help).
+  **Defaults** of a theme (see **Looks & themes** in the help). Where no theme
+  names one, new elements start with **From look**.
 - Hold **Alt** while dropping an image, a video or a palette tile to place it
   without its default frame.
 - Right-click a layer in the tree for **Frame ▸** (pick a look) and
