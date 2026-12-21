@@ -4,7 +4,6 @@
 > `feature/colour-sources`. Reshapes the colour-sources work of
 > [colour-sources.md](./colour-sources.md) (steps 2–4), which is on the branch and not
 > released.
-> Branch: `feature/colour-sources` (or a follow-up branch from it)
 
 ## Goal
 
