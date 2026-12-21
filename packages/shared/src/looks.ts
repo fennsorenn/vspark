@@ -34,6 +34,19 @@ import {
   isColorFormula,
   type ColorError,
 } from './colorFormula.js';
+import {
+  schemeColors,
+  type ColorScheme,
+  type PictureColor,
+} from './colorSchemes.js';
+export {
+  COLOR_SCHEMES,
+  DEFAULT_SCHEME,
+  pictureColors,
+  schemeColors,
+  type ColorScheme,
+  type PictureColor,
+} from './colorSchemes.js';
 export {
   computeColor,
   contrastRatio,
@@ -359,6 +372,93 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
     }
   );
   return [...own, ...slots];
+}
+
+/** The colours a theme falls back to for a base slot it does not set,
+ *  when a picture colours it: the built-in looks' own defaults. */
+const PICTURE_FALLBACK: Record<string, string> = {
+  backdrop: '#111111',
+  surface: '#1e1e1e',
+  frame: '#ffffff',
+  text: '#ffffff',
+  accent: '#9146ff',
+};
+
+/** Id of the stand-in theme a picture adds below the project's, for the
+ *  built-in looks' slots no theme sets. */
+export const PICTURE_THEME_ID = '@picture';
+
+/** A theme's colour slots in a picture's colours (`#rrggbb[aa]` by slot),
+ *  `scheme` deciding how (colorSchemes). A base slot the theme does not set
+ *  starts from the built-in looks' default. */
+export function themePictureColors(
+  theme: Pick<Theme, 'vars'>,
+  pic: readonly PictureColor[],
+  scheme: ColorScheme
+): Record<string, string> {
+  const filled: Pick<Theme, 'vars'> = { vars: { ...theme.vars } };
+  for (const [k, v] of Object.entries(PICTURE_FALLBACK))
+    if (filled.vars[k] == null)
+      filled.vars[k] = { type: 'color', alpha: true, default: v };
+  const raw = (k: string) => {
+    const v = themeRaw(filled, k);
+    return v === null || v === undefined ? null : String(v);
+  };
+  return schemeColors(pic, scheme, {
+    slots: COLOR_SLOTS.map((s) => s.key),
+    raw,
+    color: (k) => {
+      const v = themeColor(filled, k).value;
+      return typeof v === 'string' ? v : null;
+    },
+  });
+}
+
+/** `themes` with their colour slots set to `colors` (theme id → slot →
+ *  colour; `PICTURE_THEME_ID` adds a stand-in theme at the bottom). What a
+ *  colour source does to resolution: looks follow theme values by `ref`, so
+ *  they need no change (user decision 2026-12-21). */
+export function themesWithColors(
+  themes: readonly Theme[],
+  colors: ReadonlyMap<string, Record<string, string>>
+): Theme[] {
+  const withSlots = (t: Theme, c: Record<string, string>): Theme => {
+    const vars: VarDecls = { ...t.vars };
+    for (const [k, v] of Object.entries(c)) {
+      // A value of another type under a slot's name is the theme's own.
+      if (t.vars[k] && t.vars[k]!.type !== 'color') continue;
+      vars[k] = {
+        ...(t.vars[k]?.type === 'color'
+          ? t.vars[k]!
+          : { type: 'color' as const, alpha: true }),
+        default: v,
+      };
+    }
+    return { ...t, vars };
+  };
+  const out = themes.map((t) => {
+    const c = colors.get(t.id);
+    return c ? withSlots(t, c) : t;
+  });
+  const stand = colors.get(PICTURE_THEME_ID);
+  if (stand)
+    out.push(
+      withSlots(
+        {
+          id: PICTURE_THEME_ID,
+          projectId: '',
+          name: '',
+          sourceId: '',
+          version: '',
+          order: '\uffff',
+          own: false,
+          vars: {},
+          defaults: {},
+        },
+        stand
+      )
+    );
+  return out;
 }
 
 const byOrder = <T extends { order?: string }>(a: T, b: T) =>
