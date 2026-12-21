@@ -99,6 +99,12 @@ colours; looks and elements pick a set; everything about where colours come from
   colour picked by hand) or **harmonic** (a Paletton-style picker: harmony, hues, intensity
   generate the colours). Static sets can use either. A source (picture) drives the same
   harmonic picker automatically.
+- **[decided]** (user, 2026-12-21) The harmonic mode has its own controls for how light and
+  how strong the colours are (no template set, no fixed profiles only).
+  **[proposed]** (Claude): per role — background (backdrop, surface, row), frame (frame,
+  line), text (text, muted), accents — a lightness and a strength slider; the intensities
+  (balanced, high contrast, vibrant, soft) become presets that fill these sliders. With a
+  source the same sliders set the targets the picture's colours snap to.
 - **[decided]** (user, 2026-12-21) Fallbacks: the theme names a **fallback set**, which
   must be static (no source). Each set may name an explicit fallback; while a set has no
   picture the walk follows those fallbacks and ends at the theme's fallback set (also on a
