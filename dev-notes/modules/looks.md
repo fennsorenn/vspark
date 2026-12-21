@@ -191,33 +191,75 @@ not yet merged into `dev`.
   2026-12-20); that change lives in the `vspark_spotify` repo (branch
   `feature/theme-values`, waiting on plugin SDK 0.2.5 being published).
 
-## Look frames, idle state and looks library (WIP)
+## Look frames, idle state and looks library
 
-Status: **WIP** on branch `feature/look-frames-idle-previews` (started 2026-12-21).
-Implementation detail is not recorded yet; this section holds the decisions only.
+Status: **implemented** on branch `feature/look-frames-idle-previews` (2026-12-21),
+not yet merged into `dev`.
 
-- **Decided** (user, 2026-12-21): **idle state belongs to the element, not the look.**
-  Feed content reports "idle" (e.g. Spotify paused) through a template helper
-  ([data-channels.md](data-channels.md#idle-state-helper-wip)); the element (layer)
-  has its own "when idle" setting — opacity and fade time — applied to the whole
-  element box including its frame
-  ([compose.md](compose.md#element-idle-state-and-layer-list-wip)). The box carries
-  `data-idle` so frame looks may style it. This replaces per-look paused opacity,
-  which was behaviour rather than look.
-- **Decided** (user, 2026-12-21): **looks library layout.** Collapsible sections per
-  kind / widget (plugin widgets grouped by plugin); looks shown as cards with a live,
-  scaled preview of a sample element wearing the look. Previews are lazy: only
-  visible cards render, and their animations are paused.
-- **Decided** (user, 2026-12-21): **a look can name a frame.** A look either names a
-  frame (frame look + values) or explicitly no frame. Frame pickers (on elements and
-  on theme default slots) get a "From look" option, resolved at render time, so
-  switching the element's look switches its frame; a frame picked by hand stays. A
-  frame that cannot be found falls back to none. Within a theme, the reference uses
-  the theme-file source id.
+Decisions (user, 2026-12-21):
 
-Still unclear (not given yet): how the frame reference is stored on a look, how the
-"From look" choice is stored on elements / slots, and how the sample element for a
-preview card is chosen.
+- **Decided:** **idle state belongs to the element, not the look.** Feed content
+  reports "idle" (e.g. Spotify paused) through a template helper
+  ([data-channels.md](data-channels.md#idle-state-helper)); the element (layer) has
+  its own "when idle" setting — opacity and fade time — applied to the whole element
+  box including its frame ([compose.md](compose.md#element-idle-state-and-layer-list)).
+  The box carries `data-idle` so frame looks may style it. This replaces per-look
+  paused opacity, which was behaviour rather than look.
+- **Decided:** **looks library layout.** Collapsible sections per kind / widget
+  (plugin widgets grouped by plugin); looks shown as cards with a scaled preview of a
+  sample element wearing the look. Previews are lazy: only visible cards render, and
+  their animations are paused.
+- **Decided:** **a look can name a frame.** A look either names a frame (frame look +
+  values) or explicitly no frame. Frame pickers (on elements and on theme default
+  slots) get a "From look" option, resolved at render time, so switching the
+  element's look switches its frame; a frame picked by hand stays. A frame that cannot
+  be found falls back to none. Within a theme, the reference uses the theme-file
+  source id.
+
+### Look frames (as built)
+
+- **Model** (`@vspark/shared/looks`): `Look.frame?: LookFrame | null`,
+  `LookFrame = { look: string | null; vars?: Record<string, VarValue> }`. Absent /
+  `null` = the look has no preference; `{ look: null }` = the look is meant to have
+  no frame. Stored in `looks.frame` (JSON TEXT, migration `064_look_frames`).
+- **Element side:** `ElementFrame.fromLook?: boolean` (with `id: null`) = follow the
+  element's look — `config.look`, the content look of feed / widget / image layers.
+- **Shared helpers:** `FROM_LOOK` (`'@look'`, the value a default slot holds for
+  "From look"), `fromLookFrame()`, `findFrameLook` (by id, else by `sourceId`, same
+  theme first), `lookFrameOf` (the frame look with the content look's values set as
+  declaration `value`, so they show as the look's own, paler values),
+  `resolveElementFrame`.
+- **Frontend:** `components/editor/elementFrame.ts` — `contentLookOf`,
+  `drawnElementFrame`, `shownElementFrame` (the `fromLook` choice flattened to the
+  concrete frame; used when switching away from "From look" or saving as a look).
+  `LookView` / `useEffectiveLook` take a `lookOverride` look.
+- **Pickers:** `LookPicker` has a `fromLook` option labelled "{{frame}} (from look)"
+  (`useFromLookLabel`). Used in the element frame section, the layer tree context menu
+  Frame ▸, and the theme default frame slots (there the label uses the frame named by
+  the slot's default content look).
+- **Look editor:** `LookFrameEditor` in `LookEditorPanel.tsx` — "Frame" section:
+  No preference / None / a frame look plus that frame's values (written to
+  `frame.vars.<k>`).
+- **Theme files** carry `frame` with the source id; `planThemeImport` maps it to the
+  new id in a second pass; an update writes removed values as `null`.
+  `duplicateLook` / `saveAsLook` copy `frame`.
+- **Default for new elements** (choice made by Claude, flagged to the user, not a user
+  decision): when no theme names a default frame, new framed elements and widgets
+  start with "From look" (previously no frame). That resolves to no frame unless the
+  look names one.
+
+### Looks dock (as built)
+
+- `components/looks/LookCard.tsx` — `LookPreview`: a fixed 560×315 stage scaled to
+  168 px wide, rendered lazily (IntersectionObserver). It stays still until hovered:
+  `FeedClockContext` (from `lib/feedTemplate.tsx`) stops `Countdown` / `Progress`
+  ticking, and CSS animations are paused. Widget previews use `def.demo({})` and the
+  look's named frame.
+- `LooksLibrary.tsx` — `KindSection` is foldable; folded state in localStorage
+  `vspark.looksDock.collapsed`. `sortKinds` order: frame / text / image, built-in
+  widgets by name, plugin widgets by plugin, unregistered kinds last. Plugin widgets
+  are labelled "<plugin> · <widget>".
+- Help: `looks.md` `#editing` (Frame), `#idle` (new), `#dock` (en + de).
 
 ## Variables found in code (phase 5)
 
@@ -503,9 +545,11 @@ a single look, which previously took two undo steps. Help `looks.md`
 ## Looks dock rows
 
 `lookGroups(looks, themeId)` (exported from `LooksLibrary.tsx`) returns a theme's
-looks grouped by kind: kinds in `LOOK_KINDS` order first (frame, text, image, then
-widget kinds in registration order), any other kind after, by name; each group in the
-theme's fractional `order`. The dock renders one labelled row per group. The
+looks grouped by kind, kinds in `sortKinds` order (frame, text, image, then built-in
+widgets by name, plugin widgets by plugin, unregistered kinds last); each group in the
+theme's fractional `order`. Since `feature/look-frames-idle-previews` the dock renders
+one foldable `KindSection` of preview cards per group (see
+[Looks dock (as built)](#looks-dock-as-built)). The
 multi-select range order (`ordered`) is built from the same grouping, so a Shift-click
 range follows what is shown. Help `looks.md` `{#dock}` (en/de) mentions the grouping.
 Test: `frontend/test/lookGroups.test.ts`.

@@ -449,21 +449,28 @@ Duplicate, step 7 group box and step 8 Properties panel bullets). Duplicate i18n
 `e2e/tests/cov-compose-multiselect.spec.ts`, `e2e/tests/cov-compose-group-edit.spec.ts`,
 `e2e/tests/cov-multi-properties.spec.ts`.
 
-## Element idle state and layer list (WIP)
+## Element idle state and layer list
 
-Status: **WIP** on branch `feature/look-frames-idle-previews` (started 2026-12-21).
+Status: **implemented** on branch `feature/look-frames-idle-previews` (2026-12-21),
+not yet merged into `dev`.
 
 - **Decided** (user, 2026-12-21): an element (layer) has a "when idle" setting —
   opacity and fade time — applied to the whole element box including its frame, when
   its content reports idle (feed template helper, see
-  [data-channels.md](data-channels.md#idle-state-helper-wip)). The box carries
+  [data-channels.md](data-channels.md#idle-state-helper)). The box carries
   `data-idle` so frame looks may style it. Replaces per-look paused opacity
-  ([looks.md](looks.md#look-frames-idle-state-and-looks-library-wip)). Where the
-  setting is stored is not recorded yet.
+  ([looks.md](looks.md#look-frames-idle-state-and-looks-library)).
+- As built: stored as `config.idle = { opacity, fade }` on the layer;
+  `components/editor/elementIdle.ts` `idleOf` reads it with defaults 0.4 opacity /
+  0.4 s fade, clamped. `ComposeLayerStack` `FramedContent` wraps frame + content in a
+  div that carries `data-idle` and fades (opacity with a CSS transition); the frame
+  look's root also gets `data-idle` via `LookView` `rootData`. UI: "When idle" section
+  in `ComposeLayerProperties`, shown for feed layers (`reportsIdle`).
 - **Decided** (user, 2026-12-21): the composite tag is removed from the layer list
   (compose tree) — it takes space and most users don't care about the difference.
-  Whether the scene tree and palette keep the tag was not stated; see
-  [composites.md](composites.md).
+  As built: removed from `ComposeTree` only; the scene tree and the create palette
+  keep it (the user said "layer list"). See [composites.md](composites.md).
+- Help: `compose.md` `#element-frames` ("From look"), `#element-idle` (new), en + de.
 
 ## Frontend Pieces
 

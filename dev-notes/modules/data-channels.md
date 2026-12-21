@@ -295,16 +295,30 @@ document is gone). `FeedLayer` selects
 Shared by `Editor` and `ViewerPage` (both call `useWsSync` + render
 `ComposeLayerStack`), so streamed output matches the editor.
 
-## Idle state helper (WIP)
+## Idle state helper
 
-Status: **WIP** on branch `feature/look-frames-idle-previews` (started 2026-12-21).
+Status: **implemented** on branch `feature/look-frames-idle-previews` (2026-12-21),
+not yet merged into `dev`.
 
 **Decided** (user, 2026-12-21): feed content reports that it is "idle" (e.g. Spotify
 paused) through a template helper. The element showing the feed then applies its own
 "when idle" setting (opacity + fade time) to its whole box including the frame — see
-[compose.md](compose.md#element-idle-state-and-layer-list-wip) and
-[looks.md](looks.md#look-frames-idle-state-and-looks-library-wip). The helper's name
-and signature are not recorded yet.
+[compose.md](compose.md#element-idle-state-and-layer-list) and
+[looks.md](looks.md#look-frames-idle-state-and-looks-library).
+
+As built:
+
+- `lib/feedTemplate.tsx` exports a `State` helper, used as
+  `<${State} idle=${…} />`. It is passed to compiled templates as a new 6th
+  parameter.
+- `ElementStateContext` + `useElementIdle`: the element is idle while any `State` in
+  it says so.
+- 3D widgets (`Viewport` / `captureFeed`) provide no sink, so `State` is a no-op
+  there.
+- Plugin SDK README (`packages/plugin-sdk/README.md`) documents `State`, with a
+  `typeof State === 'function'` guard for older hosts.
+- Plugin built-in presets are not changed yet: `vspark_spotify` still fades its own
+  root.
 
 ## Wiring a chat overlay
 1. In a project (or scoped) graph: `overlive_chat_feed` → `set_data`. On
