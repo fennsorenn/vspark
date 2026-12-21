@@ -1,7 +1,9 @@
 # Plan: Colour sets
 
-> **Status:** in progress (started 2026-12-21) on `feature/colour-sets`, branched from
-> `feature/colour-sources`. Reshapes the colour-sources work of
+> **Status:** in progress on `feature/colour-sets` (started 2026-12-21), branched from
+> `feature/colour-sources`. Approach steps 1–3 and 5 implemented (2026-12-21, commits
+> f5dcaeb0..1fe0904b; as built: [looks.md](../modules/looks.md#colour-sets--frontend-phase-3-as-built));
+> step 4 (plugin SDK project-wide pictures) and the Kiraya theme update still to do. Reshapes the colour-sources work of
 > [colour-sources.md](./colour-sources.md) (steps 2–4), which is on the branch and not
 > released.
 

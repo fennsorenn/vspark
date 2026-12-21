@@ -342,13 +342,16 @@ Decisions (copied from the plan's constraints):
 
 ### Colour sets (planned)
 
-Status: **WIP** — implementation started 2026-12-21 on `feature/colour-sets` (branched
-from `feature/colour-sources`). A reshape of steps 2–4 above. Plan:
-[plans/colour-sets.md](../plans/colour-sets.md). (The heading keeps "planned" because
-other docs link to its anchor.) Until the reshape lands, the step 2–4 "as built" sections
-below still describe the code on `feature/colour-sources` accurately: the project-wide
-`look_settings` doc (migration 065), element `config.colours`, and `ProjectColors` /
-`ElementColors` are what exists today; the reshape is planned to replace them.
+Status: phases 1–3 of the plan **implemented** on `feature/colour-sets` (2026-12-21,
+branched from `feature/colour-sources`), not yet merged: shared model (commit f5dcaeb0),
+storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
+[as built](#colour-sets--frontend-phase-3-as-built)). Still planned: project-wide picture
+sources (plugin SDK), the Kiraya theme update (the user's local, uncommitted theme), lights
+as set consumers (future idea). Plan: [plans/colour-sets.md](../plans/colour-sets.md).
+(The heading keeps "planned" because other docs link to its anchor.) The colour sets
+replace the step 4 colour sources: `look_settings` (dropped by migration 067),
+`ProjectColors` / `ElementColors` and `ColorSourceSettings.tsx` are gone, so the step 3–4
+"as built" sections below are partly historical (marked there).
 
 User decisions (copied from the plan's `[decided]` entries):
 
@@ -432,6 +435,69 @@ Still open (per the plan): the angle setting (only meaningful for a base-colour 
 a plugin declares a project-wide picture in the SDK, and the user's OK on Claude's
 proposed data model in the plan (colour set as a `Look` with `kind: 'colours'`,
 `theme.defaults.colours`, `look.colours`, `config.colours` as a `LookRef`).
+
+### Colour sets — frontend (phase 3, as built)
+
+Commits c2b53a25, 56d6bd7b, 1fe0904b on `feature/colour-sets`. The shared model (f5dcaeb0)
+and storage (45b3f8e0: `look.colours`, theme colours moved into a set, migration 066) are
+not described in more detail here yet. `colorSchemes.ts` now holds `pictureColors`,
+harmonies and `harmonicColors`.
+
+**`components/looks/colourSets.tsx`** (renamed from `pictureColors.tsx`):
+
+- `ColourChoice` / `colourChoiceOf(config)` — an element's colour-set choice.
+- `ColourChainContext` + `InheritColours` — groups, `scene_include` and the scene root
+  merge their `config.colours` choice into the chain for their children.
+- `ElementColours` — an element's own choice plus its picture (`ElementPictureContext` /
+  `ReportPicture`).
+- `useLookColours` / `useColourThemes` — resolve the set for a look (element → `look.colours`
+  → inherited → theme default) and overlay its colours on the themes
+  (`themesWithSetColours`). `useEffectiveLook` (`LookView`) uses `useColourThemes`.
+- `blendColors` / `useBlend` — colour changes blend over `BLEND_MS`.
+
+**Wiring in `ComposeLayerStack`:** `FramedContent` wraps framed kinds in `ElementColours`;
+text and frame layers are wrapped too (`LayerView`); children are wrapped in
+`InheritColours`; the root uses the `compose_scene` row's choice.
+
+**UI:**
+
+- `ColourSetSection.tsx` — properties section "Colours" for framed kinds, text, frame,
+  group, `scene_include`, `compose_scene`: set select `vs-layer-colour-set` (`""` =
+  inherited); "Change single colours" (`vs-layer-colours-single`) edits
+  `config.colours.vars` per slot through `LookVarsEditor`.
+- `ColourSetEditor.tsx` — the look editor for kind `colours`: mode toggle explicit /
+  harmonic (`vs-colour-set-mode-*`); explicit colour rows; harmonic: source select
+  (`vs-colour-set-source`), fallback select (only shown when following a source), harmony
+  select, `HueWheel` (click sets the hue; read-only while a source drives it), hue /
+  spread sliders, intensity preset buttons + light / dark toggle, lightness / strength
+  sliders per role (background, frame, text, accent). Its `PALETTE` swatches are also used
+  by `LookCard`'s colour-set sample.
+- `LookEditorPanel` routes colour sets to `ColourSetEditor`; other theme looks get a
+  "Colours" field (`vs-look-colour-set`, `look.colours`).
+- `ThemeDefaults` — "Colours" part: default set (`vs-theme-default-colours`) and fallback
+  set (`vs-theme-default-colours_fallback`, only non-dynamic sets offered).
+- `LooksLibrary` — "+ New look → Colour set" creates a harmonic set (`createLook` with
+  `colourSetSettingDecls`, mode harmonic); colour sets sort first among kinds.
+
+**Removed:** the project-wide colour source (`look_settings` doc, `ProjectColorSource`,
+`ColorSourceSettings.tsx`; migration 067 drops the table; mesh rtype, guard, sync
+resource, archive table entry and their tests) and the old shared API (`LookSettingsDoc`,
+`lookSettingsId`, `elementColoursOf`, `COLOUR_FOLLOW`, `themePictureColors`,
+`PICTURE_THEME_ID`, `COLOR_SCHEMES` / `DEFAULT_SCHEME` / `schemeColors`).
+
+**Help / i18n:** help `looks.md` (en + de) `{#colour-sets}` replaces `{#colour-sources}`;
+the standard colours table gains Second / Third accent. Keys: `looks:colourSet.*`,
+`looks:kind.colours`, `looks:colorSlot.accent-2` / `accent-3`;
+`compose:properties.colourSet*` / `coloursSingle*`.
+
+**Tests:** frontend `test/colourSets.test.tsx`; e2e `tests/cov-colour-sets.spec.ts`
+(replaces `cov-colour-sources`).
+
+Known limits (observed, not decisions):
+
+- `elementsUsingLooks` does not count colour-set uses; deleting a set leaves
+  "(deleted set)" choices, which fall back.
+- The single-colour editor shows a dynamic set's fixed (`asStatic`) colours.
 
 ### Derived colours (step 1, as built)
 
@@ -556,7 +622,9 @@ Commit fb167ec8 on `feature/colour-sources`.
 
 ### Sampling schemes (step 3, as built)
 
-Commit 02039f8c on `feature/colour-sources`.
+Commit 02039f8c on `feature/colour-sources`. Partly historical: on `feature/colour-sets`
+`COLOR_SCHEMES`, `themePictureColors` and `PICTURE_THEME_ID` were removed (harmonies and
+`harmonicColors` instead); `pictureColors` stays.
 
 **`packages/shared/src/colorSchemes.ts`** (new; re-exported from `@vspark/shared/looks`):
 
@@ -595,7 +663,11 @@ occur with these schemes.
 
 ### Colour sources (step 4, as built)
 
-Commit 99f13f44 on `feature/colour-sources`.
+Commit 99f13f44 on `feature/colour-sources`. Historical: replaced by
+[colour sets](#colour-sets--frontend-phase-3-as-built) on `feature/colour-sets`
+(`look_settings` dropped in migration 067; `pictureColors.tsx` renamed to `colourSets.tsx`;
+`ColorSourceSettings.tsx` removed). `CompositeTypeDef.picture` and the picture reporting
+remain in use.
 
 **Project-wide setting.** Per-project document `look_settings` (migration 065, id
 `ls:<projectId>`): `colourSource` (element id or `null`) and `colourScheme`. Backend mesh
