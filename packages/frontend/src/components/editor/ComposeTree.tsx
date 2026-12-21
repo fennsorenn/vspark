@@ -65,7 +65,6 @@ import {
   partDeleteBlocked,
   refusePartMove,
 } from '../../mesh/composites';
-import { CompositeTag } from './composites/CompositeTag';
 import { assetNow } from '../../mesh/assets';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
@@ -804,7 +803,6 @@ function LayerRow({
         >
           {label}
         </span>
-        {isCompositeRoot('compose_layer', layer.id) && <CompositeTag />}
         {frame && (
           <span
             className="vs-layer-frame-marker"
