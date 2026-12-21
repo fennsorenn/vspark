@@ -95,10 +95,14 @@ colours; looks and elements pick a set; everything about where colours come from
   explicit choice wins over both. Scenes and groups are just more links in the chain:
   element's choice → look's own set → nearest group's set → … → scene's set → theme's
   default set.
-- **[proposed]** (Claude, 2026-12-21) Fallback: a dynamic set's `fallback` (default: the
-  theme's default set) is followed while the current set has no picture; a set reached
-  twice ends the walk, and the first set's own stored colours are used. So a theme whose
-  default set is dynamic falls back to that set's own colours.
+- **[decided]** (user, 2026-12-21) A colour set has two modes: **explicit colours** (each
+  colour picked by hand) or **harmonic** (a Paletton-style picker: harmony, hues, intensity
+  generate the colours). Static sets can use either. A source (picture) drives the same
+  harmonic picker automatically.
+- **[decided]** (user, 2026-12-21) Fallbacks: the theme names a **fallback set**, which
+  must be static (no source). Each set may name an explicit fallback; while a set has no
+  picture the walk follows those fallbacks and ends at the theme's fallback set (also on a
+  loop or a missing set).
 - **[decided]** (user, 2026-12-21) Scenes get a colour-set picker (e.g. a screen-capture
   set only on scenes that have a screen capture).
 
@@ -117,9 +121,8 @@ colours; looks and elements pick a set; everything about where colours come from
 - Resolution of a look variable with a colour `ref`: element's set override → element's
   set → look's set → its theme's default set (built-in looks: topmost theme's default
   set) → `decl.default`. Non-colour refs still read `theme.vars`.
-- Harmony on a set with fixed colours: `accent` is the base; mono copies it into
-  `accent-2` / `accent-3`, the others build them from its hue at its lightness and
-  chroma. No separate "base colour" source. Intensity applies to pictures only.
+- Superseded (user, 2026-12-21): explicit / harmonic modes and the theme's static
+  fallback set, see Constraints.
 - Pictures are applied in the frontend (as today): a context maps set id → computed
   colours, which resolution reads instead of the set's stored values.
 - Dev databases: a migration turns each theme's colour values into its default set and
