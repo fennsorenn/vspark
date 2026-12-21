@@ -86,6 +86,13 @@ colours; looks and elements pick a set; everything about where colours come from
 - **Plugin SDK:** how a plugin declares a project-wide picture (next to the per-widget
   `picture`).
 
+- **[decided]** (user, 2026-12-21) Two more harmonies with two colours: main + adjacent
+  and main + inverse (complementary); with these `accent-2` and `accent-3` are the same.
+- **[decided]** (user, 2026-12-21) A set that samples a picture needs a fallback for when
+  there is no picture (no song playing). Explicit or by order: open.
+- **[decided]** (user, 2026-12-21) Scenes get a colour-set picker (e.g. a screen-capture
+  set only on scenes that have a screen capture).
+
 ## Proposed data model (Claude, 2026-12-21, awaiting the user's OK)
 
 - A colour set is a `Look` with `kind: 'colours'`, no template or CSS. Its variables are
