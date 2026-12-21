@@ -270,19 +270,31 @@ und runde Ecken schneiden ihn ab.
 
 Ein kleines Rahmen-Symbol im Baum zeigt, welche Elemente einen Rahmen tragen.
 
-## Im Leerlauf {#element-idle}
+## Sichtbarkeit {#element-visibility}
 
-Ein Feed kann sagen, dass sein Inhalt ruht – ein Song-Widget etwa, während
-der Song pausiert. Das Element blendet dann ab, sein Rahmen mit, und tritt
-zurück, bis wieder etwas passiert.
+Ein Feed – jedes Widget ist einer – kann sagen, in welchem Zustand sein
+Inhalt ist, und das Element legt fest, wie sichtbar es jeweils ist:
 
-- **Deckkraft** ist, wie sichtbar das Element im Leerlauf bleibt (40 %, wenn
-  du nichts änderst).
-- **Übergang (s)** ist, wie lange das Ab- und Einblenden dauert.
+- **Normal** – meistens (multipliziert mit der Deckkraft der Ebene).
+- **Im Leerlauf** – während der Inhalt ruht, etwa wenn kein Song läuft.
+- **Nach einer Änderung hervorheben** – **Für (s)** Sekunden nach einer
+  Änderung (neuer Song, neuer Follower, neuer Top-Supporter) zeigt sich das
+  Element mit **Nach Änderung**, danach wieder normal.
+- **Einblenden (s)** und **Ausblenden (s)** – wie schnell es sichtbarer und
+  unsichtbarer wird; schnell ein- und langsam ausblenden passt zu einem
+  Hinweis.
 
-Was als Leerlauf zählt, legt das Design des Feeds fest (siehe *Ruhender
-Inhalt* in der Hilfe **Designs & Themes**); wie das Element es zeigt, stellst
-du hier ein, pro Element.
+Zum Beispiel: Leerlauf 0 %, Normal 30 %, nach einer Änderung 90 % für 10 s –
+das Song-Widget ist weg, solange nichts läuft, dezent, während ein Song läuft,
+und tritt hervor, wenn ein neuer beginnt. Der Leerlauf geht vor: Eine Änderung,
+während nichts läuft, zeigt sich nicht.
+
+Was als Leerlauf oder Änderung zählt, bringt das Widget mit (ein neuer Song bei
+den Song-Widgets, ein neues Ereignis bei *Letztes Ereignis*, ein Ziel, das
+steigt, Zeit, die zu einem Subathon kommt, eine neue Chat-Nachricht). Ein
+Design kann es anders sagen (siehe *Ruhender Inhalt* in der Hilfe **Designs &
+Themes**). Im Editor bleibt ein ausgewähltes Element mindestens zu 25 %
+sichtbar, damit du weiter daran arbeiten kannst.
 
 ## Textdesigns {#text-looks}
 

@@ -282,6 +282,43 @@ export interface CompositeSetting extends FieldExtras {
   addLabel?: string;
 }
 
+export type FeedFields = Record<string, unknown>;
+
+/** See CompositeTypeDef.states. */
+export interface WidgetStates {
+  idle?: (fields: FeedFields) => boolean;
+  changed?: (now: FeedFields, before: FeedFields) => boolean;
+}
+
+/** Whether `key` reads differently in `now` than in `before` (by value). */
+export function fieldChanged(
+  now: FeedFields,
+  before: FeedFields,
+  read: (f: FeedFields) => unknown
+): boolean {
+  return (
+    JSON.stringify(read(now) ?? null) !== JSON.stringify(read(before) ?? null)
+  );
+}
+
+const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : undefined);
+const last = (v: unknown): unknown =>
+  Array.isArray(v) ? v[v.length - 1] : undefined;
+
+/** Seconds left on a published countdown state, by the publisher's clock. */
+function timerLeft(t: unknown): number | null {
+  if (!t || typeof t !== 'object') return null;
+  const s = t as {
+    endsAt?: number | null;
+    remaining?: number;
+    running?: boolean;
+    now?: number;
+  };
+  if (s.running && typeof s.endsAt === 'number')
+    return s.endsAt - (typeof s.now === 'number' ? s.now : Date.now() / 1000);
+  return typeof s.remaining === 'number' ? s.remaining : null;
+}
+
 export interface CompositeTypeDef {
   type: string;
   rootRtype: CompositeRootRtype;
@@ -292,6 +329,12 @@ export interface CompositeTypeDef {
    *  fields to show over the live ones (`live`) while demo data is on. Only
    *  the editor preview uses it. */
   demo?: (live: Record<string, unknown>) => Record<string, unknown>;
+  /** What the type's feed fields say about its state, for the element's
+   *  Visibility (user decision 2026-12-21): `idle` (e.g. no song playing),
+   *  `changed` (comparing the fields now with the ones before: a new song,
+   *  a new follower). Every look of the type gets it; a look's own
+   *  `<${State} …/>` replaces it. */
+  states?: WidgetStates;
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;
@@ -1447,6 +1490,11 @@ export const CHAT_OVERLAY_COMPOSITE: CompositeTypeDef = {
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', feed: 'logic' },
   demo: () => ({ chat: DEMO_CHAT }),
+  // A new message.
+  states: {
+    changed: (now, before) =>
+      fieldChanged(now, before, (f) => (last(f.chat) as { id?: unknown })?.id),
+  },
   settings: [
     ...chatFeedSettings,
     templateSetting(chatLooks('16px')),
@@ -1948,6 +1996,11 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
   type: 'goal',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // The goal moved up.
+  states: {
+    changed: (now, before) =>
+      Number(now.current) > Number(before.current ?? Infinity),
+  },
   // Keeps your own label / target; fills what the goal's events bring.
   demo: (live) => {
     const target = Number(live.target) > 0 ? Number(live.target) : 50;
@@ -2164,6 +2217,14 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
   type: 'subathon',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // Time was added (a second's slack for the clocks).
+  states: {
+    changed: (now, before) => {
+      const a = timerLeft(now.timer);
+      const b = timerLeft(before.timer);
+      return a !== null && b !== null && a > b + 1;
+    },
+  },
   demo: () => ({ timer: demoTimer() }),
   settings: [
     {
@@ -2302,6 +2363,10 @@ export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
   type: 'recent_events',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // A new entry on top.
+  states: {
+    changed: (now, before) => fieldChanged(now, before, (f) => first(f.recent)),
+  },
   demo: () => ({
     recent: [
       { at: 6, name: 'PixelPanda', label: RECENT_LABELS.bits, amount: 500 },
@@ -2376,6 +2441,10 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
   type: 'top_supporters',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // The list changed (names, order or totals).
+  states: {
+    changed: (now, before) => fieldChanged(now, before, (f) => f.top),
+  },
   demo: (live) => ({
     title: has(live.title) ? live.title : 'Top supporters',
     top: [
@@ -2520,6 +2589,10 @@ export const LATEST_EVENT_COMPOSITE: CompositeTypeDef = {
   type: 'latest_event',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // A new event.
+  states: {
+    changed: (now, before) => fieldChanged(now, before, (f) => f.last),
+  },
   demo: (live) => ({
     title: has(live.title) ? live.title : LATEST_TITLES.follow,
     last: { at: 1, name: 'captain_cozy', label: '', amount: 1 },
@@ -2571,6 +2644,15 @@ export const TOP_SUPPORTER_COMPOSITE: CompositeTypeDef = {
   type: 'top_supporter',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // Someone new on top.
+  states: {
+    changed: (now, before) =>
+      fieldChanged(
+        now,
+        before,
+        (f) => (first(f.top) as { name?: unknown })?.name
+      ),
+  },
   demo: (live) => ({
     title: has(live.title) ? live.title : TOP_ONE_TITLES.bits,
     top: [{ name: 'PixelPanda', total: 2500 }],

@@ -173,10 +173,17 @@
     "sectionTextLook": "Text look",
     "cutoutHint": "Layers below this one (in the same group) are see-through inside its box — put it over the spot where OBS shows your game capture. Give it a frame to draw a window around the hole.",
     "sectionImageLook": "Image look",
-    "sectionIdle": "When idle",
-    "labelIdleOpacity": "Opacity",
-    "idleOpacityTip": "How visible the element is while its content says it is idle, for example while the song is paused. Applies to the whole element, frame included.",
-    "labelIdleFade": "Fade (s)"
+    "visNormal": "Normal",
+    "visNormalTip": "How visible the element is normally. Multiplies its opacity above.",
+    "visIdle": "Idle",
+    "visIdleTip": "How visible the element is while its content is idle, for example while no song plays. Idle wins over a change.",
+    "visChangedOn": "Stand out after a change",
+    "visChangedTip": "For a while after a change (a new song, a new follower), show the element at its own level.",
+    "visChanged": "After a change",
+    "visHold": "For (s)",
+    "visFadeIn": "Fade in (s)",
+    "visFadeOut": "Fade out (s)",
+    "visEditorHint": "In the editor, a selected element stays at least {{percent}} % visible."
   },
   "stack": {
     "noCamera": "No camera",
@@ -200,7 +207,7 @@
     "textLook": "Text looks: font, colour, outline, shadow and panel",
     "cutout": "Cut-outs: see-through holes for a game capture behind the overlay",
     "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour",
-    "elementIdle": "When idle: fading an element whose content is idle"
+    "elementVisibility": "Visibility: normal, idle and after a change"
   },
   "addToObs": {
     "header": "Add to OBS",
