@@ -296,21 +296,25 @@ Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched f
 ## Derived colours and colour sources (planned / WIP)
 
 Status: on branch `feature/colour-sources` (2026-12-21, branched from
-`feature/image-colors`), not yet merged. Step 1 (derived colours) is **implemented**
-(see [below](#derived-colours-step-1-as-built)); steps 2–4 are **WIP** (approved by the
-user 2026-12-21, work started). Plan:
+`feature/image-colors`), not yet merged. Steps 1–4 are **implemented** on the branch:
+step 1 [derived colours](#derived-colours-step-1-as-built), step 2
+[colour slots](#colour-slots-step-2-as-built), step 3
+[sampling schemes](#sampling-schemes-step-3-as-built), step 4
+[colour sources](#colour-sources-step-4-as-built). Still open: e2e for the step 2–4
+controls (being run next). Plan:
 [plans/colour-sources.md](../plans/colour-sources.md). (The heading keeps "planned / WIP"
 so existing links to this anchor stay valid.)
 
 - **Derived colours** (step 1, implemented): theme, look and element values can be CSS
   colour formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`),
   computed by `resolveLookVars` into a plain hex colour.
-- **Colour slots** (step 2, WIP): a shared set of colour slots for all themes, with
-  default formulas for the derived ones.
-- **Sampling schemes** (step 3, WIP): turn a picture into a full slot set per scheme
-  (monochrome, two colours, high contrast, …); schemes, targets and snapping live in the
-  picture sampler (`packages/frontend/src/lib/imageColors.ts`).
-- **Colour sources** (step 4, WIP): a source (a widget's picture now, e.g. the
+- **Colour slots** (step 2, implemented): a shared set of colour slots for all themes,
+  with default formulas for the derived ones.
+- **Sampling schemes** (step 3, implemented): turn a picture into a full slot set per
+  scheme (two colours, monochrome, high contrast, vibrant, soft); schemes, targets and
+  snapping live in `packages/shared/src/colorSchemes.ts` (the plan had named the
+  frontend picture sampler `lib/imageColors.ts`, which now only loads and caches).
+- **Colour sources** (step 4, implemented): a source (a widget's picture now, e.g. the
   Spotify cover; screen capture later) recolours the theme for one element or the whole
   project, frames included.
 
@@ -409,6 +413,126 @@ over REST). Controls blessed.
 
 Observed (not a decision): on Kiraya's mid green `#5e825e`, `contrast-color()` gives
 black (WCAG 4.8 vs 4.4 for white).
+
+### Colour slots (step 2, as built)
+
+Commit fb167ec8 on `feature/colour-sources`.
+
+- `COLOR_SLOTS` in `packages/shared/src/looks.ts` — the colour keys every theme shares.
+  Base slots (no default): `backdrop`, `surface`, `frame`, `text`, `accent`. Derived slots
+  with a default formula:
+
+  | Slot          | Default formula                                     |
+  | ------------- | --------------------------------------------------- |
+  | `row`         | `var(--surface)`                                    |
+  | `frame-text`  | `contrast-color(var(--frame))`                      |
+  | `line`        | `color-mix(in oklab, var(--text) 30%, transparent)` |
+  | `muted`       | `color-mix(in oklab, var(--text) 65%, var(--surface))` |
+  | `accent-text` | `contrast-color(var(--accent))`                     |
+  | `track`       | `color-mix(in oklab, var(--text) 25%, transparent)` |
+
+  A derived slot follows its formula until a theme sets a value for it.
+- `themeRaw` / `themeColor` fall back to the slot formula when the theme has no value.
+  `themeDefines(theme, key)` is true when the theme sets the key or the slot formula can
+  be computed over the theme's values; `resolveLookVars` uses it to find which theme a
+  `ref` comes from.
+- `resolveThemeVars` lists every slot in the theme editor. Unset slots show with source
+  `'default'` / `'fallback'` and are drawn paler; a derived slot the theme sets has
+  `boundSource: 'default'`, and the theme editor's reset removes the value (back to the
+  formula).
+- Labels: `looks:colorSlot.<key>` (en/de) — `looks:slot.*` was already used by the
+  frame default slots.
+- Built-ins now ref the slots: built-in frames' `color` refs `frame` (was `border`), the
+  widget panel border refs `line`, `--w-row` refs `row`, the banner text look's colour
+  refs `accent-text`. Themes had not shipped in a release, so the `border` → `frame`
+  rename has no migration.
+- Help: `looks.md` `{#colour-slots}` (en/de).
+
+### Sampling schemes (step 3, as built)
+
+Commit 02039f8c on `feature/colour-sources`.
+
+**`packages/shared/src/colorSchemes.ts`** (new; re-exported from `@vspark/shared/looks`):
+
+- `pictureColors(px)` — the picture's colours: pixels counted in 4-bit boxes, converted to
+  OKLab, merged when closer than ΔE 0.045, kept when their share is ≥ 0.3 %.
+- Main colour: highest share × chroma. Accent: by chroma with lightness near 0.65;
+  skin-like warm low-chroma colours count ×0.3; a hue ≥ 40° from the main colour is
+  preferred.
+- `COLOR_SCHEMES`: `two-colours` (default), `monochrome`, `high-contrast`, `vibrant`,
+  `soft`.
+- Per slot role (ink / accent / paint) a target gets hue and chroma from the picture and
+  lightness from the theme; high contrast pushes text and backdrop / surface / row to the
+  ends. Each target snaps to the nearest picture colour within a per-scheme OKLab ΔE.
+  Surfaces that are apart in the theme stay apart. Slots the theme writes as formulas are
+  computed over the new colours, then snapped. Readability is re-checked (text/surface,
+  frame-text/frame, accent-text/accent, muted/surface, accent/surface) by moving
+  lightness. The theme's alpha per slot is kept.
+
+**`looks.ts`:**
+
+- `themePictureColors(theme, pic, scheme)` — the slot set for one theme; base slots the
+  theme lacks start from built-in defaults (`PICTURE_FALLBACK`).
+- `themesWithColors(themes, Map<themeId, slots>)` — themes with their colour slots
+  overridden; adds a stand-in theme `PICTURE_THEME_ID` (`'@picture'`) at the bottom so
+  built-in looks are recoloured too. Non-colour theme values stored under a slot name are
+  left alone.
+
+**Frontend `lib/imageColors.ts`:** `loadPictureColors` / `knownPictureColors` (cached per
+picture).
+
+Observed (not a decision): checked by hand on 13 real covers in a light theme (Kiraya)
+and a dark theme; the skin-tone accent problem of the older `ImageColors` palette does not
+occur with these schemes.
+
+### Colour sources (step 4, as built)
+
+Commit 99f13f44 on `feature/colour-sources`.
+
+**Project-wide setting.** Per-project document `look_settings` (migration 065, id
+`ls:<projectId>`): `colourSource` (element id or `null`) and `colourScheme`. Backend mesh
+guard `guardLookSettings`, a sync resource, and a table in the project archive. Shared:
+`LookSettingsDoc`, `lookSettingsId`, `defaultLookSettings`.
+
+**Per element.** `config.colours = { follow: 'project' | 'theme' | 'own', scheme }`, read
+with `elementColoursOf`.
+
+**Where a picture comes from.** `CompositeTypeDef.picture?: (fields) => string | null`
+(shared composites; also in the plugin SDK `index.d.ts` / README — the SDK README now also
+lists the slot names usable with `themeVar`). Image layers report their image.
+
+**Frontend — `components/looks/pictureColors.tsx`:**
+
+- `ThemeColorsContext` (a Map of recoloured slots, or `null`); `useThemesWithColors` is
+  used by `useEffectiveLook` (`LookView`), so every look below reads the recoloured
+  themes.
+- `ElementColors` — `FramedContent` wraps frame + content in it; the tree is the same for
+  every setting, so the content does not remount when the setting changes.
+- `ElementPictureContext` + `useReportPicture` — a `FeedLayer` reports its type's
+  picture, image layers their image.
+- `ProjectColors` at the top-level `ComposeLayerStack` (when `includeChain` is empty);
+  included scenes inherit it.
+- `useLayerPicture` — uses demo data in the editor.
+- Changes blend over `BLEND_MS` = 1000 in OKLab, in 40 ms steps (`blendColors`).
+
+**UI — `components/looks/ColorSourceSettings.tsx`:** `ProjectColorSource` at the top of
+the Looks dock (`vs-looks-colour-source-element`, `vs-looks-colour-source-scheme`);
+`ElementColorsSection` in element properties for frame-capable kinds
+(`vs-layer-colours-follow`, `vs-layer-colours-scheme`). Help `looks.md`
+`{#colour-sources}` (en/de).
+
+**Plugins.** The Spotify plugin (separate repo, local branch `feature/theme-values`, not
+pushed) declares `picture` = the cover on its song overlays. Pending: removing the
+"Album colours" toggle from the user's local Kiraya theme's Spotify Code looks (see
+[Image colours in looks](#image-colours-in-looks)).
+
+**Tests (steps 2–4).** shared `test/colorSchemes.test.ts`, `test/looks.test.ts` (slots);
+backend `test/look.settings.test.ts`; frontend `test/pictureColors.test.tsx`. e2e for the
+new controls not yet written/run.
+
+Observed (not a decision, 2026-12-21): the shared coverage gate (branches 90 %) fails at
+about 85.9 %. It was already under 90 % before this branch (`models.ts` and
+`clipPlayback.ts` at 0 % branches); `colorFormula.ts` is at about 72 % branches.
 
 ## Variables found in code (phase 5)
 
@@ -726,3 +850,5 @@ collapse).
 Widget default frames: shared `test/widgetLooks.test.ts`, frontend
 `test/widgetThemeDefaults.test.ts`, `test/kindLabel.test.tsx`; e2e
 `cov-element-frames.spec.ts` (widget type frame default step).
+Colour sources (steps 1–4): see [Derived colours](#derived-colours-step-1-as-built) and
+[Colour sources](#colour-sources-step-4-as-built).

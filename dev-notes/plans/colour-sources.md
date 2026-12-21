@@ -1,8 +1,12 @@
 # Plan: Derived colours, colour slots and colour sources
 
-> **Status:** in progress — step 1 (derived colours) done on the branch (9c660c31, 2cf00e9e,
-> 526207ab, bda4731e; not merged); steps 2–4 (colour slots, sampling schemes, colour
-> sources) approved by the user 2026-12-21 and in progress (WIP)
+> **Status:** steps 1–4 implemented on the branch, not merged — step 1 (derived colours:
+> 9c660c31, 2cf00e9e, 526207ab, bda4731e), step 2 (colour slots: fb167ec8), step 3
+> (sampling schemes: 02039f8c), step 4 (colour sources: 99f13f44). Still open: e2e for
+> the new step 2–4 controls (being run next); removing the "Album colours" toggle from
+> the user's local Kiraya theme. As built: [looks.md](../modules/looks.md#derived-colours-and-colour-sources-planned--wip).
+> Note (as built): schemes / targets / snapping ended up in `packages/shared/src/colorSchemes.ts`;
+> `lib/imageColors.ts` only loads and caches a picture's colours.
 > Branch: `feature/colour-sources` (from `feature/image-colors`)
 
 ## Goal
