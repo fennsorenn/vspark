@@ -26,6 +26,10 @@ import { TEXT_SANITIZE_OPTS } from './textSanitize';
 /** htm bound to React.createElement — JSX-ish templates with no build step. */
 export const html = htm.bind(createElement);
 
+/** Whether the time helpers (`Countdown`, `Progress`) keep ticking: a
+ *  still preview (a look card not hovered) draws them once. */
+export const FeedClockContext = createContext(true);
+
 /** Host-provided component for feed templates: renders a per-field HTML blob
  *  (e.g. the chat `html` field with emote <img>s) safely. Templates inject raw
  *  HTML only through this; everything else is authored as JSX-ish markup and
@@ -102,11 +106,12 @@ export function Countdown({
       ? endsAt - (Date.now() / 1000 + skew)
       : frozen;
   const [, setTick] = useState(0);
+  const ticking = useContext(FeedClockContext);
   useEffect(() => {
-    if (!running || typeof endsAt !== 'number') return;
+    if (!ticking || !running || typeof endsAt !== 'number') return;
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
-  }, [running, endsAt]);
+  }, [ticking, running, endsAt]);
   if (typeof children === 'function') {
     const seconds = Math.max(0, left());
     const info: CountdownInfo = {
@@ -218,11 +223,12 @@ export function Progress({
 }) {
   const [, setTick] = useState(0);
   const playing = state?.isPlaying === true;
+  const ticking = useContext(FeedClockContext);
   useEffect(() => {
-    if (!playing) return;
+    if (!ticking || !playing) return;
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
-  }, [playing, state?.startedAt]);
+  }, [ticking, playing, state?.startedAt]);
   if (typeof children === 'function')
     return (
       (children as (p: ProgressInfo) => ReactNode)(

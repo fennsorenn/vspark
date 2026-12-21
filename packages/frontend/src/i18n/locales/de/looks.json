@@ -105,7 +105,8 @@
     "newLookName": "Neuer {{kind}}",
     "lookTip": "{{kind}}-Design — klicken zum Bearbeiten, auf ein Element ziehen, um es zu verwenden",
     "ownThemeName": "Meine Designs",
-    "newLookTip": "Diesem Theme ein Design einer Art hinzufügen"
+    "newLookTip": "Diesem Theme ein Design einer Art hinzufügen",
+    "sampleText": "Beispieltext"
   },
   "kind": {
     "frame": "Rahmen",

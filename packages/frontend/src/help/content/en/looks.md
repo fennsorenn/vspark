@@ -101,11 +101,18 @@ opacity: .5; }`.
 The **Looks** tab of the bottom dock lists your project's themes, each with
 its looks, and below them the built-in looks. A theme's looks are grouped by
 what they are for — frames, text, images and each widget type get their own
-row. Click a theme or a look to edit it on the right; select a layer again to
-get its settings back.
+section; a plugin's widgets carry the plugin's name ("Spotify · Now
+playing"). Click a section's title to fold it away; the dock remembers which
+ones are folded.
+
+Each look is a card with a small preview: a frame around a sample picture,
+text or an image in the look, a widget with its demo data inside the frame
+the look is made for. Previews stand still until you point at them, then
+they move. Click a card to edit the look on the right; select a layer again
+to get its settings back.
 
 A theme can bring looks for a plugin's widgets (for example a *Now playing*
-for Spotify). Without that plugin they stay in the theme, in a row marked
+for Spotify). Without that plugin they stay in the theme, in a section marked
 **plugin not installed**; once the plugin is installed they work and its
 widgets can use them.
 

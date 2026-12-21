@@ -107,13 +107,21 @@ Rahmen tragen `data-idle`, sodass auch das CSS eines Rahmens reagieren kann:
 Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,
 jedes mit seinen Designs, und darunter die mitgelieferten Designs. Die Designs
 eines Themes sind danach gruppiert, wofür sie sind – Rahmen, Text, Bilder und
-jede Widget-Art bekommen eine eigene Zeile. Klicke ein Theme oder ein Design,
-um es rechts zu bearbeiten; wähle wieder eine Ebene, um ihre Einstellungen
+jede Widget-Art bekommen einen eigenen Abschnitt; die Widgets eines Plugins
+tragen den Namen des Plugins („Spotify · Now playing“). Klicke den Titel eines
+Abschnitts, um ihn einzuklappen; die Leiste merkt sich, welche eingeklappt
+sind.
+
+Jedes Design ist eine Karte mit kleiner Vorschau: ein Rahmen um ein
+Beispielbild, Text oder ein Bild im Design, ein Widget mit seinen Demodaten
+in dem Rahmen, für den das Design gemacht ist. Die Vorschauen stehen still,
+bis du auf sie zeigst; dann bewegen sie sich. Klicke eine Karte, um das
+Design rechts zu bearbeiten; wähle wieder eine Ebene, um ihre Einstellungen
 zurückzubekommen.
 
 Ein Theme kann Designs für die Widgets eines Plugins mitbringen (zum Beispiel
-ein *Now playing* für Spotify). Ohne das Plugin bleiben sie im Theme, in einer
-Zeile mit **Plugin nicht installiert**; sobald das Plugin installiert ist,
+ein *Now playing* für Spotify). Ohne das Plugin bleiben sie im Theme, in einem
+Abschnitt mit **Plugin nicht installiert**; sobald das Plugin installiert ist,
 funktionieren sie und seine Widgets können sie verwenden.
 
 Die Reihenfolge der Themes zählt: Die Design-Listen zeigen die Designs des
