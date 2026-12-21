@@ -54,31 +54,33 @@ test('cov-color-formulas: colours derived from other colours', async ({
   await page.locator('.vs-looks-new-theme').click();
   await answerPrompt(page, 'Derived');
   await expect(page.locator('.vs-theme-name')).toHaveValue('Derived');
-  await addColor(page, 'accent');
-  await addColor(page, 'line');
+  await addColor(page, 'brand');
+  await addColor(page, 'edge');
 
-  // ── The theme's line: the accent, adjusted ──
-  await page.locator('.vs-look-var-fx').nth(1).click();
+  // ── The theme's edge: the brand colour, adjusted ──
+  // The value's row (the standard colours are listed too).
+  const edge = page.locator('span[title="edge"]').locator('xpath=../..');
+  await edge.locator('.vs-look-var-fx').click();
   const panel = page.locator('.vs-color-adjust');
   await expect(panel).toBeVisible();
-  await panel.locator('.vs-color-adjust-base').selectOption('var(--accent)');
+  await panel.locator('.vs-color-adjust-base').selectOption('var(--brand)');
   await panel.locator('.vs-color-adjust-saturation').fill('120');
   await panel.locator('.vs-color-adjust-hue').fill('30');
   await panel.locator('.vs-color-adjust-opacity').fill('80');
-  await panel.locator('.vs-color-adjust-mix').selectOption('var(--accent)');
+  await panel.locator('.vs-color-adjust-mix').selectOption('var(--brand)');
   await panel.locator('.vs-color-adjust-mix-amount').fill('40');
   await panel.locator('.vs-color-adjust-reset').click();
   await panel.locator('.vs-color-adjust-cancel').click();
   await expect(panel).toHaveCount(0);
-  await page.locator('.vs-look-var-adjust').click();
-  await panel.locator('.vs-color-adjust-base').selectOption('var(--accent)');
+  await edge.locator('.vs-look-var-adjust').click();
+  await panel.locator('.vs-color-adjust-base').selectOption('var(--brand)');
   await panel.locator('.vs-color-adjust-lightness').fill('-10');
   await panel.locator('.vs-color-adjust-apply').click();
-  const formula = page.locator('.vs-look-var-formula');
+  const formula = edge.locator('.vs-look-var-formula');
   await expect(formula).toHaveValue(
-    'oklch(from var(--accent) calc(l - 0.1) c h)'
+    'oklch(from var(--brand) calc(l - 0.1) c h)'
   );
-  await expect(page.locator('.vs-look-var-result')).toHaveAttribute(
+  await expect(edge.locator('.vs-look-var-result')).toHaveAttribute(
     'title',
     /^#[0-9a-f]{6}$/
   );
@@ -86,16 +88,16 @@ test('cov-color-formulas: colours derived from other colours', async ({
   // A formula that can't be worked out says why.
   await formula.fill('var(--nope)');
   await formula.press('Enter');
-  await expect(page.locator('.vs-look-var-error')).toContainText('nope');
-  await formula.fill('contrast-color(var(--accent))');
+  await expect(edge.locator('.vs-look-var-error')).toContainText('nope');
+  await formula.fill('contrast-color(var(--brand))');
   await formula.press('Enter');
-  await expect(page.locator('.vs-look-var-error')).toHaveCount(0);
-  await expect(page.locator('.vs-look-var-result')).toHaveAttribute(
+  await expect(edge.locator('.vs-look-var-error')).toHaveCount(0);
+  await expect(edge.locator('.vs-look-var-result')).toHaveAttribute(
     'title',
     /^#(000000|ffffff)$/
   );
   // Back to a plain colour: the one it shows.
-  await page.locator('.vs-look-var-fx').nth(1).click();
+  await edge.locator('.vs-look-var-fx').click();
   await expect(formula).toHaveCount(0);
 
   // ── An element's colour as a formula (read back over REST) ──
