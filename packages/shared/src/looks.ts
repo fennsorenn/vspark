@@ -827,6 +827,58 @@ export function resolveColourSet(
   return { set: null, ...colourSetColours({ vars: {} }, own, null)! };
 }
 
+/** The source id a theme's colours get when they move into a set (an
+ *  older theme, a theme file from before colour sets). */
+export const COLOURS_SOURCE_ID = 'colours';
+
+/** A theme's colour values split off into a colour set (user decision
+ *  2026-12-21: a theme's default set replaces its colour values). Null when
+ *  the theme has no colour values. `vars`: the theme's values without them;
+ *  `set`: the new set's variables (explicit, its colours as they were). */
+export function themeColoursAsSet(
+  vars: VarDecls
+): { vars: VarDecls; set: VarDecls } | null {
+  const rest: VarDecls = {};
+  const colours: VarDecls = {};
+  for (const [k, d] of Object.entries(vars ?? {})) {
+    if (d && d.type === 'color') colours[k] = d;
+    else rest[k] = d;
+  }
+  if (!Object.keys(colours).length) return null;
+  return { vars: rest, set: { ...colourSetSettingDecls(), ...colours } };
+}
+
+/** A theme file from before colour sets: its colour values become a set,
+ *  the theme's default and fallback. A newer file comes back as it is. */
+export function upgradeThemeFile<
+  F extends Pick<ThemeFile, 'vars' | 'defaults' | 'looks'>,
+>(file: F, setName = 'Colours'): F {
+  if (file.defaults?.[COLOURS_DEFAULT] || file.defaults?.[COLOURS_FALLBACK])
+    return file;
+  const split = themeColoursAsSet(file.vars);
+  if (!split) return file;
+  return {
+    ...file,
+    vars: split.vars,
+    defaults: {
+      ...file.defaults,
+      [COLOURS_DEFAULT]: COLOURS_SOURCE_ID,
+      [COLOURS_FALLBACK]: COLOURS_SOURCE_ID,
+    },
+    looks: [
+      {
+        sourceId: COLOURS_SOURCE_ID,
+        kind: COLOUR_SET_KIND,
+        name: setName,
+        template: '',
+        css: '',
+        vars: split.set,
+      },
+      ...(file.looks ?? []),
+    ],
+  };
+}
+
 /** `themes` with a set's colours as every theme's colour values: what
  *  resolution reads (looks follow colours by `ref`). */
 export function themesWithSetColours(

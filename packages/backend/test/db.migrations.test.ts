@@ -226,14 +226,14 @@ describe('Migration runner — idempotency', () => {
     expect(countAfter).toBe(countBefore);
   });
 
-  it('all 65 migrations are recorded in _migrations after a full run', () => {
+  it('all 66 migrations are recorded in _migrations after a full run', () => {
     const count = (
       getDb()
         .prepare('SELECT COUNT(*) AS cnt FROM _migrations')
         .all() as { cnt: number }[]
     )[0].cnt;
-    // One row per registered migration; 065 is the latest.
-    expect(count).toBe(65);
+    // One row per registered migration; 066 is the latest.
+    expect(count).toBe(66);
   });
 
   it('each migration name appears exactly once in _migrations', () => {
