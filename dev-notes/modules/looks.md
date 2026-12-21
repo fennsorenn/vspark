@@ -340,6 +340,41 @@ Decisions (copied from the plan's constraints):
   `ref`, never by name. So `var(--x)` in a theme value means that theme's `x`; in a look
   or element value it means the look's own `x`.
 
+### Colour sets (planned)
+
+Status: **planned** (2026-12-21), not started. A reshape of steps 2–4 above. Plan:
+[plans/colour-sets.md](../plans/colour-sets.md) (being written by the main session).
+Until it lands, the step 2–4 "as built" sections below still describe the code on
+`feature/colour-sources` accurately: the project-wide `look_settings` doc (migration 065),
+element `config.colours`, and `ProjectColors` / `ElementColors` are what exists today; the
+reshape is planned to replace them.
+
+User decisions:
+
+- **Decided (user, 2026-12-21):** colour sets become a kind of look, like frame looks and
+  text looks.
+- **Decided (user, 2026-12-21):** a theme has a default colour set. It replaces the
+  theme's colour values; it is not a second place to store them. Fonts, sizes and spacing
+  stay theme values.
+- **Decided (user, 2026-12-21):** looks declare a colour-set property, which usually falls
+  back to the theme's default colour set.
+- **Decided (user, 2026-12-21):** widgets / elements can switch to a different colour set
+  and can override individual colours.
+- **Decided (user, 2026-12-21):** the picture source is a property of the colour set, using
+  portable source kinds: none, this element's picture, a project-wide picture a plugin
+  publishes (e.g. Spotify's current cover), an image file in the theme, later screen
+  capture. A specific element id is only an element-level override.
+- **Decided (user, 2026-12-21):** colour schemes split into **harmony** (mono, two colours,
+  adjacent, triad, tetrad) and **intensity** (balanced, high contrast, vibrant, soft).
+  Harmonies act as templates fitted onto the picture's existing colours (sampled, not
+  constructed at fixed hue angles); given a base colour instead of a picture they also
+  work for non-sampled colour sets.
+- Future idea (user, 2026-12-21, not planned): 3D scene lights as another consumer of
+  colour sets.
+
+Open (awaiting an example sheet from the user): where the 3rd / 4th harmony colours go —
+into existing slots, or new `accent-2` / `accent-3` slots with defaults.
+
 ### Derived colours (step 1, as built)
 
 Commits 9c660c31, 2cf00e9e, 526207ab, bda4731e on `feature/colour-sources`.
