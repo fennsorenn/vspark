@@ -54,6 +54,13 @@ colours; looks and elements pick a set; everything about where colours come from
   not onto existing slots. The Kiraya Fern theme defaults to the monochrome harmony so it
   looks as it does now, but its looks link `accent-2` / `accent-3` where a second or
   third accent fits, so picking another harmony shows them.
+- **[decided]** (user, 2026-12-21, after a sheet of six placements on the real Kiraya CSS)
+  Kiraya links `accent-2` to its frame outlines and window buttons ("V1"); title, window
+  fill and content stay on `accent`. Where `accent-3` goes in Kiraya is still open.
+- **[observed]** The backdrop and the window fill can be written as formulas of an accent
+  that match Kiraya's current values under monochrome (`color-mix(in oklab, accent 9%,
+  surface)` ≈ #eef3ea; `oklch(from accent 0.817 c calc(h - 11))` ≈ #b2cda2), if a later
+  step wants them to follow a harmony.
 - **[proposed]** (Claude, not yet confirmed) In a set with fixed colours, monochrome
   makes `accent-2` / `accent-3` equal to `accent`; other harmonies build them from the
   accent's hue. This is what keeps Kiraya unchanged under monochrome.
