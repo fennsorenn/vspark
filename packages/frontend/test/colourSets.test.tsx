@@ -74,12 +74,19 @@ vi.mock('../src/lib/imageColors', async (orig) => {
 });
 
 let FIELDS: Record<string, unknown> = {};
+vi.mock('../src/mesh/looks', async (orig) => ({
+  ...(await orig<typeof import('../src/mesh/looks')>()),
+  useLooks: () => LOOKS,
+  useThemes: () => [THEME],
+}));
 vi.mock('../src/mesh/runtime', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/runtime')>()),
   useFeedFields: () => FIELDS,
 }));
 
+const { useEditorStore } = await import('../src/store/editorStore');
 const {
+  useSetThumbnailColours,
   SourcePictures,
   ElementColours,
   ElementPictureContext,
@@ -221,6 +228,49 @@ describe('a set following a plugin’s picture source', () => {
     );
     expect(bb).toBeGreaterThanOrEqual(rr!);
     unregisterCompositeContributions('demo');
+  });
+});
+
+describe('a set’s thumbnail (user decision 2026-12-22)', () => {
+  function Thumb({ id }: { id: string }) {
+    const { colours, dynamic } = useSetThumbnailColours(
+      LOOKS.find((l) => l.id === id)!
+    );
+    return (
+      <span data-testid="s">
+        {colours.surface}
+        {dynamic ? ' dynamic' : ''}
+      </span>
+    );
+  }
+  it('a set following a plugin source shows its live colours, else its fallback’s', async () => {
+    const { registerPictureSource, unregisterCompositeContributions } =
+      await import('@vspark/shared/composites');
+    registerPictureSource('demo', {
+      id: 'demo_song',
+      name: 'song',
+      picture: (f) => (f.cover as string | undefined) ?? null,
+    });
+    useEditorStore.setState({ projectId: 'p' });
+    FIELDS = {};
+    const r = render(<Thumb id="song" />);
+    await settle();
+    expect(text(r)).toBe('#400000 dynamic');
+    FIELDS = { cover: 'blue.png' };
+    r.rerender(<Thumb id="song" />);
+    await settle();
+    await settle();
+    const [rr, , bb] = [1, 3, 5].map((i) =>
+      parseInt(text(r)!.slice(i, i + 2), 16)
+    );
+    expect(bb).toBeGreaterThanOrEqual(rr!);
+    expect(text(r)).toMatch(/ dynamic$/);
+    unregisterCompositeContributions('demo');
+  });
+  it('a fixed set: its own colours, no tag; the element’s picture: tagged', () => {
+    expect(text(render(<Thumb id="blue" />))).toBe('#000040');
+    const r = render(<Thumb id="cover" />);
+    expect(r.getAllByTestId('s').at(-1)!.textContent).toMatch(/ dynamic$/);
   });
 });
 

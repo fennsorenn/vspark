@@ -23,12 +23,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
-import {
-  COLOUR_SET_KIND,
-  colourSetColours,
-  lookFrameOf,
-  type Look,
-} from '@vspark/shared/looks';
+import { COLOUR_SET_KIND, lookFrameOf, type Look } from '@vspark/shared/looks';
 import {
   compileTemplate,
   FeedClockContext,
@@ -38,6 +33,7 @@ import {
 import { useLooks } from '../../mesh/looks';
 import { LookView, useLookCode } from './LookView';
 import { PALETTE } from './ColourSetEditor';
+import { useSetThumbnailColours } from './colourSets';
 
 /** The stage a preview is drawn on, before scaling. */
 const STAGE_W = 560;
@@ -117,11 +113,12 @@ function WidgetSample({ look }: { look: Look }) {
 
 /** A colour set: its colours as a palette (fixed, ignoring any source). */
 function SetSample({ look }: { look: Look }) {
-  const colours =
-    colourSetColours(look, undefined, null, { asStatic: true })?.colours ?? {};
+  const { t } = useTranslation('looks');
+  const { colours, dynamic } = useSetThumbnailColours(look);
   return (
     <div
       style={{
+        position: 'relative',
         width: '100%',
         height: '100%',
         display: 'grid',
@@ -132,6 +129,26 @@ function SetSample({ look }: { look: Look }) {
       {PALETTE.map((k) => (
         <div key={k} style={{ background: colours[k] }} />
       ))}
+      {dynamic && (
+        // Tells dynamic sets apart (user decision 2026-12-22); drawn at the
+        // stage's size, so it reads at card size.
+        <span
+          style={{
+            position: 'absolute',
+            left: 16,
+            top: 16,
+            padding: '6px 18px',
+            borderRadius: 999,
+            background: 'rgba(0, 0, 0, 0.72)',
+            color: '#fff',
+            font: '600 40px/1.1 system-ui, sans-serif',
+            letterSpacing: 0.5,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+          }}
+        >
+          {t('colourSet.modes.dynamic')}
+        </span>
+      )}
     </div>
   );
 }

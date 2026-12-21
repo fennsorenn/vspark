@@ -139,7 +139,9 @@ colours that are really in the picture, and your sliders still decide how
 light and strong each part is. A new picture blends in over about a
 second. While there is no picture (no song playing, the plugin not
 installed) the set uses its **Without picture** set, else the theme's
-**Fallback set**.
+**Fallback set**. In the Looks dock and when picking a set, dynamic sets
+carry a **Dynamic** tag; one following a plugin's picture shows the colours
+it has right now.
 
 **Which set is used** — the nearest one wins:
 

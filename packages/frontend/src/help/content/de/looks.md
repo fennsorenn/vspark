@@ -147,7 +147,10 @@ anderen aus Farben, die wirklich im Bild vorkommen, und deine Regler
 bestimmen weiter, wie hell und kräftig jeder Teil ist. Ein neues Bild wird
 in etwa einer Sekunde eingeblendet. Solange es kein Bild gibt (kein Song
 läuft, das Plugin ist nicht installiert), nutzt das Set sein Set **Ohne
-Bild**, sonst das **Ersatzset** des Themes.
+Bild**, sonst das **Ersatzset** des Themes. Im Looks-Dock und bei der
+Auswahl eines Sets tragen dynamische Sets die Markierung **Dynamisch**;
+eines, das dem Bild eines Plugins folgt, zeigt die Farben, die es gerade
+hat.
 
 **Welches Set gilt** – das nächste gewinnt:
 

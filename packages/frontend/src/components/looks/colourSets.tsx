@@ -28,7 +28,9 @@ import {
 } from '@vspark/shared/composites';
 import {
   ELEMENT_PICTURE,
+  colourSetColours,
   colourSetSettings,
+  isDynamicSet,
   computeColor,
   lookColourSetId,
   resolveColourSet,
@@ -42,6 +44,8 @@ import {
 import type { ComposeLayerRecord } from '../../api/client';
 import { compositeOf } from '../../mesh/composites';
 import { useFeedFields } from '../../mesh/runtime';
+import { useLooks, useThemes } from '../../mesh/looks';
+import { useEditorStore } from '../../store/editorStore';
 import { knownPictureColors, loadPictureColors } from '../../lib/imageColors';
 
 /** A colour-set choice (`config.colours` of an element, group or scene):
@@ -228,23 +232,22 @@ const SourcePicturesContext = createContext<
   ReadonlyMap<string, PictureColor[] | null>
 >(new Map());
 
-/** Each picture source's picture, worked out from the project's feed
- *  fields; the colours of the last picture stay while a new one loads. */
-export function SourcePictures({
-  projectId,
-  children,
-}: {
-  projectId: string | undefined;
-  children: ReactNode;
-}) {
+/** Each picture source's picture colours (by id; null: none now), worked
+ *  out from the project's feed fields; the colours of the last picture
+ *  stay while a new one loads. */
+export function useSourcePictures(
+  projectId: string | null | undefined
+): ReadonlyMap<string, PictureColor[] | null> {
   const version = useSyncExternalStore(
     onPictureSourcesChange,
     pictureSourcesSnapshot
   );
-  const fields = useFeedFields(projectId, '\u0000no-own-fields');
+  const fields = useFeedFields(projectId ?? undefined, '\u0000no-own-fields');
   const urls = useMemo(() => {
     void version;
     const out: [string, string | null][] = [];
+    // No project (or not wanted): nothing to follow.
+    if (!projectId) return out;
     for (const def of Object.values(PICTURE_SOURCES)) {
       let url: string | null = null;
       try {
@@ -255,7 +258,7 @@ export function SourcePictures({
       out.push([def.id, url]);
     }
     return out;
-  }, [fields, version]);
+  }, [fields, version, projectId]);
   const key = JSON.stringify(urls);
   const [pics, setPics] = useState<ReadonlyMap<string, PictureColor[] | null>>(
     () => new Map()
@@ -284,11 +287,56 @@ export function SourcePictures({
       live = false;
     };
   }, [key]);
+  return pics;
+}
+
+/** Provides `useSourcePictures` to the stage below. */
+export function SourcePictures({
+  projectId,
+  children,
+}: {
+  projectId: string | undefined;
+  children: ReactNode;
+}) {
+  const pics = useSourcePictures(projectId);
   return (
     <SourcePicturesContext.Provider value={pics}>
       {children}
     </SourcePicturesContext.Provider>
   );
+}
+
+/** What a colour set shows now, for its thumbnail (no element around): a
+ *  set following a plugin's picture source its live colours — the
+ *  picture's, or its fallback's while there is none; any other set its own
+ *  (a set following the element's picture: as set by hand). */
+export function useSetThumbnailColours(set: Look): {
+  colours: Record<string, string>;
+  dynamic: boolean;
+} {
+  const looks = useLooks();
+  const themes = useThemes();
+  const projectId = useEditorStore((st) => st.projectId);
+  const settings = colourSetSettings(set.vars);
+  const dynamic = isDynamicSet(settings);
+  const live = dynamic && settings.source !== ELEMENT_PICTURE;
+  const pics = useSourcePictures(live ? projectId : null);
+  const colours = useMemo(() => {
+    if (!live)
+      return (
+        colourSetColours(set, undefined, null, { asStatic: true })?.colours ??
+        {}
+      );
+    return resolveColourSet(set.id, undefined, {
+      looks,
+      themes,
+      picture: (s) => {
+        const src = colourSetSettings(s.vars).source;
+        return src === ELEMENT_PICTURE ? null : (pics.get(src) ?? null);
+      },
+    }).colours;
+  }, [set, live, looks, themes, pics]);
+  return { colours, dynamic };
 }
 
 /** The colours `look` uses here (its set through the chain, a picture,
