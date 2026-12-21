@@ -293,6 +293,46 @@ Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched f
   [composites.md](composites.md#plugin-sdk-and-first-user).
 - Still open: whether built-in looks or themes should adopt image colours (no decision).
 
+## Derived colours and colour sources (planned / WIP)
+
+Status: **WIP** on branch `feature/colour-sources` (2026-12-21, branched from
+`feature/image-colors`). Step 1 (derived colours) is in progress; steps 2–4 are
+**planned**. Plan: [plans/colour-sources.md](../plans/colour-sources.md). Nothing here is
+built yet; the outline below is the plan's intent, not running code.
+
+- **Derived colours** (step 1, WIP): theme, look and element values can be CSS colour
+  formulas (relative colours, `color-mix()`, `contrast-color()`, `var()`), computed by
+  `resolveLookVars` into a plain hex colour.
+- **Colour slots** (step 2, planned): a shared set of colour slots for all themes, with
+  default formulas for the derived ones.
+- **Sampling schemes** (step 3, planned): turn a picture into a full slot set per scheme
+  (monochrome, two colours, high contrast, …).
+- **Colour sources** (step 4, planned): a source (a widget's picture now, e.g. the
+  Spotify cover; screen capture later) recolours the theme for one element or the whole
+  project, frames included.
+
+Decisions (copied from the plan's constraints):
+
+- **Decided** (user, 2026-12-21): recolouring overrides the theme values a look follows
+  (by `ref`); looks need no changes. Colours a look hardcodes stay.
+- **Decided** (user, 2026-12-21): frames take the picked colours too; the base set of
+  colour slots is large enough to colour a frame fully.
+- **Decided** (user, 2026-12-21): every element can use it; there is also a project-wide
+  switch so the whole theme follows a colour source. Sources are open-ended: a widget's
+  picture now (Spotify cover), screen capture later.
+- **Decided** (user, 2026-12-21): derived colours — theme, look and element values can be
+  formulas of other values, written in CSS syntax (relative colours
+  `oklch(from var(--accent) calc(l - 0.1) c h)`, `color-mix()`, `contrast-color()`),
+  computed by vspark itself (not left to the browser). A formula can live in its own
+  value or directly in a setting.
+- **Decided** (user, 2026-12-21): sampling — from a few base colours, the targets for the
+  other slots come from lightness (etc.) adjustments; each target snaps to a close colour
+  actually in the picture, else stays the target. Several schemes to pick from
+  (monochrome, two colours, high contrast, …).
+- **Decided** (user, 2026-12-16): a look follows a theme value only through an explicit
+  `ref`, never by name. So `var(--x)` in a theme value means that theme's `x`; in a look
+  or element value it means the look's own `x`.
+
 ## Variables found in code (phase 5)
 
 - `discoverVars(code)` finds CSS declarations `--x: v;` (optionally annotated
