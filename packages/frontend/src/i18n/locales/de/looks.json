@@ -77,7 +77,8 @@
     "boundLook": "Aus dem Design: {{value}}",
     "boundNone": "Nicht gesetzt",
     "resetTo": "Klicken, um zurückzusetzen auf: {{bound}}",
-    "resetLook": "Klicken, um wieder dem Theme oder dem Standard des Designs zu folgen"
+    "resetLook": "Klicken, um wieder dem Theme oder dem Standard des Designs zu folgen",
+    "boundSlot": "Standardformel: {{value}}"
   },
   "lengthTip": "Eine Größe: an eine reine Zahl wird px angehängt; em, %, rem und andere Einheiten gehen auch.",
   "noImage": "(kein Bild)",
@@ -188,7 +189,8 @@
     "frame": "Rahmen",
     "frameLook": "Rahmen",
     "frameNoPref": "Keine Vorgabe",
-    "frameTip": "Der Rahmen, für den dieses Design gemacht ist. Elemente, deren Rahmen auf „Vom Design“ steht, tragen ihn; die Werte darunter füllen den Rahmen aus."
+    "frameTip": "Der Rahmen, für den dieses Design gemacht ist. Elemente, deren Rahmen auf „Vom Design“ steht, tragen ihn; die Werte darunter füllen den Rahmen aus.",
+    "slotsHint": "Die Standardfarben (blasser: hier nicht gesetzt) teilen sich alle Themes, damit eingebaute Designs und Bildfarben sie nutzen können. Abgeleitete folgen ihrer Formel, bis du sie setzt."
   },
   "remove": {
     "title": "Noch in Verwendung",
@@ -304,5 +306,18 @@
       "value": "Kein gültiger Wert: {{detail}}"
     },
     "help": "So funktionieren Farbformeln"
+  },
+  "colorSlot": {
+    "backdrop": "Hintergrund",
+    "surface": "Fläche",
+    "row": "Zeile",
+    "frame": "Rahmen",
+    "frame-text": "Text auf dem Rahmen",
+    "line": "Linie",
+    "text": "Text",
+    "muted": "Gedämpfter Text",
+    "accent": "Akzent",
+    "accent-text": "Text auf dem Akzent",
+    "track": "Leere Leiste"
   }
 }

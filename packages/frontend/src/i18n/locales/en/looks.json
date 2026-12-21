@@ -77,7 +77,8 @@
     "boundLook": "From the look: {{value}}",
     "boundNone": "Not set",
     "resetTo": "click to go back to: {{bound}}",
-    "resetLook": "click to follow the theme or the look's default again"
+    "resetLook": "click to follow the theme or the look's default again",
+    "boundSlot": "Standard formula: {{value}}"
   },
   "lengthTip": "A size: a plain number gets px added; em, %, rem and other units work too.",
   "noImage": "(no image)",
@@ -188,7 +189,8 @@
     "frame": "Frame",
     "frameLook": "Frame",
     "frameNoPref": "No preference",
-    "frameTip": "The frame this look is made for. Elements whose frame is set to \"From look\" wear it; values below fill in the frame."
+    "frameTip": "The frame this look is made for. Elements whose frame is set to \"From look\" wear it; values below fill in the frame.",
+    "slotsHint": "The standard colours (paler: not set here) are shared by every theme, so built-in looks and picture colours can use them. Derived ones follow their formula until you set them."
   },
   "remove": {
     "title": "Still in use",
@@ -304,5 +306,18 @@
       "value": "Not a valid value: {{detail}}"
     },
     "help": "How colour formulas work"
+  },
+  "colorSlot": {
+    "backdrop": "Backdrop",
+    "surface": "Surface",
+    "row": "Row",
+    "frame": "Frame",
+    "frame-text": "Text on frame",
+    "line": "Line",
+    "text": "Text",
+    "muted": "Muted text",
+    "accent": "Accent",
+    "accent-text": "Text on accent",
+    "track": "Empty bar"
   }
 }

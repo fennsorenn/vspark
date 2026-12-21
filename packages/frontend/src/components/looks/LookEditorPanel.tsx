@@ -401,28 +401,39 @@ function ThemeEditor({ theme }: { theme: Theme }) {
 
       <div style={section}>{t('editor.themeVars')}</div>
       <div style={{ color: '#777', marginBottom: 6 }}>
-        {t('editor.themeVarsHint')}
+        {t('editor.themeVarsHint')} {t('editor.slotsHint')}
+        <HelpButton topic="looks" anchor="colour-slots" tip={t('dock.help')} />
       </div>
       <LookVarsEditor
         resolved={resolved}
         level="theme"
-        onSet={(k, v) => setThemeField(theme.id, `vars.${k}.default`, v)}
-        onReset={() => {}}
-        onPreview={(k, v) =>
-          previewThemeField(theme.id, `vars.${k}.default`, v)
+        onSet={(k, v) =>
+          // A colour slot the theme does not set yet gets its declaration.
+          theme.vars[k]
+            ? setThemeField(theme.id, `vars.${k}.default`, v)
+            : setThemeField(theme.id, `vars.${k}`, {
+                ...newDecl('color', nextOrder(theme.vars)),
+                default: v,
+              })
         }
-        extra={(r) => (
-          <button
-            type="button"
-            className="vs-theme-var-remove"
-            title={t('editor.removeVar', { name: label(r) })}
-            aria-label={t('editor.removeVar', { name: label(r) })}
-            onClick={() => setThemeField(theme.id, `vars.${r.key}`, null)}
-            style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
-          >
-            <Trash2 size={12} />
-          </button>
-        )}
+        onReset={(k) => setThemeField(theme.id, `vars.${k}`, null)}
+        onPreview={(k, v) =>
+          theme.vars[k] && previewThemeField(theme.id, `vars.${k}.default`, v)
+        }
+        extra={(r) =>
+          r.source !== 'theme' ? null : (
+            <button
+              type="button"
+              className="vs-theme-var-remove"
+              title={t('editor.removeVar', { name: label(r) })}
+              aria-label={t('editor.removeVar', { name: label(r) })}
+              onClick={() => setThemeField(theme.id, `vars.${r.key}`, null)}
+              style={{ ...btn, padding: 2, border: 'none', background: 'none' }}
+            >
+              <Trash2 size={12} />
+            </button>
+          )
+        }
       />
       <AddVar
         existing={theme.vars}

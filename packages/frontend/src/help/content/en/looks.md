@@ -57,6 +57,30 @@ when a formula can't be worked out (the colour then falls back to the
 look's plain value). **Σ** again turns it back into a fixed colour — the
 one it shows now.
 
+### Standard colours {#colour-slots}
+
+Every theme shares the same standard colours, so built-in looks, frames
+and colours taken from a picture all know what to use:
+
+| Colour | Used for |
+| --- | --- |
+| Backdrop | behind everything (a scene's background) |
+| Surface | panels and cards |
+| Row | a row on a panel (follows Surface until you set it) |
+| Frame | frames and window edges |
+| Text on frame | text on a frame (black or white, whichever reads better) |
+| Line | thin lines and borders (Text, see-through) |
+| Text | text |
+| Muted text | less important text (Text mixed into Surface) |
+| Accent | what stands out: highlights, banners, filled bars |
+| Text on accent | text on the accent (black or white) |
+| Empty bar | the empty part of a bar (Text, see-through) |
+
+The theme editor lists all of them; the paler ones are not set in this
+theme. The derived ones (Row, Text on frame, Line, Muted text, Text on
+accent, Empty bar) follow a formula until you give them a value; the
+reset button next to one brings the formula back.
+
 ## Your own code {#custom}
 
 **Edit code** turns an element into your own code (**Custom**), starting from

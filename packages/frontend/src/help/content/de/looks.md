@@ -61,6 +61,30 @@ nicht ausrechnen lässt (die Farbe fällt dann auf den festen Wert des
 Designs zurück). **Σ** macht wieder eine feste Farbe daraus – die, die sie
 gerade zeigt.
 
+### Standardfarben {#colour-slots}
+
+Alle Themes teilen dieselben Standardfarben, damit eingebaute Designs,
+Rahmen und Farben aus einem Bild wissen, was sie nehmen:
+
+| Farbe | Wofür |
+| --- | --- |
+| Hintergrund | hinter allem (der Hintergrund einer Szene) |
+| Fläche | Panels und Karten |
+| Zeile | eine Zeile auf einem Panel (folgt der Fläche, bis du sie setzt) |
+| Rahmen | Rahmen und Fensterkanten |
+| Text auf dem Rahmen | Text auf einem Rahmen (Schwarz oder Weiß, was besser lesbar ist) |
+| Linie | dünne Linien und Ränder (Text, durchscheinend) |
+| Text | Text |
+| Gedämpfter Text | weniger wichtiger Text (Text in die Fläche gemischt) |
+| Akzent | was hervorsticht: Hervorhebungen, Banner, gefüllte Balken |
+| Text auf dem Akzent | Text auf dem Akzent (Schwarz oder Weiß) |
+| Leere Leiste | der leere Teil eines Balkens (Text, durchscheinend) |
+
+Der Theme-Editor zeigt alle; die blasseren sind in diesem Theme nicht
+gesetzt. Die abgeleiteten (Zeile, Text auf dem Rahmen, Linie, Gedämpfter
+Text, Text auf dem Akzent, Leere Leiste) folgen einer Formel, bis du ihnen
+einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
+
 ## Eigener Code {#custom}
 
 **Code bearbeiten** macht aus einem Element deinen eigenen Code (**Eigenes**),

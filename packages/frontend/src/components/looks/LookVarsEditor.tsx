@@ -66,21 +66,24 @@ export function SourceIcon({
     (level === 'theme' && r.source === 'theme');
   const Icon = ICONS[r.source];
   const bound =
-    r.boundSource === 'theme' && r.boundTheme
-      ? t('source.boundTheme', {
-          theme: r.boundTheme.name,
-          key: r.boundTheme.key,
-          value: show(r.bound),
-        })
-      : r.boundSource === 'look' || r.boundSource === 'default'
-        ? t('source.boundLook', { value: show(r.bound) })
-        : t('source.boundNone');
+    level === 'theme' && r.boundSource === 'default'
+      ? t('source.boundSlot', { value: show(r.bound) })
+      : r.boundSource === 'theme' && r.boundTheme
+        ? t('source.boundTheme', {
+            theme: r.boundTheme.name,
+            key: r.boundTheme.key,
+            value: show(r.bound),
+          })
+        : r.boundSource === 'look' || r.boundSource === 'default'
+          ? t('source.boundLook', { value: show(r.bound) })
+          : t('source.boundNone');
   const title = !own
     ? bound
     : level === 'look'
       ? `${t('source.own.look')} — ${t('source.resetLook')}`
       : `${t(`source.own.${level}`)} — ${t('source.resetTo', { bound })}`;
-  const resettable = own && level !== 'theme';
+  // A theme's value resets only to a colour slot's standard formula.
+  const resettable = own && (level !== 'theme' || r.boundSource === 'default');
   return (
     <button
       type="button"

@@ -18,6 +18,10 @@ import {
   looksForPicker,
   resolveLookVars,
   resolveThemeVars,
+  COLOR_SLOTS,
+  BUILTIN_TEXT_LOOKS,
+  TEXT_LOOK_IDS,
+  themeDefines,
   type Look,
   type Theme,
   FROM_LOOK,
@@ -496,5 +500,76 @@ describe('derived colours in values (user decision 2026-12-21)', () => {
     expect(rows.line).toMatchObject({ formula: t.vars.line!.default });
     expect(rows.line!.value).toMatch(/^#/);
     expect(rows.broken!.error?.code).toBe('unknown-name');
+  });
+});
+
+describe('colour slots (colour-sources step 2)', () => {
+  const base = theme('a', 'a', {
+    accent: { type: 'color', default: '#ffcc00' },
+    text: { type: 'color', default: '#ffffff' },
+    surface: { type: 'color', default: '#202020' },
+  });
+  const by = (rs: ReturnType<typeof resolveLookVars>) =>
+    Object.fromEntries(rs.map((r) => [r.key, r]));
+
+  it('a derived slot the theme leaves out comes from its default formula', () => {
+    expect(themeDefines(base, 'accent-text')).toBe(true);
+    // `frame` is a base slot: not set, so frame-text cannot be computed.
+    expect(themeDefines(base, 'frame-text')).toBe(false);
+    const lk: Look = {
+      ...look,
+      themeId: null,
+      vars: {
+        on: { type: 'color', ref: 'accent-text', default: '#ff0000' },
+        row: { type: 'color', ref: 'row', default: '#ff0000' },
+        edge: { type: 'color', ref: 'frame-text', default: '#ff0000' },
+      },
+    };
+    const r = by(resolveLookVars(lk, {}, [base]));
+    expect(r.on).toMatchObject({ value: '#000000', source: 'theme' });
+    expect(r.row).toMatchObject({ value: '#202020', source: 'theme' });
+    // Not computable in any theme: the look's own default.
+    expect(r.edge).toMatchObject({ value: '#ff0000', source: 'default' });
+  });
+
+  it('a theme replaces a slot formula by setting the value', () => {
+    const t = theme('a', 'a', {
+      ...base.vars,
+      'accent-text': { type: 'color', default: '#123456' },
+    });
+    const lk: Look = {
+      ...look,
+      themeId: null,
+      vars: { on: { type: 'color', ref: 'accent-text' } },
+    };
+    expect(by(resolveLookVars(lk, {}, [t])).on!.value).toBe('#123456');
+    const rows = Object.fromEntries(resolveThemeVars(t).map((x) => [x.key, x]));
+    // Its slot default is what a reset brings back.
+    expect(rows['accent-text']).toMatchObject({
+      source: 'theme',
+      boundSource: 'default',
+      bound: '#000000',
+    });
+  });
+
+  it('the theme editor lists every slot, unset ones paler', () => {
+    const rows = Object.fromEntries(
+      resolveThemeVars(base).map((x) => [x.key, x])
+    );
+    for (const s of COLOR_SLOTS) expect(rows[s.key]).toBeDefined();
+    expect(rows.frame).toMatchObject({ source: 'fallback', value: null });
+    expect(rows.muted).toMatchObject({ source: 'default' });
+    expect(rows.muted!.formula).toContain('var(--text)');
+    expect(rows['frame-text']!.error?.code).toBe('unknown-name');
+  });
+
+  it('built-in looks follow the slots', () => {
+    expect(BUILTIN_FRAME_LOOKS[0]!.vars.color).toMatchObject({ ref: 'frame' });
+    const banner = BUILTIN_TEXT_LOOKS.find(
+      (l) => l.id === TEXT_LOOK_IDS.banner
+    )!;
+    const r = by(resolveLookVars(banner, {}, [base]));
+    expect(r.color!.value).toBe('#000000');
+    expect(r.background!.value).toBe('#ffcc00');
   });
 });
