@@ -301,45 +301,63 @@ export function LookVarsEditor({
     // (On the look itself, its fallback is its own value too.)
     const inherited =
       r.source !== level && !(level === 'look' && r.source === 'default');
-    return (
+    const shell = (control: ReactNode, below?: ReactNode) => (
       <div
         key={r.key}
-        style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 3 }}
       >
-        <span
-          style={{
-            width: 86,
-            flexShrink: 0,
-            fontSize: 12,
-            color: inherited ? '#777' : '#ddd',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-          title={label(r)}
-        >
-          {label(r)}
-        </span>
-        <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            opacity: inherited ? 0.5 : 1,
-          }}
-        >
-          <VarControl
-            r={r}
-            scope={scope}
-            onSet={(v) => onSet(r.key, v)}
-            onPreview={(v) => onPreview(r.key, v)}
-          />
-          {extra?.(r)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 86,
+              flexShrink: 0,
+              fontSize: 12,
+              color: inherited ? '#777' : '#ddd',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={label(r)}
+          >
+            {label(r)}
+          </span>
+          <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              opacity: inherited ? 0.5 : 1,
+            }}
+          >
+            {control}
+            {extra?.(r)}
+          </div>
         </div>
+        {below && <div style={{ opacity: inherited ? 0.6 : 1 }}>{below}</div>}
       </div>
+    );
+    if (r.decl.type === 'color')
+      return (
+        <ColorFormulaField
+          key={r.key}
+          r={r}
+          scope={scope}
+          className={`vs-look-var vs-look-var-${r.key}`}
+          onSet={(v) => onSet(r.key, v)}
+          onPreview={(v) => onPreview(r.key, v)}
+          layout={shell}
+        />
+      );
+    return shell(
+      <VarControl
+        r={r}
+        scope={scope}
+        onSet={(v) => onSet(r.key, v)}
+        onPreview={(v) => onPreview(r.key, v)}
+      />
     );
   }
 }

@@ -7,7 +7,7 @@
  * formula from a base value and sliders (lightness, saturation, hue,
  * opacity, mixing with another value).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal, Sigma } from 'lucide-react';
 import {
@@ -49,8 +49,28 @@ export function ColorFormulaField({
   className,
   onSet,
   onPreview,
+  layout = (inline, below) => (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 3,
+        flex: 1,
+        minWidth: 0,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {inline}
+      </div>
+      {below}
+    </div>
+  ),
 }: {
   r: ResolvedVar;
+  /** Places the parts: `inline` (swatch and buttons) on the value's line,
+   *  `below` (the formula, its error, the adjust helper) on a full-width
+   *  line under it — a formula needs the room. */
+  layout?: (inline: ReactNode, below: ReactNode) => ReactNode;
   /** The values a formula here can read (the theme's in a theme, the
    *  look's in a look or on an element). */
   scope: readonly ColorScopeEntry[];
@@ -68,7 +88,7 @@ export function ColorFormulaField({
     r.value === null || r.value === undefined ? '' : String(r.value);
 
   if (!fx)
-    return (
+    return layout(
       <>
         <ColorPicker
           className={className}
@@ -91,66 +111,64 @@ export function ColorFormulaField({
         >
           <Sigma size={12} />
         </button>
-      </>
+      </>,
+      null
     );
 
   const formula = r.formula ?? shown;
-  return (
+  const inline = (
+    <>
+      <span
+        className="vs-look-var-result"
+        title={r.error ? undefined : shown}
+        style={{
+          width: 40,
+          height: 22,
+          flexShrink: 0,
+          borderRadius: 3,
+          border: `1px solid ${r.error ? '#c55' : '#555'}`,
+          background: r.error
+            ? '#3a2222'
+            : `linear-gradient(${shown}, ${shown}), ${CHECKER}`,
+        }}
+      />
+      <span style={{ flex: 1 }} />
+      <button
+        type="button"
+        className="vs-look-var-adjust"
+        title={t('formula.adjust')}
+        onClick={() => setAdjusting((o) => !o)}
+        style={iconBtn(adjusting)}
+      >
+        <SlidersHorizontal size={12} />
+      </button>
+      <button
+        type="button"
+        className="vs-look-var-fx"
+        title={t('formula.toPlain')}
+        onClick={() => {
+          setFx(false);
+          setAdjusting(false);
+          // Keep what it shows now, as a plain colour.
+          if (r.formula && !r.error) onSet(shown);
+        }}
+        style={iconBtn(true)}
+      >
+        <Sigma size={12} />
+      </button>
+    </>
+  );
+  const below = (
     <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 3,
-        flex: 1,
-        minWidth: 0,
-      }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        <span
-          className="vs-look-var-result"
-          title={r.error ? undefined : shown}
-          style={{
-            width: 24,
-            height: 20,
-            flexShrink: 0,
-            borderRadius: 3,
-            border: `1px solid ${r.error ? '#c55' : '#555'}`,
-            background: r.error
-              ? '#3a2222'
-              : `linear-gradient(${shown}, ${shown}), ${CHECKER}`,
-          }}
+      <div style={{ display: 'flex', minWidth: 0 }}>
+        <DraftText
+          className={`vs-look-var-formula ${className}`}
+          value={formula}
+          title={t('formula.tip')}
+          onCommit={(v) => onSet(v.trim() || null)}
         />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
-          <DraftText
-            className={`vs-look-var-formula ${className}`}
-            value={formula}
-            title={t('formula.tip')}
-            onCommit={(v) => onSet(v.trim() || null)}
-          />
-        </div>
-        <button
-          type="button"
-          className="vs-look-var-adjust"
-          title={t('formula.adjust')}
-          onClick={() => setAdjusting((o) => !o)}
-          style={iconBtn(adjusting)}
-        >
-          <SlidersHorizontal size={12} />
-        </button>
-        <button
-          type="button"
-          className="vs-look-var-fx"
-          title={t('formula.toPlain')}
-          onClick={() => {
-            setFx(false);
-            setAdjusting(false);
-            // Keep what it shows now, as a plain colour.
-            if (r.formula && !r.error) onSet(shown);
-          }}
-          style={iconBtn(true)}
-        >
-          <Sigma size={12} />
-        </button>
       </div>
       {r.error && (
         <div
@@ -177,6 +195,7 @@ export function ColorFormulaField({
       )}
     </div>
   );
+  return layout(inline, below);
 }
 
 function AdjustPanel({
