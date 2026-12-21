@@ -497,8 +497,11 @@ As built:
   layer.
 - Help: `compose.md` `#element-frames` ("From look"), `#element-visibility`
   (replaces `#element-idle`), en + de.
-- Unclear / not given: which tests cover `elementVisibility.ts` and
-  `VisibilitySection` (only `shared/test/widgetStates.test.ts` was reported).
+- Tests: `frontend/test/feedTemplate.state.test.tsx` covers `useElementState`
+  (hold time, restart, idle wins, the type's say vs a look's `State`) and
+  `visibilityOf` / `opacityFor`; `shared/test/widgetStates.test.ts` the
+  built-in change rules. `VisibilitySection` has no unit test (its handles
+  are blessed; no e2e exercises them yet).
 
 ## Frontend Pieces
 
