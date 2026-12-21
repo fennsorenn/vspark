@@ -68,6 +68,13 @@ your widgets:
   type (vspark 0.23); the frame is drawn around your widget's feed layer. A
   preset whose background can be turned off (e.g. a `background` colour
   setting) sits well inside a frame.
+- A preset's template can use the host's time helpers: `<${Progress}
+  state=${…} className="bar" />` (a bar from `{ startedAt, durationMs,
+  isPlaying, progressMs }`) and `<${Countdown} state=${…} />`. Given a
+  function child (vspark 0.23), either calls it with the position four times
+  a second — `${(p) => html`…`}` with `p.fraction`, `p.elapsed`,
+  `p.remaining` and the same in ms — so a look can draw any progress display.
+  Publish the state when it changes, never every second.
 
 A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview

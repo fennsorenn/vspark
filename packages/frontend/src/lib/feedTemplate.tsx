@@ -75,19 +75,22 @@ export function Countdown({
   to,
   format = 'auto',
   className,
+  children,
 }: {
   state?: CountdownState | null;
   to?: number | null;
   format?: string;
   className?: string;
+  /** A function child gets the time left and draws whatever it likes:
+   *  `<${Countdown} state=${timer}>${(c) => html`…`}<//>`. */
+  children?: unknown;
 }) {
   const running = to != null ? true : state?.running === true;
   const endsAt = to ?? state?.endsAt ?? null;
   const frozen = state?.remaining ?? 0;
   // The publisher's clock minus ours, taken when a new state arrives.
   const skew = useMemo(
-    () =>
-      typeof state?.now === 'number' ? state.now - Date.now() / 1000 : 0,
+    () => (typeof state?.now === 'number' ? state.now - Date.now() / 1000 : 0),
     [state?.now]
   );
   const left = () =>
@@ -100,7 +103,26 @@ export function Countdown({
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
   }, [running, endsAt]);
+  if (typeof children === 'function') {
+    const seconds = Math.max(0, left());
+    const info: CountdownInfo = {
+      seconds,
+      text: formatCountdown(seconds, format),
+      running: running && typeof endsAt === 'number',
+    };
+    return (children as (c: CountdownInfo) => ReactNode)(info) ?? null;
+  }
   return <span className={className}>{formatCountdown(left(), format)}</span>;
+}
+
+/** What a function child of `Countdown` gets. */
+export interface CountdownInfo {
+  /** Seconds left (not below 0). */
+  seconds: number;
+  /** The time left as a clock, in the helper's `format`. */
+  text: string;
+  /** Counting down right now. */
+  running: boolean;
 }
 
 /** What a playing item looks like when published (e.g. a plugin's now-playing
@@ -116,7 +138,10 @@ export interface ProgressState {
 }
 
 /** The fraction (0–1) of `state` done at `nowMs`. */
-export function progressFraction(state: ProgressState | null | undefined, nowMs: number): number {
+export function progressFraction(
+  state: ProgressState | null | undefined,
+  nowMs: number
+): number {
   const d = state?.durationMs ?? 0;
   if (!state || d <= 0) return 0;
   const pos =
@@ -124,6 +149,40 @@ export function progressFraction(state: ProgressState | null | undefined, nowMs:
       ? nowMs - state.startedAt
       : (state.progressMs ?? 0);
   return Math.max(0, Math.min(1, pos / d));
+}
+
+/** What a function child of `Progress` gets. */
+export interface ProgressInfo {
+  /** Share done, 0–1. */
+  fraction: number;
+  elapsedMs: number;
+  remainingMs: number;
+  durationMs: number;
+  playing: boolean;
+  /** Elapsed and remaining time as clocks (`1:27`). */
+  elapsed: string;
+  remaining: string;
+}
+
+/** The position of `state` at `nowMs`, for a function child of `Progress`. */
+export function progressInfo(
+  state: ProgressState | null | undefined,
+  nowMs: number
+): ProgressInfo {
+  const fraction = progressFraction(state, nowMs);
+  const durationMs = Math.max(0, state?.durationMs ?? 0);
+  const elapsedMs = fraction * durationMs;
+  const remainingMs = durationMs - elapsedMs;
+  return {
+    fraction,
+    elapsedMs,
+    remainingMs,
+    durationMs,
+    playing: state?.isPlaying === true,
+    // Elapsed rounds down and remaining up, so the two always add up to the length.
+    elapsed: formatCountdown(Math.floor(elapsedMs / 1000)),
+    remaining: formatCountdown(remainingMs / 1000),
+  };
 }
 
 /**
@@ -134,13 +193,24 @@ export function progressFraction(state: ProgressState | null | undefined, nowMs:
  * progress; style both from the template's CSS (`.bar > *`).
  *
  *   <${Progress} state=${spotifyNowPlaying} className="bar" />
+ *
+ * With a function child it draws nothing of its own and calls the function
+ * with a `ProgressInfo` four times a second instead (keep only the moving
+ * part inside it):
+ *
+ *   <${Progress} state=${spotifyNowPlaying}>${(p) => html`<b>${p.remaining}</b>`}<//>
  */
 export function Progress({
   state,
   className,
+  children,
 }: {
   state?: ProgressState | null;
   className?: string;
+  /** A function child gets the position and draws whatever it likes:
+   *  `<${Progress} state=${song}>${(p) => html`…`}<//>`. Without one, the
+   *  helper draws the bar. */
+  children?: unknown;
 }) {
   const [, setTick] = useState(0);
   const playing = state?.isPlaying === true;
@@ -149,6 +219,12 @@ export function Progress({
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
   }, [playing, state?.startedAt]);
+  if (typeof children === 'function')
+    return (
+      (children as (p: ProgressInfo) => ReactNode)(
+        progressInfo(state, Date.now())
+      ) ?? null
+    );
   const pct = progressFraction(state, Date.now()) * 100;
   return (
     <div className={className}>
