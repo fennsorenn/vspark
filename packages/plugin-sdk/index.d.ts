@@ -558,10 +558,10 @@ export interface CompositeTypeDef {
     ) => boolean;
   };
   /** The picture the feed fields show (vspark 0.23): its address, or
-   *  null / undefined for none — e.g. `(f) => f.song?.coverUrl`. The user can
-   *  let the theme's colours follow it (one element, or the whole project).
-   *  The picture's server has to allow cross-origin reads. Older hosts
-   *  ignore it. */
+   *  null / undefined for none — e.g. `(f) => f.song?.coverUrl`. A colour
+   *  set that follows "the element's picture" takes its colours from it on
+   *  elements of this type. The picture's server has to allow cross-origin
+   *  reads. Older hosts ignore it. */
   picture?: (fields: Record<string, unknown>) => string | null | undefined;
 }
 
@@ -705,6 +705,24 @@ export interface SharedPlugin {
   compositePresets?: FeedCompositePreset[];
   /** Sections on existing composite types. Since SDK 0.2.2. */
   compositeExtensions?: CompositeExtensionDef[];
+  /** Pictures colour sets can follow. Since SDK 0.2.5 (vspark 0.23);
+   *  older hosts ignore them. */
+  pictureSources?: PictureSourceDef[];
+}
+
+/** A picture the plugin offers project-wide (SDK 0.2.5, vspark 0.23), e.g.
+ *  the cover of the song playing: a dynamic colour set can follow it, so a
+ *  whole scene takes the song's colours without your widget being placed. */
+export interface PictureSourceDef {
+  /** `<pluginId>_<name>`; colour sets (and theme files) keep it. */
+  id: string;
+  /** Its name: a key in your locale files (shown as "Follow: …"). */
+  name: string;
+  /** The picture's address from the project's feed fields (what your
+   *  backend publishes), or null / undefined while there is none — the set
+   *  then uses its fallback. The picture's server has to allow cross-origin
+   *  reads. */
+  picture: (fields: Record<string, unknown>) => string | null | undefined;
 }
 
 /** `shared.mjs` default export. Runs in the backend AND the browser. */

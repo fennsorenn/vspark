@@ -202,9 +202,11 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
     .poll(() => drawn(page, bannerId, '--background'), { timeout: 10_000 })
     .toBe('#00ff00');
 
-  // ── Red follows the element's picture: the cover turns blue ──
+  // ── Red goes dynamic, following the element's picture: the cover turns blue ──
   await page.locator('.vs-tab-looks').click();
   await page.locator('.vs-looks-look', { hasText: 'Red' }).first().click();
+  await page.locator('.vs-colour-set-mode-dynamic').click();
+  await expect(page.locator('.vs-colour-set-wheel')).toBeVisible();
   await page.locator('.vs-colour-set-source').selectOption('picture');
   await page
     .locator('.vs-colour-set-fallback')

@@ -6,11 +6,13 @@
  * optional source (the element's picture) that then turns the wheel by
  * itself; while it has no picture the set's fallback is used.
  */
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useSyncExternalStore, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   COLOUR_ROLES,
-  COLOUR_SET_SOURCES,
+  COLOUR_SET_MODES,
+  ELEMENT_PICTURE,
+  isDynamicSet,
   HARMONIES,
   INTENSITIES,
   colourSetColours,
@@ -28,6 +30,11 @@ import {
   type VarDecls,
   type VarValue,
 } from '@vspark/shared/looks';
+import {
+  PICTURE_SOURCES,
+  onPictureSourcesChange,
+  pictureSourcesSnapshot,
+} from '@vspark/shared/composites';
 import { HelpButton } from '../../help/HelpButton';
 import {
   previewLookField,
@@ -258,7 +265,16 @@ export function ColourSetEditor({ look }: { look: Look }) {
       defaults: {},
     });
   }, [look]);
-  const dynamic = s.mode === 'harmonic' && s.source !== 'none';
+  const dynamic = isDynamicSet(s);
+  const setMode = (m: string) => {
+    // A set from before the dynamic mode: its source becomes a plain value.
+    if (look.vars.source?.type === 'enum')
+      setLookField(look.id, 'vars.source', {
+        ...decls.source!,
+        default: s.source,
+      });
+    write('mode', m);
+  };
   return (
     <div className="vs-colour-set-editor">
       <div style={{ ...row, marginTop: 8 }}>
@@ -266,12 +282,13 @@ export function ColourSetEditor({ look }: { look: Look }) {
       </div>
       <div style={row}>
         <span style={lbl}>{t('colourSet.mode')}</span>
-        {(['explicit', 'harmonic'] as const).map((m) => (
+        {COLOUR_SET_MODES.map((m) => (
           <button
             key={m}
             type="button"
             className={`vs-colour-set-mode vs-colour-set-mode-${m}`}
-            onClick={() => write('mode', m)}
+            title={t(`colourSet.modeTips.${m}`)}
+            onClick={() => setMode(m)}
             style={s.mode === m ? on : btn}
           >
             {t(`colourSet.modes.${m}`)}
@@ -305,21 +322,15 @@ export function ColourSetEditor({ look }: { look: Look }) {
         />
       ) : (
         <>
-          <div style={row}>
-            <span style={lbl}>{t('colourSet.source')}</span>
-            <select
-              className="vs-colour-set-source"
-              value={s.source}
-              onChange={(e) => write('source', e.target.value)}
-              style={sel}
-            >
-              {COLOUR_SET_SOURCES.map((src) => (
-                <option key={src} value={src}>
-                  {t(`colourSet.sources.${src}`)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {dynamic && (
+            <div style={row}>
+              <span style={lbl}>{t('colourSet.source')}</span>
+              <SourceSelect
+                value={s.source}
+                onChange={(v) => write('source', v)}
+              />
+            </div>
+          )}
           {dynamic && (
             <div style={row}>
               <span style={lbl} title={t('colourSet.fallbackTip')}>
@@ -447,6 +458,41 @@ export function ColourSetEditor({ look }: { look: Look }) {
         </>
       )}
     </div>
+  );
+}
+
+/** A dynamic set's source: the element's picture, or a plugin's picture
+ *  source (one whose plugin is gone stays listed, marked). */
+function SourceSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const { t } = useTranslation('looks');
+  useSyncExternalStore(onPictureSourcesChange, pictureSourcesSnapshot);
+  const sources = Object.values(PICTURE_SOURCES);
+  const known = value === ELEMENT_PICTURE || !!PICTURE_SOURCES[value];
+  return (
+    <select
+      className="vs-colour-set-source"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      style={sel}
+    >
+      <option value={ELEMENT_PICTURE}>{t('colourSet.sources.picture')}</option>
+      {sources.map((d) => (
+        <option key={d.id} value={d.id}>
+          {t(`plugin-${d.plugin}:${d.name}`, { defaultValue: d.id })}
+        </option>
+      ))}
+      {!known && (
+        <option value={value}>
+          {t('colourSet.sources.missing', { id: value })}
+        </option>
+      )}
+    </select>
   );
 }
 

@@ -59,7 +59,7 @@
   "components/LanguageSwitcher.tsx": "d586bfbab528",
   "components/LearnedPreviewWindow.tsx": "60b97517bce4",
   "components/looks/ColorFormulaField.tsx": "70e09f5fb15d",
-  "components/looks/ColourSetEditor.tsx": "9c6b80b90e84",
+  "components/looks/ColourSetEditor.tsx": "84d3756d58b6",
   "components/looks/ColourSetSection.tsx": "376b1979e601",
   "components/looks/LookCard.tsx": "3d8fdf664880",
   "components/looks/LookEditorPanel.tsx": "dd3d92435da7",

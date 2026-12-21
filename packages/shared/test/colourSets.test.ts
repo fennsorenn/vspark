@@ -13,6 +13,8 @@ import {
   fitHarmony,
   harmonyHues,
   lookColourSetId,
+  colourSetSettings,
+  isDynamicSet,
   parseColor,
   resolveColourSet,
   resolveLookVars,
@@ -197,7 +199,7 @@ describe('sources and fallbacks', () => {
   const pic = [pc(0.5, 0.15, 30, 0.6), pc(0.8, 0.1, 210, 0.3)];
   const dyn = (id: string, fallback = '') =>
     set(id, {
-      mode: 'harmonic',
+      mode: 'dynamic',
       source: 'picture',
       harmony: 'two-opposite',
       fallback,
@@ -249,6 +251,39 @@ describe('sources and fallbacks', () => {
     });
     expect(r.set?.id).toBe('cover');
     expect(r.colours.accent).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe('three modes (user decision 2026-12-22)', () => {
+  it('harmonic is by hand, dynamic follows its source', () => {
+    expect(
+      isDynamicSet(colourSetSettings(set('h', { mode: 'harmonic' }).vars))
+    ).toBe(false);
+    const d = colourSetSettings(
+      set('d', { mode: 'dynamic', source: 'spotify_song' }).vars
+    );
+    expect(isDynamicSet(d)).toBe(true);
+    expect(d.source).toBe('spotify_song');
+    expect(colourSetSettings(set('d', { mode: 'dynamic' }).vars).source).toBe(
+      'picture'
+    );
+  });
+  it('a set from before: harmonic with a source is dynamic', () => {
+    const vars: VarDecls = {
+      mode: {
+        type: 'enum',
+        options: ['explicit', 'harmonic'],
+        default: 'harmonic',
+      },
+      source: {
+        type: 'enum',
+        options: ['none', 'picture'],
+        default: 'picture',
+      },
+    };
+    expect(colourSetSettings(vars).mode).toBe('dynamic');
+    vars.source = { ...vars.source!, default: 'none' };
+    expect(colourSetSettings(vars).mode).toBe('harmonic');
   });
 });
 

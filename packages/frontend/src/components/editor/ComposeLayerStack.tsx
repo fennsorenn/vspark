@@ -45,6 +45,7 @@ import {
   ElementColours,
   InheritColours,
   ReportPicture,
+  SourcePictures,
   useReportPicture,
 } from '../looks/colourSets';
 import { LookView, useLookCode } from '../looks/LookView';
@@ -1215,9 +1216,11 @@ export function ComposeLayerStack({
     >
       {/* The scene's colour set (an included scene without one inherits
           the including scene's). */}
-      <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
-        {siblings}
-      </InheritColours>
+      <SourcePictures projectId={sceneRow?.projectId ?? layers[0]?.projectId}>
+        <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
+          {siblings}
+        </InheritColours>
+      </SourcePictures>
     </div>
   );
 }

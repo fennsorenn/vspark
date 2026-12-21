@@ -103,7 +103,7 @@ Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
 alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Neues
 Design → Farbset** im Looks-Dock; seine Karte zeigt seine Farben.
 
-Ein Set wählt seine Farben auf eine von zwei Arten (**Farben**):
+Ein Set wählt seine Farben auf eine von drei Arten (**Farben**):
 
 - **Einzeln wählen** – du setzt jede Farbe selbst.
 - **Harmonie** – du wählst eine **Harmonie** und einen Farbton auf dem
@@ -125,14 +125,24 @@ Ein Set wählt seine Farben auf eine von zwei Arten (**Farben**):
   Regler darunter: **Helligkeit** und **Stärke** (wie farbig) für
   Hintergründe, Rahmen, Text und Akzente. Text bleibt immer lesbar.
 
-**Einem Bild folgen.** Ein Harmonie-Set kann *dem Bild des Elements*
-**folgen** – dem Cover des laufenden Songs, einem Bild. Der Farbkreis
-dreht sich dann von selbst: Die Hauptfarbe des Bildes bestimmt den
-Farbton, die Harmonie wählt die anderen aus Farben, die wirklich im Bild
-vorkommen, und deine Regler bestimmen weiter, wie hell und kräftig jeder
-Teil ist. Ein neues Bild wird in etwa einer Sekunde eingeblendet. Solange
-es kein Bild gibt (kein Song läuft), nutzt das Set sein Set **Ohne Bild**,
-sonst das **Ersatzset** des Themes.
+- **Dynamisch** – wie Harmonie, aber ein Bild dreht den Farbkreis (siehe
+  unten).
+
+**Einem Bild folgen.** Ein dynamisches Set **folgt** einem Bild:
+
+- *Dem Bild des Elements* – was das Element zeigt, das es trägt: das Cover
+  in einem Spotify-Widget, das Bild einer Bildebene.
+- Einem Bild, das ein Plugin für das ganze Projekt anbietet, zum Beispiel
+  **Spotify: aktueller Song**. Jedes Element mit diesem Set nimmt die
+  Farben des Songs an – eine Szene, eine Gruppe, ein Webcam-Rahmen –, ganz
+  ohne Spotify-Widget.
+
+Die Hauptfarbe des Bildes bestimmt den Farbton, die Harmonie wählt die
+anderen aus Farben, die wirklich im Bild vorkommen, und deine Regler
+bestimmen weiter, wie hell und kräftig jeder Teil ist. Ein neues Bild wird
+in etwa einer Sekunde eingeblendet. Solange es kein Bild gibt (kein Song
+läuft, das Plugin ist nicht installiert), nutzt das Set sein Set **Ohne
+Bild**, sonst das **Ersatzset** des Themes.
 
 **Welches Set gilt** – das nächste gewinnt:
 
@@ -143,10 +153,10 @@ sonst das **Ersatzset** des Themes.
 4. das Standard-**Farbset** des Themes (das Theme-Panel, unter
    *Standards*).
 
-So kann eine Szene mit einer Bildschirmaufnahme ihr folgen, während andere
-Szenen die Farben des Themes behalten. **Einzelne Farben ändern** an einem
-Element (oder einer Gruppe) ändert eine Farbe seines Sets; Farben, die
-daraus ausgerechnet werden, ändern sich mit.
+So kann eine Szene dem Song folgen, während andere Szenen die Farben des
+Themes behalten: Gib dieser Szene ein dynamisches Set. **Einzelne Farben
+ändern** an einem Element (oder einer Gruppe) ändert eine Farbe seines
+Sets; Farben, die daraus ausgerechnet werden, ändern sich mit.
 
 ## Eigener Code {#custom}
 

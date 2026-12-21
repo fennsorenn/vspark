@@ -18,9 +18,16 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import {
+  PICTURE_SOURCES,
+  onPictureSourcesChange,
+  pictureSourcesSnapshot,
+} from '@vspark/shared/composites';
+import {
+  ELEMENT_PICTURE,
   colourSetSettings,
   computeColor,
   lookColourSetId,
@@ -34,6 +41,7 @@ import {
 } from '@vspark/shared/looks';
 import type { ComposeLayerRecord } from '../../api/client';
 import { compositeOf } from '../../mesh/composites';
+import { useFeedFields } from '../../mesh/runtime';
 import { knownPictureColors, loadPictureColors } from '../../lib/imageColors';
 
 /** A colour-set choice (`config.colours` of an element, group or scene):
@@ -212,6 +220,77 @@ function useBlend(target: Record<string, string>): Record<string, string> {
   return shown;
 }
 
+// ── Plugins' picture sources (user decision 2026-12-22) ─────────────────────
+
+/** The picture colours of every plugin picture source (by id; null while
+ *  it has none), for the stage below. Outside a stage: none. */
+const SourcePicturesContext = createContext<
+  ReadonlyMap<string, PictureColor[] | null>
+>(new Map());
+
+/** Each picture source's picture, worked out from the project's feed
+ *  fields; the colours of the last picture stay while a new one loads. */
+export function SourcePictures({
+  projectId,
+  children,
+}: {
+  projectId: string | undefined;
+  children: ReactNode;
+}) {
+  const version = useSyncExternalStore(
+    onPictureSourcesChange,
+    pictureSourcesSnapshot
+  );
+  const fields = useFeedFields(projectId, '\u0000no-own-fields');
+  const urls = useMemo(() => {
+    void version;
+    const out: [string, string | null][] = [];
+    for (const def of Object.values(PICTURE_SOURCES)) {
+      let url: string | null = null;
+      try {
+        url = def.picture(fields) || null;
+      } catch {
+        // A plugin's function failing means no picture.
+      }
+      out.push([def.id, url]);
+    }
+    return out;
+  }, [fields, version]);
+  const key = JSON.stringify(urls);
+  const [pics, setPics] = useState<ReadonlyMap<string, PictureColor[] | null>>(
+    () => new Map()
+  );
+  useEffect(() => {
+    let live = true;
+    const list = JSON.parse(key) as [string, string | null][];
+    for (const [id, url] of list) {
+      const set = (c: PictureColor[] | null) =>
+        live &&
+        setPics((prev) => {
+          if (prev.get(id) === c) return prev;
+          const next = new Map(prev);
+          next.set(id, c);
+          return next;
+        });
+      if (!url) {
+        set(null);
+        continue;
+      }
+      const known = knownPictureColors(url);
+      if (known !== undefined) set(known);
+      else void loadPictureColors(url).then((c) => set(c));
+    }
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return (
+    <SourcePicturesContext.Provider value={pics}>
+      {children}
+    </SourcePicturesContext.Provider>
+  );
+}
+
 /** The colours `look` uses here (its set through the chain, a picture,
  *  fallbacks), blended. */
 export function useLookColours(
@@ -221,6 +300,7 @@ export function useLookColours(
 ): Record<string, string> {
   const chain = useContext(ColourChainContext);
   const pic = usePicture(chain.picture);
+  const sources = useContext(SourcePicturesContext);
   const target = useMemo(() => {
     const id = lookColourSetId(
       look ?? { themeId: null },
@@ -234,10 +314,12 @@ export function useLookColours(
     return resolveColourSet(id, own, {
       looks,
       themes,
-      picture: (set) =>
-        colourSetSettings(set.vars, own).source === 'picture' ? pic : null,
+      picture: (set) => {
+        const src = colourSetSettings(set.vars, own).source;
+        return src === ELEMENT_PICTURE ? pic : (sources.get(src) ?? null);
+      },
     }).colours;
-  }, [look, looks, themes, chain, pic]);
+  }, [look, looks, themes, chain, pic, sources]);
   return useBlend(target);
 }
 

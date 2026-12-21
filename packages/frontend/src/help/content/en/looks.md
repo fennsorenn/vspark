@@ -98,7 +98,7 @@ Every theme has one as its default; looks follow it, so changing the set
 recolours everything of the theme, frames included. Add one with **+ New
 look → Colour set** in the Looks dock; its card shows its colours.
 
-A set picks its colours one of two ways (**Colours**):
+A set picks its colours one of three ways (**Colours**):
 
 - **Pick each** — you set every colour yourself.
 - **Harmony** — you pick a **harmony** and a hue on the colour wheel; the
@@ -120,13 +120,23 @@ A set picks its colours one of two ways (**Colours**):
   **Strength** (how colourful) for backgrounds, frame, text and accents.
   Text is always kept readable.
 
-**Following a picture.** A harmony set can **Follow** *the element's
-picture* — the cover of the song that is playing, an image. The wheel then
-turns by itself: the picture's main colour sets the hue, the harmony picks
-the others from colours that are really in the picture, and your sliders
-still decide how light and strong each part is. A new picture blends in
-over about a second. While there is no picture (no song playing) the set
-uses its **Without picture** set, else the theme's **Fallback set**.
+- **Dynamic** — like Harmony, but a picture turns the wheel (see below).
+
+**Following a picture.** A dynamic set **Follows** a picture:
+
+- *The element's picture* — whatever the element wearing it shows: the
+  cover in a Spotify widget, an image layer's image.
+- A picture a plugin offers for the whole project, for example
+  **Spotify: current song**. Every element using the set takes that
+  song's colours — a scene, a group, a webcam frame — with no Spotify
+  widget needed.
+
+The picture's main colour sets the hue, the harmony picks the others from
+colours that are really in the picture, and your sliders still decide how
+light and strong each part is. A new picture blends in over about a
+second. While there is no picture (no song playing, the plugin not
+installed) the set uses its **Without picture** set, else the theme's
+**Fallback set**.
 
 **Which set is used** — the nearest one wins:
 
@@ -135,9 +145,10 @@ uses its **Without picture** set, else the theme's **Fallback set**.
 3. its group's, then the scene's (their properties, under **Colours**),
 4. the theme's default **Colour set** (the theme panel, under *Defaults*).
 
-So a scene with a screen capture can follow it while other scenes keep the
-theme's colours. **Change single colours** on an element (or group) changes
-one colour of its set; colours worked out from it change along.
+So one scene can follow the song while other scenes keep the theme's
+colours: give that scene a dynamic set. **Change single colours** on an
+element (or group) changes one colour of its set; colours worked out from
+it change along.
 
 ## Your own code {#custom}
 

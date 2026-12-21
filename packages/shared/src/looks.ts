@@ -447,9 +447,10 @@ export function themesWithColors(
 // User decisions 2026-12-21: colours are a kind of look, a colour set. A
 // theme names a default set (any) and a fallback set (static); looks,
 // groups, scenes and elements pick sets. A set either lists its colours
-// (explicit) or makes them with a harmony and sliders (harmonic); a source
-// (a picture) drives the harmony by itself. While a set's source has no
-// picture, its fallback is used, then the theme's fallback set.
+// (explicit), makes them with a harmony and sliders (harmonic), or has a
+// source (a picture) drive the harmony by itself (dynamic; a third mode,
+// user decision 2026-12-22). While a dynamic set's source has no picture,
+// its fallback is used, then the theme's fallback set.
 
 /** The look kind of a colour set. */
 export const COLOUR_SET_KIND = 'colours';
@@ -457,13 +458,13 @@ export const COLOUR_SET_KIND = 'colours';
 export const COLOURS_DEFAULT = 'colours';
 export const COLOURS_FALLBACK = 'colours_fallback';
 
-export const COLOUR_SET_MODES = ['explicit', 'harmonic'] as const;
+export const COLOUR_SET_MODES = ['explicit', 'harmonic', 'dynamic'] as const;
 export type ColourSetMode = (typeof COLOUR_SET_MODES)[number];
-/** Where a harmonic set's hues come from: set by hand, or the picture of the
- *  element wearing the look. (Project-wide pictures and screen capture
- *  later.) */
-export const COLOUR_SET_SOURCES = ['none', 'picture'] as const;
-export type ColourSetSource = (typeof COLOUR_SET_SOURCES)[number];
+/** A dynamic set's source: the picture of the element wearing the look. */
+export const ELEMENT_PICTURE = 'picture';
+/** Where a dynamic set's hues come from: `ELEMENT_PICTURE`, or a plugin's
+ *  picture source (`PICTURE_SOURCES`, user decision 2026-12-22) by id. */
+export type ColourSetSource = string;
 
 /** A colour set's settings, read from its variables. */
 export interface ColourSetSettings {
@@ -505,9 +506,8 @@ export function colourSetSettingDecls(): VarDecls {
       group: 'set',
     },
     source: {
-      type: 'enum',
-      options: [...COLOUR_SET_SOURCES],
-      default: 'none',
+      type: 'text',
+      default: ELEMENT_PICTURE,
       order: -99,
       group: 'set',
     },
@@ -599,9 +599,23 @@ export function colourSetSettings(
       strength: setNum(get(`${r}-strength`), base[r].strength),
     };
   const fb = get('fallback');
+  const src = get('source');
+  const source =
+    typeof src === 'string' && src && src !== 'none' ? src : ELEMENT_PICTURE;
+  let mode = oneOf(COLOUR_SET_MODES, get('mode'), 'explicit');
+  // Sets from before the dynamic mode (2026-12-21; their source was a
+  // choice of none / picture): harmonic with a source is dynamic.
+  if (
+    mode === 'harmonic' &&
+    vars?.source?.type === 'enum' &&
+    typeof src === 'string' &&
+    src &&
+    src !== 'none'
+  )
+    mode = 'dynamic';
   return {
-    mode: oneOf(COLOUR_SET_MODES, get('mode'), 'explicit'),
-    source: oneOf(COLOUR_SET_SOURCES, get('source'), 'none'),
+    mode,
+    source,
     harmony,
     hue: setNum(get('hue'), 140),
     spread: setNum(get('spread'), DEFAULT_SPREAD[harmony]),
@@ -612,7 +626,7 @@ export function colourSetSettings(
 
 /** Whether a set's colours come from a source (and so may be missing). */
 export const isDynamicSet = (s: ColourSetSettings): boolean =>
-  s.mode === 'harmonic' && s.source !== 'none';
+  s.mode === 'dynamic';
 
 /** A colour set's colours. */
 export interface SetColours {
@@ -646,7 +660,7 @@ export function colourSetColours(
   for (const [k, d] of Object.entries(set.vars ?? {}))
     if (d && d.type === 'color' && !isColourSetSetting(k))
       vars[k] = { ...d, default: isSet(d.value) ? d.value : d.default };
-  if (s.mode === 'harmonic') {
+  if (s.mode !== 'explicit') {
     let made: Record<string, string>;
     if (dynamic) {
       const fit = fitHarmony(picture!, s.harmony) ?? {

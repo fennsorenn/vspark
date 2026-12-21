@@ -329,13 +329,14 @@
     "mode": "Colours",
     "modes": {
       "explicit": "Pick each",
-      "harmonic": "Harmony"
+      "harmonic": "Harmony",
+      "dynamic": "Dynamic"
     },
     "help": "Colour sets: help",
     "source": "Follow",
     "sources": {
-      "none": "Nothing (set by hand)",
-      "picture": "The element’s picture"
+      "picture": "The element’s picture",
+      "missing": "{{id}} (plugin not installed)"
     },
     "fallback": "Without picture",
     "fallbackTip": "The set used while there is no picture (no song playing, say). Unset: the theme’s fallback set.",
@@ -384,6 +385,11 @@
       "colours": "Colour set",
       "colours_fallback": "Fallback set",
       "fallbackTip": "Used by sets following a picture while there is none, unless they name their own. Only sets that follow nothing can be picked."
+    },
+    "modeTips": {
+      "explicit": "You set every colour yourself",
+      "harmonic": "Colours worked out from a harmony and a hue you pick on the wheel",
+      "dynamic": "Like Harmony, but a picture picks the hue — the element’s own, or one a plugin offers (Spotify’s current song)"
     }
   }
 }

@@ -329,13 +329,14 @@
     "mode": "Farben",
     "modes": {
       "explicit": "Einzeln wählen",
-      "harmonic": "Harmonie"
+      "harmonic": "Harmonie",
+      "dynamic": "Dynamisch"
     },
     "help": "Farbsets: Hilfe",
     "source": "Folgt",
     "sources": {
-      "none": "Nichts (von Hand)",
-      "picture": "Dem Bild des Elements"
+      "picture": "Dem Bild des Elements",
+      "missing": "{{id}} (Plugin nicht installiert)"
     },
     "fallback": "Ohne Bild",
     "fallbackTip": "Das Set, solange es kein Bild gibt (z. B. wenn kein Song läuft). Leer: das Ersatzset des Themes.",
@@ -384,6 +385,11 @@
       "colours": "Farbset",
       "colours_fallback": "Ersatzset",
       "fallbackTip": "Für Sets, die einem Bild folgen, solange es keins gibt – außer sie nennen ein eigenes. Wählbar sind nur Sets, die nichts folgen."
+    },
+    "modeTips": {
+      "explicit": "Du setzt jede Farbe selbst",
+      "harmonic": "Farben aus einer Harmonie und einem Farbton, den du auf dem Kreis wählst",
+      "dynamic": "Wie Harmonie, aber ein Bild wählt den Farbton – das eigene des Elements oder eins, das ein Plugin anbietet (Spotifys aktueller Song)"
     }
   }
 }

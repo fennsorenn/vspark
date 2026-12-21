@@ -54,7 +54,8 @@ const LOOKS: Look[] = [
   set('base', { surface: '#202020', accent: '#9146ff' }),
   set('red', { surface: '#400000' }),
   set('blue', { surface: '#000040' }),
-  set('cover', {}, { mode: 'harmonic', source: 'picture', fallback: 'red' }),
+  set('cover', {}, { mode: 'dynamic', source: 'picture', fallback: 'red' }),
+  set('song', {}, { mode: 'dynamic', source: 'demo_song', fallback: 'red' }),
 ];
 
 const px = (r: number, g: number, b: number) =>
@@ -72,7 +73,14 @@ vi.mock('../src/lib/imageColors', async (orig) => {
   };
 });
 
+let FIELDS: Record<string, unknown> = {};
+vi.mock('../src/mesh/runtime', async (orig) => ({
+  ...(await orig<typeof import('../src/mesh/runtime')>()),
+  useFeedFields: () => FIELDS,
+}));
+
 const {
+  SourcePictures,
   ElementColours,
   ElementPictureContext,
   InheritColours,
@@ -181,6 +189,38 @@ describe('a set following the element’s picture', () => {
     );
     expect(bb).toBeGreaterThanOrEqual(rr!);
     expect(gg).toBeGreaterThan(200);
+  });
+});
+
+describe('a set following a plugin’s picture source', () => {
+  it('takes the source’s picture anywhere on the stage', async () => {
+    const { registerPictureSource, unregisterCompositeContributions } =
+      await import('@vspark/shared/composites');
+    registerPictureSource('demo', {
+      id: 'demo_song',
+      name: 'song',
+      picture: (f) => (f.cover as string | undefined) ?? null,
+    });
+    FIELDS = {};
+    const tree = () => (
+      <SourcePictures projectId="p">
+        <InheritColours choice={{ id: 'song' }}>
+          <Surface />
+        </InheritColours>
+      </SourcePictures>
+    );
+    const r = render(tree());
+    await settle();
+    expect(text(r)).toBe('#400000');
+    FIELDS = { cover: 'blue.png' };
+    r.rerender(tree());
+    await settle();
+    await settle();
+    const [rr, , bb] = [1, 3, 5].map((i) =>
+      parseInt(text(r)!.slice(i, i + 2), 16)
+    );
+    expect(bb).toBeGreaterThanOrEqual(rr!);
+    unregisterCompositeContributions('demo');
   });
 });
 
