@@ -345,10 +345,11 @@ Decisions (copied from the plan's constraints):
 Status: phases 1–3 of the plan **implemented** on `feature/colour-sets` (2026-12-21,
 branched from `feature/colour-sources`), not yet merged: shared model (commit f5dcaeb0),
 storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
-[as built](#colour-sets--frontend-phase-3-as-built)). Still planned: project-wide picture
-sources (plugin SDK), the Kiraya theme update (the user's local, uncommitted theme), lights
-as set consumers (future idea). **WIP** (2026-12-22): three set modes and project-wide
-picture sources (decisions below). Plan: [plans/colour-sets.md](../plans/colour-sets.md).
+[as built](#colour-sets--frontend-phase-3-as-built)). Three set modes and project-wide
+picture sources from plugins **implemented** (2026-12-22, commit ada05583, see
+[as built](#dynamic-sets-and-plugin-picture-sources-as-built)). Still planned: the Kiraya
+theme update (the user's local, uncommitted theme), lights as set consumers (future idea).
+Plan: [plans/colour-sets.md](../plans/colour-sets.md).
 (The heading keeps "planned" because other docs link to its anchor.) The colour sets
 replace the step 4 colour sources: `look_settings` (dropped by migration 067),
 `ProjectColors` / `ElementColors` and `ColorSourceSettings.tsx` are gone, so the step 3–4
@@ -475,10 +476,11 @@ text and frame layers are wrapped too (`LayerView`); children are wrapped in
   group, `scene_include`, `compose_scene`: set select `vs-layer-colour-set` (`""` =
   inherited); "Change single colours" (`vs-layer-colours-single`) edits
   `config.colours.vars` per slot through `LookVarsEditor`.
-- `ColourSetEditor.tsx` — the look editor for kind `colours`: mode toggle explicit /
-  harmonic (`vs-colour-set-mode-*`); explicit colour rows; harmonic: source select
-  (`vs-colour-set-source`), fallback select (only shown when following a source), harmony
-  select, `HueWheel` (click sets the hue; read-only while a source drives it), hue /
+- `ColourSetEditor.tsx` — the look editor for kind `colours`: mode buttons explicit /
+  harmonic / dynamic (`vs-colour-set-mode-*`, the dynamic one and tooltips added in
+  ada05583); explicit colour rows; harmonic / dynamic: in dynamic mode only, the Follow
+  select (`vs-colour-set-source`, see [below](#dynamic-sets-and-plugin-picture-sources-as-built))
+  and the fallback select; harmony select, `HueWheel` (click sets the hue; read-only while a source drives it), hue /
   spread sliders, intensity preset buttons + light / dark toggle, lightness / strength
   sliders per role (background, frame, text, accent). Its `PALETTE` swatches are also used
   by `LookCard`'s colour-set sample.
@@ -508,6 +510,60 @@ Known limits (observed, not decisions):
 - `elementsUsingLooks` does not count colour-set uses; deleting a set leaves
   "(deleted set)" choices, which fall back.
 - The single-colour editor shows a dynamic set's fixed (`asStatic`) colours.
+
+### Dynamic sets and plugin picture sources (as built)
+
+Commit ada05583 on `feature/colour-sets` (2026-12-22).
+
+**Shared — `composites.ts`:**
+
+- `PictureSourceDef` — `{ id, name, picture(fields) }`. `id` is `<pluginId>_<name>`;
+  `name` is a key in the plugin's locale namespace `plugin-<id>`; `picture` computes an
+  image URL from the project's feed fields (like a widget type's `picture`, without an
+  element).
+- `PICTURE_SOURCES` registry; `registerPictureSource(pluginId, def)` checks the id prefix
+  and rejects duplicates; `onPictureSourcesChange` / `pictureSourcesSnapshot` (a version
+  counter) for subscribers; `unregisterCompositeContributions` also removes a plugin's
+  sources.
+- Registration: the frontend `plugins/loader.ts` registers `pictureSources` from a
+  plugin's shared factory. The backend loader does not — only the browser uses them.
+- Plugin SDK `index.d.ts`: `PictureSourceDef`, `SharedPlugin.pictureSources`; README
+  section. SDK 0.2.5, not published yet.
+
+**Shared — `looks.ts`:**
+
+- `COLOUR_SET_MODES`: `explicit` | `harmonic` | `dynamic`; `isDynamicSet` is mode
+  `dynamic`.
+- `source` is a text variable: `ELEMENT_PICTURE` (`'picture'`, the element's own picture)
+  or a picture source id.
+- Compatibility: a set whose `source` declaration is the old enum (none / picture), with
+  mode harmonic and a source, reads as dynamic. The editor rewrites the old `source`
+  declaration when the mode is changed.
+
+**Frontend — `components/looks/colourSets.tsx`:**
+
+- `SourcePictures` provider, at the `ComposeLayerStack` root (project id from the scene
+  row): computes each picture source's URL from `useFeedFields(projectId)` and loads its
+  picture colours; the last colours are kept while a new picture loads.
+- `useLookColours` uses the element's picture for `ELEMENT_PICTURE`, otherwise the named
+  source's. Outside a stage (e.g. dock previews) there are no source pictures, so the
+  fallback applies.
+
+**UI — `ColourSetEditor`:** three mode buttons (`vs-colour-set-mode-dynamic` is new) with
+tooltips. In dynamic mode only: Follow select (`vs-colour-set-source`) listing the
+element's picture and the registered plugin sources by their translated name (a source
+that is no longer registered is shown as "plugin not installed"), and the fallback select.
+
+**Help / i18n:** help `looks.md` (en + de) `{#colour-sets}` describes the three modes and
+plugin sources; keys `colourSet.modes.dynamic`, `colourSet.modeTips`,
+`colourSet.sources.missing`.
+
+**Tests:** shared `test/pictureSources.test.ts` and three-mode tests in
+`colourSets.test.ts`; frontend `colourSets.test.tsx` (plugin source); e2e
+`cov-colour-sets` switches a set to Dynamic.
+
+**First user:** the Spotify plugin (separate repo `vspark_spotify`, local branch
+`feature/theme-values`, not pushed) declares `spotify_song` ("Spotify: current song").
 
 ### Derived colours (step 1, as built)
 
