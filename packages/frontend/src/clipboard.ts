@@ -14,6 +14,10 @@
  * Several copied items of one kind (multi-select step 9: graphs, behaviors,
  * effects) travel as `{ kind: 'many', items }`; paste sites read either form
  * through `clipboardItems`.
+ *
+ * A bare preset JSON (`vspark.preset.v1` / `v2`, e.g. text copied by an
+ * older version or from a preset file) is read as a `scene-node` /
+ * `compose-layer` item, so every preset paste accepts it.
  */
 import type {
   GraphDescriptor,
@@ -88,6 +92,30 @@ export function clipboardOf(items: ClipboardPayload[]): ClipboardContent {
   return items.length === 1 ? items[0]! : { kind: 'many', items };
 }
 
+/** A copied preset as a clipboard item: `compose-layer` for a compose-layer
+ *  preset, `scene-node` otherwise. */
+export function presetClipboardItem(preset: unknown): ClipboardPayload {
+  const p = preset as PresetPayloadInput;
+  return p.rootKind === 'compose_layer'
+    ? { kind: 'compose-layer', preset: p }
+    : { kind: 'scene-node', preset: p };
+}
+
+/** The first preset (scene node or compose layer) on the clipboard, or null. */
+export function clipboardPreset(
+  p: ClipboardContent | null | undefined
+): PresetPayloadInput | null {
+  if (!p) return null;
+  const all = p.kind === 'many' ? p.items : [p];
+  for (const x of all) {
+    if (x.kind === 'scene-node' || x.kind === 'compose-layer') return x.preset;
+  }
+  return null;
+}
+
+/** Preset payload formats a paste accepts. */
+export const PRESET_FORMATS = ['vspark.preset.v1', 'vspark.preset.v2'];
+
 const WRAPPER_TAG = 'vspark.clipboard.v1';
 
 interface Wrapper {
@@ -105,11 +133,17 @@ export async function writeClipboard(
   const json = JSON.stringify(wrapper);
   try {
     await navigator.clipboard.writeText(json);
+    lastOsWriteFailed = false;
   } catch {
     /* Permission denied / unsupported — in-memory mirror is the fallback. */
+    lastOsWriteFailed = true;
   }
   return json;
 }
+
+/** Whether the last `writeClipboard` could not reach the OS clipboard (the
+ *  OS clipboard then holds something older than the in-memory slot). */
+let lastOsWriteFailed = false;
 
 /** Read + parse the OS clipboard. Returns null when the clipboard is empty,
  *  unreadable, or holds something that isn't a vspark payload. */
@@ -144,13 +178,51 @@ export async function pasteFromClipboard(
   return readClipboard();
 }
 
-/** Parse the in-memory string form (used when we wrote a JSON snapshot to
- *  the store at copy-time but the OS read failed). Exposed for testing /
- *  fallbacks. */
+/** Paste that prefers the OS clipboard: what was copied last anywhere — this
+ *  tab, another tab or window, or a preset file's text — wins over this tab's
+ *  in-memory slot. The slot is used only when the OS clipboard can't be read
+ *  or the last copy here could not be written to it. Returns null when the
+ *  OS clipboard holds something that isn't a vspark payload. */
+export async function pasteLatestFromClipboard(
+  memoryClipboard: ClipboardContent | null
+): Promise<ClipboardContent | null> {
+  if (lastOsWriteFailed) return memoryClipboard;
+  let text: string;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    return memoryClipboard;
+  }
+  return parseClipboardJson(text);
+}
+
+/** Class on elements whose own keydown handler does Cmd/Ctrl+C / V (the
+ *  signal-graph canvas); the editor-wide shortcut leaves keys inside them
+ *  alone. */
+export const OWN_CLIPBOARD_KEYS_CLASS = 'vspark-own-clipboard-keys';
+
+/** True when `target` is inside an element with its own Cmd/Ctrl+C / V. */
+export function hasOwnClipboardKeys(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(`.${OWN_CLIPBOARD_KEYS_CLASS}`) !== null
+  );
+}
+
+/** Parse the OS-clipboard text. Accepts the wrapped form and a bare preset
+ *  JSON (read as a `scene-node` / `compose-layer` item). Exposed for
+ *  testing / fallbacks. */
 export function parseClipboardJson(text: string): ClipboardContent | null {
   if (!text) return null;
   try {
-    const obj = JSON.parse(text) as Partial<Wrapper>;
+    const obj = JSON.parse(text) as Partial<Wrapper> & { format?: unknown };
+    if (
+      obj &&
+      typeof obj === 'object' &&
+      typeof obj.format === 'string' &&
+      PRESET_FORMATS.includes(obj.format)
+    )
+      return presetClipboardItem(obj);
     if (obj?.vspark !== WRAPPER_TAG) return null;
     const p = obj.payload as ClipboardContent | undefined;
     if (!p || typeof p !== 'object' || !('kind' in p)) return null;
