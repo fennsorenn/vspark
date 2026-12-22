@@ -55,9 +55,12 @@ type (the look kind is the type id, e.g. `spotify_now_playing`), and each
 setting with a `cssVar` link is one of the look's values. So that themes fit
 your widgets:
 
-- Give `cssVar` links a `themeVar` (0.2.5) — `font`, `text`, `accent`,
-  `surface`, `track`, `border`, `radius`, `shadow`, `gap`, `padding` — and
-  the value follows the user's theme in your built-in looks.
+- Give `cssVar` links a `themeVar` (0.2.5) — a colour slot (`backdrop`,
+  `surface`, `row`, `frame`, `frame-text`, `line`, `text`, `muted`,
+  `accent`, `accent-text`, `track`; vspark 0.23) or `font`, `radius`,
+  `shadow`, `gap`, `padding` — and the value follows the user's theme in
+  your built-in looks, and the picture colours when the theme follows a
+  picture.
 - Declare every `--…` property your settings link in every preset's CSS, so
   the settings keep working after the user switches looks.
 - A theme can ship its own looks for your type (kind = your type id). They
@@ -85,6 +88,11 @@ your widgets:
   differently with `<${State} idle=${…} changed=${…} />`; `State` is not
   defined on older hosts, so guard it there with
   `${typeof State === 'function' && html`<${State} … />`}`.
+- Give your type `picture` (vspark 0.23) — `picture: (f) =>
+  f.song?.coverUrl` — and users can let the theme's colours follow it: on
+  your element alone or, picked in the Looks dock, the whole project
+  (frames included). Your looks need nothing for it beyond `themeVar`s.
+  The picture's server has to allow cross-origin reads.
 - `<${ImageColors} src=${…} className="…">…<//>` (vspark 0.23) gives a look
   the colours of an image — e.g. your cover art — as `--img-background`,
   `--img-accent`, `--img-text` and `--img-accent-text` on its box (or, with a

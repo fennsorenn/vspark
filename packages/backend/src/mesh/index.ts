@@ -123,6 +123,11 @@ import {
 } from '@vspark/shared/audioOutput';
 import { initAudioOutput, resetAudioOutput } from '../audio_output/manager.js';
 import { clampOffAirFps, videoSettingsId } from '@vspark/shared/videoOutput';
+import {
+  COLOR_SCHEMES,
+  DEFAULT_SCHEME,
+  lookSettingsId,
+} from '@vspark/shared/looks';
 import { initVideoOutput, resetVideoOutput } from '../video_output/manager.js';
 import '../sync/resources.js'; // side effect: register the descriptors
 
@@ -628,6 +633,15 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => ownProject(d.projectId),
   },
   {
+    // A project's look settings (the Looks dock): the theme's colours follow
+    // a picture.
+    rtype: 'look_settings',
+    clients: TAB_AUTHORED,
+    table: 'look_settings',
+    validate: (data) => guardLookSettings(data as Dto),
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
     rtype: 'look',
     clients: TAB_AUTHORED,
     table: 'looks',
@@ -706,6 +720,27 @@ export function guardVideoSettings(d: Dto): Dto {
   return offAirThrottle === d.offAirThrottle && offAirFps === d.offAirFps
     ? d
     : { ...d, offAirThrottle, offAirFps };
+}
+
+/** Look settings as any writer may put them: of a known project, under its
+ *  derived id, with a known scheme (else the default). */
+export function guardLookSettings(d: Dto): Dto {
+  if (typeof d.projectId !== 'string' || !rowExists('projects', d.projectId))
+    throw new Error('Unknown project.');
+  if (d.id !== lookSettingsId(d.projectId))
+    throw new Error('Look settings id does not match its project.');
+  const colourSource =
+    typeof d.colourSource === 'string' && d.colourSource !== ''
+      ? d.colourSource
+      : null;
+  const colourScheme = (COLOR_SCHEMES as readonly unknown[]).includes(
+    d.colourScheme
+  )
+    ? d.colourScheme
+    : DEFAULT_SCHEME;
+  return colourSource === d.colourSource && colourScheme === d.colourScheme
+    ? d
+    : { ...d, colourSource, colourScheme };
 }
 
 /** An emotion profile as any writer may put it: of a project, with captures in

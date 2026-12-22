@@ -34,6 +34,7 @@ import {
 } from '../../lib/feedTemplate';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { useAssets } from '../../mesh/assets';
+import { useThemesWithColors } from './pictureColors';
 
 // The element's content for the template's `<${Content} />`. One stable
 // component reading it from context, so a re-render never remounts the content
@@ -109,7 +110,8 @@ export function useEffectiveLook(
   override?: Look
 ): EffectiveLook {
   const looks = useLooks();
-  const themes = useThemes();
+  // With the picture colours in effect here (a colour source).
+  const themes = useThemesWithColors(useThemes());
   return useMemo(
     () => effectiveLook(ref, own, looks, themes, name, override),
     // `own` is usually a fresh object; its fields are what matter.

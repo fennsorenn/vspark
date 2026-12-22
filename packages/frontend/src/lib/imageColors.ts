@@ -4,7 +4,11 @@
  * of the image; an image from another site needs to allow it (CORS) — Spotify
  * covers and Twitch avatars do — else there are no colours and the look's CSS
  * falls back to its own.
+ *
+ * `loadPictureColors` gives a picture's colours for a colour source (the
+ * theme's colours from a picture, @vspark/shared/colorSchemes).
  */
+import { pictureColors, type PictureColor } from '@vspark/shared/looks';
 
 /** What an image's colours come to. All colours are `#rrggbb`. */
 export interface ImageColorSet {
@@ -186,6 +190,39 @@ export function loadImageColors(src: string): Promise<ImageColorSet | null> {
   });
   cache.set(src, p);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+  return p;
+}
+
+const pictures = new Map<string, Promise<PictureColor[] | null>>();
+const knownPictures = new Map<string, PictureColor[] | null>();
+
+/** A picture's colours as a colour source reads them; undefined while not
+ *  known yet. */
+export function knownPictureColors(
+  src: string
+): PictureColor[] | null | undefined {
+  return knownPictures.get(src);
+}
+
+/** A picture's colours (cached by address); null when it can't be read or
+ *  shows nothing. */
+export function loadPictureColors(src: string): Promise<PictureColor[] | null> {
+  const hit = pictures.get(src);
+  if (hit) return hit;
+  const p = readPixels(src).then(
+    (px) => {
+      const c = px ? pictureColors(px) : [];
+      return c.length ? c : null;
+    },
+    () => null
+  );
+  void p.then((c) => {
+    knownPictures.set(src, c);
+    if (knownPictures.size > CACHE_MAX)
+      knownPictures.delete(knownPictures.keys().next().value!);
+  });
+  pictures.set(src, p);
+  if (pictures.size > CACHE_MAX) pictures.delete(pictures.keys().next().value!);
   return p;
 }
 

@@ -29,6 +29,42 @@ import {
   type CompositeTypeDef,
   type TemplatePreset,
 } from './composites.js';
+import {
+  computeColor,
+  isColorFormula,
+  type ColorError,
+} from './colorFormula.js';
+import {
+  COLOR_SCHEMES,
+  DEFAULT_SCHEME,
+  schemeColors,
+  type ColorScheme,
+  type PictureColor,
+} from './colorSchemes.js';
+export {
+  COLOR_SCHEMES,
+  DEFAULT_SCHEME,
+  pictureColors,
+  schemeColors,
+  type ColorScheme,
+  type PictureColor,
+} from './colorSchemes.js';
+export {
+  computeColor,
+  contrastRatio,
+  formulaNames,
+  isColorFormula,
+  parseColor,
+  convert as convertColor,
+  toHex,
+  adjustFormula,
+  readAdjust,
+  NO_ADJUST,
+  type ColorAdjust,
+  type Color,
+  type ColorError,
+  type ColorSpace,
+} from './colorFormula.js';
 
 export type VarType =
   | 'color'
@@ -205,6 +241,285 @@ export interface ResolvedVar {
   bound: VarValue;
   boundSource: Exclude<VarSource, 'element'>;
   boundTheme?: { id: string; name: string; key: string };
+  /** A colour written as a formula (CSS syntax): the formula; `value` is its
+   *  result. */
+  formula?: string;
+  /** Why the formula gives no colour (`value` is then the declaration's
+   *  plain default, or null). */
+  error?: ColorError;
+}
+
+// ── Colour slots (colour-sources plan step 2) ───────────────────────────────
+//
+// The colour values every theme can have, so looks, frames and a picture's
+// colours (step 3) speak one vocabulary. Base slots carry a theme's own
+// colours; derived slots have a default formula over them, which a theme
+// replaces by setting the value itself.
+
+export interface ColorSlot {
+  key: string;
+  /** Derived slots: the value when the theme sets none (CSS syntax). */
+  formula?: string;
+}
+
+export const COLOR_SLOTS: readonly ColorSlot[] = [
+  { key: 'backdrop' },
+  { key: 'surface' },
+  { key: 'row', formula: 'var(--surface)' },
+  { key: 'frame' },
+  { key: 'frame-text', formula: 'contrast-color(var(--frame))' },
+  { key: 'line', formula: 'color-mix(in oklab, var(--text) 30%, transparent)' },
+  { key: 'text' },
+  {
+    key: 'muted',
+    formula: 'color-mix(in oklab, var(--text) 65%, var(--surface))',
+  },
+  { key: 'accent' },
+  { key: 'accent-text', formula: 'contrast-color(var(--accent))' },
+  {
+    key: 'track',
+    formula: 'color-mix(in oklab, var(--text) 25%, transparent)',
+  },
+];
+
+const SLOT_BY_KEY = new Map(COLOR_SLOTS.map((s) => [s.key, s]));
+
+export function colorSlot(key: string): ColorSlot | undefined {
+  return SLOT_BY_KEY.get(key);
+}
+
+/** The declaration a slot has in a theme that does not set it. */
+function slotDecl(key: string): VarDecl | undefined {
+  const s = SLOT_BY_KEY.get(key);
+  return s?.formula
+    ? { type: 'color', alpha: true, default: s.formula }
+    : undefined;
+}
+
+/** A theme's raw value of `key`: its own, else the slot's default formula. */
+function themeRaw(theme: Pick<Theme, 'vars'>, key: string): VarValue {
+  const d = theme.vars?.[key];
+  if (d) return d.default ?? null;
+  return slotDecl(key)?.default ?? null;
+}
+
+/** A theme's colour `key` computed: a formula reads the theme's own values
+ *  (`var(--x)` = that theme's `x`, a slot it leaves out its default). */
+export function themeColor(
+  theme: Pick<Theme, 'vars'>,
+  key: string
+): { value: VarValue; formula?: string; error?: ColorError } {
+  const raw = themeRaw(theme, key);
+  if (!isColorFormula(raw)) return { value: raw };
+  const r = computeColor(raw, (k) => {
+    const v = themeRaw(theme, k);
+    return v === null || v === undefined ? undefined : String(v);
+  });
+  return 'value' in r
+    ? { value: r.value, formula: raw }
+    : { value: null, formula: raw, error: r.error };
+}
+
+/** Whether `theme` gives `key` a value: its own, or a slot's default
+ *  formula that computes over the theme's values. */
+export function themeDefines(theme: Pick<Theme, 'vars'>, key: string): boolean {
+  if (theme.vars?.[key] != null) return true;
+  return !!slotDecl(key) && !themeColor(theme, key).error;
+}
+
+/** A theme's own values as editor rows, colour formulas computed; then
+ *  the colour slots it does not set (`source: 'default'` for a derived
+ *  slot's formula, `'fallback'` for a base slot without a value). A slot
+ *  the theme sets has the slot's default formula as its `bound`. */
+export function resolveThemeVars(theme: Theme): ResolvedVar[] {
+  const own = orderedVars(theme.vars).map(([key, decl]): ResolvedVar => {
+    const c =
+      decl.type === 'color'
+        ? themeColor(theme, key)
+        : { value: decl.default ?? null };
+    const slot = slotDecl(key);
+    const unset = { vars: { ...theme.vars, [key]: null } };
+    return {
+      key,
+      decl,
+      value: c.value,
+      source: 'theme',
+      bound: slot ? themeColor(unset, key).value : c.value,
+      boundSource: slot ? 'default' : 'theme',
+      boundTheme: { id: theme.id, name: theme.name, key },
+      ...(c.formula ? { formula: c.formula } : {}),
+      ...(c.error ? { error: c.error } : {}),
+    };
+  });
+  const slots = COLOR_SLOTS.filter((s) => theme.vars?.[s.key] == null).map(
+    (s, i): ResolvedVar => {
+      const decl: VarDecl = {
+        type: 'color',
+        alpha: true,
+        order: 1000 + i,
+        group: 'colours',
+        labelKey: `looks:colorSlot.${s.key}`,
+        ...(s.formula ? { default: s.formula } : {}),
+      };
+      const c = s.formula ? themeColor(theme, s.key) : { value: null };
+      return {
+        key: s.key,
+        decl,
+        value: c.value,
+        source: s.formula ? 'default' : 'fallback',
+        bound: c.value,
+        boundSource: s.formula ? 'default' : 'fallback',
+        ...(s.formula ? { formula: s.formula } : {}),
+        ...('error' in c && c.error ? { error: c.error } : {}),
+      };
+    }
+  );
+  // Right after the theme's own colours, under the same heading.
+  let at = own.length;
+  for (let i = own.length - 1; i >= 0; i--)
+    if (own[i]!.decl.group === 'colours') {
+      at = i + 1;
+      break;
+    }
+  return [...own.slice(0, at), ...slots, ...own.slice(at)];
+}
+
+/** The colours a theme falls back to for a base slot it does not set,
+ *  when a picture colours it: the built-in looks' own defaults. */
+const PICTURE_FALLBACK: Record<string, string> = {
+  backdrop: '#111111',
+  surface: '#1e1e1e',
+  frame: '#ffffff',
+  text: '#ffffff',
+  accent: '#9146ff',
+};
+
+/** Id of the stand-in theme a picture adds below the project's, for the
+ *  built-in looks' slots no theme sets. */
+export const PICTURE_THEME_ID = '@picture';
+
+/** A theme's colour slots in a picture's colours (`#rrggbb[aa]` by slot),
+ *  `scheme` deciding how (colorSchemes). A base slot the theme does not set
+ *  starts from the built-in looks' default. */
+export function themePictureColors(
+  theme: Pick<Theme, 'vars'>,
+  pic: readonly PictureColor[],
+  scheme: ColorScheme
+): Record<string, string> {
+  const filled: Pick<Theme, 'vars'> = { vars: { ...theme.vars } };
+  for (const [k, v] of Object.entries(PICTURE_FALLBACK))
+    if (filled.vars[k] == null)
+      filled.vars[k] = { type: 'color', alpha: true, default: v };
+  const raw = (k: string) => {
+    const v = themeRaw(filled, k);
+    return v === null || v === undefined ? null : String(v);
+  };
+  return schemeColors(pic, scheme, {
+    slots: COLOR_SLOTS.map((s) => s.key),
+    raw,
+    color: (k) => {
+      const v = themeColor(filled, k).value;
+      return typeof v === 'string' ? v : null;
+    },
+  });
+}
+
+/** `themes` with their colour slots set to `colors` (theme id → slot →
+ *  colour; `PICTURE_THEME_ID` adds a stand-in theme at the bottom). What a
+ *  colour source does to resolution: looks follow theme values by `ref`, so
+ *  they need no change (user decision 2026-12-21). */
+export function themesWithColors(
+  themes: readonly Theme[],
+  colors: ReadonlyMap<string, Record<string, string>>
+): Theme[] {
+  const withSlots = (t: Theme, c: Record<string, string>): Theme => {
+    const vars: VarDecls = { ...t.vars };
+    for (const [k, v] of Object.entries(c)) {
+      // A value of another type under a slot's name is the theme's own.
+      if (t.vars[k] && t.vars[k]!.type !== 'color') continue;
+      vars[k] = {
+        ...(t.vars[k]?.type === 'color'
+          ? t.vars[k]!
+          : { type: 'color' as const, alpha: true }),
+        default: v,
+      };
+    }
+    return { ...t, vars };
+  };
+  const out = themes.map((t) => {
+    const c = colors.get(t.id);
+    return c ? withSlots(t, c) : t;
+  });
+  const stand = colors.get(PICTURE_THEME_ID);
+  if (stand)
+    out.push(
+      withSlots(
+        {
+          id: PICTURE_THEME_ID,
+          projectId: '',
+          name: '',
+          sourceId: '',
+          version: '',
+          order: '\uffff',
+          own: false,
+          vars: {},
+          defaults: {},
+        },
+        stand
+      )
+    );
+  return out;
+}
+
+// ── Colour sources (colour-sources plan step 4) ─────────────────────────────
+
+/** A project's look settings (the Looks dock): the theme's colours follow
+ *  the picture of `colourSource` (an element; null: none), used as
+ *  `colourScheme` says (user decision 2026-12-21). */
+export interface LookSettingsDoc {
+  /** `ls:<projectId>` */
+  id: string;
+  projectId: string;
+  colourSource: string | null;
+  colourScheme: ColorScheme;
+}
+
+export const lookSettingsId = (projectId: string): string => `ls:${projectId}`;
+
+export function defaultLookSettings(projectId: string): LookSettingsDoc {
+  return {
+    id: lookSettingsId(projectId),
+    projectId,
+    colourSource: null,
+    colourScheme: DEFAULT_SCHEME,
+  };
+}
+
+/** Whose picture an element's colours follow: the project's colour source,
+ *  none (the theme's own colours), or the element's own picture. */
+export const COLOUR_FOLLOW = ['project', 'theme', 'own'] as const;
+export type ColourFollow = (typeof COLOUR_FOLLOW)[number];
+
+/** An element's colour setting (`config.colours`). */
+export interface ElementColours {
+  follow: ColourFollow;
+  /** `own`: how its picture's colours are used. */
+  scheme: ColorScheme;
+}
+
+/** An element's colour setting, filled in (absent: follow the project). */
+export function elementColoursOf(
+  config: Record<string, unknown> | undefined
+): ElementColours {
+  const c = config?.colours as Partial<ElementColours> | undefined;
+  return {
+    follow: (COLOUR_FOLLOW as readonly unknown[]).includes(c?.follow)
+      ? c!.follow!
+      : 'project',
+    scheme: (COLOR_SCHEMES as readonly unknown[]).includes(c?.scheme)
+      ? c!.scheme!
+      : DEFAULT_SCHEME,
+  };
 }
 
 const byOrder = <T extends { order?: string }>(a: T, b: T) =>
@@ -244,6 +559,9 @@ export function resolveLookVars(
   ctx: { name?: string } = {}
 ): ResolvedVar[] {
   const out: ResolvedVar[] = [];
+  /** Where each value came from: the theme (computed in its scope) or the
+   *  look / element (computed in the look's scope, below). */
+  const themeOf = new Map<string, Theme>();
   const owning = look.themeId
     ? themes.find((t) => t.id === look.themeId)
     : undefined;
@@ -255,14 +573,16 @@ export function resolveLookVars(
         : 'default';
     let boundTheme: ResolvedVar['boundTheme'];
     if (decl.ref) {
+      const ref = decl.ref;
       const from = look.themeId
-        ? owning && owning.vars[decl.ref]
+        ? owning && themeDefines(owning, ref)
           ? owning
           : undefined
-        : themes.find((t) => t.vars?.[decl.ref!] != null);
-      const tv = from?.vars[decl.ref];
+        : themes.find((t) => themeDefines(t, ref));
+      const tv = from ? (from.vars?.[ref] ?? slotDecl(ref)) : undefined;
       if (from && tv && isSet(tv.default) && compatible(tv.type, decl.type)) {
         bound = tv.default!;
+        if (decl.type === 'color') themeOf.set(key, from);
         boundSource = 'theme';
         boundTheme = { id: from.id, name: from.name, key: decl.ref };
       }
@@ -285,7 +605,63 @@ export function resolveLookVars(
       boundTheme,
     });
   }
-  return out;
+  return computeFormulas(out, themeOf);
+}
+
+/** Colour formulas of a look's values computed: a value from a theme in
+ *  that theme's scope, the look's and the element's own in the look's
+ *  (`var(--x)` = the look's `x`) — user decision 2026-12-16: a look follows
+ *  a theme value only through `ref`, never by name. */
+function computeFormulas(
+  out: ResolvedVar[],
+  themeOf: Map<string, Theme>
+): ResolvedVar[] {
+  if (!out.some((r) => isColorFormula(r.value) || isColorFormula(r.bound)))
+    return out;
+  const byKey = new Map(out.map((r) => [r.key, r]));
+  // In the look's scope a value from a theme is already a colour; the look's
+  // own formulas are read raw, so a loop among them is found.
+  const lookScope = (k: string): string | undefined => {
+    const r = byKey.get(k);
+    if (!r || r.value === null || r.value === undefined) return undefined;
+    const t = themeOf.get(k);
+    if (t && r.source === 'theme' && r.theme)
+      return String(themeColor(t, r.theme.key).value ?? '');
+    return String(r.value);
+  };
+  const compute = (r: ResolvedVar, v: VarValue, fromTheme: boolean) => {
+    if (r.decl.type !== 'color' || !isColorFormula(v)) return { value: v };
+    if (fromTheme) {
+      const t = themeOf.get(r.key)!;
+      return themeColor(t, r.boundTheme!.key);
+    }
+    const c = computeColor(v, lookScope);
+    return 'value' in c
+      ? { value: c.value as VarValue, formula: v }
+      : { value: null, formula: v, error: c.error };
+  };
+  const plainDefault = (r: ResolvedVar) =>
+    isColorFormula(r.decl.default) ? null : (r.decl.default ?? null);
+  return out.map((r) => {
+    const value = compute(
+      r,
+      r.value,
+      r.source === 'theme' && themeOf.has(r.key)
+    );
+    const bound = compute(
+      r,
+      r.bound,
+      r.boundSource === 'theme' && themeOf.has(r.key)
+    );
+    if (!('formula' in value) && !('formula' in bound)) return r;
+    return {
+      ...r,
+      value: value.error ? plainDefault(r) : value.value,
+      bound: bound.error ? plainDefault(r) : bound.value,
+      ...(value.formula ? { formula: value.formula } : {}),
+      ...(value.error ? { error: value.error } : {}),
+    };
+  });
 }
 
 const isSet = (v: VarValue | undefined): boolean =>
@@ -550,7 +926,7 @@ const FRAME_COLOR: VarDecl = {
   type: 'color',
   alpha: true,
   default: '#ffffff',
-  ref: 'border',
+  ref: 'frame',
   order: 0,
   group: 'colours',
 };
@@ -802,6 +1178,7 @@ export const BUILTIN_TEXT_LOOKS: Look[] = [
     weight: { default: '700' },
     uppercase: { default: true },
     'letter-spacing': { default: '1px' },
+    color: { ref: 'accent-text' },
     background: { default: '#9146ff', ref: 'accent' },
     padding: { default: '6px 16px' },
   }),
@@ -1189,7 +1566,7 @@ export const LOOK_KINDS: LookKind[] = ['frame', 'text', 'image'];
 // for Custom), `<prefix>` being where its Template setting points.
 
 /** The theme value each built-in widget property follows (the shared
- *  vocabulary: font, text, accent, surface, track, radius, shadow, gap,
+ *  vocabulary: the colour slots, and font, radius, shadow, gap,
  *  padding). Plugins name theirs with `SettingLink.themeVar`. */
 const WIDGET_THEME_VARS: Record<string, string> = {
   '--chat-font': 'font',
@@ -1199,7 +1576,7 @@ const WIDGET_THEME_VARS: Record<string, string> = {
   '--w-color': 'text',
   '--w-accent': 'accent',
   '--w-track': 'track',
-  '--w-row': 'surface',
+  '--w-row': 'row',
   '--w-radius': 'radius',
   '--w-shadow': 'shadow',
   '--w-gap': 'gap',
@@ -1331,7 +1708,7 @@ const WIDGET_EXTRA_VARS: Record<string, VarDecl> = {
     type: 'color',
     alpha: true,
     default: '#00000000',
-    ref: 'border',
+    ref: 'line',
     group: 'panel',
   },
   'panel-shadow': {

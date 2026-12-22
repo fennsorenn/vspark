@@ -36,6 +36,97 @@ so fallen die geänderten auf.
 Werte werden auf drei Ebenen gesetzt – Theme, Design, Element –, und jede Ebene
 hat Vorrang vor der davor.
 
+### Farben aus anderen Farben {#derived-colours}
+
+Ein Farbwert – in einem Theme, einem Design oder an einem Element – kann
+aus anderen Farben berechnet werden, statt fest zu sein. Klick auf **Σ**
+neben der Farbe und nimm entweder **Anpassen** (wähle unter **Aus** eine
+Farbe als Start und verschiebe dann **Helligkeit**, **Sättigung**,
+**Farbton**, **Deckkraft** oder **Mischen mit** einer anderen Farbe) oder
+schreib die Formel selbst. Sie wird in CSS geschrieben, alles, was du über
+CSS-Farben lernst, gilt also auch hier:
+
+- `oklch(from var(--accent) calc(l - 0.1) c h)` – der Akzent, 10 Punkte dunkler
+- `oklch(from var(--accent) l c calc(h + 30))` – der Akzent mit gedrehtem Farbton
+- `oklch(from var(--accent) l c h / 40%)` – der Akzent, durchscheinend
+- `color-mix(in oklch, var(--accent) 30%, var(--surface))` – vor allem die Panel-Farbe, etwas Akzent
+- `contrast-color(var(--surface))` – Schwarz oder Weiß, je nachdem, was auf dem Panel besser lesbar ist
+- `readable(var(--accent), var(--surface))` – der Akzent, gerade so viel heller oder dunkler, dass er auf dem Panel gut lesbar ist
+
+`readable()` gibt es nur in vspark, nicht in CSS: `readable(Farbe, Hintergrund, Verhältnis)`.
+Ist die Farbe schon gut lesbar, bleibt sie, wie sie ist; sonst verschiebt
+vspark ihre Helligkeit (der Farbton bleibt), bis beide das
+Kontrastverhältnis erreichen. Das Verhältnis ist optional: ohne Angabe 4,5
+(was normal große Schrift braucht), 3 für große Schrift, höchstens 21
+(Schwarz auf Weiß). Ein durchscheinender Hintergrund zählt als deckend,
+weil vspark nicht wissen kann, was dahinter liegen wird.
+
+`var(--name)` liest einen anderen Wert: in einem Theme seine anderen Werte,
+in einem Design (und an einem Element) die eigenen Werte des Designs.
+Ändert sich die gelesene Farbe, folgt diese mit. vspark rechnet das
+Ergebnis selbst aus, es klappt also in jedem Browser; das Farbfeld zeigt
+es, und ein roter Hinweis sagt, was nicht stimmt, wenn sich eine Formel
+nicht ausrechnen lässt (die Farbe fällt dann auf den festen Wert des
+Designs zurück). **Σ** macht wieder eine feste Farbe daraus – die, die sie
+gerade zeigt.
+
+### Standardfarben {#colour-slots}
+
+Alle Themes teilen dieselben Standardfarben, damit eingebaute Designs,
+Rahmen und Farben aus einem Bild wissen, was sie nehmen:
+
+| Farbe | Wofür |
+| --- | --- |
+| Hintergrund | hinter allem (der Hintergrund einer Szene) |
+| Fläche | Panels und Karten |
+| Zeile | eine Zeile auf einem Panel (folgt der Fläche, bis du sie setzt) |
+| Rahmen | Rahmen und Fensterkanten |
+| Text auf dem Rahmen | Text auf einem Rahmen (Schwarz oder Weiß, was besser lesbar ist) |
+| Linie | dünne Linien und Ränder (Text, durchscheinend) |
+| Text | Text |
+| Gedämpfter Text | weniger wichtiger Text (Text in die Fläche gemischt) |
+| Akzent | was hervorsticht: Hervorhebungen, Banner, gefüllte Balken |
+| Text auf dem Akzent | Text auf dem Akzent (Schwarz oder Weiß) |
+| Leere Leiste | der leere Teil eines Balkens (Text, durchscheinend) |
+
+Der Theme-Editor zeigt alle; die blasseren sind in diesem Theme nicht
+gesetzt. Die abgeleiteten (Zeile, Text auf dem Rahmen, Linie, Gedämpfter
+Text, Text auf dem Akzent, Leere Leiste) folgen einer Formel, bis du ihnen
+einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
+
+### Farben aus einem Bild {#colour-sources}
+
+Die Farben des Themes können einem Bild folgen – dem Cover des laufenden
+Songs, einem Bild, das du platziert hast –, sodass der ganze Stream seine
+Farben annimmt, Rahmen eingeschlossen, und mit ihm wechselt (in etwa einer
+Sekunde überblendet).
+
+- **Für das ganze Projekt:** oben im Looks-Dock unter **Themefarben
+  folgen** das Element wählen: ein Widget, das ein Bild zeigt (Spotifys
+  „Läuft gerade“), oder ein Bild. Dann ein **Schema** wählen.
+- **Für ein Element:** in seinen Eigenschaften unter **Farben** **Seinem
+  eigenen Bild** wählen (Widgets mit Bild und Bilder), oder **Den eigenen
+  Farben des Themes**, um es aus den Bildfarben des Projekts herauszuhalten.
+
+Die Schemata:
+
+| Schema | Was es tut |
+| --- | --- |
+| Zwei Farben | Flächen in der Hauptfarbe des Bildes, der Akzent in einer anderen seiner Farben |
+| Einfarbig | Alles in der Hauptfarbe des Bildes |
+| Hoher Kontrast | Dunkleres Dunkel und helleres Hell, gut lesbar aus der Ferne |
+| Kräftig | Überall mehr Farbe |
+| Sanft | Gedämpfte, sanfte Farben |
+
+So funktioniert es: Das Bild gibt die Farben, dein Theme sagt, wie hell
+jede ist – ein dunkles Theme bleibt dunkel. Jede Farbe rückt dann zu einer
+nahen Farbe, die wirklich im Bild vorkommt, falls es eine gibt. Farben, die
+dein Theme aus anderen ausrechnet (siehe [Farben aus anderen
+Farben](#derived-colours)), werden aus den neuen ausgerechnet, und Text
+bleibt lesbar. Es ändert die [Standardfarben](#colour-slots); eine Farbe,
+die ein Design selbst setzt, bleibt. Die Seite des Bildes muss das Lesen
+erlauben (Spotifys Cover tun das).
+
 ## Eigener Code {#custom}
 
 **Code bearbeiten** macht aus einem Element deinen eigenen Code (**Eigenes**),

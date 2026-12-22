@@ -5,6 +5,7 @@
  * with its looks, then the built-in looks. Clicking a theme or a look opens
  * it in the look editor on the right.
  */
+import { ProjectColorSource } from './ColorSourceSettings';
 import {
   useEffect,
   useMemo,
@@ -479,6 +480,7 @@ export function LooksLibrary() {
         color: '#ccc',
       }}
     >
+      <ProjectColorSource />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button
           type="button"

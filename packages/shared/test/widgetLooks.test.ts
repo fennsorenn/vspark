@@ -94,7 +94,7 @@ describe('built-in widget looks', () => {
       type: 'toggle',
       default: false,
     });
-    expect(look.vars.border).toMatchObject({ ref: 'border' });
+    expect(look.vars.border).toMatchObject({ ref: 'line' });
     expect(look.css).toContain('var(--panel-pad)');
     expect(look.css).toContain(':scope[data-uppercase]');
   });

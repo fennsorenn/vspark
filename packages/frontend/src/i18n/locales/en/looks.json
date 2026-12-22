@@ -77,7 +77,8 @@
     "boundLook": "From the look: {{value}}",
     "boundNone": "Not set",
     "resetTo": "click to go back to: {{bound}}",
-    "resetLook": "click to follow the theme or the look's default again"
+    "resetLook": "click to follow the theme or the look's default again",
+    "boundSlot": "Standard formula: {{value}}"
   },
   "lengthTip": "A size: a plain number gets px added; em, %, rem and other units work too.",
   "noImage": "(no image)",
@@ -188,7 +189,8 @@
     "frame": "Frame",
     "frameLook": "Frame",
     "frameNoPref": "No preference",
-    "frameTip": "The frame this look is made for. Elements whose frame is set to \"From look\" wear it; values below fill in the frame."
+    "frameTip": "The frame this look is made for. Elements whose frame is set to \"From look\" wear it; values below fill in the frame.",
+    "slotsHint": "The standard colours (paler: not set here) are shared by every theme, so built-in looks and picture colours can use them. Derived ones follow their formula until you set them."
   },
   "remove": {
     "title": "Still in use",
@@ -278,5 +280,66 @@
     "browser": "Browsers",
     "feed": "Plain feeds",
     "cutout": "Cut-outs"
+  },
+  "formula": {
+    "toFormula": "Write it as a formula (derived from other colours)",
+    "toPlain": "Back to a plain colour (keeps what it shows now)",
+    "tip": "A colour in CSS syntax, computed by vspark: e.g. oklch(from var(--accent) calc(l - 0.1) c h), color-mix(in oklch, var(--accent) 30%, var(--surface)), contrast-color(var(--surface))",
+    "adjust": "Adjust: build the formula with sliders",
+    "base": "From",
+    "baseOwn": "This colour ({{value}})",
+    "lightness": "Lightness",
+    "saturation": "Saturation",
+    "hue": "Hue",
+    "opacity": "Opacity",
+    "mixWith": "Mix with",
+    "mixNone": "Nothing",
+    "mixAmount": "Amount",
+    "reset": "Reset",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "error": {
+      "syntax": "Not a colour formula (near “{{detail}}”)",
+      "unknown-name": "Unknown value: {{detail}}",
+      "loop": "Goes round in a circle through {{detail}}",
+      "unknown-function": "Unknown function: {{detail}}()",
+      "value": "Not a valid value: {{detail}}"
+    },
+    "help": "How colour formulas work"
+  },
+  "colorSlot": {
+    "backdrop": "Backdrop",
+    "surface": "Surface",
+    "row": "Row",
+    "frame": "Frame",
+    "frame-text": "Text on frame",
+    "line": "Line",
+    "text": "Text",
+    "muted": "Muted text",
+    "accent": "Accent",
+    "accent-text": "Text on accent",
+    "track": "Empty bar"
+  },
+  "colorSource": {
+    "follow": "Theme colours follow",
+    "none": "Nothing (the theme’s own)",
+    "missing": "(element gone)",
+    "help": "Colours from a picture",
+    "schemeLabel": "Scheme",
+    "noSources": "Place a widget with a picture (Spotify’s now playing) or an image to use its colours.",
+    "scheme": {
+      "two-colours": "Two colours",
+      "monochrome": "Monochrome",
+      "high-contrast": "High contrast",
+      "vibrant": "Vibrant",
+      "soft": "Soft"
+    },
+    "schemeTip": {
+      "two-colours": "Surfaces in the picture’s main colour, the accent in another of its colours",
+      "monochrome": "Everything in the picture’s main colour",
+      "high-contrast": "Darker darks and lighter lights, for reading from afar",
+      "vibrant": "More colour everywhere",
+      "soft": "Muted, gentle colours"
+    }
   }
 }

@@ -47,6 +47,7 @@ export const TABLES: TableSpec[] = [
   { table: 'asset_files', where: 'project_id = ?', rtype: 'asset_file' },
   { table: 'themes', where: 'project_id = ?', rtype: 'theme' },
   { table: 'looks', where: 'project_id = ?', rtype: 'look' },
+  { table: 'look_settings', where: 'project_id = ?', rtype: 'look_settings' },
   { table: 'scene_nodes', where: 'project_id = ?', rtype: 'scene_node' },
   {
     table: 'behaviors',

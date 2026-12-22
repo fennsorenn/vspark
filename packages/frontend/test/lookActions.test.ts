@@ -81,7 +81,7 @@ describe('save as look', () => {
     const look = looksNow().find((l) => l.id === id)!;
     expect(look.name).toBe('Guest');
     expect(look.css).toContain('var(--color)');
-    expect(look.vars.color).toMatchObject({ value: '#ff0000', ref: 'border' });
+    expect(look.vars.color).toMatchObject({ value: '#ff0000', ref: 'frame' });
     expect(themesNow().find((t) => t.id === look.themeId)?.own).toBe(true);
   });
 

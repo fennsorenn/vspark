@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { withPx, type CompositeSetting } from '@vspark/shared/composites';
 import type { ResolvedVar, VarSource, VarValue } from '@vspark/shared/looks';
-import { ColorPicker } from '../ColorPicker';
+import { ColorFormulaField, type ColorScopeEntry } from './ColorFormulaField';
 import { DraftText, DraftNumber } from '../editor/actions/draftInputs';
 import { useFontSuggestions } from '../editor/fonts/fontList';
 import { useAssets } from '../../mesh/assets';
@@ -66,21 +66,24 @@ export function SourceIcon({
     (level === 'theme' && r.source === 'theme');
   const Icon = ICONS[r.source];
   const bound =
-    r.boundSource === 'theme' && r.boundTheme
-      ? t('source.boundTheme', {
-          theme: r.boundTheme.name,
-          key: r.boundTheme.key,
-          value: show(r.bound),
-        })
-      : r.boundSource === 'look' || r.boundSource === 'default'
-        ? t('source.boundLook', { value: show(r.bound) })
-        : t('source.boundNone');
+    level === 'theme' && r.boundSource === 'default'
+      ? t('source.boundSlot', { value: show(r.bound) })
+      : r.boundSource === 'theme' && r.boundTheme
+        ? t('source.boundTheme', {
+            theme: r.boundTheme.name,
+            key: r.boundTheme.key,
+            value: show(r.bound),
+          })
+        : r.boundSource === 'look' || r.boundSource === 'default'
+          ? t('source.boundLook', { value: show(r.bound) })
+          : t('source.boundNone');
   const title = !own
     ? bound
     : level === 'look'
       ? `${t('source.own.look')} — ${t('source.resetLook')}`
       : `${t(`source.own.${level}`)} — ${t('source.resetTo', { bound })}`;
-  const resettable = own && level !== 'theme';
+  // A theme's value resets only to a colour slot's standard formula.
+  const resettable = own && (level !== 'theme' || r.boundSource === 'default');
   return (
     <button
       type="button"
@@ -107,10 +110,12 @@ export function SourceIcon({
 /** The editor control of one variable. */
 function VarControl({
   r,
+  scope,
   onSet,
   onPreview,
 }: {
   r: ResolvedVar;
+  scope: readonly ColorScopeEntry[];
   onSet: (v: VarValue) => void;
   onPreview: (v: VarValue) => void;
 }) {
@@ -122,14 +127,12 @@ function VarControl({
   switch (r.decl.type) {
     case 'color':
       return (
-        <ColorPicker
+        <ColorFormulaField
+          r={r}
+          scope={scope}
           className={`vs-look-var ${keyCls}`}
-          value={str}
-          fallback="#ffffff"
-          alpha={r.decl.alpha}
-          onPreview={(v) => onPreview(v)}
-          onChange={(v) => onSet(v)}
-          height={24}
+          onPreview={onPreview}
+          onSet={onSet}
         />
       );
     case 'length':
@@ -233,6 +236,10 @@ export function LookVarsEditor({
   const { t } = useTranslation('looks');
   const [open, setOpen] = useState<Record<string, boolean>>({});
   if (resolved.length === 0) return null;
+  // The colours a formula on this level can read (`var(--key)`).
+  const scope: ColorScopeEntry[] = resolved
+    .filter((r) => r.decl.type === 'color')
+    .map((r) => ({ key: r.key, label: label(r), value: r.value }));
   // Rows of a group follow its header; groups of extras (text, panel) start
   // closed unless one of their values is set on the level being edited.
   const isOpen = (g: string) =>
@@ -297,44 +304,63 @@ export function LookVarsEditor({
     // (On the look itself, its fallback is its own value too.)
     const inherited =
       r.source !== level && !(level === 'look' && r.source === 'default');
-    return (
+    const shell = (control: ReactNode, below?: ReactNode) => (
       <div
         key={r.key}
-        style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 3 }}
       >
-        <span
-          style={{
-            width: 86,
-            flexShrink: 0,
-            fontSize: 12,
-            color: inherited ? '#777' : '#ddd',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-          title={label(r)}
-        >
-          {label(r)}
-        </span>
-        <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            opacity: inherited ? 0.5 : 1,
-          }}
-        >
-          <VarControl
-            r={r}
-            onSet={(v) => onSet(r.key, v)}
-            onPreview={(v) => onPreview(r.key, v)}
-          />
-          {extra?.(r)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span
+            style={{
+              width: 86,
+              flexShrink: 0,
+              fontSize: 12,
+              color: inherited ? '#777' : '#ddd',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+            title={label(r)}
+          >
+            {label(r)}
+          </span>
+          <SourceIcon r={r} level={level} onReset={() => onReset(r.key)} />
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              opacity: inherited ? 0.5 : 1,
+            }}
+          >
+            {control}
+            {extra?.(r)}
+          </div>
         </div>
+        {below && <div style={{ opacity: inherited ? 0.6 : 1 }}>{below}</div>}
       </div>
+    );
+    if (r.decl.type === 'color')
+      return (
+        <ColorFormulaField
+          key={r.key}
+          r={r}
+          scope={scope}
+          className={`vs-look-var vs-look-var-${r.key}`}
+          onSet={(v) => onSet(r.key, v)}
+          onPreview={(v) => onPreview(r.key, v)}
+          layout={shell}
+        />
+      );
+    return shell(
+      <VarControl
+        r={r}
+        scope={scope}
+        onSet={(v) => onSet(r.key, v)}
+        onPreview={(v) => onPreview(r.key, v)}
+      />
     );
   }
 }
