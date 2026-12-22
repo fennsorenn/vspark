@@ -5387,9 +5387,11 @@ function FeedCanvasNode({
 
     // Capture whenever the hidden DOM changes — new inputs, but also the time
     // helpers (Countdown / Progress tick every 250 ms) and State holds, which
-    // change it on their own. Captures run from the frame loop (useFrame
-    // below), so they follow the frame budget and the off-air cap, at most
-    // one at a time and one per FEED_RECAPTURE_MS.
+    // change it on their own. Captures start from the frame loop (useFrame
+    // below), so none starts while the page renders no frames (off-air cap).
+    // The capture work itself runs outside the frame budget's timing, so
+    // createRecapture spaces captures by their measured duration as well as
+    // by FEED_RECAPTURE_MS, one at a time.
     let disposed = false;
     const recapture = createRecapture({
       minIntervalMs: FEED_RECAPTURE_MS,

@@ -42,7 +42,12 @@ describe('createRecapture', () => {
           finish = resolve;
         })
     );
-    const r = createRecapture({ minIntervalMs: 250, capture });
+    let clock = 0;
+    const r = createRecapture({
+      minIntervalMs: 250,
+      capture,
+      now: () => clock,
+    });
 
     r.tick(0);
     expect(capture).not.toHaveBeenCalled(); // nothing changed
@@ -54,6 +59,7 @@ describe('createRecapture', () => {
     r.markDirty(); // a change while the capture runs
     r.tick(300);
     expect(capture).toHaveBeenCalledTimes(1); // still running
+    clock = 50; // a quick capture: done after 50 ms
     finish();
     await Promise.resolve();
     await Promise.resolve();
@@ -70,6 +76,36 @@ describe('createRecapture', () => {
     r.dispose();
     r.tick(10_000);
     expect(capture).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits after a slow capture at least as long as it took', async () => {
+    let finish: () => void = () => {};
+    const capture = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    let clock = 0;
+    const r = createRecapture({
+      minIntervalMs: 250,
+      capture,
+      now: () => clock,
+    });
+
+    r.markDirty();
+    r.tick(0);
+    r.markDirty(); // e.g. a Countdown tick during the capture
+    clock = 400; // the capture took 400 ms
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    r.tick(400);
+    r.tick(700);
+    expect(capture).toHaveBeenCalledTimes(1); // not straight after a slow one
+    r.tick(800);
+    expect(capture).toHaveBeenCalledTimes(2); // 400 ms after it finished
   });
 });
 

@@ -155,9 +155,13 @@ export function watchFeedHost(
 
 /** A re-capture driven by a frame loop: `markDirty()` when the source changed,
  *  `tick(now)` on each rendered frame. A capture starts on a tick when the
- *  source is dirty, none is running, and `minIntervalMs` has passed since the
- *  previous one started. A change during a capture is picked up by a later
- *  one. */
+ *  source is dirty, none is running, `minIntervalMs` has passed since the
+ *  previous one started, and the time since the previous one finished is at
+ *  least as long as that capture took. The work of a capture (html-to-image's
+ *  clone, style reads, SVG decode, drawImage) runs in async continuations the
+ *  frame budget does not time, so this keeps a slow capture from running back
+ *  to back: captures take at most about half of the wall time. A change during
+ *  a capture is picked up by a later one. */
 export interface Recapture {
   markDirty(): void;
   tick(now: number): void;
@@ -167,18 +171,23 @@ export interface Recapture {
 export function createRecapture(opts: {
   minIntervalMs: number;
   capture: () => Promise<void>;
+  /** Clock for a capture's end; the same time base as `tick`'s `now`. */
+  now?: () => number;
 }): Recapture {
+  const clock = opts.now ?? (() => performance.now());
   let dirty = false;
   let running = false;
   let disposed = false;
   let lastStart = -Infinity;
+  /** Earliest start after the previous capture's end. */
+  let notBefore = -Infinity;
   return {
     markDirty() {
       dirty = true;
     },
     tick(now) {
       if (disposed || !dirty || running) return;
-      if (now - lastStart < opts.minIntervalMs) return;
+      if (now - lastStart < opts.minIntervalMs || now < notBefore) return;
       dirty = false;
       running = true;
       lastStart = now;
@@ -186,6 +195,8 @@ export function createRecapture(opts: {
         .capture()
         .catch((e: unknown) => console.warn('feed capture failed', e))
         .finally(() => {
+          const end = clock();
+          notBefore = end + Math.max(0, end - lastStart);
           running = false;
         });
     },
