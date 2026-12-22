@@ -338,6 +338,8 @@ export function serializeSceneNodeSubtree(
   return {
     format: 'vspark.preset.v2' as const,
     rootKind: 'scene_node' as const,
+    // Lights in this payload shine along their rotation (legacyLightAim.ts).
+    lightsFollowRotation: true as const,
     exportedAt: new Date().toISOString(),
     exportedFrom: {
       projectId: rootNode?.project_id ?? '',
