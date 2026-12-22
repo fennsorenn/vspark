@@ -54,6 +54,7 @@ export function loadSharp(
 export function resetPictureColours(): void {
   sharpLoad = null;
   cache.clear();
+  known.clear();
 }
 
 /** The colours of a picture's bytes (any format sharp reads: JPEG, PNG,
@@ -105,13 +106,28 @@ export async function readPicture(src: string): Promise<Uint8Array | null> {
 }
 
 const cache = new Map<string, Promise<PictureColor[] | null>>();
+const known = new Map<string, PictureColor[] | null>();
+
+/** The colours of the picture at `src` when already worked out; undefined
+ *  while unknown (call `pictureColoursOf` to work them out). */
+export function knownPictureColours(
+  src: string
+): PictureColor[] | null | undefined {
+  return known.get(src);
+}
 
 /** The colours of the picture at `src` (cached by address, the latest
  *  CACHE_MAX); null when it can't be read or shows nothing. */
 export function pictureColoursOf(src: string): Promise<PictureColor[] | null> {
   const hit = cache.get(src);
   if (hit) return hit;
-  const p = readPicture(src).then((b) => (b ? pictureColoursOfBytes(b) : null));
+  const p = readPicture(src)
+    .then((b) => (b ? pictureColoursOfBytes(b) : null))
+    .then((c) => {
+      known.set(src, c);
+      if (known.size > CACHE_MAX) known.delete(known.keys().next().value!);
+      return c;
+    });
   cache.set(src, p);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   return p;

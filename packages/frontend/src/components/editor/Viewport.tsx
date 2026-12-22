@@ -3861,8 +3861,20 @@ function LightNode({
       }
     | undefined;
   const lightType = lc?.lightType ?? 'point';
-  const color = lc?.color ?? '#ffffff';
-  const intensity = lc?.intensity ?? 1;
+  // A graph may set the colour and brightness for now (`light.color`,
+  // `light.intensity`, e.g. a colour from the default colour set); the
+  // saved light keeps its own.
+  const live = useRuntimeOverrides('scene_node', node.id);
+  const liveColor = live?.['light.color'];
+  const liveIntensity = live?.['light.intensity'];
+  const color =
+    typeof liveColor === 'string' && liveColor
+      ? liveColor
+      : (lc?.color ?? '#ffffff');
+  const intensity =
+    typeof liveIntensity === 'number' && Number.isFinite(liveIntensity)
+      ? Math.max(0, liveIntensity)
+      : (lc?.intensity ?? 1);
   const iconColor = '#ffaa22';
 
   // Shadow casting is opt-in per light. These props are inert unless the

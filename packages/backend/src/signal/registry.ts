@@ -41,6 +41,8 @@ import { EmotionDetect } from './nodes/emotion_detect.js';
 import { EmotionApply } from './nodes/emotion_apply.js';
 import { EmotionCaptureNode } from './nodes/emotion_capture.js';
 import { Clock } from './nodes/clock.js';
+import { ColourSetColour } from './nodes/colour_set.js';
+import { Smooth } from './nodes/smooth.js';
 import { Time } from './nodes/time.js';
 import { SineWave } from './nodes/sine_wave.js';
 import { EulerToQuaternion } from './nodes/euler_to_quaternion.js';
@@ -213,6 +215,8 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   Multiply,
   MathNode,
   Clamp,
+  Smooth,
+  ColourSetColour,
   StepLookup,
   DateTime,
   Deadline,

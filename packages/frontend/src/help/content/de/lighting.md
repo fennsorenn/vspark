@@ -18,7 +18,7 @@ Legt das physikalische Verhalten des Lichts fest.
 
 ## Farbe {#color}
 
-Der Farbton des Lichts. Klicke auf das Farbfeld, um den Farbwähler zu öffnen. Standard ist Weiß (`#ffffff`). Ein warmes Orange simuliert Glühlampen; ein kühles Blau-Weiß simuliert bedecktes Tageslicht.
+Der Farbton des Lichts. Klicke auf das Farbfeld, um den Farbwähler zu öffnen. Standard ist Weiß (`#ffffff`). Ein warmes Orange simuliert Glühlampen; ein kühles Blau-Weiß simuliert bedecktes Tageslicht. Eine Automatisierung kann ein Licht, solange sie läuft, in den Farben deines Themes färben — siehe [Lichter in Theme-Farben](topic:logic#colour-lights).
 
 ## Intensität {#intensity}
 
