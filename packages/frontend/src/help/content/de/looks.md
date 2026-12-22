@@ -66,6 +66,33 @@ ist der Name). Im Design-Editor stehen sie bei den Variablen unter **Im Code
 verwendet**, wo **Deklarieren** eine zu einer richtigen Variable macht (Typ,
 Name und Theme-Wert sind dann einstellbar).
 
+### Zeit in einem Template {#time}
+
+Widgets, die einen Song oder einen Timer veröffentlichen, senden nur dann
+einen neuen Stand, wenn er sich ändert, nie jede Sekunde; zwei Helfer zählen
+die Zeit stattdessen auf der Seite:
+
+- `<${Progress} state=${spotifyNowPlaying} className="bar" />` zeichnet einen
+  Balken, dessen inneres Element (`.bar > *`) mit dem Song wächst.
+- `<${Countdown} state=${timer} />` zeigt die Restzeit als Uhr.
+
+Gib einem der beiden stattdessen eine Funktion, dann ruft er sie viermal pro
+Sekunde mit dem aktuellen Stand auf; damit kannst du zeichnen, was du willst:
+
+```
+<${Progress} state=${spotifyNowPlaying}>${(p) => html`
+  <span className="time">-${p.remaining}</span>
+`}<//>
+```
+
+`Progress` liefert `p.fraction` (0 bis 1), `p.elapsed` und `p.remaining` (als
+`1:27`), `p.elapsedMs`, `p.remainingMs`, `p.durationMs` und `p.playing`.
+`Countdown` liefert `c.text` (die Uhr), `c.seconds` und `c.running`. Eine
+Zahl kann als Wert ins CSS – `style=${{ '--p': p.fraction }}`, dann
+`width: calc(var(--p) * 100%)`. Alles in der Funktion wird viermal pro
+Sekunde neu gezeichnet, also nimm nur den Teil hinein, der sich bewegt: Titel,
+Cover und der Rest bleiben draußen.
+
 ## Die Designs-Leiste {#dock}
 
 Der Reiter **Designs** der unteren Leiste zeigt die Themes deines Projekts,

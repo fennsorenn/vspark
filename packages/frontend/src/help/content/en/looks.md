@@ -61,6 +61,32 @@ comment is the label). In the look editor these appear under **Used in the
 code** in the variables, where **Declare** makes one a proper variable (its
 type, label and theme value can then be set).
 
+### Time in a template {#time}
+
+Widgets that publish a song or a timer only send a new state when it changes,
+never every second; two helpers keep time on the page instead:
+
+- `<${Progress} state=${spotifyNowPlaying} className="bar" />` draws a bar
+  whose inner element (`.bar > *`) grows as the song plays.
+- `<${Countdown} state=${timer} />` shows the time left as a clock.
+
+Give either one a function instead, and it calls the function with the
+current position four times a second; draw anything you like with it:
+
+```
+<${Progress} state=${spotifyNowPlaying}>${(p) => html`
+  <span className="time">-${p.remaining}</span>
+`}<//>
+```
+
+`Progress` gives `p.fraction` (0 to 1), `p.elapsed` and `p.remaining` (as
+`1:27`), `p.elapsedMs`, `p.remainingMs`, `p.durationMs` and `p.playing`.
+`Countdown` gives `c.text` (the clock), `c.seconds` and `c.running`. A
+number can go into the CSS as a value — `style=${{ '--p': p.fraction }}`,
+then `width: calc(var(--p) * 100%)`. Everything inside the function is drawn
+again four times a second, so put only the part that moves inside it: the
+title, the cover and the rest stay outside.
+
 ## The Looks dock {#dock}
 
 The **Looks** tab of the bottom dock lists your project's themes, each with
