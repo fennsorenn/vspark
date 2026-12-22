@@ -6096,7 +6096,7 @@ export function SceneNodes({
   );
 }
 
-function TransformGizmo(props: {
+export function TransformGizmo(props: {
   mode: GizmoMode;
   orbitRef: React.RefObject<any>;
 }) {
@@ -6132,10 +6132,12 @@ function MultiTransformGizmo({
   const dragRef = useRef<MultiDrag | null>(null);
   const lastPreviewAtRef = useRef(0);
   const rootIds = useMemo(() => topmostIds(ids, parentIn('scene_node')), [ids]);
-  // Looked up when used: a node's group can remount.
+  const scene = useThree((s) => s.scene);
+  // Looked up when used: a node's group can remount. The copy in this
+  // canvas, not whichever canvas registered first.
   const targets = () =>
     rootIds
-      .map((id) => ({ id, group: getNodeGroup(id) }))
+      .map((id) => ({ id, group: getNodeGroupForScene(id, scene) }))
       .filter((t): t is { id: string; group: THREE.Group } => t.group != null);
 
   // Follow the selection's centre while nothing is dragged (undo, other
@@ -6207,7 +6209,11 @@ function SingleTransformGizmo({
   orbitRef: React.RefObject<any>;
 }) {
   const { selectedNodeId } = useEditorStore();
-  const group = selectedNodeId ? getNodeGroup(selectedNodeId) : null;
+  const scene = useThree((s) => s.scene);
+  // The copy in this canvas, not whichever canvas registered first.
+  const group = selectedNodeId
+    ? getNodeGroupForScene(selectedNodeId, scene)
+    : null;
   // Throttle outgoing live previews to ~30 Hz; the gizmo fires onObjectChange
   // on every animation frame while dragging, which would otherwise spam the WS.
   const lastPreviewAtRef = useRef(0);
