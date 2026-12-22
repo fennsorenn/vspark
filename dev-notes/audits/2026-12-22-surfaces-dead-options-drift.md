@@ -42,7 +42,25 @@ Within a tier, the first items come first. Every fix gets a test.
 **Decided** (user, 2026-12-22): the old built-in chat and alert presets go (D#11).
 The composites replace them.
 
-### Tier 1 — broken today, and users see it
+### Tier 1 — done
+
+Merged into `dev` in `f53de553` (`bugfix/audit-tier1`), except the items below that wait
+for a decision. Hand checks: [2026-12-22-tier1-manual-review.md](2026-12-22-tier1-manual-review.md).
+
+Decisions from the tier-1 run (user, 2026-12-22):
+- **S#11, saved lights:** **Decided:** A. A one-time migration rotates each saved
+  directional or spot light that has no rotation so it aims where it used to (at the
+  world origin from its world position). Preset and archive imports get the same
+  rewrite. Not built yet.
+- **S#2, hidden cameras:** **Decided:** B. A camera's `hidden` affects the editor only;
+  outputs ignore it. To blank an output, hide its layer. Not built yet.
+- **P#1, collab scene delete:** open. The user leans to the mesh-protocol option and
+  asked to see that design first.
+- **P#2, spawned copies:** open. To be explained again.
+- **S#18, "queue" loop:** open. The options are to be shown.
+- **P#6, feed capture cost:** open. To be explained further.
+
+### Tier 1 — broken today, and users see it (the original list)
 
 1. **P#1** — deleting a mounted collab scene skips the collab unmount. It may delete the
    author's scene.
