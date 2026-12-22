@@ -5699,7 +5699,10 @@ function ParticleNode({ node }: { node: StageObject }) {
     }
 
     outerRef.current.getWorldPosition(emitterWorld.current);
-    tickParticles(pool.current, pc, delta, emitterWorld.current, node.hidden);
+    // Reaching here means the node and its parents are shown (`active`
+    // folds in graph overrides too), so it emits: passing the saved `hidden`
+    // flag kept a graph-shown emitter from emitting.
+    tickParticles(pool.current, pc, delta, emitterWorld.current);
     const p = pool.current;
 
     const mesh = isWorld ? worldMeshRef.current : localMeshRef.current;
