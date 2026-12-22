@@ -390,7 +390,9 @@ document it holds, children first, inside one `batch` (one undo action). Only
 document collections take part (retained channel with `ack: 'authority'`);
 runtime-channel state is left to its author. Ids the peer no longer holds are
 skipped, which is what lets the backend persistence tap call it on a doc that
-was just removed to sweep its dependents. See
+was just removed to sweep its dependents. The removes travel as one `tx`, and
+the `beforeTx` hooks see the whole removal before any of it is applied (see
+[Writes that travel together](#writes-that-travel-together-tx)). See
 [Structural writes](#structural-writes--a-subtree-delete-must-remove-descendants-explicitly).
 
 ### Hydration (durable peers, boot)
@@ -439,10 +441,13 @@ so backend and frontend can't disagree on a parent or a channel list.
 only this peer contributes. A local `validate` runs after the declared one, on
 its result.
 
-`CollectionConfig` adds one peer-local field to a `ModelDecl`: `authority`, an
-explicit override of who decides writes. Normally it is left out and derived
-(see [Authority](#authority)). What other participants may do is not
-collection config at all: it is grants (see [Grants](#grants)).
+`CollectionConfig` adds two peer-local fields to a `ModelDecl`: `authority`, an
+explicit override of who decides writes (normally left out and derived, see
+[Authority](#authority)), and `beforeTx`, a hook that sees each set of
+committed writes before any of it is applied (see
+[Writes that travel together](#writes-that-travel-together-tx)). What other
+participants may do is not collection config at all: it is grants (see
+[Grants](#grants)).
 
 Peer-wide config (`MeshPeerConfig` in `peer.ts`) includes
 `clockHandshakeTimeoutMs` (see [Clock fields](#clock-fields)) and `now`, the
@@ -487,7 +492,10 @@ it for free, collaboration-safe by construction.
   agent loopback peer, once it exists, has its own stack).
 - **Grouping (`peer.batch`).** `batch(fn)` groups every committed write `fn`
   *issues* into one `UndoGroup`, undone and redone as a unit; a write outside a
-  batch is its own group of one, and nested batches join the outer one. Two
+  batch is its own group of one, and nested batches join the outer one. The
+  batch's writes also travel as one `tx` per recipient, and an undo or redo of
+  the group goes back the same way (see
+  [Writes that travel together](#writes-that-travel-together-tx)). Two
   properties matter and are easy to break:
   - **Membership is bound at ISSUE time, not at log time.** With a remote
     authority the entry is only pushed on ack, by which point the batch has long
@@ -1147,6 +1155,69 @@ The root form is only correct when the whole document really is the unit being
 previewed (a pure-stream collection like `node_stream`, where each frame replaces
 the last).
 
+## Writes that travel together (`tx`)
+
+**Decided** (user, 2026-12-22; audit P#1, option 3 — see
+`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md`): multi-document
+writes made inside one `peer.batch()` travel as ONE wire message, a `tx` is
+checked and applied all or nothing, the server hands collection hooks the
+whole set before applying or relaying anything, and peers that don't support
+it get the single ops as before.
+
+How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
+`packages/mesh/test/tx.test.ts`):
+
+- **Wire.** `TxMsg { t: 'tx', ops: OpEnvelope[] }`. Each op keeps its own
+  `ack`, so every write still has its own `WriteHandle` and outcome; app code
+  calls `batch` / `removeTree` as before.
+- **Capabilities.** On every new link a peer first sends
+  `CapsMsg { t: 'caps', caps: ['tx'] }`. A peer is sent a `tx` only after it
+  announced `tx`; an older peer sends no `caps` and ignores the message, and
+  gets single ops.
+- **Sending (`txScope`).** `batch` (and undo / redo replay) opens a scope.
+  Writes still apply locally as they are issued; the stamped ops they send
+  are held per recipient (`deliver`) and go out when the scope closes — as
+  one `tx` when a recipient gets several, as single ops otherwise. Unstamped
+  ops (`preview`, `control`) go out at once. Only what `fn` issues
+  synchronously is held: a write after an `await` inside the batch goes on
+  its own. Egress projects each op of a `tx` as it would project it alone and
+  drops the ops the recipient may not see.
+- **Receiving (`handleTx` → `applyTx`).** Only a set of stamped,
+  retained-channel, unaddressed ops is taken as a `tx`; anything else in one
+  is handled op by op. Then:
+  1. *Check.* For every op in order: admission (grants, `admitOp`), clock
+     fields, and `validate` on the document the **earlier ops of the set**
+     leave behind (a field edit of a document the same set creates is checked
+     on the composed document). Creates are placed in the containment index
+     by the parent they declare, so later ops under them match subtree
+     grants.
+  2. *Hooks.* The `beforeTx` hooks of the collections the set touches each
+     see the whole set (`TxOp[]`: rtype, op, id, path, data, origin).
+  3. *Apply.* In order, as `handleOp` would after its checks: who decides
+     each op is worked out only now (a hook may have changed it), the
+     deciding peer acks / corrects, a forwarder passes the op on and carries
+     the ack back. What is passed on goes out as a `tx` again.
+  Observers are notified only once the whole set is in (`notifyLater`;
+  persistence taps still run op by op, in order). A refusal in step 1 or 2 —
+  a denied op, a `validate` throw, a hook throw — refuses every op: each is
+  nacked with that reason, and where a forwarder may already hold the set,
+  the deciding peer restates what stands for each document.
+- **Hooks for single writes.** `beforeTx` also runs for a committed op that
+  arrives alone (a set of one), for each local committed write (a set of
+  one), and for a local `removeTree`, which shows its whole removal once
+  before removing anything. Hydration (`put`) skips it.
+
+Current behaviour worth knowing (descriptive, not decided):
+
+- A persistence-tap failure on the deciding peer refuses that op only; the
+  ops before and after it stand. The all-or-nothing check covers grants,
+  `validate` and the hooks.
+- A correction is the deciding peer's own, newer write. A correction in the
+  middle of a set wins over the later ops of the set on the same document —
+  as it does when the ops arrive one by one.
+- A `tx` refused by a subscriber (not the deciding peer) is dropped whole
+  there.
+
 ## Structural writes — a subtree delete must remove descendants explicitly
 
 Deleting a document that has children is **not** one write. `commitDocDelete`
@@ -1164,7 +1235,8 @@ The server side follows the same rule: the backend persistence tap calls
 `peer.removeTree(c.id)` on every committed remove before deleting the row, so a
 delete from REST, a tab, an undo or a collab peer sweeps dependents through
 their collections (each with a tombstone). The node and scene DELETE routes
-call `removeTree` too.
+call `removeTree` too. A tab's subtree delete reaches its server as one `tx`
+(see [Writes that travel together](#writes-that-travel-together-tx)).
 
 Leaving the children to the server's SQL foreign-key cascade **looks** correct —
 the rows do disappear — but only the root gets a `col.remove`, so only the root
@@ -1245,6 +1317,16 @@ nodes.onCommitted(({ op, id, doc, v }) => {
   }
 });
 ```
+
+**`beforeTx` (per binding).** A binding may declare `beforeTx`, passed to the
+collection as its hook (see
+[Writes that travel together](#writes-that-travel-together-tx)). The
+`scene_node` binding uses it for collab scenes: a removal of a scene root this
+server mounted, made here or by one of its tabs, ends the collab link
+(`unlinkCollabScene` in `mesh/collab.ts`) before any of the removal is
+applied. Its `onRemoved` ends the links of a collab scene whose root was
+removed from elsewhere, deferred past the send. See
+[multiplayer.md](multiplayer.md#deleting-a-collab-scene).
 
 All collections are wired identically (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`, `animation_clip`, `scheduled_animation`). A generic `(rtype, id, hlc)` tombstone table replaces the legacy `collab_tombstones`; tombstones are GC'd by age (offline peer may resurrect a deletion — accepted policy).
 
