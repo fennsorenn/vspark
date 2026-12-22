@@ -40,7 +40,10 @@ Animation abspielen —, und die Verbindungen tragen Informationen von einem Kno
 zum nächsten, von links nach rechts.
 
 Um etwas zu bauen, ziehe Knoten aus der Palette auf die Arbeitsfläche und
-verbinde einen Ausgang eines Knotens mit einem Eingang eines anderen.
+verbinde einen Ausgang eines Knotens mit einem Eingang eines anderen. Um eine
+Verbindung zu entfernen, klicke sie an: Sie leuchtet auf, und das Feld rechts
+zeigt, wo sie verläuft, mit **Verbindung entfernen**. **Entf** oder die
+**Rücktaste** entfernen sie ebenfalls.
 
 ## Ereignisse und Werte {#events}
 

@@ -320,6 +320,21 @@ export type ActionGrouping =
   | 'trigger'
   | 'step';
 
+/** A wire selected on the graph canvas: the edge itself, the names its ends
+ *  show, and whether the graph may be edited. */
+export interface SelectedGraphWire {
+  graphId: string;
+  edge: {
+    fromNodeId: string;
+    fromPort: string;
+    toNodeId: string;
+    toPort: string;
+  };
+  fromLabel: string;
+  toLabel: string;
+  writable: boolean;
+}
+
 export interface EditorState {
   projectId: string | null;
   projectName: string;
@@ -366,6 +381,9 @@ export interface EditorState {
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
   activeLogicWritable: boolean;
   selectedSignalNodeId: string | null;
+  /** The wire selected on the graph canvas (shown in the side panel, with
+   *  Remove); null when none. Set by SignalGraphCanvas. */
+  selectedGraphWire: SelectedGraphWire | null;
   boneListExpanded: Record<string, boolean>; // nodeId → bone list open in SceneGraph
   fbxDebugVisible: Record<string, boolean>; // nodeId → FBX debug model shown
   previewEffectsCamera: string | null; // nodeId of the camera with Preview Effects active
@@ -489,6 +507,7 @@ export interface EditorState {
   setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
+  setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
   setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
   setPreviewEffectsCamera: (nodeId: string | null) => void;
@@ -655,6 +674,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionDrawerMode: 'actions',
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
+  selectedGraphWire: null,
   boneListExpanded: {},
   fbxDebugVisible: {},
 
@@ -780,6 +800,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((s) => ({
       activeLogicId: id,
       selectedSignalNodeId: null,
+      selectedGraphWire: null,
       activeLogicWritable: false,
       leftTab: id != null ? 'graphs' : s.leftTab,
     }));
@@ -788,6 +809,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
+  setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
   setBoneListExpanded: (nodeId, expanded) =>
     set((s) => ({
       boneListExpanded: { ...s.boneListExpanded, [nodeId]: expanded },

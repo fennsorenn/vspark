@@ -151,6 +151,7 @@ import {
 } from './composites/CompositeSettings';
 import { useAssets } from '../../mesh/assets';
 import { AssetOptions, AssetSuggestions } from './AssetOptions';
+import { GraphWireProperties } from './signal/GraphWireProperties';
 
 interface Transform {
   x: number;
@@ -7258,6 +7259,7 @@ export function PropertiesPanel({
     selectedComposeLayerId,
     leftTab,
     activeLogicId,
+    selectedGraphWire,
   } = useEditorStore();
   const assets = useAssets();
   const nodes = useSceneNodes();
@@ -7523,6 +7525,8 @@ export function PropertiesPanel({
     // edited once one is actually open, otherwise the hint contradicts the
     // canvas' "select or create a graph" prompt.
     if (leftTab === 'graphs') {
+      if (activeLogicId && selectedGraphWire)
+        return panelShell(<GraphWireProperties />);
       return emptyState(
         activeLogicId
           ? t('emptyState.graphsTab')

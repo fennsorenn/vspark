@@ -35,7 +35,9 @@ random number, play an animation — and the wires carry information from one no
 to the next, left to right.
 
 To build something, drag nodes from the palette onto the canvas and connect an
-output of one node to an input of another.
+output of one node to an input of another. To remove a wire, click it: it
+lights up and the panel on the right shows where it runs, with **Remove wire**.
+**Delete** or **Backspace** removes it too.
 
 ## Events and values {#events}
 
