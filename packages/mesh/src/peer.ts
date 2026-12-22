@@ -203,6 +203,10 @@ interface OutSub {
   interest: Interest;
   status: 'pending' | 'waiting' | 'active';
   timer?: ReturnType<typeof setTimeout>;
+  /** Our clock when the subscription went out: anything held here with a
+   *  newer stamp changed after it, so the snapshot cannot know about it
+   *  (see dropAbsentRuntime). */
+  sentAt: HLC;
 }
 
 interface InSub {
@@ -531,6 +535,7 @@ export class MeshPeer implements PeerCore {
         sub: interest.sub,
         interest,
         status: 'pending',
+        sentAt: this.clock.tick(),
       };
       leg.timer = setTimeout(
         () => this.dropLeg(leg, true),
@@ -2545,9 +2550,88 @@ export class MeshPeer implements PeerCore {
       }
     }
 
+    this.dropAbsentRuntime(entry, senderId, msg);
+
     const interest = entry.interest;
     interest.resolve?.(interest.handle);
     interest.resolve = undefined;
+  }
+
+  /** A snapshot is the source's whole state in the subscription's scope.
+   *  On a document collection (`ack: 'authority'`) its docs and tombstones
+   *  are reconciled by LWW and nothing else happens: a document missing from
+   *  it was never removed, or its tombstone says so. Runtime state (a
+   *  retained channel without authority acks — the `runtime` channel) lives
+   *  only while its author runs and leaves no tombstones when that author
+   *  restarts, so a document we hold that the snapshot lacks is gone at the
+   *  source: drop it here, locally, without a tombstone (a later upsert of
+   *  any stamp brings it back) and without relaying anything.
+   *
+   *  Kept: documents outside the subscription's scope, those the sender is
+   *  not a source for, those this peer decides, those another active
+   *  subscription leg serves from a different peer, our own presence (we
+   *  publish it again), and anything changed after the subscription went out
+   *  (a write of ours in flight). **Decided** (user, 2026-12-22), marked for
+   *  observation — see dev-notes/modules/mesh.md "Resubscribe drops runtime
+   *  documents". */
+  private dropAbsentRuntime(
+    entry: OutSub,
+    senderId: string,
+    msg: SubOkMsg
+  ): void {
+    const present = new Set(msg.docs.map((d) => `${d.rtype}\0${d.id}`));
+    const drops: { col: AnyCollection; id: string }[] = [];
+    for (const [rtype, col] of this.collections) {
+      const channel = col.retainedChannel;
+      if (!channel) continue;
+      const props = this.channels.get(channel);
+      if (!props?.retained || props.ack) continue;
+      if (!this.channelOk(entry.sub, channel, col)) continue;
+      for (const id of col.replica.ids()) {
+        if (present.has(`${rtype}\0${id}`)) continue;
+        const key = makeKey(rtype, id);
+        if (!subscriptionMatches(entry.sub, key, this.index.isDescendant))
+          continue;
+        if (!this.isSourceFor(senderId, rtype, id)) continue;
+        if (this.authoredHere(col, id)) continue;
+        if (this.heldPresence.has(`${rtype}\0${id}`)) continue;
+        const newest = col.replica.newestStamp(id);
+        if (newest && compareHLC(newest, entry.sentAt) > 0) continue;
+        if (this.servedElsewhere(entry, rtype, id)) continue;
+        drops.push({ col, id });
+      }
+    }
+    // Decided before any is dropped: a child's scope can hang off a parent
+    // dropped with it.
+    for (const { col, id } of drops) {
+      this.presenceOwners.delete(`${col.rtype}\0${id}`);
+      col.dropLocal(id, { origin: senderId, channel: col.retainedChannel! });
+    }
+  }
+
+  /** Is (col, id) state this peer decides and wrote (itself or, on a
+   *  server, one of its own participants)? Its lifetime is ours, whatever a
+   *  source we read from says. `authorityFor` alone can't tell: a document
+   *  we only read from someone answers 'self' too. */
+  private authoredHere(col: AnyCollection, id: string): boolean {
+    if (this.authorityFor(col, id) !== 'self') return false;
+    const n = col.replica.rootStamp(id)?.n;
+    return (
+      n !== undefined && (n === this.id || participantServer(n) === this.id)
+    );
+  }
+
+  /** Does an active leg to a peer other than `entry`'s cover (rtype, id),
+   *  from a peer that is a source for it? That peer may still hold it. */
+  private servedElsewhere(entry: OutSub, rtype: string, id: string): boolean {
+    const key = makeKey(rtype, id);
+    for (const leg of this.outSubs.values()) {
+      if (leg === entry || leg.peer === entry.peer) continue;
+      if (leg.status !== 'active') continue;
+      if (!subscriptionMatches(leg.sub, key, this.index.isDescendant)) continue;
+      if (this.isSourceFor(leg.peer, rtype, id)) return true;
+    }
+    return false;
   }
 
   // --- acks --------------------------------------------------------------------------------

@@ -441,6 +441,18 @@ export class Collection<T extends object> {
     return change;
   }
 
+  /** @internal Forget a held document locally, without a tombstone (see
+   *  `Replica.drop`). Observers see a `remove` with `dropped: true`; taps
+   *  don't run and the peer relays nothing. */
+  dropLocal(id: string, meta: ApplyMeta): AppliedChange<T> | null {
+    const preChain = this.ancestorChain(id);
+    const change = this.replica.drop(id, meta);
+    if (!change) return null;
+    this.peer.indexRemove(id);
+    this.peer.notifyLater(() => this.notify(change, preChain));
+    return change;
+  }
+
   /** @internal Run persistence taps; a throw propagates to the caller (the
    *  peer turns it into a nack + rollback for guarded writes). */
   runTaps(change: AppliedChange<T>): void {

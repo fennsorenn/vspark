@@ -49,6 +49,10 @@ export interface AppliedChange<T> {
   ancestors?: string[];
   /** this op is a request: answer it with `Collection.reply(change, data)`. */
   request?: { mid: string; from: string };
+  /** remove only: the document was dropped locally, not removed — no
+   *  tombstone, no stamp, nothing relayed, taps don't run (see
+   *  `Replica.drop`). */
+  dropped?: boolean;
 }
 
 interface ParkedPatch {
@@ -241,6 +245,22 @@ export class Replica<T extends object> {
     this.parked.delete(id);
     this.tombs.set(id, { v, at: Date.now() });
     return { op: 'remove', id, v, ...metaFields(meta) };
+  }
+
+  /** Forget `id` here without a tombstone: the document is gone from this
+   *  replica, nothing records that it was removed, and any later upsert (of
+   *  whatever stamp) brings it back. Used when the source this peer got the
+   *  document from no longer holds it (MeshPeer.dropAbsentRuntime). Null when
+   *  the document isn't here. */
+  drop(id: string, meta: ApplyMeta): AppliedChange<T> | null {
+    if (!this.docs.has(id)) return null;
+    this.docs.delete(id);
+    this.composed.delete(id);
+    this.rootStamps.delete(id);
+    this.pathStamps.delete(id);
+    this.overlays.delete(id);
+    this.parked.delete(id);
+    return { op: 'remove', id, ...metaFields(meta), dropped: true };
   }
 
   // --- ephemeral writes --------------------------------------------------------

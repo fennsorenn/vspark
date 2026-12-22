@@ -12,7 +12,8 @@
  * A spawn ends — its document is removed — at `endsAt` (the clip lifecycle's
  * sweep), on `stop`, or when its source, the source's scene or its clip is
  * deleted. The runtime channel is never persisted, so a restart clears every
- * spawn this server holds (tabs that stay open keep theirs — see spawn.md).
+ * spawn this server holds; a tab that stays open drops them when it
+ * resubscribes (see spawn.md).
  *
  * See dev-notes/modules/spawn.md.
  */
