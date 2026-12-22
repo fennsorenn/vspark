@@ -89,6 +89,27 @@ describe('audio output', () => {
     ).toBe('rejected');
   });
 
+  it('an inactive project has no audio window; switching it on opens it', async () => {
+    const windows: string[][] = [];
+    setAudioWindowSink((ids) => windows.push(ids));
+    await getMeshCollection('audio_settings')!.create({
+      id: audioSettingsId(projectId),
+      projectId,
+      mode: 'app',
+      scenes: [],
+    }).ack;
+    routeAll();
+    expect(windows.at(-1)).toEqual([projectId]);
+    await request(app)
+      .put(`/api/projects/${projectId}`)
+      .send({ active: false });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(windows.at(-1)).toEqual([]);
+    await request(app).put(`/api/projects/${projectId}`).send({ active: true });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(windows.at(-1)).toEqual([projectId]);
+  });
+
   it('prefers the page OBS has on air', () => {
     present('a', 'obs', 'S1');
     present('b', 'obs', 'S2');

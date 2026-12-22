@@ -206,6 +206,8 @@ async function start() {
   {
     const composeLayers = getMeshCollection('compose_layer');
     if (composeLayers) {
+      const { isProjectActive, onProjectActivation } =
+        await import('./projects/activation.js');
       const viewerOrigin = resolveViewerOrigin();
       // From source Electron is in node_modules; the packaged release downloads
       // the pinned, checksum-verified build on first use into <install>/runtime.
@@ -231,6 +233,7 @@ async function start() {
           publishStatus('output_window', 'main', { ...status }),
         onWindowOpened: (window, projectId) =>
           onOutputWindowOpened?.(projectId, window.title),
+        isProjectActive,
       });
       outputWindows = mgr;
       publishStatus('output_window', 'main', { ...mgr.status });
@@ -247,6 +250,8 @@ async function start() {
         }, 250);
       });
       resync();
+      // Switching a project off closes its scenes' windows; on, opens them.
+      onProjectActivation(() => resync());
       // Audio mode `app`: the project's transparent audio window.
       const { setAudioWindowSink } = await import('./audio_output/manager.js');
       setAudioWindowSink((ids) => outputWindows?.setAudioProjects(ids));
