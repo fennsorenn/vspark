@@ -187,7 +187,13 @@ function layerStyle(
  *  are rare + deliberate, so the brief re-init is acceptable. */
 export const ComposeStageSizeContext = createContext('');
 
-function CameraViewLayer({ layer }: { layer: ComposeLayerRecord }) {
+function CameraViewLayer({
+  layer,
+  mode,
+}: {
+  layer: ComposeLayerRecord;
+  mode: 'editor' | 'viewer';
+}) {
   const { t } = useTranslation('compose');
   const stageSizeKey = useContext(ComposeStageSizeContext);
   // Watch the ONE camera node this layer renders through, rather than the whole
@@ -195,6 +201,8 @@ function CameraViewLayer({ layer }: { layer: ComposeLayerRecord }) {
   // of which owns a Three.js canvas) whenever any node anywhere changed.
   const cam = useSceneNode(layer.cameraNodeId);
   if (!cam) {
+    // Editor-only, like Placeholder: the output shows nothing.
+    if (mode === 'viewer') return null;
     return (
       <div
         style={{
@@ -251,9 +259,9 @@ function SceneIncludeLayer({
   const targetLayers = targetId
     ? projectLayers.filter((l) => l.rootComposeSceneId === targetId)
     : null;
-  if (!targetId) return <Placeholder text={t('stack.noScene')} />;
+  if (!targetId) return <Placeholder text={t('stack.noScene')} mode={mode} />;
   if (includeChain.includes(targetId)) {
-    return <Placeholder text={t('stack.recursiveInclude')} />;
+    return <Placeholder text={t('stack.recursiveInclude')} mode={mode} />;
   }
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -382,7 +390,7 @@ function AudioLayer({
   }, [outputAudible, muted, volume, url]);
   useElementSink(ref, url);
 
-  if (!url) return <Placeholder text={t('stack.noAudio')} />;
+  if (!url) return <Placeholder text={t('stack.noAudio')} mode={mode} />;
   return (
     <audio
       ref={ref}
@@ -579,7 +587,7 @@ function LayerContent({
 }) {
   const { t } = useTranslation('compose');
   if (layer.kind === 'camera_view') {
-    return <CameraViewLayer layer={layer} />;
+    return <CameraViewLayer layer={layer} mode={mode} />;
   }
   if (layer.kind === 'scene_include') {
     return (
@@ -901,9 +909,10 @@ function FeedLayer({
   const rawScopeId = useId();
   const scopeId = `feed-${rawScopeId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-  if (!template) return <Placeholder text={t('stack.emptyTemplate')} />;
+  if (!template)
+    return <Placeholder text={t('stack.emptyTemplate')} mode={mode} />;
   if (!compiled.render)
-    return <Placeholder text={t('stack.templateSyntaxError')} />;
+    return <Placeholder text={t('stack.templateSyntaxError')} mode={mode} />;
 
   const css = code.css;
   const scopedCss = css
@@ -935,10 +944,10 @@ function FeedLayer({
  *  output clean. */
 function Placeholder({
   text,
-  mode = 'editor',
+  mode,
 }: {
   text: string;
-  mode?: 'editor' | 'viewer';
+  mode: 'editor' | 'viewer';
 }) {
   if (mode === 'viewer') return null;
   return (
