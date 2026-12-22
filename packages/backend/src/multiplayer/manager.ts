@@ -60,7 +60,6 @@ import {
   restoreMountStamps,
   listAllCollabScenes,
   type CollabLink,
-  collabPeersForScene,
   COLLAB_SUBSCRIBE_RTYPE,
   COLLAB_SNAPSHOT_RTYPE,
   type ClipPlaybackAction,
@@ -636,26 +635,6 @@ class MultiplayerManager {
       key: sceneId,
       data: { sceneId },
     });
-  }
-
-  /** Disconnect a local collab scene from every peer it links to: revoke the
-   *  mesh grants + drop the subscriptions (so subsequent local edits/deletes
-   *  no longer fan out to those peers) and remove the collab_scenes rows. Call
-   *  this BEFORE deleting the scene locally so the deletion stays local — the
-   *  peers keep their own copies intact. Idempotent / no-op without a mesh. */
-  unmountCollabScene(sceneId: string): void {
-    const mp = getMeshPeer();
-    for (const link of collabPeersForScene(sceneId)) {
-      if (mp) teardownCollabScene(mp, link.peerId, sceneId);
-      // The AUTHOR also holds a share grant for the peer (addShare on
-      // share-collab) whose mesh mirror independently admits the peer's
-      // subscription — revoke it too, or the local delete still fans out to
-      // the peer through that grant (the collab grant alone isn't the only
-      // cover). A no-op on the mounted side (it never shared). Also clears
-      // the scene from "Shared by you".
-      removeShare(sceneId, link.peerId);
-      removeCollabScene(sceneId, link.peerId);
-    }
   }
 
   /** Owner side: a peer asked for a collab scene — authorize via the grant, then
