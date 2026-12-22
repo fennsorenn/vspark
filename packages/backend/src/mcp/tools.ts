@@ -80,21 +80,29 @@ const SCENE_NODE_KINDS =
 const LAYER_KINDS =
   'camera_view, scene_include, image, video, audio, browser, text, feed, frame, cutout, group';
 
+/** The transform's numeric fields (x/y/z, rx/ry/rz, sx/sy/sz, opacity) with
+ *  their defaults, taken from the param-path registry's
+ *  `components.transform.*` entries so this list follows it. */
+const TRANSFORM_PARAM_FIELDS: Record<string, unknown> = Object.fromEntries(
+  listAllParamPaths('scene_node')
+    .filter((s) => s.docPath.startsWith('components.transform.'))
+    .map((s) => [
+      s.docPath.slice('components.transform.'.length),
+      s.defaultValue,
+    ])
+);
+
 /** Canonical shapes for the scene-node `components` bag (flat fields). Surfaced
  *  via lookup_component_schema so create/update_scene_node descriptions stay lean. */
 const COMPONENT_SCHEMAS: Record<string, unknown> = {
   transform: {
     type: 'transform',
-    x: 0,
-    y: 0,
-    z: 0,
-    rx: 0,
-    ry: 0,
-    rz: 0,
-    sx: 1,
-    sy: 1,
-    sz: 1,
-    note: 'position is flat x/y/z (NOT nested), rotation rx/ry/rz in RADIANS (90° = 1.5708), scale sx/sy/sz',
+    ...TRANSFORM_PARAM_FIELDS,
+    // Shadow flags for the node's meshes; not graph-settable, so not in the
+    // param-path registry.
+    castShadow: true,
+    receiveShadow: true,
+    note: 'position is flat x/y/z (NOT nested), rotation rx/ry/rz in RADIANS (90° = 1.5708), scale sx/sy/sz, opacity 0..1',
   },
   light: {
     type: 'light',
