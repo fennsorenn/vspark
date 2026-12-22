@@ -322,6 +322,20 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 
 **Particle system**: Emission and simulation handled entirely within Viewport via a custom particle buffer.
 
+### Default lighting and work light — `components/defaultLights.tsx`
+
+Implemented in commit `720da12a` (branch `feature/work-light-and-live-marker`, not yet merged).
+
+- `DefaultLights` — ambient (0.4) + one directional light (0.8, from `[5, 10, 5]`, optional shadows). These are the lights the editor viewport used to add unconditionally.
+- `sceneHasLights(nodes, sceneId)` — true when the scene has a `light` node (same `rootSceneNodeId`) that isn't hidden.
+- `SceneDefaultLights({ sceneId, shadows, force })` — renders `DefaultLights` only while the scene has no shown lights of its own, or always with `force`. A separate component so node edits re-render it alone, not the canvas.
+
+Used in the editor `Viewport.tsx`, `pages/ViewerPage.tsx` and `CameraCanvas.tsx` (compose camera views had no default lights before). Before this, the editor always added the default lights on top of the scene's own lights, washing out coloured lights.
+
+**Work light**: store `workLightEnabled` / `setWorkLightEnabled` (persisted per browser in `localStorage` key `vspark.workLight`, default off). Toggle button `vs-work-light` in the viewport gizmo toolbar; passed as `force` to the editor's `SceneDefaultLights` only — it does not affect viewers or camera views. Help: `lighting#work-light`. Tests: `packages/frontend/test/liveMarkAndWorkLight.test.tsx`, e2e `e2e/tests/cov-work-light.spec.ts`.
+
+**Decided** (user, 2026-12-22): the default light is used only when the scene has no light elements, in the viewer as well as the editor; plus a work-light toggle in the editor.
+
 ### Render loop and frame budget — `components/frameBudget.tsx`
 
 Every R3F canvas (editor viewport, compose camera views via `CameraCanvas`,
@@ -398,6 +412,7 @@ Second tab in the editor's left dock alongside Scene Graph (and Logic). `leftTab
 Inspector for the selected node. Sections:
 - **Transform**: position, rotation, scale with drag-to-adjust (ns-resize NumInput)
 - **Light**: type, color, intensity
+- **Live marker**: under each field a graph can override (transform, opacity, text, light colour/intensity), a `LiveMark` line shows the runtime value in use; the field keeps the saved value. See [runtime-overrides.md](runtime-overrides.md#read-paths).
 - **Camera**: fov, near, far
 - **Behaviors** (tab labelled "Behaviors"): per-kind config editors for VMC receiver, breathing, lipsync, tracking, manual_calibration; calibration wizard (head neutral, arm reach captures)
 - **Avatar**: VRM-node controls — content-addressed idle picker (`properties.animation.idle = { clipId, speed }`, speed only — offset + local pause/seek/stop transport were removed under the synced timeline; see [animation.md](animation.md)); **Default Expression** sliders; read-only **Morph Targets** list
