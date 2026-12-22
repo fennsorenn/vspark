@@ -68,18 +68,21 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { Text as TroikaText } from 'troika-three-text';
 import DOMPurify from 'dompurify';
 import html2canvas from 'html2canvas';
-import { toCanvas as htmlToCanvas } from 'html-to-image';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
-import { inlineCssAssetUrls } from '../../lib/cssInline';
 import { setViewportCapturer } from '../../lib/viewportCapture';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import { compileTemplate } from '../../lib/feedTemplate';
 import {
-  compileTemplate,
-  FeedContent,
-  FeedErrorBoundary,
-} from '../../lib/feedTemplate';
+  createFeedHost,
+  createRecapture,
+  feedElement,
+  rasterizeFeedHost,
+  scopedFeedCss,
+  watchFeedHost,
+  type Recapture,
+} from '../../lib/feedRaster';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
@@ -5298,9 +5301,13 @@ function TextCanvasNode({ node }: { node: StageObject }) {
 /** A data-channel feed rendered into a CanvasTexture on a plane — the in-scene
  *  (3D) analog of the 2D `feed` compose layer (ComposeLayerStack.FeedLayer).
  *  Subscribes to the data-channel bus by identity (GLOBAL ∪ this node's own id),
- *  renders the htm template into an off-screen React root, and rasterises it via
- *  html2canvas so emotes + arbitrary template markup composite into WebGL and
- *  recordings (like text_canvas). See dev-notes/modules/data-channels.md. */
+ *  renders the htm template into an off-screen React root, and rasterises it with
+ *  the shared feed rasteriser (lib/feedRaster.ts) so emotes + arbitrary template
+ *  markup composite into WebGL and recordings (like text_canvas). See dev-notes/modules/data-channels.md. */
+/** Shortest time between two captures of a 3D feed (ms) — the tick of the
+ *  feed time helpers. */
+const FEED_RECAPTURE_MS = 250;
+
 function FeedCanvasNode({
   node,
   viewerMode,
@@ -5310,10 +5317,9 @@ function FeedCanvasNode({
 }) {
   const outerRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
-  const textureRef = useRef<THREE.CanvasTexture | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<Root | null>(null);
+  const recaptureRef = useRef<Recapture | null>(null);
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
   const t = useTransformWithOverride(node);
   useApplyOpacity(outerRef, t.opacity);
@@ -5360,57 +5366,75 @@ function FeedCanvasNode({
     [node.id]
   );
 
-  // One-time canvas + texture + off-screen React host. Re-renders mutate the
+  // One-time canvas + texture + off-screen React host. Re-captures mutate the
   // canvas in place so the CanvasTexture identity stays stable.
   useEffect(() => {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(planeW * 256));
     canvas.height = Math.max(1, Math.round(planeH * 256));
-    canvasRef.current = canvas;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    textureRef.current = tex;
     setTexture(tex);
 
-    const host = document.createElement('div');
-    // In-viewport but hidden behind the app (z-index:-1): html-to-image clips by
-    // bounding rect, so an off-screen `left:-99999px` host rasterizes blank.
-    host.style.position = 'fixed';
-    host.style.left = '0';
-    host.style.top = '0';
-    host.style.zIndex = '-1';
-    host.style.width = `${canvas.width}px`;
-    host.style.height = `${canvas.height}px`;
-    host.style.overflow = 'hidden';
-    host.style.lineHeight = '1.2';
-    host.style.wordBreak = 'break-word';
-    host.setAttribute('data-feed-scope', scopeId);
-    document.body.appendChild(host);
+    const host = createFeedHost({
+      width: canvas.width,
+      height: canvas.height,
+      scopeId,
+      style: { lineHeight: '1.2', wordBreak: 'break-word' },
+    });
     hostRef.current = host;
     rootRef.current = createRoot(host);
 
+    // Capture whenever the hidden DOM changes — new inputs, but also the time
+    // helpers (Countdown / Progress tick every 250 ms) and State holds, which
+    // change it on their own. Captures run from the frame loop (useFrame
+    // below), so they follow the frame budget and the off-air cap, at most
+    // one at a time and one per FEED_RECAPTURE_MS.
+    let disposed = false;
+    const recapture = createRecapture({
+      minIntervalMs: FEED_RECAPTURE_MS,
+      capture: async () => {
+        // skipFonts: system fonts render natively in foreignObject.
+        const rendered = await rasterizeFeedHost(host, {
+          width: canvas.width,
+          height: canvas.height,
+          pixelRatio: 1,
+          skipFonts: true,
+        });
+        if (disposed) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(rendered, 0, 0);
+        tex.needsUpdate = true;
+      },
+    });
+    recaptureRef.current = recapture;
+    const unwatch = watchFeedHost(host, () => recapture.markDirty());
+
     return () => {
+      disposed = true;
+      unwatch();
+      recapture.dispose();
+      recaptureRef.current = null;
       // Defer unmount: React forbids unmounting a root synchronously from within
       // a commit/cleanup phase.
       const root = rootRef.current;
       queueMicrotask(() => root?.unmount());
       host.remove();
       tex.dispose();
-      textureRef.current = null;
-      canvasRef.current = null;
       hostRef.current = null;
       rootRef.current = null;
     };
   }, [planeW, planeH, scopeId]);
 
-  // Re-render the template + re-rasterise whenever data / template / styling
-  // changes. Async because html2canvas + emote image loads are async.
+  // Re-render the template into the hidden host whenever data / template /
+  // styling changes; the DOM change schedules a capture. Async because the
+  // CSS asset inlining is.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const tex = textureRef.current;
     const host = hostRef.current;
     const root = rootRef.current;
-    if (!canvas || !tex || !host || !root) return;
+    if (!host || !root) return;
     let cancelled = false;
 
     const color = cfg.color ?? '#ffffff';
@@ -5419,7 +5443,6 @@ function FeedCanvasNode({
     host.style.color = color;
     host.style.fontSize = `${fontSize}px`;
     host.style.padding = `${padding}px`;
-    host.style.boxSizing = 'border-box';
     // The look's values as custom properties on the host (the scope root).
     for (const prop of Array.from(host.style))
       if (prop.startsWith('--') && !(prop in code.style))
@@ -5432,61 +5455,14 @@ function FeedCanvasNode({
     for (const [k, v] of Object.entries(code.data)) host.setAttribute(k, v);
 
     const draw = async () => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      // Inline url() assets (e.g. a border-image) — the foreignObject capture
-      // can't fetch them; results are cached so this is cheap on re-renders.
-      const inlinedCss = css ? await inlineCssAssetUrls(css) : '';
+      // Inlining is cached, so this is cheap on re-renders.
+      const scopedCss = await scopedFeedCss(css, scopeId);
       if (cancelled) return;
-      const scopedCss = inlinedCss
-        ? `@scope ([data-feed-scope="${scopeId}"]) {\n${inlinedCss}\n}`
-        : '';
-      // Commit the template to the off-screen DOM synchronously so the capture
-      // sees the up-to-date tree. A bad template renders as nothing (FeedContent
-      // swallows the throw) and retries on the next update.
+      // A bad template renders as nothing (FeedContent swallows the throw) and
+      // retries on the next update.
       flushSync(() => {
-        root.render(
-          <>
-            {scopedCss && <style>{scopedCss}</style>}
-            {compiled.render && (
-              <FeedErrorBoundary key={template}>
-                <FeedContent render={compiled.render} channels={channels} />
-              </FeedErrorBoundary>
-            )}
-          </>
-        );
+        root.render(feedElement({ compiled, template, channels, scopedCss }));
       });
-
-      // Emotes are <img>s; html2canvas captures synchronously, so wait for them
-      // (set crossorigin first — DOMPurify strips it; see TextCanvasNode).
-      const imgs = Array.from(host.querySelectorAll('img'));
-      for (const img of imgs) img.crossOrigin = 'anonymous';
-      await Promise.all(
-        imgs.map((img) =>
-          img.complete && img.naturalWidth > 0
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                img.addEventListener('load', () => resolve(), { once: true });
-                img.addEventListener('error', () => resolve(), { once: true });
-              })
-        )
-      );
-      if (cancelled) return;
-      // Rasterize via html-to-image (SVG <foreignObject> — the browser's own CSS
-      // engine), so border-image and full CSS render faithfully. html2canvas (a
-      // CSS reimplementation, still used by TextCanvasNode) cannot do
-      // border-image. skipFonts: system fonts render natively in foreignObject.
-      const rendered = await htmlToCanvas(host, {
-        width: canvas.width,
-        height: canvas.height,
-        pixelRatio: 1,
-        cacheBust: true,
-        skipFonts: true,
-      });
-      if (cancelled) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(rendered, 0, 0);
-      tex.needsUpdate = true;
     };
     void draw();
     return () => {
@@ -5513,6 +5489,7 @@ function FeedCanvasNode({
   }, [node.id]);
 
   useFrame(() => {
+    recaptureRef.current?.tick(performance.now());
     if (cfg.billboard && billboardRef.current) {
       billboardRef.current.quaternion.copy(camera.quaternion);
     } else if (billboardRef.current) {

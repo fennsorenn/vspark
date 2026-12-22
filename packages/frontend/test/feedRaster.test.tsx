@@ -1,0 +1,161 @@
+/**
+ * The shared feed rasteriser (lib/feedRaster.ts): the 3D feed node re-captures
+ * when its hidden DOM changes — the time helpers tick on their own, without new
+ * inputs — at most one capture at a time, and no faster than its interval.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
+import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+
+const { toCanvas } = vi.hoisted(() => ({
+  toCanvas: vi.fn(async (_node: HTMLElement, _opts?: object) => {
+    const c = document.createElement('canvas');
+    c.toDataURL = () => 'data:image/png;base64,AAAA';
+    return c;
+  }),
+}));
+vi.mock('html-to-image', () => ({ toCanvas }));
+
+import { compileTemplate } from '../src/lib/feedTemplate';
+import {
+  createFeedHost,
+  createRecapture,
+  feedElement,
+  rasterizeFeedHost,
+  watchFeedHost,
+} from '../src/lib/feedRaster';
+import { captureFeedImage } from '../src/lib/captureFeed';
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+  toCanvas.mockClear();
+});
+
+describe('createRecapture', () => {
+  it('captures on a tick only when dirty, one at a time, at most once per interval', async () => {
+    let finish: () => void = () => {};
+    const capture = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const r = createRecapture({ minIntervalMs: 250, capture });
+
+    r.tick(0);
+    expect(capture).not.toHaveBeenCalled(); // nothing changed
+
+    r.markDirty();
+    r.tick(0);
+    expect(capture).toHaveBeenCalledTimes(1);
+
+    r.markDirty(); // a change while the capture runs
+    r.tick(300);
+    expect(capture).toHaveBeenCalledTimes(1); // still running
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    r.tick(100);
+    expect(capture).toHaveBeenCalledTimes(1); // too soon after the last one
+    r.tick(250);
+    expect(capture).toHaveBeenCalledTimes(2); // the change is picked up
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    r.markDirty();
+    r.dispose();
+    r.tick(10_000);
+    expect(capture).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('watchFeedHost', () => {
+  it('sees a Countdown tick in the hidden host without new inputs', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    const host = createFeedHost({ width: 200, height: 100, scopeId: 't' });
+    const root = createRoot(host);
+    const template = '<${Countdown} state=${timer} className="cd" />';
+    const timer = { running: true, endsAt: 110, now: 100 };
+    act(() => {
+      flushSync(() => {
+        root.render(
+          feedElement({
+            compiled: compileTemplate(template),
+            template,
+            channels: { timer },
+            scopedCss: '',
+          })
+        );
+      });
+    });
+    expect(host.querySelector('.cd')?.textContent).toBe('0:10');
+
+    const onChange = vi.fn();
+    const unwatch = watchFeedHost(host, onChange);
+    act(() => {
+      vi.setSystemTime(101_500);
+      vi.advanceTimersByTime(250);
+    });
+    await Promise.resolve(); // MutationObserver callbacks are microtasks
+    expect(host.querySelector('.cd')?.textContent).toBe('0:09');
+    expect(onChange).toHaveBeenCalled();
+
+    unwatch();
+    act(() => root.unmount());
+  });
+});
+
+describe('rasterizeFeedHost', () => {
+  it('asks for images with crossorigin once, so a watched host does not see its own change', async () => {
+    const host = createFeedHost({ width: 10, height: 10, scopeId: 'r' });
+    const img = document.createElement('img');
+    // jsdom never loads images; mark this one loaded.
+    Object.defineProperty(img, 'complete', { value: true });
+    Object.defineProperty(img, 'naturalWidth', { value: 1 });
+    host.appendChild(img);
+
+    await rasterizeFeedHost(host, { width: 10, height: 10, pixelRatio: 1 });
+    expect(img.crossOrigin).toBe('anonymous');
+
+    const onChange = vi.fn();
+    const unwatch = watchFeedHost(host, onChange);
+    await rasterizeFeedHost(host, { width: 10, height: 10, pixelRatio: 1 });
+    await Promise.resolve();
+    expect(onChange).not.toHaveBeenCalled();
+    unwatch();
+    expect(toCanvas).toHaveBeenCalledWith(
+      host,
+      expect.objectContaining({ width: 10, height: 10, cacheBust: true })
+    );
+  });
+});
+
+describe('captureFeedImage', () => {
+  it('renders the template through the shared rasteriser and removes its host', async () => {
+    let captured = '';
+    toCanvas.mockImplementationOnce(async (node: HTMLElement) => {
+      captured = node.textContent ?? '';
+      const c = document.createElement('canvas');
+      c.toDataURL = () => 'data:image/png;base64,BBBB';
+      return c;
+    });
+    const url = await captureFeedImage({
+      template: '<b>${msg}</b>',
+      data: { msg: 'hello' },
+      width: 40,
+      height: 20,
+    });
+    expect(url).toBe('data:image/png;base64,BBBB');
+    expect(captured).toBe('hello');
+    expect(toCanvas).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ pixelRatio: 2, width: 40, height: 20 })
+    );
+    expect(document.querySelector('[data-feed-scope]')).toBeNull();
+  });
+});
