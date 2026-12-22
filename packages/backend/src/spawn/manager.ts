@@ -267,6 +267,7 @@ export class SpawnManager {
       .get(sourceId) as
       | {
           id: string;
+          project_id: string;
           root_scene_node_id: string;
           parent_id: string | null;
           bone_attachment: string | null;
@@ -306,6 +307,7 @@ export class SpawnManager {
     };
     const record = {
       id: tmpId,
+      projectId: row.project_id,
       rootSceneNodeId: row.root_scene_node_id,
       name: `${row.name} (spawn)`,
       kind: row.kind,
@@ -330,6 +332,7 @@ export class SpawnManager {
       .get(sourceId) as
       | {
           id: string;
+          project_id: string;
           root_compose_scene_id: string | null;
           camera_node_id: string | null;
           parent_id: string | null;
@@ -354,7 +357,7 @@ export class SpawnManager {
     }
     const record = {
       id: tmpId,
-      projectId: '',
+      projectId: row.project_id,
       rootComposeSceneId: row.root_compose_scene_id,
       cameraNodeId: row.camera_node_id,
       parentId: row.parent_id,
