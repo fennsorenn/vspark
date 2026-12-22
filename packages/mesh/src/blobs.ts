@@ -709,7 +709,9 @@ export class BlobService implements MeshBlobs {
   /** A message is about to go to `peer` (after projection): what it
    *  references, it may fetch. */
   noteEgress(peer: string, msg: MeshMessage): void {
-    if (msg.t === 'op') {
+    if (msg.t === 'tx') {
+      for (const op of msg.ops) this.noteEgress(peer, op);
+    } else if (msg.t === 'op') {
       const refs = this.refsOf(msg, msg.data);
       if (!refs.size) return;
       const retained = this.host.retained(msg.ch);
@@ -732,6 +734,10 @@ export class BlobService implements MeshBlobs {
 
   /** A message arrived from `sender`: it can give us what it references. */
   noteIngress(sender: string, msg: MeshMessage): void {
+    if (msg.t === 'tx') {
+      for (const op of msg.ops) this.noteIngress(sender, op);
+      return;
+    }
     let value: unknown;
     if (msg.t === 'op') value = msg.data;
     else if (msg.t === 'sub_ok') value = msg.docs;

@@ -21,6 +21,7 @@ export type {
   CollectionConfig,
   RequestOutcome,
   Selector,
+  TxOp,
   WriteHandle,
   WriteOpts,
   WriteOutcome,
@@ -45,6 +46,7 @@ export type {
   BlobErrMsg,
   BlobGetMsg,
   BlobMoreMsg,
+  CapsMsg,
   DocOp,
   MeshMessage,
   OpEnvelope,
@@ -53,6 +55,7 @@ export type {
   SubscribeMsg,
   SubOkMsg,
   SubscriptionRequest,
+  TxMsg,
 } from './wire.js';
 export {
   BlobError,

@@ -32,6 +32,7 @@ import {
   type Collection,
   type HLC,
   type MeshPeer,
+  type TxOp,
 } from '@vspark/mesh';
 import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -115,7 +116,8 @@ import {
 import { validateFeedConfig } from '@vspark/shared/feedValidation';
 import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
-import { isClientParticipant } from '@vspark/shared/sync';
+import { isClientParticipant, participantServer } from '@vspark/shared/sync';
+import { isMountedHere, unlinkCollabScene } from './collab.js';
 import { MODELS } from '@vspark/shared/models';
 import {
   AUDIO_MODES,
@@ -155,6 +157,11 @@ interface RtypeBinding {
   onSaved?: (dto: Dto, prev?: Dto) => void;
   onRemoving?: (id: string) => void;
   onRemoved?: (id: string) => void;
+  /** Sees each set of committed writes before any of it is applied or
+   *  passed on — a tab's batch arrives as one set (mesh `tx`), a local
+   *  `removeTree` is one set, any other write a set of one. See
+   *  `CollectionConfig.beforeTx` in @vspark/mesh. Throw to refuse the set. */
+  beforeTx?: (ops: readonly TxOp[]) => void;
   /** Hand `onSaved` the document as it was persisted before this write (read
    *  back from SQLite ahead of the save; undefined on a create). For side
    *  effects that depend on what changed rather than on the new state alone. */
@@ -204,6 +211,10 @@ const rowExists = (table: string, id: unknown): boolean =>
     .prepare(`SELECT 1 FROM ${table} WHERE id = ?`)
     .get(id as string);
 
+/** Did a write originate here: on this server, or on one of its tabs? */
+const isOurs = (origin: string): boolean =>
+  participantServer(origin) === getIdentity().peerId;
+
 /** A project of OURS — not one we merely hold for a peer (migration 039). */
 const ownProject = (id: unknown): boolean =>
   !!getDb()
@@ -214,9 +225,35 @@ const BINDINGS: RtypeBinding[] = [
   {
     rtype: 'scene_node',
     clients: TAB_AUTHORED,
+    // Deleting a scene we mounted deletes our copy only: its collab link
+    // ends first, before any of the removal is applied or passed on. A tab's
+    // delete arrives as one set (children first, the root last), so the
+    // root is seen while nothing has moved yet. A removal from anyone else
+    // (the author) is the author's to make, and ends the link afterwards.
+    beforeTx: (ops) => {
+      for (const o of ops)
+        if (
+          o.rtype === 'scene_node' &&
+          o.op === 'remove' &&
+          isOurs(o.origin) &&
+          isMountedHere(o.id)
+        )
+          unlinkCollabScene(_peer, o.id);
+    },
     onRemoving: (id) => {
       clearOverridesOf('scene_node')(id);
       removeCameraViewsOf(id);
+    },
+    // A scene we mounted whose root is gone (its author deleted it: our own
+    // delete ended the link already, in beforeTx) ends its link here. After
+    // what is being sent has gone out: ending the link drops the
+    // subscription that carried the removal. A scene we AUTHOR keeps its
+    // links when deleted, so an undo of the delete reaches its peers again.
+    onRemoved: (id) => {
+      if (!isMountedHere(id)) return;
+      queueMicrotask(() => {
+        if (!rowExists('scene_nodes', id)) unlinkCollabScene(_peer, id);
+      });
     },
     // A scene root's properties are its runtime settings: the running bus
     // re-reads them whoever wrote them.
@@ -977,7 +1014,10 @@ function bindCollection(
   b: RtypeBinding
 ): Collection<Dto> {
   const r = getResource(b.rtype);
-  const col = peer.collection<Dto>(b.rtype, { validate: b.validate });
+  const col = peer.collection<Dto>(b.rtype, {
+    validate: b.validate,
+    beforeTx: b.beforeTx,
+  });
   // A grant to our own id covers our tabs and no one else: what they may do.
   grantTabs(peer, b.rtype, b.clients);
   COLLECTIONS.set(b.rtype, col);

@@ -18,7 +18,12 @@
  * for the initial mount (asset transfer + path rewriting ride it).
  */
 import type { Grant, MeshPeer, MeshSubscription } from '@vspark/mesh';
-import { listAllCollabScenes } from '../multiplayer/collabScene.js';
+import {
+  collabPeersForScene,
+  listAllCollabScenes,
+  removeCollabScene,
+} from '../multiplayer/collabScene.js';
+import { removeShare } from '../multiplayer/shares.js';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 
 const RUCD = { read: true, update: true, create: true, delete: true };
@@ -107,4 +112,30 @@ export function syncCollabLinks(peer: MeshPeer): void {
 /** Wire collab links to the mesh peer. */
 export function initMeshCollab(peer: MeshPeer): void {
   syncCollabLinks(peer);
+}
+
+/** End every collab link of one scene here: revoke our grants and drop our
+ *  subscriptions for it (so what we do to it next no longer reaches those
+ *  peers), and remove its collab_scenes rows. Idempotent. Run before a scene
+ *  we mounted is deleted here (scene_node `beforeTx`, mesh/index.ts) and
+ *  after its author deleted it (scene_node `onRemoved`). */
+export function unlinkCollabScene(
+  peer: MeshPeer | null,
+  sceneId: string
+): void {
+  for (const link of collabPeersForScene(sceneId)) {
+    if (peer) teardownCollabScene(peer, link.peerId, sceneId);
+    // The AUTHOR also holds a share grant for the peer (addShare on
+    // share-collab) whose mesh mirror independently admits the peer's
+    // subscription — revoke it too, or what we do next still fans out to the
+    // peer through that grant. A no-op on the mounted side (it never shared).
+    // Also clears the scene from "Shared by you".
+    removeShare(sceneId, link.peerId);
+    removeCollabScene(sceneId, link.peerId);
+  }
+}
+
+/** Did we mount scene `sceneId` from someone (rather than author it)? */
+export function isMountedHere(sceneId: string): boolean {
+  return collabPeersForScene(sceneId).some((l) => l.role === 'mounted');
 }

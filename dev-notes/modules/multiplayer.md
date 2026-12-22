@@ -378,6 +378,51 @@ Gizmo move on a subscriber persists at the owner and survives an owner reload;
 coordinates are node-local; delete persists; read-only shares keep the subtree
 hidden and reject writes; denied/malformed writes NAK without crashing the owner.
 
+## Deleting a collab scene
+
+**Decided** (user, 2026-12-22; audit P#1, option 3): deleting a scene this
+server mounted removes the local copy only, and its collab link ends before
+any of the removal is applied or passed on. When the author deletes the
+scene, the mounted side drops its link records.
+
+How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
+`packages/backend/src/mesh/collab.ts` `unlinkCollabScene`; tests in
+`packages/backend/test/mesh.collabSceneDelete.test.ts`):
+
+- Every path is a mesh removal: a tab's delete (`commitSceneDelete` →
+  `removeTree`, one `tx` — see
+  [mesh.md](mesh.md#writes-that-travel-together-tx)), the REST
+  `DELETE /api/scenes/:id` (a plain `removeTree` now; it no longer unmounts
+  first itself), an undo.
+- **A scene we mounted, deleted here.** The `scene_node` `beforeTx` hook sees
+  the removal of the root (origin: this server or one of its tabs) and calls
+  `unlinkCollabScene`: our subscription to the author goes, our grants and
+  share grants for the scene are revoked, the `collab_scenes` rows go, and
+  with them the mount stamp.
+- **A scene we mounted, deleted by its author.** The removal is applied and
+  passed on to our tabs, then `onRemoved` calls `unlinkCollabScene`, deferred
+  to a microtask so the removal has gone out before the link is ended.
+- **A scene we author, deleted here** (tab, REST or undo): the removal is
+  applied and passed on as usual — the peers that mount it lose their copies
+  — and the link stays: the `collab_scenes` rows and our grants to those
+  peers are kept, so an undo of the delete re-creates the scene at those
+  peers too. (Inferred, not decided: the rows of a deleted authored scene
+  stay until the scene is unshared.) A mounting peer that is a vspark
+  server ends its own link (and its subscription) when the removal reaches
+  it (previous bullet), so — inferred from the code, not tested — the undo's
+  re-creates no longer reach it there.
+
+**Known gap (open, needs a decision):** on the mounted side, ending the link
+does not stop the removal reaching the author while the author is linked.
+The author's grant on the scene, delivered to us, is what makes the author
+the deciding peer for those documents (`authorityFor`, `grantorOfWrite` in
+`packages/mesh/src/peer.ts`), and only the author can revoke it — so the
+removes are still forwarded to the author and delete the author's scene.
+This was so before the change too, on every path including REST. And the
+hook ends the link before the removal is decided: if the removal is then
+refused (by the author it was forwarded to, or `authority-offline` while the
+author is away), the scene stays but is no longer linked.
+
 ## Status
 
 | Concern | Status |

@@ -87,11 +87,31 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
   presence?: boolean;
 }
 
+/** One committed write of a set shown to {@link CollectionConfig.beforeTx}. */
+export interface TxOp {
+  rtype: string;
+  op: DocOp;
+  id: string;
+  path?: string;
+  data?: unknown;
+  /** The participant the write originated on (this peer's own id for its
+   *  own writes). */
+  origin: string;
+}
+
 export interface CollectionConfig<T extends object> extends ModelDecl<T> {
   /** Who decides (acks) writes to this collection, when it isn't what the
    *  mesh derives: a participant's own server, or whoever granted this peer
    *  a write on the document, or this peer. */
   authority?: 'self' | string;
+  /** Sees every set of committed writes this peer is about to apply or pass
+   *  on — all collections' ops of the set, in order — once they have passed
+   *  the grant and `validate` checks and before any of them is applied,
+   *  relayed or forwarded. A set is what arrived as one `tx` (one batch on
+   *  its author), what one local `removeTree` removes, or a single write.
+   *  Runs before the peer works out who decides each write, so a hook may
+   *  change that (e.g. end a link). Throw to refuse the whole set. */
+  beforeTx?: (ops: readonly TxOp[]) => void;
 }
 
 export type Selector = string | { subtree: string } | '**';
@@ -141,6 +161,9 @@ export interface PeerCore {
   /** A document was removed; `chain` is its id + ancestors as they were, so a
    *  tombstone can still be scope-checked once its containment entry is gone. */
   noteRemoved(id: string, chain: string[]): void;
+  /** Run an observer notification now, or — while a tx is being applied —
+   *  once the whole tx is in, so observers never see half of it. */
+  notifyLater(fn: () => void): void;
 }
 
 interface Observer<T> {
@@ -413,7 +436,8 @@ export class Collection<T extends object> {
           this.cfg.parent?.(doc)?.id ?? null
         );
     }
-    this.notify(change, preChain);
+    const applied = change;
+    this.peer.notifyLater(() => this.notify(applied, preChain));
     return change;
   }
 
@@ -432,9 +456,14 @@ export class Collection<T extends object> {
 
   /** @internal Validate the composed document a write would leave behind;
    *  returns it, possibly corrected. Throws to reject. */
-  validateDoc(doc: unknown, origin: string, id: string): T {
+  validateDoc(
+    doc: unknown,
+    origin: string,
+    id: string,
+    prev: T | undefined = this.replica.raw(id)
+  ): T {
     return this.cfg.validate
-      ? this.cfg.validate(doc, { origin, prev: this.replica.raw(id) })
+      ? this.cfg.validate(doc, { origin, prev })
       : (doc as T);
   }
 
