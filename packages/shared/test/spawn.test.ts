@@ -4,6 +4,8 @@ import {
   overlay,
   retargetToSpawn,
   spawnEnded,
+  spawnEndsAt,
+  spawnLoops,
   spawnPlayback,
   spawnedCopy,
   withSpawnedCopies,
@@ -67,6 +69,29 @@ describe('spawn helpers', () => {
     expect(pb).toMatchObject({ clipId: 'c1', state: 'playing', loop: false });
     expect(playheadAt(pb, 1500)).toBe(0.5);
     expect(spawnPlayback(spawn({ endsAt: null })).loop).toBe(true);
+  });
+
+  it('a looping clip with a timeout loops on the copy and still ends', () => {
+    const sp = spawn({ endsAt: 5000, loop: true });
+    expect(spawnLoops(sp)).toBe(true);
+    expect(spawnPlayback(sp).loop).toBe(true);
+    expect(spawnEnded(sp, 5000)).toBe(true);
+    expect(spawnLoops(spawn({ endsAt: null, loop: false }))).toBe(false);
+  });
+
+  it('ends at the earlier of the clip’s end and the timeout', () => {
+    const once = { duration: 2, loop: false };
+    const looping = { duration: 2, loop: true };
+    expect(spawnEndsAt(1000, once)).toBe(3000);
+    expect(spawnEndsAt(1000, once, 1)).toBe(2000);
+    expect(spawnEndsAt(1000, once, 5)).toBe(3000);
+    expect(spawnEndsAt(1000, looping)).toBeNull();
+    expect(spawnEndsAt(1000, looping, 4)).toBe(5000);
+    // Empty, zero or nonsense timeouts mean none.
+    expect(spawnEndsAt(1000, looping, 0)).toBeNull();
+    expect(spawnEndsAt(1000, looping, -3)).toBeNull();
+    expect(spawnEndsAt(1000, looping, null)).toBeNull();
+    expect(spawnEndsAt(1000, looping, NaN)).toBeNull();
   });
 
   it('ends at endsAt; a looping one never does', () => {

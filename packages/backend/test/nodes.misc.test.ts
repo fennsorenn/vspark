@@ -355,6 +355,26 @@ describe('spawn_clip', () => {
     expect(spawnSpy).toHaveBeenCalledWith('clip-spawn-1');
   });
 
+  it('passes a timeout (seconds) through; empty or 0 means none', () => {
+    loneNode('spawn_clip', { clipId: 'c', timeout: 4 }).deliver(
+      'fire',
+      undefined
+    );
+    expect(spawnSpy).toHaveBeenLastCalledWith('c', { timeout: 4 });
+    loneNode('spawn_clip', { clipId: 'c', timeout: '2.5' }).deliver(
+      'fire',
+      undefined
+    );
+    expect(spawnSpy).toHaveBeenLastCalledWith('c', { timeout: 2.5 });
+    for (const timeout of [0, '', null, -1, 'abc']) {
+      loneNode('spawn_clip', { clipId: 'c', timeout }).deliver(
+        'fire',
+        undefined
+      );
+      expect(spawnSpy).toHaveBeenLastCalledWith('c');
+    }
+  });
+
   it('is a no-op when clipId is absent', () => {
     const n = loneNode('spawn_clip', {});
     n.deliver('fire', undefined);
