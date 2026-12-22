@@ -15,6 +15,10 @@
 
 ## Likely bugs
 
+> **Fixed in v0.24.0** (branch `bugfix/core-audit-bugs`): #1 `cb009c51`, #2 `9f03c0bf`,
+> #3 `8e852d37`, #4 in part `aece7b85` (see below), #5 `1c8a50db`, #6 `384830a6`, #7 `7920ff08`,
+> #8 `1a72d867`. Further findings: [2026-12-22-surfaces-dead-options-drift.md](2026-12-22-surfaces-dead-options-drift.md).
+
 1. **The assistant is given the wrong rotation unit.** [verified]
    - `backend/src/mcp/tools.ts:97` tells the model "rotation rx/ry/rz (deg)".
    - Stored rotations are radians: `PropertiesPanel.tsx:214` converts with
@@ -45,7 +49,8 @@
    - Clock's `hz` input port is never read: the managers poll a node state that
      nothing writes.
    - The `vmc_packet_source` and `ifacialmocap_packet_source` `host`/`port`/`invert*`
-     ports are unused: the managers read the behaviour config.
+     ports are unused: the managers read the behaviour config. (Correction, later
+     review: the iFacialMocap `invert*` ports are used.)
 5. **Widgets placed by the assistant skip theme defaults.** [verified]
    - `withThemeDefaults`, `uniqueVariable` and `uniqueTriggerBase` run only in the
      frontend placement path (`composites/compositeModel.ts:170-202`).
