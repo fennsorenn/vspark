@@ -68,7 +68,7 @@ Self-referential FK with cascade: deleting a parent deletes all descendants.
   - Wired into `AvatarNode`, `ModelNode`, `BillboardNode`, `ParticleNode`, `GodrayCasterNode`. Lights and cameras are skipped.
   - Animatable via track clips and runtime overrides.
 - **Runtime override read path:** `useTransformWithOverride` merges `runtimeNodeOverrides[node.id]` alongside the existing clip override slot. Conflict on transform/scalar paths: **clip wins**. For `opacity` and `text.content`, runtime overrides are the only surface. See [runtime-overrides.md](runtime-overrides.md).
-- **Tmp scene nodes** rendered from the spawn channel arrive via the normal `node_added` / `node_removed` WS messages and render through the same per-kind renderers as persistent nodes. See [spawn.md](spawn.md).
+- **Spawned copies** come from runtime `spawn` documents: `SceneNodes` expands them into copies of their source (`useWithSpawns`, `mesh/spawns.ts`) and renders them through the same per-kind renderers as documents. See [spawn.md](spawn.md).
 - **Schema:** `sceneNodeKindSchema` and the `NodeKind` union (`packages/shared/src/types.ts`) extended with `text_troika`, `text_canvas`, `video`, `audio` (and backfilled `billboard`). New frontend deps: `dompurify`, `html2canvas`, `troika-three-text` (ambient `.d.ts` at `packages/frontend/src/types/troika-three-text.d.ts`).
 
 ## Implemented — video & audio scene-node kinds
@@ -110,7 +110,7 @@ DELETE /scene-nodes/:nodeId
 `POST /scenes/:sceneId/nodes` and `DELETE /scene-nodes/:nodeId` now broadcast **through the sync layer** — `sync.document.upsert`/`remove` for rtype `scene_node` on the single `'sync'` WS kind — instead of the bespoke `node_added`/`node_removed` kinds. The frontend applies them via the sync apply dispatcher (`upsert` dedupes by id; `remove` deletes the node). `DELETE` cascades children in the DB but emits a removal only for the deleted node. See [sync.md](sync.md).  
 `PUT /scene-nodes/:nodeId` writes the node through the mesh collection and broadcasts nothing. The `node_updated` kind it used to emit alongside that write was a strictly worse second copy — a flat `updateNode(id, patch)` with no knowledge of a running gesture, so it would snap a node the feeder was mid-tween on.  
 
-Note: the spawn manager still emits inline `node_added` / `node_removed` for ephemeral tmp nodes, so those legacy handlers remain in place. See [spawn.md](spawn.md).
+Spawned copies send no WS kinds either; they are `spawn` documents (see [spawn.md](spawn.md)).
 
 ## Frontend — `SceneGraph.tsx`
 
