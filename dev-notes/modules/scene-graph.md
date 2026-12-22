@@ -285,7 +285,7 @@ Filters nodes to the active scene and optional exclusions. Recursively renders t
 |------|-----------|-------|
 | `avatar` | `AvatarNode` | VRM loader, animation mixer, VMC retargeting |
 | `model`, `prop` | `ModelNode` | GLTF/GLB loader, animation |
-| `light` | `LightNode` | Point or directional |
+| `light` | `LightNode` | Point, directional, spot or ambient. Directional and spot lights sit at the node's origin and shine along its local -Z (`components/editor/lightAim.ts`); the light group applies no scale. See [Light aim](#light-aim) |
 | `camera` | `CameraNode` | Perspective camera |
 | `godray_caster` | `GodrayCasterNode` | Sun mesh for GodRays |
 | `particle` | `ParticleNode` | GPU-instanced particle system — see [nodes/particle.md](nodes/particle.md) |
@@ -332,3 +332,40 @@ Both preserve world placement. The target bone is found by `pickBoneUnderRay` (i
 3. `PUT /scene-nodes/:nodeId` → mesh collection write → the tap persists it
 4. `sync/meshStoreFeeder.ts` applies the document to the store
 5. Viewport reads transform from store and sets `group.position`, `group.rotation`, `group.scale` each frame
+
+## Light aim
+
+Directional and spot lights shine along their node's local -Z since dev `f53de553`
+(`components/editor/lightAim.ts`, `LightNode` in `Viewport.tsx`). Before, three.js
+placed them one unit up inside the node's group and aimed them at the world origin, so
+rotation had no effect.
+
+**Decided** (user, 2026-12-22, audit S#11 option A): saved lights with no rotation are
+rotated once so they aim where they used to, and presets and project archives made
+before the change get the same rewrite on import.
+
+- **Rule** — [`backend/src/transform/legacyLightAim.ts`](../../packages/backend/src/transform/legacyLightAim.ts).
+  A light qualifies when it is a directional or spot light with rotation 0/0/0 (or
+  none). Parents' transforms are composed (three.js math in
+  [`transform/trs.ts`](../../packages/backend/src/transform/trs.ts), shared with
+  spawn's `nodeWorldTransform`) and the LOCAL rotation that gives the wanted world
+  direction is stored (rz = 0). Directional lights get the old ray direction exactly
+  (from the old light position, one unit above the node in its parent's space, to the
+  origin). Spot lights aim from where they now sit to the origin, so the cone stays
+  centred where it was; at the world origin they take the old ray direction. Positions
+  are not changed, so a spot light's apex, and a directional light's shadow camera, sit
+  one unit lower than before. This aim choice was made during implementation, not by
+  the user.
+- **Kept as they are** — lights whose aim point is their position, lights attached to a
+  bone or under a bone-attached parent (no bone pose is known server-side), lights
+  under a zero-scale parent, and (migration only) lights in a peer-owned project
+  (`owner_peer_id` set: a mounted collaborator's tree is stored as its author wrote
+  it). The migration logs one line with the counts. A light inside a scene shown
+  through a scene instance is aimed in its own scene's frame.
+- **Where it runs** — migration `070_light_aim.ts` (stored rows); preset instantiate
+  when the payload has no `lightsFollowRotation` marker ([presets.md](presets.md));
+  project archive import when the manifest does not list `070_light_aim.ts`
+  ([project-archive.md](project-archive.md)).
+- **Tests** — `packages/backend/test/db.migration070.test.ts`,
+  `packages/backend/test/legacyLightAim.import.test.ts`.
+

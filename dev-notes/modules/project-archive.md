@@ -84,11 +84,15 @@ get `-2`, `-3`…, Live2D bundles are renamed as a whole; then `discoverAssets`.
 
 1. Refuse non-zips (`not_an_archive`) and archives with a newer format or unknown
    migrations (`newer_version`).
-2. Remap ids. Files outside the project's folder (shared or another project's)
+2. A file whose manifest does not list migration `070_light_aim.ts` has its unrotated
+   directional and spot lights aimed where they used to shine, the same rewrite as the
+   migration ([scene-graph.md](scene-graph.md#light-aim)). Other data migrations are
+   not replayed on import.
+3. Remap ids. Files outside the project's folder (shared or another project's)
    keep their path when free or identical; otherwise they are copied into
    `<newPid>/imported/` and references are rewritten.
-3. All rows in one SQL transaction with deferred foreign keys.
-4. `mirrorIntoMesh` per bound rtype (scene nodes and compose layers by depth),
+4. All rows in one SQL transaction with deferred foreign keys.
+5. `mirrorIntoMesh` per bound rtype (scene nodes and compose layers by depth),
    `refreshAllBehaviorManagers`, `logicLifecycle.onCommitted` for non-behavior
    graphs, `discoverAssets`. The project is inactive, so its runtimes do not start
    until the user activates it.
