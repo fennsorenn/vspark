@@ -36,6 +36,7 @@
     "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
     "removeMounted": "Entfernen",
     "undoRemoveOffline": "„{{name}}“ kann nicht zurückgeholt werden: {{author}} ist nicht verbunden. Füge sie wieder unter „Mit dir geteilt“ hinzu, sobald die Verbindung besteht.",
+    "undoRemoveNotShared": "„{{name}}“ kann nicht zurückgeholt werden: {{author}} teilt sie nicht mehr mit dir.",
     "undoRemoveFailed": "„{{name}}“ konnte nicht wieder hinzugefügt werden. Versuche es erneut unter „Mit dir geteilt“ in den Verbindungen."
   },
   "nodes": {

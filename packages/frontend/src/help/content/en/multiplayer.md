@@ -114,7 +114,9 @@ either of you changes inside it shows up on both sides.
 keeps their scene, and it stays offered to you: open **Connections**, expand
 the author under **Connected**, and hit **Mount** under **Shared with you** to
 add it again — you get their current version. **Undo** of the delete
-does the same, as long as the author is connected. Only the author can stop
+does the same, as long as the author is connected and still shares it with
+you, and also brings back your camera view layers of that scene in Compose. If the
+undo can't add it back, a message tells you why. Only the author can stop
 sharing it. When the author deletes the scene, it disappears from your project
 too.
 

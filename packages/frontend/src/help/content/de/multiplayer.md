@@ -125,7 +125,10 @@ Projekt.** Der Autor behält seine Szene, und sie bleibt dir angeboten: Öffne
 **Verbindungen**, klappe den Autor unter **Verbunden** auf und klicke unter
 **Mit dir geteilt** auf **Einbinden**, um sie wieder hinzuzufügen – du bekommst
 seine aktuelle Fassung. **Rückgängig** macht nach dem Löschen dasselbe,
-solange der Autor verbunden ist. Nur der Autor kann das Teilen beenden. Löscht
+solange der Autor verbunden ist und sie noch mit dir teilt, und holt auch
+deine Kameraansicht-Ebenen dieser Szene in der Komposition zurück. Kann Rückgängig sie
+nicht wieder hinzufügen, sagt dir eine Meldung, warum. Nur der Autor kann das
+Teilen beenden. Löscht
 der Autor die Szene, verschwindet sie auch aus deinem Projekt.
 
 ## Ein geteiltes Objekt bearbeiten {#editing}

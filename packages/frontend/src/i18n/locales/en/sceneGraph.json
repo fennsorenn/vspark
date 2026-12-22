@@ -36,6 +36,7 @@
     "confirmRemoveMounted": "Remove the shared scene \"{{name}}\" from this project? {{author}} keeps it, and you can add it again under \"Shared with you\" in Connections.",
     "removeMounted": "Remove",
     "undoRemoveOffline": "Can't bring \"{{name}}\" back: {{author}} isn't connected. Add it again under \"Shared with you\" once they are.",
+    "undoRemoveNotShared": "Can't bring \"{{name}}\" back: {{author}} no longer shares it with you.",
     "undoRemoveFailed": "Couldn't add \"{{name}}\" back. Try again under \"Shared with you\" in Connections."
   },
   "nodes": {
