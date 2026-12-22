@@ -40,6 +40,7 @@ Actions: `setRuntimeOverride`, `clearRuntimeOverride`. `sync/meshStoreFeeder.ts`
 
 - `position`, `rotation`, `scale` axes and `opacity` — **clip override beats runtime override** when both are present (in-progress clips are not interrupted by a stale runtime write).
 - For paths only ever written by the runtime bus (`text.content`), the runtime override is the only source.
+- `light.color` / `light.intensity` (lights only) — runtime-only too; `LightNode` uses the override when present, else the saved light component value.
 
 Opacity application uses the new `useApplyOpacity(groupRef, opacity)` hook (per-frame mesh walk; see [scene-graph.md](scene-graph.md) for the per-material cache + transparent-flag restore).
 

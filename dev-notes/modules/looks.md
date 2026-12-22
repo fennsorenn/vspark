@@ -349,8 +349,8 @@ storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
 picture sources from plugins **implemented** (2026-12-22, commit ada05583, see
 [as built](#dynamic-sets-and-plugin-picture-sources-as-built)). Backend picture decoding
 **implemented** on `feature/backend-picture-colours` (2026-12-22, commit `dc91d2ce`); lights
-get set colours through a planned graph node, not as set consumers on 3D nodes — see
-[Colour sets on the backend](#colour-sets-on-the-backend-wip). Still planned: the Kiraya
+get set colours through a graph node (implemented, commit `e96d31b5`), not as set consumers
+on 3D nodes — see [Colour sets on the backend](#colour-sets-on-the-backend-wip). Still planned: the Kiraya
 theme update (the user's local, uncommitted theme).
 Plan: [plans/colour-sets.md](../plans/colour-sets.md).
 (The heading keeps "planned" because other docs link to its anchor.) The colour sets
@@ -530,7 +530,9 @@ Commit ada05583 on `feature/colour-sets` (2026-12-22).
   counter) for subscribers; `unregisterCompositeContributions` also removes a plugin's
   sources.
 - Registration: the frontend `plugins/loader.ts` registers `pictureSources` from a
-  plugin's shared factory. The backend loader does not — only the browser uses them.
+  plugin's shared factory. Since commit `e96d31b5` (`feature/backend-picture-colours`) the
+  backend `plugins/loader.ts` registers them too, see
+  [Colour sets on the backend](#colour-sets-on-the-backend-wip).
 - Plugin SDK `index.d.ts`: `PictureSourceDef`, `SharedPlugin.pictureSources`; README
   section. SDK 0.2.5, not published yet.
 
@@ -571,9 +573,11 @@ plugin sources; keys `colourSet.modes.dynamic`, `colourSet.modeTips`,
 
 ### Colour sets on the backend (WIP)
 
-Status: step 1 **implemented** on `feature/backend-picture-colours` (2026-12-22, commit
-`dc91d2ce`), not yet merged: backend picture decoding. Nothing calls it yet. The rest is
-**planned** (list below).
+Status: **implemented** on `feature/backend-picture-colours`, not yet merged: backend
+picture decoding (2026-12-22, commit `dc91d2ce`); backend set resolution, the Colour Set
+Colour and Smooth graph nodes, and light colour / intensity overrides (2026-12-22, commit
+`e96d31b5`). Still **planned**: a "follow screen brightness" light behaviour (below). (The
+heading keeps "WIP" because other docs link to its anchor.)
 
 Decisions:
 
@@ -614,19 +618,46 @@ pull in `@types/node` 25, which clashed (`ChildProcess.on` type errors).
 
 **Tests:** backend `test/pictureColours.test.ts`.
 
+**As built — sets on the backend (commit `e96d31b5`):**
+
+- **Plugin picture sources.** The backend `plugins/loader.ts` registers a plugin's
+  `pictureSources` in the shared-contributions block (skipping ids already present);
+  `unregisterCompositeContributions` removes them with the plugin's other contributions.
+- **`packages/backend/src/pictures/setColours.ts`:**
+  - `defaultSetColours(projectId)` — the colours of the project's **default** colour set.
+    Reads the project's looks and themes from the mesh collections, picks the set with
+    `themeColourSetId(themes, COLOURS_DEFAULT)` (the topmost theme naming one) and resolves
+    it with the shared `resolveColourSet` (`@vspark/shared` `looks.ts`) — all modes and
+    the fallback set, as in the frontend.
+  - `projectFeedFields(projectId)` — the feed fields a plugin picture source computes its
+    picture from: the global `''` scope, then `project:<id>`, from `dataFieldCollection()`.
+  - Pictures come from `knownPictureColours` (sync lookup of already-decoded colours, new
+    in `pictures/colours.ts`) / `pictureColoursOf` (starts a load). While a new picture
+    loads, the last colours are kept per project + source. A set whose picture is an
+    element's picture has none on the backend, so it uses its fallback.
+  - `onSetColoursChange(fn)` — called on changes to the look, theme and `data_field`
+    collections, the picture-source registry, and when a picture finishes loading.
+  - This answers the earlier open question: the backend resolves only the project's
+    default set, with the full chain of modes and fallbacks, and no element / scene chain.
+- **Graph nodes** (see [signal-graph.md](signal-graph.md#processing--utility)):
+  `colour_set_colour` ("Colour Set Colour", `nodes/colour_set.ts`) gives one colour of the
+  default set by name, and `smooth` ("Smooth", `nodes/smooth.ts`) eases numbers and
+  colours (OKLab).
+- **Lights:** param paths `light.color` / `light.intensity` (scene nodes of kind `light`,
+  runtime-only, see [paramPaths.md](paramPaths.md#entries)); the Viewport's `LightNode`
+  applies them over the saved values. A graph colours a light with Set Object Property
+  (`set_scene_node_param`).
+- **Behaviour graphs get `_projectId`** in every node's config (`behaviorContextConfig` in
+  `behaviors/storedGraph.ts`, looked up from the `scene_node` replica), as Logic graphs
+  already did, so the colour node works in behaviour graphs too.
+- **Help:** `logic.md` `{#colour-lights}` (en / de); the colour section of `lighting.md`
+  links to it.
+- **Tests:** backend `test/nodes.colourSet.test.ts`.
+
 **Planned (not built):**
 
-- Backend registration of plugin picture sources (today only the frontend loader
-  registers `pictureSources`, see [above](#dynamic-sets-and-plugin-picture-sources-as-built)).
-- A graph node giving a colour from the default colour set.
-- `light.color` / `light.intensity` as runtime-override param paths.
-- A colour / number smoother node.
-- Later: a "follow screen brightness" light behaviour, fed by a screen capture measured
-  where it runs.
-
-Open (not specified yet): how the backend resolves a whole set (harmonic / dynamic
-modes, fallbacks) and which element / scene chain it uses — only the default set was
-named.
+- A "follow screen brightness" light behaviour, fed by a screen capture measured where it
+  runs.
 
 ### Derived colours (step 1, as built)
 
