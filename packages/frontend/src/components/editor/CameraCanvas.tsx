@@ -14,9 +14,6 @@ import { ComposeSceneInteractions } from './ComposeSceneInteractions';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 import { FrameBudget } from '../frameBudget';
 import { SceneDefaultLights } from '../defaultLights';
-import { makeEffectiveVisible } from '../nodeVisibility';
-import { useSceneNodes } from '../../mesh/nodes';
-import { useSceneNodeVisibleOverrides } from '../../mesh/runtime';
 
 /**
  * Renders one camera's 3D scene into a self-contained R3F canvas: what the
@@ -24,11 +21,16 @@ import { useSceneNodeVisibleOverrides } from '../../mesh/runtime';
  * layer) and by the single-camera viewer route. The camera is mounted in the
  * scene tree under its parents (SceneNodes `viewCameraId`), so it follows
  * track clips, graph overrides and its parent groups like the editor's camera
- * gizmo. The camera's background image sits behind the canvas; a hidden camera
- * (hidden itself, by a graph, or by a hidden ancestor) shows nothing and
- * pauses its render loop. The canvas is pointer-events:none so the compose
- * event-capture overlay owns input; in-layer 3D interaction is wired through
- * ComposeSceneInteractions, keyed by composeLayerId.
+ * gizmo. The camera's background image sits behind the canvas.
+ *
+ * The camera's own visibility (its hidden flag, a graph's `visible` override,
+ * a hidden ancestor) is not read here: hiding a camera hides its editor gizmo
+ * only, and the view keeps rendering (decided 2026-12-22). To blank an output,
+ * hide its layer (`active`).
+ *
+ * The canvas is pointer-events:none so the compose event-capture overlay owns
+ * input; in-layer 3D interaction is wired through ComposeSceneInteractions,
+ * keyed by composeLayerId.
  *
  * NOTE: this is the per-camera-Canvas implementation. A future change will swap
  * the rendering behind this boundary to a single shared WebGLRenderer
@@ -44,7 +46,7 @@ export function CameraCanvas({
   sceneId: string;
   /** Identifies this camera_view for interaction routing. */
   composeLayerId?: string;
-  /** When false, the canvas pauses its render loop (hidden / off-screen). */
+  /** When false, the canvas pauses its render loop (its layer is hidden). */
   active?: boolean;
 }) {
   const cc = cameraNode.components?.camera as
@@ -58,11 +60,6 @@ export function CameraCanvas({
   const shadowsEnabled = cc?.shadowsEnabled ?? false;
   const envIntensity = cc?.envIntensity ?? 1;
   const bgImage = cc?.backgroundImage || null;
-  // The renderer's visibility rule (graph override > saved flag, hidden
-  // ancestors hide it too).
-  const nodes = useSceneNodes();
-  const visibleOverrides = useSceneNodeVisibleOverrides();
-  const shown = makeEffectiveVisible(nodes, visibleOverrides)(cameraNode);
   // Hide the view until the avatar(s) have loaded and the first pose frames
   // settle, then fade in — avoids the pop-in/glitch when a scene first opens.
   const fadeIn = useSceneFadeIn();
@@ -74,7 +71,6 @@ export function CameraCanvas({
         width: '100%',
         height: '100%',
         pointerEvents: 'none',
-        visibility: shown ? 'visible' : 'hidden',
       }}
     >
       {bgImage && (
@@ -110,7 +106,7 @@ export function CameraCanvas({
         }}
         onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
       >
-        <FrameBudget active={active && shown} />
+        <FrameBudget active={active} />
         <ComposeSceneInteractions composeLayerId={composeLayerId}>
           <SceneNodes
             omitKinds={['camera']}

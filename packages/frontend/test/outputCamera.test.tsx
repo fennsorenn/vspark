@@ -2,7 +2,9 @@
  * Output cameras (camera_view layers and the single-camera viewer) render
  * through the camera's resolved world transform — track clip, graph override
  * and parent groups — like the editor's camera gizmo, and both routes share
- * one camera view (CameraCanvas).
+ * one camera view (CameraCanvas). The camera's own visibility (hidden flag,
+ * graph override, hidden ancestor) is for its editor gizmo only: outputs keep
+ * rendering through it; hiding the layer blanks a camera_view.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
@@ -14,6 +16,7 @@ import {
 } from 'react';
 import { Route, Routes, MemoryRouter } from 'react-router-dom';
 import { render } from '@testing-library/react';
+import { renderWithProviders } from './helpers/render';
 import { MeshProvider } from '@vspark/mesh-react';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore, type StageObject } from '../src/store/editorStore';
@@ -29,16 +32,22 @@ import {
   selectSceneNodes,
   viewCameraMount,
 } from '../src/components/editor/sceneTreeMount';
+import { FrameBudget } from '../src/components/frameBudget';
+import { ComposeLayerStack } from '../src/components/editor/ComposeLayerStack';
+import type { ComposeLayerRecord } from '../src/api/client';
 
 // The R3F canvas can't render in jsdom: stand it in with a plain div, and
 // record what the camera view asks the scene tree for (the props of the
-// SceneNodes element among the canvas' children).
+// SceneNodes element among the canvas' children) and whether its render loop
+// runs (the FrameBudget element's `active`).
 const sceneNodesProps: Record<string, unknown>[] = [];
+const frameBudgetActive: unknown[] = [];
 const findSceneNodes = (children: ReactNode): void => {
   Children.forEach(children, (c) => {
     if (!isValidElement(c)) return;
     const props = c.props as Record<string, unknown>;
     if (typeof props.viewCameraId === 'string') sceneNodesProps.push(props);
+    if (c.type === FrameBudget) frameBudgetActive.push(props.active);
     findSceneNodes(props.children as ReactNode);
   });
 };
@@ -70,7 +79,7 @@ const node = (over: Partial<StageObject>): StageObject =>
     ...over,
   }) as StageObject;
 
-const setRuntime = (id: string, path: string, value: number) => {
+const setRuntime = (id: string, path: string, value: number | boolean) => {
   const docId = `scene_node:${id}:${path}`;
   testPeer().collection('runtime_override').set(
     docId,
@@ -88,6 +97,7 @@ const setRuntime = (id: string, path: string, value: number) => {
 
 afterEach(() => {
   sceneNodesProps.length = 0;
+  frameBudgetActive.length = 0;
   useEditorStore.setState({ nodeTransformOverrides: {} });
 });
 
@@ -192,6 +202,18 @@ describe('scene tree mount of the view camera', () => {
     expect(isMountedInTree('c', [g, a, c])).toBe(true);
     expect(isMountedInTree('b', [g, a, b])).toBe(true);
     expect(viewCameraMount('c', [g, a, c], [g, a, c])?.mount).toBe('tree');
+  });
+
+  it('nests a hidden camera under its hidden group (follows its transform)', () => {
+    const hg = node({ id: 'g', hidden: true });
+    const hc = node({ id: 'cam', kind: 'camera', parentId: 'g', hidden: true });
+    const sceneNodes = selectSceneNodes([hg, hc], {
+      sceneId: 's1',
+      omitKinds: ['camera'],
+      viewCameraId: 'cam',
+    });
+    expect(sceneNodes.map((n) => n.id)).toEqual(['g', 'cam']);
+    expect(viewCameraMount('cam', [hg, hc], sceneNodes)?.mount).toBe('tree');
   });
 
   it('mounts the camera by its world pose where the tree would not', () => {
@@ -303,18 +325,113 @@ describe('CameraCanvas', () => {
       sceneId: 's1',
     });
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/bg.png');
-    expect((container.firstChild as HTMLElement).style.visibility).toBe(
-      'visible'
-    );
   });
 
-  it('shows nothing for a camera inside a hidden group', async () => {
-    const g = node({ id: 'g', hidden: true });
-    const cam = node({ id: 'cam', kind: 'camera', parentId: 'g' });
-    const { container } = await renderCanvas([g, cam], 'cam');
-    expect((container.firstChild as HTMLElement).style.visibility).toBe(
-      'hidden'
+  // The camera's visibility is the editor gizmo's only (decided 2026-12-22).
+  const hiddenCases: [string, () => StageObject[]][] = [
+    [
+      'hidden itself',
+      () => [node({ id: 'cam', kind: 'camera', hidden: true })],
+    ],
+    [
+      'hidden by a graph',
+      () => {
+        setRuntime('cam', 'visible', false);
+        return [node({ id: 'cam', kind: 'camera' })];
+      },
+    ],
+    [
+      'inside a hidden group',
+      () => [
+        node({ id: 'g', hidden: true }),
+        node({ id: 'cam', kind: 'camera', parentId: 'g' }),
+      ],
+    ],
+    [
+      'inside a group a graph hides',
+      () => {
+        setRuntime('g', 'visible', false);
+        return [
+          node({ id: 'g' }),
+          node({ id: 'cam', kind: 'camera', parentId: 'g' }),
+        ];
+      },
+    ],
+  ];
+
+  it.each(hiddenCases)(
+    'keeps rendering a camera %s',
+    async (_name, makeNodes) => {
+      const { container } = await renderCanvas(makeNodes(), 'cam');
+      expect((container.firstChild as HTMLElement).style.visibility).toBe('');
+      expect(frameBudgetActive.at(-1)).toBe(true);
+      expect(sceneNodesProps.at(-1)).toMatchObject({ viewCameraId: 'cam' });
+    }
+  );
+});
+
+describe('compose camera_view layer', () => {
+  const layer = (
+    over: Partial<ComposeLayerRecord> = {}
+  ): ComposeLayerRecord => ({
+    id: 'cv',
+    projectId: 'proj-test',
+    rootComposeSceneId: 'cs1',
+    cameraNodeId: 'cam',
+    parentId: null,
+    name: 'cv',
+    kind: 'camera_view',
+    assetId: null,
+    config: {},
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+    rotation: 0,
+    anchorH: 'left',
+    anchorV: 'top',
+    orderKey: 'a',
+    visible: true,
+    ...over,
+  });
+  const renderLayer = (l: ComposeLayerRecord, mode: 'editor' | 'viewer') =>
+    renderWithProviders(
+      <ComposeLayerStack
+        layers={[l]}
+        assets={[]}
+        mode={mode}
+        includeChain={['cs1']}
+      />
     );
+
+  it.each(['editor', 'viewer'] as const)(
+    'renders through a hidden camera in a hidden group (%s)',
+    (mode) => {
+      seedEditor({
+        nodes: [
+          node({ id: 'g', hidden: true }),
+          node({ id: 'cam', kind: 'camera', parentId: 'g', hidden: true }),
+        ],
+      });
+      setRuntime('cam', 'visible', false);
+      const { getByTestId } = renderLayer(layer(), mode);
+      const canvas = getByTestId('r3f-canvas');
+      for (let el = canvas.parentElement; el; el = el.parentElement)
+        expect(el.style.visibility).not.toBe('hidden');
+      expect(frameBudgetActive.at(-1)).toBe(true);
+      expect(sceneNodesProps.at(-1)).toMatchObject({ viewCameraId: 'cam' });
+    }
+  );
+
+  it('a hidden layer blanks the view and pauses it', () => {
+    seedEditor({ nodes: [node({ id: 'cam', kind: 'camera' })] });
+    const { getByTestId } = renderLayer(layer({ visible: false }), 'viewer');
+    const canvas = getByTestId('r3f-canvas');
+    const hidden: string[] = [];
+    for (let el = canvas.parentElement; el; el = el.parentElement)
+      hidden.push(el.style.visibility);
+    expect(hidden).toContain('hidden');
+    expect(frameBudgetActive.at(-1)).toBe(false);
   });
 });
 
@@ -343,5 +460,35 @@ describe('ViewerPage single-camera route', () => {
       viewCameraId: 'cam',
       sceneId: 's1',
     });
+  });
+
+  it('renders a hidden camera in a hidden group', async () => {
+    vi.doMock('../src/hooks/useWsSync', () => ({ useWsSync: () => {} }));
+    vi.doMock('../src/sync/meshProjection', () => ({
+      startMeshProjection: () => {},
+    }));
+    const { ViewerPage } = await import('../src/pages/ViewerPage');
+    seedEditor({
+      scenes: [{ id: 's1', name: 'S' }],
+      nodes: [
+        node({ id: 'g', hidden: true }),
+        node({ id: 'cam', kind: 'camera', parentId: 'g', hidden: true }),
+      ],
+    });
+    setRuntime('cam', 'visible', false);
+    const { getByTestId } = render(
+      <MeshProvider peer={testPeer()}>
+        <MemoryRouter initialEntries={['/viewer/proj-test/cam']}>
+          <Routes>
+            <Route path="/viewer/:projectId/:nodeId" element={<ViewerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MeshProvider>
+    );
+    const canvas = getByTestId('r3f-canvas');
+    for (let el = canvas.parentElement; el; el = el.parentElement)
+      expect(el.style.visibility).not.toBe('hidden');
+    expect(frameBudgetActive.at(-1)).toBe(true);
+    expect(sceneNodesProps.at(-1)).toMatchObject({ viewCameraId: 'cam' });
   });
 });
