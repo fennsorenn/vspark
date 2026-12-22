@@ -108,6 +108,7 @@ import { meshBatch } from '../../mesh/peer';
 import { topmostIds } from '../../store/listSelection';
 import { parentIn } from '../../mesh/elementBatch';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
+import { aimLightAtLocalTarget, createLocalLightTarget } from './lightAim';
 
 import type { AnimEntry } from '../../animRegistry';
 import {
@@ -118,7 +119,7 @@ import {
   getVmcBlendshapes,
 } from '../../vmcPoseStore';
 import { getIkTargets, getIkTargetsTime } from '../../ikTargetStore';
-import { vrmRegistry } from '../../vrmRegistry';
+import { registerVrm, releaseVrmCopy } from '../../vrmRegistry';
 import { Live2DRuntime } from '../../lib/puppet2d/live2d/Live2DRuntime';
 import {
   mapToLive2dParams,
@@ -257,19 +258,19 @@ export function getNodeGroupForScene(
 ): THREE.Group | null {
   const list = nodeGroupRegistry.get(nodeId);
   if (!list) return null;
-  for (const g of list) {
-    let p: THREE.Object3D | null = g;
-    while (p) {
-      if (p === sceneRoot) return g;
-      p = p.parent;
-    }
-  }
-  return null;
+  return list.find((g) => isUnder(g, sceneRoot)) ?? null;
+}
+
+/** Whether `obj` is `root` or one of its descendants. */
+function isUnder(obj: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = obj; p; p = p.parent)
+    if (p === root) return true;
+  return false;
 }
 
 /** The VRM instance for an avatar node in a specific canvas. The avatar's group
  *  carries its own per-canvas VRM on `userData.__vrm` (set at load) — unlike the
- *  global `vrmRegistry`, which is last-write-wins across canvases. */
+ *  registry in vrmRegistry.ts, which returns the first loaded copy. */
 export function getVrmForScene(
   avatarNodeId: string,
   sceneRoot: THREE.Object3D
@@ -492,8 +493,35 @@ function BoneAttacher({
   return null;
 }
 
-// Maps nodeId → sun mesh, used by the implicit GodRays postprocessing pass
-const godrayCasterRegistry = new Map<string, THREE.Mesh>();
+// Maps nodeId → sun meshes, one per canvas that draws the caster (like
+// nodeGroupRegistry), used by the implicit GodRays postprocessing pass. Each
+// canvas's pass picks the mesh in its own scene (godrayCasterForScene).
+const godrayCasterRegistry = new Map<string, THREE.Mesh[]>();
+
+function registerGodrayCaster(nodeId: string, mesh: THREE.Mesh): () => void {
+  const list = godrayCasterRegistry.get(nodeId);
+  if (list) list.push(mesh);
+  else godrayCasterRegistry.set(nodeId, [mesh]);
+  return () => {
+    const cur = godrayCasterRegistry.get(nodeId);
+    if (!cur) return;
+    const idx = cur.indexOf(mesh);
+    if (idx >= 0) cur.splice(idx, 1);
+    if (cur.length === 0) godrayCasterRegistry.delete(nodeId);
+  };
+}
+
+/** The godray caster's sun mesh inside `sceneRoot`'s canvas, or null. */
+export function godrayCasterForScene(
+  nodeId: string,
+  sceneRoot: THREE.Object3D
+): THREE.Mesh | null {
+  return (
+    godrayCasterRegistry
+      .get(nodeId)
+      ?.find((mesh) => isUnder(mesh, sceneRoot)) ?? null
+  );
+}
 
 // Mixamo rig bone name → VRM humanoid bone name (used by FBX animation retargeting)
 const MIXAMO_TO_VRM: Record<string, VRMHumanBoneName> = {
@@ -1051,6 +1079,55 @@ function useApplyOpacity(
       }
     });
   });
+}
+
+const NO_OPACITY_TARGET: React.RefObject<THREE.Object3D | null> = {
+  current: null,
+};
+
+/** The shell shared by every flat-mounted node kind (FLAT_MOUNT_KINDS): the
+ *  node's transform with clip/runtime overrides, the outer group registered in
+ *  nodeGroupRegistry (selection, gizmo, bone attachment, compose 3D picking),
+ *  the opacity walk over its materials, and an inner group that faces the
+ *  camera while `faceCamera` is true and keeps the node's rotation otherwise.
+ *  Spread `groupProps` on the outer `<group>`; put `facingRef` on the inner one
+ *  when the kind can face the camera. `opacity: false` skips the opacity walk
+ *  for kinds that apply `t.opacity` themselves (video). */
+function useNodeShell(
+  node: StageObject,
+  opts: { opacity?: boolean; faceCamera?: boolean } = {}
+) {
+  const outerRef = useRef<THREE.Group>(null);
+  const facingRef = useRef<THREE.Group>(null);
+  const t = useTransformWithOverride(node);
+  useApplyOpacity(
+    opts.opacity === false ? NO_OPACITY_TARGET : outerRef,
+    t.opacity
+  );
+
+  useEffect(() => {
+    if (!outerRef.current) return;
+    return registerNodeGroup(node.id, outerRef.current);
+  }, [node.id]);
+
+  useFrame(({ camera }) => {
+    const facing = facingRef.current;
+    if (!facing) return;
+    if (opts.faceCamera) facing.quaternion.copy(camera.quaternion);
+    else facing.quaternion.identity();
+  });
+
+  return {
+    t,
+    outerRef,
+    facingRef,
+    groupProps: {
+      ref: outerRef,
+      position: [t.x, t.y, t.z] as [number, number, number],
+      rotation: [t.rx, t.ry, t.rz] as [number, number, number],
+      scale: [t.sx, t.sy, t.sz] as [number, number, number],
+    },
+  };
 }
 
 /** Per-frame mesh walk that applies descendant material opacity and the
@@ -2201,13 +2278,9 @@ function AvatarNode({
 
   const {
     setVrmBonesForNode,
-    clearVrmBonesForNode,
     setVrmExpressionsForNode,
-    clearVrmExpressionsForNode,
     setVrmMorphTargetsForNode,
-    clearVrmMorphTargetsForNode,
     setVrmMaterialsForNode,
-    clearVrmMaterialsForNode,
   } = useEditorStore();
 
   // name → all meshes+indices that have that morph target
@@ -2370,6 +2443,8 @@ function AvatarNode({
   useEffect(() => {
     if (!node.filePath) return;
     let cancelled = false;
+    // Removes this canvas's copy from the VRM registry (set once loaded).
+    let unregisterVrm: (() => void) | null = null;
     setVrmLoaded(false);
 
     const loader = new GLTFLoader();
@@ -2460,12 +2535,12 @@ function AvatarNode({
         morphMapRef.current = morphMap;
         setVrmMorphTargetsForNode(node.id, [...morphMap.keys()].sort());
 
-        vrmRegistry.set(node.id, vrm);
+        unregisterVrm = registerVrm(node.id, vrm);
         // Also stash this canvas's VRM on the avatar's own group so per-canvas
         // consumers (BoneAttacher, compose attach targeting) can resolve the
         // right instance instead of the global last-write-wins registry.
         if (outerRef.current) outerRef.current.userData.__vrm = vrm;
-        // Materials: written LAST, after vrmRegistry.set, so the reactive
+        // Materials: written LAST, after registerVrm, so the reactive
         // store slice that MaterialSection subscribes to only fires once the
         // registry it reads is guaranteed populated (fixes empty-until-reload).
         setVrmMaterialsForNode(
@@ -2486,15 +2561,12 @@ function AvatarNode({
       vmcRetargetRef.current = null;
       boneFiltersRef.current.reset();
       vrmHelperRef.current?.clear();
-      clearVrmBonesForNode(node.id);
-      clearVrmExpressionsForNode(node.id);
-      _sendExpressionsReport(node.id, []);
-      clearVrmMorphTargetsForNode(node.id);
-      clearVrmMaterialsForNode(node.id);
       morphMapRef.current.clear();
       teardownForearmTwist(node.id);
       if (outerRef.current) delete outerRef.current.userData.__vrm;
-      vrmRegistry.delete(node.id);
+      // The per-node lists and the expressions report are shared by every
+      // canvas drawing this avatar: cleared only when the last copy goes.
+      releaseVrmCopy(node.id, unregisterVrm, _sendExpressionsReport);
     };
   }, [node.filePath]);
 
@@ -3895,6 +3967,16 @@ function LightNode({
   const shadowCameraSize = lc?.shadowCameraSize ?? 10; // directional ortho half-extent
   const shadowCameraFar = lc?.shadowCameraFar ?? 50;
 
+  // Directional and spot lights aim at this object, one unit along the
+  // group's local -Z, so they follow the node's rotation (see lightAim.ts).
+  const lightTarget = useMemo(() => createLocalLightTarget(), []);
+  const aimRef = useCallback(
+    (light: THREE.DirectionalLight | THREE.SpotLight | null) => {
+      if (light) aimLightAtLocalTarget(light, lightTarget);
+    },
+    [lightTarget]
+  );
+
   useEffect(() => {
     if (!groupRef.current) return;
     return registerNodeGroup(node.id, groupRef.current);
@@ -3906,6 +3988,7 @@ function LightNode({
       position={[t.x, t.y, t.z]}
       rotation={[t.rx, t.ry, t.rz]}
     >
+      <primitive object={lightTarget} />
       {lightType === 'point' && (
         <pointLight
           color={color}
@@ -3921,6 +4004,7 @@ function LightNode({
       )}
       {lightType === 'directional' && (
         <directionalLight
+          ref={aimRef}
           color={color}
           intensity={intensity}
           castShadow={castShadow}
@@ -3941,6 +4025,7 @@ function LightNode({
       )}
       {lightType === 'spot' && (
         <spotLight
+          ref={aimRef}
           color={color}
           intensity={intensity}
           castShadow={castShadow}
@@ -4163,16 +4248,16 @@ const BILLBOARD_DEFAULTS: BillboardConfig = {
 };
 
 function BillboardNode({ node }: { node: StageObject }) {
-  const outerRef = useRef<THREE.Group>(null);
-  const billboardRef = useRef<THREE.Group>(null);
   const frontRef = useRef<THREE.Mesh>(null);
   const backRef = useRef<THREE.Mesh>(null);
-  const t = useTransformWithOverride(node);
-  useApplyOpacity(outerRef, t.opacity);
   const bc: BillboardConfig = {
     ...BILLBOARD_DEFAULTS,
     ...((node.components?.billboard ?? {}) as Partial<BillboardConfig>),
   };
+  // Screen mode faces the camera; world mode keeps the node's own rotation.
+  const { facingRef, groupProps } = useNodeShell(node, {
+    faceCamera: bc.facing === 'screen',
+  });
 
   // Load texture imperatively and mark materials needsUpdate when it arrives
   const textureRef = useRef<THREE.Texture | null>(null);
@@ -4224,27 +4309,11 @@ function BillboardNode({ node }: { node: StageObject }) {
     };
   }, [bc.textureUrl, bc.backface]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!outerRef.current) return;
-    return registerNodeGroup(node.id, outerRef.current);
-  }, [node.id]);
-
-  // Copy camera quaternion onto the inner group each frame when in screen-facing mode,
-  // or reset to identity when in world mode so the node's own rotation applies cleanly.
-  useFrame(({ camera }) => {
-    if (!billboardRef.current) return;
-    if (bc.facing === 'screen') {
-      billboardRef.current.quaternion.copy(camera.quaternion);
-    } else {
-      billboardRef.current.quaternion.identity();
-    }
-  });
-
   const w = bc.width;
   const h = bc.height;
 
   const inner = (
-    <group ref={billboardRef}>
+    <group ref={facingRef}>
       <mesh ref={frontRef}>
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial
@@ -4270,16 +4339,7 @@ function BillboardNode({ node }: { node: StageObject }) {
     </group>
   );
 
-  return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
-      {inner}
-    </group>
-  );
+  return <group {...groupProps}>{inner}</group>;
 }
 
 interface Live2DConfig {
@@ -4314,15 +4374,14 @@ function Live2DNode({
   node: StageObject;
   viewerMode?: boolean;
 }) {
-  const outerRef = useRef<THREE.Group>(null);
-  const facingRef = useRef<THREE.Group>(null);
   const active = useNodeActive();
-  const t = useTransformWithOverride(node);
-  useApplyOpacity(outerRef, t.opacity);
   const cfg: Live2DConfig = {
     ...LIVE2D_NODE_DEFAULTS,
     ...((node.components?.live2d ?? {}) as Partial<Live2DConfig>),
   };
+  const { facingRef, groupProps } = useNodeShell(node, {
+    faceCamera: cfg.facing === 'screen',
+  });
   const rawMap = (
     node.components?.live2d as Record<string, unknown> | undefined
   )?.paramMap as Live2dParamMap | undefined;
@@ -4332,11 +4391,6 @@ function Live2DNode({
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
   const setLive2dParams = useEditorStore((s) => s.setLive2dParamsForNode);
   const clearLive2dParams = useEditorStore((s) => s.clearLive2dParamsForNode);
-
-  useEffect(() => {
-    if (!outerRef.current) return;
-    return registerNodeGroup(node.id, outerRef.current);
-  }, [node.id]);
 
   // Load (or reload) the model when the source changes. The runtime fetches the
   // proprietary Core lazily and only with consent; any failure leaves the
@@ -4385,14 +4439,7 @@ function Live2DNode({
     []
   );
 
-  useFrame(({ camera }, delta) => {
-    if (facingRef.current) {
-      if (cfg.facing === 'screen') {
-        facingRef.current.quaternion.copy(camera.quaternion);
-      } else {
-        facingRef.current.quaternion.identity();
-      }
-    }
+  useFrame((_, delta) => {
     const rt = runtimeRef.current;
     if (!rt || !texture || !active) return;
     // Drive Live2D parameters from this node's tracking feed (same per-node
@@ -4411,12 +4458,7 @@ function Live2DNode({
   });
 
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
+    <group {...groupProps}>
       <group ref={facingRef}>
         {texture ? (
           <mesh>
@@ -4492,14 +4534,16 @@ function VideoNode({
   node: StageObject;
   viewerMode?: boolean;
 }) {
-  const outerRef = useRef<THREE.Group>(null);
-  const billboardRef = useRef<THREE.Group>(null);
-  const t = useTransformWithOverride(node);
   const outputAudible = useMediaAudible(viewerMode === true);
   const vc: VideoConfig = {
     ...VIDEO_DEFAULTS,
     ...((node.components?.video ?? {}) as Partial<VideoConfig>),
   };
+  // The video materials apply the node's opacity themselves (below).
+  const { t, facingRef, groupProps } = useNodeShell(node, {
+    opacity: false,
+    faceCamera: vc.facing === 'screen',
+  });
   const chroma = readChroma(vc.chromaKey);
 
   // ShaderMaterials handle chroma key + opacity + blend (and UV-mirror the back
@@ -4602,32 +4646,12 @@ function VideoNode({
   }, [outputAudible, muted, volume, src]);
   useElementSink(videoElRef, src);
 
-  useEffect(() => {
-    if (!outerRef.current) return;
-    return registerNodeGroup(node.id, outerRef.current);
-  }, [node.id]);
-
-  useFrame(({ camera }) => {
-    if (!billboardRef.current) return;
-    if (vc.facing === 'screen') {
-      billboardRef.current.quaternion.copy(camera.quaternion);
-    } else {
-      billboardRef.current.quaternion.identity();
-    }
-  });
-
   const w = vc.width;
   const h = vc.height;
 
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-      visible={!hidden}
-    >
-      <group ref={billboardRef}>
+    <group {...groupProps} visible={!hidden}>
+      <group ref={facingRef}>
         <mesh material={frontMat}>
           <planeGeometry args={[w, h]} />
         </mesh>
@@ -5041,11 +5065,7 @@ function styleHostWithLook(host: HTMLDivElement, look: TextLookValues) {
 }
 
 function TextTroikaNode({ node }: { node: StageObject }) {
-  const outerRef = useRef<THREE.Group>(null);
-  const billboardRef = useRef<THREE.Group>(null);
   const textRef = useRef<TroikaText | null>(null);
-  const t = useTransformWithOverride(node);
-  useApplyOpacity(outerRef, t.opacity);
   const content = useTextContent(node);
   const cfg = (node.components?.text ?? {}) as {
     fontSize?: number;
@@ -5056,15 +5076,17 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     billboard?: boolean;
   };
   const look = useTextLook3d(node);
-  const camera = useThree((s) => s.camera);
+  const { facingRef, groupProps } = useNodeShell(node, {
+    faceCamera: !!cfg.billboard,
+  });
 
   // Create the troika Text mesh once and attach into the group.
   useEffect(() => {
     const inst = new TroikaText();
     textRef.current = inst;
-    billboardRef.current?.add(inst);
+    facingRef.current?.add(inst);
     return () => {
-      billboardRef.current?.remove(inst);
+      facingRef.current?.remove(inst);
       inst.dispose();
       textRef.current = null;
     };
@@ -5094,22 +5116,9 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     look,
   ]);
 
-  useFrame(() => {
-    if (cfg.billboard && billboardRef.current) {
-      billboardRef.current.quaternion.copy(camera.quaternion);
-    } else if (billboardRef.current) {
-      billboardRef.current.quaternion.identity();
-    }
-  });
-
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
-      <group ref={billboardRef} />
+    <group {...groupProps}>
+      <group ref={facingRef} />
     </group>
   );
 }
@@ -5118,13 +5127,9 @@ function TextTroikaNode({ node }: { node: StageObject }) {
  *  html2canvas (for emote rendering); otherwise rasterises plain text directly
  *  on a 2D canvas. */
 function TextCanvasNode({ node }: { node: StageObject }) {
-  const outerRef = useRef<THREE.Group>(null);
-  const billboardRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const t = useTransformWithOverride(node);
-  useApplyOpacity(outerRef, t.opacity);
   const content = useTextContent(node);
   const cfg = (node.components?.text ?? {}) as {
     fontSize?: number;
@@ -5138,7 +5143,9 @@ function TextCanvasNode({ node }: { node: StageObject }) {
   const look = useTextLook3d(node);
   const planeW = cfg.width ?? 2;
   const planeH = cfg.height ?? 0.5;
-  const camera = useThree((s) => s.camera);
+  const { facingRef, groupProps } = useNodeShell(node, {
+    faceCamera: !!cfg.billboard,
+  });
 
   // One-time canvas + texture setup. Subsequent renders mutate in place so
   // the CanvasTexture object identity stays stable.
@@ -5266,22 +5273,9 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     };
   }, [content, cfg.fontSize, cfg.color, cfg.padding, cfg.allowHtml, look]);
 
-  useFrame(() => {
-    if (cfg.billboard && billboardRef.current) {
-      billboardRef.current.quaternion.copy(camera.quaternion);
-    } else if (billboardRef.current) {
-      billboardRef.current.quaternion.identity();
-    }
-  });
-
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
-      <group ref={billboardRef}>
+    <group {...groupProps}>
+      <group ref={facingRef}>
         <mesh ref={meshRef}>
           <planeGeometry args={[planeW, planeH]} />
           <meshBasicMaterial
@@ -5308,16 +5302,11 @@ function FeedCanvasNode({
   node: StageObject;
   viewerMode?: boolean;
 }) {
-  const outerRef = useRef<THREE.Group>(null);
-  const billboardRef = useRef<THREE.Group>(null);
   const textureRef = useRef<THREE.CanvasTexture | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<Root | null>(null);
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
-  const t = useTransformWithOverride(node);
-  useApplyOpacity(outerRef, t.opacity);
-  const camera = useThree((s) => s.camera);
 
   const cfg = (node.components?.feed ?? {}) as {
     template?: string;
@@ -5332,6 +5321,9 @@ function FeedCanvasNode({
   };
   const planeW = cfg.width ?? 2;
   const planeH = cfg.height ?? 1.2;
+  const { facingRef, groupProps } = useNodeShell(node, {
+    faceCamera: !!cfg.billboard,
+  });
   // A widget on a look: the look's code and values (see the 2D FeedLayer).
   const code = useLookCode(
     cfg.look && typeof cfg.look === 'object' ? cfg.look : undefined,
@@ -5505,29 +5497,9 @@ function FeedCanvasNode({
     code.data,
   ]);
 
-  // Register the node's group so it's selectable and the transform gizmo can
-  // attach (like billboard/particle/model flat mounts).
-  useEffect(() => {
-    if (!outerRef.current) return;
-    return registerNodeGroup(node.id, outerRef.current);
-  }, [node.id]);
-
-  useFrame(() => {
-    if (cfg.billboard && billboardRef.current) {
-      billboardRef.current.quaternion.copy(camera.quaternion);
-    } else if (billboardRef.current) {
-      billboardRef.current.quaternion.identity();
-    }
-  });
-
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
-      <group ref={billboardRef}>
+    <group {...groupProps}>
+      <group ref={facingRef}>
         {/* Editor-only affordance: an empty feed (no data published yet)
             rasterises to a transparent texture and would be invisible, so show
             a faint outline + backing so it's visible and clickable while
@@ -5560,12 +5532,10 @@ function FeedCanvasNode({
 }
 
 function ParticleNode({ node }: { node: StageObject }) {
-  const outerRef = useRef<THREE.Group>(null);
   // InstancedMesh for local-space; a scene-root InstancedMesh for world-space
   const localMeshRef = useRef<THREE.InstancedMesh>(null);
   const worldMeshRef = useRef<THREE.InstancedMesh | null>(null);
-  const t = useTransformWithOverride(node);
-  useApplyOpacity(outerRef, t.opacity);
+  const { outerRef, groupProps } = useNodeShell(node);
   const pc = mergeParticleConfig(
     (node.components?.particle ?? {}) as Record<string, unknown>
   );
@@ -5595,11 +5565,6 @@ function ParticleNode({ node }: { node: StageObject }) {
       pool.current.burstFired = false;
     }
   }, [pc.playOnStart]);
-
-  useEffect(() => {
-    if (!outerRef.current) return;
-    return registerNodeGroup(node.id, outerRef.current);
-  }, [node.id]);
 
   // Texture loading
   const [texture, setTexture] = useState<THREE.Texture | null>(null);
@@ -5782,12 +5747,7 @@ function ParticleNode({ node }: { node: StageObject }) {
   });
 
   return (
-    <group
-      ref={outerRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
-      scale={[t.sx, t.sy, t.sz]}
-    >
+    <group {...groupProps}>
       {!isWorld &&
         (() => {
           // Build the local-space geometry with the aAlpha instanced attribute already attached
@@ -5840,10 +5800,8 @@ function GodrayCasterNode({ node }: { node: StageObject }) {
   }, [node.id]);
 
   useEffect(() => {
-    if (meshRef.current) godrayCasterRegistry.set(node.id, meshRef.current);
-    return () => {
-      godrayCasterRegistry.delete(node.id);
-    };
+    if (!meshRef.current) return;
+    return registerGodrayCaster(node.id, meshRef.current);
   }, [node.id]);
 
   return (
@@ -5940,6 +5898,22 @@ function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
     </group>
   );
 }
+
+/** Node kinds mounted flat at the top level of SceneNodes rather than nested
+ *  under their parent (see SceneNodes). Each renderer builds on useNodeShell,
+ *  which registers the node's group. */
+const FLAT_MOUNT_KINDS: Record<
+  string,
+  React.ComponentType<{ node: StageObject; viewerMode?: boolean }>
+> = {
+  particle: ParticleNode,
+  billboard: BillboardNode,
+  video: VideoNode,
+  text_troika: TextTroikaNode,
+  text_canvas: TextCanvasNode,
+  feed: FeedCanvasNode,
+  live2d: Live2DNode,
+};
 
 function renderNodeElement(
   node: StageObject,
@@ -6049,16 +6023,11 @@ function renderNodeElement(
   // otherwise fall through to the default ModelNode placeholder (a stray cube at
   // the origin). It carries no model and no transform of its own — render nothing.
   if (node.kind === 'scene') return null;
-  // particle, billboard, and text nodes are rendered flat in SceneNodes to keep
-  // their React position stable across reparents (preserves particle pools,
-  // billboard textures, troika SDF caches, and html2canvas-backed textures).
-  if (node.kind === 'particle') return null;
-  if (node.kind === 'billboard') return null;
-  if (node.kind === 'video') return null;
-  if (node.kind === 'text_troika') return null;
-  if (node.kind === 'text_canvas') return null;
-  if (node.kind === 'feed') return null;
-  if (node.kind === 'live2d') return null;
+  // Flat-mounted kinds are rendered flat in SceneNodes to keep their React
+  // position stable across reparents (preserves particle pools, billboard
+  // textures, troika SDF caches, and html2canvas-backed textures).
+  if (Object.prototype.hasOwnProperty.call(FLAT_MOUNT_KINDS, node.kind))
+    return null;
   return (
     <NodeActive key={node.id} visible={visible}>
       <group visible={visible}>
@@ -6091,16 +6060,13 @@ export function SceneNodes({
       !omitKinds?.includes(n.kind)
   );
   const rootNodes = sceneNodes.filter((n) => !n.parentId);
-  // Particle and billboard nodes are always rendered at the top level so their React
-  // component instance never moves in the tree (reparenting in the scene graph would
-  // otherwise unmount+remount them, destroying the particle pool).
-  const flatParticles = sceneNodes.filter((n) => n.kind === 'particle');
-  const flatBillboards = sceneNodes.filter((n) => n.kind === 'billboard');
-  const flatVideos = sceneNodes.filter((n) => n.kind === 'video');
-  const flatTextTroika = sceneNodes.filter((n) => n.kind === 'text_troika');
-  const flatTextCanvas = sceneNodes.filter((n) => n.kind === 'text_canvas');
-  const flatFeed = sceneNodes.filter((n) => n.kind === 'feed');
-  const flatLive2d = sceneNodes.filter((n) => n.kind === 'live2d');
+  // Flat-mounted kinds (FLAT_MOUNT_KINDS) are always rendered at the top level
+  // so their React component instance never moves in the tree (reparenting in
+  // the scene graph would otherwise unmount+remount them, destroying the
+  // particle pool). Mounted kind by kind, in the list's order.
+  const flatNodes = Object.entries(FLAT_MOUNT_KINDS).flatMap(([kind, Kind]) =>
+    sceneNodes.filter((n) => n.kind === kind).map((node) => ({ node, Kind }))
+  );
 
   // Hidden cascade for flat-mounted nodes: hierarchical kinds already inherit
   // `visible: false` from a hidden ancestor via R3F's <group> nesting, but
@@ -6119,52 +6085,10 @@ export function SceneNodes({
       {rootNodes.map((node) =>
         renderNodeElement(node, sceneNodes, viewerMode, visibleOverride)
       )}
-      {flatParticles.map((node) => (
+      {flatNodes.map(({ node, Kind }) => (
         <NodeActive key={node.id} visible={effectiveVisible(node)}>
           <group visible={effectiveVisible(node)}>
-            <ParticleNode node={node} />
-          </group>
-        </NodeActive>
-      ))}
-      {flatBillboards.map((node) => (
-        <NodeActive key={node.id} visible={effectiveVisible(node)}>
-          <group visible={effectiveVisible(node)}>
-            <BillboardNode node={node} />
-          </group>
-        </NodeActive>
-      ))}
-      {flatVideos.map((node) => (
-        <NodeActive key={node.id} visible={effectiveVisible(node)}>
-          <group visible={effectiveVisible(node)}>
-            <VideoNode node={node} viewerMode={viewerMode} />
-          </group>
-        </NodeActive>
-      ))}
-      {flatTextTroika.map((node) => (
-        <NodeActive key={node.id} visible={effectiveVisible(node)}>
-          <group visible={effectiveVisible(node)}>
-            <TextTroikaNode node={node} />
-          </group>
-        </NodeActive>
-      ))}
-      {flatTextCanvas.map((node) => (
-        <NodeActive key={node.id} visible={effectiveVisible(node)}>
-          <group visible={effectiveVisible(node)}>
-            <TextCanvasNode node={node} />
-          </group>
-        </NodeActive>
-      ))}
-      {flatFeed.map((node) => (
-        <NodeActive key={node.id} visible={effectiveVisible(node)}>
-          <group visible={effectiveVisible(node)}>
-            <FeedCanvasNode node={node} viewerMode={viewerMode} />
-          </group>
-        </NodeActive>
-      ))}
-      {flatLive2d.map((node) => (
-        <NodeActive key={node.id} visible={effectiveVisible(node)}>
-          <group visible={effectiveVisible(node)}>
-            <Live2DNode node={node} viewerMode={viewerMode} />
+            <Kind node={node} viewerMode={viewerMode} />
           </group>
         </NodeActive>
       ))}
@@ -6172,7 +6096,7 @@ export function SceneNodes({
   );
 }
 
-function TransformGizmo(props: {
+export function TransformGizmo(props: {
   mode: GizmoMode;
   orbitRef: React.RefObject<any>;
 }) {
@@ -6208,10 +6132,12 @@ function MultiTransformGizmo({
   const dragRef = useRef<MultiDrag | null>(null);
   const lastPreviewAtRef = useRef(0);
   const rootIds = useMemo(() => topmostIds(ids, parentIn('scene_node')), [ids]);
-  // Looked up when used: a node's group can remount.
+  const scene = useThree((s) => s.scene);
+  // Looked up when used: a node's group can remount. The copy in this
+  // canvas, not whichever canvas registered first.
   const targets = () =>
     rootIds
-      .map((id) => ({ id, group: getNodeGroup(id) }))
+      .map((id) => ({ id, group: getNodeGroupForScene(id, scene) }))
       .filter((t): t is { id: string; group: THREE.Group } => t.group != null);
 
   // Follow the selection's centre while nothing is dragged (undo, other
@@ -6283,7 +6209,11 @@ function SingleTransformGizmo({
   orbitRef: React.RefObject<any>;
 }) {
   const { selectedNodeId } = useEditorStore();
-  const group = selectedNodeId ? getNodeGroup(selectedNodeId) : null;
+  const scene = useThree((s) => s.scene);
+  // The copy in this canvas, not whichever canvas registered first.
+  const group = selectedNodeId
+    ? getNodeGroupForScene(selectedNodeId, scene)
+    : null;
   // Throttle outgoing live previews to ~30 Hz; the gizmo fires onObjectChange
   // on every animation frame while dragging, which would otherwise spam the WS.
   const lastPreviewAtRef = useRef(0);
@@ -6639,12 +6569,12 @@ export function CameraEffects({
   const has = (kind: string) => activeEffects.some((e) => e.kind === kind);
 
   const [sunMesh, setSunMesh] = useState<THREE.Mesh | null>(null);
-  useFrame(() => {
+  useFrame(({ scene }) => {
     const caster = nodes.find(
       (n) =>
         n.rootSceneNodeId === effectiveSceneId && n.kind === 'godray_caster'
     );
-    const mesh = caster ? (godrayCasterRegistry.get(caster.id) ?? null) : null;
+    const mesh = caster ? godrayCasterForScene(caster.id, scene) : null;
     if (mesh !== sunMesh) setSunMesh(mesh);
   });
   const godrayCaster = nodes.find(
