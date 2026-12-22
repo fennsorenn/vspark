@@ -129,7 +129,10 @@ collections: reads return `undefined`, writes are no-ops, warned once.
   trigger suggest the names already in use (on that scope) and still accept any new
   name typed freely — in Actions, logic node default inputs and composite settings
   (and behaviors, should they get such inputs).
-- `packages/frontend/src/mesh/names.ts` collects the names from the tab's replica:
+- The name rules live in `@vspark/shared/placement` (`packages/shared/src/placement.ts`,
+  since `1c8a50db`) so the backend can apply them on placement too (see
+  [composites.md](composites.md#placement-defaults)); `packages/frontend/src/mesh/names.ts`
+  re-exports them, feeds them the tab's replica and adds the React hooks. The names come from:
   stored variables (`variable` / `runtime_variable`); the `name` / `scope` config of
   nodes in `VARIABLE_NODE_KINDS` (`variable`, `set_variable`, `increment_variable`,
   `deadline`, `tally`), with the scope taken from the `scope` setting, or the graph's
@@ -138,11 +141,11 @@ collections: reads return `undefined`, writes are no-ops, warned once.
   `send_trigger` / `on_trigger` names; and Actions settings (`counter.name` in the
   shared scope, `cooldown.group`, `trigger`). A graph document carries no project
   id: `graphProject` resolves it from the owner (project, action, layer, scene node,
-  or a behavior's node). Exports `variableNames`,
+  or a behavior's node). Shared: `variableNames`,
   `triggerNames`, `scopeOptions`, `uniqueName` (first free `<base>`, `<base> 2`, …),
-  `triggerBases` (`<base>` of `<base> start|pause|resume|reset` sets),
-  `nodePortNameSpec`, `useNameSuggestions(spec)` and `currentProjectDocs()`
-  (non-hook snapshot).
+  `triggerBases` (`<base>` of `<base> start|pause|resume|reset` sets); the first three
+  read a `ProjectDocs`. Frontend only: `nodePortNameSpec`, `useNameSuggestions(spec)` and
+  `currentProjectDocs()` (non-hook snapshot of the replica as `ProjectDocs`).
 - Rendered as a `<datalist>` (the blendshape-name input in `PropertiesPanel` was the
   precedent): `DraftText`'s `suggestions` prop / the exported `SuggestionList`
   (`components/editor/actions/draftInputs.tsx`); `SignalNodeCard`'s StaticInput for
@@ -150,7 +153,8 @@ collections: reads return `undefined`, writes are no-ops, warned once.
   `scopeSource`: `'graph'` | `'other'`); composite settings via their `suggest` field
   ([composites.md](composites.md)); Actions' trigger / counter name / cooldown group
   fields ([actions.md](actions.md)).
-- Test: `packages/frontend/test/names.test.tsx`.
+- Tests: `packages/shared/test/placement.names.test.ts` (the rules),
+  `packages/frontend/test/names.test.tsx` (the hooks).
 
 ## Cleanup
 
@@ -167,7 +171,8 @@ shared namespace (`''`) is never bulk-deleted.
   `sameRef` (+ re-exported naming).
 - `packages/backend/src/mesh/index.ts` — the `variable` binding and `guardVariable`.
 - `packages/frontend/src/mesh/variables.ts` — `useVariable`, `writeVariable`.
-- `packages/frontend/src/mesh/names.ts` — names in use, for input suggestions.
+- `packages/shared/src/placement.ts` — names in use and the placement renames.
+- `packages/frontend/src/mesh/names.ts` — the replica as `ProjectDocs`, suggestion hooks.
 - `packages/backend/src/mesh/variables.ts` — the `runtime_variable` collection.
 - `packages/backend/src/signal/nodes/variable.ts` — the three variable nodes;
   `deadline.ts`, `tally.ts` — the state nodes.

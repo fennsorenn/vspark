@@ -12,7 +12,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Blendshapes, mkEvent } from '@vspark/shared/signal';
 import { buildGraph, loneNode, pullValue } from './helpers/nodeHarness.js';
 import { arkitShapesRegistry } from '../src/signal/arkit_shapes_registry.js';
-import { OnArkitShapes } from '../src/signal/nodes/on_arkit_shapes.js';
 import { MEDIAPIPE_PIPELINE_TEMPLATE } from '../src/behaviors/mediapipe_tracker/graph.js';
 import {
   VMC_PIPELINE_TEMPLATE,
@@ -124,29 +123,24 @@ describe('on_arkit_shapes', () => {
     );
   });
 
-  it('register() injects the frame, fires trigger and unsubscribes cleanly', () => {
-    const setNodeState = vi.fn();
-    const fireEvent = vi.fn();
-    const off = OnArkitShapes.register(
-      'avatar',
-      'graph-node',
-      setNodeState,
-      fireEvent
+  it('taps the node wired into it, stops on dispose', () => {
+    const { graph } = buildGraph(
+      [{ id: 'graph-node', kind: 'on_arkit_shapes' }],
+      [],
+      { 'graph-node': { node: 'avatar' } }
     );
+    const fire = vi.spyOn(graph, 'fire');
     const arkit = bs({ jawOpen: 0.2 });
     arkitShapesRegistry.publish('avatar', 'tracker-1', arkit);
-    expect(setNodeState).toHaveBeenCalledWith('graph-node', {
+    expect(graph.getNodeState('graph-node')).toEqual({
       arkit,
       behaviorId: 'tracker-1',
     });
-    expect(fireEvent).toHaveBeenCalledTimes(1);
-    expect(fireEvent.mock.calls[0].slice(0, 2)).toEqual([
-      'graph-node',
-      'trigger',
-    ]);
-    off();
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(fire.mock.calls[0].slice(0, 2)).toEqual(['graph-node', 'trigger']);
+    graph.dispose();
     arkitShapesRegistry.publish('avatar', 'tracker-1', arkit);
-    expect(fireEvent).toHaveBeenCalledTimes(1);
+    expect(fire).toHaveBeenCalledTimes(1);
   });
 });
 

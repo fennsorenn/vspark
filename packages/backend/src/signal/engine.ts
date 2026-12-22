@@ -145,7 +145,9 @@ export class SignalGraph {
     }
     if (graph.missingKinds.size)
       console.warn(
-        `[SignalGraph] ${descriptor.id}: unknown node kind(s) ${[...graph.missingKinds]
+        `[SignalGraph] ${descriptor.id}: unknown node kind(s) ${[
+          ...graph.missingKinds,
+        ]
           .map((k) => `"${k}"`)
           .join(', ')} — kept as inert placeholders (is a plugin missing?)`
       );
@@ -190,7 +192,78 @@ export class SignalGraph {
       const key = `${e.fromNodeId}.${e.fromPort}→${e.toNodeId}.${e.toPort}`;
       console.warn(`[SignalGraph] dropped edge ${key}: ${lastResult.get(key)}`);
     }
+
+    // 3. Start: every edge is wired, so a node may now read its inputs.
+    graph._started = true;
+    for (const rt of graph._nodes.values()) graph._call(rt, 'graphStarted');
     return graph;
+  }
+
+  private _started = false;
+
+  /** Run a node lifecycle hook; one node's failure doesn't stop the rest. */
+  private _call(rt: RuntimeNode, hook: 'graphStarted' | 'inputsChanged'): void {
+    // A plugin that bundled its own copy of an older Node class lacks the
+    // newer hooks: nothing to call.
+    if (typeof rt.instance[hook] !== 'function') return;
+    try {
+      rt.instance[hook]();
+    } catch (e) {
+      console.error(`[SignalGraph] ${hook} failed for ${rt.id}:`, e);
+    }
+  }
+
+  // ── change propagation ────────────────────────────────────────────────────
+  //
+  // Values are pulled, so nothing tells a node that an input it read earlier
+  // has a new value. Most nodes don't care: they are pulled again. A node
+  // that acquired something from an input (a socket on a port) does, and
+  // implements `onInputsChanged`. Sources announce a change; the engine
+  // follows value and list edges downstream and wakes every node it reaches.
+  // Not a graph event: no port, no payload, nothing on the canvas.
+
+  /** Value / list edges reversed: source node → the nodes that pull it. */
+  private _readers: Map<string, Set<string>> | null = null;
+
+  private _readersOf(id: string): Set<string> {
+    if (!this._readers) {
+      this._readers = new Map();
+      const add = (from: string, key: string) => {
+        const to = key.slice(0, key.indexOf('\x00'));
+        let set = this._readers!.get(from);
+        if (!set) this._readers!.set(from, (set = new Set()));
+        set.add(to);
+      };
+      for (const [key, src] of this._valueEdges) add(src.fromId, key);
+      for (const [key, srcs] of this._listEdges)
+        for (const src of srcs) add(src.fromId, key);
+    }
+    return this._readers.get(id) ?? new Set();
+  }
+
+  /** Wake every node downstream of `sourceId` (not the source itself). */
+  announceChange(sourceId: string): void {
+    if (!this._started) return;
+    const seen = new Set<string>();
+    const queue = [...this._readersOf(sourceId)];
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      queue.push(...this._readersOf(id));
+    }
+    seen.delete(sourceId);
+    for (const id of seen) {
+      const rt = this._nodes.get(id);
+      if (rt) this._call(rt, 'inputsChanged');
+    }
+  }
+
+  /** The owner's config changed: any node's inline input values or a
+   *  Settings field may differ, so every node is woken to re-check. */
+  configChanged(): void {
+    if (!this._started) return;
+    for (const rt of this._nodes.values()) this._call(rt, 'inputsChanged');
   }
 
   private _addNode(id: string, kind: string, cls: SignalNodeClass): void {
@@ -253,6 +326,7 @@ export class SignalGraph {
     const self = this;
     return {
       selfId: rt.id,
+      announceChange: () => self.announceChange(rt.id),
       // Live getter (not a snapshot): node config resolves on every access, so a
       // `settings` node — and any node reading `this.config` — picks up
       // hot-applied edits to the owning behavior's config without a graph rebuild.

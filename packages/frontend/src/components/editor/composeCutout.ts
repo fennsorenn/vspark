@@ -195,14 +195,18 @@ export function cutoutMask(
 /** For each layer of `siblings` (back to front), the visible cut-outs above
  *  it among them. */
 export function cutoutsAbove(
-  siblings: readonly ComposeLayerRecord[]
+  siblings: readonly ComposeLayerRecord[],
+  /** Graph-driven `visible` overrides by layer id (they win over the saved
+   *  flag, as in the layer's own rendering). */
+  visibleOverrides: Readonly<Record<string, boolean>> = {}
 ): ComposeLayerRecord[][] {
   const out: ComposeLayerRecord[][] = siblings.map(() => []);
   const above: ComposeLayerRecord[] = [];
   for (let i = siblings.length - 1; i >= 0; i--) {
     out[i] = [...above];
     const l = siblings[i];
-    if (l.kind === 'cutout' && l.visible !== false) above.unshift(l);
+    if (l.kind === 'cutout' && (visibleOverrides[l.id] ?? l.visible !== false))
+      above.unshift(l);
   }
   return out;
 }

@@ -56,8 +56,18 @@ export function pullValue(
       { id: 'sink', kind: 'log' },
     ],
     [
-      { fromNodeId: 'n', fromPort: outPort, toNodeId: 'sink', toPort: 'inputs' },
-      { fromNodeId: 'trg', fromPort: 'trigger', toNodeId: 'sink', toPort: 'trigger' },
+      {
+        fromNodeId: 'n',
+        fromPort: outPort,
+        toNodeId: 'sink',
+        toPort: 'inputs',
+      },
+      {
+        fromNodeId: 'trg',
+        fromPort: 'trigger',
+        toNodeId: 'sink',
+        toPort: 'trigger',
+      },
     ],
     { n: config },
     state !== undefined ? { n: state } : {}

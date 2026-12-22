@@ -11,6 +11,7 @@ import {
   useMeshSelector,
 } from '@vspark/mesh-react';
 import type { AppliedChange } from '@vspark/mesh';
+import { getMeshHandles } from './peer';
 import type { RuntimeOverrideMap } from '../store/editorStore';
 
 interface OverrideDoc {
@@ -60,14 +61,23 @@ export function useRuntimeOverrides(
  *  (`${targetKind}:${targetId}:${paramPath}`) so removals — which carry no
  *  doc — are classified too; every other override (a graph driving a
  *  transform at frame rate) is skipped instead of re-rendering the scene tree. */
-const notSceneNodeVisible = (c: AppliedChange<OverrideDoc>) =>
-  !(c.id.startsWith('scene_node:') && c.id.endsWith(':visible'));
-const VISIBLE_OPTS = { skip: notSceneNodeVisible };
+const visibleOptsOf = (kind: OverrideDoc['targetKind']) => ({
+  skip: (c: AppliedChange<OverrideDoc>) =>
+    !(c.id.startsWith(`${kind}:`) && c.id.endsWith(':visible')),
+  deps: [kind],
+});
+const VISIBLE_OPTS = {
+  scene_node: visibleOptsOf('scene_node'),
+  compose_layer: visibleOptsOf('compose_layer'),
+};
 
-/** Graph-driven `visible` overrides on scene nodes, by node id. Read as one
- *  map rather than per node because the scene tree is rendered by a recursive
- *  function (not a component per node) that needs every node's answer. */
-export function useSceneNodeVisibleOverrides(): Record<string, boolean> {
+/** Graph-driven `visible` overrides of one kind, by entity id. Read as one
+ *  map rather than per entity because the scene tree is rendered by a
+ *  recursive function (not a component per node) that needs every node's
+ *  answer, and a cut-out list needs every sibling's. */
+export function useVisibleOverrides(
+  kind: OverrideDoc['targetKind']
+): Record<string, boolean> {
   return useMeshSelector(
     useCollection<OverrideDoc>('runtime_override'),
     '**',
@@ -75,7 +85,7 @@ export function useSceneNodeVisibleOverrides(): Record<string, boolean> {
       const out: Record<string, boolean> = {};
       for (const d of c.all()) {
         if (
-          d.targetKind === 'scene_node' &&
+          d.targetKind === kind &&
           d.paramPath === 'visible' &&
           typeof d.value === 'boolean'
         )
@@ -83,8 +93,24 @@ export function useSceneNodeVisibleOverrides(): Record<string, boolean> {
       }
       return out;
     },
-    VISIBLE_OPTS
+    VISIBLE_OPTS[kind]
   );
+}
+
+/** Graph-driven `visible` overrides on scene nodes, by node id. */
+export const useSceneNodeVisibleOverrides = (): Record<string, boolean> =>
+  useVisibleOverrides('scene_node');
+
+/** One entity's graph-driven `visible` override right now, outside React
+ *  (hit-testing reads layers the same way); undefined when none. */
+export function visibleOverrideNow(
+  kind: OverrideDoc['targetKind'],
+  id: string
+): boolean | undefined {
+  const v = getMeshHandles()
+    ?.peer.collection<OverrideDoc>('runtime_override')
+    .get(`${kind}:${id}:visible`)?.value;
+  return typeof v === 'boolean' ? v : undefined;
 }
 
 /** The data fields published to one scope (an entity id, or '' for global). */
@@ -143,13 +169,17 @@ export function useServerStatus(
 
 /** Every status of one kind, by key. */
 export function useServerStatuses(kind: string): Record<string, StatusDoc> {
-  return useMeshSelector(useCollection<StatusDoc>('server_status'), '**', (c) =>
-    Object.fromEntries(
-      c
-        .all()
-        .filter((d) => d.kind === kind)
-        .map((d) => [d.key, d])
-    )
+  return useMeshSelector(
+    useCollection<StatusDoc>('server_status'),
+    '**',
+    (c) =>
+      Object.fromEntries(
+        c
+          .all()
+          .filter((d) => d.kind === kind)
+          .map((d) => [d.key, d])
+      ),
+    { deps: [kind] }
   );
 }
 

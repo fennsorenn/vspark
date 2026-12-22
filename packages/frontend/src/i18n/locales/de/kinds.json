@@ -139,6 +139,26 @@
     "api_controller": {
       "label": "API-Controller",
       "description": "Steuert den Avatar per REST: Animationen und Blendshape-Mimik setzen oder einreihen."
+    },
+    "vmc_receiver_2d": {
+      "label": "VMC-Empfänger (2D)",
+      "description": "Steuert eine 2D-Figur aus der VMC-Kopfhaltung und ARKit-Blendshapes. Derselbe VMC-Empfang wie beim 3D-Empfänger, nur ohne die skelettbasierte Arm-IK."
+    },
+    "manual_calibration": {
+      "label": "Manuelle Kalibrierung",
+      "description": "Kalibriert die Haltung von Hand: je Knochen ein Faktor und ein Versatz pro Achse. Der Faktor bestimmt, wie weit eine Drehung reicht; der Versatz verschiebt die neutrale 0."
+    },
+    "pose_stylizer": {
+      "label": "Stilisiertes Tracking",
+      "description": "Bereitet das Tracking zu stilisierter Bewegung auf: Wenige Treiber (Kopf, Oberkörper, Arme) werden aus der Darbietung gelesen und wieder über den ganzen Körper verteilt, so wie ein 2D-Avatar geriggt ist. Wähle, ob der Körper dem Kopf folgt oder sich gegen ihn dreht. Fügt Nachschwingen hinzu und verhindert, dass Tracking-Aussetzer zu kaputten Posen führen."
+    },
+    "blendshape_limiter": {
+      "label": "Mimik-Grenzen",
+      "description": "Verhindert, dass sich Ausdrücke zu kaputten Gesichtern aufaddieren: Exklusive Gruppen lassen von mehreren konkurrierenden Ausdrücken nur den stärksten durch, und Begrenzungsregeln deckeln Formen wie Mund offen oder Augen zu, solange ein Ausdruck wie Freude aktiv ist."
+    },
+    "emotion_detection": {
+      "label": "Emotionserkennung",
+      "description": "Steuert die Emotionsausdrücke des Avatars aus dem Gesichtstracking, kalibriert auf dein eigenes Gesicht: Nimm von jeder Emotion ein paar Sekunden auf, und der Avatar zeigt sie so stark wie du. Ersetzt, solange es an ist, die festen Emotionszeilen der Mimik-Zuordnung des Trackers."
     }
   }
 }

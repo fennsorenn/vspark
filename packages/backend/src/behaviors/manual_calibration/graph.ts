@@ -10,14 +10,15 @@ import type { GraphDescriptor } from '@vspark/shared/signal';
  * The per-bone calibration map is exposed as a `settings` (Behavior
  * Settings) node reading the behavior's `calibrations` field and wired into the
  * Manual Calibration node — so the input is visible on the graph, not pulled
- * from config behind the node's back. The interceptor registration (scene-node
- * binding + priority) is wired out-of-band by the manager via
- * `OnPoseBroadcast.register`, mirroring the VMC receiver.
+ * from config behind the node's back. The interceptor node joins the behavior's
+ * scene node chain at its priority itself (the graph's host), as in the VMC
+ * receiver.
  */
 export const MANUAL_CALIBRATION_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
   label: 'Manual Calibration',
   readonly: false,
   nodes: [
+    { id: 'entity', kind: 'scene_entity', position: { x: -540, y: 0 } },
     {
       id: 'intercept',
       kind: 'on_pose_broadcast',
@@ -42,6 +43,14 @@ export const MANUAL_CALIBRATION_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'intercept',
+      toPort: 'node',
+      kind: 'value',
+    },
     // Event: intercept trigger → terminal trigger
     {
       fromNodeId: 'intercept',

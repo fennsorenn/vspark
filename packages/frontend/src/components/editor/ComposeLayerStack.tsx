@@ -65,7 +65,11 @@ import {
   useElementState,
 } from '../../lib/feedTemplate';
 import { useComposeLayers } from '../../mesh/compose';
-import { useFeedFields, useRuntimeOverrides } from '../../mesh/runtime';
+import {
+  useFeedFields,
+  useRuntimeOverrides,
+  useVisibleOverrides,
+} from '../../mesh/runtime';
 import { compositeOf, useFeedDemo } from '../../mesh/composites';
 import type { WidgetStates } from '@vspark/shared/composites';
 import { useAssetUrl } from '../../mesh/assets';
@@ -1104,7 +1108,8 @@ function Siblings({
   mode: 'editor' | 'viewer';
   boostOpacityIds: Set<string>;
 }) {
-  const above = cutoutsAbove(list);
+  const visibleOverrides = useVisibleOverrides('compose_layer');
+  const above = cutoutsAbove(list, visibleOverrides);
   // Re-render when a framed cut-out's measured inside changes.
   useSyncExternalStore(subscribeCutoutInsets, cutoutInsetsVersion);
   return (

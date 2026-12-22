@@ -16,7 +16,8 @@
       "network": [
         "api.spotify.com",
         "accounts.spotify.com",
-        "i.scdn.co"
+        "i.scdn.co",
+        "scannables.scdn.co"
       ],
       "versions": [
         {
@@ -34,6 +35,14 @@
           "channel": "stable",
           "url": "https://github.com/fennsorenn/vspark_spotify/releases/download/v0.2.0/spotify-0.2.0.zip",
           "sha256": "a5c89a6f0e6253b2f130b33ecaf076c54e478adb81f41921d6dff840a82b61c6"
+        },
+        {
+          "version": "0.3.0",
+          "apiVersion": 2,
+          "vspark": ">=0.23.0",
+          "channel": "stable",
+          "url": "https://github.com/fennsorenn/vspark_spotify/releases/download/v0.3.0/spotify-0.3.0.zip",
+          "sha256": "f1b635456a89d5590af121bfc688830163e76fdc18dabd493635591a89c7905e"
         }
       ]
     },

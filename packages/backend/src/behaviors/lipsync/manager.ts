@@ -17,6 +17,8 @@ import {
   type SpawnFn,
 } from './pipewireCapture.js';
 import { clearStatus, publishTracking } from '../../mesh/status.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /** Where a lipsync behavior's audio comes from. */
 export type LipsyncInputMode = 'browser' | 'pipewire';
@@ -116,24 +118,7 @@ export class LipsyncManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      getDb()
-        .prepare('UPDATE behaviors SET config = ? WHERE id = ?')
-        .run(JSON.stringify(cfg), behaviorId);
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   start(behaviorId: string): void {
@@ -186,6 +171,8 @@ export class LipsyncManager {
         this.stop(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

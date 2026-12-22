@@ -427,8 +427,8 @@ the reason the slider stops at 2.
 
 **Per-frame state lives on the node instance, not in `setState`.** Both nodes
 carry integrator state (previous drivers; per-bone lagged Euler). The manager's
-`setState` callback persists into `behaviors.config._nodeState` in SQLite, so
-using it here would mean a read-modify-write of the behavior row at the pose rate
+`setState` callback persists into `behaviors.config._nodeState` (through the mesh
+since `9f03c0bf`, see [component-managers.md](component-managers.md)), so using it here would mean a read-modify-write of the behavior row at the pose rate
 (~60Hz) for a value that is meaningless after a restart. Node instances live for
 the graph's lifetime, so plain private fields are the right home.
 
@@ -466,11 +466,12 @@ the drivers edge is typed rather than `Any`. Both nodes are ordinary static node
   expressions, or particles — only bones, via a rig entry. Adding a `set_data`
   publish (or a drivers→data-channel node) would be the fix; see
   [data-channels.md](data-channels.md).
-- **Interceptor priority is fixed at 8.** `_persistNodeState`'s sibling
-  `_getNodeConfig` does honour a `config.nodeConfig[nodeId]` override, but the
-  manager reads priority from `nodeDef.defaultConfig` at graph-construction time,
-  so that escape hatch does not reach it. Ordering against other interceptors
-  (manual calibration at 5, breathing) is not user-configurable.
+- **Interceptor priority defaults to 8.** Since `aece7b85` the `on_pose_broadcast`
+  node reads its priority from its own config when it binds (`config.priority`),
+  not the manager from `nodeDef.defaultConfig`. That config is `_getNodeConfig`'s
+  merge, so a `config.nodeConfig[nodeId].priority` override does reach it, read
+  once at graph start. No UI sets it, so ordering against other interceptors
+  (manual calibration at 5, breathing) is not user-configurable in practice.
 - **Driver extraction is hardcoded.** Which bone chains are read (`TORSO_CHAIN`,
   `HEAD_CHAIN`) and the arm-elevation axis live in `pose_style_drivers.ts`. The
   set of nine drivers is fixed; adding one is a code change.

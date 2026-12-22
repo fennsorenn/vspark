@@ -104,6 +104,10 @@ export default defineConfig({
         find: '@vspark/shared/looks',
         replacement: shared('looks.ts'),
       },
+      {
+        find: '@vspark/shared/placement',
+        replacement: shared('placement.ts'),
+      },
       { find: '@vspark/shared', replacement: shared('types.ts') },
     ],
   },

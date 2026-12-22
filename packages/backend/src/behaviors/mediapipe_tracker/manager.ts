@@ -20,6 +20,8 @@ import type { Landmark } from '@vspark/shared';
 import type { WSSync } from '../../ws/index.js';
 import { broadcastBus } from '../../broadcast/bus.js';
 import { publishTracking } from '../../mesh/status.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /** Fallback grace period when the avatar node has no `trackingGracePeriod` set.
  *  No landmark frame for this long ⇒ the browser stopped tracking (camera off,
@@ -172,24 +174,7 @@ export class TrackingManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      getDb()
-        .prepare('UPDATE behaviors SET config = ? WHERE id = ?')
-        .run(JSON.stringify(cfg), behaviorId);
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   start(behaviorId: string): void {
@@ -215,7 +200,8 @@ export class TrackingManager {
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);
     // Behaviour removed/disabled: fall out of the merge and signal loss.
-    if (this.trackingActive.get(behaviorId)) this._setTracking(behaviorId, false);
+    if (this.trackingActive.get(behaviorId))
+      this._setTracking(behaviorId, false);
     this.trackingActive.delete(behaviorId);
     this.lastInput.delete(behaviorId);
     console.log(`[Tracking] Stopped component ${behaviorId}`);
@@ -254,6 +240,8 @@ export class TrackingManager {
         this.rebuild(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

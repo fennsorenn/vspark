@@ -4,6 +4,10 @@ ARKit face tracking from the [iFacialMocap](https://www.ifacialmocap.com/) iOS
 app, received over UDP and fed into a signal graph. It is the **face-only
 sibling of the VMC receiver** and was built deliberately parallel to it — same
 graph shape, same manager lifecycle, same WebSocket surface, same UI layout.
+Since `eb1b7b2a` (branch `feature/graph-input-changes`) the receiving — listening,
+handshake, tracking detection — lives in the `ifacialmocap_packet_source` node,
+not the manager; the manager only starts / stops the graph (see
+[signal-graph.md](signal-graph.md) → *UDP mocap sources listen themselves*).
 This doc covers only what is *different*; everything else is described in
 [component-managers.md](component-managers.md) and [signal-graph.md](signal-graph.md).
 
@@ -12,7 +16,7 @@ This doc covers only what is *different*; everything else is described in
 | Behavior kind | `ifacialmocap_receiver` (`applicableTo: ['avatar']`) |
 | Source dir | `packages/backend/src/behaviors/ifacialmocap_receiver/` |
 | Graph id prefix | `ifacialmocap-pipeline:` |
-| New signal node | `ifacialmocap_packet_source` (the only receiver-specific node kind; `eye_range_map` was added later and is shared with VMC) |
+| New signal node | `ifacialmocap_packet_source` (the only receiver-specific node kind; `eye_range_map` was added later and is shared with VMC; `tracking_status` is shared with VMC) |
 | Default port | 49983 |
 | Frontend panel | `IFacialMocapReceiverProps` in `PropertiesPanel.tsx` |
 | Help | `help/content/{en,de}/behaviors.md` → `{#ifacialmocap}` |
@@ -20,7 +24,8 @@ This doc covers only what is *different*; everything else is described in
 ## Wire protocol
 
 `protocol.ts` is a pure, fully unit-tested module (`test/ifacialmocap.protocol.test.ts`)
-— unlike the VMC OSC parser, which lives unexported inside its manager.
+— the VMC OSC parser has been a separate module too since `eb1b7b2a`
+(`vmc/vmc_packet.ts`).
 
 Data is **plain ASCII**, one datagram per frame, `|`-separated:
 
@@ -51,16 +56,19 @@ iFacialMocap_sahuasouryya9218sauhuiayeta91555dy3719|sendDataVersion=v2
 to the device, and the device then streams at ~60 fps. Two consequences:
 
 1. The behavior config carries a **`deviceHost`** (the phone's address), which
-   has no VMC counterpart. It is optional — the app can also be pointed at this
+   has no VMC counterpart; `cfg_device_host` wires it into the source node's
+   `deviceHost` input. It is optional — the app can also be pointed at this
    machine from the phone side, in which case the receiver just listens.
 2. The handshake has to leave from the port the reply arrives on, so
    `UdpSocketPool` grew a **`send(localPort, payload, host, remotePort)`** method
    that reuses the shared bound socket. This is the only change to existing
    VMC-side code.
 
-The manager sends the handshake on bind, then re-sends it every 1 s while the
-device is silent and every 5 s while it is streaming, so an app restart
-re-attaches on its own.
+The source node sends the handshake as soon as its socket is bound, then
+re-sends it every 1 s while disconnected and every 5 s while connected, so an
+app restart re-attaches on its own. A changed `deviceHost` (noticed through
+`onInputsChanged`) restarts the source, so the handshake goes to the new device
+at once.
 
 > **The handshake is one-way, and that makes firewalls look like bugs.** The
 > outbound poke leaves fine through a typical desktop firewall (outbound is
@@ -79,7 +87,10 @@ re-attaches on its own.
 `graph.ts` is the VMC pipeline with the body half removed:
 
 ```
+scene_entity ──nodeId──▶ ifacialmocap_packet_source.node   (avatar: grace period)
+cfg_port / cfg_device_host / cfg_invert_* ──▶ ifacialmocap_packet_source
 ifacialmocap_packet_source
+  ├── status + connected / tracking / remoteAddress ──▶ tracking_status ◀── behavior_id
   ├── bones → unpack_event → rhylive_bone_mapper → body_calibration (head_calib)
   │                        → eye_range_map (eye_range) → pose_broadcast
   └── arkit → unpack_event → arkit_vrm_mapper ×3 → blendshapes_sum → blendshapes_broadcast
@@ -91,7 +102,7 @@ ifacialmocap_packet_source
 { fromNodeId: 'head_calib', defaultEnabled: true })` — see *Gaze / eye range* below.
 
 Every node except the source is shared verbatim with the VMC pipeline. Reuse of
-`rhylive_bone_mapper` is what pins the manager's coordinate contract: it hands
+`rhylive_bone_mapper` is what pins the receiver's coordinate contract (`protocol.ts`): it hands
 the mapper quaternions keyed by **Unity HumanBodyBones** names (`Head`,
 `LeftEye`, `RightEye`), built with Unity's `Quaternion.Euler` composition
 (`q = qY · qX · qZ`) in `unityEulerToQuaternion`, and the mapper applies the
@@ -119,8 +130,9 @@ convention because it is what the app targets and what lets us reuse
 
 Rather than hard-code a guess, the receiver exposes per-axis inversion
 (`invertPitch` / `invertYaw` / `invertRoll`, all default `false`) as "Head Axes"
-toggles in the properties panel. They are read from the live behavior config on
-every packet, so a flip hot-applies without rebuilding the graph, and the
+toggles in the properties panel. They reach the source node's invert inputs
+through `settings` nodes and are read on every packet, so a flip hot-applies
+without rebuilding the graph, and the
 `IFacialMocapFrame.signature` deliberately keeps the *raw* device values so
 toggling one doesn't read as a motion spike.
 
@@ -184,11 +196,13 @@ for the shared contract.
 
 Each frame produces a fixed-length `signature` (head + both eyes' euler degrees,
 then the 52 ARKit weights in canonical order). A summed absolute frame-to-frame
-delta above `TRACKING_THRESHOLD` (0.01) clears `Receiver.quietSince` and
+delta above `TRACKING_THRESHOLD` (0.01) marks the frame `moving`, otherwise
+`still` (computed in the source node). The shared `UdpSource`
+(`signal/udp_source.ts`) does the rest: motion clears `quietSince` and
 re-latches tracking; going still only *stamps* `quietSince`. Packets going away
-is the second path, off `lastSeen`. The 250 ms `tick()` resolves both from
-`Math.min(quietSince ?? now, lastSeen)` against
-`trackingGraceMs(sceneNodeId)` — the avatar node's `trackingGracePeriod` — so
+is the second path, off `lastSeen`. The 250 ms sweep resolves both from
+`Math.min(quietSince ?? now, lastSeen)` against `trackingGraceMs(node)` — the
+`trackingGracePeriod` of the avatar wired into the source's `node` input — so
 whichever dropout started first drives the window.
 
 Why the debounce matters more here than for a body source: iFacialMocap keeps
@@ -197,21 +211,23 @@ genuinely different states, and a held expression is common and completely
 normal. Without the window, sitting still for two frames would snap the avatar
 to idle.
 
-Reachability (the grey status dot) keeps its own fixed 3 s window, as in
-`VmcManager`: whether the phone is reachable is a different question from
+Reachability (the grey status dot) keeps its own fixed 3 s window, as for
+VMC: whether the phone is reachable is a different question from
 whether it is tracking, and the dot must not start lying because someone set a
 long grace period.
 
 ## Shared surfaces (no new plumbing)
 
 - **Status**: publishes the same `tracking` status document as the VMC receiver
-  (`server_status`, keyed by `behaviorId`, via `publishTracking`), so the
-  SceneGraph connection/tracking dots needed only the kind added to their check.
+  (`server_status`, keyed by `behaviorId`, via `publishTracking` in the graph's
+  `tracking_status` node), so the SceneGraph connection/tracking dots needed
+  only the kind added to their check.
 - **Broadcast bus**: standard producer — `pose_broadcast` / `blendshapes_broadcast`
-  fed a `behaviorId` from a `behavior_id` node, and `removeBehavior` on tracking
-  loss / teardown.
+  fed a `behaviorId` from a `behavior_id` node; `removeBehavior` on tracking
+  loss (by `tracking_status`) and on stop (by the manager).
 - **Node state**: persisted into `config._nodeState[nodeId]` exactly like every
-  other behavior manager.
+  other behavior manager (`persistBehaviorNodeState`, through the mesh; see
+  [component-managers.md](component-managers.md)).
 - **Routes**: `routes/signal.ts` dispatches on the `ifacialmocap-pipeline:` graph
   id prefix for descriptors, node-states and `/fire`; `routes/shared.ts` gains
   `refreshIFacialMocap()` in `refreshAllBehaviorManagers()`.

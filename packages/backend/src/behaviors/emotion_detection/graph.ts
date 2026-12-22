@@ -17,8 +17,8 @@ import { defaultEmotions } from '@vspark/shared/emotionDetection';
  * Emotion Apply pulls the latest measurement from Emotion Detect and replaces
  * the expressions the configured emotions target.
  *
- * The registrations (raw-shapes tap and blendshape interceptor, both bound to
- * the behavior's scene node) are wired out-of-band by the manager.
+ * The raw-shapes tap and the blendshape interceptor nodes bind themselves to
+ * the behavior's scene node (the graph's host).
  *
  * Priority 10: above Expression Limits (5), so the limiter still has the last
  * word on what the detected emotions add to the face.
@@ -27,6 +27,7 @@ export const EMOTION_DETECTION_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
   label: 'Emotion Detection',
   readonly: false,
   nodes: [
+    { id: 'entity', kind: 'scene_entity', position: { x: -540, y: 0 } },
     { id: 'arkit_in', kind: 'on_arkit_shapes', position: { x: -300, y: -260 } },
     {
       id: 'cfg_profile',
@@ -69,6 +70,22 @@ export const EMOTION_DETECTION_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'arkit_in',
+      toPort: 'node',
+      kind: 'value',
+    },
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'intercept',
+      toPort: 'node',
+      kind: 'value',
+    },
     // Raw ARKit shapes → detect
     {
       fromNodeId: 'arkit_in',

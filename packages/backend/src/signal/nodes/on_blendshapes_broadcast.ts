@@ -1,6 +1,6 @@
 import { SignalNode, mkEvent } from '@vspark/shared/signal';
 import { Node, type Emitter } from '@vspark/shared/node';
-import { eventOut, valueOut } from '@vspark/shared/node_decorators';
+import { eventOut, valueIn, valueOut } from '@vspark/shared/node_decorators';
 import type {
   Blendshapes,
   BlendshapeInterceptorFrame,
@@ -14,10 +14,10 @@ interface OnBlendshapesBroadcastState {
 /**
  * Intercepts the merged blendshape frame before broadcast — the blendshape twin
  * of `on_pose_broadcast`. The interceptor registry injects a
- * `BlendshapeInterceptorFrame` into node state (via the manager's setNodeState)
- * and fires `trigger`; downstream pulls `frame` / `blendshapes` (value outputs
- * read from that state). Wiring is set up out-of-band by
- * `OnBlendshapesBroadcast.register(...)`.
+ * `BlendshapeInterceptorFrame` into node state and fires `trigger`; downstream
+ * pulls `frame` / `blendshapes` (value outputs read from that state). It joins the blendshape
+ * chain of the scene node wired into `node` (This Entity for the graph's own)
+ * once the graph starts.
  */
 @SignalNode({
   label: 'Intercept Blendshapes',
@@ -40,31 +40,45 @@ export class OnBlendshapesBroadcast extends Node {
     this.getState<OnBlendshapesBroadcastState>()?.frame?.blendshapes ??
     undefined;
 
-  /**
-   * Wire this node into the blendshape interceptor registry for the given scene
-   * nodeId. The host passes setNodeState (to inject the frame before firing
-   * trigger) and fireEvent. Returns an unregister function for graph teardown.
-   */
-  static register(
-    sceneNodeId: string,
-    graphNodeId: string,
-    priority: number,
-    setNodeState: (graphNodeId: string, state: unknown) => void,
-    fireEvent: (graphNodeId: string, port: string, value: unknown) => void
-  ): () => void {
-    return blendshapeInterceptorRegistry.register(sceneNodeId, {
+  /** The scene node whose blendshape chain it joins — wire This Entity for
+   *  the graph's own node. Nothing joined while unset. */
+  @valueIn('node', 'SceneNode') node!: () => string | undefined;
+
+  private unregister: (() => void) | null = null;
+  private joined = '';
+
+  protected override onGraphStart(): void {
+    this.join();
+  }
+
+  /** The node or the priority may have changed: rejoin if either did. */
+  protected override onInputsChanged(): void {
+    this.join();
+  }
+
+  private join(): void {
+    const sceneNodeId = this.node() || '';
+    const priority = Number(this.config.priority ?? 5);
+    const key = sceneNodeId && `${sceneNodeId}\x00${priority}`;
+    if (key === this.joined) return;
+    this.unregister?.();
+    this.unregister = null;
+    this.joined = key;
+    if (!sceneNodeId) return;
+    this.unregister = blendshapeInterceptorRegistry.register(sceneNodeId, {
       priority,
       fire: (_nodeId: string, blendshapes: Blendshapes, prio: number) => {
-        const frame: BlendshapeInterceptorFrame = {
-          nodeId: sceneNodeId,
-          blendshapes,
-          priority: prio,
-        };
-        setNodeState(graphNodeId, {
-          frame,
+        this.setState({
+          frame: { nodeId: sceneNodeId, blendshapes, priority: prio },
         } satisfies OnBlendshapesBroadcastState);
-        fireEvent(graphNodeId, 'trigger', mkEvent(undefined));
+        this.trigger.emit(undefined);
       },
     });
+  }
+
+  protected override onUnbind(): void {
+    this.unregister?.();
+    this.unregister = null;
+    this.joined = '';
   }
 }

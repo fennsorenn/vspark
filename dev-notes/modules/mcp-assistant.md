@@ -59,8 +59,12 @@ Grouped by area (all defined in `tools.ts`):
   `play_animation`, `set_animation_queue`, `set_blendshapes`, `clear_blendshapes`.
   `view_asset` and `render_feed_template` return **images** (see [Visual
   feedback](#visual-feedback--view_asset--render_feed_template)).
-  `list_assets` returns clean `{id, name, kind (image/avatar/animation/audio/
-  video/other), mime, url}` entries (not raw `asset_files` rows); `url` is the
+  `list_assets` returns clean `{id, name, kind (image/model/animation/audio/
+  video/live2d/other), mime, url}` entries (not raw `asset_files` rows). The kind
+  comes from the upload folder in `stored_path` (`/uploads/<projectId>/<folder>/…`:
+  `avatars` → model, `animations`, `images`, `videos`, `audio`, `live2d`), not the
+  mime type — an FBX is stored as `application/octet-stream` and a BVH as
+  `text/plain`, so the mime never said `animation` (fixed in `cb009c51`); `url` is the
   served `/uploads/…` path — usable as a scene node's `filePath` and directly
   inside a **feed layer's `config.css`** (e.g. `border-image: url(<url>) 30
   round` for a per-message `.msg` border or `.chat` box border). Both its
@@ -219,7 +223,11 @@ agent](#assistant-agent--assistant)).
 - **`instantiate_preset({presetId, projectId, rootSceneNodeId?, rootComposeSceneId?, parentId?, boneAttachment?})`**
   — fetches the full payload server-side (builtin ids start with `builtin:` →
   `GET /api/presets/builtin/:id`, otherwise `GET /api/presets/:id`) and POSTs
-  `/api/presets/instantiate`. Creates the **entire** prewired subtree (objects,
+  `/api/presets/instantiate`. For library presets (`builtin:` / `plugin:` ids) it
+  sends `place: true`, so a widget gets unique variable / trigger names and the
+  project themes' look and frame, as from the editor palette; a project's own saved
+  preset is instantiated as it is (since `1c8a50db`; see
+  [composites.md](composites.md#placement-defaults)). Creates the **entire** prewired subtree (objects,
   compose layers, feed templates, logic graphs, track clips) in one step with
   freshly minted ids; returns `{rootId, idMap, missingAssets}`. Target by
   `rootKind`: a `compose_layer` preset takes `rootComposeSceneId` (a compose
@@ -788,6 +796,15 @@ Two deliberate asymmetries:
 - **`_warnings` rides on the success payload**, alongside a `_note` pointing at
   `lookup_component_schema` + `update_scene_node`. The write already happened;
   the goal is to give the caller its next action, not to hide the result.
+
+Catalog values that must match the renderer (fixed in `cb009c51`, audit bug #1):
+the transform note says rotation `rx/ry/rz` is in **radians** (it said degrees, so
+"turn 90°" wrote 90 radians); the light defaults match the renderer
+(`shadowBias -0.0005`, `shadowNormalBias 0.02`, `shadowCameraSize 10`); the scene-node
+and compose-layer kind lists name every kind (incl. `prop`, `live2d`,
+`godray_caster`, `camera_view`, `scene_include`). These are hand copies (as far as
+seen, no test compares them with the renderer or `NodeKind`; `api.mcp.test.ts` checks
+the radians note and the `list_assets` kinds).
 
 `COMPONENT_SCHEMAS` doubles as the validator's field list, so **an incomplete
 entry produces false warnings**. It drifted once already (`light` was missing

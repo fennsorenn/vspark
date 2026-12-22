@@ -409,3 +409,78 @@ describe('composites — part protection', () => {
     ).toBe(200);
   });
 });
+
+describe('placing a new widget on the server (audit 2026-12-22)', () => {
+  let app: Express;
+  beforeEach(async () => {
+    ({ app } = await makeTestApp({ mesh: true }));
+  });
+
+  // The assistant places widgets through the same route as the editor; the
+  // unique names and theme looks used to be applied by the editor only.
+  const placeGoal = async (
+    target: Awaited<ReturnType<typeof seed>>,
+    place: boolean
+  ) => {
+    const payload = (
+      await request(app).get('/api/presets/builtin/builtin:composite-goal')
+    ).body.data.payload;
+    const res = await request(app)
+      .post('/api/presets/instantiate')
+      .send({
+        payload,
+        projectId: target.projectId,
+        rootSceneNodeId: target.sceneId,
+        rootComposeSceneId: target.composeSceneId,
+        ...(place ? { place: true } : {}),
+      });
+    expect(res.status).toBe(200);
+    return res.body.data.rootId as string;
+  };
+  const goalVariables = (rootId: string) => {
+    const ids = new Set([rootId]);
+    for (const l of layers().all())
+      if (ids.has(String(l.parentId))) ids.add(String(l.id));
+    return getMeshCollection('logic')!
+      .all()
+      .filter((g) => ids.has(String(g.ownerId)))
+      .flatMap(
+        (g) =>
+          Object.values(
+            (g.descriptor as { nodes: Record<string, unknown> }).nodes
+          ) as { kind: string; defaultConfig?: { name?: string } }[]
+      )
+      .filter((n) => n.kind === 'variable')
+      .map((n) => n.defaultConfig?.name);
+  };
+
+  it('a second goal gets its own variable, and the theme look', async () => {
+    const target = await seed(app);
+    getMeshCollection('theme')!.create({
+      id: 't1',
+      projectId: target.projectId,
+      name: 'Cozy',
+      sourceId: 'cozy',
+      version: '1.0.0',
+      order: 'a0',
+      own: false,
+      vars: {},
+      defaults: { goal: 'builtin:goal.bar' },
+    });
+    const first = await placeGoal(target, true);
+    const second = await placeGoal(target, true);
+    expect(goalVariables(first)).toContain('goal');
+    expect(goalVariables(second)).toContain('goal 2');
+    expect(goalVariables(second)).not.toContain('goal');
+    expect(
+      (layers().get(second)?.config as { look?: { id?: string } }).look?.id
+    ).toBe('builtin:goal.bar');
+  });
+
+  it('without place (a paste) the preset keeps its own names', async () => {
+    const target = await seed(app);
+    await placeGoal(target, true);
+    const pasted = await placeGoal(target, false);
+    expect(goalVariables(pasted)).toContain('goal');
+  });
+});

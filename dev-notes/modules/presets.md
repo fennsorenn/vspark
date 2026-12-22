@@ -125,7 +125,7 @@ Placeholders that don't match (e.g. a Twitch account id referenced from inside a
 | `GET    /api/presets/:id` | Fetch a single preset with full `payload`. |
 | `DELETE /api/presets/:id` | Drop a preset row. |
 | `POST   /api/presets/serialize` | Stateless: serialise a subtree, return the payload without saving (used by clipboard copy paths). Takes `rootId` or `rootIds`. |
-| `POST   /api/presets/instantiate` | Insert payload into a target project (body: `{ payload, projectId, rootSceneNodeId? \| rootComposeSceneId?, parentId?, boneAttachment? }`). Returns the newly minted root id and `rootIds` (all top-level elements). Accepts both `vspark.preset.v1` and `v2`. |
+| `POST   /api/presets/instantiate` | Insert payload into a target project (body: `{ payload, projectId, rootSceneNodeId? \| rootComposeSceneId?, parentId?, boneAttachment?, place? }`). `place: true` marks a fresh placement from the library: the payload first gets unique variable / trigger names and the project themes' looks and frames (`presets/placement.ts` `placeFresh` → `@vspark/shared/placement`, see [composites.md](composites.md#placement-defaults)); paste and duplicate omit it. Returns the newly minted root id and `rootIds` (all top-level elements). Accepts both `vspark.preset.v1` and `v2`. |
 
 **Paste-onto-bone**: `instantiate` accepts a `boneAttachment` target field. When set, the root scene node is created as a child of `parentId` (typically the VRM avatar) with that bone name, so a user can paste a sword preset onto a hand bone in the scene tree.
 

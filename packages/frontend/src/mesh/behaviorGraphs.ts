@@ -45,8 +45,11 @@ const owns = (behaviorId: string) => (g: RawLogic | undefined) =>
 /** The graph a behavior owns, in runtime form (undefined when missing). */
 export function useBehaviorGraph(behaviorId: string): LogicRecord | undefined {
   const col = useCollection<RawLogic>('logic');
-  return useMeshSelector(col, '**', (c) =>
-    logicRecordOf(c.all().find(owns(behaviorId)))
+  return useMeshSelector(
+    col,
+    '**',
+    (c) => logicRecordOf(c.all().find(owns(behaviorId))),
+    { deps: [behaviorId] }
   );
 }
 

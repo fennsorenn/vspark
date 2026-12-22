@@ -13,9 +13,8 @@ import type { GraphDescriptor } from '@vspark/shared/signal';
  * The rule set is exposed as a `settings` (Settings) node
  * reading the behavior's `limits` field and wired into the Expression Limits
  * node — so the input is visible on the graph, not pulled from config behind the
- * node's back. The interceptor registration (scene-node binding + priority) is
- * wired out-of-band by the manager via `OnBlendshapesBroadcast.register`,
- * mirroring the manual calibration behavior.
+ * node's back. The interceptor node joins the behavior's scene node chain at its
+ * priority itself (the graph's host), as in the manual calibration behavior.
  *
  * Priority 5 matches the manual-calibration default: the limiter is a corrective
  * pass, so anything a user adds later at a higher priority runs first and the
@@ -59,6 +58,14 @@ export const BLENDSHAPE_LIMITER_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'intercept',
+      toPort: 'node',
+      kind: 'value',
+    },
     // Event: intercept trigger → terminal trigger
     {
       fromNodeId: 'intercept',

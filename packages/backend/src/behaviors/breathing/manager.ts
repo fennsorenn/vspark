@@ -1,6 +1,5 @@
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
-import { Clock } from '../../signal/nodes/clock.js';
 import {
   behaviorContextConfig,
   behaviorDescriptorToRun,
@@ -10,6 +9,8 @@ import { broadcastBus } from '../../broadcast/bus.js';
 import type { GraphDescriptor } from '@vspark/shared/signal';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 @BehaviorKind({
   kind: 'breathing',
@@ -25,11 +26,7 @@ export class BreathingManager {
   private readonly descriptors = new Map<string, GraphDescriptor>();
   private readonly nodeStates = new Map<string, Map<string, unknown>>();
   private readonly behaviorNodeIds = new Map<string, string>();
-  private readonly behaviorConfigs = new Map<
-    string,
-    Record<string, unknown>
-  >();
-  private readonly cleanups = new Map<string, Array<() => void>>();
+  private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
 
   // ── graph management ───────────────────────────────────────────────────────
 
@@ -57,30 +54,6 @@ export class BreathingManager {
       'scene_node'
     );
 
-    const fns: Array<() => void> = [];
-
-    // Attach clock nodes so they fire on their own timer (tick-driven, independent of tracking).
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind === 'clock') {
-        const defaultHz =
-          (nodeDef.defaultConfig?.hz as number | undefined) ?? 30;
-        fns.push(
-          Clock.attach(
-            nodeDef.id,
-            defaultHz,
-            (gId) => {
-              const state = this.nodeStates.get(behaviorId)?.get(gId) as
-                | { hz?: number }
-                | undefined;
-              return state?.hz ?? defaultHz;
-            },
-            (gId, port, value) => graph.fire(gId, port, value)
-          )
-        );
-      }
-    }
-
-    this.cleanups.set(behaviorId, fns);
     return graph;
   }
 
@@ -111,26 +84,7 @@ export class BreathingManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   // ── component lifecycle ────────────────────────────────────────────────────
@@ -144,8 +98,6 @@ export class BreathingManager {
 
   stop(behaviorId: string): void {
     if (!this.graphs.has(behaviorId)) return;
-    for (const fn of this.cleanups.get(behaviorId) ?? []) fn();
-    this.cleanups.delete(behaviorId);
     // Release the nodes' own resources (timers etc.) before dropping it.
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);
@@ -187,6 +139,8 @@ export class BreathingManager {
         this.stop(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

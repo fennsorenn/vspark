@@ -24,6 +24,7 @@ import {
   setApiControllerManager,
   setWsSync,
 } from './routes/index.js';
+import { refreshAllBehaviorManagers } from './behaviors/refresh.js';
 import { initUpdateChecker, getInstallDir } from './routes/update.js';
 import { WSSync } from './ws/index.js';
 import { VmcManager } from './behaviors/vmc_receiver/manager.js';
@@ -579,16 +580,6 @@ async function start() {
     }
   });
 
-  function mapRow(r: Record<string, unknown>) {
-    return {
-      id: r.id as string,
-      nodeId: r.node_id as string,
-      kind: r.kind as string,
-      enabled: (r.enabled as number) === 1,
-      config: JSON.parse((r.config as string) || '{}'),
-    };
-  }
-
   // Behaviors' stored graphs first: create missing ones and regenerate
   // unmodified ones whose template changed, so the managers below start from
   // current graphs. See dev-notes/modules/component-managers.md.
@@ -596,58 +587,11 @@ async function start() {
     await import('./behaviors/graphLifecycle.js');
   behaviorGraphLifecycle.bootSync();
 
-  // Start receivers for any components that were persisted
-  const vmcRows = getDb()
-    .prepare(
-      "SELECT * FROM behaviors WHERE kind IN ('vmc_receiver', 'vmc_receiver_2d', 'learned_tracker')"
-    )
-    .all() as Record<string, unknown>[];
-  vmcManager.syncBehaviors(vmcRows.map(mapRow));
-
-  const ifacialMocapRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'ifacialmocap_receiver'")
-    .all() as Record<string, unknown>[];
-  ifacialMocapManager.syncBehaviors(ifacialMocapRows.map(mapRow));
-
-  const breathingRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'breathing'")
-    .all() as Record<string, unknown>[];
-  breathingManager.syncBehaviors(breathingRows.map(mapRow));
-
-  const manualCalibrationRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'manual_calibration'")
-    .all() as Record<string, unknown>[];
-  manualCalibrationManager.syncBehaviors(manualCalibrationRows.map(mapRow));
-
-  const poseStylizerRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'pose_stylizer'")
-    .all() as Record<string, unknown>[];
-  poseStylizerManager.syncBehaviors(poseStylizerRows.map(mapRow));
-
-  const blendshapeLimiterRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'blendshape_limiter'")
-    .all() as Record<string, unknown>[];
-  blendshapeLimiterManager.syncBehaviors(blendshapeLimiterRows.map(mapRow));
-
-  const emotionDetectionRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'emotion_detection'")
-    .all() as Record<string, unknown>[];
-  emotionDetectionManager.syncBehaviors(emotionDetectionRows.map(mapRow));
-
-  const lipsyncRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'lipsync_processor'")
-    .all() as Record<string, unknown>[];
-  lipsyncManager.syncBehaviors(lipsyncRows.map(mapRow));
-
-  const trackingRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'mediapipe_tracker'")
-    .all() as Record<string, unknown>[];
-  trackingManager.syncBehaviors(trackingRows.map(mapRow));
-
-  const apiControllerRows = getDb()
-    .prepare("SELECT * FROM behaviors WHERE kind = 'api_controller'")
-    .all() as Record<string, unknown>[];
-  apiControllerManager.syncBehaviors(apiControllerRows.map(mapRow));
+  // Start the behaviors of the active projects: the same queries as every
+  // later refresh (one kind → manager list, in behaviors/refresh.ts). Boot
+  // used to repeat them without the active-project filter, so an inactive
+  // project's receivers bound their ports on every start.
+  refreshAllBehaviorManagers();
 
   // PORT override lets two instances run on one box (multiplayer testing).
   const port = PORT;
