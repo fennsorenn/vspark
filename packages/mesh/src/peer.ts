@@ -2468,6 +2468,7 @@ export class MeshPeer implements PeerCore {
         continue; // snapshot doc fails validation — skip it
       }
       const v = d.v ?? { t: 0, c: 0, n: senderId };
+      this.yieldStaleRuntime(entry, senderId, col, d);
       const meta = { origin: senderId, channel: col.retainedChannel };
       const applied = (
         change: ReturnType<AnyCollection['applyOp']>,
@@ -2567,11 +2568,14 @@ export class MeshPeer implements PeerCore {
    *  source: drop it here, locally, without a tombstone (a later upsert of
    *  any stamp brings it back) and without relaying anything.
    *
-   *  Kept: documents outside the subscription's scope, those the sender is
-   *  not a source for, those this peer decides, those another active
-   *  subscription leg serves from a different peer, our own presence (we
-   *  publish it again), and anything changed after the subscription went out
-   *  (a write of ours in flight). **Decided** (user, 2026-12-22), marked for
+   *  Kept: everything `heldFromSender` says the sender doesn't answer for —
+   *  documents outside the subscription's scope, those the sender is not a
+   *  source for, those this server or its participants wrote, those another
+   *  active subscription leg serves from a different peer, our own presence
+   *  (we publish it again), and anything changed after the subscription
+   *  went out (a write of ours in flight). A runtime document the snapshot
+   *  does carry replaces ours even when ours is stamped newer
+   *  (`yieldStaleRuntime`). **Decided** (user, 2026-12-22), marked for
    *  observation — see dev-notes/modules/mesh.md "Resubscribe drops runtime
    *  documents". */
   private dropAbsentRuntime(
@@ -2582,22 +2586,10 @@ export class MeshPeer implements PeerCore {
     const present = new Set(msg.docs.map((d) => `${d.rtype}\0${d.id}`));
     const drops: { col: AnyCollection; id: string }[] = [];
     for (const [rtype, col] of this.collections) {
-      const channel = col.retainedChannel;
-      if (!channel) continue;
-      const props = this.channels.get(channel);
-      if (!props?.retained || props.ack) continue;
-      if (!this.channelOk(entry.sub, channel, col)) continue;
+      if (!this.isRuntimeIn(entry, col)) continue;
       for (const id of col.replica.ids()) {
         if (present.has(`${rtype}\0${id}`)) continue;
-        const key = makeKey(rtype, id);
-        if (!subscriptionMatches(entry.sub, key, this.index.isDescendant))
-          continue;
-        if (!this.isSourceFor(senderId, rtype, id)) continue;
-        if (this.authoredHere(col, id)) continue;
-        if (this.heldPresence.has(`${rtype}\0${id}`)) continue;
-        const newest = col.replica.newestStamp(id);
-        if (newest && compareHLC(newest, entry.sentAt) > 0) continue;
-        if (this.servedElsewhere(entry, rtype, id)) continue;
+        if (!this.heldFromSender(entry, senderId, col, id)) continue;
         drops.push({ col, id });
       }
     }
@@ -2609,16 +2601,74 @@ export class MeshPeer implements PeerCore {
     }
   }
 
-  /** Is (col, id) state this peer decides and wrote (itself or, on a
-   *  server, one of its own participants)? Its lifetime is ours, whatever a
-   *  source we read from says. `authorityFor` alone can't tell: a document
-   *  we only read from someone answers 'self' too. */
+  /** Is `col` runtime state (its retained channel is retained without
+   *  authority acks) that `entry`'s subscription carries? */
+  private isRuntimeIn(entry: OutSub, col: AnyCollection): boolean {
+    const channel = col.retainedChannel;
+    if (!channel) return false;
+    const props = this.channels.get(channel);
+    if (!props?.retained || props.ack) return false;
+    return this.channelOk(entry.sub, channel, col);
+  }
+
+  /** Is our copy of runtime document (col, id) one this peer holds only
+   *  because `senderId` served it — so `senderId`'s snapshot answers for it?
+   *  The caller has checked `isRuntimeIn`. False for documents outside the
+   *  leg's scope, those the sender is no source for, our own (`authoredHere`)
+   *  and our own presence, anything changed after the subscription went out
+   *  (a write of ours in flight), and documents another active leg serves. */
+  private heldFromSender(
+    entry: OutSub,
+    senderId: string,
+    col: AnyCollection,
+    id: string
+  ): boolean {
+    const rtype = col.rtype;
+    const key = makeKey(rtype, id);
+    if (!subscriptionMatches(entry.sub, key, this.index.isDescendant))
+      return false;
+    if (!this.isSourceFor(senderId, rtype, id)) return false;
+    if (this.authoredHere(col, id)) return false;
+    if (this.heldPresence.has(`${rtype}\0${id}`)) return false;
+    const newest = col.replica.newestStamp(id);
+    if (newest && compareHLC(newest, entry.sentAt) > 0) return false;
+    return !this.servedElsewhere(entry, rtype, id);
+  }
+
+  /** Did this server, or one of its own participants, write (col, id)? Its
+   *  root stamp says who created (or last replaced) it. Runtime state lives
+   *  as long as its writer runs, so whatever the source we read from says,
+   *  and whoever decides writes to it — a collab author that granted us a
+   *  write on its scene decides the runtime state our graphs write there —
+   *  our own copy stands. Never true on a participant (a tab): its server
+   *  holds what it wrote, and a tab write in flight is kept by `sentAt`. */
   private authoredHere(col: AnyCollection, id: string): boolean {
-    if (this.authorityFor(col, id) !== 'self') return false;
+    if (this.upstream) return false;
     const n = col.replica.rootStamp(id)?.n;
     return (
       n !== undefined && (n === this.id || participantServer(n) === this.id)
     );
+  }
+
+  /** Before a snapshot document is applied: if it is runtime state we hold
+   *  only from `senderId` and our copy carries a newer stamp than the
+   *  snapshot's, our copy is from before the sender restarted (with a clock
+   *  now behind it) — the snapshot is the sender's whole state, so forget our
+   *  stamps and let it apply. */
+  private yieldStaleRuntime(
+    entry: OutSub,
+    senderId: string,
+    col: AnyCollection,
+    d: SubOkMsg['docs'][number]
+  ): void {
+    if (!col.replica.has(d.id) || !this.isRuntimeIn(entry, col)) return;
+    let snap: HLC = d.v ?? { t: 0, c: 0, n: senderId };
+    for (const pv of Object.values(d.paths ?? {}))
+      if (compareHLC(pv, snap) > 0) snap = pv;
+    const held = col.replica.newestStamp(d.id);
+    if (!held || compareHLC(held, snap) <= 0) return;
+    if (!this.heldFromSender(entry, senderId, col, d.id)) return;
+    col.replica.forgetStamps(d.id);
   }
 
   /** Does an active leg to a peer other than `entry`'s cover (rtype, id),

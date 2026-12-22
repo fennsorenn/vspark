@@ -263,6 +263,15 @@ export class Replica<T extends object> {
     return { op: 'remove', id, ...metaFields(meta), dropped: true };
   }
 
+  /** Forget `id`'s stamps (root, fields) but keep its value, so the next
+   *  upsert of any stamp replaces it. Used when the source this peer got a
+   *  runtime document from answers for it with a copy stamped older than
+   *  ours (MeshPeer.yieldStaleRuntime). */
+  forgetStamps(id: string): void {
+    this.rootStamps.delete(id);
+    this.pathStamps.delete(id);
+  }
+
   // --- ephemeral writes --------------------------------------------------------
 
   ephemeral(

@@ -799,14 +799,27 @@ when all of these hold:
   containment index, as the snapshot's tombstones are scope-filtered);
 - the sender is a source for it (`isSourceFor`: it granted us read on it, or is
   a participant of that grantor) — a peer only answers for what it serves;
-- it is not ours (`authoredHere`: we decide it and its root stamp is ours or one
-  of our participants');
+- it is not ours (`authoredHere`: on a server, its root stamp is this server's
+  or one of its participants', whoever decides writes to it — so a collab
+  mounting server keeps the runtime state its graphs wrote under the author's
+  write grant when the author restarts; never true on a tab, whose server holds
+  what it wrote);
 - it is not our own presence document (`heldPresence`; we publish it again);
 - nothing changed it after the subscription went out: its newest stamp is not
   newer than the leg's `sentAt` (our clock when the `sub` was sent), so a write
   of ours in flight survives a snapshot taken before the source saw it;
 - no other active leg, to a different peer that is also a source for it, covers
   it (that peer may still hold it).
+
+The same conditions (`heldFromSender`) decide a runtime document the snapshot
+**does** carry when our copy is stamped newer than the snapshot's (root and
+field stamps): our copy is from before the sender restarted with a clock behind
+it, so `yieldStaleRuntime` forgets our stamps (`Replica.forgetStamps`, the value
+stays) and the snapshot's copy applies. Observers see an `upsert`, not a removal.
+Before this, LWW kept the stale copy of fixed-id runtime documents
+(`audio_route`, `video_route`, `server_status`, `plugin`, runtime overrides,
+data fields) when the restarted server republished them before the snapshot.
+Committed collections still reconcile by plain LWW.
 
 All drops are decided before any is applied, so a child whose scope hangs off a
 dropped parent is still matched. A drop (`Collection.dropLocal` →
@@ -824,6 +837,10 @@ Known limits (descriptive):
 - **Not relayed.** A server that drops a collab author's runtime documents after
   the author restarts doesn't tell its own tabs: they keep those documents until
   they resubscribe themselves. Open — needs a decision on a wire-level drop.
+- **Not re-sent to the restarted author.** What a mounting server (or share
+  receiver with write rights) wrote in the author's scope is kept on that
+  server, but nothing sends it to the restarted author again, so the author and
+  its tabs lack it until the server writes it again. This predates the drop.
 - **Overlapping sources keep.** When two active sources both grant read on a
   document (e.g. two servers granting `live` `'*'`), the peer can't tell which
   one holds it, so the other's active leg keeps it. In vspark's topology a tab's
@@ -834,12 +851,15 @@ Inventory of the runtime collections (`packages/shared/src/models.ts`; plugins
 add none: `packages/plugin-sdk` declares no collections or channels, and
 `plugins/` holds only the registry). "Right" is this lane's assessment
 (inferred, 2026-12-23), not a user decision; nothing found was designed to rely
-on surviving a restart, but the rows marked **watch** have a visible effect
+on surviving a restart of the server that wrote it — runtime state a mounting
+server wrote in a collab author's scope does rely on surviving the *author's*
+restart, which the root-stamp check keeps (second row) — but the rows marked **watch** have a visible effect
 worth checking:
 
 | rtype | written by | after the server restarts, an open tab… | right? |
 |---|---|---|---|
 | `spawn` | server graphs (`spawn_clip`) | stops drawing the old copies | yes, the target case |
+| *`spawn`, `runtime_override`, `data_field`, `server_status` written by a collab mounting server or a share receiver inside the author's scope* | the mounting / receiving server's graphs (on a mounted scene's nodes) | when the **author** restarts, the mounting server keeps them (`authoredHere`); its tabs keep them; the author and its tabs lack them until rewritten | yes — **watch**: before the root-stamp check the mounting server dropped them, and `SpawnManager._endWhere` then ended still-running spawns; the author side not getting them back is the "Not re-sent" limit above |
 | `runtime_override` | server graphs | shows the saved values until graphs override again | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source |
 | `data_field` | server graphs | loses the published fields until republished | yes — **watch**: feed templates/widgets show their empty state until the graph fires again |
 | `server_status` | server producers | loses statuses until producers publish again (capabilities come at boot) | yes; statuses of things that no longer run go away |

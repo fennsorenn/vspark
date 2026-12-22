@@ -231,6 +231,47 @@ describe('resubscribe drops runtime documents', () => {
     }
   });
 
+  it('a runtime doc the restarted author republished with a clock behind takes the snapshot’s value', async () => {
+    const t = await topology();
+    try {
+      t.a.collection<Doc>('live').create({ id: 'r1', x: 1 });
+      await t.flush();
+      const changes: AppliedChange<Doc>[] = [];
+      t.b.collection<Doc>('live').observe('**', (ch) => changes.push(ch));
+      await t.restartA(
+        (a) => a.collection<Doc>('live').create({ id: 'r1', x: 5 }),
+        () => Date.now() - 60_000
+      );
+      expect(t.b.collection<Doc>('live').get('r1')).toMatchObject({ x: 5 });
+      expect(t.a.collection<Doc>('live').get('r1')).toMatchObject({ x: 5 });
+      // Replaced in place: listeners see an update, not a removal.
+      expect(t.removes).toHaveLength(0);
+      expect(changes.map((c) => c.op)).toEqual(['upsert']);
+      // Later writes from the author apply again.
+      t.a.collection<Doc>('live').set('r1', 'x', 6);
+      await t.flush();
+      expect(t.b.collection<Doc>('live').get('r1')).toMatchObject({ x: 6 });
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a persisted doc with a newer held stamp keeps LWW against the snapshot', async () => {
+    const t = await topology();
+    try {
+      t.a.collection<Doc>('note').create({ id: 'n1', x: 1 });
+      await t.flush();
+      await t.restartA((a) =>
+        a
+          .collection<Doc>('note')
+          .put({ id: 'n1', x: 9 }, { v: { t: 1, c: 0, n: 'A' } })
+      );
+      expect(t.b.collection<Doc>('note').get('n1')).toMatchObject({ x: 1 });
+    } finally {
+      t.close();
+    }
+  });
+
   it('a persisted doc missing from the snapshot keeps today’s behaviour (kept)', async () => {
     const t = await topology();
     try {
@@ -245,7 +286,8 @@ describe('resubscribe drops runtime documents', () => {
   });
 
   it('a doc this peer decides is kept', async () => {
-    // A lets B read `live` only, so B decides its own `live` docs.
+    // A lets B read `live` only, so B decides its own `live` docs (the
+    // collab shape, where A decides them, is the next test).
     const t = await topology({ aLive: READ });
     try {
       t.b.collection<Doc>('live').create({ id: 'mine', x: 1 });
@@ -254,6 +296,40 @@ describe('resubscribe drops runtime documents', () => {
       await t.restartA();
       expect(t.b.collection<Doc>('live').get('mine')).toMatchObject({ x: 1 });
       expect(t.b.collection<Doc>('live').get('theirs')).toBeUndefined();
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a doc this server wrote under a write grant from the restarted peer is kept', async () => {
+    // The collab shape: A grants B create/update/delete on `live`, so A
+    // decides B's writes there — but B wrote them and B still runs.
+    const t = await topology();
+    try {
+      const live = t.b.collection<Doc>('live');
+      live.create({ id: 'mine', x: 1 });
+      t.a.collection<Doc>('live').create({ id: 'theirs', x: 1 });
+      await t.flush();
+      expect(t.a.collection<Doc>('live').get('mine')).toMatchObject({ x: 1 });
+      await t.restartA();
+      expect(live.get('mine')).toMatchObject({ x: 1 });
+      expect(live.get('theirs')).toBeUndefined();
+      expect(t.removes.map((r) => r.id)).toEqual(['theirs']);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a doc one of this server’s participants wrote is kept', async () => {
+    const t = await topology();
+    try {
+      const live = t.b.collection<Doc>('live');
+      // As a tab of B's write would land on B: root stamp from `B#tab`.
+      live.put({ id: 'tabs', x: 1 }, { v: { t: 1, c: 0, n: 'B#tab' } });
+      await t.flush();
+      await t.restartA();
+      expect(live.get('tabs')).toMatchObject({ x: 1 });
+      expect(t.removes).toHaveLength(0);
     } finally {
       t.close();
     }
@@ -351,6 +427,29 @@ describe('resubscribe drops runtime documents', () => {
       expect(wrote).toBe(true);
       expect(t.b.collection<Doc>('live').get('p1')).toMatchObject({ x: 1 });
       expect(t.a.collection<Doc>('live').get('p1')).toMatchObject({ x: 1 });
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a write to a present doc made after the subscription went out wins over the snapshot', async () => {
+    const t = await topology();
+    try {
+      t.a.collection<Doc>('live').create({ id: 'r1', x: 1 });
+      await t.flush();
+      let wrote = false;
+      await t.restartA((a) => {
+        a.collection<Doc>('live').create({ id: 'r1', x: 5 });
+        t.onSub = () => {
+          if (wrote) return;
+          wrote = true;
+          t.b.collection<Doc>('live').set('r1', 'x', 7);
+        };
+      });
+      t.onSub = undefined;
+      expect(wrote).toBe(true);
+      expect(t.b.collection<Doc>('live').get('r1')).toMatchObject({ x: 7 });
+      expect(t.a.collection<Doc>('live').get('r1')).toMatchObject({ x: 7 });
     } finally {
       t.close();
     }
