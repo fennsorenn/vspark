@@ -150,3 +150,9 @@ R5. **3D feeds** (P#6).
 R6. Layers inside a hidden group are invisible but can still be clicked and selected in
    the editor (not fixed: hit testing only checks a layer's own flag).
 R7. Video and audio layers inside a hidden group keep playing, with audio, as before.
+
+## To observe over time
+
+O1. Dropping runtime documents on resubscribe (P#2 decision 4A). Watch for runtime state
+    that disappears after a reconnect when it should have stayed: graph overrides, live
+    values, spawns, and anything plugins keep on runtime channels.

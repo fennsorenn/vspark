@@ -278,3 +278,21 @@ Correction to the earlier audit: the iFacialMocap `invert*` ports are used
   - `ComposeLayerStack.tsx:1198` looks the scene row up in `useComposeLayers()`, which
     filters out `compose_scene` rows.
   - So `sceneRow` is always undefined, and `InheritColours` gets no choice.
+
+### Round 2 decisions (user, 2026-12-22)
+
+- **P#1, deleting a mounted collab scene:** **Decided:** deleting a mounted scene on the
+  collaborator's side only removes it from the local project. The author's grant stays,
+  and the collaborator can add the scene again for as long as the author doesn't
+  withdraw the grant. How the grant and the local removal are built is being worked out.
+- **S#11, spot lights:** **Decided:** A. Migrated spot lights keep their position. The
+  user expects no tester project to use spot lights.
+- **P#2, stopping a spawn:** **Decided:**
+  - stopping the source clip ends its copies, and switching a project off ends its
+    copies;
+  - a spawn gets an optional timeout;
+  - a warning shows when the wired clip loops and no timeout is set, because looping
+    clips aren't what spawn is meant for.
+- **P#2, stale copies after a server restart:** **Decided:** A, in the mesh core. When a
+  tab resubscribes, it drops runtime documents that the snapshot no longer has. **Marked
+  for observation:** the user expects it may have side effects on other projects.
