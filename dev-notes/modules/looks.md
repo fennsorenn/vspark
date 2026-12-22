@@ -139,7 +139,9 @@ looks generated from that setting's `TemplatePreset`s (still declared in
 - Frontend: `WidgetLookSection.tsx`; `CompositeSettings.tsx` hides the look-value
   settings in look mode (the look's vars replace them); `useLookCode` in `LookView`;
   the Viewport `FeedCanvasNode` renders 3D widgets through the look;
-  `withThemeDefaults` in `compositeModel` `placeComposite` applies theme defaults on
+  `withThemeDefaults` (`@vspark/shared/placement`, applied by the backend on
+  `POST /api/presets/instantiate` with `place: true` since `1c8a50db`; see
+  [composites.md](composites.md#placement-defaults)) applies theme defaults on
   placement only (not on paste / duplicate). `LookVarsEditor` groups are foldable.
 - Look values editor (`LookVarsEditor.tsx`): a value not set on the level being
   edited (element / look / theme) is drawn paler (label `#777`, control at opacity
@@ -167,7 +169,9 @@ not yet merged into `dev`.
   themes name a default frame per widget type. `defaultWidgetFrameFor(type, themes)`
   gives the topmost theme's `<type>_frame`, else `null`. Widgets do not fall back to
   `feed_frame`; that slot stays for plain feed layers created from the Feed tile.
-  `withThemeDefaults` in `compositeModel.ts` (placement from the Create palette only)
+  `withThemeDefaults` (`@vspark/shared/placement`; on a fresh placement — the Create
+  palette or the assistant's `instantiate_preset` of a library preset — applied by
+  the backend)
   sets `config.frame` on the widget's panel layer from it, unless the preset already
   framed that layer, next to setting the default look.
 - **Known limit:** a default slot names only a look id (`{ id, vars: {} }`), no

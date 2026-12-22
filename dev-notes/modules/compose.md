@@ -83,7 +83,7 @@ Keys are generated in exactly four places: `commitLayerCreate` / `orderKeyForInd
 
 Reordering UI: **drag-and-drop in the compose tree is primary** (see "Tree drag-and-drop"); the **Stack order** section of the properties panel has Back / Backward / Forward / Front buttons (`vs-layer-order-back` / `-backward` / `-forward` / `-front`) as the precision path. Both re-key only the moved layer. There are no numeric order inputs and no per-row nudge buttons.
 
-`fracIndex` was written and unit-tested long before it was used — it shipped with the permissioned-sync-mesh design and was then *unreachable*: absent from `@vspark/shared`'s package.json exports map, the frontend tsconfig paths, and the vite/vitest aliases. Adopting it meant wiring all four (`035ab5a`). If you add a shared submodule, that is the checklist.
+`fracIndex` was written and unit-tested long before it was used — it shipped with the permissioned-sync-mesh design and was then *unreachable*: absent from `@vspark/shared`'s package.json exports map, the frontend tsconfig paths, and the vite/vitest aliases. Adopting it meant wiring all four (`035ab5a`). The full checklist for a new shared subpath is longer — see [shared-types.md](shared-types.md#adding-a-subpath).
 
 > **Historical — three successive ordering models. An old comment describing either of the first two is stale, not a design note.**
 >

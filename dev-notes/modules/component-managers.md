@@ -19,12 +19,17 @@ DB behaviors row (+ its stored graph: logic row, owner_kind 'behavior')
       changed structurally (behaviorDescriptorToRun + programChanged)
   → graph runs; nodes call setState(nodeId, state)
     → engine routes DURABLE nodes to the manager's persist callback
-      → manager writes state into config._nodeState namespace in DB
+      → manager calls persistBehaviorNodeState (behaviors/nodeState.ts):
+        config._nodeState.<nodeId> written through the mesh (undo: false)
     → engine keeps every other node's state in the graph's scratch map
   → on restart: syncBehaviors() restores durable state via getState callbacks
 ```
 
 State lives in `config._nodeState[nodeId]` so it survives restarts without a separate DB column.
+
+**Node state goes through the mesh** (commit `9f03c0bf`, branch `bugfix/core-audit-bugs`). One helper, `persistBehaviorNodeState(behaviorId, nodeId, state)` in `behaviors/nodeState.ts`, writes `config._nodeState.<nodeId>` on the `behavior` mesh collection with `undo: false` (the graph's record, not a user edit). A node id containing a dot cannot be addressed as one path segment, so the whole `_nodeState` map is written then. Without a mesh store (bare test contexts) it falls back to an SQL update of the row. It replaced nine per-manager `UPDATE behaviors SET config` writes that bypassed the mesh, so the replica kept the older config and the next settings edit from a tab saved it over the row — a calibration capture was lost. The managers leave `_nodeState` out of their rebuild check, so this write does not restart the graph. **Decided (user, 2026-12-22):** option B of the audit's bug #2 — node state stays in the behavior config and goes through the mesh, so presets keep carrying calibration. (Logic graphs still persist into their own `logic.node_state` column, see [project-graphs.md](project-graphs.md).)
+
+**Graph host.** Managers build their graph with the host `{ sceneNodeId }` (the behavior's scene node) as the last argument of `SignalGraph.fromDescriptor`. Clocks, pose / blendshape interceptor entries and the ARKit tap hook themselves in on bind and leave on dispose — managers no longer wire them by kind (commit `aece7b85`). **Decided (user, 2026-12-22):** boundary nodes register themselves rather than managers wiring them by kind. See [signal-graph.md](signal-graph.md) → *Boundary nodes hook themselves in*.
 
 Teardown and rebuild call `SignalGraph.dispose()` (each node's `unbind`), so nodes that hold resources — the combo nodes' timers, `set_data` entries — release them. Before Phase 4 no behavior manager disposed its graphs.
 
@@ -108,14 +113,15 @@ closed an import cycle through the node registry — hence
 
 | Manager | On a stored-graph change |
 |---|---|
-| Breathing, Lipsync, ManualCalibration, PoseStylizer, BlendshapeLimiter | `stop` + `start` (clock / interceptor registrations re-made from the new descriptor; bus slot dropped and re-created on the next frame) |
+| Breathing, Lipsync, ManualCalibration, PoseStylizer, BlendshapeLimiter | `stop` + `start` (the new graph's clocks / interceptor entries hook themselves in on bind; bus slot dropped and re-created on the next frame) |
 | ApiController | graph disposed and rebuilt, bus slot released (`broadcastBus.removeBehavior`), current blendshapes re-fired through the new graph; the REST state (queue, weights) is kept |
 | Tracking (MediaPipe) | `rebuild`: graph swapped, tracking state kept (an edit is not a tracking loss) |
-| VMC, iFacialMocap | `rebuildGraph`: graph + interceptor registrations swapped, the UDP subscription, connection and tracking state kept — the packet handler fires into `this.graphs.get(id)` at packet time, not a captured graph |
+| VMC, iFacialMocap | `rebuildGraph`: graph swapped (its boundary nodes re-register on bind), the UDP subscription, connection and tracking state kept — the packet handler fires into `this.graphs.get(id)` at packet time, not a captured graph |
 
 Live data still enters by **node id** (`vmc`, `ifm`, `mp_source`,
-`lipsync_src`, `api_src`, interceptors by kind): deleting or renaming a source node in
-the editor silences that input.
+`lipsync_src`, `api_src`): deleting or renaming a source node in the editor silences
+that input. Interceptor and tap entry nodes register themselves, so they work under any
+node id.
 
 ### Lifecycle — `behaviors/graphLifecycle.ts`
 
@@ -219,13 +225,13 @@ vmc_packet_source → rhylive_bone_mapper → body_calibration → arm_ik_calibr
 
 **Grace period** is read per-sweep via `trackingGraceMs(sceneNodeId, fallbackMs)` from [`behaviors/tracking_grace.ts`](../../packages/backend/src/behaviors/tracking_grace.ts) — the avatar node's `properties.trackingGracePeriod`, shared with `mediapipe_tracker` and the extension point for any future tracking source. The old per-behavior `poseTimeout` config field is gone (migration 035).
 
-**Interceptors**: `OnPoseBroadcast` nodes from other behaviors (breathing, manual_calibration, pose_stylizer) are registered into the VMC graph's interceptor chain. Cleanup callbacks are stored per receiver so they're removed on stop.
+**Interceptors**: the manager does not wire interceptors. An `on_pose_broadcast` / `on_blendshapes_broadcast` node in any behavior graph on the avatar joins that avatar's chain itself on bind (until `aece7b85` each manager looped over its descriptor and registered them by kind).
 
 **VRM skeleton loading**: On start, parses the node's `.vrm`/`.glb` file to extract the humanoid bone hierarchy (used by `arm_ik_calibration` for forward kinematics). See `vrm/skeleton.ts`.
 
 **Manual triggers**: `fireGraphEvent(behaviorId, nodeId, port)` — used by calibration buttons in the UI via `POST /api/signal/graphs/:id/fire` (substrate monitoring route, unchanged).
 
-**Re-sync covers every kind**: `refreshVmc()` (the mesh tap's re-sync) and the startup query in `index.ts` select `vmc_receiver`, `vmc_receiver_2d` **and** `learned_tracker` rows — it used to select only the 3D kind, so any behavior write stopped every 2D receiver until restart. `routes/signal.ts` also strips the `vmc-pipeline-2d:` and `learned-tracker:` prefixes (2D node states and calibration fires used the wrong behavior id before the 2D prefix was added). A new kind run by this manager needs adding to all three lists.
+**Re-sync covers every kind**: `refreshVmc()` (the mesh tap's re-sync; boot runs the same path through `refreshAllBehaviorManagers()`, see *Adding a new manager*) selects `vmc_receiver`, `vmc_receiver_2d` **and** `learned_tracker` rows — it used to select only the 3D kind, so any behavior write stopped every 2D receiver until restart. `routes/signal.ts` also strips the `vmc-pipeline-2d:` and `learned-tracker:` prefixes (2D node states and calibration fires used the wrong behavior id before the 2D prefix was added). A new kind run by this manager needs adding to both lists (`refresh.ts` and `routes/signal.ts`; boot had a third, hand-written query in `index.ts` until `1a72d867`).
 
 **Learned Tracking** (`learned_tracker`): same `VMC_PIPELINE_TEMPLATE` under graph prefix `learned-tracker:`, default port `LEARNED_TRACKER_PORT` = 39541. `syncBehaviors` additionally calls `_applyRuntime`, which keeps one `LearnedRuntime` per behavior and hands it camera, port, runtime dir and the avatar's model file path; `stopReceiver` stops it. `refreshLearnedRuntimes()` (registered via `onRuntimeInstalled`) re-applies every runtime after the runtime download finishes, so they restart on the downloaded copy. Runtime state is published as `runtime` on the behavior's tracking status. Details: [learned-tracker.md](learned-tracker.md).
 
@@ -233,7 +239,7 @@ vmc_packet_source → rhylive_bone_mapper → body_calibration → arm_ik_calibr
 
 ## IFacialMocapManager — `ifacialmocap_receiver/manager.ts`
 
-ARKit face tracking from the iFacialMocap iOS app. Built deliberately parallel to `VmcManager` — same graph lifecycle, same `_nodeState` persistence, same interceptor registration, same `server_status` tracking documents (`connected` / `tracking`, via `publishTracking`), same broadcast-bus slot semantics, same shared UDP socket pool.
+ARKit face tracking from the iFacialMocap iOS app. Built deliberately parallel to `VmcManager` — same graph lifecycle, same `_nodeState` persistence (`persistBehaviorNodeState`), same `server_status` tracking documents (`connected` / `tracking`, via `publishTracking`), same broadcast-bus slot semantics, same shared UDP socket pool.
 
 **Input**: plain-text UDP datagrams on a configurable port (default 49983)
 **Output**: `vmc_pose` and `vmc_blendshapes` WebSocket broadcasts
@@ -274,6 +280,8 @@ Procedural sine-wave breathing published as an additive pose source through the 
 **Graph descriptor** (`breathing/graph.ts`): the older "fake `behavior_config` (now `settings`) literal helpers" for bone names / mode / priority / blend mode have been dropped — those now live as per-port `defaultConfig` on the consuming nodes (see the engine auto-fallback note below). Only the two amplitude `settings` nodes remain, because they need to track live user edits.
 
 **Live config plumbing**: the manager injects `_settings` into the graph runtime so the `settings` nodes can resolve their dotted field paths against the current row.
+
+**Clock**: the graph's `clock` ticks by itself from bind to dispose and re-reads its `hz` before each tick; the manager used to attach it (`Clock.attach`, removed in `aece7b85`).
 
 ---
 
@@ -374,12 +382,12 @@ REST-driven driver for VRM avatars: external clients PUT an animation queue or b
 
 ## ManualCalibrationManager — `manual_calibration/manager.ts`
 
-Pose interceptor for manually fine-tuning an avatar's pose with a per-bone, per-axis euler **multiplier + offset**. It is the **second interceptor-registering manager** alongside `VmcManager` — instead of attaching clocks/sources, it registers its graph's `on_pose_broadcast` node into the interceptor chain, so it only acts when *some other* producer (VMC, tracking, etc.) broadcasts a pose for that avatar's scene node.
+Pose interceptor for manually fine-tuning an avatar's pose with a per-bone, per-axis euler **multiplier + offset**. It has no source of its own: its graph's `on_pose_broadcast` node joins the avatar's pose interceptor chain (the node registers itself on bind), so it only acts when *some other* producer (VMC, tracking, etc.) broadcasts a pose for that avatar's scene node.
 
 **Input**: an upstream pose via the interceptor chain (no external source of its own)
 **Output**: the modified pose re-broadcast through the chain (`pose_interceptor_broadcast`)
 
-**Lifecycle**: mirrors `BreathingManager` — per-behavior `SignalGraph`, persisted node state (`config._nodeState[nodeId]`), hot-applied config. The difference is registration: at start it registers the graph's `on_pose_broadcast` node via `OnPoseBroadcast.register` (exactly like `VmcManager`'s interceptor wiring) rather than attaching a clock.
+**Lifecycle**: mirrors `BreathingManager` — per-behavior `SignalGraph`, persisted node state (`config._nodeState[nodeId]`), hot-applied config. The difference is the entry: an `on_pose_broadcast` node instead of a clock.
 
 **Graph descriptor** (`manual_calibration/graph.ts`): a minimal interceptor pipeline, with the per-bone map exposed as a wired input rather than read from config behind the node's back:
 ```
@@ -400,16 +408,16 @@ settings (field: calibrations) ──┘ (→ calibrations input)
 ## PoseStylizerManager — `pose_stylizer/manager.ts`
 
 Pose interceptor that converts accurate tracking into stylized, whole-body
-"pretty" motion. The **third interceptor-registering manager** (alongside
-`VmcManager` and `ManualCalibrationManager`) — it has no source of its own and
-only runs while some producer is broadcasting a pose for the avatar.
+"pretty" motion. A pose interceptor like `ManualCalibrationManager` — it has no
+source of its own and only runs while some producer is broadcasting a pose for the
+avatar.
 
 **Input**: an upstream pose via the interceptor chain
 **Output**: the reshaped pose re-broadcast through the chain (`pose_interceptor_broadcast`)
 
 **Lifecycle**: mirrors `ManualCalibrationManager` — per-behavior `SignalGraph`,
-hot-applied config via `_settings`, registration through
-`OnPoseBroadcast.register` instead of a clock/socket.
+hot-applied config via `_settings`, a self-registering `on_pose_broadcast`
+entry instead of a clock/socket.
 
 **Priority 8**, deliberately above manual calibration's 5: the pose is stylized
 first, so a user's manual per-bone trim applies to the pose they can actually see.
@@ -454,9 +462,9 @@ Frontend UI is `StylizedTrackingProps` in `PropertiesPanel.tsx`.
 
 Blendshape interceptor that stops expressions from stacking into exaggerated or
 broken faces. It is to the blendshape half of the frame what
-`ManualCalibrationManager` is to the pose half: no source of its own, it
-registers its graph's `on_blendshapes_broadcast` node into the **blendshape
-interceptor chain** and only acts when some other producer (VMC, tracking,
+`ManualCalibrationManager` is to the pose half: no source of its own, its
+graph's `on_blendshapes_broadcast` node joins the **blendshape interceptor
+chain** (registering itself on bind) and only acts when some other producer (VMC, tracking,
 lipsync, api_controller …) publishes expression weights for that avatar.
 
 **Input**: the merged blendshape frame via the interceptor chain
@@ -464,8 +472,7 @@ lipsync, api_controller …) publishes expression weights for that avatar.
 
 **Lifecycle**: identical to `ManualCalibrationManager` — per-behavior
 `SignalGraph`, persisted node state (`config._nodeState[nodeId]`), hot-applied
-config, `OnBlendshapesBroadcast.register` at start and the unregister callbacks
-kept per behavior for teardown.
+config; the entry node registers itself on bind and leaves on dispose.
 
 **Graph descriptor** (`blendshape_limiter/graph.ts`):
 ```
@@ -649,11 +656,11 @@ document, the status and the thresholds is in
 **Output**: the merged blendshape frame with the emotion keys replaced, through the blendshape interceptor chain
 
 **Lifecycle**: as `BlendshapeLimiterManager` (per-behavior `SignalGraph`,
-persisted node state, hot-applied config), with **two** out-of-band
-registrations per graph, both bound to the behavior's scene node and both
-unregistered on stop: `OnArkitShapes.register` (the tap) and
-`OnBlendshapesBroadcast.register` (priority from the node's config, default
-10: above Expression Limits' 5, so the limiter has the last word).
+persisted node state, hot-applied config), with **two** entry nodes that hook
+into the behavior's scene node themselves on bind and leave on dispose:
+`on_arkit_shapes` (the tap) and `on_blendshapes_broadcast` (priority from the
+node's config, default 10: above Expression Limits' 5, so the limiter has the
+last word).
 
 **Graph descriptor** (`emotion_detection/graph.ts`, id prefix `emotion_detection:`):
 ```
@@ -712,13 +719,20 @@ interceptor, a blendshape interceptor, or both.
 4. In the manager, build from `behaviorDescriptorToRun(kind, id, config)`,
    inject context with `behaviorContextConfig`, rebuild on
    `programChanged(...)` in `syncBehaviors`, and call `graph.dispose()` on
-   teardown / rebuild (see `storedGraph.ts`)
+   teardown / rebuild (see `storedGraph.ts`). Pass `{ sceneNodeId }` as the
+   graph host (last argument of `fromDescriptor`); clocks and interceptor / tap
+   entries hook themselves in, so do not wire them by kind. Persist durable
+   node state with `persistBehaviorNodeState` (`behaviors/nodeState.ts`) and
+   leave `_nodeState` out of the rebuild check.
 5. Instantiate and register the manager in `packages/backend/src/index.ts`, add
    `set<Kind>Manager()` + `refresh<Kind>()` in `behaviors/refresh.ts` (the mesh
    tap calls `refreshAllBehaviorManagers()`; the queries there filter by
    `ACTIVE_PROJECT_NODES`, so behaviors of inactive projects do not run — see
    [projects.md](projects.md)), and add the graph id prefix to
-   `routes/signal.ts`
+   `routes/signal.ts`. Boot starts behaviors through the same
+   `refreshAllBehaviorManagers()` (since `1a72d867`; it used to repeat each
+   kind's query by hand without the active-project filter), so there is no
+   separate startup query to add.
 6. Add a `@BehaviorKind` entry (decorator renamed from `@ComponentKind`; surfaced via `getAllBehaviorKindMeta`) in the shared metadata so the UI knows about it
 
 Changing a template is safe: unmodified stored graphs are regenerated at the
