@@ -3,9 +3,13 @@
  * plans/mesh-store-surface.md step 2).
  *
  * A collab link (collab_scenes row) is shared ONE way. The author grants the
- * mounting peer RUCD on the scene subtree (entityRtype '*' — covers nodes,
- * clips, effects, behaviors via cross-type containment), and the mounting
- * peer subscribes to the scene. The author decides every write to it: the
+ * mounting peer (entityRtype '*' — covers nodes, clips, effects, behaviors via
+ * cross-type containment) read + update on the scene root and everything in
+ * it, and create + delete on everything INSIDE it but not on the root
+ * ({@link collabSceneGrants}); the mounting peer subscribes to the scene.
+ * Deleting a mounted scene is a local removal on the mounted side (see
+ * `scene_node` beforeTx in ./index.ts), so the author is never asked to
+ * delete the root, and refuses it when an older peer asks anyway. The author decides every write to it: the
  * mounting peer's writes travel to the author — whoever granted them — and
  * are acked, corrected or refused there; while the author is offline the
  * mounted scene is read-only. Working on it without the author is what a
@@ -26,20 +30,28 @@ import {
 import { removeShare } from '../multiplayer/shares.js';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 
-const RUCD = { read: true, update: true, create: true, delete: true };
-
-function sceneGrant(granteePeerId: string, sceneId: string): Grant {
-  return {
+/** What one collab link lets its peer do on the scene. **Decided** (user,
+ *  2026-12-22, audit P#1): full rights inside the scene, only read + update
+ *  on the scene root — deleting a mounted scene removes it from the
+ *  collaborator's project only. */
+export function collabSceneGrants(
+  granteePeerId: string,
+  sceneId: string
+): Grant[] {
+  const scope = {
     grantee: granteePeerId,
     entityRtype: '*',
     entityId: sceneId,
     includeDescendants: true,
     pathPrefix: '',
-    rights: RUCD,
   };
+  return [
+    { ...scope, rights: { read: true, update: true } },
+    { ...scope, descendantsOnly: true, rights: { create: true, delete: true } },
+  ];
 }
 
-const granted = new Map<string, string>(); // `${peerId}:${sceneId}` → grant id
+const granted = new Map<string, string[]>(); // `${peerId}:${sceneId}` → grant ids
 const subs = new Map<string, Promise<MeshSubscription>>(); // mounted scenes
 
 /** Author: issue the mesh grant for one collab link (idempotent). */
@@ -50,7 +62,10 @@ export function grantCollabScene(
 ): void {
   const key = `${granteePeerId}:${sceneId}`;
   if (granted.has(key)) return;
-  granted.set(key, peer.grants.grant(sceneGrant(granteePeerId, sceneId)));
+  granted.set(
+    key,
+    collabSceneGrants(granteePeerId, sceneId).map((g) => peer.grants.grant(g))
+  );
   // The peer may lack a plugin this scene uses: let it read our plugins' names.
   holdPluginNameGrant(peer, granteePeerId, `collab:${sceneId}`);
 }
@@ -86,9 +101,9 @@ export function teardownCollabScene(
   sceneId: string
 ): void {
   const key = `${remotePeerId}:${sceneId}`;
-  const gid = granted.get(key);
-  if (gid) {
-    peer.grants.revoke(gid);
+  const gids = granted.get(key);
+  if (gids) {
+    for (const gid of gids) peer.grants.revoke(gid);
     granted.delete(key);
     releasePluginNameGrant(peer, remotePeerId, `collab:${sceneId}`);
   }
@@ -109,6 +124,13 @@ export function syncCollabLinks(peer: MeshPeer): void {
   }
 }
 
+/** Forget every grant and subscription this module holds (test harness:
+ *  `resetBackendMesh` builds a fresh peer, which holds none of them). */
+export function resetMeshCollab(): void {
+  granted.clear();
+  subs.clear();
+}
+
 /** Wire collab links to the mesh peer. */
 export function initMeshCollab(peer: MeshPeer): void {
   syncCollabLinks(peer);
@@ -116,9 +138,11 @@ export function initMeshCollab(peer: MeshPeer): void {
 
 /** End every collab link of one scene here: revoke our grants and drop our
  *  subscriptions for it (so what we do to it next no longer reaches those
- *  peers), and remove its collab_scenes rows. Idempotent. Run before a scene
- *  we mounted is deleted here (scene_node `beforeTx`, mesh/index.ts) and
- *  after its author deleted it (scene_node `onRemoved`). */
+ *  peers), and remove its collab_scenes rows (and with them the mount
+ *  stamp). Idempotent. Run when a scene we mounted is deleted here (scene_node
+ *  `beforeTx`, mesh/index.ts — the delete becomes a local eviction) and after
+ *  its author deleted it (scene_node `onRemoved`). The author's grant and
+ *  offer are the author's: they stay, so the scene can be mounted again. */
 export function unlinkCollabScene(
   peer: MeshPeer | null,
   sceneId: string
