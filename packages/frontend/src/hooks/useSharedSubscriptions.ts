@@ -42,8 +42,10 @@ export function useSharedSubscriptions(): void {
       // Document plane: our server always arms a mesh subscription on the
       // owner (the projection reads from the mesh replica). Streams + assets
       // stay legacy: served over the direct WebRTC edge when one is up,
-      // otherwise relayed by our server (streams=true) — one path each, so
-      // no double-delivery.
+      // otherwise relayed by our server (streams=true) — one path each. Our
+      // server relays to every tab, so once a tab without an edge (an output
+      // page) subscribes over it, a direct-edge tab drops the relayed copy
+      // (shareDirect.relayDuplicatesDirect).
       const direct = hasDirectEdge(owner) && subscribeDirect(owner, objectId);
       void peerSubscribe(owner, objectId, !direct).catch(() => {});
     }
