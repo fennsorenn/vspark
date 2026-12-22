@@ -11,6 +11,7 @@ import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,
   getMeshPeer,
+  initBackendMesh,
   resetBackendMesh,
 } from '../src/mesh/index.js';
 import { spawnCollection } from '../src/mesh/spawns.js';
@@ -284,6 +285,85 @@ describe('spawn documents', () => {
       { undo: false }
     );
     expect(docOf(ref2.tmpNodeId)).toBeDefined();
+  });
+
+  /** What a tab's evaluator (or stop button) writes: `stopped`. */
+  const tabStop = (clipId: string) => {
+    const pbs = getMeshCollection('clip_playback')!;
+    const id = playbackDocId(clipId);
+    pbs.set(
+      id,
+      '',
+      { ...pbs.get(id), state: 'stopped', startEpoch: null, pausedAtT: null },
+      { undo: false }
+    );
+  };
+  /** Start the source's own run 2.1 s ago (its clip lasts 2 s). */
+  const ranPastEnd = (clipId: string) => {
+    triggerClip(clipId);
+    getMeshCollection('clip_playback')!.set(
+      playbackDocId(clipId),
+      'startEpoch',
+      Date.now() - 2100,
+      { undo: false }
+    );
+  };
+
+  it('a second finish write (another tab) after the sweep is no stop', async () => {
+    const { clip } = await seedScene();
+    ranPastEnd(clip.id);
+    const ref = m.spawn(clip.id)!;
+    expect(sweepFinished()).toContain(clip.id);
+    tabStop(clip.id); // a tab whose replica still showed `playing`
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
+  });
+
+  it('two tabs writing the same finish leave the spawns', async () => {
+    const { clip } = await seedScene();
+    ranPastEnd(clip.id);
+    const ref = m.spawn(clip.id)!;
+    tabStop(clip.id);
+    tabStop(clip.id);
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
+  });
+
+  it('a stop well after the finish still ends the spawns', async () => {
+    const { clip } = await seedScene();
+    ranPastEnd(clip.id);
+    const ref = m.spawn(clip.id)!;
+    expect(sweepFinished()).toContain(clip.id);
+    const later = Date.now() + 3000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      const res = await request(app).post(`/api/track-clips/${clip.id}/stop`);
+      expect(res.status).toBe(200);
+    } finally {
+      now.mockRestore();
+    }
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('starting the clip again after a finish makes the next stop a stop', async () => {
+    const { clip } = await seedScene({ loop: true });
+    ranPastEnd(clip.id); // not looping on the transport: triggerClip(id)
+    tabStop(clip.id); // finish
+    triggerClip(clip.id, true);
+    const ref = m.spawn(clip.id)!;
+    tabStop(clip.id);
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('the stop watch follows a rebuilt mesh', async () => {
+    const { clip } = await seedScene({ loop: true });
+    // The watch was tapped on the first mesh; rebuild it under the manager.
+    m.spawn(clip.id);
+    resetBackendMesh();
+    initBackendMesh();
+    const ref = m.spawn(clip.id)!;
+    expect(ref).not.toBeNull();
+    sweepFinished(); // the next sweep re-taps the new collection
+    await request(app).post(`/api/track-clips/${clip.id}/stop`);
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
   });
 
   it('tells a finish from a stop', () => {

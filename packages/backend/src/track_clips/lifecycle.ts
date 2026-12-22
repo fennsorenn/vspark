@@ -21,7 +21,9 @@
  * document, so the stop is spotted there, on the collection, rather than at
  * each caller. Switching a project off counts as a stop for each of its clips.
  * Running to the end does not (that is `onClipFinished`): a spawn of the clip
- * keeps its own end (spawn.md).
+ * keeps its own end (spawn.md). One finish usually arrives as several
+ * `stopped` writes (the sweep, every tab's evaluator); the repeats are told
+ * from a stop by time (`FINISH_ECHO_S`).
  */
 import {
   playbackDocId,
@@ -40,13 +42,22 @@ export type ClipStoppedListener = (clipId: string) => void;
 const listeners = new Set<ClipFinishedListener>();
 const stopListeners = new Set<ClipStoppedListener>();
 /** The `clip_playback` collection the stop watch is tapped on, and its untap.
- *  Re-tapped when the mesh is rebuilt (tests). */
+ *  Re-tapped when the collection changes (a mesh rebuild): `onClipStopped` and
+ *  every sweep check, so the watch does not depend on the mesh existing when
+ *  the first listener registers. */
 let watched: { col: unknown; untap: () => void } | null = null;
 /** The last playing transport per clip, to tell a stop from a finish. */
 const lastPlaying = new Map<string, ClipPlaybackDoc>();
 /** A stop this close (seconds) to the clip's end counts as the clip finishing:
  *  the peer that wrote it saw the end on its own clock. */
 const FINISH_SLACK_S = 0.25;
+/** When (wall clock, ms) each clip last finished. Every tab running the
+ *  evaluator writes `stopped` when it sees the end, and so does the sweep; the
+ *  writes after the first arrive with the transport already stopped. A
+ *  `stopped` write this soon (seconds) after a finish is one of those, not a
+ *  stop. Later ones are stops (e.g. the route stopping an idle clip). */
+const lastFinish = new Map<string, number>();
+const FINISH_ECHO_S = 2;
 /** Clips the sweep is stopping right now because they finished. */
 const finishing = new Set<string>();
 /** Run on every sweep, after the finished clips have stopped. */
@@ -104,25 +115,42 @@ function notifyStopped(clipId: string): void {
   for (const fn of stopListeners) fn(clipId);
 }
 
+/** A `stopped` write that repeats the clip's last finish. */
+function isFinishEcho(clipId: string, now: number): boolean {
+  const at = lastFinish.get(clipId);
+  return at !== undefined && now - at <= FINISH_ECHO_S * 1000;
+}
+
 /** Tap the `clip_playback` collection (once per collection) for stops. */
 function watchStops(): void {
   const col = getMeshCollection('clip_playback');
   if (!col || watched?.col === col) return;
   watched?.untap();
   lastPlaying.clear();
+  lastFinish.clear();
   for (const d of col.all() as unknown as ClipPlaybackDoc[])
     if (d.state === 'playing') lastPlaying.set(d.clipId, d);
   const untap = col.onCommitted((c) => {
     const doc = c.doc as unknown as ClipPlaybackDoc | undefined;
     if (c.op === 'remove' || !doc || typeof doc.clipId !== 'string') return;
-    if (doc.state === 'playing') {
-      lastPlaying.set(doc.clipId, doc);
+    if (doc.state !== 'stopped') {
+      lastFinish.delete(doc.clipId);
+      if (doc.state === 'playing') lastPlaying.set(doc.clipId, doc);
+      else lastPlaying.delete(doc.clipId);
       return;
     }
     const prev = lastPlaying.get(doc.clipId);
     lastPlaying.delete(doc.clipId);
-    if (doc.state !== 'stopped' || finishing.has(doc.clipId)) return;
-    if (isFinishStop(prev, clipDuration(doc.clipId))) return;
+    const now = Date.now();
+    if (
+      finishing.has(doc.clipId) ||
+      isFinishStop(prev, clipDuration(doc.clipId), now)
+    ) {
+      lastFinish.set(doc.clipId, now);
+      return;
+    }
+    if (!prev && isFinishEcho(doc.clipId, now)) return;
+    lastFinish.delete(doc.clipId);
     notifyStopped(doc.clipId);
   });
   watched = { col, untap };
@@ -167,6 +195,7 @@ export function finishedClips(
 export function sweepFinished(now = Date.now()): string[] {
   const col = getMeshCollection('clip_playback');
   if (!col) return [];
+  if (stopListeners.size > 0) watchStops();
   // A clip about to be stopped still fires the markers before its end.
   tickMediaEvents(now);
   const done = finishedClips(
@@ -278,4 +307,5 @@ export function resetClipLifecycle(): void {
   watched?.untap();
   watched = null;
   lastPlaying.clear();
+  lastFinish.clear();
 }
