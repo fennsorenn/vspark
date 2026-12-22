@@ -55,3 +55,9 @@ Environment intensity ist ein Multiplikator (0–2), der den Beitrag der Umgebun
 - **Über 1,0** — die Umgebung ist heller als normal; nützlich, wenn dein HDRI schwach ist und du mehr Umgebungsfülllicht ohne Änderung der Szenenlichter möchtest.
 
 Diese Einstellung beeinflusst nicht das sichtbare Hintergrundbild, sondern nur die Beleuchtung der Materialien.
+
+## Kamera ausblenden {#hidden}
+
+Wenn du eine Kamera ausblendest — mit ihrem Augen-Knopf im Szenenbaum, über einen Logikgraphen oder indem du eine Gruppe ausblendest, in der sie liegt —, verschwindet nur ihr Umriss in der 3D-Ansicht des Editors. Ihre Ausgaben zeigen weiter, was sie sieht: die Kameraansicht-Ebenen in deinen Kompositionen und der eigene Viewer-Link der Kamera. Eine ausgeblendete Kamera bewegt sich weiterhin mit den Gruppen, in denen sie liegt.
+
+Um das Bild einer Kamera aus einer Ausgabe zu nehmen, blende stattdessen die Kameraansicht-**Ebene** in der Komposition aus.
