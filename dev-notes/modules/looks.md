@@ -276,7 +276,7 @@ Decisions (user, 2026-12-21):
 ## Image colours in looks
 
 Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched from
-`feature/element-visibility`), not yet merged.
+`feature/element-visibility`), merged into `dev` at `d9ec49e7`.
 
 - **Decided** (user, 2026-12-21): album colours are a **general vspark look helper for
   any image** ("option 2"), not computed in the Spotify plugin's backend.

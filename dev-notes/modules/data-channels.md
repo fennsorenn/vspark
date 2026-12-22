@@ -326,8 +326,10 @@ look or template can use it in any markup, not only the bar width:
   Tests: `packages/frontend/test/feedTemplate.progress.test.tsx`. No built-in look
   presets use the function-child form yet.
 
+#### ImageColors helper
+
 **`<ImageColors>` helper — implemented** on branch `feature/image-colors` (2026-12-21),
-not yet merged. Colours from any image (e.g. an album cover) for use in a look.
+merged into `dev` at `d9ec49e7`. Colours from any image (e.g. an album cover) for use in a look.
 
 - **Decided** (user, 2026-12-21): image colours are a general vspark look helper that
   works for any image, not something the Spotify plugin computes in its backend
