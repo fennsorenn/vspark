@@ -207,6 +207,7 @@ import {
   useSceneNodeVisibleOverrides,
 } from '../../mesh/runtime';
 import { useFeedDemo } from '../../mesh/composites';
+import { useWithSpawns } from '../../mesh/spawns';
 import { useAssetUrl, useAssets } from '../../mesh/assets';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
@@ -5943,7 +5944,8 @@ export function SceneNodes({
   viewCameraId?: string;
 } = {}) {
   const { activeSceneId } = useEditorStore();
-  const nodes = useSceneNodes();
+  // Spawned copies are drawn like the nodes they copy (mesh/spawns.ts).
+  const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
   const effectiveSceneId = sceneId ?? activeSceneId;
   const sceneNodes = selectSceneNodes(nodes, {

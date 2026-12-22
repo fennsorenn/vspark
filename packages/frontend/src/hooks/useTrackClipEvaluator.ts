@@ -20,6 +20,12 @@ import { collectionOf } from '../mesh/docs';
 import { trackClipRecordOf } from '../mesh/hooks';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
+import { spawnsNow, withSpawnsNow } from '../mesh/spawns';
+import {
+  retargetToSpawn,
+  spawnPlayback,
+  type SpawnDoc,
+} from '@vspark/shared/spawn';
 
 interface NodeAccumulator {
   position?: Record<'x' | 'y' | 'z', number | undefined>;
@@ -59,8 +65,11 @@ export function useTrackClipEvaluator(): void {
       const playbackEntries = collectionOf<ClipPlayback>('clip_playback')
         .all()
         .map((p) => [p.clipId, p] as const);
+      // A spawned copy runs its source's clip with the spawn as its transport
+      // (@vspark/shared/spawn).
+      const spawns = spawnsNow();
       // Fast exit + cleanup when nothing is playing.
-      if (playbackEntries.length === 0) {
+      if (playbackEntries.length === 0 && spawns.length === 0) {
         if (Object.keys(s.nodeTransformOverrides).length > 0) {
           for (const id of Object.keys(s.nodeTransformOverrides))
             s.setNodeTransformOverride(id, null);
@@ -83,10 +92,30 @@ export function useTrackClipEvaluator(): void {
       const nodeAcc = new Map<string, NodeAccumulator>();
       const layerAcc = new Map<string, ComposeLayerOverride>();
       const completed: string[] = [];
+      // The lanes' targets, spawned copies included; read once per frame.
+      let targets: Targets | null = null;
+      const targetsNow = (): Targets =>
+        (targets ??= {
+          nodes: withSpawnsNow('scene_node', sceneNodesNow()),
+          layers: withSpawnsNow('compose_layer', composeLayersNow()),
+        });
 
+      const runs: Array<{
+        clip: TrackClipRecord;
+        entry: ClipPlayback;
+        spawn?: SpawnDoc;
+      }> = [];
       for (const [clipId, entry] of playbackEntries) {
         const clip = clipById.get(clipId);
-        if (!clip) continue;
+        if (clip) runs.push({ clip, entry });
+      }
+      for (const spawn of spawns) {
+        const clip = clipById.get(spawn.clip);
+        if (clip) runs.push({ clip, entry: spawnPlayback(spawn), spawn });
+      }
+
+      for (const { clip, entry, spawn } of runs) {
+        const clipId = clip.id;
         // Derived, never received. `playheadAt` is the same function the
         // backend and every other peer run, so all of them agree without
         // anybody shipping a frame. Paused freezes rather than completes, so a
@@ -97,19 +126,22 @@ export function useTrackClipEvaluator(): void {
         if (t == null) {
           // Only a clip that is playing can run past its end. A stopped one
           // is already where this would put it — rewriting it every frame
-          // floods the server with persisted writes.
-          if (entry.state === 'playing') completed.push(clipId);
+          // floods the server with persisted writes. A spawn's run is ended
+          // by the server, which removes the spawn.
+          if (entry.state === 'playing' && !spawn) completed.push(clipId);
           continue;
         }
         // Event-lane markers are fired by the backend (track_clips/
         // mediaEvents.ts) into the media entities' shared playback.
-        for (const lane of clip.lanes) {
+        for (const clipLane of clip.lanes) {
+          // On a spawned copy, the lanes aimed at the source drive the copy.
+          const lane = spawn ? retargetToSpawn(clipLane, spawn) : clipLane;
           // User edits on a driven param insert a key here; skip those so the
           // base value stays visible until the next clip event clears the set.
           const supKey = `${lane.targetKind}:${lane.targetId}:${lane.paramPath}`;
           if (s.suppressedOverrides.has(supKey)) continue;
           const raw = evaluateLane(lane, t);
-          applyLaneResult(lane, raw, clip.mode, nodeAcc, layerAcc);
+          applyLaneResult(lane, raw, clip.mode, nodeAcc, layerAcc, targetsNow);
         }
       }
 
@@ -152,15 +184,21 @@ export function useTrackClipEvaluator(): void {
   }, []);
 }
 
+interface Targets {
+  nodes: ReturnType<typeof sceneNodesNow>;
+  layers: ReturnType<typeof composeLayersNow>;
+}
+
 function applyLaneResult(
   lane: TrackClipLaneRecord,
   rawValue: number,
   mode: TrackClipMode,
   nodeAcc: Map<string, NodeAccumulator>,
-  layerAcc: Map<string, ComposeLayerOverride>
+  layerAcc: Map<string, ComposeLayerOverride>,
+  targets: () => Targets
 ): void {
   if (lane.targetKind === 'scene_node') {
-    const node = sceneNodesNow().find((n) => n.id === lane.targetId);
+    const node = targets().nodes.find((n) => n.id === lane.targetId);
     if (!node) return;
     const base = laneBase(lane, node);
     if (base == null) return;
@@ -175,7 +213,7 @@ function applyLaneResult(
     return;
   }
   if (lane.targetKind === 'compose_layer') {
-    const layer = composeLayersNow().find((l) => l.id === lane.targetId);
+    const layer = targets().layers.find((l) => l.id === lane.targetId);
     if (!layer) return;
     const base = laneBase(lane, layer);
     if (base == null) return;
