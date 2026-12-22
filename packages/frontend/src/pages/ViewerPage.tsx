@@ -5,6 +5,7 @@ import { useParams } from 'react-router-dom';
 import { Canvas } from '@react-three/fiber';
 import { PerspectiveCamera } from '@react-three/drei';
 import { SafeEnvironment } from '../components/SafeEnvironment';
+import { SceneDefaultLights } from '../components/defaultLights';
 import { FittedOrthoCamera } from '../components/editor/FittedOrthoCamera';
 import * as THREE from 'three';
 import { useEditorStore } from '../store/editorStore';
@@ -270,6 +271,7 @@ function ViewerContent() {
           />
         )}
         <SceneNodes omitKinds={['camera']} viewerMode sceneId={camSceneId} />
+        <SceneDefaultLights sceneId={camSceneId} shadows={shadowsEnabled} />
         {shadowsEnabled && <ShadowCatcher />}
         <ShadowMaterialSync enabled={shadowsEnabled} />
         <SafeEnvironment preset="city" environmentIntensity={envIntensity} />

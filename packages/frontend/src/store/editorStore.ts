@@ -155,6 +155,7 @@ const LS = {
   bottomDockHeight: 'vspark.bottomDockHeight',
   composeSnap: 'vspark.composeSnap',
   composeAttach: 'vspark.composeAttach',
+  workLight: 'vspark.workLight',
   collapsedSections: 'vspark.collapsedSections',
 };
 function lsGet(key: string): string | null {
@@ -210,6 +211,9 @@ function initialCollapsedSections(): string[] {
 }
 function initialComposeAttach(): boolean {
   return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
+}
+function initialWorkLight(): boolean {
+  return lsGet(LS.workLight) === '1'; // default off: the scene's own lights
 }
 
 /** Per-node free-form properties (mirror of backend `scene_nodes.properties`). */
@@ -435,6 +439,10 @@ export interface EditorState {
    *  bone-local); dropping it clear of any model sends it back to top level.
    *  Holding Shift during a drag does the same as a one-shot. Persisted. */
   composeAttachEnabled: boolean;
+  /** Editor viewport: light the scene with the default lights even when it
+   *  has lights of its own (a scene without lights always gets them).
+   *  Persisted. */
+  workLightEnabled: boolean;
   selectedComposeLayerId: string | null;
   /** The theme or look open in the right-hand look editor (from the Looks
    *  dock); it takes the Properties panel's place until something else is
@@ -551,6 +559,7 @@ export interface EditorState {
   setComposeSnapEnabled: (on: boolean) => void;
   toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
+  setWorkLightEnabled: (on: boolean) => void;
   setClipboard: (
     payload: import('../clipboard').ClipboardContent | null
   ) => void;
@@ -693,6 +702,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   composeSnapEnabled: initialComposeSnap(),
   collapsedSections: initialCollapsedSections(),
   composeAttachEnabled: initialComposeAttach(),
+  workLightEnabled: initialWorkLight(),
   clipboardPayload: null,
   selectedComposeLayerId: null,
   lookEditing: null,
@@ -895,6 +905,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setComposeAttachEnabled: (on) => {
     lsSet(LS.composeAttach, on ? '1' : '0');
     set({ composeAttachEnabled: on });
+  },
+  setWorkLightEnabled: (on) => {
+    lsSet(LS.workLight, on ? '1' : '0');
+    set({ workLightEnabled: on });
   },
   select: (kind, id, mode, order) =>
     applySelection(

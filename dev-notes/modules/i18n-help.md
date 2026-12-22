@@ -224,7 +224,8 @@ Available anchors per topic:
 | `avatar` | `loading`, `animation`, `expressions`, `materials`, `calibration` |
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `api` |
-| `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers` |
+| `logic` | `automations`, `nodes`, `events`, `triggers`, `hotkeys`, `conditions`, `variables`, `combos`, `custom-triggers`, `live-values` (the Properties panels' Live marker) |
+| `lighting` | `lighting`, `type`, `color`, `intensity`, `shadows`, `work-light` (default light + work-light toggle) |
 | `actions` | `overview`, `add`, `steps`, `inputs`, `hotkey`, `chat_command`, `chat_message`, `chat_keyword`, `keyword_combo`, `redemption`, `named_trigger`, `reply`, `trigger`, `placeholders`, `patterns`, `cooldown`, `counter`, `account`, `media`, `behavior`, `value-shape`, `modified`, `reset`, `graph` |
 | `audio` | `audio`, `modes`, `device`, `on-air` |
 

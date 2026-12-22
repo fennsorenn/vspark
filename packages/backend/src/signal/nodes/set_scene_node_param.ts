@@ -16,9 +16,10 @@ interface SetSceneNodeParamConfig {
  * value is coerced to the path's declared scalar type at the bus boundary.
  *
  * In Phase 1 the `value` input is typed as `Any`; Phase 2 inference will
- * replace it with the registry-derived type. When `persist` is true, the bus
- * additionally writes through to SQLite via the manager's persist hook (a
- * no-op placeholder until that hook lands in a follow-up).
+ * replace it with the registry-derived type. When `persist` is true the value
+ * is saved into the node's own field instead (runtime_overrides/persist.ts),
+ * and any override on that path is dropped; a spawned copy has nothing saved,
+ * so for it the value stays an override.
  *
  * The optional `spawnRef` event input lets `spawn_clip` retarget this call:
  * when a SpawnRef event arrives, its `tmpNodeId` overrides `targetId` for that
@@ -28,7 +29,7 @@ interface SetSceneNodeParamConfig {
   label: 'Set Object Property',
   description:
     'Writes a runtime override for a scene-node param (e.g. position.x, opacity).',
-  tags: ["scene"],
+  tags: ['scene'],
   color: '#3a7a5a',
 })
 export class SetSceneNodeParam extends Node {

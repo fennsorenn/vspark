@@ -172,7 +172,18 @@ So färbst du ein Licht: Verbinde **changed** mit **fire** von **Set Object
 Property**, die Farbe mit **value**, das Licht mit **target**, und stelle als
 Eigenschaft `light.color` ein (`light.intensity` setzt die Helligkeit). Das
 Licht behält seine eigene gespeicherte Farbe; die Farbe der Automatisierung
-gilt, solange sie läuft.
+gilt, solange sie läuft. Mit **persist** wird die Farbe stattdessen im Licht
+gespeichert: Seine Einstellungen zeigen sie dann, und sie bleibt, wenn die
+Automatisierung endet. Jede Änderung ist dann eine gespeicherte Bearbeitung –
+lass es also aus bei Werten, die sich viele Male pro Sekunde ändern.
+
+### Live-Werte {#live-values}
+
+Was eine Automatisierung zur Laufzeit setzt – eine Position, eine Deckkraft,
+die Farbe eines Lichts –, ändert den gespeicherten Wert nicht. Das Feld in den
+Eigenschaften zeigt und bearbeitet weiter den gespeicherten Wert, und eine Zeile
+**Live** darunter zeigt den Wert, der gerade gilt. Endet die Automatisierung,
+gilt wieder der gespeicherte Wert.
 
 **Smooth** führt eine Zahl oder Farbe über **time** Sekunden an ihren
 Eingang heran, statt zu springen. Für ein weiches Überblenden feuerst du Set
