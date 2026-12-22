@@ -252,6 +252,33 @@ describe('migration 070: legacy light aim', () => {
     expectDir(shineNow('nt'), [0, -1, 0]);
   });
 
+  it('counts aimed lights a track clip moves, on the light or a parent', () => {
+    group('ga', { x: 0, y: 1, z: 0 });
+    group('gr', { x: 0, y: 1, z: 0 }, 'ga');
+    light('still', 'directional', { x: 2, y: 3, z: 2 });
+    light('moved', 'spot', { x: 1, y: 3, z: 0 });
+    light('spun', 'directional', { x: 1, y: 3, z: 0 });
+    light('child', 'spot', { x: 1, y: 2, z: 0 }, { parent: 'gr' });
+    light('lit', 'directional', { x: 1, y: 2, z: 0 }); // only its intensity
+    const db = getDb();
+    db.prepare(
+      "INSERT INTO track_clips (id, owner_node_id, name, duration, loop, autoplay) VALUES ('c', 's', 'c', 2, 0, 0)"
+    ).run();
+    for (const [id, target, path] of [
+      ['l1', 'moved', 'position.y'],
+      ['l2', 'spun', 'rotation.x'],
+      ['l3', 'ga', 'scale.x'],
+      ['l4', 'lit', 'light.intensity'],
+      ['l5', 'still', 'scale.x'], // the light group applies no scale
+    ])
+      db.prepare(
+        "INSERT INTO track_clip_lanes (id, clip_id, target_kind, target_id, param_path) VALUES (?, 'c', 'scene_node', ?, ?)"
+      ).run(id, target, path);
+    const c = aimLegacyLights(db);
+    expect(c.aimed).toBe(5);
+    expect(c.animated).toBe(3);
+  });
+
   it('logs what it aimed and what it kept', () => {
     light('d', 'directional', { x: 2, y: 3, z: 2 });
     light('under', 'directional', { x: 0, y: -1, z: 0 });
@@ -259,7 +286,7 @@ describe('migration 070: legacy light aim', () => {
     migrate070(getDb());
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0]![0]).toMatch(
-      /aimed 1 .*kept 1 unrotated \(1 at the world origin, 0 on or under a bone/
+      /aimed 1 .*\(0 of them moved by a track clip.*kept 1 unrotated \(1 at the world origin, 0 on or under a bone/
     );
     log.mockRestore();
   });

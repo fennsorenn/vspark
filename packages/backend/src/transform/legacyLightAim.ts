@@ -19,10 +19,19 @@
  *    world origin. A directional light's look depends only on its direction;
  *    its shadow camera now sits one unit lower than before.
  *  - spot: from the node's world position (where the cone's apex now is) to
- *    the world origin, so the cone stays centred where it was. Its apex is one
- *    unit lower than before. When the node sits at the world origin, the old
- *    ray direction is used instead.
- *  Positions are not changed.
+ *    the world origin, so the cone stays centred where it was. When the node
+ *    sits at the world origin, the old ray direction is used instead.
+ *  Positions are not changed, so a spot light's apex is one unit (in its
+ *  parent's space) closer than before. Spot lights fade with distance (three.js
+ *  default decay 2, Viewport.tsx sets none), so the lit area is clearly
+ *  brighter and smaller: a spot at (0, 3, 0) used to be 4 units from the
+ *  origin and is now 3, (4/3)^2 = 1.78x as bright there with a footprint 25%
+ *  narrower. Moving the spot up one unit would match exactly but changes the
+ *  position the user typed; that choice is open for the user.
+ *
+ * The rewrite reads saved transforms only. A light a track clip or runtime
+ * override moves (or whose parent it transforms) used to re-aim at the origin
+ * every frame; now it matches the old look at its saved pose only.
  *
  * Kept as they are (counted in the result): lights whose aim point coincides
  * with their position (at the world origin), lights attached to a bone or
