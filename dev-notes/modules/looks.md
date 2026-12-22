@@ -347,8 +347,11 @@ branched from `feature/colour-sources`), not yet merged: shared model (commit f5
 storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
 [as built](#colour-sets--frontend-phase-3-as-built)). Three set modes and project-wide
 picture sources from plugins **implemented** (2026-12-22, commit ada05583, see
-[as built](#dynamic-sets-and-plugin-picture-sources-as-built)). Still planned: the Kiraya
-theme update (the user's local, uncommitted theme), lights as set consumers (future idea).
+[as built](#dynamic-sets-and-plugin-picture-sources-as-built)). Backend picture decoding
+**implemented** on `feature/backend-picture-colours` (2026-12-22, commit `dc91d2ce`); lights
+get set colours through a planned graph node, not as set consumers on 3D nodes — see
+[Colour sets on the backend](#colour-sets-on-the-backend-wip). Still planned: the Kiraya
+theme update (the user's local, uncommitted theme).
 Plan: [plans/colour-sets.md](../plans/colour-sets.md).
 (The heading keeps "planned" because other docs link to its anchor.) The colour sets
 replace the step 4 colour sources: `look_settings` (dropped by migration 067),
@@ -441,7 +444,8 @@ User decisions (copied from the plan's `[decided]` entries):
   picture or a plugin picture source; has the fallback). Before this, "dynamic" meant a
   harmonic set with a source.
 - Future idea (user, 2026-12-21, not planned): 3D scene lights as another consumer of
-  colour sets.
+  colour sets. Superseded 2026-12-22: sets stay 2D; lights get set colours through a
+  behaviour / graph (see [Colour sets on the backend](#colour-sets-on-the-backend-wip)).
 
 The data model in the plan (colour set as a `Look` with `kind: 'colours'`,
 `theme.defaults.colours` / `colours_fallback`, `look.colours`, `config.colours`) was
@@ -564,6 +568,65 @@ plugin sources; keys `colourSet.modes.dynamic`, `colourSet.modeTips`,
 
 **First user:** the Spotify plugin (separate repo `vspark_spotify`, local branch
 `feature/theme-values`, not pushed) declares `spotify_song` ("Spotify: current song").
+
+### Colour sets on the backend (WIP)
+
+Status: step 1 **implemented** on `feature/backend-picture-colours` (2026-12-22, commit
+`dc91d2ce`), not yet merged: backend picture decoding. Nothing calls it yet. The rest is
+**planned** (list below).
+
+Decisions:
+
+- **Decided (user, 2026-12-22):** colour sets are resolved on the backend too, so a
+  future signal-graph node can read a colour from the default colour set (for lights).
+- **Decided (user, 2026-12-22):** colour sets stay a 2D concept — no colour sets on 3D
+  nodes. Lights get set colours through a behaviour / graph instead. (Reason given by the
+  user: outside lights, sets have few and niche uses in 3D; a logic node can fetch a
+  colour from the default set.)
+- **Decided (user, 2026-12-22):** pictures are decoded with `sharp` on the backend,
+  staged into releases like the hotkey addon.
+
+**As built — `packages/backend/src/pictures/colours.ts`:**
+
+- `pictureColoursOf(src)` — the picture colours for an address; cached by address (the
+  latest 64, `CACHE_MAX`); `null` when the picture can't be read or decoded.
+- `readPicture(src)` — `http(s)` (10 s timeout, 16 MB cap) or `data:` URLs; any other
+  address gives `null`.
+- `pictureColoursOfBytes(bytes)` — sharp resizes to `PICTURE_SAMPLE` (48) × 48 with
+  `fit: 'fill'`, takes raw RGBA and passes it to the shared `pictureColors()`
+  (`colorSchemes.ts`), the same sampler the frontend uses. Any format sharp reads,
+  including SVG, WebP and AVIF.
+- `loadSharp()` — guarded dynamic `import()`; a failure is logged once and pictures then
+  give no colours, so sets use their fallbacks. `resetPictureColours()` is for tests.
+
+**Dependency and bundling:** `sharp` ^0.35.6 is a backend dependency. It is a native
+addon: `external` in `packages/backend/bundle.mjs` (next to `uiohook-napi`) and staged
+into release zips by `packages/backend/scripts/stageSharp.mjs <releaseDir> <platform>`,
+called in `.github/workflows/release.yml` after `stageKeyHook`. It copies sharp, its JS
+dependencies, `@img/sharp-<platform>` and (Linux / macOS) `@img/sharp-libvips-<platform>`
+into `<releaseDir>/node_modules`, resolving real pnpm store paths. pnpm installs only the
+host's platform packages, so the script runs on a runner of the release's own platform
+(the release matrix does). About 20 MB on linux-x64. Same pattern as the hotkey addon:
+see [hotkeys.md § Bundling](hotkeys.md#bundling).
+
+The backend declares `@types/node` ^22.15.0 as a devDependency so sharp's types do not
+pull in `@types/node` 25, which clashed (`ChildProcess.on` type errors).
+
+**Tests:** backend `test/pictureColours.test.ts`.
+
+**Planned (not built):**
+
+- Backend registration of plugin picture sources (today only the frontend loader
+  registers `pictureSources`, see [above](#dynamic-sets-and-plugin-picture-sources-as-built)).
+- A graph node giving a colour from the default colour set.
+- `light.color` / `light.intensity` as runtime-override param paths.
+- A colour / number smoother node.
+- Later: a "follow screen brightness" light behaviour, fed by a screen capture measured
+  where it runs.
+
+Open (not specified yet): how the backend resolves a whole set (harmonic / dynamic
+modes, fallbacks) and which element / scene chain it uses — only the default set was
+named.
 
 ### Derived colours (step 1, as built)
 
