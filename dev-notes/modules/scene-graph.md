@@ -274,10 +274,16 @@ Both sections support selecting several rows, across nodes — see *Selecting se
 ## Frontend — `Viewport.tsx` (`SceneNodes` component)
 
 ```tsx
-export function SceneNodes({ omitNodeId?, omitKinds?, viewerMode? })
+export function SceneNodes({ omitNodeId?, omitKinds?, viewerMode?, sceneId?, viewCameraId? })
 ```
 
-Filters nodes to the active scene and optional exclusions. Recursively renders the hierarchy via `renderNodeElement()`.
+Filters nodes to the active scene (or `sceneId`) and optional exclusions (`selectSceneNodes` in `sceneTreeMount.ts`). Recursively renders the hierarchy via `renderNodeElement()`.
+
+### Output cameras (`viewCameraId`)
+
+`CameraCanvas` (compose `camera_view` layers and the single-camera viewer route) passes the camera it renders through as `viewCameraId`. The tree keeps that camera even though the canvas omits cameras, and mounts it in place of its gizmo (`CameraKindNode` → `ViewCamera`) inside its parents' groups, placed by the resolved transform (track clip > runtime override > saved). Where the tree wouldn't mount it (its parent renders no children, or isn't in the canvas), it is mounted at the top level by its composed world pose (`WorldViewCamera`, `nodeWorldMatrixNow`); `viewCameraMount` picks which.
+
+The camera's visibility is not read for outputs: its hidden flag, a graph's `visible` override on it and a hidden ancestor don't blank the view or pause it. The camera still sits in its (possibly invisible) parents' groups, so it follows their transforms. **Decided** (user, 2026-12-22, audit S#2 option B): a camera's `hidden` affects the editor only (its gizmo); outputs ignore it — to blank an output, hide its layer. Help: `camera#hidden`. Tests: `packages/frontend/test/outputCamera.test.tsx`.
 
 ### Node kind → Three.js component
 
@@ -286,7 +292,7 @@ Filters nodes to the active scene and optional exclusions. Recursively renders t
 | `avatar` | `AvatarNode` | VRM loader, animation mixer, VMC retargeting |
 | `model`, `prop` | `ModelNode` | GLTF/GLB loader, animation |
 | `light` | `LightNode` | Point, directional, spot or ambient. Directional and spot lights sit at the node's origin and shine along its local -Z (`components/editor/lightAim.ts`); the light group applies no scale. See [Light aim](#light-aim) |
-| `camera` | `CameraNode` | Perspective camera |
+| `camera` | `CameraNode` / `ViewCamera` | Editor gizmo (frustum); in an output canvas, its own view camera is mounted instead (see above) |
 | `godray_caster` | `GodrayCasterNode` | Sun mesh for GodRays |
 | `particle` | `ParticleNode` | GPU-instanced particle system — see [nodes/particle.md](nodes/particle.md) |
 | `billboard` | `BillboardNode` | 2D sprite — see [nodes/particle.md](nodes/particle.md) |

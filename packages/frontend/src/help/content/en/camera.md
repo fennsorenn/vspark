@@ -55,3 +55,9 @@ Environment intensity is a multiplier (0–2) that scales the contribution of th
 - **Above 1.0** — the environment is brighter than normal, useful if your HDRI is dim and you want more ambient fill without changing scene lights.
 
 This setting does not affect the visual background image; it only affects how materials are lit.
+
+## Hiding a camera {#hidden}
+
+Hiding a camera — with its eye button in the scene tree, from a logic graph, or by hiding a group it sits in — only hides the camera's outline in the 3D editor view. Its outputs keep showing what it sees: the camera view layers in your compose scenes and the camera's own viewer link. A hidden camera still moves with the groups it sits in.
+
+To take a camera's picture off an output, hide the camera view **layer** in the compose scene instead — or a group it sits in, or the layer that includes its compose scene in another one.

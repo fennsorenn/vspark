@@ -108,6 +108,22 @@ function cssLen(
   return config[unitKey] === '%' ? `${value}%` : `${value}px`;
 }
 
+/** The layer's own visibility: a graph-driven `visible` runtime override wins
+ *  over the persisted flag when present (mirrors opacity's
+ *  override-replaces-base semantics). */
+function layerVisible(
+  layer: ComposeLayerRecord,
+  runtimeOverride?: RuntimeOverrideMap
+): boolean {
+  const runtimeVisible = runtimeOverride?.['visible'];
+  return typeof runtimeVisible === 'boolean' ? runtimeVisible : layer.visible;
+}
+
+/** Whether the enclosing layers (parent layers, and the layers including this
+ *  compose scene) are all shown. A layer inside a hidden one is not shown
+ *  either; a camera_view uses it to pause its render loop. */
+const LayerShownContext = createContext(true);
+
 function layerStyle(
   layer: ComposeLayerRecord,
   clipOverride?: ComposeLayerOverride,
@@ -127,18 +143,17 @@ function layerStyle(
     typeof cfg.blendMode === 'string' && cfg.blendMode !== 'normal'
       ? (cfg.blendMode as CSSProperties['mixBlendMode'])
       : undefined;
-  // A graph-driven `visible` runtime override wins over the persisted flag when
-  // present (mirrors opacity's override-replaces-base semantics).
-  const runtimeVisible = runtimeOverride?.['visible'];
-  const visible =
-    typeof runtimeVisible === 'boolean' ? runtimeVisible : layer.visible;
+  const visible = layerVisible(layer, runtimeOverride);
   const style: CSSProperties = {
     position: 'absolute',
     width: cssLen(width, cfg, 'widthUnit'),
     height: cssLen(height, cfg, 'heightUnit'),
     transform: rotation ? `rotate(${rotation}deg)` : undefined,
     transformOrigin: 'center center',
-    visibility: visible ? 'visible' : 'hidden',
+    // 'inherit', not 'visible': an explicit `visible` would override a hidden
+    // parent layer (a group, or the layer including this compose scene), so
+    // its children would still show.
+    visibility: visible ? 'inherit' : 'hidden',
     opacity,
     mixBlendMode: blendMode,
     // Containers no longer clip their children by default — a group can hold
@@ -180,6 +195,8 @@ function CameraViewLayer({
 }) {
   const { t } = useTranslation('compose');
   const stageSizeKey = useContext(ComposeStageSizeContext);
+  // Shown when this layer and every layer enclosing it are (LayerView).
+  const shown = useContext(LayerShownContext);
   // Watch the ONE camera node this layer renders through, rather than the whole
   // `nodes` array: subscribing to the slice re-rendered every camera view (each
   // of which owns a Three.js canvas) whenever any node anywhere changed.
@@ -214,7 +231,7 @@ function CameraViewLayer({
         cameraNode={cam}
         sceneId={cam.rootSceneNodeId}
         composeLayerId={layer.id}
-        active={layer.visible}
+        active={shown}
       />
     </div>
   );
@@ -1004,6 +1021,8 @@ function LayerView({
   // and sized relative to their parent rather than the viewport.
   const kids = orderSiblings(childrenByParent.get(layer.id) ?? []);
   const baseStyle = layerStyle(layer, clipOverride, runtimeOverride);
+  const shown =
+    useContext(LayerShownContext) && layerVisible(layer, runtimeOverride);
   const style =
     mode === 'editor' && boostOpacityIds.has(layer.id)
       ? {
@@ -1024,67 +1043,69 @@ function LayerView({
   // composeHitTest) via data-compose-layer-id. This single-owner model removes
   // the need to route between layer wrappers, canvas, and selection chrome.
   return (
-    <div
-      data-compose-layer-id={layer.id}
-      style={{
-        ...style,
-        pointerEvents: 'none',
-      }}
-    >
-      {canHaveFrame(layer.kind) ? (
-        // Framed kinds always render through the look root (empty without a
-        // frame), so putting a frame on or off never remounts the content —
-        // a video keeps playing. The frame is drawn inside the box.
-        layer.kind === 'cutout' ? (
-          <CutoutFrame layer={layer} minOpacity={minOpacity}>
+    <LayerShownContext.Provider value={shown}>
+      <div
+        data-compose-layer-id={layer.id}
+        style={{
+          ...style,
+          pointerEvents: 'none',
+        }}
+      >
+        {canHaveFrame(layer.kind) ? (
+          // Framed kinds always render through the look root (empty without a
+          // frame), so putting a frame on or off never remounts the content —
+          // a video keeps playing. The frame is drawn inside the box.
+          layer.kind === 'cutout' ? (
+            <CutoutFrame layer={layer} minOpacity={minOpacity}>
+              <LayerContent
+                layer={layer}
+                assets={assets}
+                includeChain={includeChain}
+                mode={mode}
+              />
+            </CutoutFrame>
+          ) : (
+            <FramedContent layer={layer} minOpacity={minOpacity}>
+              <LayerContent
+                layer={layer}
+                assets={assets}
+                includeChain={includeChain}
+                mode={mode}
+              />
+            </FramedContent>
+          )
+        ) : layer.kind === 'text' || layer.kind === 'frame' ? (
+          <ElementColours choice={colours}>
             <LayerContent
               layer={layer}
               assets={assets}
               includeChain={includeChain}
               mode={mode}
             />
-          </CutoutFrame>
+          </ElementColours>
         ) : (
-          <FramedContent layer={layer} minOpacity={minOpacity}>
-            <LayerContent
-              layer={layer}
-              assets={assets}
-              includeChain={includeChain}
-              mode={mode}
-            />
-          </FramedContent>
-        )
-      ) : layer.kind === 'text' || layer.kind === 'frame' ? (
-        <ElementColours choice={colours}>
           <LayerContent
             layer={layer}
             assets={assets}
             includeChain={includeChain}
             mode={mode}
           />
-        </ElementColours>
-      ) : (
-        <LayerContent
-          layer={layer}
-          assets={assets}
-          includeChain={includeChain}
-          mode={mode}
-        />
-      )}
-      {kids.length > 0 && (
-        // A group's (any element's) colour set is what is inside it uses.
-        <InheritColours choice={colours}>
-          <Siblings
-            list={kids}
-            assets={assets}
-            includeChain={includeChain}
-            childrenByParent={childrenByParent}
-            mode={mode}
-            boostOpacityIds={boostOpacityIds}
-          />
-        </InheritColours>
-      )}
-    </div>
+        )}
+        {kids.length > 0 && (
+          // A group's (any element's) colour set is what is inside it uses.
+          <InheritColours choice={colours}>
+            <Siblings
+              list={kids}
+              assets={assets}
+              includeChain={includeChain}
+              childrenByParent={childrenByParent}
+              mode={mode}
+              boostOpacityIds={boostOpacityIds}
+            />
+          </InheritColours>
+        )}
+      </div>
+    </LayerShownContext.Provider>
   );
 }
 
