@@ -71,9 +71,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { Text as TroikaText } from 'troika-three-text';
 import DOMPurify from 'dompurify';
 import html2canvas from 'html2canvas';
-import { toCanvas as htmlToCanvas } from 'html-to-image';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
-import { inlineCssAssetUrls } from '../../lib/cssInline';
 import { setViewportCapturer } from '../../lib/viewportCapture';
 import {
   getTransform,
@@ -86,13 +84,8 @@ import {
   selectSceneNodes,
   viewCameraMount,
 } from './sceneTreeMount';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
-import {
-  compileTemplate,
-  FeedContent,
-  FeedErrorBoundary,
-} from '../../lib/feedTemplate';
+import { compileTemplate } from '../../lib/feedTemplate';
+import { useFeedCanvasTexture } from './feedCanvasTexture';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
@@ -345,7 +338,8 @@ function _solveTwoBoneIk(
   if (!rootParent) return;
 
   const tipBone = midBone.children.find((c) => c instanceof THREE.Bone) as
-    THREE.Bone | undefined;
+    | THREE.Bone
+    | undefined;
 
   // ── 1. Rest-pose bone vectors in parent space ─────────────────────────────
   // We use the *current* local position of midBone as the rest offset from root
@@ -980,7 +974,9 @@ function useApplyOpacity(
     const cache = cacheRef.current;
     root.traverse((obj) => {
       const m = (obj as THREE.Mesh).material as
-        THREE.Material | THREE.Material[] | undefined;
+        | THREE.Material
+        | THREE.Material[]
+        | undefined;
       if (!m) return;
       const arr = Array.isArray(m) ? m : [m];
       for (const mat of arr) {
@@ -2223,10 +2219,12 @@ function AvatarNode({
   // back to the legacy components.animation.idleUrl until that's migrated.
   const animIdle = (
     node.properties as
-      { animation?: { idle?: { clipId?: string; speed?: number } } } | undefined
+      | { animation?: { idle?: { clipId?: string; speed?: number } } }
+      | undefined
   )?.animation?.idle;
   const legacyAnim = node.components?.animation as
-    { idleUrl?: string; speed?: number } | undefined;
+    | { idleUrl?: string; speed?: number }
+    | undefined;
   const scheduledForNode = useNodeSchedule(node.id);
   const animationClips = useAnimationClips();
   const idleClip = animIdle?.clipId
@@ -2495,7 +2493,8 @@ function AvatarNode({
   // Re-apply whenever the override record changes or the VRM (re)loads. The
   // apply layer is idempotent and caches per-VRM slots, so this is cheap.
   const materialOverrides = node.properties?.materialOverrides as
-    MaterialOverrides | undefined;
+    | MaterialOverrides
+    | undefined;
   const materialOverridesKey = JSON.stringify(materialOverrides ?? null);
   useEffect(() => {
     if (!vrmLoaded) return;
@@ -2769,7 +2768,8 @@ function AvatarNode({
         if (lastIdx >= 1) {
           // Compare first and last baked quaternion for a representative bone (hips)
           const hipsVn = FBX_BONE_TO_VRM[VRM_TO_FBX.hips ?? ''] as
-            VRMHumanBoneName | undefined;
+            | VRMHumanBoneName
+            | undefined;
           const arr = hipsVn ? outQVals[hipsVn] : undefined;
           if (arr) {
             const dx = arr[0] - arr[lastIdx * 4];
@@ -3295,7 +3295,8 @@ function AvatarNode({
       // only makes sense when broadcast replaces animation. Skip in additive mode.
       if (poseMode === 'override') {
         const vmcCfg = vmcCompRef.current?.config as
-          Record<string, unknown> | undefined;
+          | Record<string, unknown>
+          | undefined;
         const calib = (vmcCfg?.calibration ??
           DEFAULT_CALIBRATION) as VmcCalibration;
         for (const side of ['left', 'right'] as const) {
@@ -5309,9 +5310,9 @@ function TextCanvasNode({ node }: { node: StageObject }) {
 /** A data-channel feed rendered into a CanvasTexture on a plane — the in-scene
  *  (3D) analog of the 2D `feed` compose layer (ComposeLayerStack.FeedLayer).
  *  Subscribes to the data-channel bus by identity (GLOBAL ∪ this node's own id),
- *  renders the htm template into an off-screen React root, and rasterises it via
- *  html2canvas so emotes + arbitrary template markup composite into WebGL and
- *  recordings (like text_canvas). See dev-notes/modules/data-channels.md. */
+ *  renders the htm template into an off-screen React root, and rasterises it with
+ *  the shared feed rasteriser (lib/feedRaster.ts) so emotes + arbitrary template
+ *  markup composite into WebGL and recordings (like text_canvas). See dev-notes/modules/data-channels.md. */
 function FeedCanvasNode({
   node,
   viewerMode,
@@ -5319,12 +5320,6 @@ function FeedCanvasNode({
   node: StageObject;
   viewerMode?: boolean;
 }) {
-  const textureRef = useRef<THREE.CanvasTexture | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const rootRef = useRef<Root | null>(null);
-  const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
-
   const cfg = (node.components?.feed ?? {}) as {
     template?: string;
     css?: string;
@@ -5369,150 +5364,27 @@ function FeedCanvasNode({
     [node.id]
   );
 
-  // One-time canvas + texture + off-screen React host. Re-renders mutate the
-  // canvas in place so the CanvasTexture identity stays stable.
-  useEffect(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(planeW * 256));
-    canvas.height = Math.max(1, Math.round(planeH * 256));
-    canvasRef.current = canvas;
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    textureRef.current = tex;
-    setTexture(tex);
-
-    const host = document.createElement('div');
-    // In-viewport but hidden behind the app (z-index:-1): html-to-image clips by
-    // bounding rect, so an off-screen `left:-99999px` host rasterizes blank.
-    host.style.position = 'fixed';
-    host.style.left = '0';
-    host.style.top = '0';
-    host.style.zIndex = '-1';
-    host.style.width = `${canvas.width}px`;
-    host.style.height = `${canvas.height}px`;
-    host.style.overflow = 'hidden';
-    host.style.lineHeight = '1.2';
-    host.style.wordBreak = 'break-word';
-    host.setAttribute('data-feed-scope', scopeId);
-    document.body.appendChild(host);
-    hostRef.current = host;
-    rootRef.current = createRoot(host);
-
-    return () => {
-      // Defer unmount: React forbids unmounting a root synchronously from within
-      // a commit/cleanup phase.
-      const root = rootRef.current;
-      queueMicrotask(() => root?.unmount());
-      host.remove();
-      tex.dispose();
-      textureRef.current = null;
-      canvasRef.current = null;
-      hostRef.current = null;
-      rootRef.current = null;
-    };
-  }, [planeW, planeH, scopeId]);
-
-  // Re-render the template + re-rasterise whenever data / template / styling
-  // changes. Async because html2canvas + emote image loads are async.
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const tex = textureRef.current;
-    const host = hostRef.current;
-    const root = rootRef.current;
-    if (!canvas || !tex || !host || !root) return;
-    let cancelled = false;
-
-    const color = cfg.color ?? '#ffffff';
-    const fontSize = cfg.fontSize ?? 28;
-    const padding = cfg.padding ?? 16;
-    host.style.color = color;
-    host.style.fontSize = `${fontSize}px`;
-    host.style.padding = `${padding}px`;
-    host.style.boxSizing = 'border-box';
-    // The look's values as custom properties on the host (the scope root).
-    for (const prop of Array.from(host.style))
-      if (prop.startsWith('--') && !(prop in code.style))
-        host.style.removeProperty(prop);
-    for (const [k, v] of Object.entries(code.style))
-      host.style.setProperty(k, String(v));
-    for (const a of Array.from(host.attributes))
-      if (a.name.startsWith('data-') && a.name !== 'data-feed-scope')
-        host.removeAttribute(a.name);
-    for (const [k, v] of Object.entries(code.data)) host.setAttribute(k, v);
-
-    const draw = async () => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      // Inline url() assets (e.g. a border-image) — the foreignObject capture
-      // can't fetch them; results are cached so this is cheap on re-renders.
-      const inlinedCss = css ? await inlineCssAssetUrls(css) : '';
-      if (cancelled) return;
-      const scopedCss = inlinedCss
-        ? `@scope ([data-feed-scope="${scopeId}"]) {\n${inlinedCss}\n}`
-        : '';
-      // Commit the template to the off-screen DOM synchronously so the capture
-      // sees the up-to-date tree. A bad template renders as nothing (FeedContent
-      // swallows the throw) and retries on the next update.
-      flushSync(() => {
-        root.render(
-          <>
-            {scopedCss && <style>{scopedCss}</style>}
-            {compiled.render && (
-              <FeedErrorBoundary key={template}>
-                <FeedContent render={compiled.render} channels={channels} />
-              </FeedErrorBoundary>
-            )}
-          </>
-        );
-      });
-
-      // Emotes are <img>s; html2canvas captures synchronously, so wait for them
-      // (set crossorigin first — DOMPurify strips it; see TextCanvasNode).
-      const imgs = Array.from(host.querySelectorAll('img'));
-      for (const img of imgs) img.crossOrigin = 'anonymous';
-      await Promise.all(
-        imgs.map((img) =>
-          img.complete && img.naturalWidth > 0
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                img.addEventListener('load', () => resolve(), { once: true });
-                img.addEventListener('error', () => resolve(), { once: true });
-              })
-        )
-      );
-      if (cancelled) return;
-      // Rasterize via html-to-image (SVG <foreignObject> — the browser's own CSS
-      // engine), so border-image and full CSS render faithfully. html2canvas (a
-      // CSS reimplementation, still used by TextCanvasNode) cannot do
-      // border-image. skipFonts: system fonts render natively in foreignObject.
-      const rendered = await htmlToCanvas(host, {
-        width: canvas.width,
-        height: canvas.height,
-        pixelRatio: 1,
-        cacheBust: true,
-        skipFonts: true,
-      });
-      if (cancelled) return;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(rendered, 0, 0);
-      tex.needsUpdate = true;
-    };
-    void draw();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    channels,
+  // The canvas texture, its hidden React host and the re-capture.
+  const { texture, recaptureRef } = useFeedCanvasTexture({
+    planeW,
+    planeH,
+    scopeId,
     compiled,
     template,
     css,
-    scopeId,
-    cfg.color,
-    cfg.fontSize,
-    cfg.padding,
-    code.style,
-    code.data,
-  ]);
+    channels,
+    color: cfg.color,
+    fontSize: cfg.fontSize,
+    padding: cfg.padding,
+    style: code.style,
+    data: code.data,
+  });
+
+  // Re-capture when the hidden DOM changed (the shell does the transform,
+  // registration and facing).
+  useFrame(() => {
+    recaptureRef.current?.tick(performance.now());
+  });
 
   return (
     <group {...groupProps}>
@@ -5700,7 +5572,8 @@ function ParticleNode({ node }: { node: StageObject }) {
     if (!mesh) return;
 
     const alphaAttr = mesh.geometry.attributes.aAlpha as
-      THREE.InstancedBufferAttribute | undefined;
+      | THREE.InstancedBufferAttribute
+      | undefined;
     const camQuat = camera.getWorldQuaternion(_particleQuat);
 
     // Camera right/up in world space — used for velocity-aligned rotation
@@ -6877,7 +6750,9 @@ export function ShadowMaterialSync({ enabled }: { enabled: boolean }) {
     gl.shadowMap.needsUpdate = true;
     scene.traverse((obj) => {
       const m = (obj as THREE.Mesh).material as
-        THREE.Material | THREE.Material[] | undefined;
+        | THREE.Material
+        | THREE.Material[]
+        | undefined;
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) mat.needsUpdate = true;
     });
@@ -6915,7 +6790,8 @@ function useEditorShadowQuality(): ShadowQuality | null {
     for (const n of nodes) {
       if (n.kind !== 'camera' || n.rootSceneNodeId !== activeSceneId) continue;
       const cam = n.components?.camera as
-        { shadowsEnabled?: boolean; shadowQuality?: ShadowQuality } | undefined;
+        | { shadowsEnabled?: boolean; shadowQuality?: ShadowQuality }
+        | undefined;
       if (!cam?.shadowsEnabled) continue;
       const q = cam.shadowQuality ?? 'medium';
       if (!best || rank[q] > rank[best]) best = q;
