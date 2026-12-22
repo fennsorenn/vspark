@@ -29,7 +29,10 @@ vi.mock('../src/mesh/compose', async (orig) => ({
 import {
   clipboardOf,
   clipboardPreset,
+  hasOwnClipboardKeys,
+  OWN_CLIPBOARD_KEYS_CLASS,
   parseClipboardJson,
+  pasteLatestFromClipboard,
   presetClipboardItem,
   writeClipboard,
   type ClipboardPayload,
@@ -137,5 +140,72 @@ describe('instantiatePresetAtSelection', () => {
     expect(await instantiatePresetAtSelection({ format: 'x' })).toBeNull();
     expect(await instantiatePresetAtSelection(null)).toBeNull();
     expect(api.instantiatePreset).not.toHaveBeenCalled();
+  });
+});
+
+describe('pasteLatestFromClipboard', () => {
+  let osText = '';
+  let readFails = false;
+  let writeFails = false;
+  beforeEach(() => {
+    osText = '';
+    readFails = false;
+    writeFails = false;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (t: string) => {
+          if (writeFails) throw new Error('denied');
+          osText = t;
+        },
+        readText: async () => {
+          if (readFails) throw new Error('denied');
+          return osText;
+        },
+      },
+    });
+  });
+
+  it('a copy made elsewhere wins over a stale item in this tab', async () => {
+    const stale = presetClipboardItem(scenePreset);
+    await writeClipboard(stale);
+    // Another tab, or a preset file's text, replaces the OS clipboard.
+    osText = JSON.stringify(layerPreset);
+    expect(clipboardPreset(await pasteLatestFromClipboard(stale))).toEqual(
+      layerPreset
+    );
+  });
+
+  it('foreign OS clipboard text pastes nothing, not the stale item', async () => {
+    const stale = presetClipboardItem(scenePreset);
+    await writeClipboard(stale);
+    osText = 'some text';
+    expect(await pasteLatestFromClipboard(stale)).toBeNull();
+  });
+
+  it('falls back to the in-memory item when the OS clipboard is unusable', async () => {
+    const mem = presetClipboardItem(scenePreset);
+    readFails = true;
+    expect(await pasteLatestFromClipboard(mem)).toBe(mem);
+    readFails = false;
+    writeFails = true;
+    osText = JSON.stringify(layerPreset);
+    await writeClipboard(mem);
+    expect(await pasteLatestFromClipboard(mem)).toBe(mem);
+  });
+});
+
+describe('hasOwnClipboardKeys', () => {
+  it('is true inside the signal-graph canvas only', () => {
+    const canvas = document.createElement('div');
+    canvas.className = OWN_CLIPBOARD_KEYS_CLASS;
+    const inner = document.createElement('div');
+    canvas.appendChild(inner);
+    document.body.appendChild(canvas);
+    expect(hasOwnClipboardKeys(canvas)).toBe(true);
+    expect(hasOwnClipboardKeys(inner)).toBe(true);
+    expect(hasOwnClipboardKeys(document.body)).toBe(false);
+    expect(hasOwnClipboardKeys(null)).toBe(false);
+    canvas.remove();
   });
 });

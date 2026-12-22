@@ -37,7 +37,7 @@ import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import {
   clipboardPreset,
   copyToClipboard,
-  pasteFromClipboard,
+  pasteLatestFromClipboard,
   presetClipboardItem,
 } from '../../clipboard';
 import { instantiatePresetAtSelection } from '../../pastePreset';
@@ -489,7 +489,9 @@ export function PresetLibrary() {
     if (!projectId) return;
     try {
       const preset = clipboardPreset(
-        await pasteFromClipboard(useEditorStore.getState().clipboardPayload)
+        await pasteLatestFromClipboard(
+          useEditorStore.getState().clipboardPayload
+        )
       );
       if (preset) await instantiatePayload(preset);
     } catch (e) {

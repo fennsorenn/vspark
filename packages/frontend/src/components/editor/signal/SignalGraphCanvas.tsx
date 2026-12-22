@@ -54,7 +54,11 @@ import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
 import { useEditorStore } from '../../../store/editorStore';
 import { api, getSignalGraphStates } from '../../../api/client';
-import { copyToClipboard, pasteFromClipboard } from '../../../clipboard';
+import {
+  OWN_CLIPBOARD_KEYS_CLASS,
+  copyToClipboard,
+  pasteFromClipboard,
+} from '../../../clipboard';
 import { HelpButton } from '../../../help/HelpButton';
 import { useLogicRecord } from '../../../mesh/hooks';
 
@@ -960,6 +964,9 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
   return (
     <div
       ref={wrapperRef}
+      // Marks the canvas as handling Cmd/Ctrl+C / V itself (Editor.tsx's
+      // element copy / paste skips keys from inside it).
+      className={OWN_CLIPBOARD_KEYS_CLASS}
       // tabIndex makes the wrapper focusable so Cmd/Ctrl+C/V land inside
       // it (the window-level keydown handler requires document.activeElement
       // to be within the wrapper). outline:none so the focus ring doesn't

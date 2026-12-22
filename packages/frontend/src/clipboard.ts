@@ -133,11 +133,17 @@ export async function writeClipboard(
   const json = JSON.stringify(wrapper);
   try {
     await navigator.clipboard.writeText(json);
+    lastOsWriteFailed = false;
   } catch {
     /* Permission denied / unsupported — in-memory mirror is the fallback. */
+    lastOsWriteFailed = true;
   }
   return json;
 }
+
+/** Whether the last `writeClipboard` could not reach the OS clipboard (the
+ *  OS clipboard then holds something older than the in-memory slot). */
+let lastOsWriteFailed = false;
 
 /** Read + parse the OS clipboard. Returns null when the clipboard is empty,
  *  unreadable, or holds something that isn't a vspark payload. */
@@ -170,6 +176,37 @@ export async function pasteFromClipboard(
 ): Promise<ClipboardContent | null> {
   if (memoryClipboard) return memoryClipboard;
   return readClipboard();
+}
+
+/** Paste that prefers the OS clipboard: what was copied last anywhere — this
+ *  tab, another tab or window, or a preset file's text — wins over this tab's
+ *  in-memory slot. The slot is used only when the OS clipboard can't be read
+ *  or the last copy here could not be written to it. Returns null when the
+ *  OS clipboard holds something that isn't a vspark payload. */
+export async function pasteLatestFromClipboard(
+  memoryClipboard: ClipboardContent | null
+): Promise<ClipboardContent | null> {
+  if (lastOsWriteFailed) return memoryClipboard;
+  let text: string;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    return memoryClipboard;
+  }
+  return parseClipboardJson(text);
+}
+
+/** Class on elements whose own keydown handler does Cmd/Ctrl+C / V (the
+ *  signal-graph canvas); the editor-wide shortcut leaves keys inside them
+ *  alone. */
+export const OWN_CLIPBOARD_KEYS_CLASS = 'vspark-own-clipboard-keys';
+
+/** True when `target` is inside an element with its own Cmd/Ctrl+C / V. */
+export function hasOwnClipboardKeys(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(`.${OWN_CLIPBOARD_KEYS_CLASS}`) !== null
+  );
 }
 
 /** Parse the OS-clipboard text. Accepts the wrapped form and a bare preset

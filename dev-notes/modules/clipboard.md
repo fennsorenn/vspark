@@ -13,7 +13,7 @@ Mirrored in two places:
 - **OS clipboard** via `navigator.clipboard` — survives reloads + crosses windows / tabs. Written eagerly on copy, read asynchronously on paste.
 - **Zustand `clipboardPayload` slice** — synchronous mirror used by right-click context menus to decide whether to render "Paste …" items without an async permission round-trip on every menu open.
 
-The OS clipboard holds the content wrapped as `{ vspark: 'vspark.clipboard.v1', payload }` so foreign OS-clipboard contents are ignored cleanly; the Zustand slice holds the unwrapped `ClipboardContent`. Every writer goes through `copyToClipboard` (both places at once); every reader goes through `pasteFromClipboard` (the in-memory slot first, else the OS clipboard).
+The OS clipboard holds the content wrapped as `{ vspark: 'vspark.clipboard.v1', payload }` so foreign OS-clipboard contents are ignored cleanly; the Zustand slice holds the unwrapped `ClipboardContent`. Every writer goes through `copyToClipboard` (both places at once); most readers go through `pasteFromClipboard` (the in-memory slot first, else the OS clipboard). Editor Ctrl+V and the preset library's Paste use `pasteLatestFromClipboard` instead: the OS clipboard first, so a copy made in another tab or window, or a preset file's text, wins over an older item in this tab's slot; the slot is used only when the OS clipboard can't be read or the last copy could not be written to it.
 
 ## Payload — discriminated union
 
@@ -79,8 +79,12 @@ Cmd/Ctrl+C / Cmd/Ctrl+V have two handlers:
 
 - `pages/Editor.tsx` (document-level): Ctrl+C copies the selected scene nodes or compose
   layers (`elementRoots`) as a preset item; Ctrl+V pastes the clipboard's preset item
-  (see *Payload*). Skipped while a text input has focus or text is selected (copy).
-- `SignalGraphCanvas` (while the canvas has focus): `graph-nodes` copy / paste.
+  (see *Payload*). Skipped while a text input has focus or text is selected (copy), and
+  for keys from inside an element marked `OWN_CLIPBOARD_KEYS_CLASS`
+  (`hasOwnClipboardKeys`) — the signal-graph canvas, so a scene node selected while
+  editing its logic doesn't overwrite the copied graph nodes.
+- `SignalGraphCanvas` (while the canvas has focus; window-level, runs after the
+  document handler): `graph-nodes` copy / paste.
 
 Logic, behaviors, camera effects and track clips have no keyboard copy / paste; right-click context menus surface explicit "Copy" / "Paste …" entries that gate on the clipboard holding items of the menu's accepted kinds (`clipboardItems`, see *Several items*). In the scene tree, behaviors and effects are pasted from the "+ Add…" menu (`MergedSections`: "Paste behavior(s)" / "Paste effect(s)") — added in step 9 because the older paste buttons exist only in non-flat sections, which the tree does not use. Most menus use the generic `components/editor/ContextMenu.tsx` (see `13f0021`, `47af189`); the scene tree's node-row and scene-row menus (`SceneNodeContextMenu`, `SceneContextMenu` in `SceneGraph.tsx`) are the tree's own.
 
