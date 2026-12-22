@@ -31,6 +31,7 @@ import { BehaviorKind } from '../decorator.js';
 import { trackingGraceMs } from '../tracking_grace.js';
 import { publishTracking } from '../../mesh/status.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 const ARKIT_SHAPE_SET: ReadonlySet<string> = new Set(ARKIT_SHAPES);
 
@@ -658,6 +659,8 @@ export class VmcManager {
       )
         this.rebuildGraph(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.receivers.keys()) {
       if (!active.has(id)) this.stopReceiver(id);

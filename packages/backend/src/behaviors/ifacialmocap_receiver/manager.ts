@@ -24,6 +24,7 @@ import { BehaviorKind } from '../decorator.js';
 import { trackingGraceMs } from '../tracking_grace.js';
 import { publishTracking } from '../../mesh/status.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /** No packet for this long ⇒ the device is unreachable (the grey status dot).
  *  Its own fixed window, same as the VMC receiver: "can we reach the source" is
@@ -368,6 +369,8 @@ export class IFacialMocapManager {
       )
         this.rebuildGraph(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of [...this.receivers.keys()]) {
       if (!active.has(id)) this.stopReceiver(id);

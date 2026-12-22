@@ -21,6 +21,7 @@ import type { WSSync } from '../../ws/index.js';
 import { broadcastBus } from '../../broadcast/bus.js';
 import { publishTracking } from '../../mesh/status.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /** Fallback grace period when the avatar node has no `trackingGracePeriod` set.
  *  No landmark frame for this long ⇒ the browser stopped tracking (camera off,
@@ -241,6 +242,8 @@ export class TrackingManager {
         this.rebuild(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

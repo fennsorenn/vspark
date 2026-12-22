@@ -192,11 +192,14 @@ export class LogicManager {
   }
 
   /** An action's settings changed: hand the new values to its running
-   *  graph(s). No restart — `settings` nodes resolve their config live. */
+   *  graph(s). No restart — `settings` nodes resolve their config live, and
+   *  nodes holding something from an input are woken to re-check it. */
   setActionSettings(actionId: string, settings: Record<string, unknown>): void {
     for (const r of this.running.values())
-      if (r.ownerKind === 'action' && r.ownerId === actionId)
+      if (r.ownerKind === 'action' && r.ownerId === actionId) {
         r.owner.settings = settings;
+        r.graph.configChanged();
+      }
   }
 
   /** Resolve a value input of a node in a running graph (see

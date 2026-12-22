@@ -60,8 +60,18 @@ export declare abstract class SignalNodeBase {
   protected setState(state: unknown): void;
   protected input(portName: string): unknown;
   protected emitOn(portName: string, value: unknown): void;
-  /** Called after the engine wired all ports. */
+  /** Called once the node's own ports exist, BEFORE edges are wired: a
+   *  value input read here only sees its inline config value. */
   protected onBind(): void;
+  /** Called once every edge is wired: read wired inputs here, e.g. to
+   *  acquire something an input names (a socket on a port). */
+  protected onGraphStart(): void;
+  /** Something upstream may have changed (the owner's config was edited, or
+   *  a source announced a change): re-read inputs, act only on a real
+   *  difference. Pure nodes don't need it — they are pulled. */
+  protected onInputsChanged(): void;
+  /** A source whose outputs changed outside a pull: wakes downstream nodes. */
+  protected announceChange(): void;
   protected onUnbind(): void;
 }
 

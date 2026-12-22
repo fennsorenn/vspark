@@ -19,6 +19,7 @@ import {
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
+import { noticeConfig } from '../configChange.js';
 
 /** The template's entry node (graph.ts). A user-edited graph without it
  *  simply receives nothing. */
@@ -175,6 +176,8 @@ export class ApiControllerManager {
           this._fireBlendshapes(c.id);
       }
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of [...this._state.keys()]) {
       if (!active.has(id)) this._stop(id);

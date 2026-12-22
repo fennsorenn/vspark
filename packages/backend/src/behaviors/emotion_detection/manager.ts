@@ -12,6 +12,7 @@ import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { clearStatus, publishStatus } from '../../mesh/status.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /** What the editor shows about a running Emotion Detection behavior. */
 export interface EmotionStatus {
@@ -242,6 +243,8 @@ export class EmotionDetectionManager {
         this.stop(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

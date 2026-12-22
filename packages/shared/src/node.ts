@@ -143,6 +143,9 @@ export interface NodeBindContext {
   isEnabled(): boolean;
   /** Where the graph runs ({} when its host did not say). */
   readonly host: GraphHost;
+  /** For a source whose outputs changed outside a pull (a variable was set):
+   *  wakes the nodes downstream of it (`onInputsChanged`). */
+  announceChange(): void;
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -217,6 +220,38 @@ export abstract class Node {
 
   /** Override target for teardown cleanup. Runs once on graph dispose. */
   protected onUnbind(): void {}
+
+  /** Called by the engine once every edge is wired. (Not `start` /
+   *  `onStart`: those are common event-input names — deadline has one.) */
+  graphStarted(): void {
+    this.onGraphStart();
+  }
+
+  /**
+   * Override for setup that reads wired inputs — an input pulled in `onBind`
+   * only sees its config fallback, because edges are wired after binding.
+   * A node that acquires something from its inputs (a socket on a port)
+   * acquires it here and re-checks it in `onInputsChanged`. Default no-op.
+   */
+  protected onGraphStart(): void {}
+
+  /** Called by the engine when something upstream may have changed. */
+  inputsChanged(): void {
+    this.onInputsChanged();
+  }
+
+  /**
+   * Override to react when an input may have a new value: the owner's
+   * config was edited, or a source upstream announced a change. Re-read the
+   * inputs and act only if a value really differs — the call is a hint, not
+   * a guarantee. Pure nodes never need it: they are pulled. Default no-op.
+   */
+  protected onInputsChanged(): void {}
+
+  /** A source's outputs changed outside a pull: wake what reads them. */
+  protected announceChange(): void {
+    this._ctx!.announceChange();
+  }
 
   // ── state (engine-injected, DB-backed) ───────────────────────────────────────
 

@@ -15,6 +15,7 @@ import {
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /**
  * Drives the `pose_stylizer` behavior: a pose interceptor that re-expresses
@@ -178,6 +179,8 @@ export class PoseStylizerManager {
         this.stop(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);
