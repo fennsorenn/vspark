@@ -77,9 +77,15 @@ import { inlineCssAssetUrls } from '../../lib/cssInline';
 import { setViewportCapturer } from '../../lib/viewportCapture';
 import {
   getTransform,
+  nodeWorldMatrixNow,
   resolveTransform,
   type Transform,
 } from './nodeTransform';
+import {
+  FLAT_MOUNTED_KINDS,
+  selectSceneNodes,
+  viewCameraMount,
+} from './sceneTreeMount';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import {
@@ -4085,8 +4091,46 @@ function CameraKindNode({ node }: { node: StageObject }) {
  *  inside its parents' groups — the same placement as the editor's gizmo.
  *  Position and rotation only: the camera's own scale isn't applied. */
 function ViewCamera({ node }: { node: StageObject }) {
-  const groupRef = useRef<THREE.Group>(null);
   const t = useTransformWithOverride(node);
+  return (
+    <ViewCameraRig
+      node={node}
+      position={[t.x, t.y, t.z]}
+      rotation={[t.rx, t.ry, t.rz]}
+    />
+  );
+}
+
+/** The view camera when the scene tree doesn't mount it (its parent renders no
+ *  children, or isn't in this canvas): mounted at the top level and placed each
+ *  frame by its composed world pose ({@link nodeWorldMatrixNow}, own scale left
+ *  out) — the pose send-to-3D places against. */
+function WorldViewCamera({ node }: { node: StageObject }) {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const g = groupRef.current;
+    if (!g) return;
+    g.matrix.copy(nodeWorldMatrixNow(node.id, { ownScale: false }));
+    g.matrixWorldNeedsUpdate = true;
+  });
+  return <ViewCameraRig node={node} groupRef={groupRef} manualMatrix />;
+}
+
+function ViewCameraRig({
+  node,
+  position,
+  rotation,
+  groupRef: outerRef,
+  manualMatrix,
+}: {
+  node: StageObject;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  groupRef?: React.RefObject<THREE.Group>;
+  manualMatrix?: boolean;
+}) {
+  const ownRef = useRef<THREE.Group>(null);
+  const groupRef = outerRef ?? ownRef;
   const cc = node.components?.camera as
     | {
         projection?: 'perspective' | 'orthographic';
@@ -4101,14 +4145,15 @@ function ViewCamera({ node }: { node: StageObject }) {
   useEffect(() => {
     if (!groupRef.current) return;
     return registerNodeGroup(node.id, groupRef.current);
-  }, [node.id]);
+  }, [node.id, groupRef]);
   const near = cc?.near ?? 0.1;
   const far = cc?.far ?? 1000;
   return (
     <group
       ref={groupRef}
-      position={[t.x, t.y, t.z]}
-      rotation={[t.rx, t.ry, t.rz]}
+      position={position}
+      rotation={rotation}
+      matrixAutoUpdate={!manualMatrix}
     >
       {(cc?.projection ?? 'perspective') === 'perspective' ? (
         <PerspectiveCamera
@@ -6032,13 +6077,7 @@ function renderNodeElement(
   // particle, billboard, and text nodes are rendered flat in SceneNodes to keep
   // their React position stable across reparents (preserves particle pools,
   // billboard textures, troika SDF caches, and html2canvas-backed textures).
-  if (node.kind === 'particle') return null;
-  if (node.kind === 'billboard') return null;
-  if (node.kind === 'video') return null;
-  if (node.kind === 'text_troika') return null;
-  if (node.kind === 'text_canvas') return null;
-  if (node.kind === 'feed') return null;
-  if (node.kind === 'live2d') return null;
+  if (FLAT_MOUNTED_KINDS.has(node.kind)) return null;
   return (
     <NodeActive key={node.id} visible={visible}>
       <group visible={visible}>
@@ -6069,12 +6108,15 @@ export function SceneNodes({
   const nodes = useSceneNodes();
   const visibleOverrides = useSceneNodeVisibleOverrides();
   const effectiveSceneId = sceneId ?? activeSceneId;
-  const sceneNodes = nodes.filter(
-    (n) =>
-      n.rootSceneNodeId === effectiveSceneId &&
-      n.id !== omitNodeId &&
-      (n.id === viewCameraId || !omitKinds?.includes(n.kind))
-  );
+  const sceneNodes = selectSceneNodes(nodes, {
+    sceneId: effectiveSceneId,
+    omitNodeId,
+    omitKinds,
+    viewCameraId,
+  });
+  // The view camera nests in its parents' groups when the tree mounts it
+  // there; otherwise it's mounted at the top level by its world pose.
+  const viewCam = viewCameraMount(viewCameraId, nodes, sceneNodes);
   const rootNodes = sceneNodes.filter((n) => !n.parentId);
   // Particle and billboard nodes are always rendered at the top level so their React
   // component instance never moves in the tree (reparenting in the scene graph would
@@ -6100,10 +6142,13 @@ export function SceneNodes({
   const effectiveVisible = makeEffectiveVisible(nodes, visibleOverrides);
 
   return (
-    <ViewCameraContext.Provider value={viewCameraId ?? null}>
+    <ViewCameraContext.Provider
+      value={viewCam?.mount === 'tree' ? viewCam.node.id : null}
+    >
       {rootNodes.map((node) =>
         renderNodeElement(node, sceneNodes, viewerMode, visibleOverride)
       )}
+      {viewCam?.mount === 'world' && <WorldViewCamera node={viewCam.node} />}
       {flatParticles.map((node) => (
         <NodeActive key={node.id} visible={effectiveVisible(node)}>
           <group visible={effectiveVisible(node)}>

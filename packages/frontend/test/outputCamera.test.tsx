@@ -24,6 +24,11 @@ import {
   resolveTransform,
 } from '../src/components/editor/nodeTransform';
 import { computeSendTo3DPlacement } from '../src/components/editor/composeSendTo3D';
+import {
+  isMountedInTree,
+  selectSceneNodes,
+  viewCameraMount,
+} from '../src/components/editor/sceneTreeMount';
 
 // The R3F canvas can't render in jsdom: stand it in with a plain div, and
 // record what the camera view asks the scene tree for (the props of the
@@ -149,6 +154,68 @@ describe('nodeWorldMatrix', () => {
       nodeWorldMatrixNow('cam', { ownScale: false })
     );
     expect([p.x, p.y, p.z].map((v) => +v.toFixed(6))).toEqual([1, 0, 20]);
+  });
+});
+
+describe('scene tree mount of the view camera', () => {
+  const g = node({ id: 'g' });
+  const cam = node({ id: 'cam', kind: 'camera', parentId: 'g' });
+  const other = node({ id: 'cam2', kind: 'camera' });
+  const elsewhere = node({ id: 'x', rootSceneNodeId: 's2' });
+
+  it('keeps the view camera although cameras are omitted', () => {
+    const ids = selectSceneNodes([g, cam, other, elsewhere], {
+      sceneId: 's1',
+      omitKinds: ['camera'],
+      viewCameraId: 'cam',
+    }).map((n) => n.id);
+    expect(ids).toEqual(['g', 'cam']);
+  });
+
+  it('drops every camera without a view camera', () => {
+    const ids = selectSceneNodes([g, cam, other], {
+      sceneId: 's1',
+      omitKinds: ['camera'],
+    }).map((n) => n.id);
+    expect(ids).toEqual(['g']);
+  });
+
+  it('nests a camera under groups and avatars in the tree', () => {
+    const a = node({ id: 'a', kind: 'avatar', parentId: 'g' });
+    const c = node({ id: 'c', kind: 'camera', parentId: 'a' });
+    const b = node({
+      id: 'b',
+      kind: 'camera',
+      parentId: 'a',
+      boneAttachment: 'head',
+    });
+    expect(isMountedInTree('c', [g, a, c])).toBe(true);
+    expect(isMountedInTree('b', [g, a, b])).toBe(true);
+    expect(viewCameraMount('c', [g, a, c], [g, a, c])?.mount).toBe('tree');
+  });
+
+  it('mounts the camera by its world pose where the tree would not', () => {
+    for (const kind of ['light', 'camera', 'billboard', 'video', 'audio']) {
+      const p = node({ id: 'p', kind });
+      const c = node({ id: 'c', kind: 'camera', parentId: 'p' });
+      expect(isMountedInTree('c', [p, c])).toBe(false);
+      expect(viewCameraMount('c', [p, c], [p, c])?.mount).toBe('world');
+    }
+    // Parent omitted from the canvas (another camera, omitKinds), or the
+    // camera itself not in this canvas' scene.
+    const parentCam = node({ id: 'pc', kind: 'camera' });
+    const c = node({ id: 'c', kind: 'camera', parentId: 'pc' });
+    const sceneNodes = selectSceneNodes([parentCam, c], {
+      sceneId: 's1',
+      omitKinds: ['camera'],
+      viewCameraId: 'c',
+    });
+    expect(viewCameraMount('c', [parentCam, c], sceneNodes)?.mount).toBe(
+      'world'
+    );
+    const away = node({ id: 'c', kind: 'camera', rootSceneNodeId: 's2' });
+    expect(viewCameraMount('c', [away], [])?.mount).toBe('world');
+    expect(viewCameraMount('missing', [], [])).toBeNull();
   });
 });
 
