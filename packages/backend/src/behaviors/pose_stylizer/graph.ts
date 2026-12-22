@@ -19,8 +19,8 @@ import type { GraphDescriptor } from '@vspark/shared/signal';
  * resolves live per access, edits in the properties panel hot-apply without a
  * graph rebuild.
  *
- * Interceptor registration (scene-node binding + priority) is wired out-of-band by
- * the manager via `OnPoseBroadcast.register`.
+ * The interceptor node joins the behavior's scene node chain at its priority
+ * itself (the graph's host).
  *
  * Priority 8 puts the stylizer AHEAD of manual calibration (5) in the chain: the
  * pose is stylized first, and any manual per-bone trim the user has dialled in

@@ -1,6 +1,5 @@
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
-import { OnPoseBroadcast } from '../../signal/nodes/on_pose_broadcast.js';
 import {
   behaviorContextConfig,
   behaviorDescriptorToRun,
@@ -60,7 +59,6 @@ export class PoseStylizerManager {
   private readonly behaviorNodeIds = new Map<string, string>();
   private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
   // Interceptor unregister callbacks per behavior.
-  private readonly cleanups = new Map<string, Array<() => void>>();
 
   // ── graph management ───────────────────────────────────────────────────────
 
@@ -85,27 +83,10 @@ export class PoseStylizerManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
-
-    // Register on_pose_broadcast nodes into the interceptor chain.
-    const cleanups: Array<() => void> = [];
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind !== 'on_pose_broadcast') continue;
-      const sceneNodeId = this.behaviorNodeIds.get(behaviorId) ?? '';
-      const priority =
-        (nodeDef.defaultConfig?.priority as number | undefined) ?? 8;
-      cleanups.push(
-        OnPoseBroadcast.register(
-          sceneNodeId,
-          nodeDef.id,
-          priority,
-          (gNodeId, state) => graph.setNodeState(gNodeId, state),
-          (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-        )
-      );
-    }
-    this.cleanups.set(behaviorId, cleanups);
 
     return graph;
   }
@@ -156,8 +137,6 @@ export class PoseStylizerManager {
 
   stop(behaviorId: string): void {
     if (!this.graphs.has(behaviorId)) return;
-    for (const fn of this.cleanups.get(behaviorId) ?? []) fn();
-    this.cleanups.delete(behaviorId);
     // Release the nodes' own resources (timers etc.) before dropping it.
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);

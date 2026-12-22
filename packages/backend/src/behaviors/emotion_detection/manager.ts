@@ -1,7 +1,5 @@
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
-import { OnBlendshapesBroadcast } from '../../signal/nodes/on_blendshapes_broadcast.js';
-import { OnArkitShapes } from '../../signal/nodes/on_arkit_shapes.js';
 import {
   behaviorContextConfig,
   behaviorDescriptorToRun,
@@ -37,9 +35,10 @@ const STATUS_INTERVAL_MS = 200;
  * profile, and writes them into the avatar's merged blendshape frame.
  *
  * Lifecycle mirrors `BlendshapeLimiterManager` (per-behavior graph + persisted
- * node state + hot-applied config). It registers into two registries: the raw
- * ARKit shapes tap (`OnArkitShapes.register`, the detection's input) and the
- * blendshape interceptor chain (`OnBlendshapesBroadcast.register`, its output).
+ * node state + hot-applied config). Its graph's nodes join two registries
+ * themselves: the raw ARKit shapes tap (`on_arkit_shapes`, the detection's
+ * input) and the blendshape interceptor chain (`on_blendshapes_broadcast`,
+ * its output).
  */
 @BehaviorKind({
   kind: 'emotion_detection',
@@ -62,7 +61,6 @@ export class EmotionDetectionManager {
   private readonly behaviorNodeIds = new Map<string, string>();
   private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
   // Interceptor unregister callbacks per behavior.
-  private readonly cleanups = new Map<string, Array<() => void>>();
 
   // Last published status per behavior (as JSON), and the refresh timer.
   private readonly published = new Map<string, string>();
@@ -149,37 +147,10 @@ export class EmotionDetectionManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
-
-    // Register on_arkit_shapes nodes on the raw-shapes tap and
-    // on_blendshapes_broadcast nodes into the interceptor chain.
-    const cleanups: Array<() => void> = [];
-    for (const nodeDef of descriptor.nodes) {
-      const sceneNodeId = this.behaviorNodeIds.get(behaviorId) ?? '';
-      if (nodeDef.kind === 'on_arkit_shapes')
-        cleanups.push(
-          OnArkitShapes.register(
-            sceneNodeId,
-            nodeDef.id,
-            (gNodeId, state) => graph.setNodeState(gNodeId, state),
-            (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-          )
-        );
-      if (nodeDef.kind !== 'on_blendshapes_broadcast') continue;
-      const priority =
-        (nodeDef.defaultConfig?.priority as number | undefined) ?? 10;
-      cleanups.push(
-        OnBlendshapesBroadcast.register(
-          sceneNodeId,
-          nodeDef.id,
-          priority,
-          (gNodeId, state) => graph.setNodeState(gNodeId, state),
-          (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-        )
-      );
-    }
-    this.cleanups.set(behaviorId, cleanups);
 
     return graph;
   }
@@ -227,8 +198,6 @@ export class EmotionDetectionManager {
 
   stop(behaviorId: string): void {
     if (!this.graphs.has(behaviorId)) return;
-    for (const fn of this.cleanups.get(behaviorId) ?? []) fn();
-    this.cleanups.delete(behaviorId);
     // Release the nodes' own resources (timers etc.) before dropping it.
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);

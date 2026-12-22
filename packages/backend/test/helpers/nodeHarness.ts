@@ -1,6 +1,7 @@
 import { SignalGraph } from '../../src/signal/engine.js';
 import { NODE_REGISTRY } from '../../src/signal/registry.js';
 import { mkEvent, type GraphDescriptor } from '@vspark/shared/signal';
+import type { GraphHost } from '@vspark/shared/node';
 
 /**
  * Lightweight harness for unit-testing individual signal nodes through the real
@@ -18,7 +19,9 @@ export function buildGraph(
   nodes: { id: string; kind: string }[],
   edges: GraphDescriptor['edges'],
   configByNode: Record<string, Cfg> = {},
-  stateByNode: Record<string, unknown> = {}
+  stateByNode: Record<string, unknown> = {},
+  /** Where the graph runs (boundary nodes hook into it on bind). */
+  host: GraphHost = {}
 ): { graph: SignalGraph; states: Map<string, unknown> } {
   const descriptor: GraphDescriptor = {
     id: 'h',
@@ -33,7 +36,9 @@ export function buildGraph(
     NODE_REGISTRY,
     (id) => configByNode[id] ?? {},
     (id) => states.get(id),
-    (id, s) => states.set(id, s)
+    (id, s) => states.set(id, s),
+    undefined,
+    host
   );
   // Seed through the graph as well: only nodes declaring `static persistState`
   // read from the owner's store — everything else keeps scratch state inside the
@@ -56,8 +61,18 @@ export function pullValue(
       { id: 'sink', kind: 'log' },
     ],
     [
-      { fromNodeId: 'n', fromPort: outPort, toNodeId: 'sink', toPort: 'inputs' },
-      { fromNodeId: 'trg', fromPort: 'trigger', toNodeId: 'sink', toPort: 'trigger' },
+      {
+        fromNodeId: 'n',
+        fromPort: outPort,
+        toNodeId: 'sink',
+        toPort: 'inputs',
+      },
+      {
+        fromNodeId: 'trg',
+        fromPort: 'trigger',
+        toNodeId: 'sink',
+        toPort: 'trigger',
+      },
     ],
     { n: config },
     state !== undefined ? { n: state } : {}

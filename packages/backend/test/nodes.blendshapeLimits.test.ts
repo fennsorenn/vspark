@@ -15,7 +15,6 @@ import { defaultBlendshapeLimits } from '@vspark/shared/blendshapeLimits';
 import { buildGraph, loneNode, pullValue } from './helpers/nodeHarness.js';
 import { blendshapeInterceptorRegistry } from '../src/signal/blendshape_interceptor_registry.js';
 import { broadcastBus } from '../src/broadcast/bus.js';
-import { OnBlendshapesBroadcast } from '../src/signal/nodes/on_blendshapes_broadcast.js';
 import { BlendshapeLimiterManager } from '../src/behaviors/blendshape_limiter/manager.js';
 
 let consoleMocks: ReturnType<typeof vi.spyOn>[] = [];
@@ -122,33 +121,30 @@ describe('on_blendshapes_broadcast', () => {
     expect(out.get('happy')).toBe(0.5);
   });
 
-  it('register() injects a frame and fires trigger, and unregisters cleanly', () => {
-    const setNodeState = vi.fn();
-    const fireEvent = vi.fn();
-    const unregister = OnBlendshapesBroadcast.register(
-      'node-1',
-      'graph-node',
-      5,
-      setNodeState,
-      fireEvent
+  it('joins its host scene node chain on bind, leaves it on dispose', () => {
+    const { graph } = buildGraph(
+      [{ id: 'graph-node', kind: 'on_blendshapes_broadcast' }],
+      [],
+      { 'graph-node': { priority: 5 } },
+      {},
+      { sceneNodeId: 'node-1' }
     );
+    const fire = vi.spyOn(graph, 'fire');
 
     expect(
       blendshapeInterceptorRegistry.start('node-1', bs({ happy: 1 }))
     ).toBe(true);
-    expect(setNodeState).toHaveBeenCalledTimes(1);
-    const [gNodeId, state] = setNodeState.mock.calls[0];
-    expect(gNodeId).toBe('graph-node');
-    expect((state as { frame: { nodeId: string } }).frame.nodeId).toBe(
-      'node-1'
-    );
-    expect(fireEvent).toHaveBeenCalledWith(
+    const state = graph.getNodeState('graph-node') as {
+      frame: { nodeId: string; priority: number };
+    };
+    expect(state.frame).toMatchObject({ nodeId: 'node-1', priority: 5 });
+    expect(fire).toHaveBeenCalledWith(
       'graph-node',
       'trigger',
       expect.anything()
     );
 
-    unregister();
+    graph.dispose();
     expect(
       blendshapeInterceptorRegistry.start('node-1', bs({ happy: 1 }))
     ).toBe(false);

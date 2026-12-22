@@ -17,8 +17,8 @@ import { defaultEmotions } from '@vspark/shared/emotionDetection';
  * Emotion Apply pulls the latest measurement from Emotion Detect and replaces
  * the expressions the configured emotions target.
  *
- * The registrations (raw-shapes tap and blendshape interceptor, both bound to
- * the behavior's scene node) are wired out-of-band by the manager.
+ * The raw-shapes tap and the blendshape interceptor nodes bind themselves to
+ * the behavior's scene node (the graph's host).
  *
  * Priority 10: above Expression Limits (5), so the limiter still has the last
  * word on what the detected emotions add to the face.

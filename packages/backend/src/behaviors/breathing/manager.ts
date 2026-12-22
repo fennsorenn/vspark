@@ -1,6 +1,5 @@
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
-import { Clock } from '../../signal/nodes/clock.js';
 import {
   behaviorContextConfig,
   behaviorDescriptorToRun,
@@ -27,7 +26,6 @@ export class BreathingManager {
   private readonly nodeStates = new Map<string, Map<string, unknown>>();
   private readonly behaviorNodeIds = new Map<string, string>();
   private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
-  private readonly cleanups = new Map<string, Array<() => void>>();
 
   // ── graph management ───────────────────────────────────────────────────────
 
@@ -52,33 +50,11 @@ export class BreathingManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Component graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
 
-    const fns: Array<() => void> = [];
-
-    // Attach clock nodes so they fire on their own timer (tick-driven, independent of tracking).
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind === 'clock') {
-        const defaultHz =
-          (nodeDef.defaultConfig?.hz as number | undefined) ?? 30;
-        fns.push(
-          Clock.attach(
-            nodeDef.id,
-            defaultHz,
-            (gId) => {
-              const state = this.nodeStates.get(behaviorId)?.get(gId) as
-                | { hz?: number }
-                | undefined;
-              return state?.hz ?? defaultHz;
-            },
-            (gId, port, value) => graph.fire(gId, port, value)
-          )
-        );
-      }
-    }
-
-    this.cleanups.set(behaviorId, fns);
     return graph;
   }
 
@@ -123,8 +99,6 @@ export class BreathingManager {
 
   stop(behaviorId: string): void {
     if (!this.graphs.has(behaviorId)) return;
-    for (const fn of this.cleanups.get(behaviorId) ?? []) fn();
-    this.cleanups.delete(behaviorId);
     // Release the nodes' own resources (timers etc.) before dropping it.
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);

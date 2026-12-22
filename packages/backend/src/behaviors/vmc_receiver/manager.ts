@@ -7,7 +7,6 @@ import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
 import { initPoseBroadcast } from '../../signal/nodes/pose_broadcast.js';
 import { initBlendshapesBroadcast } from '../../signal/nodes/blendshapes_broadcast.js';
-import { OnPoseBroadcast } from '../../signal/nodes/on_pose_broadcast.js';
 import { broadcastBus } from '../../broadcast/bus.js';
 import {
   behaviorContextConfig,
@@ -267,7 +266,6 @@ export class VmcManager {
   // Persistent node state: behaviorId → nodeId → state JSON
   private readonly nodeStates = new Map<string, Map<string, unknown>>();
   // Interceptor unregister callbacks: behaviorId → list of cleanup fns
-  private readonly interceptorCleanups = new Map<string, Array<() => void>>();
   // learned_tracker only: behaviorId → its runtime process
   private readonly runtimes = new Map<string, LearnedRuntime>();
   // learned_tracker only: editor tabs watching a runtime's camera preview
@@ -330,28 +328,10 @@ export class VmcManager {
         this.persistNodeState(behaviorId, nodeId, state);
       },
       // Component graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
-
-    // Register any on_pose_broadcast nodes into the interceptor chain.
-    const cleanups: Array<() => void> = [];
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind !== 'on_pose_broadcast') continue;
-      const sceneNodeId = this.behaviorNodeIds.get(behaviorId) ?? '';
-      const priority =
-        (nodeDef.defaultConfig?.priority as number | undefined) ?? 1;
-      const graphNodeId = nodeDef.id;
-      cleanups.push(
-        OnPoseBroadcast.register(
-          sceneNodeId,
-          graphNodeId,
-          priority,
-          (gNodeId, state) => graph.setNodeState(gNodeId, state),
-          (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-        )
-      );
-    }
-    this.interceptorCleanups.set(behaviorId, cleanups);
 
     return graph;
   }
@@ -402,9 +382,6 @@ export class VmcManager {
   /** Tear the running graph down: interceptor registrations, then the nodes'
    *  own resources (timers etc.). */
   private disposeGraph(behaviorId: string): void {
-    for (const cleanup of this.interceptorCleanups.get(behaviorId) ?? [])
-      cleanup();
-    this.interceptorCleanups.delete(behaviorId);
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);
   }

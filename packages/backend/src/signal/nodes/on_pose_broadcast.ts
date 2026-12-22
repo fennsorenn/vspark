@@ -10,15 +10,15 @@ interface OnPoseBroadcastState {
 
 /**
  * Intercepts the pose before broadcast. The interceptor registry injects an
- * InterceptorFrame into node state (via the manager's setNodeState) and fires `trigger`;
- * downstream pulls `frame` / `pose` (value outputs read from that state). Wiring is set up
- * out-of-band by `OnPoseBroadcast.register(...)`.
+ * InterceptorFrame into node state and fires `trigger`; downstream pulls `frame` / `pose`
+ * (value outputs read from that state). The node joins its graph host's scene node
+ * chain itself, on bind.
  */
 @SignalNode({
   label: 'Intercept Pose',
   description:
     'Intercepts the pose before it is broadcast. Wire trigger into your processing pipeline and frame into a Pose Interceptor Broadcast node at the end. Priority controls order; higher runs first.',
-  tags: ["output"],
+  tags: ['output'],
   color: '#4a6a9f',
 })
 export class OnPoseBroadcast extends Node {
@@ -34,30 +34,27 @@ export class OnPoseBroadcast extends Node {
   pose = (): NormalizedPose | undefined =>
     this.getState<OnPoseBroadcastState>()?.frame?.pose ?? undefined;
 
-  /**
-   * Wire this node into the interceptor registry for the given scene nodeId. The host
-   * passes setNodeState (to inject the InterceptorFrame before firing trigger) and
-   * fireEvent. Returns an unregister function for graph teardown. Unchanged from the
-   * pre-Phase-2 model.
-   */
-  static register(
-    sceneNodeId: string,
-    graphNodeId: string,
-    priority: number,
-    setNodeState: (graphNodeId: string, state: unknown) => void,
-    fireEvent: (graphNodeId: string, port: string, value: unknown) => void
-  ): () => void {
-    return poseInterceptorRegistry.register(sceneNodeId, {
-      priority,
+  private unregister: (() => void) | null = null;
+
+  /** Joins its scene node's pose interceptor chain (the graph's host) at
+   *  its priority, wherever the graph runs; leaves it on dispose. A graph
+   *  with no scene node has no chain to join. */
+  protected override onBind(): void {
+    const sceneNodeId = this.graphHost.sceneNodeId;
+    if (!sceneNodeId) return;
+    this.unregister = poseInterceptorRegistry.register(sceneNodeId, {
+      priority: Number(this.config.priority ?? 5),
       fire: (_nodeId: string, pose: NormalizedPose, prio: number) => {
-        const frame: InterceptorFrame = {
-          nodeId: sceneNodeId,
-          pose,
-          priority: prio,
-        };
-        setNodeState(graphNodeId, { frame } satisfies OnPoseBroadcastState);
-        fireEvent(graphNodeId, 'trigger', mkEvent(undefined));
+        this.setState({
+          frame: { nodeId: sceneNodeId, pose, priority: prio },
+        } satisfies OnPoseBroadcastState);
+        this.trigger.emit(undefined);
       },
     });
+  }
+
+  protected override onUnbind(): void {
+    this.unregister?.();
+    this.unregister = null;
   }
 }

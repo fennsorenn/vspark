@@ -93,7 +93,9 @@ export class ApiControllerManager {
         this.nodeStates.get(behaviorId)!.set(nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this._state.get(behaviorId)?.sceneNodeId }
     );
   }
 
