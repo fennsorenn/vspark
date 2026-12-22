@@ -74,6 +74,7 @@ Design → executed → follow-ups. Each supersedes roughly what came before it.
 | [`tts-plugin.md`](./tts-plugin.md)                 | **in progress** (started 2026-12-07, host branch `feature/plugin-audio-hooks`) — TTS plugin (separate repo `vspark_tts`) + generic host hooks: `ctx.media` audio, `api_key` account providers, composite extensions, extension readiness / overrun policy |
 | [`themes.md`](./themes.md)                         | **design-only** (2026-12-16) — themes and looks: frame looks, frames on elements, typed look variables (theme → look → element), Looks dock, theme export / import |
 | [`colour-sources.md`](./colour-sources.md)         | **in progress** (2026-12-21, branch `feature/colour-sources`) — derived colours (CSS formulas), shared colour slots, sampling schemes, colour sources recolouring themes from a picture; step 1 (derived colours) under way |
+| [`runtime-value-layers.md`](./runtime-value-layers.md) | **design-only** (2026-12-22) — live values (graphs, clips, drags) as layers over document fields with one resolver and a field registry, so any field can take a temporary value without per-renderer code; decisions D1–D4 open |
 
 ## Cross-cutting / process
 
