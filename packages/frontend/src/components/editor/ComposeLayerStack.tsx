@@ -64,7 +64,7 @@ import {
   FeedErrorBoundary,
   useElementState,
 } from '../../lib/feedTemplate';
-import { useComposeLayers } from '../../mesh/compose';
+import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 import {
   useFeedFields,
   useRuntimeOverrides,
@@ -1204,7 +1204,7 @@ export function ComposeLayerStack({
   const sceneId =
     layers.find((l) => l.kind === 'compose_scene')?.id ??
     layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
-  const sceneRow = useComposeLayers().find((l) => l.id === sceneId);
+  const sceneRow = useComposeScenes().find((l) => l.id === sceneId);
   const siblings = (
     <Siblings
       list={roots}

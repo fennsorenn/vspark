@@ -1,0 +1,77 @@
+/**
+ * A compose scene's colour-set choice (`config.colours` on its
+ * `compose_scene` row) is what the scene's layers inherit.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { renderWithProviders } from './helpers/render';
+import { seedEditor } from './helpers/mesh';
+import type { ComposeLayerRecord } from '../src/api/client';
+
+// Record the inherited choice on the DOM, so the test can see which choice
+// wraps a layer.
+vi.mock('../src/components/looks/colourSets', async (orig) => ({
+  ...(await orig<typeof import('../src/components/looks/colourSets')>()),
+  InheritColours: ({
+    choice,
+    children,
+  }: {
+    choice: { id?: string | null } | null;
+    children: ReactNode;
+  }) => <div data-inherit={choice?.id ?? ''}>{children}</div>,
+}));
+
+const { ComposeLayerStack } =
+  await import('../src/components/editor/ComposeLayerStack');
+
+const row = (
+  id: string,
+  kind: ComposeLayerRecord['kind'],
+  extra: Partial<ComposeLayerRecord> = {}
+): ComposeLayerRecord => ({
+  id,
+  projectId: 'p1',
+  rootComposeSceneId: 'cs1',
+  cameraNodeId: null,
+  parentId: null,
+  name: id,
+  kind,
+  assetId: null,
+  config: {},
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 100,
+  rotation: 0,
+  anchorH: 'left',
+  anchorV: 'top',
+  orderKey: 'a',
+  visible: true,
+  ...extra,
+});
+
+describe('compose scene colours', () => {
+  it('the scene’s colour choice reaches its layers', () => {
+    const scene = row('cs1', 'compose_scene', {
+      rootComposeSceneId: null,
+      config: { colours: { id: 'red' } },
+    });
+    const text = row('t1', 'text', {
+      parentId: 'cs1',
+      config: { content: 'hi' },
+    });
+    seedEditor({
+      projectId: 'p1',
+      composeScenes: [scene],
+      composeLayers: [text],
+    });
+    const { container } = renderWithProviders(
+      <ComposeLayerStack layers={[text]} assets={[]} />
+    );
+    const layer = container.querySelector('[data-compose-layer-id="t1"]');
+    expect(layer).toBeTruthy();
+    expect(layer!.closest('[data-inherit]')?.getAttribute('data-inherit')).toBe(
+      'red'
+    );
+  });
+});
