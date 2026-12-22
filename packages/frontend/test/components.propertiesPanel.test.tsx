@@ -24,7 +24,7 @@ vi.mock('../src/components/editor/ComposeLayerProperties', () => ({
   ),
 }));
 vi.mock('../src/vrmRegistry', () => ({
-  vrmRegistry: new Proxy({}, { get: () => () => undefined }),
+  getVrm: () => undefined,
 }));
 vi.mock('../src/components/editor/materialOverrides', () => ({
   getMaterialSlots: () => [],

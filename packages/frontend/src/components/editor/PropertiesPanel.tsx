@@ -121,7 +121,7 @@ import {
   type LearnedCamera,
 } from './learnedCamera';
 import { EyeRangeSettings } from './EyeRangeSettings';
-import { vrmRegistry } from '../../vrmRegistry';
+import { getVrm } from '../../vrmRegistry';
 import {
   BEHAVIOR_ICON,
   BEHAVIOR_FALLBACK,
@@ -1270,10 +1270,10 @@ function MaterialRow({
 function MaterialSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
   // Re-render when the VRM (re)loads. The materials slice is written LAST in the
-  // Viewport load path (after vrmRegistry.set), so when this fires the registry
+  // Viewport load path (after registerVrm), so when this fires the registry
   // read below is guaranteed populated — the fix for the empty-until-reload bug.
   const loadedMaterials = useEditorStore((s) => s.vrmMaterialsByNode[node.id]);
-  const vrm = vrmRegistry.get(node.id);
+  const vrm = getVrm(node.id);
   if (!vrm || !loadedMaterials) {
     return (
       <CollapsibleSection title={t('material.header')}>

@@ -119,7 +119,7 @@ import {
   getVmcBlendshapes,
 } from '../../vmcPoseStore';
 import { getIkTargets, getIkTargetsTime } from '../../ikTargetStore';
-import { vrmRegistry } from '../../vrmRegistry';
+import { registerVrm, releaseVrmCopy } from '../../vrmRegistry';
 import { Live2DRuntime } from '../../lib/puppet2d/live2d/Live2DRuntime';
 import {
   mapToLive2dParams,
@@ -258,19 +258,19 @@ export function getNodeGroupForScene(
 ): THREE.Group | null {
   const list = nodeGroupRegistry.get(nodeId);
   if (!list) return null;
-  for (const g of list) {
-    let p: THREE.Object3D | null = g;
-    while (p) {
-      if (p === sceneRoot) return g;
-      p = p.parent;
-    }
-  }
-  return null;
+  return list.find((g) => isUnder(g, sceneRoot)) ?? null;
+}
+
+/** Whether `obj` is `root` or one of its descendants. */
+function isUnder(obj: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = obj; p; p = p.parent)
+    if (p === root) return true;
+  return false;
 }
 
 /** The VRM instance for an avatar node in a specific canvas. The avatar's group
  *  carries its own per-canvas VRM on `userData.__vrm` (set at load) — unlike the
- *  global `vrmRegistry`, which is last-write-wins across canvases. */
+ *  registry in vrmRegistry.ts, which returns the first loaded copy. */
 export function getVrmForScene(
   avatarNodeId: string,
   sceneRoot: THREE.Object3D
@@ -493,8 +493,35 @@ function BoneAttacher({
   return null;
 }
 
-// Maps nodeId → sun mesh, used by the implicit GodRays postprocessing pass
-const godrayCasterRegistry = new Map<string, THREE.Mesh>();
+// Maps nodeId → sun meshes, one per canvas that draws the caster (like
+// nodeGroupRegistry), used by the implicit GodRays postprocessing pass. Each
+// canvas's pass picks the mesh in its own scene (godrayCasterForScene).
+const godrayCasterRegistry = new Map<string, THREE.Mesh[]>();
+
+function registerGodrayCaster(nodeId: string, mesh: THREE.Mesh): () => void {
+  const list = godrayCasterRegistry.get(nodeId);
+  if (list) list.push(mesh);
+  else godrayCasterRegistry.set(nodeId, [mesh]);
+  return () => {
+    const cur = godrayCasterRegistry.get(nodeId);
+    if (!cur) return;
+    const idx = cur.indexOf(mesh);
+    if (idx >= 0) cur.splice(idx, 1);
+    if (cur.length === 0) godrayCasterRegistry.delete(nodeId);
+  };
+}
+
+/** The godray caster's sun mesh inside `sceneRoot`'s canvas, or null. */
+export function godrayCasterForScene(
+  nodeId: string,
+  sceneRoot: THREE.Object3D
+): THREE.Mesh | null {
+  return (
+    godrayCasterRegistry
+      .get(nodeId)
+      ?.find((mesh) => isUnder(mesh, sceneRoot)) ?? null
+  );
+}
 
 // Mixamo rig bone name → VRM humanoid bone name (used by FBX animation retargeting)
 const MIXAMO_TO_VRM: Record<string, VRMHumanBoneName> = {
@@ -2251,13 +2278,9 @@ function AvatarNode({
 
   const {
     setVrmBonesForNode,
-    clearVrmBonesForNode,
     setVrmExpressionsForNode,
-    clearVrmExpressionsForNode,
     setVrmMorphTargetsForNode,
-    clearVrmMorphTargetsForNode,
     setVrmMaterialsForNode,
-    clearVrmMaterialsForNode,
   } = useEditorStore();
 
   // name → all meshes+indices that have that morph target
@@ -2420,6 +2443,8 @@ function AvatarNode({
   useEffect(() => {
     if (!node.filePath) return;
     let cancelled = false;
+    // Removes this canvas's copy from the VRM registry (set once loaded).
+    let unregisterVrm: (() => void) | null = null;
     setVrmLoaded(false);
 
     const loader = new GLTFLoader();
@@ -2510,12 +2535,12 @@ function AvatarNode({
         morphMapRef.current = morphMap;
         setVrmMorphTargetsForNode(node.id, [...morphMap.keys()].sort());
 
-        vrmRegistry.set(node.id, vrm);
+        unregisterVrm = registerVrm(node.id, vrm);
         // Also stash this canvas's VRM on the avatar's own group so per-canvas
         // consumers (BoneAttacher, compose attach targeting) can resolve the
         // right instance instead of the global last-write-wins registry.
         if (outerRef.current) outerRef.current.userData.__vrm = vrm;
-        // Materials: written LAST, after vrmRegistry.set, so the reactive
+        // Materials: written LAST, after registerVrm, so the reactive
         // store slice that MaterialSection subscribes to only fires once the
         // registry it reads is guaranteed populated (fixes empty-until-reload).
         setVrmMaterialsForNode(
@@ -2536,15 +2561,12 @@ function AvatarNode({
       vmcRetargetRef.current = null;
       boneFiltersRef.current.reset();
       vrmHelperRef.current?.clear();
-      clearVrmBonesForNode(node.id);
-      clearVrmExpressionsForNode(node.id);
-      _sendExpressionsReport(node.id, []);
-      clearVrmMorphTargetsForNode(node.id);
-      clearVrmMaterialsForNode(node.id);
       morphMapRef.current.clear();
       teardownForearmTwist(node.id);
       if (outerRef.current) delete outerRef.current.userData.__vrm;
-      vrmRegistry.delete(node.id);
+      // The per-node lists and the expressions report are shared by every
+      // canvas drawing this avatar: cleared only when the last copy goes.
+      releaseVrmCopy(node.id, unregisterVrm, _sendExpressionsReport);
     };
   }, [node.filePath]);
 
@@ -5778,10 +5800,8 @@ function GodrayCasterNode({ node }: { node: StageObject }) {
   }, [node.id]);
 
   useEffect(() => {
-    if (meshRef.current) godrayCasterRegistry.set(node.id, meshRef.current);
-    return () => {
-      godrayCasterRegistry.delete(node.id);
-    };
+    if (!meshRef.current) return;
+    return registerGodrayCaster(node.id, meshRef.current);
   }, [node.id]);
 
   return (
@@ -6543,12 +6563,12 @@ export function CameraEffects({
   const has = (kind: string) => activeEffects.some((e) => e.kind === kind);
 
   const [sunMesh, setSunMesh] = useState<THREE.Mesh | null>(null);
-  useFrame(() => {
+  useFrame(({ scene }) => {
     const caster = nodes.find(
       (n) =>
         n.rootSceneNodeId === effectiveSceneId && n.kind === 'godray_caster'
     );
-    const mesh = caster ? (godrayCasterRegistry.get(caster.id) ?? null) : null;
+    const mesh = caster ? godrayCasterForScene(caster.id, scene) : null;
     if (mesh !== sunMesh) setSunMesh(mesh);
   });
   const godrayCaster = nodes.find(

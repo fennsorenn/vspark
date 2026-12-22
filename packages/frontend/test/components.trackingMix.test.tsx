@@ -29,7 +29,7 @@ vi.mock('../src/components/editor/ComposeLayerProperties', () => ({
   ComposeSceneProperties: () => null,
 }));
 vi.mock('../src/vrmRegistry', () => ({
-  vrmRegistry: new Proxy({}, { get: () => () => undefined }),
+  getVrm: () => undefined,
 }));
 vi.mock('../src/components/editor/materialOverrides', () => ({
   getMaterialSlots: () => [],
@@ -210,13 +210,7 @@ describe('buildMixSources', () => {
       beh('x', 'pose_stylizer'),
       beh('lip', 'lipsync_processor'),
     ];
-    const s = buildMixSources(
-      bs,
-      outputsFor(bs),
-      label,
-      'Anim',
-      undefined
-    );
+    const s = buildMixSources(bs, outputsFor(bs), label, 'Anim', undefined);
     expect(s.map((x) => x.id)).toEqual(['animation', 'v1', 'lip', 'br']);
     expect(s.find((x) => x.id === 'lip')).toMatchObject({
       bones: false,
@@ -229,13 +223,9 @@ describe('buildMixSources', () => {
   });
   it('honours mix.order and numbers repeated kinds', () => {
     const bs = [beh('a', 'vmc_receiver'), beh('b', 'vmc_receiver')];
-    const s = buildMixSources(
-      bs,
-      outputsFor(bs),
-      label,
-      'Anim',
-      { order: ['b', 'a'] }
-    );
+    const s = buildMixSources(bs, outputsFor(bs), label, 'Anim', {
+      order: ['b', 'a'],
+    });
     expect(s.map((x) => x.id)).toEqual(['animation', 'b', 'a']);
     expect(s[1].label).toBe('VMC_RECEIVER 2');
   });
@@ -293,9 +283,11 @@ describe('Tracking Mix sidebar', () => {
   it('shows Custom when a source differs across bones, reset uses the most common value', () => {
     seed({ sources: { vmc: { bones: { head: 0.3 } } } });
     const { container } = renderWithProviders(<PropertiesPanel />);
-    expect(screen.getAllByText(tp('trackingMix.custom'), {
+    expect(
+      screen.getAllByText(tp('trackingMix.custom'), {
         ignore: 'option, script, style', // not the motion filter's Custom preset
-      }).length).toBe(1);
+      }).length
+    ).toBe(1);
     fireEvent.click(container.querySelector('.vs-mix-master-reset')!);
     // 54 bones at 1 vs one at 0.3 → 1 everywhere, pruned away.
     expect(storedMix().sources?.vmc).toBeUndefined();
@@ -331,9 +323,11 @@ describe('Tracking Mix modal', () => {
     expect(dialog.querySelector('.vs-mix-group-reset')).toBeTruthy();
     expect(dialog.textContent).toContain(tp('trackingMix.custom'));
     // The sidebar master for VMC is mixed now too.
-    expect(screen.getAllByText(tp('trackingMix.custom'), {
+    expect(
+      screen.getAllByText(tp('trackingMix.custom'), {
         ignore: 'option, script, style', // not the motion filter's Custom preset
-      })).toHaveLength(2);
+      })
+    ).toHaveLength(2);
 
     // Reset → most frequent (0.4, two bones) on every Head bone.
     fireEvent.click(dialog.querySelector('.vs-mix-group-reset')!);
