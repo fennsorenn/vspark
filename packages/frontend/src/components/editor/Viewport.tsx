@@ -8,6 +8,7 @@ import {
   useMemo,
   useContext,
   useCallback,
+  createContext,
 } from 'react';
 import { NodeActive, useNodeActive } from './nodeActive';
 import { FrameBudget, frameResumes } from '../frameBudget';
@@ -34,7 +35,9 @@ import {
   Line,
   TransformControls,
   Billboard,
+  PerspectiveCamera,
 } from '@react-three/drei';
+import { FittedOrthoCamera } from './FittedOrthoCamera';
 import { SafeEnvironment } from '../SafeEnvironment';
 import { SceneDefaultLights } from '../defaultLights';
 import { makeEffectiveVisible } from '../nodeVisibility';
@@ -72,7 +75,17 @@ import { toCanvas as htmlToCanvas } from 'html-to-image';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { inlineCssAssetUrls } from '../../lib/cssInline';
 import { setViewportCapturer } from '../../lib/viewportCapture';
-import { compositeScalars, type ScalarLayer } from '../../compositor';
+import {
+  getTransform,
+  nodeWorldMatrixNow,
+  resolveTransform,
+  type Transform,
+} from './nodeTransform';
+import {
+  FLAT_MOUNTED_KINDS,
+  selectSceneNodes,
+  viewCameraMount,
+} from './sceneTreeMount';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import {
@@ -332,8 +345,7 @@ function _solveTwoBoneIk(
   if (!rootParent) return;
 
   const tipBone = midBone.children.find((c) => c instanceof THREE.Bone) as
-    | THREE.Bone
-    | undefined;
+    THREE.Bone | undefined;
 
   // ── 1. Rest-pose bone vectors in parent space ─────────────────────────────
   // We use the *current* local position of midBone as the rest offset from root
@@ -931,105 +943,18 @@ function addBoneAxes(root: THREE.Object3D, size: number) {
 }
 void addBoneAxes; // retained for debugging — re-enable calls above when needed
 
-interface Transform {
-  x: number;
-  y: number;
-  z: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  sx: number;
-  sy: number;
-  sz: number;
-  /** Uniform descendant-mesh opacity (1 = fully opaque). Persisted on
-   *  components.transform; applied per-frame by useApplyMeshFlags. */
-  opacity: number;
-  /** Whether this node's descendant meshes cast shadows. Only has a visible
-   *  effect when the active camera has shadows enabled. Default true. */
-  castShadow: boolean;
-  /** Whether this node's descendant meshes receive shadows. Default true. */
-  receiveShadow: boolean;
-}
-
-function getTransform(
-  node: StageObject,
-  transform: Record<string, unknown> | undefined = node.components
-    ?.transform as Record<string, unknown> | undefined
-): Transform {
-  const t = transform as Partial<Transform> | undefined;
-  return {
-    x: t?.x ?? 0,
-    y: t?.y ?? 0,
-    z: t?.z ?? 0,
-    rx: t?.rx ?? 0,
-    ry: t?.ry ?? 0,
-    rz: t?.rz ?? 0,
-    sx: t?.sx ?? 1,
-    sy: t?.sy ?? 1,
-    sz: t?.sz ?? 1,
-    opacity: t?.opacity ?? 1,
-    castShadow: t?.castShadow ?? true,
-    receiveShadow: t?.receiveShadow ?? true,
-  };
-}
-
 /** Hook: subscribe to this node's track-clip and runtime overrides and return a
  *  transform with both merged on top of the persisted base. Per-node
  *  subscription keeps the re-render blast radius tight.
  *
  *  Resolution order per field: track-clip override > runtime override > base
- *  (the shared {@link compositeScalars} fold applies the clip layer last, so it
- *  wins). See dev-notes/plans/unified-sync-layer.md. */
+ *  ({@link resolveTransform}). See dev-notes/plans/unified-sync-layer.md. */
 function useTransformWithOverride(node: StageObject): Transform {
   const clipOverride = useEditorStore((s) => s.nodeTransformOverrides[node.id]);
   const runtimeOverride = useRuntimeOverrides('scene_node', node.id);
   // A running gesture or another tab's drag tween (liveNodes), per node.
   const base = getTransform(node, useLiveTransform(node));
-  if (!clipOverride && !runtimeOverride) return base;
-  // Base + both override layers keyed by paramPath, folded low → high.
-  const baseMap = {
-    'position.x': base.x,
-    'position.y': base.y,
-    'position.z': base.z,
-    'rotation.x': base.rx,
-    'rotation.y': base.ry,
-    'rotation.z': base.rz,
-    'scale.x': base.sx,
-    'scale.y': base.sy,
-    'scale.z': base.sz,
-    opacity: base.opacity,
-  };
-  const clipLayer: ScalarLayer = clipOverride
-    ? {
-        'position.x': clipOverride.position?.x,
-        'position.y': clipOverride.position?.y,
-        'position.z': clipOverride.position?.z,
-        'rotation.x': clipOverride.rotation?.x,
-        'rotation.y': clipOverride.rotation?.y,
-        'rotation.z': clipOverride.rotation?.z,
-        'scale.x': clipOverride.scale?.x,
-        'scale.y': clipOverride.scale?.y,
-        'scale.z': clipOverride.scale?.z,
-        opacity: clipOverride.opacity,
-      }
-    : undefined;
-  const r = compositeScalars(baseMap, [
-    runtimeOverride as ScalarLayer,
-    clipLayer,
-  ]);
-  return {
-    ...base,
-    x: r['position.x'],
-    y: r['position.y'],
-    z: r['position.z'],
-    rx: r['rotation.x'],
-    ry: r['rotation.y'],
-    rz: r['rotation.z'],
-    sx: r['scale.x'],
-    sy: r['scale.y'],
-    sz: r['scale.z'],
-    opacity: r.opacity,
-  };
+  return resolveTransform(base, clipOverride, runtimeOverride);
 }
 
 /** Per-frame mesh-material opacity walk. Sets `transparent` + `opacity` on
@@ -1055,9 +980,7 @@ function useApplyOpacity(
     const cache = cacheRef.current;
     root.traverse((obj) => {
       const m = (obj as THREE.Mesh).material as
-        | THREE.Material
-        | THREE.Material[]
-        | undefined;
+        THREE.Material | THREE.Material[] | undefined;
       if (!m) return;
       const arr = Array.isArray(m) ? m : [m];
       for (const mat of arr) {
@@ -2300,12 +2223,10 @@ function AvatarNode({
   // back to the legacy components.animation.idleUrl until that's migrated.
   const animIdle = (
     node.properties as
-      | { animation?: { idle?: { clipId?: string; speed?: number } } }
-      | undefined
+      { animation?: { idle?: { clipId?: string; speed?: number } } } | undefined
   )?.animation?.idle;
   const legacyAnim = node.components?.animation as
-    | { idleUrl?: string; speed?: number }
-    | undefined;
+    { idleUrl?: string; speed?: number } | undefined;
   const scheduledForNode = useNodeSchedule(node.id);
   const animationClips = useAnimationClips();
   const idleClip = animIdle?.clipId
@@ -2574,8 +2495,7 @@ function AvatarNode({
   // Re-apply whenever the override record changes or the VRM (re)loads. The
   // apply layer is idempotent and caches per-VRM slots, so this is cheap.
   const materialOverrides = node.properties?.materialOverrides as
-    | MaterialOverrides
-    | undefined;
+    MaterialOverrides | undefined;
   const materialOverridesKey = JSON.stringify(materialOverrides ?? null);
   useEffect(() => {
     if (!vrmLoaded) return;
@@ -2849,8 +2769,7 @@ function AvatarNode({
         if (lastIdx >= 1) {
           // Compare first and last baked quaternion for a representative bone (hips)
           const hipsVn = FBX_BONE_TO_VRM[VRM_TO_FBX.hips ?? ''] as
-            | VRMHumanBoneName
-            | undefined;
+            VRMHumanBoneName | undefined;
           const arr = hipsVn ? outQVals[hipsVn] : undefined;
           if (arr) {
             const dx = arr[0] - arr[lastIdx * 4];
@@ -3376,8 +3295,7 @@ function AvatarNode({
       // only makes sense when broadcast replaces animation. Skip in additive mode.
       if (poseMode === 'override') {
         const vmcCfg = vmcCompRef.current?.config as
-          | Record<string, unknown>
-          | undefined;
+          Record<string, unknown> | undefined;
         const calib = (vmcCfg?.calibration ??
           DEFAULT_CALIBRATION) as VmcCalibration;
         for (const side of ['left', 'right'] as const) {
@@ -4224,6 +4142,105 @@ function CameraNode({ node }: { node: StageObject }) {
             gapSize={0.3}
           />
         </>
+      )}
+    </group>
+  );
+}
+
+/** The camera an output canvas renders through (CameraCanvas). Provided by
+ *  {@link SceneNodes} so the scene tree mounts that camera in its parents'
+ *  groups, like the editor's camera gizmo, instead of the gizmo. */
+const ViewCameraContext = createContext<string | null>(null);
+
+/** A camera node in the scene tree: the canvas' own view camera when it is
+ *  the one this canvas renders through, else the editor gizmo. */
+function CameraKindNode({ node }: { node: StageObject }) {
+  const viewCameraId = useContext(ViewCameraContext);
+  return viewCameraId === node.id ? (
+    <ViewCamera node={node} />
+  ) : (
+    <CameraNode node={node} />
+  );
+}
+
+/** The render camera of an output canvas, placed by the node's resolved
+ *  transform (track clip > runtime override > saved, with the live overlay)
+ *  inside its parents' groups — the same placement as the editor's gizmo.
+ *  Position and rotation only: the camera's own scale isn't applied. */
+function ViewCamera({ node }: { node: StageObject }) {
+  const t = useTransformWithOverride(node);
+  return (
+    <ViewCameraRig
+      node={node}
+      position={[t.x, t.y, t.z]}
+      rotation={[t.rx, t.ry, t.rz]}
+    />
+  );
+}
+
+/** The view camera when the scene tree doesn't mount it (its parent renders no
+ *  children, or isn't in this canvas): mounted at the top level and placed each
+ *  frame by its composed world pose ({@link nodeWorldMatrixNow}, own scale left
+ *  out) — the pose send-to-3D places against. */
+function WorldViewCamera({ node }: { node: StageObject }) {
+  const groupRef = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const g = groupRef.current;
+    if (!g) return;
+    g.matrix.copy(nodeWorldMatrixNow(node.id, { ownScale: false }));
+    g.matrixWorldNeedsUpdate = true;
+  });
+  return <ViewCameraRig node={node} groupRef={groupRef} manualMatrix />;
+}
+
+function ViewCameraRig({
+  node,
+  position,
+  rotation,
+  groupRef: outerRef,
+  manualMatrix,
+}: {
+  node: StageObject;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  groupRef?: React.RefObject<THREE.Group>;
+  manualMatrix?: boolean;
+}) {
+  const ownRef = useRef<THREE.Group>(null);
+  const groupRef = outerRef ?? ownRef;
+  const cc = node.components?.camera as
+    | {
+        projection?: 'perspective' | 'orthographic';
+        fov?: number;
+        near?: number;
+        far?: number;
+        orthoSize?: number;
+      }
+    | undefined;
+  // Registered like the gizmo, so a bone-attached camera follows its bone in
+  // this canvas too (BoneAttacher resolves the group per canvas).
+  useEffect(() => {
+    if (!groupRef.current) return;
+    return registerNodeGroup(node.id, groupRef.current);
+  }, [node.id, groupRef]);
+  const near = cc?.near ?? 0.1;
+  const far = cc?.far ?? 1000;
+  return (
+    <group
+      ref={groupRef}
+      position={position}
+      rotation={rotation}
+      matrixAutoUpdate={!manualMatrix}
+    >
+      {(cc?.projection ?? 'perspective') === 'perspective' ? (
+        <PerspectiveCamera
+          makeDefault
+          fov={cc?.fov ?? 50}
+          near={near}
+          far={far}
+        />
+      ) : (
+        <FittedOrthoCamera size={cc?.orthoSize ?? 2} near={near} far={far} />
       )}
     </group>
   );
@@ -5683,8 +5700,7 @@ function ParticleNode({ node }: { node: StageObject }) {
     if (!mesh) return;
 
     const alphaAttr = mesh.geometry.attributes.aAlpha as
-      | THREE.InstancedBufferAttribute
-      | undefined;
+      THREE.InstancedBufferAttribute | undefined;
     const camQuat = camera.getWorldQuaternion(_particleQuat);
 
     // Camera right/up in world space — used for velocity-aligned rotation
@@ -5902,7 +5918,7 @@ function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
 /** Node kinds mounted flat at the top level of SceneNodes rather than nested
  *  under their parent (see SceneNodes). Each renderer builds on useNodeShell,
  *  which registers the node's group. */
-const FLAT_MOUNT_KINDS: Record<
+export const FLAT_MOUNT_KINDS: Record<
   string,
   React.ComponentType<{ node: StageObject; viewerMode?: boolean }>
 > = {
@@ -5978,7 +5994,7 @@ function renderNodeElement(
     return (
       <NodeActive key={node.id} visible={visible}>
         <group visible={visible}>
-          <CameraNode node={node} />
+          <CameraKindNode node={node} />
         </group>
       </NodeActive>
     );
@@ -6026,8 +6042,7 @@ function renderNodeElement(
   // Flat-mounted kinds are rendered flat in SceneNodes to keep their React
   // position stable across reparents (preserves particle pools, billboard
   // textures, troika SDF caches, and html2canvas-backed textures).
-  if (Object.prototype.hasOwnProperty.call(FLAT_MOUNT_KINDS, node.kind))
-    return null;
+  if (FLAT_MOUNTED_KINDS.has(node.kind)) return null;
   return (
     <NodeActive key={node.id} visible={visible}>
       <group visible={visible}>
@@ -6042,23 +6057,31 @@ export function SceneNodes({
   omitKinds,
   viewerMode,
   sceneId,
+  viewCameraId,
 }: {
   omitNodeId?: string;
   omitKinds?: string[];
   viewerMode?: boolean;
   /** Scene whose nodes to render. Defaults to the store's active scene. */
   sceneId?: string;
+  /** The camera this canvas renders through: mounted as the canvas' default
+   *  camera in its place in the tree (kept even when `omitKinds` lists
+   *  cameras). */
+  viewCameraId?: string;
 } = {}) {
   const { activeSceneId } = useEditorStore();
   const nodes = useSceneNodes();
   const visibleOverrides = useSceneNodeVisibleOverrides();
   const effectiveSceneId = sceneId ?? activeSceneId;
-  const sceneNodes = nodes.filter(
-    (n) =>
-      n.rootSceneNodeId === effectiveSceneId &&
-      n.id !== omitNodeId &&
-      !omitKinds?.includes(n.kind)
-  );
+  const sceneNodes = selectSceneNodes(nodes, {
+    sceneId: effectiveSceneId,
+    omitNodeId,
+    omitKinds,
+    viewCameraId,
+  });
+  // The view camera nests in its parents' groups when the tree mounts it
+  // there; otherwise it's mounted at the top level by its world pose.
+  const viewCam = viewCameraMount(viewCameraId, nodes, sceneNodes);
   const rootNodes = sceneNodes.filter((n) => !n.parentId);
   // Flat-mounted kinds (FLAT_MOUNT_KINDS) are always rendered at the top level
   // so their React component instance never moves in the tree (reparenting in
@@ -6081,10 +6104,13 @@ export function SceneNodes({
   const effectiveVisible = makeEffectiveVisible(nodes, visibleOverrides);
 
   return (
-    <>
+    <ViewCameraContext.Provider
+      value={viewCam?.mount === 'tree' ? viewCam.node.id : null}
+    >
       {rootNodes.map((node) =>
         renderNodeElement(node, sceneNodes, viewerMode, visibleOverride)
       )}
+      {viewCam?.mount === 'world' && <WorldViewCamera node={viewCam.node} />}
       {flatNodes.map(({ node, Kind }) => (
         <NodeActive key={node.id} visible={effectiveVisible(node)}>
           <group visible={effectiveVisible(node)}>
@@ -6092,7 +6118,7 @@ export function SceneNodes({
           </group>
         </NodeActive>
       ))}
-    </>
+    </ViewCameraContext.Provider>
   );
 }
 
@@ -6851,9 +6877,7 @@ export function ShadowMaterialSync({ enabled }: { enabled: boolean }) {
     gl.shadowMap.needsUpdate = true;
     scene.traverse((obj) => {
       const m = (obj as THREE.Mesh).material as
-        | THREE.Material
-        | THREE.Material[]
-        | undefined;
+        THREE.Material | THREE.Material[] | undefined;
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) mat.needsUpdate = true;
     });
@@ -6891,8 +6915,7 @@ function useEditorShadowQuality(): ShadowQuality | null {
     for (const n of nodes) {
       if (n.kind !== 'camera' || n.rootSceneNodeId !== activeSceneId) continue;
       const cam = n.components?.camera as
-        | { shadowsEnabled?: boolean; shadowQuality?: ShadowQuality }
-        | undefined;
+        { shadowsEnabled?: boolean; shadowQuality?: ShadowQuality } | undefined;
       if (!cam?.shadowsEnabled) continue;
       const q = cam.shadowQuality ?? 'medium';
       if (!best || rank[q] > rank[best]) best = q;

@@ -35,6 +35,7 @@ import {
   rollbackWrite,
 } from '../sync/sharedProjection';
 import { registerAssetUrls } from '../sync/meshProjection';
+import { isServedDirect, relayDuplicatesDirect } from '../sync/shareDirect';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { clientMesh } from '../mesh/clientMesh';
 import { startObsBridge } from '../obs/bridge';
@@ -201,7 +202,10 @@ export function useWsSync() {
               snapshot: { objectId: string };
               assetUrls?: Record<string, string>;
             };
-            registerAssetUrls(p.peerId, p.assetUrls ?? {});
+            // A tab served this object over its direct edge keeps the URLs it
+            // fetched there (the relay answers another tab's subscribe).
+            if (!isServedDirect(p.peerId, p.snapshot.objectId))
+              registerAssetUrls(p.peerId, p.assetUrls ?? {});
             useConnectionsStore
               .getState()
               .setSubscribed(p.peerId, p.snapshot.objectId, true);
@@ -238,11 +242,19 @@ export function useWsSync() {
             // the owner's node id, which the projection preserves, so it applies
             // directly to the projected node.
             const p = msg.payload as {
+              peerId?: string;
               kind: string;
               payload: Record<string, unknown>;
             };
             const f = p.payload ?? {};
-            if (p.kind === 'vmc_pose') {
+            // Already applied from the direct edge → drop the relayed copy.
+            if (
+              p.peerId &&
+              typeof f.nodeId === 'string' &&
+              relayDuplicatesDirect(p.peerId, f.nodeId)
+            ) {
+              /* served directly */
+            } else if (p.kind === 'vmc_pose') {
               setVmcPose(
                 f.nodeId as string,
                 f.bones as Record<string, [number, number, number, number]>,

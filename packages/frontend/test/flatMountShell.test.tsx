@@ -13,7 +13,9 @@ import {
   SceneNodes,
   getNodeGroup,
   listRegisteredNodeGroups,
+  FLAT_MOUNT_KINDS,
 } from '../src/components/editor/Viewport';
+import { FLAT_MOUNTED_KINDS } from '../src/components/editor/sceneTreeMount';
 
 let mounted: R3FTestRoot | null = null;
 // jsdom has no 2D canvas; the canvas-backed kinds skip drawing without one.
@@ -101,5 +103,13 @@ describe('flat-mounted node shell', () => {
     const facing = getNodeGroup('n')!.children[0];
     const expected = faces ? camera.quaternion : new THREE.Quaternion();
     expect(facing.quaternion.angleTo(expected)).toBeLessThan(1e-6);
+  });
+});
+
+describe('flat-mounted kinds', () => {
+  it('the renderer map and the scene-tree list name the same kinds', () => {
+    expect(new Set(Object.keys(FLAT_MOUNT_KINDS))).toEqual(
+      new Set(FLAT_MOUNTED_KINDS)
+    );
   });
 });

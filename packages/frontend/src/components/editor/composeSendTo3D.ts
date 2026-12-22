@@ -9,6 +9,7 @@ import { commitPromoteLayerToNode } from '../../mesh/layerWrites';
 import { DEFAULT_COMPOSE_WIDTH, DEFAULT_COMPOSE_HEIGHT } from './ComposeView';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneNodesNow } from '../../mesh/nodes';
+import { nodeWorldMatrixNow } from './nodeTransform';
 
 import { randomUUID } from '@vspark/shared/sync';
 import { assetNow } from '../../mesh/assets';
@@ -21,6 +22,18 @@ export interface SendTo3DPlacement {
   height: number;
 }
 
+/** A camera's saved local position and rotation as a matrix. */
+function savedCameraPose(cameraNode: StageObject): THREE.Matrix4 {
+  const t = (cameraNode.components?.transform ?? {}) as Record<string, number>;
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(t.x ?? 0, t.y ?? 0, t.z ?? 0),
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0, 'XYZ')
+    ),
+    new THREE.Vector3(1, 1, 1)
+  );
+}
+
 /**
  * Compute where to place a screen-facing billboard/video in `cameraNode`'s scene
  * so it lands, in that camera's view, on top of the `source` compose layer.
@@ -28,8 +41,10 @@ export interface SendTo3DPlacement {
  * The camera-view layer maps the camera's frustum onto a rect of the compose
  * stage; we take the source layer's centre + size relative to that rect and
  * unproject them through the camera (ortho or perspective) at the depth of the
- * plane through the world origin. Assumes axis-aligned layers and that the
- * camera is positioned by its own transform (as CameraCanvas renders it).
+ * plane through the world origin. Assumes axis-aligned layers. `cameraWorld`
+ * is the camera's world pose as its outputs render it (resolved transform
+ * under its parents, own scale left out — see {@link nodeWorldMatrixNow});
+ * it defaults to the camera's saved local position and rotation.
  */
 export function computeSendTo3DPlacement(
   cameraNode: StageObject,
@@ -37,7 +52,8 @@ export function computeSendTo3DPlacement(
   source: ComposeLayerRecord,
   byId: Map<string, ComposeLayerRecord>,
   canonW: number,
-  canonH: number
+  canonH: number,
+  cameraWorld: THREE.Matrix4 = savedCameraPose(cameraNode)
 ): SendTo3DPlacement {
   const viewport = { width: canonW, height: canonH };
   const cf = layerFrame(viewport, camView, byId);
@@ -48,16 +64,15 @@ export function computeSendTo3DPlacement(
   const ny = cf.hy > 0 ? -(sf.cy - cf.cy) / cf.hy : 0;
   const aspect = cf.hy > 0 ? cf.hx / cf.hy : 1;
 
-  // Camera world basis from its transform (no parent composition, matching
-  // CameraCanvas). Camera looks down its local −Z.
-  const t = (cameraNode.components?.transform ?? {}) as Record<string, number>;
-  const P = new THREE.Vector3(t.x ?? 0, t.y ?? 0, t.z ?? 0);
-  const euler = new THREE.Euler(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0, 'XYZ');
-  const basis = new THREE.Matrix4().makeRotationFromEuler(euler);
+  // Camera world position and basis. Camera looks down its local −Z.
+  const P = new THREE.Vector3().setFromMatrixPosition(cameraWorld);
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
   const back = new THREE.Vector3();
-  basis.extractBasis(right, up, back);
+  cameraWorld.extractBasis(right, up, back);
+  right.normalize();
+  up.normalize();
+  back.normalize();
   const forward = back.clone().negate();
 
   const cc = (cameraNode.components?.camera ?? {}) as Record<string, unknown>;
@@ -180,7 +195,8 @@ export async function sendComposeLayerTo3D(
     source,
     byId,
     w,
-    h
+    h,
+    nodeWorldMatrixNow(cameraNode.id, { ownScale: false })
   );
   const transform = {
     type: 'transform',
