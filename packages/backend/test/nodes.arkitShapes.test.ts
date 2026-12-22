@@ -123,13 +123,11 @@ describe('on_arkit_shapes', () => {
     );
   });
 
-  it('subscribes to its host scene node on bind, stops on dispose', () => {
+  it('taps the node wired into it, stops on dispose', () => {
     const { graph } = buildGraph(
       [{ id: 'graph-node', kind: 'on_arkit_shapes' }],
       [],
-      {},
-      {},
-      { sceneNodeId: 'avatar' }
+      { 'graph-node': { node: 'avatar' } }
     );
     const fire = vi.spyOn(graph, 'fire');
     const arkit = bs({ jawOpen: 0.2 });

@@ -28,7 +28,6 @@ import { mkEvent } from '@vspark/shared/signal';
 import {
   Node,
   getPortMeta,
-  type GraphHost,
   type NodeBindContext,
   type Emitter,
   type Thunk,
@@ -97,8 +96,6 @@ export class SignalGraph {
    */
   private readonly _scratchState = new Map<string, unknown>();
 
-  private _host: GraphHost = {};
-
   constructor(
     private readonly _getConfig: (nodeId: string) => unknown,
     private readonly _getState: (nodeId: string) => unknown,
@@ -125,13 +122,9 @@ export class SignalGraph {
     getConfig: (nodeId: string) => unknown,
     getState: (nodeId: string) => unknown,
     onSetState: (nodeId: string, state: unknown) => void,
-    ownerKind?: import('@vspark/shared/types').LogicOwnerKind,
-    /** Where it runs: boundary nodes (clock, interceptors) hook themselves
-     *  into their host's streams on bind and leave on dispose. */
-    host: GraphHost = {}
+    ownerKind?: import('@vspark/shared/types').LogicOwnerKind
   ): SignalGraph {
     const graph = new SignalGraph(getConfig, getState, onSetState, ownerKind);
-    graph._host = host;
     graph._registry = registry;
 
     // 1. Instantiate + bind every node. A kind the registry does not know —
@@ -333,7 +326,6 @@ export class SignalGraph {
     const self = this;
     return {
       selfId: rt.id,
-      host: self._host,
       announceChange: () => self.announceChange(rt.id),
       // Live getter (not a snapshot): node config resolves on every access, so a
       // `settings` node — and any node reading `this.config` — picks up

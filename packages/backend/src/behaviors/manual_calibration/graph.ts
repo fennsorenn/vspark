@@ -18,6 +18,7 @@ export const MANUAL_CALIBRATION_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
   label: 'Manual Calibration',
   readonly: false,
   nodes: [
+    { id: 'entity', kind: 'scene_entity', position: { x: -540, y: 0 } },
     {
       id: 'intercept',
       kind: 'on_pose_broadcast',
@@ -42,6 +43,14 @@ export const MANUAL_CALIBRATION_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'intercept',
+      toPort: 'node',
+      kind: 'value',
+    },
     // Event: intercept trigger → terminal trigger
     {
       fromNodeId: 'intercept',

@@ -1,6 +1,6 @@
 import { SignalNode, mkEvent } from '@vspark/shared/signal';
 import { Node, type Emitter } from '@vspark/shared/node';
-import { eventOut, valueOut } from '@vspark/shared/node_decorators';
+import { eventOut, valueIn, valueOut } from '@vspark/shared/node_decorators';
 import type { NormalizedPose, InterceptorFrame } from '@vspark/shared/signal';
 import { poseInterceptorRegistry } from '../pose_interceptor_registry.js';
 
@@ -11,8 +11,8 @@ interface OnPoseBroadcastState {
 /**
  * Intercepts the pose before broadcast. The interceptor registry injects an
  * InterceptorFrame into node state and fires `trigger`; downstream pulls `frame` / `pose`
- * (value outputs read from that state). The node joins its graph host's scene node
- * chain itself, on bind.
+ * (value outputs read from that state). It joins the pose chain of the scene
+ * node wired into `node` (This Entity for the graph's own) once the graph starts.
  */
 @SignalNode({
   label: 'Intercept Pose',
@@ -34,16 +34,33 @@ export class OnPoseBroadcast extends Node {
   pose = (): NormalizedPose | undefined =>
     this.getState<OnPoseBroadcastState>()?.frame?.pose ?? undefined;
 
-  private unregister: (() => void) | null = null;
+  /** The scene node whose pose chain it joins — wire This Entity for the
+   *  graph's own node. Nothing joined while unset. */
+  @valueIn('node', 'SceneNode') node!: () => string | undefined;
 
-  /** Joins its scene node's pose interceptor chain (the graph's host) at
-   *  its priority, wherever the graph runs; leaves it on dispose. A graph
-   *  with no scene node has no chain to join. */
-  protected override onBind(): void {
-    const sceneNodeId = this.graphHost.sceneNodeId;
+  private unregister: (() => void) | null = null;
+  private joined = '';
+
+  protected override onGraphStart(): void {
+    this.join();
+  }
+
+  /** The node or the priority may have changed: rejoin if either did. */
+  protected override onInputsChanged(): void {
+    this.join();
+  }
+
+  private join(): void {
+    const sceneNodeId = this.node() || '';
+    const priority = Number(this.config.priority ?? 5);
+    const key = sceneNodeId && `${sceneNodeId}\x00${priority}`;
+    if (key === this.joined) return;
+    this.unregister?.();
+    this.unregister = null;
+    this.joined = key;
     if (!sceneNodeId) return;
     this.unregister = poseInterceptorRegistry.register(sceneNodeId, {
-      priority: Number(this.config.priority ?? 5),
+      priority,
       fire: (_nodeId: string, pose: NormalizedPose, prio: number) => {
         this.setState({
           frame: { nodeId: sceneNodeId, pose, priority: prio },
@@ -56,5 +73,6 @@ export class OnPoseBroadcast extends Node {
   protected override onUnbind(): void {
     this.unregister?.();
     this.unregister = null;
+    this.joined = '';
   }
 }

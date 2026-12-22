@@ -84,9 +84,7 @@ export class PoseStylizerManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node',
-      // Its boundary nodes (clock, interceptors) hook into this node.
-      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
+      'scene_node'
     );
 
     return graph;

@@ -624,7 +624,7 @@ export interface NodeDisplay {
   color: string;
   /** If true the node is auto-wired by the system and hidden from the user palette. */
   internal?: boolean;
-    /** Which plugin account provider (`<pluginId>:<provider>`) its `Account`
+  /** Which plugin account provider (`<pluginId>:<provider>`) its `Account`
    *  inputs list — one for all of them, or per input port name; absent (or
    *  a port not in the map) = Overlive accounts. */
   accountProvider?: string | Record<string, string>;
@@ -820,13 +820,13 @@ export function toGraphDescriptor(
   const src = (d ?? {}) as Partial<GraphDescriptorDoc & GraphDescriptor>;
   const nodes = Array.isArray(src.nodes)
     ? (src.nodes as GraphNodeDescriptor[])
-    : itemsOf(src.nodes as IdMap<GraphNodeDescriptor> | undefined).sort((a, b) =>
-        a.id.localeCompare(b.id)
+    : itemsOf(src.nodes as IdMap<GraphNodeDescriptor> | undefined).sort(
+        (a, b) => a.id.localeCompare(b.id)
       );
   const edges = Array.isArray(src.edges)
     ? (src.edges as GraphEdgeDescriptor[])
-    : itemsOf(src.edges as IdMap<GraphEdgeDescriptor> | undefined).sort((a, b) =>
-        edgeKey(a).localeCompare(edgeKey(b))
+    : itemsOf(src.edges as IdMap<GraphEdgeDescriptor> | undefined).sort(
+        (a, b) => edgeKey(a).localeCompare(edgeKey(b))
       );
   return {
     id: src.id ?? '',
@@ -834,6 +834,59 @@ export function toGraphDescriptor(
     readonly: src.readonly ?? false,
     nodes,
     edges,
+  };
+}
+
+/** Nodes that hook into a scene node's stream (an interceptor chain or the
+ *  raw ARKit tap). They take the scene node as their `node` input. */
+export const SCENE_TAP_NODE_KINDS: readonly string[] = [
+  'on_pose_broadcast',
+  'on_blendshapes_broadcast',
+  'on_arkit_shapes',
+];
+
+/**
+ * A graph saved before these nodes took their scene node as an input (they
+ * used to be told it implicitly, user decision 2026-12-22: no node knows
+ * where it lives) gets This Entity wired into each unwired `node` input —
+ * reusing the graph's This Entity, or adding one beside the first tap.
+ * For graphs owned by a scene node or a behavior, where This Entity is a
+ * scene node. Returns `d` itself when there is nothing to wire.
+ */
+export function wireSceneTapTargets(d: GraphDescriptor): GraphDescriptor {
+  const taps = d.nodes.filter(
+    (n) =>
+      SCENE_TAP_NODE_KINDS.includes(n.kind) &&
+      !d.edges.some((e) => e.toNodeId === n.id && e.toPort === 'node')
+  );
+  if (taps.length === 0) return d;
+  const nodes = [...d.nodes];
+  let entity = nodes.find((n) => n.kind === 'scene_entity');
+  if (!entity) {
+    let id = 'scene_entity';
+    for (let i = 2; nodes.some((n) => n.id === id); i++)
+      id = `scene_entity_${i}`;
+    entity = {
+      id,
+      kind: 'scene_entity',
+      position: { x: taps[0].position.x - 240, y: taps[0].position.y },
+    };
+    nodes.push(entity);
+  }
+  const from = entity.id;
+  return {
+    ...d,
+    nodes,
+    edges: [
+      ...d.edges,
+      ...taps.map((t) => ({
+        fromNodeId: from,
+        fromPort: 'nodeId',
+        toNodeId: t.id,
+        toPort: 'node',
+        kind: 'value' as const,
+      })),
+    ],
   };
 }
 

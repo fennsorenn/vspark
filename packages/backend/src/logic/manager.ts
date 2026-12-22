@@ -249,10 +249,7 @@ export class LogicManager {
           nodeStates.set(nodeId, state);
           this._persistNodeState(id, nodeId, state);
         },
-        row.owner_kind as LogicOwnerKind,
-        // A scene node's graph acts on that node: its interceptor nodes join
-        // the node's chains, as in a behavior's graph.
-        row.owner_kind === 'scene_node' ? { sceneNodeId: row.owner_id } : {}
+        row.owner_kind as LogicOwnerKind
       );
 
       this.running.set(id, {

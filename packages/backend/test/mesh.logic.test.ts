@@ -249,7 +249,7 @@ describe('logic collection', () => {
 });
 
 describe("a scene node's logic graph acts on its node (audit 2026-12-22)", () => {
-  it('its pose interceptor joins the node chain while it runs', async () => {
+  it('its pose interceptor, wired from This Entity, joins the node chain', async () => {
     const { app } = await makeTestApp({ mesh: true });
     const projectId = (
       await request(app).post('/api/projects').send({ name: 'P' })
@@ -275,6 +275,7 @@ describe("a scene node's logic graph acts on its node (audit 2026-12-22)", () =>
       enabled: true,
       descriptor: {
         nodes: {
+          e: { id: 'e', kind: 'scene_entity', position: { x: 0, y: 0 } },
           i: {
             id: 'i',
             kind: 'on_pose_broadcast',
@@ -282,7 +283,16 @@ describe("a scene node's logic graph acts on its node (audit 2026-12-22)", () =>
             defaultConfig: { priority: 5 },
           },
         },
-        edges: {},
+        // The node it acts on, wired explicitly from This Entity.
+        edges: {
+          w: {
+            fromNodeId: 'e',
+            fromPort: 'nodeId',
+            toNodeId: 'i',
+            toPort: 'node',
+            kind: 'value',
+          },
+        },
       },
     }).ack;
     logicManager.reconcile('g1');
