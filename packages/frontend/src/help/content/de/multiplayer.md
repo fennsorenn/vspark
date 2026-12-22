@@ -112,6 +112,22 @@ Projekts auch bei *Name* abspielen**. Das ist aus, bis du es einschaltest, und
 gilt pro Person. Sie hört die Sounds in dem Projekt, in das sie deine Szene
 eingebunden hat, solange ihr verbunden seid.
 
+### Mit dir geteilte Szenen {#mounted-scenes}
+
+Eine **Szene**, die jemand mit dir teilt, erscheint in seiner Liste **Mit dir
+geteilt** mit einer Schaltfläche **Einbinden**. Beim Einbinden kommt sie als
+bearbeitbare Kopie in dein aktuelles Projekt, die mit seiner synchron bleibt,
+solange ihr verbunden seid: Was einer von euch darin ändert, erscheint auf
+beiden Seiten.
+
+**Wenn du eine eingebundene Szene löschst, entfernst du sie nur aus deinem
+Projekt.** Der Autor behält seine Szene, und sie bleibt dir angeboten: Öffne
+**Verbindungen**, klappe den Autor unter **Verbunden** auf und klicke unter
+**Mit dir geteilt** auf **Einbinden**, um sie wieder hinzuzufügen – du bekommst
+seine aktuelle Fassung. **Rückgängig** macht nach dem Löschen dasselbe,
+solange der Autor verbunden ist. Nur der Autor kann das Teilen beenden. Löscht
+der Autor die Szene, verschwindet sie auch aus deinem Projekt.
+
 ## Ein geteiltes Objekt bearbeiten {#editing}
 
 Standardmäßig ist ein geteiltes Objekt für die Personen, mit denen du es teilst,

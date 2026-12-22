@@ -292,6 +292,12 @@ function ConnectedMember({
                   >
                     {t('collab.mount')}
                   </button>
+                  <HelpButton
+                    topic="multiplayer"
+                    anchor="mounted-scenes"
+                    tip={t('collab.helpTip')}
+                    size={12}
+                  />
                 </div>
               );
             }

@@ -21,7 +21,7 @@
  * undoes the action rather than its individual writes.
  */
 import { setPath } from '@vspark/mesh';
-import { meshBatch } from './peer';
+import { meshBatch, meshRecordUndoStep } from './peer';
 import {
   collectionOf,
   createDoc,
@@ -31,6 +31,10 @@ import {
   setField,
 } from './docs';
 import { actionLabel, reportRejected } from './writeFeedback';
+import { getCollabScenes, mountCollabScene } from '../api/client';
+import { useConnectionsStore } from '../store/connectionsStore';
+import { pushToast } from '../store/toastStore';
+import i18n from '../i18n';
 import { composeLayersNow } from './compose';
 import { sceneNodesNow } from './nodes';
 import {
@@ -215,10 +219,21 @@ export async function commitSceneCreate(name: string): Promise<string> {
   return id;
 }
 
+/** The collab link of a scene this server mounted from someone, if any. */
+export function mountedSceneLink(
+  sceneId: string
+): { peerId: string; projectId: string } | undefined {
+  const link = useConnectionsStore.getState().collabScenes[sceneId];
+  return link?.role === 'mounted' ? link : undefined;
+}
+
 /** Delete a scene as ONE undo action: everything in its containment tree,
  *  plus the compose camera views that show one of its cameras (a reference,
- *  not containment). */
+ *  not containment). A scene this server mounted from its author is only
+ *  removed from this project instead ({@link removeMountedScene}). */
 export async function commitSceneDelete(sceneId: string): Promise<boolean> {
+  const link = mountedSceneLink(sceneId);
+  if (link) return removeMountedScene(sceneId, link);
   const nodesCol = collectionOf(RTYPE);
   const layersCol = collectionOf('compose_layer');
   if (!nodesCol.get(sceneId)) return false;
@@ -242,4 +257,66 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
   if (refused && refused.status === 'rejected')
     reportRejected(actionLabel(RTYPE), refused.reason);
   return !refused;
+}
+
+/** Remove a scene this server mounted from this project only. **Decided**
+ *  (user, 2026-12-22, audit P#1): the author keeps the scene and its offer,
+ *  so it can be added again under "Shared with you". Our server turns the
+ *  removal into a local eviction (backend `scene_node` beforeTx); nothing of
+ *  it is a document edit we could undo, so the undo step mounts the scene
+ *  again from its author — who has to be online for that. The scene's
+ *  camera views go with it (our server removes them) and don't come back. */
+async function removeMountedScene(
+  sceneId: string,
+  link: { peerId: string; projectId: string }
+): Promise<boolean> {
+  const nodesCol = collectionOf(RTYPE);
+  if (!nodesCol.get(sceneId)) return false;
+  const name = (nodesCol.get(sceneId) as { name?: string }).name ?? '';
+  const remove = () => nodesCol.removeTree(sceneId, { undo: false });
+  const outcomes = await Promise.all(
+    meshBatch(() => {
+      const handles = remove();
+      meshRecordUndoStep({
+        undo: () => void remountScene(sceneId, name, link),
+        redo: () => {
+          if (nodesCol.get(sceneId)) remove();
+        },
+      });
+      return handles;
+    }).map((h) => h.ack)
+  );
+  void getCollabScenes()
+    .then((l) => useConnectionsStore.getState().setCollabScenes(l))
+    .catch(() => {});
+  const refused = outcomes.find((o) => o.status === 'rejected');
+  if (refused && refused.status === 'rejected')
+    reportRejected(actionLabel(RTYPE), refused.reason);
+  return !refused;
+}
+
+/** Undo of {@link removeMountedScene}: mount the scene again from its
+ *  author (their current state), or say why it can't be done now. */
+async function remountScene(
+  sceneId: string,
+  name: string,
+  link: { peerId: string; projectId: string }
+): Promise<void> {
+  const tr = (key: string) =>
+    i18n.t(key, {
+      ns: 'sceneGraph',
+      name,
+      author:
+        useConnectionsStore.getState().nameById[link.peerId] ??
+        link.peerId.slice(0, 8),
+    }) as string;
+  if (!useConnectionsStore.getState().connectedIds.includes(link.peerId)) {
+    pushToast('error', tr('scenes.undoRemoveOffline'));
+    return;
+  }
+  try {
+    await mountCollabScene(link.peerId, sceneId, link.projectId);
+  } catch {
+    pushToast('error', tr('scenes.undoRemoveFailed'));
+  }
 }

@@ -43,7 +43,8 @@
   "collab": {
     "label": "Collaborative scenes",
     "mount": "Mount",
-    "mountHint": "Add this scene to your current project as an editable, live-synced copy"
+    "mountHint": "Add this scene to your current project as an editable, live-synced copy",
+    "helpTip": "Scenes shared with you: mounting, and what deleting one does"
   },
   "sharedByYou": {
     "label": "Shared by you",
