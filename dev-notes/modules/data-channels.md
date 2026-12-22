@@ -14,8 +14,8 @@ OverliveManager (owns a bounded chat ring-buffer; chat-specific)
   → overlive_chat_feed node: `update` event + `messages` list (pull)   [chat-specific]
   → [graph: optional filter / transform / gate nodes]                   [generic, optional]
   → set_data node: publishes a payload to a NAMED data channel          [generic]
-  → DataChannelManager → WS `data_channel_set`                          [generic]
-  → frontend Zustand `dataChannels` slice (useWsSync)                   [generic]
+  → DataChannelManager → mesh `data_field` documents (`runtime` channel) [generic]
+  → tab's mesh replica, read by `useFeedFields` (mesh/runtime.ts)       [generic]
   → `feed` compose layer: renders the payload through a template        [generic]
 ```
 
@@ -378,20 +378,25 @@ Template usage — `<${ImageColors} src=${url} className=... style=...>children<
   SDK README has a bullet (vspark 0.23; guard with `typeof ImageColors === 'function'`
   for older hosts).
 
-### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
-`dataChannels: Record<scope, Record<field, value>>` slice with
-`mergeDataChannels(scope, fields)` and `clearDataChannels(scope, field?)`.
-The feeder's `data_field` observer drives both — an upsert merges one field, a
-remove clears it (parsing the scope and label out of the document id, since the
-document is gone). `FeedLayer` selects
-`dataChannels['']` and `dataChannels[layer.id]` and merges them (`global ∪ own`).
-Shared by `Editor` and `ViewerPage` (both call `useWsSync` + render
-`ComposeLayerStack`), so streamed output matches the editor.
+### Frontend read path — `mesh/runtime.ts`
+There is no Zustand slice for data fields: the tab's mesh peer holds the
+`data_field` collection in its replica, and the feed reads it through hooks in
+`mesh/runtime.ts`. `useDataFields(scope)` returns one scope's fields as
+`{ field: value }` (filtered from the whole collection, so a change of `scope`
+is picked up). `useFeedFields(projectId, ownId)` merges three scopes, later
+wins: global (`''`), the project's (`project:<projectId>`, see
+`projectDataScope`), then the consumer's own id. A removed document simply
+drops out of the replica, so a cleared field disappears without a separate
+clear message. Consumers: `FeedLayer` (`ComposeLayerStack.tsx`, own id = the
+layer id), the 3D feed node (`Viewport.tsx`, own id = the node id) and the
+colour-set picture sources (`components/looks/colourSets.tsx`, no own scope).
+`ComposeLayerStack` is shared by `Editor` and `ViewerPage`, so streamed output
+matches the editor.
 
 ## Element state helper
 
 Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
-9f1f57c5), not yet merged into `dev`. Replaces the idle-only helper
+9f1f57c5), merged into `dev` at `12af3b80`. Replaces the idle-only helper
 (`useElementIdle`) from `feature/look-frames-idle-previews`, which was never
 released.
 

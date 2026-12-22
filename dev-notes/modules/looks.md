@@ -155,7 +155,7 @@ looks generated from that setting's `TemplatePreset`s (still declared in
 ## Widget default frames and plugin-widget looks
 
 Status: **implemented** on branch `feature/widget-default-frames` (2026-12-20/21),
-not yet merged into `dev`.
+merged into `dev` at `70c64b24`.
 
 - **Widget slots are generated at registration.** `DEFAULT_SLOTS` entries carry an
   optional `widget` (the widget type the slot belongs to). `registerWidgetLooks(def)`
@@ -200,7 +200,7 @@ not yet merged into `dev`.
 Status: looks library and look frames **implemented** on branch
 `feature/look-frames-idle-previews` (2026-12-21); element Visibility **implemented**
 on `feature/element-visibility` (2026-12-21, commit 9f1f57c5), branched from it.
-Neither is merged into `dev` yet.
+Merged into `dev` at `2c87dc3f` and `12af3b80`.
 
 Decisions (user, 2026-12-21):
 
@@ -300,7 +300,7 @@ Status: **implemented** on branch `feature/image-colors` (2026-12-21, branched f
 ## Derived colours and colour sources (planned / WIP)
 
 Status: on branch `feature/colour-sources` (2026-12-21, branched from
-`feature/image-colors`), not yet merged. Steps 1–4 are **implemented** on the branch:
+`feature/image-colors`), merged into `dev` at `9019a6cd`. Steps 1–4 are **implemented** on the branch:
 step 1 [derived colours](#derived-colours-step-1-as-built), step 2
 [colour slots](#colour-slots-step-2-as-built), step 3
 [sampling schemes](#sampling-schemes-step-3-as-built), step 4
@@ -347,7 +347,7 @@ Decisions (copied from the plan's constraints):
 ### Colour sets (planned)
 
 Status: phases 1–3 of the plan **implemented** on `feature/colour-sets` (2026-12-21,
-branched from `feature/colour-sources`), not yet merged: shared model (commit f5dcaeb0),
+branched from `feature/colour-sources`), merged into `dev` at `e8bf87b1`: shared model (commit f5dcaeb0),
 storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
 [as built](#colour-sets--frontend-phase-3-as-built)). Three set modes and project-wide
 picture sources from plugins **implemented** (2026-12-22, commit ada05583, see
@@ -577,7 +577,7 @@ plugin sources; keys `colourSet.modes.dynamic`, `colourSet.modeTips`,
 
 ### Colour sets on the backend (WIP)
 
-Status: **implemented** on `feature/backend-picture-colours`, not yet merged: backend
+Status: **implemented** on `feature/backend-picture-colours`, merged into `dev` at `75193b04`: backend
 picture decoding (2026-12-22, commit `dc91d2ce`); backend set resolution, the Colour Set
 Colour and Smooth graph nodes, and light colour / intensity overrides (2026-12-22, commit
 `e96d31b5`). Still **planned**: a "follow screen brightness" light behaviour (below). (The
