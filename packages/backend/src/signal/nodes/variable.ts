@@ -75,8 +75,12 @@ export class GetVariable extends Node {
       this.changed.emit(undefined);
     }, 0);
     this.unwatch = onVariableChange((ref) => {
-      if (sameRef(ref, refOf(this.config, this.scope(), this.name())))
+      if (sameRef(ref, refOf(this.config, this.scope(), this.name()))) {
         this.changed.emit(undefined);
+        // `value` now reads differently: wake nodes that hold something
+        // from it (a socket on a port wired from this variable).
+        this.announceChange();
+      }
     });
   }
 

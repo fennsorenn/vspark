@@ -192,11 +192,14 @@ export class LogicManager {
   }
 
   /** An action's settings changed: hand the new values to its running
-   *  graph(s). No restart — `settings` nodes resolve their config live. */
+   *  graph(s). No restart — `settings` nodes resolve their config live, and
+   *  nodes holding something from an input are woken to re-check it. */
   setActionSettings(actionId: string, settings: Record<string, unknown>): void {
     for (const r of this.running.values())
-      if (r.ownerKind === 'action' && r.ownerId === actionId)
+      if (r.ownerKind === 'action' && r.ownerId === actionId) {
         r.owner.settings = settings;
+        r.graph.configChanged();
+      }
   }
 
   /** Resolve a value input of a node in a running graph (see
@@ -246,10 +249,7 @@ export class LogicManager {
           nodeStates.set(nodeId, state);
           this._persistNodeState(id, nodeId, state);
         },
-        row.owner_kind as LogicOwnerKind,
-        // A scene node's graph acts on that node: its interceptor nodes join
-        // the node's chains, as in a behavior's graph.
-        row.owner_kind === 'scene_node' ? { sceneNodeId: row.owner_id } : {}
+        row.owner_kind as LogicOwnerKind
       );
 
       this.running.set(id, {

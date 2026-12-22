@@ -68,13 +68,16 @@ vi.mock('../src/signal/nodes/pose_broadcast.js', async (importOriginal) => {
   return { ...original, initPoseBroadcast: vi.fn() };
 });
 
-vi.mock('../src/signal/nodes/blendshapes_broadcast.js', async (importOriginal) => {
-  const original =
-    await importOriginal<
-      typeof import('../src/signal/nodes/blendshapes_broadcast.js')
-    >();
-  return { ...original, initBlendshapesBroadcast: vi.fn() };
-});
+vi.mock(
+  '../src/signal/nodes/blendshapes_broadcast.js',
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import('../src/signal/nodes/blendshapes_broadcast.js')
+      >();
+    return { ...original, initBlendshapesBroadcast: vi.fn() };
+  }
+);
 
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 import { BreathingManager } from '../src/behaviors/breathing/manager.js';
@@ -198,8 +201,11 @@ describe('BreathingManager._persistNodeState', () => {
     // Directly invoke the private persist method via a cast to any.
     // This is the most direct way to cover the branch without waiting for an
     // actual graph state change in the test environment.
-    (manager as unknown as { _persistNodeState(a: string, b: string, c: unknown): void })
-      ._persistNodeState('b1', 'clock', { hz: 30 });
+    (
+      manager as unknown as {
+        _persistNodeState(a: string, b: string, c: unknown): void;
+      }
+    )._persistNodeState('b1', 'clock', { hz: 30 });
 
     const cfg = getBehaviorConfig('b1');
     const ns = cfg._nodeState as Record<string, unknown> | undefined;
@@ -213,8 +219,11 @@ describe('BreathingManager._persistNodeState', () => {
       { id: 'b2', nodeId: 'sn2', kind: 'breathing', enabled: true, config: {} },
     ]);
 
-    const persist = (manager as unknown as { _persistNodeState(a: string, b: string, c: unknown): void })
-      ._persistNodeState.bind(manager);
+    const persist = (
+      manager as unknown as {
+        _persistNodeState(a: string, b: string, c: unknown): void;
+      }
+    )._persistNodeState.bind(manager);
 
     persist('b2', 'clock', { hz: 20 });
     persist('b2', 'some_node', { value: 42 });
@@ -239,8 +248,11 @@ describe('BreathingManager._persistNodeState', () => {
       },
     ]);
 
-    (manager as unknown as { _persistNodeState(a: string, b: string, c: unknown): void })
-      ._persistNodeState('b3', 'clock', { hz: 30 });
+    (
+      manager as unknown as {
+        _persistNodeState(a: string, b: string, c: unknown): void;
+      }
+    )._persistNodeState('b3', 'clock', { hz: 30 });
 
     const cfg = getBehaviorConfig('b3');
     const ns = cfg._nodeState as Record<string, unknown>;
@@ -350,13 +362,13 @@ describe('VmcManager.persistNodeState', () => {
   });
 
   it('no-ops when behaviors row is absent (non-fatal)', () => {
-    expect(() => manager.startReceiver('vmc-absent', 39539)).not.toThrow();
+    expect(() => manager.start('vmc-absent')).not.toThrow();
   });
 
   it('writes _nodeState into behaviors.config when the row exists', () => {
     seedBehaviorRow('vmc1', 'sn1', 'vmc_receiver', 'p1');
 
-    manager.startReceiver('vmc1', 39539);
+    manager.start('vmc1');
 
     // Invoke the private method directly (same technique as Breathing/Lipsync).
     (
@@ -374,7 +386,7 @@ describe('VmcManager.persistNodeState', () => {
   it('does not overwrite unrelated config keys', () => {
     const existing = { port: 39539, mirror: false, _nodeState: { prev: 1 } };
     seedBehaviorRow('vmc2', 'sn2', 'vmc_receiver', 'p2', existing);
-    manager.startReceiver('vmc2', 39539);
+    manager.start('vmc2');
 
     (
       manager as unknown as {
@@ -436,12 +448,7 @@ describe('ApiControllerManager._writeSchedule', () => {
 
     (
       manager as unknown as {
-        _writeSchedule(
-          a: string,
-          b: typeof clips,
-          c: string,
-          d: number
-        ): void;
+        _writeSchedule(a: string, b: typeof clips, c: string, d: number): void;
       }
     )._writeSchedule('avatar-node-1', clips, 'none', now);
 
@@ -456,7 +463,9 @@ describe('ApiControllerManager._writeSchedule', () => {
     const col = getMeshCollection('scheduled_animation')!;
 
     const addSchedule = (clipId: string) => {
-      const clips = [{ animationId: clipId, sourceUrl: '/uploads/x.fbx', duration: 2 }];
+      const clips = [
+        { animationId: clipId, sourceUrl: '/uploads/x.fbx', duration: 2 },
+      ];
       (
         manager as unknown as {
           _writeSchedule(
@@ -489,20 +498,14 @@ describe('ApiControllerManager._writeSchedule', () => {
 
     (
       manager as unknown as {
-        _writeSchedule(
-          a: string,
-          b: typeof clips,
-          c: string,
-          d: number
-        ): void;
+        _writeSchedule(a: string, b: typeof clips, c: string, d: number): void;
       }
     )._writeSchedule('avatar-node-3', clips, 'last', Date.now());
 
     const entries = (col.all() as Array<Record<string, unknown>>)
       .filter((d) => d['avatarNodeId'] === 'avatar-node-3')
       .sort(
-        (a, b) =>
-          (a['startEpoch'] as number) - (b['startEpoch'] as number)
+        (a, b) => (a['startEpoch'] as number) - (b['startEpoch'] as number)
       );
     expect(entries).toHaveLength(2);
     expect(entries[0]['loop']).toBe(false);
@@ -679,7 +682,13 @@ describe('PoseStylizerManager._persistNodeState', () => {
   it('writes _nodeState into behaviors.config for ordinary nodes', () => {
     seedBehaviorRow('s1', 'sn1', 'pose_stylizer', 'p1');
     manager.syncBehaviors([
-      { id: 's1', nodeId: 'sn1', kind: 'pose_stylizer', enabled: true, config: {} },
+      {
+        id: 's1',
+        nodeId: 'sn1',
+        kind: 'pose_stylizer',
+        enabled: true,
+        config: {},
+      },
     ]);
 
     persistOf(manager)('s1', 'stylize', { some: 'state' });
@@ -700,11 +709,20 @@ describe('PoseStylizerManager._persistNodeState', () => {
     // pass no matter what the engine does.
     seedBehaviorRow('s2', 'sn2', 'pose_stylizer', 'p2');
     manager.syncBehaviors([
-      { id: 's2', nodeId: 'sn2', kind: 'pose_stylizer', enabled: true, config: {} },
+      {
+        id: 's2',
+        nodeId: 'sn2',
+        kind: 'pose_stylizer',
+        enabled: true,
+        config: {},
+      },
     ]);
 
     const graph = graphOf(manager, 's2');
-    expect(graph, 'graph should be running for the seeded behavior').toBeTruthy();
+    expect(
+      graph,
+      'graph should be running for the seeded behavior'
+    ).toBeTruthy();
 
     graph!.setNodeState('intercept', { frame: { pose: 'huge' } });
 

@@ -586,14 +586,12 @@ describe('on_pose_broadcast', () => {
     expect(poseResult).toBe(pose);
   });
 
-  it('joins its host scene node chain on bind: frame in state, trigger fired', () => {
+  it('joins the chain of the node wired into it: frame in state, trigger fired', () => {
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
     const { graph } = buildGraph(
       [{ id: 'g1', kind: 'on_pose_broadcast' }],
       [],
-      { g1: { priority: 5 } },
-      {},
-      { sceneNodeId: 'scene-node-1' }
+      { g1: { node: 'scene-node-1', priority: 5 } }
     );
     const fire = vi.spyOn(graph, 'fire');
 
@@ -606,14 +604,35 @@ describe('on_pose_broadcast', () => {
     graph.dispose();
   });
 
-  it('leaves the chain on dispose; with no scene node it never joins', () => {
+  it('rejoins when its node or priority is edited (no restart)', () => {
+    const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
+    const cfg: Record<string, unknown> = { node: 'scene-a', priority: 5 };
+    const { graph } = buildGraph(
+      [{ id: 'g4', kind: 'on_pose_broadcast' }],
+      [],
+      { g4: cfg }
+    );
+    expect(poseInterceptorRegistry.start('scene-a', pose)).toBe(true);
+    cfg.node = 'scene-b';
+    graph.configChanged();
+    expect(poseInterceptorRegistry.start('scene-a', pose)).toBe(false);
+    expect(poseInterceptorRegistry.start('scene-b', pose)).toBe(true);
+    cfg.priority = 9;
+    graph.configChanged();
+    poseInterceptorRegistry.start('scene-b', pose);
+    expect(
+      (graph.getNodeState('g4') as { frame: { priority: number } }).frame
+        .priority
+    ).toBe(9);
+    graph.dispose();
+  });
+
+  it('leaves the chain on dispose; with no node wired it never joins', () => {
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
     const { graph } = buildGraph(
       [{ id: 'g2', kind: 'on_pose_broadcast' }],
       [],
-      {},
-      {},
-      { sceneNodeId: 'scene-node-2' }
+      { g2: { node: 'scene-node-2' } }
     );
     graph.dispose();
     expect(poseInterceptorRegistry.start('scene-node-2', pose)).toBe(false);

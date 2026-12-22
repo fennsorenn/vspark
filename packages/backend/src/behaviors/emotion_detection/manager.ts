@@ -12,6 +12,7 @@ import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { clearStatus, publishStatus } from '../../mesh/status.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /** What the editor shows about a running Emotion Detection behavior. */
 export interface EmotionStatus {
@@ -147,9 +148,7 @@ export class EmotionDetectionManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node',
-      // Its boundary nodes (clock, interceptors) hook into this node.
-      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
+      'scene_node'
     );
 
     return graph;
@@ -242,6 +241,8 @@ export class EmotionDetectionManager {
         this.stop(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

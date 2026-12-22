@@ -30,6 +30,7 @@ export const POSE_STYLIZER_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
   label: 'Stylized Tracking',
   readonly: false,
   nodes: [
+    { id: 'entity', kind: 'scene_entity', position: { x: -600, y: 0 } },
     {
       id: 'intercept',
       kind: 'on_pose_broadcast',
@@ -108,6 +109,14 @@ export const POSE_STYLIZER_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'intercept',
+      toPort: 'node',
+      kind: 'value',
+    },
     // Event: intercept trigger → terminal trigger
     {
       fromNodeId: 'intercept',

@@ -121,13 +121,11 @@ describe('on_blendshapes_broadcast', () => {
     expect(out.get('happy')).toBe(0.5);
   });
 
-  it('joins its host scene node chain on bind, leaves it on dispose', () => {
+  it('joins the chain of the node wired into it, leaves it on dispose', () => {
     const { graph } = buildGraph(
       [{ id: 'graph-node', kind: 'on_blendshapes_broadcast' }],
       [],
-      { 'graph-node': { priority: 5 } },
-      {},
-      { sceneNodeId: 'node-1' }
+      { 'graph-node': { node: 'node-1', priority: 5 } }
     );
     const fire = vi.spyOn(graph, 'fire');
 

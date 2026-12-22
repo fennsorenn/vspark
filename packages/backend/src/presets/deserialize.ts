@@ -29,7 +29,12 @@ import { matchAssetByHash, materializeAsset } from './assets.js';
 import { makeImportSubstituter } from './substitute.js';
 import { byId } from '@vspark/shared/idMap';
 import { keysBetween } from '@vspark/shared/fracIndex';
-import { toDescriptorDoc, toGraphDescriptor } from '@vspark/shared/signal';
+import {
+  toDescriptorDoc,
+  toGraphDescriptor,
+  wireSceneTapTargets,
+  wireMocapSources,
+} from '@vspark/shared/signal';
 
 interface PresetPayload {
   format: string;
@@ -528,9 +533,15 @@ export async function instantiatePreset(
       // committing them as-is left the imported graph's per-element paths
       // (`descriptor.nodes.<id>…`, what the graph editor and composite
       // settings write) addressing a list until the next restart re-keyed it.
+      // A preset saved before taps took their node as an input gets This
+      // Entity wired in, and mocap sources wired (as migrations 068 and 069
+      // do for stored graphs).
       descriptor: toDescriptorDoc(
-        toGraphDescriptor(
-          graph.descriptor as Parameters<typeof toGraphDescriptor>[0]
+        tapsWired(
+          graph.ownerKind,
+          toGraphDescriptor(
+            graph.descriptor as Parameters<typeof toGraphDescriptor>[0]
+          )
         )
       ),
     });
@@ -597,4 +608,15 @@ export async function instantiatePreset(
   }
 
   return { rootId, rootIds, idMap, missingAssets };
+}
+
+/** Scene-node and behavior graphs: This Entity wired into unwired taps,
+ *  and mocap sources wired as they now listen themselves. */
+function tapsWired(
+  ownerKind: string,
+  d: ReturnType<typeof toGraphDescriptor>
+): ReturnType<typeof toGraphDescriptor> {
+  return ownerKind === 'behavior' || ownerKind === 'scene_node'
+    ? wireMocapSources(wireSceneTapTargets(d), ownerKind)
+    : d;
 }

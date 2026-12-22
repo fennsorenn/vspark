@@ -58,6 +58,14 @@ export const BLENDSHAPE_LIMITER_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // The scene node it taps: explicit, from This Entity.
+    {
+      fromNodeId: 'entity',
+      fromPort: 'nodeId',
+      toNodeId: 'intercept',
+      toPort: 'node',
+      kind: 'value',
+    },
     // Event: intercept trigger → terminal trigger
     {
       fromNodeId: 'intercept',

@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ── Mock the UDP socket pool BEFORE any manager import ──────────────────────
-// VmcManager calls udpSocketPool.subscribe() on startReceiver; mock it so no
+// A VMC graph's source node calls udpSocketPool.subscribe() when it starts; mock it so no
 // real dgram socket is ever opened.
 //
 // Use vi.hoisted() so the variables are available at mock-factory call time

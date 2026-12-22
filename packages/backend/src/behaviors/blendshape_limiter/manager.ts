@@ -11,6 +11,7 @@ import { DEFAULT_BLENDSHAPE_LIMITS } from '@vspark/shared/blendshapeLimits';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { persistBehaviorNodeState } from '../nodeState.js';
+import { noticeConfig } from '../configChange.js';
 
 /**
  * Drives the `blendshape_limiter` behavior: a blendshape interceptor that keeps
@@ -62,9 +63,7 @@ export class BlendshapeLimiterManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node',
-      // Its boundary nodes (clock, interceptors) hook into this node.
-      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
+      'scene_node'
     );
 
     return graph;
@@ -153,6 +152,8 @@ export class BlendshapeLimiterManager {
         this.stop(c.id);
       this.start(c.id);
       active.add(c.id);
+      // An edited config wakes nodes that hold something from an input.
+      noticeConfig(this.graphs.get(c.id), c.config);
     }
     for (const id of this.graphs.keys()) {
       if (!active.has(id)) this.stop(id);

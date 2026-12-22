@@ -85,6 +85,13 @@ contains both the 0.2.3 field controls and the 0.2.4 records control / step inpu
 The README carries a per-version changelog (0.2.2: `ctx.media`, `ctx.dataDir`, `api_key`
 providers, account pickers, `compositeExtensions`, `sdk.text.render`).
 
+**Node lifecycle hooks in the typings** (commit `ba9f2762`, branch
+`feature/graph-input-changes`; the commit did not change the package version, which `package.json` gives as 0.2.5): `SignalNodeBase` in
+`index.d.ts` gained `onGraphStart()`, `onInputsChanged()` and `announceChange()`, and no
+longer claims `onBind()` runs after edges are wired (it runs before). The engine skips the
+new hooks on a node whose class lacks them. Semantics: [signal-graph.md](signal-graph.md)
+→ *Lifecycle hooks*, *Change propagation*.
+
 **API version.** `PLUGIN_API_VERSION = 2` (`manifest.ts`; editor
 `EDITOR_SHARED_SDK.apiVersion` 2). `PluginHost.load` marks a plugin whose
 `apiVersion` differs `incompatible` (an API 1 plugin no longer loads), and the

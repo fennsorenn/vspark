@@ -38,7 +38,9 @@ pnpm --filter @vspark/e2e       e2e:coverage
 
 ## Tier 1 — unit (`shared`, `backend` engine/signal)
 
-**Harness:** `buildGraph` / `pullValue` / `loneNode` in `packages/backend/test/helpers/nodeHarness.ts`.
+**Harness:** `buildGraph` / `pullValue` / `loneNode` in `packages/backend/test/helpers/nodeHarness.ts`. `buildGraph` no longer takes a graph host (removed with `GraphHost` in `88a48987`): a node that needs its scene node gets it through a wired `node` input in the test graph.
+
+Nodes that hook into the outside world are tested by mocking the module they hook into: `nodes.mocapSources.test.ts` mocks `vmc/udp_socket_pool.js` (captures the subscribed listener and `onBound`, then feeds datagrams), `mesh/status.js`, `broadcast/bus.js` and `behaviors/tracking_grace.js`. Change propagation (`onGraphStart` / `onInputsChanged` / `announceChange` / `configChanged`) is covered by `engine.inputChanges.test.ts`.
 
 ```ts
 import { buildGraph, pullValue } from './helpers/nodeHarness.js';

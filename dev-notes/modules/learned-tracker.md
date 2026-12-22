@@ -54,7 +54,8 @@ Everything below describes the current implementation.
   (see [Runtime download](#runtime-download)).
 - `packages/backend/src/behaviors/vmc_receiver/manager.ts` — the `learned_tracker`
   `@BehaviorKind` declaration, `LEARNED_TRACKER_PORT`, `VMC_MANAGER_KINDS`, `_applyRuntime`,
-  `_avatarFilePath`, `refreshLearnedRuntimes`, the `/MT/Present` handler.
+  `_avatarFilePath`, `refreshLearnedRuntimes`. The `/MT/Present` handling moved to
+  `packages/backend/src/vmc/vmc_packet.ts` (`VmcPacketReader`) in `eb1b7b2a`.
 - `packages/backend/src/behaviors/templates.ts` — `learned_tracker` → graph prefix
   `learned-tracker:`, same `VMC_PIPELINE_TEMPLATE` as `vmc_receiver`.
 - `packages/backend/src/routes/learned-tracker.ts` — `GET /api/learned-tracker/cameras`,
@@ -75,7 +76,8 @@ Everything below describes the current implementation.
   the protocol: start/ready/status, live camera/avatar changes, restart on port change, crash +
   restart, stop, missing runtime, missing executable, env override, "switches the screen refinement over stdin, at
   start and live", the camera arguments and stdin command by id / name / index) and the
-  `VmcManager /MT/Present` block and the `/VMC/Ext/Blend/Val` test in `managers.test.ts`; `learned_tracker.download.test.ts`
+  `/MT/Present` and `/VMC/Ext/Blend/Val` tests in `nodes.mocapSources.test.ts` (moved from
+  `managers.test.ts` in `eb1b7b2a`); `learned_tracker.download.test.ts`
   (8 tests: download, checksum, unpack, marker, state);
   `packages/frontend/test/components.learnedCamera.test.ts` (the picker's camera lookup). No Playwright spec: the learned controls had
   none before, and a seeded behavior would start the real runtime.
@@ -84,8 +86,9 @@ Everything below describes the current implementation.
 
 `learned_tracker` is the third kind `VmcManager` runs (`VMC_MANAGER_KINDS`: `vmc_receiver`,
 `vmc_receiver_2d`, `learned_tracker`). Per behavior, `syncBehaviors` does what it does for a 3D VMC
-receiver (load the avatar skeleton, `startReceiver(id, port)` on the shared UDP socket pool, build
-the graph from the stored/template program) and additionally calls `_applyRuntime`, which creates
+receiver (load the avatar skeleton, `start(id)`: build and run the graph from the stored/template
+program, whose `vmc_packet_source` listens on the port from the `port` setting through the shared
+UDP socket pool) and additionally calls `_applyRuntime` with the same port, which creates
 the behavior's `LearnedRuntime` on first sight and passes it the current options:
 
 - `runtimeDir` — `learnedRuntimeDir()` (see [Runtime location](#runtime-location))
@@ -126,7 +129,7 @@ the behavior's `LearnedRuntime` on first sight and passes it the current options
   Measured (motiontracker PLAN.md): 20 FPS halves the end-to-end time to the rendered arm (107 → 57 ms
   to halfway) at about twice the runtime's CPU, with a little more visible shake.
 
-`stopReceiver` stops and drops the runtime along with the receiver.
+`stop(id)` stops and drops the runtime along with the graph.
 
 From the UDP side on, it is an ordinary VMC receiver: packets go through `vmc_packet_source →
 rhylive_bone_mapper → body_calibration → arm_ik_calibration → eye_range_map → pose_broadcast`
@@ -135,18 +138,19 @@ video: the poses coming out of `rhylive_bone_mapper` matched the runtime's outpu
 
 <a id="face"></a>**Face**: the runtime sends facial expressions as standard VMC blendshapes, one
 `/VMC/Ext/Blend/Val <name> <value>` per ARKit shape followed by `/VMC/Ext/Blend/Apply`. The VMC
-receiver (any VMC kind, commit fe18fbe2) collects values whose name is an ARKit shape in
-`Receiver.pendingBlend` and, on `Apply`, fires them as the same `arkit` event RhyLive's `/Face`
+receiver (any VMC kind, commit fe18fbe2; now `VmcPacketReader` in `vmc/vmc_packet.ts`) collects
+values whose name is an ARKit shape in `pendingBlend` and, on `Apply`, emits them as the same `arkit` event RhyLive's `/Face`
 produces, so they take the usual `arkit_vrm_mapper ×3 → blendshapes_sum → blendshapes_broadcast`
 path. Names that are not ARKit shapes (VRM clip names from other VMC senders) are ignored. The
 runtime filters the face itself (blink and eye handling, `mtcore.face_filter`) and sends it at its
 own rate (60 Hz, interpolated between camera frames), separately from the 10 FPS bone packets.
 
 **Tracking on/off** comes from motiontracker's `/MT/Present` flag (handled for any VMC kind):
-`1` clears `quietSince` and sets tracking on; `0` stamps `quietSince`, and the existing 250 ms
-`checkTimeouts()` sweep turns tracking off once the avatar's grace period has passed (same path as
-the `/Body` frame-diff, see component-managers.md). The connection dot comes from packets arriving
-(`lastSeen`), as for the other UDP receivers. `/MT/Conf` (per-joint confidence) is sent by the
+`1` reads as motion (clears `quietSince`, tracking on); `0` as still (stamps `quietSince`), and the
+250 ms sweep of `UdpSource` (`signal/udp_source.ts`) turns tracking off once the avatar's grace
+period has passed (same path as the `/Body` frame-diff, see component-managers.md). The connection
+dot comes from packets arriving (`lastSeen`), as for the other UDP receivers; the graph's Tracking
+Status node publishes both. `/MT/Conf` (per-joint confidence) is sent by the
 runtime but not read by vspark today.
 
 Observation (not a decision): plain `/VMC/Ext/Bone/Pos` carries no tracking signal and the `/Body`
