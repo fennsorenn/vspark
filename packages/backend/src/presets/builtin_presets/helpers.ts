@@ -375,6 +375,8 @@ export function sceneNodePreset(
     payload: {
       format: 'vspark.preset.v2',
       rootKind: 'scene_node',
+      // Lights here are aimed by their rotation (lightTransformToward).
+      lightsFollowRotation: true,
       assets: [],
       sceneNodes,
       ...(extra.logic ? { logic: extra.logic } : {}),

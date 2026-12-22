@@ -12,9 +12,8 @@
  * Only NON-LOOPING clips can finish. A looping clip's playhead wraps forever,
  * which is why the old manager only ever armed a timer for non-looping ones.
  *
- * The one thing a document cannot supply is the duration of a clip that has no
- * row — SpawnManager plays in-memory clones that were never persisted — so
- * those register their duration here when they start.
+ * Other clock-derived endings ride the same timer: a spawned copy ends at its
+ * `endsAt` (spawn/manager.ts registers its sweep with `onSweep`).
  */
 import {
   playbackDocId,
@@ -30,8 +29,8 @@ import { tickMediaEvents } from './mediaEvents.js';
 export type ClipFinishedListener = (clipId: string) => void;
 
 const listeners = new Set<ClipFinishedListener>();
-/** clipId → duration, for clips with no `track_clips` row (spawned clones). */
-const ephemeralDurations = new Map<string, number>();
+/** Run on every sweep, after the finished clips have stopped. */
+const sweepers = new Set<(now: number) => void>();
 let timer: NodeJS.Timeout | null = null;
 
 /** Notified when a clip's playback ends. Returns an unsubscribe function. */
@@ -42,19 +41,17 @@ export function onClipFinished(fn: ClipFinishedListener): () => void {
   };
 }
 
-/** Register the duration of a clip that exists only in memory. */
-export function setEphemeralDuration(clipId: string, duration: number): void {
-  ephemeralDurations.set(clipId, duration);
-}
-
-export function clearEphemeralDuration(clipId: string): void {
-  ephemeralDurations.delete(clipId);
+/** Run `fn` on every sweep (with the sweep's clock). Returns an unsubscribe
+ *  function. */
+export function onSweep(fn: (now: number) => void): () => void {
+  sweepers.add(fn);
+  return () => {
+    sweepers.delete(fn);
+  };
 }
 
 /** Duration in seconds, or undefined if this server knows of no such clip. */
 function durationOf(clipId: string): number | undefined {
-  const ephemeral = ephemeralDurations.get(clipId);
-  if (ephemeral !== undefined) return ephemeral;
   const row = getDb()
     .prepare('SELECT duration FROM track_clips WHERE id = ?')
     .get(clipId) as { duration: number } | undefined;
@@ -100,6 +97,7 @@ export function sweepFinished(now = Date.now()): string[] {
     stopClip(clipId);
     for (const fn of listeners) fn(clipId);
   }
+  for (const fn of sweepers) fn(now);
   return done;
 }
 
@@ -142,11 +140,12 @@ const ACTIVE_CLIP_OWNER = `owner_node_id IN (${ACTIVE_PROJECT_NODES})
  * A project was switched on or off. Off: every clip of it that plays stops
  * (nothing of an inactive project moves). On: its autoplay clips start.
  */
-export function reconcileProjectClips(projectId: string, active: boolean): void {
+export function reconcileProjectClips(
+  projectId: string,
+  active: boolean
+): void {
   const col = getMeshCollection('clip_playback');
-  const rows = getDb()
-    .prepare(PROJECT_CLIPS)
-    .all(projectId, projectId) as {
+  const rows = getDb().prepare(PROJECT_CLIPS).all(projectId, projectId) as {
     id: string;
     autoplay: number;
     loop: number;
@@ -167,7 +166,7 @@ export function reconcileProjectClips(projectId: string, active: boolean): void 
 /** Sweep on an interval. 250ms is well inside a frame budget's tolerance for
  *  "the clip stopped": the evaluator already stops driving at `duration`, so
  *  this only governs how promptly the document catches up and dependents
- *  (spawn teardown) run. */
+ *  (spawn teardown at `endsAt`) run. */
 export function startClipLifecycle(intervalMs = 250): void {
   stopClipLifecycle();
   startAutoplayClips();
@@ -180,9 +179,9 @@ export function stopClipLifecycle(): void {
   timer = null;
 }
 
-/** Test seam: drop all listeners and ephemeral registrations. */
+/** Test seam: drop all listeners and sweepers. */
 export function resetClipLifecycle(): void {
   stopClipLifecycle();
   listeners.clear();
-  ephemeralDurations.clear();
+  sweepers.clear();
 }

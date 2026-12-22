@@ -289,11 +289,6 @@ async function start() {
   initPoseBroadcast(wsSync);
   initBlendshapesBroadcast(wsSync);
   initIkBroadcast(wsSync);
-  // Mirror runtime WS broadcasts (Set Data, overrides, spawn, media) to collab
-  // peers — the relay filters by kind.
-  wsSync.setCollabRelay((kind, payload) =>
-    multiplayerManager.relayCollabRuntime(kind, payload)
-  );
   // Forward shared avatars' live pose/blendshapes/IK to subscriber peers.
   broadcastBus.setStreamForwarder((kind, nodeId, payload) =>
     multiplayerManager.forwardStream(kind, nodeId, payload)
@@ -369,10 +364,10 @@ async function start() {
   // write reaches local tabs, collab peers and object-share subscribers.
   // See dev-notes/modules/data-channels.md.
 
-  // Spawn manager — ephemeral clip-clone spawning. Subscribes to playback
-  // completion events so it can tear down tmp entities on clip end.
+  // Spawn manager — spawned copies as runtime `spawn` documents. Ends them at
+  // their end time (the clip lifecycle's sweep) and when their source goes.
   // See dev-notes/modules/spawn.md.
-  spawnManager.init(wsSync);
+  spawnManager.init();
 
   // Standalone project graphs — start every persisted-enabled graph on boot.
   // See dev-notes/modules/project-graphs.md.

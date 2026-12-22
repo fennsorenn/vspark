@@ -86,17 +86,18 @@ import {
 } from './sceneTreeMount';
 import { compileTemplate } from '../../lib/feedTemplate';
 import { useFeedCanvasTexture } from './feedCanvasTexture';
+import { tickCanvasSource } from '../../lib/canvasSources';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
 import { useEditorStore } from '../../store/editorStore';
-import type {
-  StageObject,
-  Behavior,
-  ScheduledAnimation,
-  AnimationClipMeta,
-} from '../../store/editorStore';
+import type { StageObject, Behavior } from '../../store/editorStore';
 import { editorWsRef } from '../../hooks/useWsSync';
+import {
+  resolveAvatarAnimation,
+  resolveScheduledAnimation,
+  type ActiveAnimLayer,
+} from '../../scheduledAnimation';
 import {
   commitNodePatch,
   commitNodePath,
@@ -207,6 +208,7 @@ import {
   useSceneNodeVisibleOverrides,
 } from '../../mesh/runtime';
 import { useFeedDemo } from '../../mesh/composites';
+import { useWithSpawns } from '../../mesh/spawns';
 import { useAssetUrl, useAssets } from '../../mesh/assets';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
@@ -1117,15 +1119,6 @@ function _sendExpressionsReport(nodeId: string, expressions: string[]): void {
   );
 }
 
-/** Playback layer driving a clock-anchored playhead. `startEpoch` is in this
- *  client's clock; 0 means "anchored to the epoch" (the idle base loop, so every
- *  client lands on the same phase). */
-interface ActiveAnimLayer {
-  startEpoch: number;
-  speed: number;
-  loop: boolean;
-}
-
 /** The playhead (seconds into the clip) for a layer at `nowMs`, given the clip's
  *  effective `duration`. Looping wraps modulo duration; a finite layer clamps
  *  (holds the last frame past its end). Speed is baked into the elapsed time, so
@@ -1142,136 +1135,6 @@ function _anchoredTime(
     return m < 0 ? m + duration : m;
   }
   return Math.min(Math.max(elapsed, 0), duration);
-}
-
-/**
- * Resolve which clip should play on an avatar right now from its idle config +
- * scheduled timeline, anchored to the synced clock (`nowMs`). The active entry
- * is the latest scheduled entry that has started, resolves to a known clip, and
- * (for a finite, non-looping entry) hasn't ended; otherwise the idle base loop.
- * Returns the clip URL to load, the playback layer, and ms until the active
- * entry next changes (for re-resolution scheduling) — any field may be null.
- */
-function _resolveAvatarAnimation(
-  nodeId: string,
-  idle: { url: string; speed: number } | null,
-  scheduled: ScheduledAnimation[],
-  clips: Record<string, AnimationClipMeta>,
-  nowMs: number
-): {
-  url: string | null;
-  layer: ActiveAnimLayer | null;
-  msUntilNext: number | null;
-} {
-  let active: { entry: ScheduledAnimation; clip: AnimationClipMeta } | null =
-    null;
-  let nextStartMs: number | null = null;
-  for (const e of scheduled) {
-    if (e.avatarNodeId !== nodeId) continue;
-    const clip = clips[e.clipId];
-    if (!clip) continue; // not yet synced/preloaded — re-resolves when it lands
-    if (e.startEpoch > nowMs) {
-      if (nextStartMs == null || e.startEpoch < nextStartMs)
-        nextStartMs = e.startEpoch;
-      continue;
-    }
-    const speed = e.speed > 0 ? e.speed : 1;
-    const endMs = e.startEpoch + (clip.duration / speed) * 1000;
-    if (!e.loop && endMs <= nowMs) continue; // finished, non-looping
-    if (!active || e.startEpoch > active.entry.startEpoch)
-      active = { entry: e, clip };
-  }
-
-  if (active) {
-    const speed = active.entry.speed > 0 ? active.entry.speed : 1;
-    const endMs = active.entry.loop
-      ? null
-      : active.entry.startEpoch + (active.clip.duration / speed) * 1000;
-    const bounds = [endMs, nextStartMs].filter((x): x is number => x != null);
-    return {
-      url: active.clip.sourceFilePath,
-      layer: {
-        startEpoch: active.entry.startEpoch,
-        speed,
-        loop: active.entry.loop,
-      },
-      msUntilNext:
-        bounds.length > 0 ? Math.max(0, Math.min(...bounds) - nowMs) : null,
-    };
-  }
-
-  const msUntilNext =
-    nextStartMs != null ? Math.max(0, nextStartMs - nowMs) : null;
-  if (idle) {
-    // Idle base loop anchored to the epoch (shared phase across clients).
-    return {
-      url: idle.url,
-      layer: {
-        startEpoch: 0,
-        speed: idle.speed > 0 ? idle.speed : 1,
-        loop: true,
-      },
-      msUntilNext,
-    };
-  }
-  return { url: null, layer: null, msUntilNext };
-}
-
-/**
- * Resolve only the **scheduled** timeline entry active right now — no idle/base
- * fallback. Used to drive the `scheduled` clip slot independently of the loop
- * slots, so a one-shot can be faded against whatever loop is playing underneath
- * instead of replacing it outright.
- *
- * Same selection rules as `_resolveAvatarAnimation`: the latest entry that has
- * started, resolves to a known clip, and (when finite and non-looping) hasn't
- * ended. `endsAtMs` is null for a looping entry (it never retires on its own).
- */
-function _resolveScheduledAnimation(
-  nodeId: string,
-  scheduled: ScheduledAnimation[],
-  clips: Record<string, AnimationClipMeta>,
-  nowMs: number
-): {
-  url: string | null;
-  layer: ActiveAnimLayer | null;
-  /** When this entry stops being active, for fade-out scheduling. */
-  endsAtMs: number | null;
-  /** When the next not-yet-started entry begins, for re-resolution. */
-  nextStartMs: number | null;
-} {
-  let active: { entry: ScheduledAnimation; clip: AnimationClipMeta } | null =
-    null;
-  let nextStartMs: number | null = null;
-  for (const e of scheduled) {
-    if (e.avatarNodeId !== nodeId) continue;
-    const clip = clips[e.clipId];
-    if (!clip) continue; // not yet synced/preloaded — re-resolves when it lands
-    if (e.startEpoch > nowMs) {
-      if (nextStartMs == null || e.startEpoch < nextStartMs)
-        nextStartMs = e.startEpoch;
-      continue;
-    }
-    const speed = e.speed > 0 ? e.speed : 1;
-    const endMs = e.startEpoch + (clip.duration / speed) * 1000;
-    if (!e.loop && endMs <= nowMs) continue; // finished, non-looping
-    if (!active || e.startEpoch > active.entry.startEpoch)
-      active = { entry: e, clip };
-  }
-  if (!active) return { url: null, layer: null, endsAtMs: null, nextStartMs };
-  const speed = active.entry.speed > 0 ? active.entry.speed : 1;
-  return {
-    url: active.clip.sourceFilePath,
-    layer: {
-      startEpoch: active.entry.startEpoch,
-      speed,
-      loop: active.entry.loop,
-    },
-    endsAtMs: active.entry.loop
-      ? null
-      : active.entry.startEpoch + (active.clip.duration / speed) * 1000,
-    nextStartMs,
-  };
 }
 
 /**
@@ -2087,7 +1950,7 @@ function AvatarNode({
   // prerequisite for cross-fading between them.
   //
   // `scheduled` is declared but not yet populated: timeline one-shots still take
-  // today's hard-switch path through `_resolveAvatarAnimation` and land in the
+  // today's hard-switch path through `resolveAvatarAnimation` and land in the
   // `base` slot. Wiring it up (plus the fades) is the follow-up.
   const slotsRef = useRef<Partial<Record<ClipSlotName, ClipSlot>>>({});
   // Slots no longer wanted but kept resident until any fade using them settles
@@ -2266,7 +2129,7 @@ function AvatarNode({
   // Scheduled one-shots resolve INDEPENDENTLY of the loops now: they own the
   // `scheduled` slot rather than displacing the loop's URL, so the frame loop can
   // fade between a one-shot and whatever loop plays underneath instead of cutting.
-  const schedResolved = _resolveScheduledAnimation(
+  const schedResolved = resolveScheduledAnimation(
     node.id,
     scheduledForNode,
     animationClips,
@@ -2291,7 +2154,7 @@ function AvatarNode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedResolved.url, schedNextChangeMs, animTick]);
   // The loop layer (idle or base) — scheduled no longer participates here.
-  const animResolved = _resolveAvatarAnimation(
+  const animResolved = resolveAvatarAnimation(
     node.id,
     animLoop,
     [],
@@ -2891,7 +2754,7 @@ function AvatarNode({
 
   // Base slot — the loop tracking stacks onto. Also the landing slot for
   // scheduled one-shots for now: `animUrl` still resolves those through
-  // `_resolveAvatarAnimation`'s hard switch, so a scheduled clip temporarily
+  // `resolveAvatarAnimation`'s hard switch, so a scheduled clip temporarily
   // replaces the base here. Giving `scheduled` its own slot is the follow-up.
   const baseSlotUrl = animUrl && animUrl !== idleUrl ? animUrl : null;
   useEffect(() => {
@@ -5364,8 +5227,10 @@ function FeedCanvasNode({
     [node.id]
   );
 
-  // The canvas texture, its hidden React host and the re-capture.
-  const { texture, recaptureRef } = useFeedCanvasTexture({
+  // The page's shared capture of this feed (one per node and editor/output
+  // content, held by every canvas showing it) and this canvas's texture of it.
+  const { texture, source } = useFeedCanvasTexture({
+    sourceKey: `${node.id}:${viewerMode ? 'output' : 'editor'}`,
     planeW,
     planeH,
     scopeId,
@@ -5380,10 +5245,10 @@ function FeedCanvasNode({
     data: code.data,
   });
 
-  // Re-capture when the hidden DOM changed (the shell does the transform,
-  // registration and facing).
+  // Re-capture when the hidden DOM changed, unless the page is off air (the
+  // shell does the transform, registration and facing).
   useFrame(() => {
-    recaptureRef.current?.tick(performance.now());
+    if (source) tickCanvasSource(source, performance.now());
   });
 
   return (
@@ -5771,7 +5636,8 @@ function ModelNode({
 }
 
 function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
-  const nodes = useSceneNodes();
+  // With spawned copies: an instance shows its source scene as drawn.
+  const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
   const sourceNodes = nodes.filter(
     (n) => n.rootSceneNodeId === sourceSceneId && n.kind !== 'scene'
@@ -5943,7 +5809,8 @@ export function SceneNodes({
   viewCameraId?: string;
 } = {}) {
   const { activeSceneId } = useEditorStore();
-  const nodes = useSceneNodes();
+  // Spawned copies are drawn like the nodes they copy (mesh/spawns.ts).
+  const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
   const effectiveSceneId = sceneId ?? activeSceneId;
   const sceneNodes = selectSceneNodes(nodes, {

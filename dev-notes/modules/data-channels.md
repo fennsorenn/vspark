@@ -210,9 +210,11 @@ fontSize, color, billboard? }`. Like the 2D layer it's a **config-free
 consumer** of the bus by identity — it reads `global ∪ its own node id` (so a
 `set_data` node targets it by picking the feed node as its `scope`).
 
-Rendering sources content from the template, not a param. The canvas, texture,
-hidden host and re-capture live in `components/editor/feedCanvasTexture.ts`
-(`useFeedCanvasTexture`); the host setup, CSS scoping, image wait and
+Rendering sources content from the template, not a param. The hidden host,
+re-capture and canvas are a **shared canvas source** per feed per page
+(`createFeedCanvasSource` in `components/editor/feedCanvasTexture.ts`, held through
+the registry `lib/canvasSources.ts`); `useFeedCanvasTexture` holds it and makes
+the canvas's own texture of it. The host setup, CSS scoping, image wait and
 `html-to-image` call are the **shared feed rasteriser `lib/feedRaster.ts`**, which
 the assistant's one-shot capture (`lib/captureFeed.ts`) uses too. The node renders
 the htm template into an **in-viewport React host hidden behind the app at
@@ -235,14 +237,36 @@ animatable like any scene node.
 is re-captured whenever the host's DOM changes — a `MutationObserver`
 (`watchFeedHost`) — because the `Countdown` / `Progress` helpers (250 ms tick)
 and `State` holds change the DOM on their own, without new inputs.
-`createRecapture` starts captures from the node's `useFrame`, so none starts
-while the page renders no frames (off-air cap), with at most one running, at
-least 250 ms between starts, and after each capture a pause at least as long as
-that capture took. The capture work itself runs in async continuations that
-the frame budget (`components/frameBudget.tsx`) does not time; the pause keeps
-it to roughly half the wall time. A feed with a running timer therefore
-captures about every 250 ms (slower if captures are slow), per node and per
-mounted canvas.
+`createRecapture` starts captures from the node's `useFrame` (through
+`tickCanvasSource`), with at most one running, at least 250 ms between starts,
+and after each capture a pause at least as long as that capture took. The
+capture work itself runs in async continuations that the frame budget
+(`components/frameBudget.tsx`) does not time; the pause keeps it to roughly half
+the wall time. A feed with a running timer therefore captures about every
+250 ms (slower if captures are slow), once per feed per page.
+
+**One capture per feed per page.** **Decided** (user, 2026-12-22, audit P#6
+option (c) plus off-air pause): every canvas on the page that shows a feed
+shares one capture of it, and captures pause while the page is off air.
+`lib/canvasSources.ts` holds `CanvasSource`s by key, counted: the first
+`acquireCanvasSource(key, create)` creates the source, the last release
+disposes it (host, React root, rasteriser). The feed's key is
+`feed:<node id>:<editor|output>:<scope>:<w>x<h>` — the editor viewport shows
+demo data and the editor placeholder, camera views and output pages
+(`viewerMode`) don't, so they hold separate sources; a resize moves to a new
+one. Each holder (one per R3F canvas, so one per WebGL context) makes its own
+`CanvasTexture` of the shared canvas and sets `needsUpdate` when the source
+signals a redraw (`subscribe`). Every holder pushes its content
+(`setContent`); the latest wins. The host's look (colour, size, padding, custom
+properties, `data-*` attributes) is written only where it differs from what is
+there, and React leaves the template's DOM alone when nothing differs, so equal
+content leaves the DOM unchanged and schedules no capture. `tickCanvasSource` skips ticks while the page's frame
+rate is capped (`frameCapped()`, set by the off-air route in
+`video/offAir.ts`); a change made meanwhile stays pending and is captured on
+the first tick back on air. The user plans to replace the 3D feed with a
+compose-scene display (a compose scene on a plane in 3D); the `CanvasSource`
+interface (a canvas, `subscribe`, optional `tick`, `dispose`) is written so
+such a source can be held the same way — that display is not built.
 
 ### Shared template engine — `lib/feedTemplate.tsx`
 

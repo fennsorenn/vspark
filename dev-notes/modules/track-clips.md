@@ -59,7 +59,7 @@ Non-scalar registry entries (e.g. `text.content`) are excluded from lane creatio
 
 - New animatable paramPaths: `opacity` on both target kinds; `width`, `height` on compose layers. The evaluator's `NodeAccumulator` now carries `opacity`, and `readNodeParam`/`writeNodeParam` handle `opacity` for `scene_node`. The compose-layer write path was refactored from a hardcoded `x`/`y`/`rotation` switch into a `readComposeParam` / `writeComposeParam` table covering `x/y/rotation/width/height/opacity` — adding a future scalar compose paramPath is one table entry.
 - `onClipFinished(listener)` (now in `track_clips/lifecycle.ts`) listener registry; the spawn manager subscribes to it for tmp-entity cleanup.
-- Ephemeral (spawned) clips: `setEphemeralDuration` / `clearEphemeralDuration` in `track_clips/lifecycle.ts` let a clip that has no row be swept for completion like a persisted one. Used by `spawn_clip`. See [spawn.md](spawn.md).
+- Spawned copies: a spawn runs its source's clip with the `spawn` document as its transport (no `clip_playback` document). `onSweep` in `track_clips/lifecycle.ts` runs the spawn manager's sweep, which ends spawns at their `endsAt`; `mediaEvents.ts` fires a spawn's event markers at the copy. See [spawn.md](spawn.md).
 - New canonical `start_clip` signal node generalises `track_clip_trigger` (existing kind retained for back-compat).
 
 **Easing kinds:** `linear`, `step`, `bezier` (per-keyframe outgoing-segment easing; bezier uses the four handle fields).

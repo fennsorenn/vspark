@@ -17,7 +17,7 @@ Public surface:
 - `set(targetKind, targetId, paramPath, value, opts?: { persist?: boolean })` — validate against the paramPath registry, coerce, and commit the override document. With `persist: true` (and a persist hook installed) the value is saved into the entity *instead*: the hook writes it, any existing override on that path is removed, and no override is committed. If the hook throws, the value is committed as an override as usual and the failure is logged.
 - `clear(targetKind, targetId, paramPath?)` — remove one document, or every document for a target.
 - `clearAllForTarget(targetKind, targetId)` — convenience used by the spawn manager on cleanup.
-- `registerTarget(targetId, sceneId)` — pre-registers a target's scene so subsequent `set` calls don't need to look it up in SQLite. The spawn manager calls this for ephemeral tmp ids that don't exist in the DB.
+- `registerTarget(targetId, sceneId)` — pre-registers a target's scene so subsequent `set` calls don't need to look it up in SQLite. The spawn manager calls this for spawn ids, which have no row. An override on a copy hangs off its `spawn` document by id, and through it off the source's scene.
 
 **Persist hook** (commit `7792ec08`, branch `feature/work-light-and-live-marker`, not yet merged). `index.ts` calls `runtimeOverrideManager.init(persistToDocument)`; before that commit the hook was `init(null)`, so `persist` on Set Object / Set Layer Property did nothing beyond setting an override. `persistToDocument` (`runtime_overrides/persist.ts`) looks up the path's `ParamPathSpec.docPath` (see [paramPaths.md](paramPaths.md)) — e.g. `light.color` → `components.light.color`, `visible` → `hidden` with `invert` — and writes the value into the entity's mesh document (`scene_node` / `compose_layer` collection) with `{ undo: false }`, so it reaches every tab and SQLite like any other edit but does not enter the undo stack (the graph wrote it, not the user). The hook is synchronous and throws when the entity has no saved document (a spawned copy); the manager then keeps the value as an override.
 
@@ -66,7 +66,7 @@ A graph's `visible` override (param path `visible`) wins over the saved flag (`h
 - [paramPaths.md](paramPaths.md) — the override bus uses the shared registry to type each `(targetKind, targetId, paramPath)` slot.
 - [track-clips.md](track-clips.md) — track-clip overrides live in `nodeTransformOverrides` / `composeLayerOverrides`. Runtime overrides are a separate, parallel layer. Conflict resolution: track-clip wins for transform/scalar overlap.
 - [signal-graph.md](signal-graph.md) — `set_scene_node_param`, `set_compose_layer_param`, and `set_text` are the producers writing into this bus.
-- [spawn.md](spawn.md) — `spawn_clip` pre-registers tmp targets via `registerTarget(...)` so subsequent set-param calls against the tmp id don't try to resolve the scene out of SQLite.
+- [spawn.md](spawn.md) — `spawn_clip` pre-registers the spawn id via `registerTarget(...)` so subsequent set-param calls against the copy don't try to resolve the scene out of SQLite.
 
 ## Files
 

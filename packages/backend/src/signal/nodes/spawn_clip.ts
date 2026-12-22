@@ -9,24 +9,24 @@ interface SpawnClipConfig {
 }
 
 /**
- * Ephemeral clone-and-play.
+ * Copy-and-play.
  *
- * Looks up the clip's owner entity (scene node or compose layer), deep-clones
- * it with a tmp id, duplicates the clip with its lane targets remapped to the
- * tmp id, and starts playback. On clip completion the tmp entity + tmp clip
- * are cleaned up. Nothing touches SQLite.
+ * Writes a `spawn` document (spawn/manager.ts): a copy of the clip's owner
+ * entity (scene node or compose layer) that every tab draws, with the clip
+ * running on it. The copy is removed when the clip ends. Nothing touches
+ * SQLite.
  *
- * Emits a `spawned` event carrying the `SpawnRef` (tmpNodeId, tmpClipId, kind)
- * so downstream `set_*_param` nodes can address the spawned instance during
- * its lifetime.
+ * Emits a `spawned` event carrying the `SpawnRef` (tmpNodeId — the copy's id —
+ * tmpClipId, kind) so downstream `set_*_param` nodes can address the copy
+ * during its lifetime.
  *
  * See dev-notes/modules/spawn.md.
  */
 @SignalNode({
   label: 'Spawn Clip',
   description:
-    'Clones the clip’s owner entity and plays a tmp copy of the clip on it. Cleans up on completion.',
-  tags: ["clips"],
+    'Shows a copy of the clip’s owner entity and plays the clip on the copy. The copy is removed when the clip ends.',
+  tags: ['clips'],
   color: '#c97a3a',
 })
 export class SpawnClip extends Node {

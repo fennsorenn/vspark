@@ -90,6 +90,7 @@ import {
   pluginAccountLifecycle,
 } from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
+import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
 import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
 import {
   persistentVariableId,
@@ -426,9 +427,9 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'scheduled_animation',
     clients: TAB_READ_DELETE,
     table: 'scheduled_animations',
-    // startEpoch is anchored on the writer's clock: the shared declaration
-    // lists it as a clock field, and the mesh translates it onto ours as it
-    // arrives, so our tabs read it against their clocks like a locally
+    // startEpoch and cycleStart are anchored on the writer's clock: the shared
+    // declaration lists them as clock fields, and the mesh translates them
+    // onto ours as they arrive, so our tabs read it against their clocks like a locally
     // authored timeline.
     persists: (d) => rowExists('scene_nodes', d.avatarNodeId),
   },
@@ -903,6 +904,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshLibrary(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
+  initMeshSpawns(peer);
   initAudioOutput(peer);
   initVideoOutput(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
@@ -941,6 +943,7 @@ export function resetBackendMesh(): void {
   resetMeshLibrary();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
+  resetMeshSpawns();
   resetAudioOutput();
   resetVideoOutput();
 }

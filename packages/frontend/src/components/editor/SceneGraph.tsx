@@ -2459,7 +2459,9 @@ export function SceneGraph() {
   } = useEditorStore();
   const assets = useAssets();
   const scenes = useScenes();
-  const allNodes = useSceneNodes();
+  // Documents only: spawned copies are expanded by the renderers
+  // (mesh/spawns.ts), never listed here.
+  const nodes = useSceneNodes();
   // Multi-selection (plan: dev-notes/plans/multi-select.md): the selected
   // nodes, the rows' visual order (read from the tree as rendered, so
   // collapsed branches are left out), and the nodes a drag carries.
@@ -2511,11 +2513,6 @@ export function SceneGraph() {
 
   const toggleBones = (id: string) =>
     setBoneListExpanded(id, !(boneListExpanded[id] ?? false));
-
-  // Hide spawn-manager tmp clones (`__spawn:UUID` ids) from the scene tree —
-  // they live only for the duration of a tmp clip and would churn the tree.
-  // The renderer still picks them up from the store; this filter is UI-only.
-  const nodes = allNodes.filter((n) => !n.id.startsWith('__spawn:'));
 
   // Bone names pre-extracted into asset metadata at upload, keyed by file path.
   // Lets the bone affordance show for any avatar with a model — even one in a
