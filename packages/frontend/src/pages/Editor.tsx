@@ -3,11 +3,14 @@ import { elementRoots } from '../store/listSelection';
 import { duplicateElements } from '../mesh/duplicateElements';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { api, serializePreset } from '../api/client';
 import {
-  api,
-  serializePreset,
-  instantiatePreset as instantiatePresetApi,
-} from '../api/client';
+  clipboardPreset,
+  copyToClipboard,
+  pasteFromClipboard,
+  presetClipboardItem,
+} from '../clipboard';
+import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
@@ -198,7 +201,10 @@ export function Editor() {
             roots.ids.length > 1 ? roots.ids : roots.ids[0]!,
             false
           );
-          await navigator.clipboard.writeText(JSON.stringify(payload));
+          await copyToClipboard(
+            presetClipboardItem(payload),
+            state.setClipboard
+          );
         } catch {
           /* ignore */
         }
@@ -217,22 +223,14 @@ export function Editor() {
       if (e.key === 'v') {
         e.preventDefault();
         try {
-          const text = await navigator.clipboard.readText();
-          const payload = JSON.parse(text);
-          if (
-            payload.format !== 'vspark.preset.v1' &&
-            payload.format !== 'vspark.preset.v2'
-          )
-            return;
-          await instantiatePresetApi(
-            payload,
-            state.projectId!,
-            state.activeSceneId!,
-            null, // rootComposeSceneId
-            state.selectedNodeId // parentId — drop under the selection, if any
+          // Any copied node / layer preset: the tree menus' Copy, Ctrl+C,
+          // the preset library, or a bare preset JSON from outside.
+          const preset = clipboardPreset(
+            await pasteFromClipboard(state.clipboardPayload)
           );
+          if (preset) await instantiatePresetAtSelection(preset);
         } catch {
-          /* not a preset on clipboard */
+          /* paste failed */
         }
       }
     },
