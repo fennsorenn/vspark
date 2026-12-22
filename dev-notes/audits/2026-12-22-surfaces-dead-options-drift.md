@@ -96,8 +96,8 @@ The composites replace them.
 28. **S#13** VMC host, **S#14** MediaPipe face/pose/hands checkboxes, **S#15** DOF AF
     delay/overshoot, **S#16** particle size-Y/emissive, **S#17** Live2D blink/breath,
     **S#19** effect order and duplicates, **S#21** plugin icons and tags.
-29. **P#13** — one form of asset reference (id vs URL). This is being discussed with the
-    user.
+29. **P#13** — one form of asset reference. Decided (user, 2026-12-22); planned in
+    `plans/asset-references.md` on `feature/asset-references`.
 
 ### Tier 5 — consolidation with no live bug
 

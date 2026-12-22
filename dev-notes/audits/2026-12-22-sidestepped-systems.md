@@ -133,7 +133,9 @@
       sit beside `mesh/assets` `useAssetUrl`.
     - Archive and share have to rewrite the URLs (`projectArchive/remap.ts`,
       `meshProjection.registerAssetUrls`).
-    - **Needs a decision from the user:** use one reference form (likely the id).
+    - **Decided** (user, 2026-12-22): asset id or web address, the same in 2D and 3D,
+      through one shared asset service; a reference grants read access to the asset
+      it names. Plan: `plans/asset-references.md` on `feature/asset-references`.
 14. **Moving nodes to another scene deletes them two ways** (`SceneGraph.tsx:2866-2869`).
     One node goes through REST `api.deleteNode`; several go through the mesh. Undo
     therefore depends on how many were moved. [verified]
