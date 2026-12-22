@@ -54,11 +54,23 @@ Decisions from the tier-1 run (user, 2026-12-22):
   rewrite. Not built yet.
 - **S#2, hidden cameras:** **Decided:** B. A camera's `hidden` affects the editor only;
   outputs ignore it. To blank an output, hide its layer. Not built yet.
-- **P#1, collab scene delete:** open. The user leans to the mesh-protocol option and
-  asked to see that design first.
-- **P#2, spawned copies:** open. To be explained again.
-- **S#18, "queue" loop:** open. The options are to be shown.
-- **P#6, feed capture cost:** open. To be explained further.
+- **P#1, collab scene delete:** **Decided:** option 3. Multi-document writes (removeTree,
+  paste, duplicate, multi-select edits) travel as one `tx` message. The server hands each
+  collection's hooks the whole set before applying or relaying anything; the scene-node
+  hook unmounts a collab scene first, so the removes never reach the author. A `tx` is
+  checked and applied all or nothing. Peers that don't support it get the single ops,
+  which is today's behaviour. Still open: whether the mounted side drops its link
+  records when the author deletes the scene.
+- **P#2, spawned copies:** the user leans to a variant of B: one runtime document per
+  spawn that says "show a copy of document X with these fields overridden, for this
+  long". It is not a full copy of the document. Being confirmed.
+- **S#18, "queue" loop:** **Decided:** B. `scheduled_animation` gets a cycle start and a
+  cycle length, and each tab computes its position as `(now - start) mod length`. No
+  timers. Needs a migration.
+- **P#6, feed capture cost:** **Decided:** (c), plus pausing redraws while a page is off
+  air. One redraw per feed is shared by every canvas on the page, so a feed shown in
+  several views is drawn once. The user plans to replace the 3D feed with a compose-scene
+  display, so the shared capture is to be built for that use too.
 
 ### Tier 1 — broken today, and users see it (the original list)
 
