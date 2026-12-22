@@ -354,8 +354,22 @@ before the change get the same rewrite on import.
   origin). Spot lights aim from where they now sit to the origin, so the cone stays
   centred where it was; at the world origin they take the old ray direction. Positions
   are not changed, so a spot light's apex, and a directional light's shadow camera, sit
-  one unit lower than before. This aim choice was made during implementation, not by
-  the user.
+  one unit lower (in the parent's space) than before. This aim choice was made during
+  implementation, not by the user.
+- **Spot lights look different** — spot lights fade with distance (`<spotLight>` sets
+  no `decay`, so three.js's default 2 applies), so the one-unit-closer apex makes the
+  lit area clearly brighter and smaller, not just slightly: a spot at (0, 3, 0) was 4
+  units from the origin and is now 3, so it is (4/3)² ≈ 1.78× as bright there and its
+  footprint is 25 % narrower; at (2, 3, 2) it is about 1.41× as bright. Moving such a
+  spot up one unit before aiming would match exactly, but changes the Y the user typed
+  and is not reflected in position lanes; that trade-off is open for the user.
+- **Animated lights** — before, the beam re-aimed at the origin every frame, so a
+  light a track clip or runtime override moved (or whose parent it transformed) kept
+  pointing at the origin. The rewrite bakes one rotation from the saved transforms, so
+  such a light matches the old look only at its saved pose. The migration counts
+  aimed lights with a track-clip lane on the light's position or rotation, or on a
+  parent's position, rotation or scale, in its log line; runtime overrides from graphs
+  and actions are not stored and are not counted.
 - **Kept as they are** — lights whose aim point is their position, lights attached to a
   bone or under a bone-attached parent (no bone pose is known server-side), lights
   under a zero-scale parent, and (migration only) lights in a peer-owned project
