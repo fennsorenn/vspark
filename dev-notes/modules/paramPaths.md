@@ -2,6 +2,8 @@
 
 **Status: Implemented (Phase 1 of the signal-graph expansion).**
 
+**Planned (design-only, 2026-12-22):** replacement by a typed field registry as part of [live values as layers over document fields](../plans/runtime-value-layers.md); open decisions D1–D4 are undecided.
+
 A shared enumeration of which `paramPath`s are valid per target kind, together with the value type of each (`Float | String | Bool`). Lives in `packages/shared/src/paramPaths.ts` and is re-exported via the `./paramPaths` subpath of the `@vspark/shared` package so both backend and frontend agree on what is animatable / overridable and what type a path's value carries.
 
 ## Shape
