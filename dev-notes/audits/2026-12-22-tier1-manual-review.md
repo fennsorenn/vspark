@@ -156,3 +156,56 @@ R7. Video and audio layers inside a hidden group keep playing, with audio, as be
 O1. Dropping runtime documents on resubscribe (P#2 decision 4A). Watch for runtime state
     that disappears after a reconnect when it should have stayed: graph overrides, live
     values, spawns, and anything plugins keep on runtime channels.
+
+---
+
+# Round 3 (`bugfix/audit-r3`, not merged into dev yet)
+
+Contains the `tx` message (round 2's held lane) and: local collab delete, spawn stop and
+timeout, resubscribe drop, hidden-layer hit testing, stale docs.
+
+## Priority 1
+
+R8. **Removing a mounted collab scene** (needs two linked servers).
+   - On the collaborator's side, deleting a mounted scene asks "Remove the shared scene …
+     from this project?". The author keeps it.
+   - The scene disappears in every open tab of the collaborator's server. Check that the
+     author's scene is untouched.
+   - It is still listed under "Shared with you", and **Mount** brings it back with the
+     author's current state.
+   - Undo (Ctrl+Z) mounts it again while the author is connected. With the author offline
+     you get a toast naming them.
+   - When the author deletes their own scene, it still disappears on your side.
+   - Multi-document edits (subtree delete, paste, multi-select) are now all or nothing: if
+     the server refuses one part, the whole edit rolls back.
+   - The collab grant on the scene root no longer includes delete. Migration 072 narrows
+     stored shares; the offer still shows as editable.
+   - Known: a tab that is disconnected during the removal still shows the scene after it
+     reconnects (open decision).
+R9. **Tabs left open across a backend restart** (observation item O1 starts here).
+   - Spawned copies from before the restart disappear, including looping ones.
+   - Graph overrides, data fields and runtime variables go back to their saved or empty
+     state until the graphs fire again. Before, they kept their old values.
+   - Possibly brief double audio right after a restart, until the new server publishes its
+     audio route.
+
+## Priority 2
+
+R10. **Stopping spawns.**
+   - Spawn Clip has a new timeout input, in seconds. The copy ends at the clip's end or the
+     timeout, whichever comes first.
+   - Stopping the clip (timeline, REST, MCP) removes all its copies. Switching the project
+     off removes them.
+   - Pausing, or the original's own run ending, doesn't.
+   - Logic help has a new "Spawning copies" section. There is no warning on looping clips
+     yet (open decision).
+R11. **Hidden layers in compose.**
+   - Clicking where a layer inside a hidden group or included scene sits selects what's
+     shown underneath. The same applies to Alt cycling, "Send to 3D" and file drops.
+   - Selecting such a layer in the tree still works, but its outline and handles don't show.
+   - Known: dragging on the canvas still moves a selected hidden layer (open decision).
+
+## Priority 3
+
+R12. Docs: CLAUDE.md's frontend load path, the data channels row in ARCHITECTURE.md, and
+    the ImageColors anchor were corrected.
