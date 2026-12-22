@@ -1472,7 +1472,11 @@ export const instantiatePreset = (
   /** Optional: when set and rootKind = 'scene_node', the inserted root gets
    *  bone_attachment = this bone name. Used by the editor's "paste node
    *  onto bone" path. */
-  boneAttachment?: string | null
+  boneAttachment?: string | null,
+  /** `place`: a fresh placement from the library — the server gives it
+   *  unique names and the themes' looks (@vspark/shared/placement). Not for
+   *  a paste or duplicate, which keeps what it has. */
+  opts?: { place?: boolean }
 ) =>
   request<{
     rootId: string;
@@ -1489,6 +1493,7 @@ export const instantiatePreset = (
       rootComposeSceneId,
       parentId,
       boneAttachment,
+      ...(opts?.place ? { place: true } : {}),
     }),
   });
 

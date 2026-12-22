@@ -1,6 +1,7 @@
 import { compareByOrder } from '@vspark/shared/fracIndex';
 import type { ComposeLayerRecord } from '../../store/editorStore';
 import { edgeFromAnchor } from './composeAnchor';
+import { visibleOverrideNow } from '../../mesh/runtime';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
  *  can resolve the stage's current (on-screen, already-scaled) bounding rect
@@ -158,7 +159,10 @@ export function pointInLayer(
   py: number,
   byId?: Map<string, ComposeLayerRecord>
 ): boolean {
-  if (!layer.visible) return false;
+  // A graph-driven `visible` override wins over the saved flag, as in the
+  // layer's rendering: a layer a graph hides is not pickable either.
+  if (!(visibleOverrideNow('compose_layer', layer.id) ?? layer.visible))
+    return false;
   const f = layerFrame(viewport, layer, byId);
   const dx = px - f.cx;
   const dy = py - f.cy;

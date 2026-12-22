@@ -286,7 +286,7 @@ while the direct path is unavailable.
 - `useMeshChildren(collection, parentId)` — read immediate children only.
 - `useMeshAll(collection)` — read all entries.
 - `useMeshValue(collection, id, path)` — bind a single path value: `[value, setValue]`.
-- `useMeshSelector(collection, selector, compute, opts?)` — the core helper the others are built on; serves a referentially stable derived value. `opts.skip(change)` ignores changes the value does not depend on (read once per subscription).
+- `useMeshSelector(collection, selector, compute, opts?)` — the core helper the others are built on; serves a referentially stable derived value. `opts.skip(change)` ignores changes the value does not depend on (read once per subscription). `opts.deps` lists the values `compute` captures besides the collection (an id, a kind; strings / numbers / booleans / null); they are part of the cache key, so a selector closing over an argument recomputes when the argument changes. Before `opts.deps` (commit `8e852d37`, branch `bugfix/core-audit-bugs`) the key was `rtype|selector` only, so e.g. `useBehaviorGraph(behaviorId)` under `'**'` kept serving the previously selected behavior's graph (audit bug #3). Users: `useBehaviorGraph` (`mesh/behaviorGraphs.ts`), `useServerStatuses`, `useVisibleOverrides` (`mesh/runtime.ts`). A hook whose `compute` captures an argument passes it in `deps`.
 - `useMeshField(collection, id, path, fallback, opts)` — bind one control to one field: draft while editing, throttled `preview` writes (default 33ms, `previewIntervalMs`), one commit on release; `livePreview: false` keeps the draft local until commit.
 - `useMeshStatus(peer)`, `useCanWrite(peer, collection)`, `useMeshCanWrite(collection)` — connection/ack status and authority reachability.
 
@@ -1300,7 +1300,7 @@ handlers); elsewhere non-React code reads through `mesh/docs.ts`
 | `mesh/hooks.ts` | behaviors (`useNodeBehaviors`, `useAllBehaviors`), camera effects, `useComposeLayer`, clip playback, animation clips, schedules, logic records, track clips (+ the `logicRecordOf` / `trackClipRecordOf` doc→record mappers), tracking statuses; re-exports `useSceneNode` |
 | `mesh/compose.ts` | `useComposeLayers` / `useComposeScenes` / `useComposeAll` + `composeLayersNow` / `composeScenesNow` / `composeAllNow` / `composeDocNow` |
 | `mesh/nodes.ts` | `useSceneNodes` / `useScenes` / `useSceneNode` + `sceneNodesNow` / `scenesNow` / `sceneNodeNow` |
-| `mesh/runtime.ts` | `useRuntimeOverrides`, `useDataFields`, `useServerStatus` / `useServerStatuses` (+ `withLiveStatus`) |
+| `mesh/runtime.ts` | `useRuntimeOverrides`, `useVisibleOverrides(kind)` / `useSceneNodeVisibleOverrides` + `visibleOverrideNow(kind, id)` (graph-driven `visible`, see [runtime-overrides.md](runtime-overrides.md#visibility)), `useDataFields`, `useServerStatus` / `useServerStatuses` (+ `withLiveStatus`) |
 
 The tab subscribes server-wide, so the compose and node hooks filter to the open
 project. The node filter also admits scenes mounted into the open project:

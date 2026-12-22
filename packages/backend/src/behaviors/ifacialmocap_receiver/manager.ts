@@ -6,7 +6,6 @@ import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
 import { initPoseBroadcast } from '../../signal/nodes/pose_broadcast.js';
 import { initBlendshapesBroadcast } from '../../signal/nodes/blendshapes_broadcast.js';
-import { OnPoseBroadcast } from '../../signal/nodes/on_pose_broadcast.js';
 import { broadcastBus } from '../../broadcast/bus.js';
 import { HEAD_CALIB_BONES } from './graph.js';
 import {
@@ -24,6 +23,7 @@ import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { trackingGraceMs } from '../tracking_grace.js';
 import { publishTracking } from '../../mesh/status.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /** No packet for this long ⇒ the device is unreachable (the grey status dot).
  *  Its own fixed window, same as the VMC receiver: "can we reach the source" is
@@ -96,7 +96,6 @@ export class IFacialMocapManager {
   // Persistent node state: behaviorId → nodeId → state JSON
   private readonly nodeStates = new Map<string, Map<string, unknown>>();
   // Interceptor unregister callbacks: behaviorId → list of cleanup fns
-  private readonly interceptorCleanups = new Map<string, Array<() => void>>();
   private readonly timer: ReturnType<typeof setInterval>;
 
   constructor(private readonly ws: WSSync) {
@@ -128,28 +127,10 @@ export class IFacialMocapManager {
         this.persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
-
-    // Register any on_pose_broadcast nodes into the interceptor chain.
-    const cleanups: Array<() => void> = [];
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind !== 'on_pose_broadcast') continue;
-      const sceneNodeId = this.behaviorNodeIds.get(behaviorId) ?? '';
-      const priority =
-        (nodeDef.defaultConfig?.priority as number | undefined) ?? 1;
-      const graphNodeId = nodeDef.id;
-      cleanups.push(
-        OnPoseBroadcast.register(
-          sceneNodeId,
-          graphNodeId,
-          priority,
-          (gNodeId, state) => graph.setNodeState(gNodeId, state),
-          (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-        )
-      );
-    }
-    this.interceptorCleanups.set(behaviorId, cleanups);
 
     return graph;
   }
@@ -159,26 +140,7 @@ export class IFacialMocapManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const nodeStateMap = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      nodeStateMap[nodeId] = state;
-      cfg._nodeState = nodeStateMap;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   private getNodeConfig(behaviorId: string, nodeId: string): unknown {
@@ -216,9 +178,6 @@ export class IFacialMocapManager {
   /** Tear the running graph down: interceptor registrations, then the nodes'
    *  own resources (timers etc.). */
   private disposeGraph(behaviorId: string): void {
-    for (const cleanup of this.interceptorCleanups.get(behaviorId) ?? [])
-      cleanup();
-    this.interceptorCleanups.delete(behaviorId);
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);
   }
@@ -324,18 +283,22 @@ export class IFacialMocapManager {
       const ts = Date.now();
 
       if (Object.keys(frame.bones).length > 0) {
-        this.graphs.get(behaviorId)?.fire(
-          'ifm',
-          'bones',
-          mkEvent(BoneRotations.fromRecord(frame.bones), ts)
-        );
+        this.graphs
+          .get(behaviorId)
+          ?.fire(
+            'ifm',
+            'bones',
+            mkEvent(BoneRotations.fromRecord(frame.bones), ts)
+          );
       }
       if (Object.keys(frame.arkit).length > 0) {
-        this.graphs.get(behaviorId)?.fire(
-          'ifm',
-          'arkit',
-          mkEvent(Blendshapes.fromRecord(frame.arkit), ts)
-        );
+        this.graphs
+          .get(behaviorId)
+          ?.fire(
+            'ifm',
+            'arkit',
+            mkEvent(Blendshapes.fromRecord(frame.arkit), ts)
+          );
       }
     };
 
@@ -356,8 +319,7 @@ export class IFacialMocapManager {
     this.receivers.delete(behaviorId);
     this.disposeGraph(behaviorId);
     broadcastBus.removeBehavior(behaviorId);
-    if (info.connected)
-      publishTracking({ behaviorId, connected: false });
+    if (info.connected) publishTracking({ behaviorId, connected: false });
     // Signal tracking loss on teardown, or every client keeps a stale
     // `tracking: true` forever (pinning avatars to their base animation).
     // Mirrors VmcManager.stopReceiver().

@@ -211,7 +211,8 @@ long grace period.
   fed a `behaviorId` from a `behavior_id` node, and `removeBehavior` on tracking
   loss / teardown.
 - **Node state**: persisted into `config._nodeState[nodeId]` exactly like every
-  other behavior manager.
+  other behavior manager (`persistBehaviorNodeState`, through the mesh; see
+  [component-managers.md](component-managers.md)).
 - **Routes**: `routes/signal.ts` dispatches on the `ifacialmocap-pipeline:` graph
   id prefix for descriptors, node-states and `/fire`; `routes/shared.ts` gains
   `refreshIFacialMocap()` in `refreshAllBehaviorManagers()`.

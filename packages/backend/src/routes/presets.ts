@@ -6,6 +6,7 @@ import {
   serializeComposeLayerSubtree,
 } from '../presets/serialize.js';
 import { instantiatePreset } from '../presets/deserialize.js';
+import { placeFresh } from '../presets/placement.js';
 import {
   BUILTIN_COMPOSITES,
   BUILTIN_PRESETS,
@@ -247,6 +248,7 @@ router.post('/presets/instantiate', async (req, res) => {
     rootComposeSceneId,
     parentId,
     boneAttachment,
+    place,
   } = req.body ?? {};
   if (!payload || !projectId) {
     return res.status(400).json({
@@ -278,14 +280,20 @@ router.post('/presets/instantiate', async (req, res) => {
     // here. This handler used to re-query each table by id and emit the rows
     // itself, from a hardcoded table list that had never grown a `logic` entry:
     // an imported preset's graphs reached SQLite and nothing else.
-    const result = await instantiatePreset(payload, {
-      projectId,
-      rootSceneNodeId: rootSceneNodeId ?? undefined,
-      rootComposeSceneId: rootComposeSceneId ?? undefined,
-      parentId: parentId ?? null,
-      boneAttachment:
-        typeof boneAttachment === 'string' ? boneAttachment : null,
-    });
+    // `place`: a new widget from the library — unique variable / trigger
+    // names and the project themes' looks, for every caller (the editor's
+    // palette and the assistant alike). A paste or duplicate keeps its own.
+    const result = await instantiatePreset(
+      place === true ? placeFresh(payload, projectId) : payload,
+      {
+        projectId,
+        rootSceneNodeId: rootSceneNodeId ?? undefined,
+        rootComposeSceneId: rootComposeSceneId ?? undefined,
+        parentId: parentId ?? null,
+        boneAttachment:
+          typeof boneAttachment === 'string' ? boneAttachment : null,
+      }
+    );
     res.json({ ok: true, data: result });
   } catch (e) {
     res.status(400).json({

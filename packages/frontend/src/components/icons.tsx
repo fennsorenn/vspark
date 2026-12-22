@@ -11,6 +11,7 @@
 // effect kind to the lucide glyph the editor renders instead.
 import {
   Antenna,
+  Baseline,
   BrainCircuit,
   Aperture,
   Blend,
@@ -76,6 +77,8 @@ export const NODE_KIND_ICON: Record<string, LucideIcon> = {
   video: Film,
   audio: Volume2,
   feed: Rss,
+  text_troika: Type,
+  text_canvas: Baseline,
   remote_object: Antenna,
   live2d: Drama,
 };
@@ -100,10 +103,10 @@ export const LAYER_KIND_ICON: Record<string, LucideIcon> = {
  *  carries is never rendered). */
 export const BEHAVIOR_ICON: Record<string, LucideIcon> = {
   vmc_receiver: Antenna,
+  vmc_receiver_2d: Antenna,
   ifacialmocap_receiver: Smartphone,
   mediapipe_tracker: Camera,
   learned_tracker: BrainCircuit,
-  lipsync: Mic,
   lipsync_processor: Mic,
   breathing: Wind,
   manual_calibration: Ruler,

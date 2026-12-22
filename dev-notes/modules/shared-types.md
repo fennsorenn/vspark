@@ -2,6 +2,22 @@
 
 `packages/shared/src/` — consumed by both backend and frontend.
 
+## Adding a subpath
+
+A new `@vspark/shared/<name>` subpath has to be registered in every resolver, and
+`pnpm lint` (tsc) only proves one of them:
+
+1. `packages/shared/package.json` `exports`
+2. `packages/backend/tsconfig.json` `paths`
+3. `packages/backend/bundle.mjs` alias (the release bundle step fails without it)
+4. `packages/frontend/tsconfig.json` `paths`
+5. `packages/frontend/vite.config.ts` alias
+6. `packages/frontend/vitest.config.ts` alias (frontend tests fail to resolve it
+   without this)
+
+`@vspark/shared/placement` (branch `bugfix/core-audit-bugs`) is a recent example
+that touched all six; see [composites.md](composites.md#placement-defaults).
+
 ## `types.ts` — Domain types
 
 **Node kinds**: `'scene' | 'scene_instance' | 'avatar' | 'model' | 'light' | 'camera' | 'trigger' | 'particle' | 'sfx' | 'fx' | 'prop' | 'godray_caster' | 'billboard' | 'video' | 'audio' | 'group' | 'text_troika' | 'text_canvas' | 'feed'`

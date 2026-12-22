@@ -5,6 +5,8 @@ import { makeTestApp } from './helpers/testApp.js';
 import { getMeshCollection } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import { logicManager } from '../src/logic/manager.js';
+import { NormalizedPose, Quaternion } from '@vspark/shared/signal';
+import { poseInterceptorRegistry } from '../src/signal/pose_interceptor_registry.js';
 
 /**
  * `logic` as a synced document.
@@ -243,5 +245,51 @@ describe('logic collection', () => {
     expect(res.status).toBe(201);
     expect(typeof res.body.data.id).toBe('string');
     expect(res.body.data.id.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a scene node's logic graph acts on its node (audit 2026-12-22)", () => {
+  it('its pose interceptor joins the node chain while it runs', async () => {
+    const { app } = await makeTestApp({ mesh: true });
+    const projectId = (
+      await request(app).post('/api/projects').send({ name: 'P' })
+    ).body.data.id as string;
+    const sceneId = (
+      await request(app)
+        .post(`/api/projects/${projectId}/scenes`)
+        .send({ name: 'S', populate: false })
+    ).body.data.id as string;
+    const nodeId = (
+      await request(app)
+        .post(`/api/scenes/${sceneId}/nodes`)
+        .send({ name: 'N', kind: 'group' })
+    ).body.data.id as string;
+    const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
+    expect(poseInterceptorRegistry.start(nodeId, pose)).toBe(false);
+
+    await getMeshCollection('logic')!.set('g1', '', {
+      id: 'g1',
+      ownerKind: 'scene_node',
+      ownerId: nodeId,
+      name: 'Intercept',
+      enabled: true,
+      descriptor: {
+        nodes: {
+          i: {
+            id: 'i',
+            kind: 'on_pose_broadcast',
+            position: { x: 0, y: 0 },
+            defaultConfig: { priority: 5 },
+          },
+        },
+        edges: {},
+      },
+    }).ack;
+    logicManager.reconcile('g1');
+    expect(poseInterceptorRegistry.start(nodeId, pose)).toBe(true);
+
+    await getMeshCollection('logic')!.set('g1', 'enabled', false).ack;
+    logicManager.reconcile('g1');
+    expect(poseInterceptorRegistry.start(nodeId, pose)).toBe(false);
   });
 });

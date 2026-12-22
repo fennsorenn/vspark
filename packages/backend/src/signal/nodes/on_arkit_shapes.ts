@@ -12,9 +12,9 @@ interface OnArkitShapesState {
 /**
  * Receives the raw ARKit shapes a tracker publishes for an avatar
  * (`arkit_shapes_broadcast`), before any mapping to expressions. The registry
- * injects the frame into node state (via the manager's setNodeState) and fires
- * `trigger`; downstream pulls `arkit` / `behaviorId`. Wiring is set up
- * out-of-band by `OnArkitShapes.register(...)`, like `on_blendshapes_broadcast`.
+ * injects the frame into node state and fires `trigger`; downstream pulls
+ * `arkit` / `behaviorId`. The node subscribes to its graph host's scene node
+ * itself, on bind, like `on_blendshapes_broadcast`.
  */
 @SignalNode({
   label: 'On ARKit Shapes',
@@ -36,26 +36,24 @@ export class OnArkitShapes extends Node {
   behaviorId = (): string | undefined =>
     this.getState<OnArkitShapesState>()?.behaviorId ?? undefined;
 
-  /**
-   * Listen for the raw ARKit shapes of the given scene node. The host passes
-   * setNodeState (to inject the frame before firing trigger) and fireEvent.
-   * Returns an unsubscribe function for graph teardown.
-   */
-  static register(
-    sceneNodeId: string,
-    graphNodeId: string,
-    setNodeState: (graphNodeId: string, state: unknown) => void,
-    fireEvent: (graphNodeId: string, port: string, value: unknown) => void
-  ): () => void {
-    return arkitShapesRegistry.subscribe(
+  private unsubscribe: (() => void) | null = null;
+
+  /** Taps its scene node's ARKit shapes (the graph's host) wherever the
+   *  graph runs; stops on dispose. */
+  protected override onBind(): void {
+    const sceneNodeId = this.graphHost.sceneNodeId;
+    if (!sceneNodeId) return;
+    this.unsubscribe = arkitShapesRegistry.subscribe(
       sceneNodeId,
       (_nodeId, behaviorId, arkit) => {
-        setNodeState(graphNodeId, {
-          arkit,
-          behaviorId,
-        } satisfies OnArkitShapesState);
-        fireEvent(graphNodeId, 'trigger', mkEvent(undefined));
+        this.setState({ arkit, behaviorId } satisfies OnArkitShapesState);
+        this.trigger.emit(undefined);
       }
     );
+  }
+
+  protected override onUnbind(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
   }
 }

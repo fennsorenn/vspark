@@ -68,7 +68,8 @@ Batch 2 (stream widgets) — the plan's `[decided]` items are the user's:
 - **Decided (user, 2026-11-09):** a widget's shared variable is unique on creation —
   placing a second goal gives it `goal 2`, not the first goal's `goal`. Likewise the
   timer widgets' control triggers: a second countdown gets `countdown 2 start` …
-  (`CompositeDef.uniqueTriggerBase`, `renameTriggerBase` in `compositeModel.ts`).
+  (`CompositeTypeDef.uniqueTriggerBase`, `renameTriggerBase`; both now in
+  `@vspark/shared/placement`, see [Placement defaults](#placement-defaults)).
 - **Decided (user, 2026-11-09):** variable / trigger-name settings suggest names in
   use and accept new ones — see [variables.md](variables.md#name-suggestions-editor).
 
@@ -346,6 +347,43 @@ As built:
   template written for other events works unchanged. The goal widget uses
   `overlive_goal`. See [overlive.md](overlive.md).
 
+### Placement defaults
+
+Implemented on branch `bugfix/core-audit-bugs` (commit `1c8a50db`, audit bug #5).
+**Decided (user, 2026-12-22):** placement defaults are applied by the backend on
+instantiate, so every caller (editor, assistant) gets them.
+
+- **Shared rules** — `packages/shared/src/placement.ts`, subpath
+  `@vspark/shared/placement` (registered in the shared `package.json` exports,
+  backend + frontend `tsconfig` paths, frontend `vite.config.ts` **and**
+  `vitest.config.ts` aliases, backend `bundle.mjs`). It holds:
+  - names in use — `ProjectDocs` (variables, logic, actions + a `lookup`),
+    `graphProject`, `variableNames`, `triggerNames`, `scopeOptions`, `uniqueName`,
+    `triggerBases`, `VARIABLE_NODE_KINDS`, `TRIGGER_NODE_KINDS`, `COOLDOWN_SCOPE`
+    (moved from the frontend `mesh/names.ts`, which re-exports them and keeps the
+    React hooks);
+  - the renames `renameVariable`, `renameTriggerBase`;
+  - `withThemeDefaults(payload, themes)` (default look + default frame per widget
+    type, see [looks.md](looks.md#widget-default-frames-and-plugin-widget-looks));
+  - `placementDefaults(payload, { projectId, themes, docs })`: for each composite
+    type the payload's roots carry, rename its `uniqueVariable` /
+    `uniqueTriggerBase` to the first free name, then apply `withThemeDefaults`.
+- `uniqueVariable` / `uniqueTriggerBase` are fields of the shared
+  `CompositeTypeDef` (`composites.ts`), so plugin composite types can declare them
+  too (they used to be on the frontend `CompositeDef`).
+- **Backend** — `presets/placement.ts` `placeFresh(payload, projectId)` reads the
+  project's themes and the names in use from the mesh store and calls
+  `placementDefaults`. `POST /api/presets/instantiate` applies it when the body
+  has `place: true` (a fresh placement from the library). Paste and duplicate omit
+  `place` and keep their own names and looks.
+- **Callers that send `place: true`** — the editor palette
+  (`compositeModel.ts` `placeComposite`) and the MCP `instantiate_preset` tool for
+  library presets (`builtin:` / `plugin:` ids; a project's own saved preset is
+  instantiated as it is). See [mcp-assistant.md](mcp-assistant.md).
+- Tests: `shared/test/placement.names.test.ts`,
+  `shared/test/placement.themeDefaults.test.ts`, `backend/test/composites.test.ts`
+  (the route with `place`).
+
 ## Frontend
 
 - `mesh/composites.ts` — marker reads (`compositeOf`, `isCompositeRoot`,
@@ -358,9 +396,9 @@ As built:
   refuses a part.
 - `components/editor/composites/`:
   - `compositeModel.ts` — `COMPOSITE_DEFS` (palette entries) and `placeComposite`
-    (`getBuiltinPreset` + `instantiatePreset`). A def's `uniqueVariable` (goal:
-    `'goal'`) makes `placeComposite` rename the payload's shared-scope variable nodes
-    to `uniqueName(...)` of the names in use (`renameVariable`).
+    (`getBuiltinPreset` + `instantiatePreset` with `place: true`). Unique names and
+    theme defaults are applied by the backend on instantiate since `1c8a50db`, not
+    here — see [Placement defaults](#placement-defaults).
   - `CompositeSettings.tsx` — the Settings section and `CompositePartNote`; mounted in
     `ComposeLayerProperties` and `PropertiesPanel`. Its header carries a per-type
     `HelpButton` (`TYPE_ANCHOR`: type → help anchor).

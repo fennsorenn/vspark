@@ -36,7 +36,9 @@ Decorators live in `packages/shared/src/node_decorators.ts`:
 
 Only `body_calibration` and `arm_ik_calibration` are durable today — user-produced calibration, stored as plain numbers/arrays so the JSON round-trip is lossless. **Everything else must stay scratch.** Per-frame state (`unpack_event` payloads, scaled visemes, interceptor frames) persisted at frame rate cost a DB write per frame, and the round-trip strips class identity: a `Blendshapes` / `NormalizedPose` comes back from SQLite as a plain object and throws in the first consumer that calls a method on it. Stale `_nodeState` written before the split is simply ignored — scratch nodes never read the owner's store.
 
-**Lifecycle hooks**: the constructor runs **before** ports are wired; the `protected onBind()` hook runs **after** bind, so dynamic-port setup goes in `onBind()`, not the constructor. `protected onUnbind()` runs when the graph is disposed (stop / rebuild): release external resources and pending timers there (`set_data`, `set_expression`, the combo nodes).
+**Lifecycle hooks**: the constructor runs **before** ports are wired; the `protected onBind()` hook runs **after** bind, so dynamic-port setup goes in `onBind()`, not the constructor. `protected onUnbind()` runs when the graph is disposed (stop / rebuild): release external resources and pending timers there (`set_data`, `set_expression`, the combo nodes, the boundary nodes below).
+
+**Graph host**: the bind context also carries `host` — a `GraphHost` (`shared/src/node.ts`, `{ sceneNodeId? }`) saying where the graph runs — read through the `graphHost` accessor. The accessor is not called `host` because that is a common port name (`vmc_packet_source` has one). It is `{}` when the graph's runner passes nothing.
 
 **Dynamic ports** (no new decorator machinery — decorations are the static skeleton, `inferPorts` declares the actual current ports, which may have no decorated member):
 - `this.input(name)` — pull a dynamic value-in by name.
@@ -63,13 +65,17 @@ After the Phase 2 re-architecture the engine is **wiring + lifecycle** over Node
 
 A graph executes when `fire(nodeId, portName, value)` is called from outside (by a manager). The event propagates forward through event subscriptions; each reached node pulls its value inputs on demand.
 
-**Source nodes** (`vmc_packet_source` / `ifacialmocap_packet_source` / `mediapipe_source` / `lipsync_source` / `api_controller_source`) declare `@eventOut` ports that their behavior managers fire with `graph.fire(nodeId, port, value)`. (`deliverExternal` delivers to a node's event *input* from outside the topology; `LogicManager` uses it for external event sources.) `clock` keeps a static `attach()`; `on_pose_broadcast` keeps a static `register()`.
+**Source nodes** (`vmc_packet_source` / `ifacialmocap_packet_source` / `mediapipe_source` / `lipsync_source` / `api_controller_source`) declare `@eventOut` ports that their behavior managers fire with `graph.fire(nodeId, port, value)`. (`deliverExternal` delivers to a node's event *input* from outside the topology; `LogicManager` uses it for external event sources.) 
+
+**Boundary nodes hook themselves in** (commit `aece7b85`, branch `bugfix/core-audit-bugs`). `clock`, `on_pose_broadcast`, `on_blendshapes_broadcast` and `on_arkit_shapes` subscribe in `onBind` and unsubscribe in `onUnbind`, as `variable` / `deadline` already did. The static `Clock.attach` / `OnPoseBroadcast.register` / `OnBlendshapesBroadcast.register` / `OnArkitShapes.register` are removed, and so are the managers' per-kind loops that called them. The interceptor entries and the ARKit tap join the chain / tap of `graphHost.sceneNodeId` (interceptor priority from the node's `config.priority`) and do nothing when the host names no scene node. Behavior managers pass `{ sceneNodeId }` (the behavior's node); `LogicManager` passes `{ sceneNodeId: ownerId }` for a `scene_node`-owned graph (**Decided**, user 2026-12-22) and no host for other owners, where interceptors and the tap stay inert. A `clock` needs no host and ticks in any graph. **Decided (user, 2026-12-22):** boundary nodes register themselves rather than managers wiring them by kind.
+
+**Unused source ports (open).** `vmc_packet_source`'s `host` / `port` and `ifacialmocap_packet_source`'s `deviceHost` / `port` / `invert*` value inputs are not read: the managers read the behavior config instead (audit bug #4, remainder). Removing them or making them live awaits the user.
 
 **Value-input auto-fallback to `config.<port>`**: when a value-input port is unconnected, the engine resolves its pull-thunk to `defaultConfig.<portName>` from the descriptor. Nodes just read `this.port()` and get the config fallback for free. This is the preferred pattern; reserve `settings` nodes for values that must track live user edits at runtime. The breathing graph is the reference example (bone names / mode / priority / blend mode in per-port `defaultConfig`; only the two live-editable amplitudes remain `settings` nodes).
 
 **Node config resolves live**: `_makeBindContext` exposes `config` as a **getter** (not a value snapshotted at graph-build time), so `this.config` — and therefore a `settings` node reading `_settings` — re-reads the owner's current settings (a Behavior's config or an Action's settings) on every access. This is what makes `settings`-fed values (breathing amplitudes, manual-calibration map) hot-apply without a graph rebuild; before, they only took effect on behavior restart.
 
-**Hydration**: `SignalGraph.fromDescriptor(descriptor, registry, getConfig, getState, onSetState)` — builds a graph from a `GraphDescriptor` template. Config is injected from outside (DB-backed). State only reaches `getState`/`onSetState` for nodes declaring `static persistState`; every other node's state stays in the graph's scratch map (see **Scratch vs durable state** above).
+**Hydration**: `SignalGraph.fromDescriptor(descriptor, registry, getConfig, getState, onSetState, ownerKind?, host = {})` — builds a graph from a `GraphDescriptor` template. Config is injected from outside (DB-backed). State only reaches `getState`/`onSetState` for nodes declaring `static persistState`; every other node's state stays in the graph's scratch map (see **Scratch vs durable state** above).
 
 **Inspection**: `getStates()` returns a snapshot of node last-inputs / last-outputs / last-executed timestamps and edge fire history — used by `/api/signal/graphs/:id/node-states`.
 
@@ -103,7 +109,7 @@ Organized by role:
 | `lipsync_source` | Entry for viseme weights from mic analysis; outputs `visemes` event |
 | `api_controller_source` (internal) | Entry for blendshape weights set through the API Controller's REST / MCP surface; outputs `blendshapes` event (Blendshapes). Fired by `ApiControllerManager` on each set / clear. See [api-controller.md](api-controller.md). |
 | `manual_trigger` (kind string `component_trigger`, label "Behavior Trigger") | UI-facing trigger button; fires an event on demand |
-| `clock` | Outputs elapsed time since graph start |
+| `clock` | Fires `tick` at `hz` per second, from bind until dispose, with no help from the host (self-scheduling `setTimeout`, `unref`'d). `hz` is a value input (wired, or `config.hz`) read again before every tick, so a change applies from the next tick; 30 Hz when unset or ≤ 0. Until `aece7b85` managers attached it and its `hz` port was never read. |
 | `time` | Outputs current time in seconds (pull) |
 | `sine_wave` | Time → sine wave (configurable freq/amplitude/phase) |
 | `track_clip_trigger` | Event input `fire`, value input `clipId` (scene-scoped). Calls `TrackClipPlaybackManager.trigger(clipId)` on the backend so any graph (VMC events, API controller, etc.) can drive a track clip. Retained for back-compat; new graphs should use `start_clip` (same shape). See [track-clips.md](track-clips.md). |
@@ -181,7 +187,7 @@ weights — with identical shapes and separate registries
 Both are entered from `BroadcastBus._composeAndEmit`: if `start()` reports that a
 chain exists, the bus does NOT emit and the chain's terminal node does, via
 `emitMergedPose` / `emitMergedBlendshapes`. Priority orders the chain (higher runs
-first); ties break by registration order. Interceptors of equal priority all run (until the setup-session fixes, 2026-12, the registries skipped an interceptor whose priority equalled the previous one's). Interceptors receive the frame after Tracking Mix weighting has been applied by the bus (see [component-managers.md](component-managers.md#broadcastbus--broadcastbusts)).
+first); ties break by registration order. Interceptors of equal priority all run (until the setup-session fixes, 2026-12, the registries skipped an interceptor whose priority equalled the previous one's). The entry nodes join their graph host's scene-node chain themselves on bind and leave on dispose (see *Boundary nodes hook themselves in* above). Interceptors receive the frame after Tracking Mix weighting has been applied by the bus (see [component-managers.md](component-managers.md#broadcastbus--broadcastbusts)).
 
 | Kind | Description |
 |------|-------------|
@@ -200,7 +206,7 @@ Branch `feature/arkit-shapes-tap`, released in v0.18.0. Tests: `test/nodes.arkit
 | Kind | Description |
 |------|-------------|
 | `arkit_shapes_broadcast` (label "Publish ARKit Shapes") | Publishes the raw, unmapped ARKit shapes of an avatar to the tap. Value inputs `arkit` (ArkitBlendshapes), `nodeId` (SceneNode), `behaviorId` (String); event input `trigger`. Sits in the tracker templates as node `arkit_tap`, a side branch next to the `arkit_vrm_mapper` trio (MediaPipe tracker, VMC receiver + its 2D variant, iFacialMocap receiver; Learned Tracking's face goes through the VMC receiver): `unpack_arkit.trigger → trigger`, `unpack_arkit.value → arkit`, `scene_entity.nodeId → nodeId`, `comp_id.id → behaviorId`. |
-| `on_arkit_shapes` (label "On ARKit Shapes") | Entry that receives an avatar's raw ARKit shapes from the tap. Event output `trigger`, value outputs `arkit` (ArkitBlendshapes) and `behaviorId` (String). Wired out-of-band with `OnArkitShapes.register(sceneNodeId, graphNodeId, setNodeState, fireEvent)`, like `on_blendshapes_broadcast`. Used by the Emotion Detection behavior (see below and [emotion-detection.md](emotion-detection.md)). |
+| `on_arkit_shapes` (label "On ARKit Shapes") | Entry that receives an avatar's raw ARKit shapes from the tap. Event output `trigger`, value outputs `arkit` (ArkitBlendshapes) and `behaviorId` (String). Subscribes itself to the tap of its graph host's scene node on bind and leaves on dispose, like the interceptor entries (see *Boundary nodes hook themselves in* above). Used by the Emotion Detection behavior (see below and [emotion-detection.md](emotion-detection.md)). |
 
 ### Emotion detection
 The four nodes of the Emotion Detection behavior's graph (tag `calibration`); the maths is
@@ -264,9 +270,7 @@ triggers.
 
 **Timers and teardown** — the combo nodes keep their pending `setTimeout` on the
 instance and clear it in `onUnbind`, which `SignalGraph.dispose()` calls when
-`LogicManager` stops or rebuilds a graph, so a stopped graph never fires late. Behavior
-managers do not call `dispose()` today, so a combo node in a behavior graph would keep
-its timer until it expires (no behavior template uses one).
+`LogicManager` or a behavior manager stops or rebuilds a graph, so a stopped graph never fires late (behavior managers dispose their graphs since Actions Phase 4, see [component-managers.md](component-managers.md)).
 
 **Variable-backed state nodes** (`deadline`, `tally`, and Get Variable's `changed`) subscribe with `onVariableChange` from `variables/store.ts` in `onBind` and unsubscribe in `onUnbind`. `deadline` and `tally` set a `writing` flag around their own writes so the (synchronous) watcher skips them. Their initial `changed` is deferred with `setTimeout(0)` so it fires after the graph is wired. Consumers: the stream-widget composites ([composites.md](composites.md)).
 
@@ -298,7 +302,7 @@ A `GraphDescriptor` (defined in `packages/shared/src/signal.ts`) is a static tem
 }
 ```
 
-**Two shapes, one meaning.** The above is the RUNTIME shape — what the engine instantiates from and what the canvas renders, both of which want lists. A *persisted* graph (the `logic` table, see [project-graphs.md](project-graphs.md)) is stored and synced as a `GraphDescriptorDoc`, with `nodes` and `edges` keyed by id: a list is one mesh path, so two people editing one graph would overwrite each other's whole program. `toGraphDescriptor` / `toDescriptorDoc` convert at the boundary, and `toGraphDescriptor` also accepts the list form, so a descriptor written before the keying still loads. An edge's key is DERIVED from its endpoints (`edgeKey`), because edges carry no id — which also means two peers drawing the same connection converge instead of duplicating it. Behavior graphs are built in code and never persisted, so they only ever exist in the runtime shape.
+**Two shapes, one meaning.** The above is the RUNTIME shape — what the engine instantiates from and what the canvas renders, both of which want lists. A *persisted* graph (the `logic` table, see [project-graphs.md](project-graphs.md)) is stored and synced as a `GraphDescriptorDoc`, with `nodes` and `edges` keyed by id: a list is one mesh path, so two people editing one graph would overwrite each other's whole program. `toGraphDescriptor` / `toDescriptorDoc` convert at the boundary, and `toGraphDescriptor` also accepts the list form, so a descriptor written before the keying still loads. An edge's key is DERIVED from its endpoints (`edgeKey`), because edges carry no id — which also means two peers drawing the same connection converge instead of duplicating it. Behavior graphs are stored the same way since Actions Phase 4 (a `logic` row with `owner_kind = 'behavior'`, see [component-managers.md](component-managers.md#stored-editable-graphs)).
 
 Edges no longer carry a `kind` — transport is derived from the resolved port types at load time (the old `PortKind` is deleted). Each manager creates its own descriptor factory (e.g., `makeVmcGraphDescriptor(behaviorId)`). The descriptor is passed to `SignalGraph.fromDescriptor()` along with live config/state callbacks; `fromDescriptor` replays the edges through `InferGraph.tryAddEdge` and silently skips any the inference rejects.
 
@@ -358,5 +362,6 @@ Phase 2 (branch `feature/signal-graph-nodes-v2`) landed both architecture change
 5. Register the class in `packages/backend/src/signal/registry.ts`.
 6. If the node has dynamic ports or non-trivial type relationships, add an `inferPorts` entry to `INFER_BY_KIND` in `packages/shared/src/infer_nodes.ts` (shared by engine + frontend). Dynamic-port nodes read/write by name via `this.input(name)`, `this.emitOn(name, v)`, and `setDynamicOutputs(resolve)` — set these up in the `protected onBind()` hook (the constructor runs before ports are wired).
 7. Add the node to the appropriate manager's graph descriptor if it belongs to a built-in pipeline.
+8. A **boundary node** — one that receives from outside the graph (an interceptor entry, a tap listener, a timer) — hooks itself in: subscribe in `onBind`, using `this.graphHost` for where it runs (e.g. `graphHost.sceneNodeId`), keep the unsubscribe on the instance, and call it in `onUnbind`. Do nothing when the host lacks what the node needs. Do not add a static `register` / `attach` for managers to call. References: `on_arkit_shapes.ts`, `on_pose_broadcast.ts`, `clock.ts`. In tests, `buildGraph(..., host)` (`test/helpers/nodeHarness.ts`) takes the host as its last argument.
 
 Reference examples in `packages/backend/src/signal/nodes/`: `multiply.ts` (pure `@valueIn`/`@valueOut`), `queue_events.ts` (`@eventIn` reactions + `getState/setState` + `@valueOut`), `pack_event.ts` (dynamic value-in via `this.input`), `unpack_event.ts` (`onBind` + `setDynamicOutputs` for dynamic value-outs).

@@ -269,21 +269,21 @@ describe('BreathingManager', () => {
     expect(manager.getStates('b2')).toBeNull();
   });
 
-  it('Clock intervals are scheduled with fake timers (no real waiting)', () => {
-    // Clock.attach calls setInterval — with fake timers we can assert it was scheduled.
-    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval');
+  it('the clock node schedules its own ticks (fake timers, no real waiting)', () => {
+    // The clock schedules itself on bind — the manager does no wiring.
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     manager.start('b1');
 
-    // The breathing graph has one clock node, so at least one interval is created.
-    expect(setIntervalSpy).toHaveBeenCalled();
+    // The breathing graph has one clock node, so a tick is scheduled.
+    expect(setTimeoutSpy).toHaveBeenCalled();
   });
 
-  it('stop() clears Clock intervals (cleanup fns are called)', () => {
-    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+  it('stop() stops the clock (its graph is disposed)', () => {
     manager.start('b1');
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
     manager.stop('b1');
 
-    expect(clearIntervalSpy).toHaveBeenCalled();
+    expect(clearTimeoutSpy).toHaveBeenCalled();
   });
 });
 
@@ -806,7 +806,13 @@ describe('ApiControllerManager', () => {
 
   it('runs a graph whose blendshapes_broadcast publishes the REST weights', () => {
     manager.syncBehaviors([
-      { id: 'ac1', nodeId: 'n1', kind: 'api_controller', enabled: true, config: {} },
+      {
+        id: 'ac1',
+        nodeId: 'n1',
+        kind: 'api_controller',
+        enabled: true,
+        config: {},
+      },
     ]);
     const d = manager.getGraphDescriptor('ac1');
     expect(d!.id).toBe('api_controller:ac1');

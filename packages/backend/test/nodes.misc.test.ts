@@ -27,8 +27,6 @@ import { triggerClip } from '../src/track_clips/playbackDoc.js';
 vi.mock('../src/track_clips/playbackDoc.js', () => ({
   triggerClip: vi.fn(),
 }));
-import { Clock } from '../src/signal/nodes/clock.js';
-import { OnPoseBroadcast } from '../src/signal/nodes/on_pose_broadcast.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Silence console noise globally for this file
@@ -128,7 +126,9 @@ describe('set_data', () => {
   beforeEach(() => {
     setSpy = vi.spyOn(dataChannelManager, 'set').mockImplementation(() => {});
     seedSpy = vi.spyOn(dataChannelManager, 'seed').mockImplementation(() => {});
-    clearSpy = vi.spyOn(dataChannelManager, 'clear').mockImplementation(() => {});
+    clearSpy = vi
+      .spyOn(dataChannelManager, 'clear')
+      .mockImplementation(() => {});
   });
   afterEach(() => {
     setSpy.mockRestore();
@@ -137,10 +137,17 @@ describe('set_data', () => {
   });
 
   it('calls dataChannelManager.set on fire with declared fields', () => {
-    const n = loneNode('set_data', { fields: ['name', 'score'], name: 'Alice', score: 42 });
+    const n = loneNode('set_data', {
+      fields: ['name', 'score'],
+      name: 'Alice',
+      score: 42,
+    });
     n.deliver('fire', undefined);
     expect(setSpy).toHaveBeenCalledOnce();
-    const [scope, fields] = setSpy.mock.calls[0] as [string, Record<string, unknown>];
+    const [scope, fields] = setSpy.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
     expect(scope).toBe('');
     expect(fields).toMatchObject({ name: 'Alice', score: 42 });
   });
@@ -182,7 +189,9 @@ describe('set_compose_layer_param', () => {
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    setSpy = vi.spyOn(runtimeOverrideManager, 'set').mockImplementation(() => {});
+    setSpy = vi
+      .spyOn(runtimeOverrideManager, 'set')
+      .mockImplementation(() => {});
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     // Replace the mock we set globally so both this one and the global no-op coexist
     consoleMocks[1] = warnSpy;
@@ -199,19 +208,31 @@ describe('set_compose_layer_param', () => {
       value: 0.5,
     });
     n.deliver('fire', undefined);
-    expect(setSpy).toHaveBeenCalledWith('compose_layer', 'layer-1', 'opacity', 0.5, {
-      persist: false,
-    });
+    expect(setSpy).toHaveBeenCalledWith(
+      'compose_layer',
+      'layer-1',
+      'opacity',
+      0.5,
+      {
+        persist: false,
+      }
+    );
   });
 
   it('is a no-op when targetId is missing', () => {
-    const n = loneNode('set_compose_layer_param', { paramPath: 'x', value: 10 });
+    const n = loneNode('set_compose_layer_param', {
+      paramPath: 'x',
+      value: 10,
+    });
     n.deliver('fire', undefined);
     expect(setSpy).not.toHaveBeenCalled();
   });
 
   it('is a no-op when paramPath is missing', () => {
-    const n = loneNode('set_compose_layer_param', { targetId: 'layer-2', value: 10 });
+    const n = loneNode('set_compose_layer_param', {
+      targetId: 'layer-2',
+      value: 10,
+    });
     n.deliver('fire', undefined);
     expect(setSpy).not.toHaveBeenCalled();
   });
@@ -222,7 +243,11 @@ describe('set_compose_layer_param', () => {
       paramPath: 'width',
       value: 200,
     });
-    n.deliver('spawnRef', { tmpNodeId: 'tmp-layer', tmpClipId: 'clip-x', kind: 'compose_layer' });
+    n.deliver('spawnRef', {
+      tmpNodeId: 'tmp-layer',
+      tmpClipId: 'clip-x',
+      kind: 'compose_layer',
+    });
     expect(setSpy).toHaveBeenCalledWith(
       'compose_layer',
       'tmp-layer',
@@ -238,7 +263,11 @@ describe('set_compose_layer_param', () => {
       paramPath: 'opacity',
       value: 1,
     });
-    n.deliver('spawnRef', { tmpNodeId: 'tmp', tmpClipId: 'c', kind: 'scene_node' });
+    n.deliver('spawnRef', {
+      tmpNodeId: 'tmp',
+      tmpClipId: 'c',
+      kind: 'scene_node',
+    });
     expect(setSpy).not.toHaveBeenCalled();
     expect(warnSpy).toHaveBeenCalled();
   });
@@ -333,7 +362,11 @@ describe('spawn_clip', () => {
   });
 
   it('emits spawned event when spawnManager returns a ref', () => {
-    const ref = { tmpNodeId: 'tmp-1', tmpClipId: 'clip-tmp-1', kind: 'scene_node' as const };
+    const ref = {
+      tmpNodeId: 'tmp-1',
+      tmpClipId: 'clip-tmp-1',
+      kind: 'scene_node' as const,
+    };
     spawnSpy.mockReturnValue(ref);
 
     const { graph } = buildGraph(
@@ -387,12 +420,18 @@ describe('spawn_clip', () => {
 describe('play_sound', () => {
   let playSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    playSpy = vi.spyOn(mediaControlManager, 'playSound').mockImplementation(() => {});
+    playSpy = vi
+      .spyOn(mediaControlManager, 'playSound')
+      .mockImplementation(() => {});
   });
   afterEach(() => playSpy.mockRestore());
 
-  it('plays the asset in the graph\'s project', () => {
-    const n = loneNode('play_sound', { assetId: 'snd', volume: 0.5, _projectId: 'p1' });
+  it("plays the asset in the graph's project", () => {
+    const n = loneNode('play_sound', {
+      assetId: 'snd',
+      volume: 0.5,
+      _projectId: 'p1',
+    });
     n.deliver('fire', undefined);
     expect(playSpy).toHaveBeenCalledWith('p1', 'snd', 0.5);
   });
@@ -411,7 +450,9 @@ describe('media_control', () => {
   let dispatchSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    dispatchSpy = vi.spyOn(mediaControlManager, 'dispatch').mockImplementation(() => {});
+    dispatchSpy = vi
+      .spyOn(mediaControlManager, 'dispatch')
+      .mockImplementation(() => {});
   });
   afterEach(() => {
     dispatchSpy.mockRestore();
@@ -424,11 +465,16 @@ describe('media_control', () => {
       targetKind: 'scene_node',
     });
     n.deliver('fire', undefined);
-    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'node-vid-1', { action: 'play' });
+    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'node-vid-1', {
+      action: 'play',
+    });
   });
 
   it('carries a collection video on play / restart only', () => {
-    const n = loneNode('media_control', { targetId: 'vid-1', assetId: 'clip-a' });
+    const n = loneNode('media_control', {
+      targetId: 'vid-1',
+      assetId: 'clip-a',
+    });
     n.deliver('fire', undefined);
     expect(dispatchSpy).toHaveBeenLastCalledWith('scene_node', 'vid-1', {
       action: 'play',
@@ -454,7 +500,9 @@ describe('media_control', () => {
   it('defaults action to play and targetKind to scene_node', () => {
     const n = loneNode('media_control', { targetId: 'vid-2' });
     n.deliver('fire', undefined);
-    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'vid-2', { action: 'play' });
+    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'vid-2', {
+      action: 'play',
+    });
   });
 
   it('includes t in the command when configured', () => {
@@ -476,14 +524,23 @@ describe('media_control', () => {
         { id: 'cfg', kind: 'settings' },
         { id: 'm', kind: 'media_control' },
       ],
-      [{ fromNodeId: 'cfg', fromPort: 'value', toNodeId: 'm', toPort: 'action' }],
+      [
+        {
+          fromNodeId: 'cfg',
+          fromPort: 'value',
+          toNodeId: 'm',
+          toPort: 'action',
+        },
+      ],
       {
         cfg: { field: 'a', _settings: { a: 'pause' } },
         m: { targetId: 'vid-4', action: 'play' },
       }
     );
     graph.deliverExternal('m', 'fire', undefined);
-    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'vid-4', { action: 'pause' });
+    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'vid-4', {
+      action: 'pause',
+    });
   });
 
   it('a SpawnRef retargets the command to the tmp id', () => {
@@ -492,8 +549,14 @@ describe('media_control', () => {
       action: 'stop',
       targetKind: 'scene_node',
     });
-    n.deliver('spawnRef', { tmpNodeId: 'tmp-vid', tmpClipId: 'c', kind: 'scene_node' });
-    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'tmp-vid', { action: 'stop' });
+    n.deliver('spawnRef', {
+      tmpNodeId: 'tmp-vid',
+      tmpClipId: 'c',
+      kind: 'scene_node',
+    });
+    expect(dispatchSpy).toHaveBeenCalledWith('scene_node', 'tmp-vid', {
+      action: 'stop',
+    });
   });
 });
 
@@ -523,48 +586,44 @@ describe('on_pose_broadcast', () => {
     expect(poseResult).toBe(pose);
   });
 
-  it('OnPoseBroadcast.register wires setNodeState + fireEvent on pose delivery', () => {
-    const setNodeState = vi.fn();
-    const fireEvent = vi.fn();
+  it('joins its host scene node chain on bind: frame in state, trigger fired', () => {
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
-
-    const unregister = OnPoseBroadcast.register(
-      'scene-node-1',
-      'graph-node-1',
-      5,
-      setNodeState,
-      fireEvent
+    const { graph } = buildGraph(
+      [{ id: 'g1', kind: 'on_pose_broadcast' }],
+      [],
+      { g1: { priority: 5 } },
+      {},
+      { sceneNodeId: 'scene-node-1' }
     );
+    const fire = vi.spyOn(graph, 'fire');
 
-    // Trigger the registered interceptor
     poseInterceptorRegistry.start('scene-node-1', pose);
 
-    expect(setNodeState).toHaveBeenCalledWith(
-      'graph-node-1',
-      expect.objectContaining({ frame: expect.objectContaining({ nodeId: 'scene-node-1', priority: 5 }) })
-    );
-    expect(fireEvent).toHaveBeenCalledWith('graph-node-1', 'trigger', expect.anything());
-
-    unregister();
+    expect(graph.getNodeState('g1')).toEqual({
+      frame: expect.objectContaining({ nodeId: 'scene-node-1', priority: 5 }),
+    });
+    expect(fire).toHaveBeenCalledWith('g1', 'trigger', expect.anything());
+    graph.dispose();
   });
 
-  it('OnPoseBroadcast.register returns an unregister function that removes the interceptor', () => {
-    const fireEvent = vi.fn();
+  it('leaves the chain on dispose; with no scene node it never joins', () => {
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
-
-    const unregister = OnPoseBroadcast.register(
-      'scene-node-2',
-      'graph-node-2',
-      0,
-      vi.fn(),
-      fireEvent
+    const { graph } = buildGraph(
+      [{ id: 'g2', kind: 'on_pose_broadcast' }],
+      [],
+      {},
+      {},
+      { sceneNodeId: 'scene-node-2' }
     );
-    unregister();
+    graph.dispose();
+    expect(poseInterceptorRegistry.start('scene-node-2', pose)).toBe(false);
 
-    // After unregister, start returns false (no interceptors)
-    const started = poseInterceptorRegistry.start('scene-node-2', pose);
-    expect(started).toBe(false);
-    expect(fireEvent).not.toHaveBeenCalled();
+    const { graph: hostless } = buildGraph(
+      [{ id: 'g3', kind: 'on_pose_broadcast' }],
+      []
+    );
+    expect(poseInterceptorRegistry.start('', pose)).toBe(false);
+    hostless.dispose();
   });
 });
 
@@ -577,7 +636,9 @@ describe('pose_interceptor_broadcast', () => {
   });
 
   it('is a no-op when frame is missing', () => {
-    const advanceSpy = vi.spyOn(poseInterceptorRegistry, 'advance').mockImplementation(() => {});
+    const advanceSpy = vi
+      .spyOn(poseInterceptorRegistry, 'advance')
+      .mockImplementation(() => {});
     const n = loneNode('pose_interceptor_broadcast');
     n.deliver('trigger', undefined);
     expect(advanceSpy).not.toHaveBeenCalled();
@@ -588,7 +649,9 @@ describe('pose_interceptor_broadcast', () => {
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
     const frame = { nodeId: 'scene-node-3', pose, priority: 10 };
 
-    const advanceSpy = vi.spyOn(poseInterceptorRegistry, 'advance').mockImplementation(() => {});
+    const advanceSpy = vi
+      .spyOn(poseInterceptorRegistry, 'advance')
+      .mockImplementation(() => {});
 
     const n = loneNode('pose_interceptor_broadcast', { frame, pose });
     n.deliver('trigger', undefined);
@@ -606,7 +669,9 @@ describe('pose_interceptor_broadcast', () => {
     const pose = new NormalizedPose([['hips', new Quaternion(0, 0, 0, 1)]]);
     const frame = { nodeId: 'scene-node-4', pose, priority: 5 };
 
-    const emitSpy = vi.spyOn(broadcastBus, 'emitMergedPose').mockImplementation(() => {});
+    const emitSpy = vi
+      .spyOn(broadcastBus, 'emitMergedPose')
+      .mockImplementation(() => {});
 
     // Use the real advance so the broadcast callback fires
     const advanceSpy = vi
@@ -771,80 +836,8 @@ describe('clock', () => {
     expect(() => loneNode('clock')).not.toThrow();
   });
 
-  it('Clock.attach schedules an interval and fires tick events', () => {
-    vi.useFakeTimers();
-    const fired: unknown[] = [];
-    const cleanup = Clock.attach(
-      'node-clock-1',
-      10, // defaultHz
-      () => 10, // getHz
-      (_id, port, value) => {
-        if (port === 'tick') fired.push(value);
-      }
-    );
-
-    // At 10 Hz the interval is 100 ms. Advance 300 ms → should fire ~3 times.
-    vi.advanceTimersByTime(300);
-    expect(fired.length).toBeGreaterThanOrEqual(2);
-
-    cleanup();
-    vi.useRealTimers();
-  });
-
-  it('Clock.attach returns a cleanup that stops the interval', () => {
-    vi.useFakeTimers();
-    const fired: unknown[] = [];
-    const cleanup = Clock.attach(
-      'node-clock-2',
-      10,
-      () => 10,
-      (_id, port, value) => {
-        if (port === 'tick') fired.push(value);
-      }
-    );
-
-    vi.advanceTimersByTime(100);
-    const countAfterOne = fired.length;
-    cleanup();
-    vi.advanceTimersByTime(500);
-
-    // No additional ticks after cleanup
-    expect(fired.length).toBe(countAfterOne);
-    vi.useRealTimers();
-  });
-
-  it('Clock.attach reschedules when hz changes', () => {
-    vi.useFakeTimers();
-    let currentHz = 10;
-    const fired: unknown[] = [];
-    const cleanup = Clock.attach(
-      'node-clock-3',
-      currentHz,
-      () => currentHz,
-      (_id, port, value) => {
-        if (port === 'tick') fired.push(value);
-      }
-    );
-
-    // Initial tick at 10 Hz
-    vi.advanceTimersByTime(100);
-    const afterFirst = fired.length;
-
-    // Change hz before next tick; the next tick will reschedule and not fire immediately
-    currentHz = 2;
-    vi.advanceTimersByTime(100);
-    // After reschedule to 2 Hz (500 ms interval) no new ticks expected within 100 ms
-    // but the reschedule itself fired one tick then rescheduled
-    // The main test: no throw, and cleanup works.
-    cleanup();
-    expect(afterFirst).toBeGreaterThanOrEqual(1);
-    vi.useRealTimers();
-  });
-
-  it('Clock.attach fires tick events into the graph via graph.fire', () => {
-    vi.useFakeTimers();
-    const ticks: string[] = [];
-
+  // A clock ticks on its own from bind to dispose, in any graph.
+  const clockGraph = (cfg: Record<string, unknown>) => {
     const { graph } = buildGraph(
       [
         { id: 'clk', kind: 'clock' },
@@ -857,26 +850,52 @@ describe('clock', () => {
           toNodeId: 'sink',
           toPort: 'trigger',
         },
-      ]
+      ],
+      { clk: cfg }
     );
+    const fire = vi.spyOn(graph, 'fire');
+    const ticks = () =>
+      fire.mock.calls.filter(([id, port]) => id === 'clk' && port === 'tick')
+        .length;
+    return { graph, ticks };
+  };
 
-    const cleanup = Clock.attach(
-      'clk',
-      10,
-      () => 10,
-      (id, port, value) => {
-        graph.fire(id, port, value as Parameters<typeof mkEvent>[0]);
-        if (port === 'tick') ticks.push('tick');
-      }
-    );
+  it('ticks at its hz into the graph, and stops on dispose', () => {
+    vi.useFakeTimers();
+    const { graph, ticks } = clockGraph({ hz: 10 });
+    vi.advanceTimersByTime(350);
+    expect(ticks()).toBe(3);
+    expect(graph.peekInput('sink', 'trigger')).toBeDefined();
+    graph.dispose();
+    vi.advanceTimersByTime(500);
+    expect(ticks()).toBe(3);
+    vi.useRealTimers();
+  });
 
-    vi.advanceTimersByTime(200);
-    cleanup();
+  it('a changed hz applies from the next tick (audit 2026-12-22)', () => {
+    vi.useFakeTimers();
+    const cfg = { hz: 10 };
+    const { graph, ticks } = clockGraph(cfg);
+    vi.advanceTimersByTime(100);
+    expect(ticks()).toBe(1);
+    // Used to be read once at start: an edited or wired hz was ignored.
+    cfg.hz = 2;
+    vi.advanceTimersByTime(100); // the tick already scheduled at 10 Hz
+    expect(ticks()).toBe(2);
+    vi.advanceTimersByTime(400);
+    expect(ticks()).toBe(2);
+    vi.advanceTimersByTime(100);
+    expect(ticks()).toBe(3);
+    graph.dispose();
+    vi.useRealTimers();
+  });
 
-    expect(ticks.length).toBeGreaterThanOrEqual(1);
-    const ev = graph.peekInput('sink', 'trigger');
-    expect(ev).toBeDefined();
-
+  it('falls back to 30 Hz without a usable hz', () => {
+    vi.useFakeTimers();
+    const { graph, ticks } = clockGraph({ hz: 0 });
+    vi.advanceTimersByTime(1000);
+    expect(ticks()).toBe(30);
+    graph.dispose();
     vi.useRealTimers();
   });
 });

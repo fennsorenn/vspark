@@ -46,6 +46,10 @@ Opacity application uses the new `useApplyOpacity(groupRef, opacity)` hook (per-
 
 **Compose layer** — `ComposeLayerStack.LayerView` merges `runtimeLayerOverrides[layer.id]` into `layerStyle` alongside `composeLayerOverrides`. Same conflict policy: clip wins for scalar/transform overlap; runtime is the only surface for `text.content`.
 
+### Visibility
+
+A graph's `visible` override (param path `visible`) wins over the saved flag (`hidden` on scene nodes, `visible` on compose layers). Frontend readers in `mesh/runtime.ts`: `useVisibleOverrides(kind)` (all `visible` overrides of `scene_node` or `compose_layer`, by entity id; skips every other override change, so a graph driving a transform does not re-render its readers), `useSceneNodeVisibleOverrides()` (the scene-node case, for the scene tree), and `visibleOverrideNow(kind, id)` (one entity, outside React). Since commit `384830a6` (branch `bugfix/core-audit-bugs`, audit bug #6) the cut-out list (`composeCutout.ts` `cutoutsAbove(list, visibleOverrides)`, fed from `ComposeLayerStack`), compose hit-testing (`composeHitTest.ts`) and particles honour it: a cut-out a graph hides stops cutting, a hidden layer is not pickable, and a particle emitter a graph shows emits (the emitter used to get the saved `hidden` flag as "suppress emission").
+
 ## Open behaviours (chosen)
 
 - **Scope.** An override is addressed to its target, not to a scene: the document's containment parent is the entity, and the scene falls out of that entity's own parent chain. The manager still resolves a scene id, but only to refuse an override on an entity that is in no scene.

@@ -56,6 +56,17 @@ describe('cut-outs', () => {
     ]);
   });
 
+  it('a graph-driven visible override wins over the saved flag (audit 2026-12-22)', () => {
+    const bg = layer({ id: 'bg' });
+    const hiddenByGraph = layer({ id: 'g1', kind: 'cutout' });
+    const shownByGraph = layer({ id: 'g2', kind: 'cutout', visible: false });
+    const above = cutoutsAbove([bg, hiddenByGraph, shownByGraph], {
+      g1: false,
+      g2: true,
+    });
+    expect(above[0]!.map((c) => c.id)).toEqual(['g2']);
+  });
+
   it('no cut-out: no mask', () => {
     expect(cutoutMask([])).toBeUndefined();
   });

@@ -3992,7 +3992,7 @@ function CameraNode({ node }: { node: StageObject }) {
   }, [node.id]);
 
   const near = cc?.near ?? 0.1;
-  const far = cc?.far ?? 100;
+  const far = cc?.far ?? 1000;
   const fov = cc?.fov ?? 50;
   const projection = cc?.projection ?? 'perspective';
   const orthoSize = cc?.orthoSize ?? 2;
@@ -5699,7 +5699,10 @@ function ParticleNode({ node }: { node: StageObject }) {
     }
 
     outerRef.current.getWorldPosition(emitterWorld.current);
-    tickParticles(pool.current, pc, delta, emitterWorld.current, node.hidden);
+    // Reaching here means the node and its parents are shown (`active`
+    // folds in graph overrides too), so it emits: passing the saved `hidden`
+    // flag kept a graph-shown emitter from emitting.
+    tickParticles(pool.current, pc, delta, emitterWorld.current);
     const p = pool.current;
 
     const mesh = isWorld ? worldMeshRef.current : localMeshRef.current;

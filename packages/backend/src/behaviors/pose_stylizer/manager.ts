@@ -1,6 +1,5 @@
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
-import { OnPoseBroadcast } from '../../signal/nodes/on_pose_broadcast.js';
 import {
   behaviorContextConfig,
   behaviorDescriptorToRun,
@@ -15,6 +14,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /**
  * Drives the `pose_stylizer` behavior: a pose interceptor that re-expresses
@@ -59,7 +59,6 @@ export class PoseStylizerManager {
   private readonly behaviorNodeIds = new Map<string, string>();
   private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
   // Interceptor unregister callbacks per behavior.
-  private readonly cleanups = new Map<string, Array<() => void>>();
 
   // ── graph management ───────────────────────────────────────────────────────
 
@@ -84,27 +83,10 @@ export class PoseStylizerManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
-
-    // Register on_pose_broadcast nodes into the interceptor chain.
-    const cleanups: Array<() => void> = [];
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind !== 'on_pose_broadcast') continue;
-      const sceneNodeId = this.behaviorNodeIds.get(behaviorId) ?? '';
-      const priority =
-        (nodeDef.defaultConfig?.priority as number | undefined) ?? 8;
-      cleanups.push(
-        OnPoseBroadcast.register(
-          sceneNodeId,
-          nodeDef.id,
-          priority,
-          (gNodeId, state) => graph.setNodeState(gNodeId, state),
-          (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-        )
-      );
-    }
-    this.cleanups.set(behaviorId, cleanups);
 
     return graph;
   }
@@ -141,26 +123,7 @@ export class PoseStylizerManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   // ── lifecycle ──────────────────────────────────────────────────────────────
@@ -174,8 +137,6 @@ export class PoseStylizerManager {
 
   stop(behaviorId: string): void {
     if (!this.graphs.has(behaviorId)) return;
-    for (const fn of this.cleanups.get(behaviorId) ?? []) fn();
-    this.cleanups.delete(behaviorId);
     // Release the nodes' own resources (timers etc.) before dropping it.
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);

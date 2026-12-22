@@ -30,6 +30,7 @@ const SHARED_ALIAS = {
   '@vspark/shared/audioOutput': '../shared/src/audioOutput.ts',
   '@vspark/shared/videoOutput': '../shared/src/videoOutput.ts',
   '@vspark/shared/looks': '../shared/src/looks.ts',
+  '@vspark/shared/placement': '../shared/src/placement.ts',
   '@vspark/shared/idMap': '../shared/src/idMap.ts',
   '@vspark/shared/style_rig': '../shared/src/style_rig.ts',
   '@vspark/shared/blendshapeLimits': '../shared/src/blendshapeLimits.ts',

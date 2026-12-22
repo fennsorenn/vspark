@@ -12,6 +12,7 @@ import {
   useDataFields,
   useRuntimeOverrides,
   useSceneNodeVisibleOverrides,
+  useVisibleOverrides,
   useServerStatus,
   withLiveStatus,
 } from '../src/mesh/runtime';
@@ -48,6 +49,41 @@ describe('runtime hooks', () => {
       col.remove('compose_layer:l1:text.content', runtime);
     });
     expect(result.current).toBeUndefined();
+  });
+
+  it('compose-layer visible overrides: their own map (cut-outs read it)', () => {
+    const col = testPeer().collection('runtime_override');
+    const { result } = renderHook(() => useVisibleOverrides('compose_layer'), {
+      wrapper,
+    });
+    act(() => {
+      col.set(
+        'compose_layer:cut:visible',
+        '',
+        {
+          id: 'compose_layer:cut:visible',
+          targetKind: 'compose_layer',
+          targetId: 'cut',
+          paramPath: 'visible',
+          value: false,
+        },
+        runtime
+      );
+      col.set(
+        'scene_node:n9:visible',
+        '',
+        {
+          id: 'scene_node:n9:visible',
+          targetKind: 'scene_node',
+          targetId: 'n9',
+          paramPath: 'visible',
+          value: false,
+        },
+        runtime
+      );
+    });
+    expect(result.current.cut).toBe(false);
+    expect(result.current.n9).toBeUndefined();
   });
 
   it('scene-node visible overrides: one map by node id, other paths ignored', () => {
@@ -125,20 +161,18 @@ describe('runtime hooks', () => {
 
   it('server status: one document, laid over a REST record', () => {
     act(() => {
-      testPeer()
-        .collection('server_status')
-        .set(
-          'obs_connection:c1',
-          '',
-          {
-            id: 'obs_connection:c1',
-            kind: 'obs_connection',
-            key: 'c1',
-            status: 'error',
-            message: 'refused',
-          },
-          runtime
-        );
+      testPeer().collection('server_status').set(
+        'obs_connection:c1',
+        '',
+        {
+          id: 'obs_connection:c1',
+          kind: 'obs_connection',
+          key: 'c1',
+          status: 'error',
+          message: 'refused',
+        },
+        runtime
+      );
     });
     const { result } = renderHook(
       () => useServerStatus('obs_connection', 'c1'),

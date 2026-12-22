@@ -66,7 +66,6 @@ interface RunningGraph {
   graph: SignalGraph;
   descriptor: GraphDescriptor;
   nodeStates: Map<string, unknown>;
-  cleanups: Array<() => void>;
   ownerKind: string;
   ownerId: string;
   /** The owner's live settings (action-owned graphs), read by `settings`
@@ -87,7 +86,9 @@ interface ActionOwnerRow {
 
 const actionRow = (id: string): ActionOwnerRow | undefined =>
   getDb()
-    .prepare('SELECT kind, enabled, settings, project_id FROM actions WHERE id = ?')
+    .prepare(
+      'SELECT kind, enabled, settings, project_id FROM actions WHERE id = ?'
+    )
     .get(id) as unknown as ActionOwnerRow | undefined;
 
 function parseSettings(raw: string | undefined): Record<string, unknown> {
@@ -245,36 +246,16 @@ export class LogicManager {
           nodeStates.set(nodeId, state);
           this._persistNodeState(id, nodeId, state);
         },
-        row.owner_kind as LogicOwnerKind
+        row.owner_kind as LogicOwnerKind,
+        // A scene node's graph acts on that node: its interceptor nodes join
+        // the node's chains, as in a behavior's graph.
+        row.owner_kind === 'scene_node' ? { sceneNodeId: row.owner_id } : {}
       );
-
-      // Clock nodes self-tick.
-      const cleanups: Array<() => void> = [];
-      for (const nodeDef of descriptor.nodes) {
-        if (nodeDef.kind === 'clock') {
-          const defaultHz =
-            (nodeDef.defaultConfig?.hz as number | undefined) ?? 30;
-          cleanups.push(
-            Clock.attach(
-              nodeDef.id,
-              defaultHz,
-              (gId) => {
-                const state = nodeStates.get(gId) as
-                  | { hz?: number }
-                  | undefined;
-                return state?.hz ?? defaultHz;
-              },
-              (gId, port, value) => graph.fire(gId, port, value)
-            )
-          );
-        }
-      }
 
       this.running.set(id, {
         graph,
         descriptor,
         nodeStates,
-        cleanups,
         ownerKind: row.owner_kind,
         ownerId: row.owner_id,
         owner,
@@ -292,7 +273,6 @@ export class LogicManager {
   private stop(id: string): void {
     const r = this.running.get(id);
     if (!r) return;
-    for (const fn of r.cleanups) fn();
     // Tear down nodes so they release external resources (e.g. set_data clears
     // its data-channel entries — otherwise retired scoped data lingers and
     // shadows global on feed layers).

@@ -1,6 +1,5 @@
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
-import { OnBlendshapesBroadcast } from '../../signal/nodes/on_blendshapes_broadcast.js';
 import {
   behaviorContextConfig,
   behaviorDescriptorToRun,
@@ -11,14 +10,15 @@ import type { GraphDescriptor } from '@vspark/shared/signal';
 import { DEFAULT_BLENDSHAPE_LIMITS } from '@vspark/shared/blendshapeLimits';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /**
  * Drives the `blendshape_limiter` behavior: a blendshape interceptor that keeps
  * expressions from stacking into exaggerated or broken faces.
  *
  * Lifecycle mirrors `ManualCalibrationManager` (per-behavior graph + persisted
- * node state + hot-applied config); the only difference is which registry it
- * registers into — `OnBlendshapesBroadcast.register` puts the graph on the
+ * node state + hot-applied config); the only difference is which chain its
+ * graph joins — its `on_blendshapes_broadcast` node puts it on the avatar's
  * blendshape interceptor chain, so it runs whenever some producer broadcasts
  * expression weights for the avatar.
  */
@@ -38,7 +38,6 @@ export class BlendshapeLimiterManager {
   private readonly behaviorNodeIds = new Map<string, string>();
   private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
   // Interceptor unregister callbacks per behavior.
-  private readonly cleanups = new Map<string, Array<() => void>>();
 
   // ── graph management ───────────────────────────────────────────────────────
 
@@ -63,27 +62,10 @@ export class BlendshapeLimiterManager {
         this._persistNodeState(behaviorId, nodeId, state);
       },
       // Behavior graphs are always attached to a scene node.
-      'scene_node'
+      'scene_node',
+      // Its boundary nodes (clock, interceptors) hook into this node.
+      { sceneNodeId: this.behaviorNodeIds.get(behaviorId) }
     );
-
-    // Register on_blendshapes_broadcast nodes into the interceptor chain.
-    const cleanups: Array<() => void> = [];
-    for (const nodeDef of descriptor.nodes) {
-      if (nodeDef.kind !== 'on_blendshapes_broadcast') continue;
-      const sceneNodeId = this.behaviorNodeIds.get(behaviorId) ?? '';
-      const priority =
-        (nodeDef.defaultConfig?.priority as number | undefined) ?? 5;
-      cleanups.push(
-        OnBlendshapesBroadcast.register(
-          sceneNodeId,
-          nodeDef.id,
-          priority,
-          (gNodeId, state) => graph.setNodeState(gNodeId, state),
-          (gNodeId, port, value) => graph.fire(gNodeId, port, value)
-        )
-      );
-    }
-    this.cleanups.set(behaviorId, cleanups);
 
     return graph;
   }
@@ -116,26 +98,7 @@ export class BlendshapeLimiterManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   // ── lifecycle ──────────────────────────────────────────────────────────────
@@ -149,8 +112,6 @@ export class BlendshapeLimiterManager {
 
   stop(behaviorId: string): void {
     if (!this.graphs.has(behaviorId)) return;
-    for (const fn of this.cleanups.get(behaviorId) ?? []) fn();
-    this.cleanups.delete(behaviorId);
     // Release the nodes' own resources (timers etc.) before dropping it.
     this.graphs.get(behaviorId)?.dispose();
     this.graphs.delete(behaviorId);
