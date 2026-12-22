@@ -263,6 +263,31 @@ export function paramPathsFor(
   return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
 }
 
+/** The value a Float path has on `entity` before any lane or override acts:
+ *  the number at the path's `docPath` in the entity's document (or record —
+ *  same shape), else the spec's `defaultValue`, else 0. A new track-clip lane
+ *  starts from this, so an empty lane leaves the target where it is and, in
+ *  relative mode, its keyframes are offsets from the value the lane was made
+ *  at — the same as a lane the recorder creates. */
+export function paramBaseValue(
+  targetKind: ParamTargetKind,
+  paramPath: string,
+  entity?: unknown
+): number {
+  const spec = REGISTRY[targetKind]?.get(paramPath);
+  if (!spec) return 0;
+  let v: unknown = entity;
+  for (const key of spec.docPath.split('.')) {
+    if (v == null || typeof v !== 'object') {
+      v = undefined;
+      break;
+    }
+    v = (v as Record<string, unknown>)[key];
+  }
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  return typeof spec.defaultValue === 'number' ? spec.defaultValue : 0;
+}
+
 /** Coerce an arbitrary JS value to the path's declared scalar type.
  *  Returns null when coercion is impossible (caller decides whether to log /
  *  reject the fire). */
