@@ -10,7 +10,8 @@ Every media field in 2D and 3D refers to a file the same way: an asset id, or a 
 address. One shared asset service turns that reference into something a renderer can
 load.
 
-This plan exists because of these findings:
+This plan exists because of these findings. The audits live on
+`feature/runtime-layer-plan` until it merges, so the links below resolve only there.
 
 - [P#13](../audits/2026-12-22-sidestepped-systems.md): 3D fields store a file address
   as text, while compose layers store an asset id.
