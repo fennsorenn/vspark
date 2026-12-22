@@ -107,6 +107,7 @@ const COMPONENT_SCHEMAS: Record<string, unknown> = {
     shadowNormalBias: 0.02,
     shadowCameraSize: 10,
     shadowCameraFar: 50,
+    note: "directional and spot lights shine along the node's local -Z: aim them with the transform's rotation (rx = -1.5708 points straight down)",
   },
   camera: {
     type: 'camera',

@@ -14,6 +14,7 @@
 // Add more by extending the relevant file (or appending below).
 import {
   identity,
+  lightTransformToward,
   sceneNode,
   sceneNodePreset,
   transform,
@@ -39,7 +40,8 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     [
       sceneNode('n1', null, 'Lighting Rig', 'group', { transform: identity }),
       sceneNode('n2', 'n1', 'Key Light', 'light', {
-        transform: transform(2, 3, 2),
+        // Aimed at the rig's origin: directional lights shine along their rotation.
+        transform: lightTransformToward(2, 3, 2),
         light: {
           type: 'light',
           lightType: 'directional',
@@ -94,17 +96,23 @@ export function registerBuiltinComposite(
   payload: BuiltinComposite
 ): void {
   if (!payload.id.startsWith(`plugin:${pluginId}:`))
-    throw new Error(`composite payload "${payload.id}" of plugin "${pluginId}" must start with "plugin:${pluginId}:"`);
+    throw new Error(
+      `composite payload "${payload.id}" of plugin "${pluginId}" must start with "plugin:${pluginId}:"`
+    );
   if (!payload.composite.startsWith(`${pluginId}_`))
-    throw new Error(`composite type "${payload.composite}" of plugin "${pluginId}" must start with "${pluginId}_"`);
-  if (getBuiltinPreset(payload.id)) throw new Error(`preset "${payload.id}" already exists`);
+    throw new Error(
+      `composite type "${payload.composite}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
+  if (getBuiltinPreset(payload.id))
+    throw new Error(`preset "${payload.id}" already exists`);
   BUILTIN_COMPOSITES.push({ ...payload, plugin: pluginId });
 }
 
 /** Remove a plugin's composite payloads. */
 export function unregisterBuiltinComposites(pluginId: string): void {
   for (let i = BUILTIN_COMPOSITES.length - 1; i >= 0; i--)
-    if (BUILTIN_COMPOSITES[i]!.plugin === pluginId) BUILTIN_COMPOSITES.splice(i, 1);
+    if (BUILTIN_COMPOSITES[i]!.plugin === pluginId)
+      BUILTIN_COMPOSITES.splice(i, 1);
 }
 
 export function getBuiltinPreset(id: string): BuiltinPreset | undefined {

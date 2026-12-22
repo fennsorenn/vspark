@@ -200,6 +200,13 @@ export async function createSceneNode(
 ): Promise<StageObject> {
   const components: Record<string, unknown> = { ...DEFAULT_COMPONENTS };
   if (def.kind === 'light') {
+    // Directional and spot lights shine along the node's local -Z
+    // (lightAim.ts); start a new one pointing straight down.
+    if (def.lightType === 'directional' || def.lightType === 'spot')
+      components.transform = {
+        ...DEFAULT_COMPONENTS.transform,
+        rx: -Math.PI / 2,
+      };
     components.light = {
       type: 'light',
       lightType: def.lightType ?? 'point',

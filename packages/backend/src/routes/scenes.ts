@@ -5,6 +5,7 @@ import { loadClip } from './track-clips.js';
 import { keyAfter } from '@vspark/shared/fracIndex';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { multiplayerManager } from '../multiplayer/manager.js';
+import { lightTransformToward } from '../presets/builtin_presets/helpers.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -281,7 +282,9 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
             name: lightName,
             kind: 'light',
             components: {
-              transform: transform(pos[0], pos[1], pos[2]),
+              // Directional lights shine along their rotation; aim these at
+              // the origin, where the avatar stands.
+              transform: lightTransformToward(pos[0], pos[1], pos[2]),
               light: {
                 type: 'light',
                 lightType: 'directional',
