@@ -72,7 +72,8 @@ export class RuntimeOverrideManager {
   }
 
   /** Set or replace an override. Validates the path against the registry and
-   *  coerces the value; rejects silently (with a log) for unknown paths or
+   *  coerces the value (a Float is clamped into the path's `min`/`max`, for
+   *  the override and a persisted value alike); rejects silently (with a log) for unknown paths or
    *  uncoercible values. */
   set(
     targetKind: ParamTargetKind,

@@ -30,6 +30,11 @@ export interface ParamPathSpec {
   type: ParamValueType;
   /** Default value when neither override nor stored value is present. */
   defaultValue: number | string | boolean;
+  /** Float only: the range the value is clamped to when a graph sets it —
+   *  the same range the renderer applies to the live value, so a persisted
+   *  value matches what was shown. Absent = unbounded on that side. */
+  min?: number;
+  max?: number;
   /** If true, eligible for track-clip lane targeting (only Float). */
   animatable: boolean;
   /**
@@ -110,6 +115,8 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
     docPath: 'components.transform.opacity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
+    max: 1,
     animatable: true,
   },
   // Runtime visibility toggle (graph-driven show/hide). A runtime-only override
@@ -148,6 +155,7 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
     docPath: 'components.light.intensity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
     animatable: false,
     kinds: ['light'],
   },
@@ -184,6 +192,8 @@ const COMPOSE_LAYER_PARAM_PATHS: readonly ParamPathSpec[] = [
     docPath: 'config.opacity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
+    max: 1,
     animatable: true,
   },
   // Runtime visibility toggle (graph-driven show/hide), layered over the
@@ -263,8 +273,8 @@ export function paramPathsFor(
   return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
 }
 
-/** Coerce an arbitrary JS value to the path's declared scalar type.
- *  Returns null when coercion is impossible (caller decides whether to log /
+/** Coerce an arbitrary JS value to the path's declared scalar type, and
+ *  clamp a Float into the spec's `min`/`max`. Returns null when coercion is impossible (caller decides whether to log /
  *  reject the fire). */
 export function coerceParamValue(
   spec: ParamPathSpec,
@@ -272,13 +282,14 @@ export function coerceParamValue(
 ): number | string | boolean | null {
   switch (spec.type) {
     case 'Float': {
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (typeof value === 'string') {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : null;
-      }
-      if (typeof value === 'boolean') return value ? 1 : 0;
-      return null;
+      let n: number | null = null;
+      if (typeof value === 'number') n = value;
+      else if (typeof value === 'string') n = Number(value);
+      else if (typeof value === 'boolean') n = value ? 1 : 0;
+      if (n == null || !Number.isFinite(n)) return null;
+      if (spec.min != null && n < spec.min) n = spec.min;
+      if (spec.max != null && n > spec.max) n = spec.max;
+      return n;
     }
     case 'String': {
       if (typeof value === 'string') return value;
