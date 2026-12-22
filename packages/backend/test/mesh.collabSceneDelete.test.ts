@@ -258,6 +258,38 @@ describe('deleting a collab scene through the mesh', () => {
     expect(x.authorNodes.get(SCENE)).toBeTruthy();
   });
 
+  it('removed while the author is offline: the author coming online later does not bring it back', async () => {
+    // Mounted, and the subscription still waits for the author.
+    mount();
+    const del = await request(app).delete(`/api/scenes/${SCENE}`);
+    expect(del.status).toBe(200);
+    expect(rowIds(SCENE)).toEqual([]);
+    expect(links(SCENE)).toEqual([]);
+    const server = getMeshPeer()!;
+    expect(
+      server.status().subscriptions.filter((s) => s.sub.entityId === SCENE)
+    ).toEqual([]);
+
+    // The author connects, holding the scene and still granting it.
+    const author = attach(AUTHOR);
+    const authorNodes = author.peer.collection<Dto>('scene_node');
+    for (const d of sceneDocs()) authorNodes.create(d);
+    for (const g of collabSceneGrants(server.id, SCENE))
+      author.peer.grants.grant(g);
+    const tab = attach(makeClientParticipantId(server.id, 'tab'));
+    const tabNodes = tab.peer.collection<Dto>('scene_node');
+    subscribeAll(tab.peer);
+    for (let i = 0; i < 5; i++) {
+      await author.flush();
+      await tab.flush();
+    }
+    expect(getMeshCollection('scene_node')!.get(SCENE)).toBeUndefined();
+    expect(getMeshCollection('scene_node')!.get('inner')).toBeUndefined();
+    expect(tabNodes.get(SCENE)).toBeUndefined();
+    expect(tabNodes.get('inner')).toBeUndefined();
+    expect(rowIds(SCENE)).toEqual([]);
+  });
+
   it("mounting again after the local removal brings the author's current scene back", async () => {
     const x = await mountedFromAuthor();
     await Promise.all(x.tab.peer.removeTree(SCENE).map((h) => h.ack));

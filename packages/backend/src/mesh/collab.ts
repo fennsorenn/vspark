@@ -21,7 +21,7 @@
  * the legacy `_collab_reconcile`. The legacy snapshot/mount path is kept ONLY
  * for the initial mount (asset transfer + path rewriting ride it).
  */
-import type { Grant, MeshPeer, MeshSubscription } from '@vspark/mesh';
+import type { Grant, MeshPeer } from '@vspark/mesh';
 import {
   collabPeersForScene,
   listAllCollabScenes,
@@ -52,7 +52,10 @@ export function collabSceneGrants(
 }
 
 const granted = new Map<string, string[]>(); // `${peerId}:${sceneId}` → grant ids
-const subs = new Map<string, Promise<MeshSubscription>>(); // mounted scenes
+/** Mounted scenes: what ends each one's subscription — also while it still
+ *  waits for the author (offline), so a snapshot that comes later is not
+ *  applied to a scene removed here. */
+const subs = new Map<string, AbortController>();
 
 /** Author: issue the mesh grant for one collab link (idempotent). */
 export function grantCollabScene(
@@ -79,15 +82,17 @@ function subscribeCollabScene(
 ): void {
   const key = `${remotePeerId}:${sceneId}`;
   if (subs.has(key)) return;
-  subs.set(
-    key,
-    peer.subscribe({
+  const stop = new AbortController();
+  void peer.subscribe(
+    {
       entityRtype: '*',
       entityId: sceneId,
       includeDescendants: true,
       pathPrefix: '',
-    })
+    },
+    { signal: stop.signal }
   );
+  subs.set(key, stop);
 }
 
 /** Tear down one collab link's mesh state: revoke our grant to the peer (which
@@ -110,7 +115,7 @@ export function teardownCollabScene(
   const sub = subs.get(key);
   if (sub) {
     subs.delete(key);
-    void sub.then((s) => s.unsubscribe());
+    sub.abort();
   }
 }
 

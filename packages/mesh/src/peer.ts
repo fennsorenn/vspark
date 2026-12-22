@@ -492,8 +492,16 @@ export class MeshPeer implements PeerCore {
   /** Declare interest in what `sub` selects. The mesh serves it from every
    *  peer that granted us read on it — over the most direct link there is —
    *  and keeps doing so as grants and links change. Resolves once the first
-   *  source has sent its snapshot; a subscription no grant covers yet waits. */
-  subscribe(sub: SubscriptionRequest): Promise<MeshSubscription> {
+   *  source has sent its snapshot; a subscription no grant covers yet waits.
+   *
+   *  `opts.signal` ends the interest when aborted, at once, also while it
+   *  still waits for its first source (the handle only exists after that):
+   *  a snapshot that arrives later is not applied. The promise then resolves
+   *  with the ended handle. */
+  subscribe(
+    sub: SubscriptionRequest,
+    opts?: { signal?: AbortSignal }
+  ): Promise<MeshSubscription> {
     const id = uuid();
     return new Promise<MeshSubscription>((resolve) => {
       const interest: Interest = {
@@ -513,6 +521,16 @@ export class MeshPeer implements PeerCore {
           },
         },
       };
+      const signal = opts?.signal;
+      if (signal) {
+        const end = () => {
+          interest.handle.unsubscribe();
+          interest.resolve = undefined;
+          resolve(interest.handle);
+        };
+        if (signal.aborted) return end();
+        signal.addEventListener('abort', end, { once: true });
+      }
       this.interests.set(id, interest);
       this.reconcileInterest(interest);
     });
