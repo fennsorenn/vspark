@@ -206,7 +206,9 @@ function buildNodes(
     // named-field slots and unpack_event grows one output per record field live.
     // A kind the catalog does not know (a plugin that is not installed) has no
     // ports; it gets the ones its stored edges name, so they stay visible.
-    const resolved = meta ? mirror.portsOf(n.id) : missingKindPorts(descriptor, n.id);
+    const resolved = meta
+      ? mirror.portsOf(n.id)
+      : missingKindPorts(descriptor, n.id);
     return {
       id: n.id,
       type: 'signalNode',
@@ -818,6 +820,41 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
     () => setSelectedSignalNode(null),
     [setSelectedSignalNode]
   );
+
+  // The selected wire goes to the side panel (with Remove), so a selected
+  // wire is visible as such and its removal discoverable.
+  const setSelectedGraphWire = useEditorStore((s) => s.setSelectedGraphWire);
+  const selectedEdge = edges.find((e) => e.selected) ?? null;
+  const selectedWireKey = selectedEdge?.id ?? null;
+  useEffect(() => {
+    const e = selectedWireKey
+      ? descriptorRef.current?.edges.find((d) => edgeKey(d) === selectedWireKey)
+      : undefined;
+    if (!e) {
+      setSelectedGraphWire(null);
+      return;
+    }
+    const labelOf = (id: string) => {
+      const n = nodes.find((x) => x.id === id);
+      const d = n?.data as Partial<SignalNodeData> | undefined;
+      return d?.display?.label ?? d?.kind ?? id;
+    };
+    setSelectedGraphWire({
+      graphId,
+      edge: {
+        fromNodeId: e.fromNodeId,
+        fromPort: e.fromPort,
+        toNodeId: e.toNodeId,
+        toPort: e.toPort,
+      },
+      fromLabel: labelOf(e.fromNodeId),
+      toLabel: labelOf(e.toNodeId),
+      writable,
+    });
+    // Labels only matter when the selection changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWireKey, graphId, writable, setSelectedGraphWire]);
+  useEffect(() => () => setSelectedGraphWire(null), [setSelectedGraphWire]);
 
   // ── copy / paste ────────────────────────────────────────────────────────
   //

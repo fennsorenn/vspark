@@ -14,6 +14,7 @@ import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
 import { SuggestionList } from '../actions/draftInputs';
+import { paramPathsFor, type ParamTargetKind } from '@vspark/shared/paramPaths';
 
 export interface SignalNodeData extends Record<string, unknown> {
   nodeId: string;
@@ -141,6 +142,9 @@ interface NameCtx {
   accountProvider?: string | Record<string, string>;
   /** The scope its variable lives in; null when only known at run time. */
   scope: string | null;
+  /** A property setter (Set Object / Layer Property): what its `paramPath`
+   *  can name — `targetId` the entity picked on the card, null when wired. */
+  paramTarget?: { targetKind: ParamTargetKind; targetId: string | null };
 }
 
 function StaticInput({
@@ -181,6 +185,15 @@ function StaticInput({
     return (
       <SceneEntitySelect
         typeTag={port.typeTag}
+        configValue={configValue}
+        onChange={onChange}
+      />
+    );
+  }
+  if (port.name === 'paramPath' && nameCtx.paramTarget) {
+    return (
+      <ParamPathInput
+        target={nameCtx.paramTarget}
         configValue={configValue}
         onChange={onChange}
       />
@@ -230,6 +243,60 @@ function StaticInput({
         onClick={(e) => e.stopPropagation()}
       />
       {suggestions && <SuggestionList id={listId} suggestions={suggestions} />}
+    </>
+  );
+}
+
+/** The kinds whose `paramPath` names a property of their target. */
+const PARAM_SETTERS: Record<string, ParamTargetKind> = {
+  set_scene_node_param: 'scene_node',
+  set_compose_layer_param: 'compose_layer',
+};
+
+/**
+ * A property setter's `paramPath`: a combo box (type freely, or pick) offering
+ * every property of the target kind — only the picked entity's when one is
+ * chosen on the card (user request 2026-12-22).
+ */
+function ParamPathInput({
+  target,
+  configValue,
+  onChange,
+}: {
+  target: { targetKind: ParamTargetKind; targetId: string | null };
+  configValue: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const listId = useId();
+  const nodes = useSceneNodes();
+  const layers = useComposeLayers();
+  const entityKind = target.targetId
+    ? target.targetKind === 'scene_node'
+      ? nodes.find((n) => n.id === target.targetId)?.kind
+      : layers.find((l) => l.id === target.targetId)?.kind
+    : undefined;
+  const suggestions = paramPathsFor(target.targetKind, entityKind).map((p) => ({
+    value: p.path,
+    label: p.type,
+  }));
+  return (
+    <>
+      <input
+        type="text"
+        className="vs-graph-param-path"
+        list={listId}
+        defaultValue={typeof configValue === 'string' ? configValue : ''}
+        key={JSON.stringify(configValue)}
+        placeholder="paramPath"
+        style={{ ...staticInputStyle, width: 140 }}
+        onBlur={(e) => onChange(e.target.value.trim())}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        }}
+        onClick={(e) => e.stopPropagation()}
+      />
+      <SuggestionList id={listId} suggestions={suggestions} />
     </>
   );
 }
@@ -581,6 +648,19 @@ export function SignalNodeCard({
     kind,
     ...(display?.accountProvider
       ? { accountProvider: display.accountProvider }
+      : {}),
+    ...(PARAM_SETTERS[kind]
+      ? {
+          paramTarget: {
+            targetKind: PARAM_SETTERS[kind]!,
+            targetId:
+              !connectedSet.has('targetId') &&
+              typeof configRecord.targetId === 'string' &&
+              configRecord.targetId
+                ? configRecord.targetId
+                : null,
+          },
+        }
       : {}),
     scope:
       scopeSource === 'graph'

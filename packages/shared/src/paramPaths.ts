@@ -146,6 +146,17 @@ export function listAllParamPaths(
   return Array.from(REGISTRY[targetKind].values());
 }
 
+/** The paths a target can take: every one of `targetKind`, or — with
+ *  `entityKind` (a node's / layer's kind) — only those that apply to it. */
+export function paramPathsFor(
+  targetKind: ParamTargetKind,
+  entityKind?: string | null
+): readonly ParamPathSpec[] {
+  const all = listAllParamPaths(targetKind);
+  if (entityKind == null) return all;
+  return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
+}
+
 /** Coerce an arbitrary JS value to the path's declared scalar type.
  *  Returns null when coercion is impossible (caller decides whether to log /
  *  reject the fire). */

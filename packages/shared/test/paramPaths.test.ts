@@ -4,6 +4,7 @@ import {
   isParamPathValid,
   listAnimatableParamPaths,
   listAllParamPaths,
+  paramPathsFor,
   coerceParamValue,
   type ParamPathSpec,
 } from '../src/paramPaths.js';
@@ -129,5 +130,17 @@ describe('coerceParamValue', () => {
     expect(coerceParamValue(boolSpec, 'false')).toBe(false);
     expect(coerceParamValue(boolSpec, 'nope')).toBe(false);
     expect(coerceParamValue(boolSpec, {})).toBeNull();
+  });
+});
+
+describe('paramPathsFor', () => {
+  it('every path of a target kind, or only those of an entity kind', () => {
+    const all = paramPathsFor('scene_node').map((s) => s.path);
+    expect(all).toContain('text.content');
+    expect(all).toContain('light.color');
+    const light = paramPathsFor('scene_node', 'light').map((s) => s.path);
+    expect(light).toContain('light.intensity');
+    expect(light).toContain('opacity');
+    expect(light).not.toContain('text.content');
   });
 });

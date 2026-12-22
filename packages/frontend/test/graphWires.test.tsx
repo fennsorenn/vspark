@@ -1,0 +1,134 @@
+/**
+ * Graph canvas helpers (user request 2026-12-22): a selected wire shows in
+ * the side panel with Remove, and a property setter's `paramPath` is a combo
+ * box over the property registry — narrowed to the picked target's kind.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
+import { ReactFlowProvider } from '@xyflow/react';
+import { renderWithProviders } from './helpers/render';
+import { seedEditor, testPeer } from './helpers/mesh';
+import { useEditorStore } from '../src/store/editorStore';
+import {
+  SignalNodeCard,
+  type SignalNodeData,
+} from '../src/components/editor/signal/SignalNodeCard';
+
+const deleteEdge = vi.fn();
+vi.mock('../src/mesh/logicWrites', async (orig) => ({
+  ...(await orig<typeof import('../src/mesh/logicWrites')>()),
+  commitGraphEdgeDelete: (...a: unknown[]) => deleteEdge(...a),
+}));
+const { GraphWireProperties } =
+  await import('../src/components/editor/signal/GraphWireProperties');
+
+afterEach(() => {
+  useEditorStore.setState({ selectedGraphWire: null });
+  deleteEdge.mockClear();
+});
+
+const edge = {
+  fromNodeId: 'a',
+  fromPort: 'value',
+  toNodeId: 'b',
+  toPort: 'key',
+};
+
+describe('the selected wire in the side panel', () => {
+  it('names both ends and removes the wire', () => {
+    useEditorStore.setState({
+      selectedGraphWire: {
+        graphId: 'g',
+        edge,
+        fromLabel: 'Math',
+        toLabel: 'Combo',
+        writable: true,
+      },
+    });
+    const { container, getByText } = renderWithProviders(
+      <GraphWireProperties />
+    );
+    expect(getByText('Math')).toBeTruthy();
+    expect(getByText('Combo')).toBeTruthy();
+    fireEvent.click(container.querySelector('.vs-graph-wire-remove')!);
+    expect(deleteEdge).toHaveBeenCalledWith('g', edge);
+    expect(useEditorStore.getState().selectedGraphWire).toBeNull();
+  });
+
+  it('a read-only graph offers no Remove', () => {
+    useEditorStore.setState({
+      selectedGraphWire: {
+        graphId: 'g',
+        edge,
+        fromLabel: 'Math',
+        toLabel: 'Combo',
+        writable: false,
+      },
+    });
+    const { container } = renderWithProviders(<GraphWireProperties />);
+    expect(container.querySelector('.vs-graph-wire-remove')).toBeNull();
+  });
+});
+
+describe('the property box of Set Object Property', () => {
+  const port = (name: string, typeTag: string) => ({
+    name,
+    typeTag,
+    transport: 'value',
+    resolved: { kind: 'value', of: typeTag },
+  });
+  const card = (config: Record<string, unknown>, connected: string[] = []) => {
+    const data = {
+      nodeId: 'n',
+      graphId: 'g',
+      kind: 'set_scene_node_param',
+      missing: false,
+      display: { label: 'Set Object Property', tags: [], color: '#333' },
+      inputPorts: [port('targetId', 'SceneNode'), port('paramPath', 'String')],
+      outputPorts: [],
+      connectedInputPorts: connected,
+      readonly: false,
+      lastExecutedAt: null,
+      portValues: {},
+      config,
+    } as unknown as SignalNodeData;
+    const { container } = renderWithProviders(
+      <ReactFlowProvider>
+        <SignalNodeCard {...({ id: 'n', data, selected: false } as never)} />
+      </ReactFlowProvider>
+    );
+    const input = container.querySelector<HTMLInputElement>(
+      '.vs-graph-param-path'
+    )!;
+    const list = container.ownerDocument.getElementById(input.getAttribute('list')!)!;
+    return [...list.querySelectorAll('option')].map((o) =>
+      o.getAttribute('value')
+    );
+  };
+
+  it('offers every property; a picked light only its own', () => {
+    seedEditor({ projectId: 'p' });
+    testPeer()
+      .collection<Record<string, unknown>>('scene_node')
+      .put(
+        {
+          id: 'L1',
+          projectId: 'p',
+          sceneId: 's',
+          kind: 'light',
+          name: 'Key',
+          parentId: null,
+        },
+        { v: { t: 1, c: 0, n: 'seed' } }
+      );
+    const all = card({});
+    expect(all).toContain('text.content');
+    expect(all).toContain('light.color');
+    const light = card({ targetId: 'L1' });
+    expect(light).toContain('light.intensity');
+    expect(light).toContain('position.x');
+    expect(light).not.toContain('text.content');
+    // A wired target is only known at run time: everything again.
+    expect(card({ targetId: 'L1' }, ['targetId'])).toContain('text.content');
+  });
+});
