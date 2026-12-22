@@ -49,6 +49,14 @@ const IFACIALMOCAP_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       position: { x: -520, y: 320 },
       defaultConfig: { field: 'mirror', defaultValue: false },
     },
+    // The panel's "Blend" choice: how this pose combines with other producers
+    // on the same avatar (pose_broadcast's animationBlendMode).
+    {
+      id: 'cfg_blend',
+      kind: 'settings',
+      position: { x: -520, y: 420 },
+      defaultConfig: { field: 'blendMode', defaultValue: 'override' },
+    },
     {
       id: 'cfg_invert_pitch',
       kind: 'settings',
@@ -450,6 +458,13 @@ const IFACIALMOCAP_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       kind: 'value',
     },
     // ── Value: nodeId + behaviorId for broadcast ──────────────────────────────
+    {
+      fromNodeId: 'cfg_blend',
+      fromPort: 'value',
+      toNodeId: 'pose_out',
+      toPort: 'animationBlendMode',
+      kind: 'value',
+    },
     {
       fromNodeId: 'scene_entity',
       fromPort: 'nodeId',

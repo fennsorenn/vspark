@@ -102,6 +102,33 @@ describe('coerceParamValue', () => {
     animatable: false,
   };
 
+  it('Float: clamps into the spec range', () => {
+    const ranged: ParamPathSpec = {
+      path: 'o',
+      docPath: 'o',
+      type: 'Float',
+      defaultValue: 1,
+      min: 0,
+      max: 1,
+      animatable: true,
+    };
+    expect(coerceParamValue(ranged, -0.5)).toBe(0);
+    expect(coerceParamValue(ranged, '3')).toBe(1);
+    expect(coerceParamValue(ranged, 0.25)).toBe(0.25);
+  });
+
+  it('registers renderer ranges for intensity and opacity', () => {
+    expect(getParamPathSpec('scene_node', 'light.intensity')?.min).toBe(0);
+    expect(getParamPathSpec('scene_node', 'opacity')).toMatchObject({
+      min: 0,
+      max: 1,
+    });
+    expect(getParamPathSpec('compose_layer', 'opacity')).toMatchObject({
+      min: 0,
+      max: 1,
+    });
+  });
+
   it('Float: numbers, numeric strings, booleans → number; else null', () => {
     expect(coerceParamValue(floatSpec, 3.5)).toBe(3.5);
     expect(coerceParamValue(floatSpec, '2.5')).toBe(2.5);

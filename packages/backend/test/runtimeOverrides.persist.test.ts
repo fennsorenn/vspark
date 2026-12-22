@@ -113,4 +113,18 @@ describe('set-param persist', () => {
     expect(node().components.light?.color).not.toBe('#ff0000');
     expect(overrideOf(lightId, 'light.color')?.value).toBe('#ff0000');
   });
+  it('clamps into the path range, live and saved alike', () => {
+    runtimeOverrideManager.set('scene_node', lightId, 'light.intensity', -3);
+    expect(overrideOf(lightId, 'light.intensity')?.value).toBe(0);
+    runtimeOverrideManager.set('scene_node', lightId, 'light.intensity', -3, {
+      persist: true,
+    });
+    expect(node().components.light?.intensity).toBe(0);
+    runtimeOverrideManager.set('scene_node', lightId, 'opacity', 4, {
+      persist: true,
+    });
+    expect((node().components.transform as { opacity?: number }).opacity).toBe(
+      1
+    );
+  });
 });
