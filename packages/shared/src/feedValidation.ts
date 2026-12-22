@@ -32,6 +32,8 @@ export function validateFeedTemplate(src: string): string | null {
       'channels',
       'Countdown',
       'Progress',
+      'State',
+      'ImageColors',
       'with (channels) { return html`' + src + '`; }'
     );
     return null;
@@ -58,7 +60,8 @@ export function validateFeedCss(css: string): string | null {
       continue;
     }
     if (quote) {
-      if (ch === '\\') i++; // skip escaped char
+      if (ch === '\\')
+        i++; // skip escaped char
       else if (ch === quote) quote = '';
       continue;
     }
@@ -74,7 +77,8 @@ export function validateFeedCss(css: string): string | null {
     } else if (ch === '(') {
       paren++;
     } else if (ch === ')') {
-      if (--paren < 0) return 'CSS has an unexpected ")" (unbalanced parentheses).';
+      if (--paren < 0)
+        return 'CSS has an unexpected ")" (unbalanced parentheses).';
     }
   }
   if (quote) return 'CSS has an unterminated string literal.';

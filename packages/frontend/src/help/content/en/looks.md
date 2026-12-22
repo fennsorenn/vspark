@@ -103,6 +103,27 @@ the look's CSS can react too: `:scope[data-changed] .title { animation: pop
 .4s; }`. Widgets already say this on their own; a look's `State` replaces
 what the widget would say, part by part (`idle` and `changed` separately).
 
+### Colours from an image {#image-colors}
+
+`<${ImageColors} src=${spotifyNowPlaying.coverUrl} className="card">…<//>`
+draws a box (with that class) that takes its colours from the image — an
+album cover, an avatar. Inside it, the CSS can use:
+
+- `--img-background` — the colour most of the image has,
+- `--img-accent` — a lively colour from the image that stands out on it,
+- `--img-text` — readable text on the background (near white or near black),
+- `--img-accent-text` — readable text on the accent.
+
+The box also carries `data-dark` when the image is dark. Until the colours
+are known — and for an image from a site that doesn't allow it — the
+variables are missing, so always give your own colour as a fallback:
+`background: var(--img-background, var(--card))`. On a new image the old
+colours stay until the new ones are ready, so `transition: background-color
+.8s` blends one song into the next. Give it a function instead and it calls
+it with the colours (`c.background`, `c.accent`, `c.text`, `c.accentText`,
+`c.dark`; `null` until known). To let the user switch it off, add a toggle
+and pass `src=${vars.album ? cover : null}`.
+
 ## The Looks dock {#dock}
 
 The **Looks** tab of the bottom dock lists your project's themes, each with

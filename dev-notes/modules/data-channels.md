@@ -285,6 +285,56 @@ look or template can use it in any markup, not only the bar width:
   Tests: `packages/frontend/test/feedTemplate.progress.test.tsx`. No built-in look
   presets use the function-child form yet.
 
+**`<ImageColors>` helper — implemented** on branch `feature/image-colors` (2026-12-21),
+not yet merged. Colours from any image (e.g. an album cover) for use in a look.
+
+- **Decided** (user, 2026-12-21): image colours are a general vspark look helper that
+  works for any image, not something the Spotify plugin computes in its backend
+  ("option 2"). Look-side context: [looks.md](looks.md#image-colours-in-looks).
+- Code: `packages/frontend/src/lib/imageColors.ts` (palette + loading) and the
+  `ImageColors` component in `feedTemplate.tsx`.
+
+Template usage — `<${ImageColors} src=${url} className=... style=...>children<//>`:
+
+- With ordinary children it renders a `div` carrying `className`, the four CSS variables
+  `--img-background`, `--img-accent`, `--img-text`, `--img-accent-text`, and
+  `data-dark` (from `dark`).
+- With a function child it renders no element of its own and calls the function with the
+  colours (`null` until they are known).
+- While a new `src` loads, the previous colours stay, so CSS transitions on the variables
+  blend from old to new. `src` null / empty → no colours.
+- No fallback inside the helper: without colours the variables are simply unset, and the
+  look's own CSS fallback applies, e.g. `var(--img-background, var(--card))`.
+- Compiled-template parameter: 7th, after `State`. `validateFeedTemplate`
+  (`packages/shared/src/feedValidation.ts`) now lists both `State` and `ImageColors` —
+  `State` had been missing from that list before; harmless, since names resolve at render
+  time.
+
+`imageColors.ts`:
+
+- `loadImageColors(src)` draws the image (`crossOrigin = 'anonymous'`) at 48×48 on a
+  canvas and reads the pixels. Any failure — load error, tainted canvas because the host
+  sends no CORS headers, no canvas available — returns `null`. Results are cached by URL
+  (64 entries). `knownImageColors(src)` is the synchronous cache lookup;
+  `imageColorVars(c)` builds the four `--img-*` variables.
+- `paletteOf(rgbaPixels)`:
+  - pixels with alpha < 128 are skipped; colours are grouped into boxes of 3 bits per
+    channel;
+  - `background` = average of the most common box;
+  - `accent` = the box with the best score saturation × closeness of lightness to 0.55 ×
+    sqrt(share), among boxes with ≥ 1 % share, saturation > 0.25 and contrast > 1.4
+    against the background; if none qualifies, the background's hue made lighter or
+    darker. The accent's lightness is then moved until its contrast with the background
+    is ≥ 3;
+  - `text` / `accentText` = near white (`#ffffff`) or near black (`#111111`), whichever
+    contrasts more with background / accent;
+  - `dark` = background luminance < 0.2.
+- Tests: `packages/frontend/test/imageColors.test.tsx` (palette, readability contrasts,
+  CSS variables in a template, function child).
+- Docs: user help `help/content/{en,de}/looks.md` section `{#image-colors}`; the plugin
+  SDK README has a bullet (vspark 0.23; guard with `typeof ImageColors === 'function'`
+  for older hosts).
+
 ### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
 `dataChannels: Record<scope, Record<field, value>>` slice with
 `mergeDataChannels(scope, fields)` and `clearDataChannels(scope, field?)`.
