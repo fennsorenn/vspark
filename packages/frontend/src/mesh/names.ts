@@ -12,162 +12,36 @@
  * `logic_id` node is wired in (see @vspark/shared/variables).
  */
 import { useCollection, useMeshAll } from '@vspark/mesh-react';
-import { toGraphDescriptor } from '@vspark/shared/signal';
 import { useEditorStore } from '../store/editorStore';
 import { collectionOf } from './docs';
 
 type Doc = Record<string, unknown>;
 
-/** Node kinds whose `name` / `scope` address a project variable. */
-export const VARIABLE_NODE_KINDS = new Set([
-  'variable',
-  'set_variable',
-  'increment_variable',
-  'deadline',
-  'tally',
-]);
-/** Node kinds whose `name` is a named trigger. */
-export const TRIGGER_NODE_KINDS = new Set(['send_trigger', 'on_trigger']);
-/** The variable scope cooldown groups live in (signal/nodes/cooldown.ts). */
-export const COOLDOWN_SCOPE = '__cooldown';
-
-export interface ProjectDocs {
-  variables: Doc[];
-  logic: Doc[];
-  actions: Doc[];
-  /** A document by type and id (a graph's owner, to tell its project). */
-  lookup: (rtype: string, id: string) => Doc | undefined;
-}
-
-/** The project a graph belongs to. A graph document has no project of its
- *  own: it belongs to its owner — the project itself, an action, a layer, a
- *  scene node, or a behavior (whose node has the project). */
-export function graphProject(g: Doc, lookup: ProjectDocs['lookup']): string {
-  const id = typeof g.ownerId === 'string' ? g.ownerId : '';
-  const of = (rtype: string, docId: string) => {
-    const p = lookup(rtype, docId)?.projectId;
-    return typeof p === 'string' ? p : '';
-  };
-  switch (g.ownerKind) {
-    case 'project':
-      return id;
-    case 'action':
-      return of('action', id);
-    case 'compose_layer':
-      return of('compose_layer', id);
-    case 'scene_node':
-      return of('scene_node', id);
-    case 'behavior': {
-      const node = lookup('behavior', id)?.nodeId;
-      return typeof node === 'string' ? of('scene_node', node) : '';
-    }
-    default:
-      return typeof g.projectId === 'string' ? g.projectId : '';
-  }
-}
-
-const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-const sorted = (s: Set<string>) =>
-  [...s].filter((x) => x !== '').sort((a, b) => a.localeCompare(b));
-
-/** Each node of each graph of the project, with the scope it addresses. */
-function* projectNodes(projectId: string, docs: ProjectDocs) {
-  for (const g of docs.logic) {
-    if (!g.descriptor || graphProject(g, docs.lookup) !== projectId) continue;
-    let d;
-    try {
-      d = toGraphDescriptor(
-        g.descriptor as Parameters<typeof toGraphDescriptor>[0]
-      );
-    } catch {
-      continue;
-    }
-    for (const n of d.nodes) {
-      const cfg = (n.defaultConfig ?? {}) as Doc;
-      const into = d.edges.find(
-        (e) => e.toNodeId === n.id && e.toPort === 'scope'
-      );
-      const wiredGraph =
-        into &&
-        d.nodes.find((x) => x.id === into.fromNodeId)?.kind === 'logic_id';
-      yield {
-        kind: n.kind,
-        cfg,
-        scope: wiredGraph ? String(g.id) : str(cfg.scope),
-        /** Whether the scope is wired from something other than the graph id
-         *  (unknown until it runs). */
-        scopeUnknown: !!into && !wiredGraph,
-      };
-    }
-  }
-}
-
-const actionSettings = (projectId: string, actions: Doc[]) =>
-  actions
-    .filter((a) => a.projectId === projectId)
-    .map((a) => (a.settings ?? {}) as Doc);
-
-/** Variable names in use in `scope` ('' = the shared namespace). */
-export function variableNames(
-  projectId: string,
-  scope: string,
-  docs: ProjectDocs
-): string[] {
-  const out = new Set<string>();
-  for (const v of docs.variables)
-    if (v.projectId === projectId && v.scope === scope) out.add(str(v.name));
-  for (const n of projectNodes(projectId, docs))
-    if (VARIABLE_NODE_KINDS.has(n.kind) && !n.scopeUnknown && n.scope === scope)
-      out.add(str(n.cfg.name));
-  if (scope === '')
-    for (const s of actionSettings(projectId, docs.actions))
-      out.add(str((s.counter as Doc | undefined)?.name));
-  if (scope === COOLDOWN_SCOPE) {
-    for (const n of projectNodes(projectId, docs))
-      if (n.kind === 'cooldown') out.add(str(n.cfg.group));
-    for (const s of actionSettings(projectId, docs.actions))
-      out.add(str((s.cooldown as Doc | undefined)?.group));
-  }
-  return sorted(out);
-}
-
-/** Named triggers in use (sent or listened for). */
-export function triggerNames(projectId: string, docs: ProjectDocs): string[] {
-  const out = new Set<string>();
-  for (const n of projectNodes(projectId, docs))
-    if (TRIGGER_NODE_KINDS.has(n.kind)) out.add(str(n.cfg.name));
-  for (const s of actionSettings(projectId, docs.actions))
-    out.add(str(s.trigger));
-  return sorted(out);
-}
-
-export interface ScopeOption {
-  value: string;
-  label: string;
-}
-
-/** Scopes to pick from: the shared namespace, and each graph of the project
- *  (a graph's own scope is its id; the label is its name). */
-export function scopeOptions(
-  projectId: string,
-  docs: ProjectDocs,
-  sharedLabel: string
-): ScopeOption[] {
-  return [
-    { value: '', label: sharedLabel },
-    ...docs.logic
-      .filter((g) => graphProject(g, docs.lookup) === projectId)
-      .map((g) => ({ value: String(g.id), label: str(g.name) || String(g.id) }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
-  ];
-}
-
-/** The first of `base`, `base 2`, `base 3`, … not in `taken`. */
-export function uniqueName(base: string, taken: Iterable<string>): string {
-  const have = new Set(taken);
-  if (!have.has(base)) return base;
-  for (let i = 2; ; i++) if (!have.has(`${base} ${i}`)) return `${base} ${i}`;
-}
+// The names themselves are worked out in @vspark/shared/placement (the server
+// needs them to place a widget); these are the live and one-off reads.
+export {
+  VARIABLE_NODE_KINDS,
+  TRIGGER_NODE_KINDS,
+  COOLDOWN_SCOPE,
+  graphProject,
+  variableNames,
+  triggerNames,
+  scopeOptions,
+  uniqueName,
+  triggerBases,
+  type ProjectDocs,
+  type ScopeOption,
+} from '@vspark/shared/placement';
+import {
+  VARIABLE_NODE_KINDS,
+  TRIGGER_NODE_KINDS,
+  COOLDOWN_SCOPE,
+  variableNames,
+  triggerNames,
+  scopeOptions,
+  type ProjectDocs,
+  type ScopeOption,
+} from '@vspark/shared/placement';
 
 // ── Live (hooks) and one-off (current replica) reads ────────────────────────
 
@@ -257,15 +131,4 @@ export function nodePortNameSpec(
   if (TRIGGER_NODE_KINDS.has(kind) && port === 'name')
     return { kind: 'trigger' };
   return null;
-}
-
-/** The bases of trigger sets named `<base> start|pause|resume|reset` (the
- *  timer widgets' control triggers). */
-export function triggerBases(names: string[]): string[] {
-  const out = new Set<string>();
-  for (const n of names) {
-    const m = /^(.+) (start|pause|resume|reset)$/.exec(n);
-    if (m) out.add(m[1]);
-  }
-  return [...out].sort((a, b) => a.localeCompare(b));
 }

@@ -339,6 +339,14 @@ export interface CompositeTypeDef {
    *  avatar): its address, or null / undefined for none. The theme's
    *  colours can follow it (colour-sources plan step 4). */
   picture?: (fields: FeedFields) => string | null | undefined;
+  /** A shared-scope variable its graph names: renamed on placement to the
+   *  first free `<name>`, `<name> 2`, … so two of them don't share a value
+   *  (applied by placementDefaults, @vspark/shared/placement). */
+  uniqueVariable?: string;
+  /** The base of its control triggers (`<base> start|pause|resume|reset`):
+   *  renamed on placement to the first free `<base>`, `<base> 2`, … so a
+   *  trigger meant for one timer doesn't start another. */
+  uniqueTriggerBase?: string;
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;
@@ -2000,6 +2008,7 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
   type: 'goal',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  uniqueVariable: 'goal',
   // The goal moved up.
   states: {
     changed: (now, before) =>
@@ -2150,6 +2159,7 @@ export const COUNTDOWN_COMPOSITE: CompositeTypeDef = {
   type: 'countdown',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', timer: 'logic' },
+  uniqueTriggerBase: 'countdown',
   demo: () => ({ timer: demoTimer() }),
   settings: [
     {
@@ -2221,6 +2231,7 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
   type: 'subathon',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  uniqueTriggerBase: 'subathon',
   // Time was added (a second's slack for the clocks).
   states: {
     changed: (now, before) => {

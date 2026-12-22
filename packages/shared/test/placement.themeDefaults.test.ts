@@ -3,8 +3,8 @@
  * the project's themes name for its type; without one it stays the built-in.
  */
 import { describe, it, expect } from 'vitest';
-import type { Theme } from '@vspark/shared/looks';
-import { withThemeDefaults } from '../src/components/editor/composites/compositeModel';
+import type { Theme } from '../src/looks';
+import { withThemeDefaults } from '../src/placement';
 
 const theme = (defaults: Theme['defaults']): Theme => ({
   id: 't',

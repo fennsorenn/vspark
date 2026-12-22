@@ -45,7 +45,8 @@
       "@vspark/shared/mediaPlayback": ["../shared/src/mediaPlayback.ts"],
       "@vspark/shared/audioOutput": ["../shared/src/audioOutput.ts"],
       "@vspark/shared/videoOutput": ["../shared/src/videoOutput.ts"],
-      "@vspark/shared/looks": ["../shared/src/looks.ts"]
+      "@vspark/shared/looks": ["../shared/src/looks.ts"],
+      "@vspark/shared/placement": ["../shared/src/placement.ts"]
     }
   },
   "include": ["src"]

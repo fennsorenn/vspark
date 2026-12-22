@@ -32,6 +32,7 @@
     "./actions": "./src/actions.ts",
     "./composites": "./src/composites.ts",
     "./looks": "./src/looks.ts",
+    "./placement": "./src/placement.ts",
     "./variables": "./src/variables.ts",
     "./visemes": "./src/visemes.ts"
   },

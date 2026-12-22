@@ -409,6 +409,12 @@ export function buildToolSpecs(): ToolSpec[] {
         const body: Record<string, unknown> = {
           payload,
           projectId: a.projectId,
+          // A library preset is placed as new (unique names, the project
+          // themes' looks), as the editor's palette does; a project preset
+          // is the user's own and keeps what it has.
+          ...(presetId.startsWith('builtin:') || presetId.startsWith('plugin:')
+            ? { place: true }
+            : {}),
         };
         for (const k of [
           'rootSceneNodeId',
