@@ -542,9 +542,10 @@ export interface SignalTypeMap {
    */
   Account: string;
   /**
-   * Payload emitted by `spawn_clip`. Carries the ids of the ephemeral entity
-   * that was cloned and the ephemeral clip duplicate now playing on it, plus
-   * which kind of entity was spawned. `set_*_param` nodes accept a
+   * Payload emitted by `spawn_clip`. Carries the id of the spawned copy (the
+   * `spawn` document's id, in both fields: the clip that runs on the copy is
+   * its source's, and the spawn is that run), plus which kind of entity was
+   * spawned. `set_*_param` nodes accept a
    * `Event<SpawnRef>` on a `spawnRef` input to retarget the call to the
    * tmp entity for that fire. See dev-notes/modules/spawn.md.
    */

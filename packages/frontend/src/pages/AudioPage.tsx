@@ -19,6 +19,7 @@ import { audioRouteId, type AudioRouteDoc } from '@vspark/shared/audioOutput';
 import { useAudioOutput, useElementSink } from '../audio/output';
 import { useSoundCues } from '../mesh/soundCues';
 import { useComposeLayers } from '../mesh/compose';
+import { useWithSpawns } from '../mesh/spawns';
 import { useSceneNodes } from '../mesh/nodes';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
@@ -180,8 +181,9 @@ export function AudioPage() {
     routeId,
     (c) => c.get(routeId)
   );
-  const layers = useComposeLayers();
-  const nodes = useSceneNodes();
+  // Spawned copies play their media too (mesh/spawns.ts).
+  const layers = useWithSpawns('compose_layer', useComposeLayers());
+  const nodes = useWithSpawns('scene_node', useSceneNodes());
   const assets = useAssets();
   const entities =
     media && route ? audioEntities(route.scenes, layers, nodes, assets) : [];

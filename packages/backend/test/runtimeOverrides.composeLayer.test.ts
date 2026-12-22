@@ -11,7 +11,10 @@ import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
 import { resetBackendMesh } from '../src/mesh/index.js';
 import { overrideCollection, overrideKey } from '../src/mesh/runtime.js';
-import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
+import {
+  RuntimeOverrideManager,
+  runtimeOverrideManager,
+} from '../src/runtime_overrides/manager.js';
 import { SpawnManager } from '../src/spawn/manager.js';
 
 describe('runtime overrides on compose layers', () => {
@@ -63,13 +66,19 @@ describe('runtime overrides on compose layers', () => {
         .post(`/api/compose-scenes/${cs.id}/layers`)
         .send({ kind: 'text', name: 'Caption', config: { content: 'x' } })
     ).body.data;
-    // The clone is private; its scene id is what the override bus is seeded
-    // with for the spawned copy (it is in no table to look up).
-    const clone = (
-      new SpawnManager() as unknown as {
-        _cloneComposeLayer(id: string, tmp: string): { sceneId: string } | null;
-      }
-    )._cloneComposeLayer(layer.id, '__spawn:t');
-    expect(clone?.sceneId).toBe(cs.id);
+    const clip = (
+      await request(app)
+        .post(`/api/compose-layers/${layer.id}/track-clips`)
+        .send({ name: 'Fly' })
+    ).body.data;
+    // The copy is in no table to look up: the override bus is seeded with the
+    // spawn's scene, so an override on the copy lands.
+    const ref = new SpawnManager().spawn(clip.id)!;
+    runtimeOverrideManager.set('compose_layer', ref.tmpNodeId, 'opacity', 0.5);
+    expect(
+      overrideCollection()!.get(
+        overrideKey('compose_layer', ref.tmpNodeId, 'opacity')
+      )?.value
+    ).toBe(0.5);
   });
 });

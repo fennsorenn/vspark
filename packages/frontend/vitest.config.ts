@@ -28,6 +28,7 @@ export default defineConfig({
         find: '@vspark/shared/clipPlayback',
         replacement: shared('clipPlayback.ts'),
       },
+      { find: '@vspark/shared/spawn', replacement: shared('spawn.ts') },
       {
         find: '@vspark/shared/idMap',
         replacement: shared('idMap.ts'),

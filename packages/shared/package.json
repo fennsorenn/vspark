@@ -24,6 +24,7 @@
     "./models": "./src/models.ts",
     "./fracIndex": "./src/fracIndex.ts",
     "./clipPlayback": "./src/clipPlayback.ts",
+    "./spawn": "./src/spawn.ts",
     "./mediaPlayback": "./src/mediaPlayback.ts",
     "./audioOutput": "./src/audioOutput.ts",
     "./videoOutput": "./src/videoOutput.ts",

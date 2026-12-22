@@ -39,10 +39,9 @@
  *
  * Containment parent is the TARGET, so the existing scene-subtree grants route
  * overrides cross-type — the same trick track clips use to ride a scene grant.
- * A spawned tmp entity has no `scene_node` document to hang off, so its
- * overrides get no parent; tabs subscribe by rtype and receive them regardless,
- * and only grant-routed collab/share delivery is affected (which never carried
- * tmp ids anyway).
+ * A spawned copy's overrides target the spawn's id, and the containment index
+ * keys by id across rtypes, so they hang off the `spawn` document (which hangs
+ * off its source's scene) and ride the same scene grants.
  */
 import type { Collection, MeshBlobs, MeshPeer } from '@vspark/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';

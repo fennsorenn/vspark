@@ -66,6 +66,7 @@ import {
   useElementState,
 } from '../../lib/feedTemplate';
 import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
+import { useWithSpawns } from '../../mesh/spawns';
 import {
   useFeedFields,
   useRuntimeOverrides,
@@ -1146,11 +1147,13 @@ function Siblings({
 }
 
 export function ComposeLayerStack({
-  layers,
+  layers: docs,
   assets,
   includeChain = [],
   mode = 'editor',
 }: ComposeLayerStackProps) {
+  // Spawned copies of these layers are drawn with them (mesh/spawns.ts).
+  const layers = useWithSpawns('compose_layer', docs);
   // Build the parent→children map for hierarchical rendering. A layer roots the
   // stack when it has no parent OR its parent isn't part of this layer set
   // (e.g. the parent is the compose_scene row, or a dangling/cross-scene

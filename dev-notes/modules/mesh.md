@@ -868,8 +868,8 @@ concern by [grant delivery](#subscriptions-and-grant-delivery).
   files, written only by the server — see
   [asset-management.md](asset-management.md)). The runtime collections
   (`runtime_override`, `data_field`, `media_control`, `server_status`,
-  `runtime_variable`) get `{ read: true }` where they are created. `node_stream`
-  and `runtime_control` get none — they are server-to-server only. There is no
+  `runtime_variable`, `spawn`) get `{ read: true }` where they are created.
+  `node_stream` gets none — it is server-to-server only. There is no
   blanket grant and no collection flag standing in for one.
 - Collab scenes (`mesh/collab.ts`): the author grants the mounting peer RUCD on
   the scene subtree, one way. Object shares (`mesh/shares.ts`): the owner
@@ -1676,7 +1676,7 @@ lost to its own copy of the document.
 - `packages/backend/src/mesh/index.ts` — backend bindings, hydration, persistence.
 - `packages/mesh/src/grants.ts` — `GrantStore`, `readScope` / `projectValue` / `projectOp`, `grantOverlapsSubscription`.
 - `packages/mesh/src/channels.ts` — the four built-in channels.
-- `packages/backend/src/mesh/streams.ts` — `node_stream` and `runtime_control` collections (server-to-server only); collab live-ops bridging helpers.
+- `packages/backend/src/mesh/streams.ts` — the `node_stream` collection (server-to-server only); collab live-ops bridging helpers. (The `runtime_control` collection was removed with the spawn relay, 2026-12-22; see [spawn.md](spawn.md).)
 - `packages/backend/src/mesh/runtime.ts` — the `runtime_override`, `data_field` and `media_control` collections. Registered from `initBackendMesh` so a mesh peer cannot exist without them.
 - `packages/backend/src/mesh/status.ts` — the `server_status` collection and its `publishStatus` / `publishTracking` / `clearStatus` / `clearStatusOf` helpers.
 - `packages/backend/src/mesh/variables.ts` — the `runtime_variable` collection (short-lived graph variables); read/write through `variables/store.ts`.

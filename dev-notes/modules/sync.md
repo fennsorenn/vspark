@@ -128,7 +128,6 @@ The `'sync'`-envelope bindings for `behavior`, `camera_effect`, `compose_layer`,
 **Still on legacy WS kinds (transport-level):**
 
 - **Live pose pipeline** — `vmc_pose` / `vmc_blendshapes` / `ik_targets` still emit their legacy kinds at ~60–90 Hz; the stream rtypes are registered but `sync.stream.publish` is not yet on the hot path (deferred until runtime-verifiable).
-- **Spawn manager** — still emits `node_added` / `compose_layer_added` / `track_clip_added` (and removals) inline with full data, so those legacy handlers are **kept** even for the migrated document types. See [spawn.md](spawn.md).
 - **Runtime overrides** and **data channels** are mesh collections on the `runtime` channel (`runtime_override`, `data_field`); their old `runtime_override_*` / `data_channel_*` messages are gone.
 
 ## Deferred / not yet done
@@ -146,7 +145,7 @@ The `'sync'`-envelope bindings for `behavior`, `camera_effect`, `compose_layer`,
 - [data-channels.md](data-channels.md) — the data-channel bus, the other future `field` resource.
 - [track-clips.md](track-clips.md) — track-clip overrides; the clip layer the compositor folds (clip wins on overlap).
 - [compose.md](compose.md) — compose-layer CRUD now flows through sync; updates/reorder stay on legacy kinds.
-- [spawn.md](spawn.md) — why the legacy `*_added`/`*_removed` handlers are kept.
+- [spawn.md](spawn.md) — spawned copies are runtime `spawn` documents (no WS kinds).
 
 ## Files
 

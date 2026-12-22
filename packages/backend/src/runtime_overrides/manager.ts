@@ -51,8 +51,8 @@ export type RuntimePersistFn = (
 
 export class RuntimeOverrideManager {
   private _persist: RuntimePersistFn | null = null;
-  /** targetId → sceneId, for targets with no row of their own (spawned tmp
-   *  entities). Kept only so `clear` can still find them — see registerTarget. */
+  /** targetId → sceneId, for targets with no row of their own (spawned
+   *  copies). Kept only so `clear` can still find them — see registerTarget. */
   private readonly _sceneByTarget = new Map<string, string>();
 
   init(persist?: RuntimePersistFn | null): void {
@@ -60,13 +60,11 @@ export class RuntimeOverrideManager {
   }
 
   /** Pre-register a (target → scene) mapping for an entity with no database
-   *  row. Used by SpawnManager for tmp entities. Safe to call repeatedly.
+   *  row. Used by SpawnManager for spawned copies. Safe to call repeatedly.
    *
-   *  A spawned entity is not a mesh document either, so its overrides get no
-   *  containment parent and reach tabs by rtype subscription rather than by
-   *  scene grant. That is the same reach they had over the old `/ws`
-   *  broadcast; only collab/share routing (which never carried tmp ids) is
-   *  narrower. */
+   *  An override on a copy names the spawn's id as its target; the containment
+   *  index keys by id across rtypes, so it hangs off the `spawn` document and,
+   *  through it, the source's scene — a collab grant on the scene carries it. */
   registerTarget(targetId: string, sceneId: string): void {
     this._sceneByTarget.set(targetId, sceneId);
   }

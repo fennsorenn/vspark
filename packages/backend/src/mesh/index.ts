@@ -90,6 +90,7 @@ import {
   pluginAccountLifecycle,
 } from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
+import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
 import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
 import {
   persistentVariableId,
@@ -903,6 +904,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshLibrary(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
+  initMeshSpawns(peer);
   initAudioOutput(peer);
   initVideoOutput(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
@@ -941,6 +943,7 @@ export function resetBackendMesh(): void {
   resetMeshLibrary();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
+  resetMeshSpawns();
   resetAudioOutput();
   resetVideoOutput();
 }
