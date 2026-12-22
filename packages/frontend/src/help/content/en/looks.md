@@ -87,16 +87,32 @@ then `width: calc(var(--p) * 100%)`. Everything inside the function is drawn
 again four times a second, so put only the part that moves inside it: the
 title, the cover and the rest stay outside.
 
+### Idle content {#idle}
+
+`<${State} idle=${!spotifyNowPlaying.isPlaying} />` tells the element its
+content is idle (here: the song is paused). It draws nothing. While idle,
+the whole element — frame included — fades to its **When idle** opacity
+(see *When idle* in the layers help), and the element and its frame carry
+`data-idle`, so a frame's CSS can react too: `:scope[data-idle] .title {
+opacity: .5; }`.
+
 ## The Looks dock {#dock}
 
 The **Looks** tab of the bottom dock lists your project's themes, each with
 its looks, and below them the built-in looks. A theme's looks are grouped by
 what they are for — frames, text, images and each widget type get their own
-row. Click a theme or a look to edit it on the right; select a layer again to
-get its settings back.
+section; a plugin's widgets carry the plugin's name ("Spotify · Now
+playing"). Click a section's title to fold it away; the dock remembers which
+ones are folded.
+
+Each look is a card with a small preview: a frame around a sample picture,
+text or an image in the look, a widget with its demo data inside the frame
+the look is made for. Previews stand still until you point at them, then
+they move. Click a card to edit the look on the right; select a layer again
+to get its settings back.
 
 A theme can bring looks for a plugin's widgets (for example a *Now playing*
-for Spotify). Without that plugin they stay in the theme, in a row marked
+for Spotify). Without that plugin they stay in the theme, in a section marked
 **plugin not installed**; once the plugin is installed they work and its
 widgets can use them.
 
@@ -166,6 +182,11 @@ A look has a name, the theme it belongs to, its **values**, its
 - **Edit variables** adds or removes variables, sets their type and lets a
   variable **follow a theme value**.
 - The **CSS** and **Template** work as described under *Your own code*.
+- **Frame** (not on frame looks) names the frame the look is made for:
+  **No preference**, **None** (the look is meant to stand without a frame),
+  or a frame look. Below it you fill in that frame's values for this look —
+  for example the window title. Elements whose frame is **From look** wear
+  it; see *Frames on elements* in the layers help.
 
 Built-in looks can't be changed: **Duplicate into my looks** makes an
 editable copy.

@@ -3,7 +3,9 @@
   "picker": {
     "custom": "Eigenes (eigener Code)",
     "none": "Keiner",
-    "builtin": "Mitgeliefert"
+    "builtin": "Mitgeliefert",
+    "fromLook": "Vom Design",
+    "fromLookNamed": "{{frame}} (vom Design)"
   },
   "builtin": {
     "frame": {
@@ -103,7 +105,8 @@
     "newLookName": "Neuer {{kind}}",
     "lookTip": "{{kind}}-Design — klicken zum Bearbeiten, auf ein Element ziehen, um es zu verwenden",
     "ownThemeName": "Meine Designs",
-    "newLookTip": "Diesem Theme ein Design einer Art hinzufügen"
+    "newLookTip": "Diesem Theme ein Design einer Art hinzufügen",
+    "sampleText": "Beispieltext"
   },
   "kind": {
     "frame": "Rahmen",
@@ -181,7 +184,11 @@
     "defaultsFrame": "Rahmen",
     "defaultsLookOf": "Design eines neuen Widgets „{{name}}“",
     "defaultsFrameOf": "Rahmen um ein neues Widget „{{name}}“",
-    "defaultsNoFrame": "3D-Widgets haben keinen Rahmen"
+    "defaultsNoFrame": "3D-Widgets haben keinen Rahmen",
+    "frame": "Rahmen",
+    "frameLook": "Rahmen",
+    "frameNoPref": "Keine Vorgabe",
+    "frameTip": "Der Rahmen, für den dieses Design gemacht ist. Elemente, deren Rahmen auf „Vom Design“ steht, tragen ihn; die Werte darunter füllen den Rahmen aus."
   },
   "remove": {
     "title": "Noch in Verwendung",

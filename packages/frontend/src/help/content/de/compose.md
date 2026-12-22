@@ -252,9 +252,15 @@ und runde Ecken schneiden ihn ab.
 - In den Einstellungen der Ebene wählt **Rahmen** das Rahmen-Design
   (**Keiner** entfernt ihn). Die Werte und **Code bearbeiten** funktionieren
   wie bei einer Rahmen-Ebene (siehe [Rahmen](#frames)).
+- **Vom Design** trägt den Rahmen, für den das Design des Elements gemacht ist,
+  angezeigt etwa als „Panel (vom Design)“ oder „Keiner (vom Design)“. Wechselst
+  du das Design, wechselt der Rahmen mit. Die Werte, die das Design ausfüllt,
+  erscheinen blasser; eigene Werte setzt du darüber. Wählst du selbst einen
+  Rahmen, bleibt er, egal welches Design.
 - Neue Elemente starten mit dem Rahmen, den deine Themes für ihre Art nennen –
   zum Beispiel Bilder mit Holzrahmen, Videos ohne. Das legst du unter den
   **Standards** eines Themes fest (siehe **Designs & Themes** in der Hilfe).
+  Nennt kein Theme einen, starten neue Elemente mit **Vom Design**.
 - Halte beim Ablegen eines Bildes, Videos oder einer Palettenkachel **Alt**
   gedrückt, um es ohne seinen Standardrahmen einzufügen.
 - Rechtsklick auf eine Ebene im Baum bietet **Rahmen ▸** (Design wählen) und
@@ -263,6 +269,20 @@ und runde Ecken schneiden ihn ab.
   oder in der Vorschau, um es damit einzurahmen.
 
 Ein kleines Rahmen-Symbol im Baum zeigt, welche Elemente einen Rahmen tragen.
+
+## Im Leerlauf {#element-idle}
+
+Ein Feed kann sagen, dass sein Inhalt ruht – ein Song-Widget etwa, während
+der Song pausiert. Das Element blendet dann ab, sein Rahmen mit, und tritt
+zurück, bis wieder etwas passiert.
+
+- **Deckkraft** ist, wie sichtbar das Element im Leerlauf bleibt (40 %, wenn
+  du nichts änderst).
+- **Übergang (s)** ist, wie lange das Ab- und Einblenden dauert.
+
+Was als Leerlauf zählt, legt das Design des Feeds fest (siehe *Ruhender
+Inhalt* in der Hilfe **Designs & Themes**); wie das Element es zeigt, stellst
+du hier ein, pro Element.
 
 ## Textdesigns {#text-looks}
 

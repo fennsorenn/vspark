@@ -95,6 +95,18 @@ export interface Look {
   nameKey?: string;
   /** A look from a theme file: its id there (an update matches by it). */
   sourceId?: string;
+  /** The frame the look is made for (not on frame looks). Absent or null:
+   *  no preference; `look: null`: meant to have no frame. An element whose
+   *  frame is "From look" wears it (user decision 2026-12-21). */
+  frame?: LookFrame | null;
+}
+
+/** The frame a look names: a frame look (its id, or in a theme file its
+ *  source id) and values for it, or `look: null` for none. */
+export interface LookFrame {
+  look: string | null;
+  /** Values for the frame look's variables (null: removed). */
+  vars?: Record<string, VarValue>;
 }
 
 /** A preset a theme carries (shown in the Preset library under the theme's
@@ -128,6 +140,8 @@ export interface ThemeFile {
     css: string;
     vars: VarDecls;
     order?: string;
+    /** The look's frame; `look` is a source id here. */
+    frame?: LookFrame | null;
   }[];
   presets: Record<string, ThemePreset>;
   /** The files in the zip, by the id they had where the theme was exported.
@@ -1046,10 +1060,76 @@ export function canHaveFrame(kind: string): boolean {
 }
 
 /** The frame an element carries: a frame look, or (Custom, `id` null) its
- *  own code. Stored at `config.frame`; null: no frame. */
+ *  own code, or (`fromLook`) the frame its look names. Stored at
+ *  `config.frame`; null: no frame. */
 export interface ElementFrame extends LookRef {
   template?: string;
   css?: string;
+  /** Wear the frame the element's look names (`Look.frame`), with `vars` as
+   *  the element's own values over the look's (user decision 2026-12-21).
+   *  `id` is null and means nothing then. */
+  fromLook?: boolean;
+}
+
+/** A frame default slot's value for "From look": new elements wear the
+ *  frame their look names. */
+export const FROM_LOOK = '@look';
+
+/** An element frame that follows the element's look. */
+export function fromLookFrame(): ElementFrame {
+  return { id: null, fromLook: true, vars: {} };
+}
+
+/** The frame look `ref` points at: by id, else by source id (a look's
+ *  `frame` read from a theme file), the same theme's first. */
+export function findFrameLook(
+  ref: string | null | undefined,
+  looks: readonly Look[],
+  themeId?: string | null
+): Look | undefined {
+  if (!ref) return undefined;
+  const byId = findLook(ref, looks);
+  if (byId) return byId.kind === 'frame' ? byId : undefined;
+  const bySource = looks.filter(
+    (l) => l.kind === 'frame' && l.sourceId === ref
+  );
+  return bySource.find((l) => l.themeId === themeId) ?? bySource[0];
+}
+
+/** The frame a look names, resolved: the frame look (with the look's values
+ *  for it as its own, so they show as the look's), or null for none (also
+ *  when the look names no frame, or one that is gone). */
+export function lookFrameOf(
+  look: Look | undefined,
+  looks: readonly Look[]
+): Look | null {
+  const lf = look?.frame;
+  if (!lf || !lf.look) return null;
+  const frame = findFrameLook(lf.look, looks, look!.themeId);
+  if (!frame) return null;
+  const set = Object.entries(lf.vars ?? {}).filter(
+    ([k, v]) => v !== null && v !== undefined && frame.vars[k]
+  );
+  if (!set.length) return frame;
+  const vars: VarDecls = { ...frame.vars };
+  for (const [k, v] of set) vars[k] = { ...vars[k]!, value: v };
+  return { ...frame, vars };
+}
+
+/** What an element's frame draws: a "From look" frame resolved through the
+ *  element's look (`contentLook`, its `config.look`), others as they are.
+ *  `look` is the frame look to draw with (carrying the content look's
+ *  values for it), undefined for Custom; null overall: no frame. */
+export function resolveElementFrame(
+  frame: ElementFrame | null,
+  contentLook: LookRef | undefined,
+  looks: readonly Look[]
+): { frame: ElementFrame; look: Look | undefined } | null {
+  if (!frame) return null;
+  if (!frame.fromLook) return { frame, look: findLook(frame.id, looks) };
+  const look = lookFrameOf(findLook(contentLook?.id, looks), looks);
+  if (!look) return null;
+  return { frame: { id: look.id, vars: frame.vars ?? {} }, look };
 }
 
 /** The theme-defaults key of an element kind's frame (`image_frame`). Keys
@@ -1084,7 +1164,12 @@ export function defaultFrameFor(
   themes: readonly Theme[]
 ): ElementFrame | null {
   if (!canHaveFrame(kind)) return null;
-  const id = defaultLookFor(frameSlotKey(kind), themes, null);
+  return slotFrame(defaultLookFor(frameSlotKey(kind), themes, FROM_LOOK));
+}
+
+/** A frame default slot's value as the frame a new element starts with. */
+function slotFrame(id: string | null): ElementFrame | null {
+  if (id === FROM_LOOK) return fromLookFrame();
   return id ? { id, vars: {} } : null;
 }
 
@@ -1329,8 +1414,7 @@ export function defaultWidgetFrameFor(
 ): ElementFrame | null {
   const def = COMPOSITE_TYPES[type];
   if (!def || !widgetTakesFrame(def)) return null;
-  const id = defaultLookFor(frameSlotKey(type), themes, null);
-  return id ? { id, vars: {} } : null;
+  return slotFrame(defaultLookFor(frameSlotKey(type), themes, FROM_LOOK));
 }
 
 export function unregisterWidgetLooks(type: string): void {

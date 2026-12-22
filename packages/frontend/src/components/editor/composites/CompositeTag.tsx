@@ -1,8 +1,9 @@
 /**
  * The small "composite" tag shown on a composite in the create palette and on
- * its root row in the scene / compose tree. Composites sit with the base 3D
- * objects and 2D layers; this tag is what tells them apart (decided, user
- * 2026-11-08).
+ * its root row in the scene tree. Composites sit with the base 3D objects and
+ * 2D layers; this tag is what tells them apart (decided, user 2026-11-08).
+ * The layer list shows no tag (decided, user 2026-12-21: it takes too much
+ * space, and most users don't care about the difference).
  */
 import { useTranslation } from 'react-i18next';
 

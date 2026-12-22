@@ -6,8 +6,13 @@
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LookRef, ResolvedVar, VarValue } from '@vspark/shared/looks';
-import { LookPicker } from './LookPicker';
+import type {
+  Look,
+  LookRef,
+  ResolvedVar,
+  VarValue,
+} from '@vspark/shared/looks';
+import { LookPicker, type LookPickerFromLook } from './LookPicker';
 import { LookVarsEditor } from './LookVarsEditor';
 import { useEffectiveLook } from './LookView';
 import { HelpButton } from '../../help/HelpButton';
@@ -68,6 +73,8 @@ export function LookSection({
   extra,
   onNone,
   onSaveAsLook,
+  fromLook,
+  lookOverride,
 }: {
   kind: string;
   lookRef: LookRef | undefined;
@@ -87,9 +94,14 @@ export function LookSection({
   /** Save what the element shows as a new look (in the project's own theme)
    *  and switch the element to it. */
   onSaveAsLook?: () => void;
+  /** Offer "From look" (an element's frame; LookPicker). */
+  fromLook?: LookPickerFromLook;
+  /** Draw `lookRef` with this look (a frame carrying its element's look's
+   *  values). */
+  lookOverride?: Look;
 }) {
   const { t } = useTranslation('looks');
-  const eff = useEffectiveLook(lookRef, own, name);
+  const eff = useEffectiveLook(lookRef, own, name, lookOverride);
   const none = !!onNone && !lookRef;
   const custom = !eff.look && !none;
   const [codeOpen, setCodeOpen] = useState(false);
@@ -107,6 +119,7 @@ export function LookSection({
           onPick={onPick}
           none={none}
           onNone={onNone}
+          fromLook={fromLook}
         />
         <HelpButton topic="looks" anchor="sources" tip={t('help')} />
       </div>

@@ -38,9 +38,11 @@ import {
   canHaveFrame,
   type LookRef,
 } from '@vspark/shared/looks';
-import { elementFrameOf } from './elementFrame';
+import { drawnElementFrame } from './elementFrame';
 import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
 import { LookView, useLookCode } from '../looks/LookView';
+import { useLooks } from '../../mesh/looks';
+import { idleOf } from './elementIdle';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
@@ -49,8 +51,10 @@ import { Camera } from 'lucide-react';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
 import {
   compileTemplate,
+  ElementStateContext,
   FeedContent,
   FeedErrorBoundary,
+  useElementIdle,
 } from '../../lib/feedTemplate';
 import { useComposeLayers } from '../../mesh/compose';
 import { useFeedFields, useRuntimeOverrides } from '../../mesh/runtime';
@@ -376,7 +380,9 @@ function AudioLayer({
 }
 
 /** An element's content inside its frame (`config.frame`, none: a plain
- *  root). */
+ *  root). Its content may say it is idle (a template's `State`): the box,
+ *  frame included, then carries `data-idle` (on the frame's root too, for
+ *  its CSS) and fades to the element's "When idle" opacity (elementIdle). */
 function FramedContent({
   layer,
   children,
@@ -384,13 +390,37 @@ function FramedContent({
   layer: ComposeLayerRecord;
   children: ReactNode;
 }) {
-  const frame = elementFrameOf(layer);
+  const looks = useLooks();
+  const drawn = useMemo(() => drawnElementFrame(layer, looks), [layer, looks]);
+  const frame = drawn?.frame;
+  const { idle, sink } = useElementIdle();
+  const when = idleOf(layer.config);
   return (
-    <LookView lookRef={frame ?? undefined} own={frame ?? {}} name={layer.name}>
-      {children}
-    </LookView>
+    <div
+      data-idle={idle ? '' : undefined}
+      style={{
+        width: '100%',
+        height: '100%',
+        opacity: idle ? when.opacity : 1,
+        transition: `opacity ${when.fade}s`,
+      }}
+    >
+      <ElementStateContext.Provider value={sink}>
+        <LookView
+          lookRef={frame}
+          own={frame ?? {}}
+          name={layer.name}
+          lookOverride={drawn?.look}
+          rootData={idle ? IDLE_DATA : undefined}
+        >
+          {children}
+        </LookView>
+      </ElementStateContext.Provider>
+    </div>
   );
 }
+
+const IDLE_DATA = { 'data-idle': '' };
 
 /** Where the cut-out's inside (its `[data-cutout-inside]` box) sits in its
  *  frame's root, in px of the root's own (untransformed) layout; null when
@@ -432,7 +462,7 @@ function CutoutFrame({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const owner = useRef({}).current;
-  const framed = !!elementFrameOf(layer);
+  const framed = !!drawnElementFrame(layer, useLooks());
   const id = layer.id;
 
   const measure = () => {

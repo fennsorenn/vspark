@@ -13,6 +13,7 @@ import type { BlobRef } from '@vspark/mesh';
 import {
   THEME_FILE_EXT,
   type Look,
+  type LookFrame,
   type Theme,
   type ThemeFile,
   type ThemePreset,
@@ -171,11 +172,42 @@ export function themeFileOf(
         css: l.css,
         vars: liveDecls(l.vars),
         ...(l.order ? { order: l.order } : {}),
+        ...(l.frame ? { frame: frameForFile(l.frame, looks) } : {}),
       })),
       presets,
       assets: owned,
     },
     assetIds: [...assets],
+  };
+}
+
+/** A look's frame in a theme file: the frame look by its source id (a look
+ *  of another theme too, found by it while that theme is in the project),
+ *  without removed values. */
+function frameForFile(f: LookFrame, looks: readonly Look[]): LookFrame {
+  const target = f.look ? looks.find((l) => l.id === f.look) : undefined;
+  const vars = Object.fromEntries(
+    Object.entries(f.vars ?? {}).filter(([, v]) => v !== null)
+  );
+  return {
+    look: target ? target.sourceId || target.id : f.look,
+    ...(Object.keys(vars).length ? { vars } : {}),
+  };
+}
+
+/** A look's frame from a theme file: a frame of the same file by its id in
+ *  the project; another one stays a source id (found by it when drawn). An
+ *  update writes the values the file drops as removed. */
+function frameFromFile(
+  f: LookFrame | null | undefined,
+  idOf: ReadonlyMap<string, string>,
+  prev: LookFrame | null | undefined
+): LookFrame | null {
+  if (!f) return null;
+  const vars = f.vars ?? {};
+  return {
+    look: f.look ? (idOf.get(f.look) ?? f.look) : null,
+    vars: prev?.vars ? withRemoved(vars, prev.vars) : { ...vars },
   };
 }
 
@@ -205,6 +237,7 @@ export interface ThemeImportPlan {
     create: boolean;
     look: Pick<Look, 'kind' | 'name' | 'template' | 'css' | 'sourceId'> & {
       vars: VarDecls;
+      frame: LookFrame | null;
     };
   }[];
   /** Looks of the updated theme the file no longer has. */
@@ -247,9 +280,15 @@ export function planThemeImport(
         css: fl.css ?? '',
         sourceId: fl.sourceId,
         vars: have ? withRemoved(vars, have.vars) : vars,
+        frame: null,
       },
     });
   }
+  // Frames point at looks of the same file: map them once every id is known.
+  fileLooks.forEach((fl, i) => {
+    const have = bySource.get(fl.sourceId);
+    planned[i]!.look.frame = frameFromFile(fl.frame, idOf, have?.frame);
+  });
   const removed = mine
     .filter((l) => !idOf.has(l.sourceId || l.id))
     .map((l) => l.id);

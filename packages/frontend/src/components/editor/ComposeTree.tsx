@@ -39,15 +39,23 @@ import {
 } from './dnd';
 import {
   applyLookToLayer,
+  contentLookOf,
   elementFrameOf,
+  drawnElementFrame,
   pickElementFrame,
   setElementFrame,
   takesFrameLook,
 } from './elementFrame';
 import { looksNow, themesNow, useLooks } from '../../mesh/looks';
-import { canHaveFrame, findLook, looksForPicker } from '@vspark/shared/looks';
+import {
+  canHaveFrame,
+  findLook,
+  fromLookFrame,
+  lookFrameOf,
+  looksForPicker,
+} from '@vspark/shared/looks';
 import { Frame as FrameIcon } from 'lucide-react';
-import { useLookName } from '../looks/LookPicker';
+import { useFromLookLabel, useLookName } from '../looks/LookPicker';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt, useChoose, useConfirm } from '../DialogProvider';
 import { LAYER_KIND_ICON } from '../icons';
@@ -65,7 +73,6 @@ import {
   partDeleteBlocked,
   refusePartMove,
 } from '../../mesh/composites';
-import { CompositeTag } from './composites/CompositeTag';
 import { assetNow } from '../../mesh/assets';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
@@ -323,10 +330,12 @@ function LayerRow({
   const selectComposeLayer = useEditorStore((s) => s.selectComposeLayer);
   const selectNode = useEditorStore((s) => s.selectNode);
   const lookName = useLookName();
+  const fromLookLabel = useFromLookLabel();
   const { t: tl } = useTranslation('looks');
   const looks = useLooks();
-  const frame = elementFrameOf(layer);
-  const frameLook = frame ? findLook(frame.id, looks) : undefined;
+  const drawn = drawnElementFrame(layer, looks);
+  const frame = drawn?.frame;
+  const frameLook = drawn?.look;
   const [dropPos, setDropPos] = useState<DropZone | null>(null);
 
   // Siblings in display order (front-first), used for drag-reorder.
@@ -547,6 +556,15 @@ function LayerRow({
           onClick: () => pickElementFrame(layer, l.id, looks),
         }))
       );
+      frameItems.unshift({
+        kind: 'item',
+        label:
+          (current?.fromLook ? '✓ ' : '') +
+          fromLookLabel(
+            lookFrameOf(findLook(contentLookOf(layer)?.id, looks), looks)
+          ),
+        onClick: () => setElementFrame(layer.id, fromLookFrame()),
+      });
       items.push({
         kind: 'submenu',
         label: t('tree.ctx.frame'),
@@ -804,7 +822,6 @@ function LayerRow({
         >
           {label}
         </span>
-        {isCompositeRoot('compose_layer', layer.id) && <CompositeTag />}
         {frame && (
           <span
             className="vs-layer-frame-marker"

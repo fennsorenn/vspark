@@ -11,11 +11,14 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
+  ChevronRight,
   GripVertical,
   Plus,
   Upload,
@@ -51,6 +54,11 @@ import { useListSelection } from '../../hooks/useListSelection';
 import { meshBatch } from '../../mesh/peer';
 import { ContextMenu, type ContextMenuItem } from '../editor/ContextMenu';
 import { useKindLabel, useLookName } from './LookPicker';
+import { LookCard } from './LookCard';
+import { COMPOSITE_TYPES } from '@vspark/shared/composites';
+import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import type { PluginDoc } from '@vspark/shared/types';
+import { pluginForKind } from '../../plugins/loader';
 import { DND_LOOK } from '../editor/dnd';
 
 const chip = (selected: boolean): CSSProperties => ({
@@ -72,55 +80,130 @@ const iconBtn: CSSProperties = {
   display: 'flex',
 };
 
-/** The looks of theme `themeId` by kind: one list per kind (LOOK_KINDS
- *  order first, then other kinds by name), each in the theme's order. */
+const BASE_KINDS = ['frame', 'text', 'image'];
+
+/** Where kind `k` sorts: frames, text, images; then built-in widgets by
+ *  name; then plugins' widgets, by plugin; then kinds nobody registered (a
+ *  plugin not installed). */
+function kindKey(k: string): string {
+  const base = BASE_KINDS.indexOf(k);
+  if (base >= 0) return `0${base}`;
+  const def = COMPOSITE_TYPES[k];
+  if (!def) return `3${k}`;
+  return def.plugin ? `2${def.plugin}\u0000${k}` : `1${k}`;
+}
+
+/** The kinds of `looks` in the dock's order (kindKey). */
+export function sortKinds(kinds: Iterable<string>): string[] {
+  return [...new Set(kinds)].sort((a, b) =>
+    kindKey(a).localeCompare(kindKey(b))
+  );
+}
+
+/** The looks of theme `themeId` by kind: one list per kind (sortKinds),
+ *  each in the theme's order. */
 export function lookGroups(looks: readonly Look[], themeId: string): Look[][] {
   const own = looks
     .filter((l) => l.themeId === themeId)
     .sort((a, b) => ((a.order ?? '') < (b.order ?? '') ? -1 : 1));
-  const rank = (k: string) => {
-    const i = LOOK_KINDS.indexOf(k);
-    return i < 0 ? LOOK_KINDS.length : i;
-  };
-  const kinds = [...new Set(own.map((l) => l.kind))].sort(
-    (a, b) => rank(a) - rank(b) || a.localeCompare(b)
+  return sortKinds(own.map((l) => l.kind)).map((k) =>
+    own.filter((l) => l.kind === k)
   );
-  return kinds.map((k) => own.filter((l) => l.kind === k));
 }
 
-function LookChip({
-  look,
-  selected,
-  onPick,
-  onMenu,
+const COLLAPSED_KEY = 'vspark.looksDock.collapsed';
+
+/** Which kind sections of the dock are folded (`<theme id or builtin>:
+ *  <kind>`), kept across sessions. */
+function useCollapsed(): [Set<string>, (key: string) => void] {
+  const [set, setSet] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(COLLAPSED_KEY);
+      return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = (key: string) =>
+    setSet((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      } catch {
+        // Storage full or off: folding just isn't remembered.
+      }
+      return next;
+    });
+  return [set, toggle];
+}
+
+/** A kind's label in the dock: a plugin's widget with its plugin's name
+ *  ("Spotify · Now playing"). */
+function useSectionLabel(): (kind: string) => string {
+  const kindLabel = useKindLabel();
+  const { i18n } = useTranslation('looks');
+  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
+  return (kind) => {
+    const plugin = COMPOSITE_TYPES[kind]?.plugin;
+    if (!plugin) return kindLabel(kind);
+    const name =
+      pluginForKind(pluginDocs, `${plugin}_`, i18n.resolvedLanguage) ?? plugin;
+    return `${name} · ${kindLabel(kind)}`;
+  };
+}
+
+/** A foldable section of one kind's looks, as cards. */
+function KindSection({
+  label,
+  count,
+  collapsed,
+  onToggle,
+  children,
 }: {
-  look: Look;
-  selected: boolean;
-  /** A click: a plain one opens the look, Ctrl/Shift select (step 9). */
-  onPick: (e: React.MouseEvent) => void;
-  onMenu: (e: React.MouseEvent) => void;
+  label: string;
+  count: number;
+  collapsed: boolean;
+  onToggle: () => void;
+  children: ReactNode;
 }) {
-  const { t } = useTranslation('looks');
-  const name = useLookName();
   return (
-    <button
-      type="button"
-      className="vs-looks-look"
-      aria-selected={selected}
-      style={chip(selected)}
-      draggable
-      title={t('dock.lookTip', {
-        kind: t(`kind.${look.kind}`, { defaultValue: look.kind }),
-      })}
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = 'copy';
-        e.dataTransfer.setData(DND_LOOK, look.id);
-      }}
-      onClick={onPick}
-      onContextMenu={onMenu}
-    >
-      {name(look)}
-    </button>
+    <div className="vs-looks-kind-row">
+      <button
+        type="button"
+        className="vs-looks-kind-toggle"
+        aria-expanded={!collapsed}
+        onClick={onToggle}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          background: 'none',
+          border: 'none',
+          color: '#9a9a9a',
+          padding: '2px 0',
+          cursor: 'pointer',
+          fontSize: 11,
+          fontWeight: 600,
+        }}
+      >
+        {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+        {label}
+        <span style={{ color: '#666', fontWeight: 400 }}>{count}</span>
+      </button>
+      {!collapsed && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            padding: '6px 0 4px 17px',
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -192,8 +275,10 @@ export function LooksLibrary() {
     );
     editLook({ kind: 'look', id: look.id });
   };
-  const builtinKinds = [...new Set(BUILTIN_LOOKS.map((l) => l.kind))];
+  const builtinKinds = sortKinds(BUILTIN_LOOKS.map((l) => l.kind));
   const lookName = useLookName();
+  const sectionLabel = useSectionLabel();
+  const [collapsed, toggleCollapsed] = useCollapsed();
 
   // ── Several looks (multi-select step 9) ──────────────────────────────────
   // The chips in visual order: each theme's looks (one row per kind), then
@@ -323,18 +408,38 @@ export function LooksLibrary() {
       );
     return out;
   };
-  const chipFor = (l: Look) => (
-    <LookChip
+  const cardFor = (l: Look) => (
+    <LookCard
       key={l.id}
       look={l}
+      name={lookName(l)}
+      title={t('dock.lookTip', { kind: sectionLabel(l.kind) })}
       selected={
         sel.isSelected(l.id) ||
         (editing?.kind === 'look' && editing.id === l.id)
       }
       onPick={(e) => pick(e, l)}
       onMenu={(e) => openMenu(e, l)}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData(DND_LOOK, l.id);
+      }}
     />
   );
+  const section = (owner: string, kind: string, ls: Look[]) => {
+    const key = `${owner}:${kind}`;
+    return (
+      <KindSection
+        key={kind}
+        label={sectionLabel(kind)}
+        count={ls.length}
+        collapsed={collapsed.has(key)}
+        onToggle={() => toggleCollapsed(key)}
+      >
+        {ls.map(cardFor)}
+      </KindSection>
+    );
+  };
 
   return (
     <div
@@ -562,23 +667,7 @@ export function LooksLibrary() {
                 <ArrowDown size={13} />
               </button>
             </div>
-            {groups.map((group) => (
-              <div
-                key={group[0]!.kind}
-                className="vs-looks-kind-row"
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <span style={{ color: '#777', width: 110, fontSize: 11 }}>
-                  {kindLabel(group[0]!.kind)}
-                </span>
-                {group.map(chipFor)}
-              </div>
-            ))}
+            {groups.map((group) => section(theme.id, group[0]!.kind, group))}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <select
                 className="vs-looks-add-look"
@@ -602,22 +691,13 @@ export function LooksLibrary() {
       })}
 
       <div style={{ color: '#888', marginTop: 4 }}>{t('picker.builtin')}</div>
-      {builtinKinds.map((kind) => (
-        <div
-          key={kind}
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <span style={{ color: '#777', width: 110, fontSize: 11 }}>
-            {kindLabel(kind)}
-          </span>
-          {BUILTIN_LOOKS.filter((l) => l.kind === kind).map(chipFor)}
-        </div>
-      ))}
+      {builtinKinds.map((kind) =>
+        section(
+          'builtin',
+          kind,
+          BUILTIN_LOOKS.filter((l) => l.kind === kind)
+        )
+      )}
     </div>
   );
 }

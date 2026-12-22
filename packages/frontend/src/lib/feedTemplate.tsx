@@ -1,8 +1,12 @@
 import {
   Component,
+  createContext,
   createElement,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -21,6 +25,10 @@ import { TEXT_SANITIZE_OPTS } from './textSanitize';
 
 /** htm bound to React.createElement — JSX-ish templates with no build step. */
 export const html = htm.bind(createElement);
+
+/** Whether the time helpers (`Countdown`, `Progress`) keep ticking: a
+ *  still preview (a look card not hovered) draws them once. */
+export const FeedClockContext = createContext(true);
 
 /** Host-provided component for feed templates: renders a per-field HTML blob
  *  (e.g. the chat `html` field with emote <img>s) safely. Templates inject raw
@@ -98,11 +106,12 @@ export function Countdown({
       ? endsAt - (Date.now() / 1000 + skew)
       : frozen;
   const [, setTick] = useState(0);
+  const ticking = useContext(FeedClockContext);
   useEffect(() => {
-    if (!running || typeof endsAt !== 'number') return;
+    if (!ticking || !running || typeof endsAt !== 'number') return;
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
-  }, [running, endsAt]);
+  }, [ticking, running, endsAt]);
   if (typeof children === 'function') {
     const seconds = Math.max(0, left());
     const info: CountdownInfo = {
@@ -214,11 +223,12 @@ export function Progress({
 }) {
   const [, setTick] = useState(0);
   const playing = state?.isPlaying === true;
+  const ticking = useContext(FeedClockContext);
   useEffect(() => {
-    if (!playing) return;
+    if (!ticking || !playing) return;
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
-  }, [playing, state?.startedAt]);
+  }, [ticking, playing, state?.startedAt]);
   if (typeof children === 'function')
     return (
       (children as (p: ProgressInfo) => ReactNode)(
@@ -233,12 +243,60 @@ export function Progress({
   );
 }
 
+/** Where a template's `State` reports to: the element drawing it (its
+ *  layer), which shows the state on its whole box, frame included. */
+export interface ElementStateSink {
+  /** `owner` (one `State`) says the content is idle or not. */
+  setIdle(owner: object, idle: boolean): void;
+}
+
+export const ElementStateContext = createContext<ElementStateSink | null>(null);
+
+/** An element's idle state from its `State` reports: idle while any of them
+ *  says so. */
+export function useElementIdle(): { idle: boolean; sink: ElementStateSink } {
+  const [idle, setIdleState] = useState(false);
+  const owners = useRef(new Set<object>()).current;
+  const sink = useMemo<ElementStateSink>(
+    () => ({
+      setIdle(owner, on) {
+        if (on) owners.add(owner);
+        else owners.delete(owner);
+        setIdleState(owners.size > 0);
+      },
+    }),
+    [owners]
+  );
+  return { idle, sink };
+}
+
+/**
+ * Tells the element what state its content is in, drawing nothing:
+ *
+ *   <${State} idle=${!spotifyNowPlaying.isPlaying} />
+ *
+ * While idle, the element's box carries `data-idle` and fades to its
+ * "When idle" opacity, frame included (user decision 2026-12-21: the content
+ * says what state it is in, the element decides how that looks).
+ */
+export function State({ idle }: { idle?: unknown }) {
+  const sink = useContext(ElementStateContext);
+  const owner = useRef({}).current;
+  const on = !!idle;
+  useLayoutEffect(() => {
+    sink?.setIdle(owner, on);
+  }, [sink, owner, on]);
+  useLayoutEffect(() => () => sink?.setIdle(owner, false), [sink, owner]);
+  return null;
+}
+
 export type FeedRender = (
   html: unknown,
   Emote: unknown,
   channels: Record<string, unknown>,
   Countdown: unknown,
-  Progress: unknown
+  Progress: unknown,
+  State: unknown
 ) => ReactNode;
 
 export interface CompiledTemplate {
@@ -255,8 +313,8 @@ const _templateCache = new Map<string, CompiledTemplate>();
  * interpolated into an htm tagged-template literal and evaluated as JS via
  * `new Function` — htm has no build step. The published fields visible to this
  * consumer are exposed as BARE NAMES via `with(channels)` (so a field labeled
- * `chat` is referenced as `${chat.map(...)}`); the `Emote`, `Countdown` and `Progress`
- * helpers are also in scope. Field names must be valid JS identifiers to be referenced bare.
+ * `chat` is referenced as `${chat.map(...)}`); the `Emote`, `Countdown`, `Progress`
+ * and `State` helpers are also in scope. Field names must be valid JS identifiers to be referenced bare.
  *
  * NOTE: templates execute as code. This is acceptable under vspark's local /
  * single-user model — no worse than the `browser` compose layer, which already
@@ -277,6 +335,7 @@ export function compileTemplate(src: string): CompiledTemplate {
       'channels',
       'Countdown',
       'Progress',
+      'State',
       `with (channels) { return html\`${src}\`; }`
     ) as FeedRender;
     result = { render: fn, error: null };
@@ -303,7 +362,7 @@ export function FeedContent({
   channels: Record<string, unknown>;
 }) {
   try {
-    return <>{render(html, Emote, channels, Countdown, Progress)}</>;
+    return <>{render(html, Emote, channels, Countdown, Progress, State)}</>;
   } catch {
     return null;
   }

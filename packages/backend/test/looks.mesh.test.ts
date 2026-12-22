@@ -85,6 +85,24 @@ describe('theme / look documents', () => {
     expect(JSON.parse(row('looks', 'l1')!.vars as string).color.value).toBe(
       '#000000'
     );
+
+    // The frame a look names (migration 064): none stored is no preference.
+    expect(row('looks', 'l1')!.frame).toBeNull();
+    getMeshCollection('look')!.set('l1', 'frame', {
+      look: 'f1',
+      vars: { title: 'Now playing' },
+    });
+    expect(JSON.parse(row('looks', 'l1')!.frame as string)).toEqual({
+      look: 'f1',
+      vars: { title: 'Now playing' },
+    });
+    getMeshCollection('look')!.set('l1', 'frame.vars.title', null);
+    expect(JSON.parse(row('looks', 'l1')!.frame as string)).toEqual({
+      look: 'f1',
+      vars: { title: null },
+    });
+    getMeshCollection('look')!.set('l1', 'frame', null);
+    expect(row('looks', 'l1')!.frame).toBeNull();
   });
 
   it('removing a theme removes its looks', () => {

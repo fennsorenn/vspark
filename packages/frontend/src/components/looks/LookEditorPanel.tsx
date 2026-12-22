@@ -10,7 +10,9 @@ import { useTranslation } from 'react-i18next';
 import { Download, Trash2, X } from 'lucide-react';
 import {
   compatible,
+  findFrameLook,
   findLook,
+  looksForPicker,
   orderedVars,
   discoverVars,
   lookDecls,
@@ -651,6 +653,83 @@ function LookDeclarations({
   );
 }
 
+const NO_PREF = '';
+const NO_FRAME = '__none';
+
+/** The frame a (non-frame) look is made for: no preference, none, or a
+ *  frame look with values for it (user decision 2026-12-21). An element
+ *  whose frame is "From look" wears it. */
+function LookFrameEditor({ look }: { look: Look }) {
+  const { t } = useTranslation('looks');
+  const looks = useLooks();
+  const themes = useThemes();
+  const lookName = useLookName();
+  const builtin = !look.themeId;
+  const lf = look.frame ?? null;
+  const target = lf?.look
+    ? findFrameLook(lf.look, looks, look.themeId)
+    : undefined;
+  const value = !lf
+    ? NO_PREF
+    : lf.look === null
+      ? NO_FRAME
+      : (target?.id ?? NO_PREF);
+  const resolved = target
+    ? resolveLookVars({ ...target, vars: lookDecls(target) }, lf?.vars, themes)
+    : [];
+  const setVar = (k: string, v: VarValue) =>
+    setLookField(look.id, `frame.vars.${k}`, v);
+  return (
+    <>
+      <div style={section}>{t('editor.frame')}</div>
+      <div style={row}>
+        <span style={lbl}>{t('editor.frameLook')}</span>
+        <select
+          className="vs-look-frame"
+          value={value}
+          disabled={builtin}
+          title={t('editor.frameTip')}
+          onChange={(e) => {
+            const v = e.target.value;
+            setLookField(
+              look.id,
+              'frame',
+              v === NO_PREF
+                ? null
+                : { look: v === NO_FRAME ? null : v, vars: {} }
+            );
+          }}
+          style={{ flex: 1, minWidth: 0 }}
+        >
+          <option value={NO_PREF}>{t('editor.frameNoPref')}</option>
+          <option value={NO_FRAME}>{t('picker.none')}</option>
+          {looksForPicker('frame', looks, themes).map((g) => (
+            <optgroup
+              key={g.theme?.id ?? 'builtin'}
+              label={g.theme?.name ?? t('picker.builtin')}
+            >
+              {g.looks.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {lookName(l)}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+      {target && !builtin && (
+        <LookVarsEditor
+          resolved={resolved}
+          level="element"
+          onSet={setVar}
+          onReset={(k) => setVar(k, null)}
+          onPreview={(k, v) => previewLookField(look.id, `frame.vars.${k}`, v)}
+        />
+      )}
+    </>
+  );
+}
+
 function LookEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const themes = useThemes();
@@ -750,6 +829,8 @@ function LookEditor({ look }: { look: Look }) {
           }}
         />
       )}
+
+      {look.kind !== 'frame' && <LookFrameEditor look={look} />}
 
       {!builtin && (
         <>

@@ -1210,14 +1210,15 @@ defineResource({
       vars: parseJson(r.vars, {}),
       order: r.sort_key,
       sourceId: r.source_id ?? '',
+      frame: parseJson(r.frame, null),
     };
   },
   save: (dto) => {
     const d = dto as Record<string, unknown>;
     getDb()
       .prepare(
-        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key, source_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key, source_id, frame)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            project_id = excluded.project_id,
            theme_id   = excluded.theme_id,
@@ -1228,6 +1229,7 @@ defineResource({
            vars       = excluded.vars,
            sort_key   = excluded.sort_key,
            source_id  = excluded.source_id,
+           frame      = excluded.frame,
            updated_at = datetime('now')`
       )
       .run(
@@ -1240,7 +1242,8 @@ defineResource({
         typeof d.css === 'string' ? d.css : '',
         JSON.stringify(d.vars ?? {}),
         typeof d.order === 'string' ? d.order : '',
-        typeof d.sourceId === 'string' ? d.sourceId : ''
+        typeof d.sourceId === 'string' ? d.sourceId : '',
+        d.frame && typeof d.frame === 'object' ? JSON.stringify(d.frame) : null
       );
   },
   remove: (id) => {

@@ -305,6 +305,7 @@ export async function saveAsLook(opts: {
     template: from ? from.template : (opts.own.template ?? ''),
     css: from ? from.css : (opts.own.css ?? ''),
     vars: decls,
+    ...(from?.frame ? { frame: structuredClone(from.frame) } : {}),
   });
   return look.id;
 }
@@ -322,6 +323,7 @@ export async function duplicateLook(
     template: source.template,
     css: source.css,
     vars: structuredClone(source.vars),
+    ...(source.frame ? { frame: structuredClone(source.frame) } : {}),
   });
 }
 

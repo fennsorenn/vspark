@@ -372,7 +372,11 @@ As built:
     (stage list + the end time each threshold corresponds to, from the initial length
     and planned start). Variable reads / writes go through `mesh/variables.ts`
     ([variables.md](variables.md)).
-  - `CompositeTag.tsx` — the tag on palette tiles and scene / compose tree rows.
+  - `CompositeTag.tsx` — the tag on palette tiles and scene tree rows.
+    **Decided** (user, 2026-12-21): the tag is removed from the layer list (compose
+    tree) — it takes space and most users don't care about the difference.
+    Implemented on `feature/look-frames-idle-previews`: removed from `ComposeTree`
+    only; the scene tree and the create palette keep it (the user said "layer list").
 - Context menus: **Dissolve** in `ComposeTree` and the `SceneGraph` node menu.
   `ComposeTree` hides "send to 3D" for parts and refuses cross-scene moves of parts.
 - `vs-` handles: `vs-palette-composite`, `vs-composite-settings`,

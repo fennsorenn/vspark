@@ -12,7 +12,11 @@ import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import {
   DEFAULT_SLOTS,
   ELEMENT_FRAME_KINDS,
+  FROM_LOOK,
+  defaultLookFor,
+  findLook,
   frameSlotKey,
+  lookFrameOf,
   looksForPicker,
   type Look,
   type LookKind,
@@ -21,7 +25,7 @@ import {
 import type { PluginDoc } from '@vspark/shared/types';
 import { setThemeField } from '../../mesh/looks';
 import { pluginForKind } from '../../plugins/loader';
-import { useKindLabel, useLookName } from './LookPicker';
+import { useFromLookLabel, useKindLabel, useLookName } from './LookPicker';
 
 const sub: CSSProperties = {
   fontSize: 11,
@@ -60,6 +64,7 @@ function SlotSelect({
   looks,
   themes,
   label,
+  contentSlot,
 }: {
   theme: Theme;
   slotKey: string;
@@ -67,9 +72,26 @@ function SlotSelect({
   looks: readonly Look[];
   themes: readonly Theme[];
   label: string;
+  /** A frame slot: the slot of the look new elements start with (a
+   *  widget's type, `image`), whose frame "From look" names. */
+  contentSlot?: string;
 }) {
   const { t } = useTranslation('looks');
   const lookName = useLookName();
+  const fromLookLabel = useFromLookLabel();
+  // The look new elements start with: the themes' default, else the
+  // first built-in one of its kind.
+  const contentLook = contentSlot
+    ? findLook(
+        defaultLookFor(
+          contentSlot,
+          themes,
+          looksForPicker(contentSlot, looks, themes).find((g) => !g.theme)
+            ?.looks[0]?.id ?? null
+        ),
+        looks
+      )
+    : undefined;
   const v = theme.defaults?.[slotKey];
   const groups = looksForPicker(lookKind, looks, themes);
   return (
@@ -88,6 +110,13 @@ function SlotSelect({
       style={{ width: '100%', minWidth: 0 }}
     >
       <option value="">{t('editor.noSay')}</option>
+      {lookKind === 'frame' && (
+        <option value={FROM_LOOK}>
+          {fromLookLabel(
+            contentLook ? lookFrameOf(contentLook, looks) : undefined
+          )}
+        </option>
+      )}
       <option value="__none">{t('picker.none')}</option>
       {groups.map((g) => (
         <optgroup
@@ -117,7 +146,12 @@ export function ThemeDefaults({
   const { t, i18n } = useTranslation('looks');
   const kindLabel = useKindLabel();
   const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
-  const select = (slotKey: string, lookKind: LookKind, label: string) => (
+  const select = (
+    slotKey: string,
+    lookKind: LookKind,
+    label: string,
+    contentSlot?: string
+  ) => (
     <SlotSelect
       theme={theme}
       slotKey={slotKey}
@@ -125,6 +159,7 @@ export function ThemeDefaults({
       looks={looks}
       themes={themes}
       label={label}
+      contentSlot={contentSlot}
     />
   );
 
@@ -157,7 +192,12 @@ export function ThemeDefaults({
             </span>
             {select(w, w, t('editor.defaultsLookOf', { name }))}
             {frameSlots.has(frameKey) ? (
-              select(frameKey, 'frame', t('editor.defaultsFrameOf', { name }))
+              select(
+                frameKey,
+                'frame',
+                t('editor.defaultsFrameOf', { name }),
+                w
+              )
             ) : (
               <span
                 style={{ ...head, paddingLeft: 4 }}
@@ -191,7 +231,12 @@ export function ThemeDefaults({
         return (
           <div key={k} style={row}>
             <span style={lbl}>{label}</span>
-            {select(frameSlotKey(k), 'frame', t(`slot.${frameSlotKey(k)}`))}
+            {select(
+              frameSlotKey(k),
+              'frame',
+              t(`slot.${frameSlotKey(k)}`),
+              DEFAULT_SLOTS.some((s) => s.key === k) ? k : undefined
+            )}
           </div>
         );
       })}
