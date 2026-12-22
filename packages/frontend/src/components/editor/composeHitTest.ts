@@ -1,7 +1,8 @@
 import { compareByOrder } from '@vspark/shared/fracIndex';
 import type { ComposeLayerRecord } from '../../store/editorStore';
 import { edgeFromAnchor } from './composeAnchor';
-import { visibleOverrideNow } from '../../mesh/runtime';
+import { useMemo } from 'react';
+import { useVisibleOverrides, visibleOverrideNow } from '../../mesh/runtime';
 import { effectiveLayersNow, layerVisible } from './composeGeometry';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
@@ -156,10 +157,15 @@ export function layerFrame(
  *  stack roots a layer — at the compose_scene row (the stack never renders it,
  *  so its flag doesn't count) or at a parent outside `byId`. Layers of an
  *  included scene aren't in the including scene's hit-test set, so the
- *  `scene_include` case is covered by the include layer's own check. */
+ *  `scene_include` case is covered by the include layer's own check.
+ *  `visibleOverrideOf` reads a layer's graph `visible` override; it defaults
+ *  to the replica right now ({@link useLayerShown} passes the subscribed
+ *  map). */
 export function layerShownNow(
   layer: ComposeLayerRecord,
-  byId?: Map<string, ComposeLayerRecord>
+  byId?: Map<string, ComposeLayerRecord>,
+  visibleOverrideOf: (id: string) => boolean | undefined = (id) =>
+    visibleOverrideNow('compose_layer', id)
 ): boolean {
   const seen = new Set<string>();
   for (
@@ -168,10 +174,22 @@ export function layerShownNow(
     cur = cur.parentId ? byId?.get(cur.parentId) : undefined
   ) {
     seen.add(cur.id);
-    if (!layerVisible(cur, visibleOverrideNow('compose_layer', cur.id)))
-      return false;
+    if (!layerVisible(cur, visibleOverrideOf(cur.id))) return false;
   }
   return true;
+}
+
+/** {@link layerShownNow} in React: re-evaluated when a layer's saved flag or a
+ *  graph's `visible` override changes. False for no layer. The selection
+ *  overlay draws only for a shown layer (a layer selected in the tree stays
+ *  selected; it just gets no outline or handles while hidden). */
+export function useLayerShown(
+  layer: ComposeLayerRecord | null,
+  layers: ComposeLayerRecord[]
+): boolean {
+  const overrides = useVisibleOverrides('compose_layer');
+  const byId = useMemo(() => new Map(layers.map((l) => [l.id, l])), [layers]);
+  return layer ? layerShownNow(layer, byId, (id) => overrides[id]) : false;
 }
 
 /** Test whether a viewport-local point lies inside a layer's rotated rect.
