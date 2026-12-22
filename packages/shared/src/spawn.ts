@@ -1,0 +1,123 @@
+/**
+ * Spawned copies as documents (dev-notes/modules/spawn.md).
+ *
+ * A `spawn_clip` fire puts ONE `spawn` document on the runtime channel: which
+ * entity it copies (`source`), which of that entity's clips runs on the copy
+ * (`clip`), what the copy shows differently from its source (`overrides`), and
+ * when it started and ends. Nothing else is written: the copy is the source
+ * document with the overrides laid over it, under the spawn's id, so it follows
+ * every edit to the source while it lives. The clip's transport is the spawn
+ * itself — it plays from `startedAt` at speed 1, and loops when there is no
+ * `endsAt`.
+ *
+ * These pure helpers are what the backend (lifecycle sweep, clip event lanes)
+ * and every tab (renderers, clip evaluator) derive from the document, so all of
+ * them agree without anything else crossing the wire.
+ */
+import type { ClipPlaybackDoc } from './clipPlayback.js';
+
+export const SPAWN_RTYPE = 'spawn';
+
+/** Spawn ids carry this prefix, so any reader can tell a spawned copy's id
+ *  from a document's without looking it up. */
+export const SPAWN_ID_PREFIX = '__spawn:';
+
+export const isSpawnId = (id: unknown): boolean =>
+  typeof id === 'string' && id.startsWith(SPAWN_ID_PREFIX);
+
+export type SpawnKind = 'scene_node' | 'compose_layer';
+
+/** One spawn: a copy of `source` playing `clip`. */
+export interface SpawnDoc {
+  /** `__spawn:<uuid>` — also the copy's id: runtime overrides, media playback
+   *  and the clip's retargeted lanes address the copy by it. */
+  id: string;
+  kind: SpawnKind;
+  /** The scene node or compose layer the copy is made from. */
+  source: string;
+  /** The track clip (owned by `source`) that runs on the copy. */
+  clip: string;
+  /** The source's scene (a scene root node, or a compose scene layer): the
+   *  spawn's containment parent, so a collab grant on the scene carries it. */
+  sceneId: string;
+  /** Fields laid over the source document: plain objects merge key by key,
+   *  everything else replaces. */
+  overrides: Record<string, unknown>;
+  /** Wall-clock ms the clip started at (a clock field). */
+  startedAt: number;
+  /** Wall-clock ms the spawn ends at (a clock field); null for a looping clip,
+   *  which runs until the spawn is stopped or its source is deleted. */
+  endsAt: number | null;
+  [k: string]: unknown;
+}
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** `base` with `over` laid on top: plain objects merge recursively, every
+ *  other value (arrays included) replaces. */
+export function overlay<T>(base: T, over: Record<string, unknown>): T {
+  if (!isPlainObject(base)) return over as T;
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(over))
+    out[k] = isPlainObject(v) && isPlainObject(out[k]) ? overlay(out[k], v) : v;
+  return out as T;
+}
+
+/** The copy a spawn shows: its source with the overrides, under its own id. */
+export function spawnedCopy<T extends { id: string }>(
+  source: T,
+  spawn: SpawnDoc
+): T {
+  return { ...overlay(source, spawn.overrides), id: spawn.id };
+}
+
+/** Whether a spawn has run past its end at `now`. */
+export const spawnEnded = (spawn: SpawnDoc, now = Date.now()): boolean =>
+  spawn.endsAt != null && now >= spawn.endsAt;
+
+/** The spawn's clip transport, in the shape the clip arithmetic reads
+ *  (`playheadAt`, the evaluator, the event lanes): playing from `startedAt`,
+ *  at speed 1, looping when the spawn has no end. */
+export function spawnPlayback(spawn: SpawnDoc): ClipPlaybackDoc {
+  return {
+    id: spawn.id,
+    clipId: spawn.clip,
+    state: 'playing',
+    startEpoch: spawn.startedAt,
+    pausedAtT: null,
+    speed: 1,
+    loop: spawn.endsAt == null,
+  };
+}
+
+/** A clip lane or event marker as it runs on the copy: one aimed at the
+ *  source is aimed at the spawn instead. Others are left as they are. */
+export function retargetToSpawn<
+  T extends { targetKind: string; targetId: string },
+>(entry: T, spawn: SpawnDoc): T {
+  return entry.targetId === spawn.source
+    ? { ...entry, targetKind: spawn.kind, targetId: spawn.id }
+    : entry;
+}
+
+/** `docs` plus the copies of the spawns of `kind` whose source is among
+ *  them (and that have not ended at `now`). Copies are added after the
+ *  documents; a spawn whose source is not in `docs` adds nothing. */
+export function withSpawnedCopies<T extends { id: string }>(
+  docs: T[],
+  spawns: readonly SpawnDoc[],
+  kind: SpawnKind,
+  now = Date.now()
+): T[] {
+  let byId: Map<string, T> | null = null;
+  let out: T[] | null = null;
+  for (const sp of spawns) {
+    if (sp.kind !== kind || spawnEnded(sp, now)) continue;
+    byId ??= new Map(docs.map((d) => [d.id, d]));
+    const src = byId.get(sp.source);
+    if (!src) continue;
+    (out ??= [...docs]).push(spawnedCopy(src, sp));
+  }
+  return out ?? docs;
+}

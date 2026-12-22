@@ -132,6 +132,16 @@ export const MODELS = {
     channels: [RUNTIME],
     parent: scopedTo('targetKind', 'targetId'),
   },
+  // A spawned copy (@vspark/shared/spawn): written by the server whose graph
+  // spawned it, gone when it ends and on that server's restart. It hangs off
+  // its source's scene (a scene root node or a compose scene), so a collab
+  // grant on the scene carries it; a runtime override on the copy hangs off
+  // the spawn by its id. startedAt / endsAt are on the writer's clock.
+  spawn: {
+    channels: [RUNTIME],
+    parent: scopedTo('kind', 'sceneId'),
+    clockFields: ['startedAt', 'endsAt'],
+  },
   data_field: { channels: [RUNTIME], parent: scopedTo('scopeKind', 'scope') },
   // Unused since media playback became shared state (`media_playback`
   // below); kept declared so an older collab peer's commands are still
@@ -250,9 +260,11 @@ export const MODELS = {
   // File and preset library requests: copy a file, a preset from a payload
   // (theme assets plan).
   library_command: { channels: [CONTROL] },
-  // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
-  // runtime events per collab scene.
+  // Server-to-server only: pose/blendshape/drag frames on collab nodes.
   node_stream: { channels: ['preview'] },
+  // Runtime events per collab scene. Unused since spawned copies became
+  // `spawn` documents (it carried only them); kept declared so an older collab peer's relays are still accepted
+  // (and ignored) rather than refused as an unknown type.
   runtime_control: { channels: [CONTROL] },
 } satisfies Record<string, DocModel>;
 
@@ -272,6 +284,7 @@ export const TAB_MODELS: readonly ModelName[] = [
   'logic',
   'action',
   'runtime_override',
+  'spawn',
   'data_field',
   'media_playback',
   'viewer_presence',

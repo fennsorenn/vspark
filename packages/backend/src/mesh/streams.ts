@@ -24,17 +24,11 @@
  */
 import type { Collection, MeshPeer } from '@vspark/mesh';
 import { CONTROL_CHANNEL } from './runtime.js';
-import {
-  collabSceneForNode,
-  clipCollabScene,
-  isCollabScene,
-  allCollabSceneIds,
-} from '../multiplayer/collabScene.js';
+import { collabSceneForNode } from '../multiplayer/collabScene.js';
 
 export { CONTROL_CHANNEL };
 
 export const NODE_STREAM_RTYPE = 'node_stream';
-export const RUNTIME_CONTROL_RTYPE = 'runtime_control';
 
 interface StreamFrame {
   id: string; // subject scene-node id (replica key + containment hook)
@@ -43,35 +37,9 @@ interface StreamFrame {
   [k: string]: unknown;
 }
 
-/** Runtime event (Set Data / overrides / media / spawn) keyed by the collab
- *  scene id — the legacy relay was peer-scoped, so events without a
- *  containment anchor (global data channels, spawned tmp ids) are published
- *  once per shared scene; `eventId` dedupes for peers sharing several. */
-interface RuntimeEvent {
-  id: string; // collab scene id (exact-entity subscription match)
-  eventId: string;
-  kind: string;
-  payload: Record<string, unknown>;
-  [k: string]: unknown;
-}
-
 let _col: Collection<StreamFrame> | null = null;
-let _runtimeCol: Collection<RuntimeEvent> | null = null;
-let _applyRuntime:
-  | ((kind: string, payload: Record<string, unknown>, from: string) => void)
-  | null = null;
-/** FIFO dedupe of applied runtime eventIds (multi-scene + multi-hop echoes). */
-const seenRuntimeEvents = new Set<string>();
-const SEEN_CAP = 1024;
 
-/** The manager injects its local applier (avoids an import cycle). */
-export function setCollabRuntimeApplier(
-  fn: (kind: string, payload: Record<string, unknown>, from: string) => void
-): void {
-  _applyRuntime = fn;
-}
-
-/** Register the stream collections + the receiver bridges. */
+/** Register the stream collection + its receiver bridge. */
 export function initMeshStreams(
   peer: MeshPeer,
   broadcast: (kind: string, payload: Record<string, unknown>) => void
@@ -84,23 +52,6 @@ export function initMeshStreams(
     if (!collabSceneForNode(c.id)) return; // not a collab node here — drop
     broadcast(c.doc.kind, c.doc.payload);
   });
-  // Runtime events (Set Data / overrides / media / spawn), replacing the
-  // legacy _collab_runtime broadcast. Keyed by scene id, deduped by eventId.
-  _runtimeCol = peer.collection<RuntimeEvent>(RUNTIME_CONTROL_RTYPE);
-  _runtimeCol.observe('**', (c) => {
-    if (c.origin === peer.id || !c.doc) return;
-    if (!isCollabScene(c.id)) return; // not one of our shared scenes — drop
-    if (seenRuntimeEvents.has(c.doc.eventId)) return;
-    seenRuntimeEvents.add(c.doc.eventId);
-    if (seenRuntimeEvents.size > SEEN_CAP) {
-      const first = seenRuntimeEvents.values().next().value;
-      if (first) seenRuntimeEvents.delete(first);
-    }
-    // `origin` is the event's source peer (== the link sender in the
-    // 2-server collab topology) — appliers use it for hop-wise clock
-    // translation of wall-clock fields.
-    _applyRuntime?.(c.doc.kind, c.doc.payload, c.origin);
-  });
 }
 
 /** Publish one live frame for a collab-scene node (lossy, best-effort). */
@@ -110,23 +61,4 @@ export function publishNodeStream(
   payload: Record<string, unknown>
 ): void {
   _col?.set(nodeId, '', { id: nodeId, kind, payload }, { channel: 'preview' });
-}
-
-/** Publish a runtime event to every collab peer: one publish per shared
- *  scene (the subscription key), one application per receiver (eventId). */
-export function publishCollabRuntime(
-  kind: string,
-  payload: Record<string, unknown>
-): void {
-  if (!_runtimeCol) return;
-  const sceneIds = allCollabSceneIds();
-  if (sceneIds.length === 0) return;
-  const eventId = globalThis.crypto.randomUUID();
-  for (const sceneId of sceneIds)
-    _runtimeCol.set(
-      sceneId,
-      '',
-      { id: sceneId, eventId, kind, payload },
-      { channel: CONTROL_CHANNEL }
-    );
 }

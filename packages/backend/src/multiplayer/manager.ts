@@ -22,11 +22,7 @@ import {
   subscribeSharedObject,
   unsubscribeSharedObject,
 } from '../mesh/shares.js';
-import {
-  publishNodeStream,
-  publishCollabRuntime,
-  setCollabRuntimeApplier,
-} from '../mesh/streams.js';
+import { publishNodeStream } from '../mesh/streams.js';
 import { setAssetTransfer } from '../mesh/assets.js';
 import {
   RendezvousClient,
@@ -65,7 +61,6 @@ import {
   COLLAB_SNAPSHOT_RTYPE,
   type ClipPlaybackAction,
 } from './collabScene.js';
-import { spawnManager } from '../spawn/manager.js';
 import { BlobManager, BLOB_RTYPES } from './blobTransfer.js';
 import type { AssetMeta } from './blobs.js';
 import {
@@ -99,20 +94,6 @@ import type { ShareKind } from './shares.js';
  *  name updates live, so we exchange it on connect + on change). */
 const PROFILE_RTYPE = 'peer_profile';
 
-/** Runtime WS broadcast kinds mirrored to collab peers verbatim: only the
- *  ephemeral entities/clips a Spawn node produces are left here (Set Data,
- *  runtime overrides and media control are mesh collections now; regular
- *  node/clip CRUD and clip transport are documents). Tracked as W7 of
- *  dev-notes/plans/mesh-sole-channel.md. */
-const COLLAB_RELAY_KINDS = new Set<string>([
-  'node_added',
-  'node_removed',
-  'compose_layer_added',
-  'compose_layer_removed',
-  'track_clip_added',
-  'track_clip_removed',
-]);
-
 type Broadcast = (kind: string, payload: Record<string, unknown>) => void;
 
 interface IceServer {
@@ -142,8 +123,6 @@ class MultiplayerManager {
   /** Peers we've received a profile from this connection — so the courtesy
    *  re-send (covering a raced on-connect profile) fires at most once. */
   private readonly profileExchanged = new Set<string>();
-  /** Guard: while applying a peer's relayed runtime broadcast, don't re-relay it. */
-  private applyingCollabRuntime = false;
   private broadcast: Broadcast = () => {};
   private iceServers: IceServer[] = [];
   private iceFetchedAt = 0;
@@ -166,11 +145,6 @@ class MultiplayerManager {
     // as though it had always had it — see MeshPeer.mount.
     restoreMountStamps();
     if (broadcast) this.broadcast = broadcast;
-    // Remote clip playback + runtime events arrive over the mesh `control`
-    // channel; the bridges apply them locally (guarded against re-relay).
-    setCollabRuntimeApplier((kind, payload, from) =>
-      this.applyCollabRuntime(kind, payload, from)
-    );
 
     this.client = new RendezvousClient(
       url,
@@ -764,46 +738,6 @@ class MultiplayerManager {
     // Collab-scene frames ride the mesh preview channel (mesh/streams.ts);
     // the existing '*'-subtree collab subscriptions route them by node id.
     if (collabSceneForNode(nodeId)) publishNodeStream(nodeId, kind, payload);
-  }
-
-  /** Tap on every local WS broadcast (set via wsSync.setCollabRelay): mirror the
-   *  runtime kinds that have no other mesh path to collab peers. Clip transport
-   *  is not among them any more — it is a replicated document, so peers get it
-   *  the same way they get any other doc, spawned clones included. The echo
-   *  guard stops a re-applied broadcast bouncing back. */
-  relayCollabRuntime(kind: string, payload: Record<string, unknown>): void {
-    if (this.applyingCollabRuntime || !this.mesh) return;
-    if (!COLLAB_RELAY_KINDS.has(kind)) return;
-    publishCollabRuntime(kind, payload);
-  }
-
-  /** Apply a peer's relayed runtime broadcast. Data channels + overrides go
-   *  through their managers (so the bus/override state — and reconnect snapshots —
-   *  stay consistent); everything else (media, spawned entities/clips/play) is
-   *  re-broadcast to our own clients. Guarded so it can't bounce back. */
-  private applyCollabRuntime(
-    kind: string,
-    payload: Record<string, unknown>,
-    from?: string
-  ): void {
-    this.applyingCollabRuntime = true;
-    try {
-      if (kind === 'node_added' || kind === 'compose_layer_added') {
-        // A spawned ephemeral entity from a peer. It used to be registered
-        // with the override bus here, so that the peer's overrides on it could
-        // resolve a scene id when this backend re-applied them. Overrides are
-        // documents now: they arrive in the replica already addressed to the
-        // tmp id and reach our tabs from there, so nothing local has to know
-        // the spawn exists. The owner clears them on despawn and the removes
-        // propagate — a receiver clearing them itself would be writing into
-        // the owner's state.
-        this.broadcast(kind, payload);
-      } else {
-        this.broadcast(kind, payload);
-      }
-    } finally {
-      this.applyingCollabRuntime = false;
-    }
   }
 
   /** Replay current share offers to a freshly-connected client (late-join gap). */

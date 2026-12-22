@@ -26,6 +26,7 @@ const SHARED_ALIAS = {
   '@vspark/shared/models': '../shared/src/models.ts',
   '@vspark/shared/fracIndex': '../shared/src/fracIndex.ts',
   '@vspark/shared/clipPlayback': '../shared/src/clipPlayback.ts',
+  '@vspark/shared/spawn': '../shared/src/spawn.ts',
   '@vspark/shared/mediaPlayback': '../shared/src/mediaPlayback.ts',
   '@vspark/shared/audioOutput': '../shared/src/audioOutput.ts',
   '@vspark/shared/videoOutput': '../shared/src/videoOutput.ts',
