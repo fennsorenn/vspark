@@ -536,8 +536,13 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   `.vs-compose-obs-window` checkbox in `ComposeSceneProperties` (`ComposeLayerProperties.tsx`).
 - **Backend:** `packages/backend/src/output_window/manager.ts`. `OutputWindowManager`
   observes the `compose_layer` mesh collection (debounced `all()` resync) and keeps one
-  window per enabled compose scene for the server's lifetime. The pure `desiredWindows()`
-  maps scenes to `{ id, url, width, height, title }`. A crashed child restarts with
+  window per enabled compose scene of an active project for the server's lifetime. The pure
+  `desiredWindows(docs, viewerOrigin, isProjectActive = () => true)` maps scenes to
+  `{ id, url, width, height, title }` and skips compose scenes of inactive projects; the
+  manager takes an `isProjectActive` option and passes it through. `index.ts` supplies it
+  from `projects/activation.ts` and registers `onProjectActivation(() => resync())`, so
+  switching a project off closes its scenes' windows and switching it on opens them (see
+  [projects.md](projects.md)). A crashed child restarts with
   exponential backoff; it is stopped from `shutdown()` and `process.on('exit')`.
 - **Electron:** `packages/output-window/main.cjs`, one process for all windows. Windows are
   frameless, transparent and `skipTaskbar`. Placement depends on the platform (`LINUX_X11`
