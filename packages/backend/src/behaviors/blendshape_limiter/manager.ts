@@ -11,6 +11,7 @@ import type { GraphDescriptor } from '@vspark/shared/signal';
 import { DEFAULT_BLENDSHAPE_LIMITS } from '@vspark/shared/blendshapeLimits';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /**
  * Drives the `blendshape_limiter` behavior: a blendshape interceptor that keeps
@@ -116,26 +117,7 @@ export class BlendshapeLimiterManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   // ── lifecycle ──────────────────────────────────────────────────────────────

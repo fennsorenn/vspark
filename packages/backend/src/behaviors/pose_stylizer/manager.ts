@@ -15,6 +15,7 @@ import {
 } from '@vspark/shared/style_rig';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /**
  * Drives the `pose_stylizer` behavior: a pose interceptor that re-expresses
@@ -141,26 +142,7 @@ export class PoseStylizerManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   // ── lifecycle ──────────────────────────────────────────────────────────────

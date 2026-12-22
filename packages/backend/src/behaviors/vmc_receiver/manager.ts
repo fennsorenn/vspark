@@ -14,9 +14,7 @@ import {
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
-import {
-  HEAD_CALIB_BONES,
-} from './graph.js';
+import { HEAD_CALIB_BONES } from './graph.js';
 import { loadVrmSkeleton } from '../../vrm/skeleton.js';
 import type { VrmSkeletonData } from '../../vrm/skeleton.js';
 import { join } from 'path';
@@ -33,6 +31,7 @@ import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { trackingGraceMs } from '../tracking_grace.js';
 import { publishTracking } from '../../mesh/status.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 const ARKIT_SHAPE_SET: ReadonlySet<string> = new Set(ARKIT_SHAPES);
 
@@ -257,10 +256,7 @@ export class VmcManager {
   private readonly receivers = new Map<string, Receiver>();
   private readonly graphs = new Map<string, SignalGraph>();
   private readonly descriptors = new Map<string, GraphDescriptor>();
-  private readonly behaviorConfigs = new Map<
-    string,
-    Record<string, unknown>
-  >();
+  private readonly behaviorConfigs = new Map<string, Record<string, unknown>>();
   private readonly behaviorNodeIds = new Map<string, string>();
   // behaviorId → kind ('vmc_receiver' | 'vmc_receiver_2d'); selects the graph template.
   private readonly behaviorKinds = new Map<string, string>();
@@ -365,26 +361,7 @@ export class VmcManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const nodeStateMap = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      nodeStateMap[nodeId] = state;
-      cfg._nodeState = nodeStateMap;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   private getNodeConfig(behaviorId: string, nodeId: string): unknown {
@@ -611,18 +588,18 @@ export class VmcManager {
       const ts = Date.now();
 
       if (Object.keys(rawBones).length > 0) {
-        this.graphs.get(behaviorId)?.fire(
-          'vmc',
-          'bones',
-          mkEvent(BoneRotations.fromRecord(rawBones), ts)
-        );
+        this.graphs
+          .get(behaviorId)
+          ?.fire(
+            'vmc',
+            'bones',
+            mkEvent(BoneRotations.fromRecord(rawBones), ts)
+          );
       }
       if (Object.keys(rawArkit).length > 0) {
-        this.graphs.get(behaviorId)?.fire(
-          'vmc',
-          'arkit',
-          mkEvent(Blendshapes.fromRecord(rawArkit), ts)
-        );
+        this.graphs
+          .get(behaviorId)
+          ?.fire('vmc', 'arkit', mkEvent(Blendshapes.fromRecord(rawArkit), ts));
       }
     };
 
@@ -642,8 +619,7 @@ export class VmcManager {
     this.receivers.delete(behaviorId);
     this.disposeGraph(behaviorId);
     broadcastBus.removeBehavior(behaviorId);
-    if (info.connected)
-      publishTracking({ behaviorId, connected: false });
+    if (info.connected) publishTracking({ behaviorId, connected: false });
     // Signal tracking loss on teardown. Tracking-false is otherwise only emitted
     // from the /Body handler, which needs packets still arriving — disabling the
     // source stops them, so the transition would never fire and every client

@@ -13,6 +13,7 @@ import { defaultEmotions } from '@vspark/shared/emotionDetection';
 import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { clearStatus, publishStatus } from '../../mesh/status.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /** What the editor shows about a running Emotion Detection behavior. */
 export interface EmotionStatus {
@@ -211,26 +212,7 @@ export class EmotionDetectionManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const ns = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      ns[nodeId] = state;
-      cfg._nodeState = ns;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   // ── lifecycle ──────────────────────────────────────────────────────────────

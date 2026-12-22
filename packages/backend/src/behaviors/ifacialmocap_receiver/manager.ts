@@ -24,6 +24,7 @@ import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import { trackingGraceMs } from '../tracking_grace.js';
 import { publishTracking } from '../../mesh/status.js';
+import { persistBehaviorNodeState } from '../nodeState.js';
 
 /** No packet for this long ⇒ the device is unreachable (the grey status dot).
  *  Its own fixed window, same as the VMC receiver: "can we reach the source" is
@@ -159,26 +160,7 @@ export class IFacialMocapManager {
     nodeId: string,
     state: unknown
   ): void {
-    try {
-      const existing = getDb()
-        .prepare('SELECT config FROM behaviors WHERE id = ?')
-        .get(behaviorId) as { config: string } | undefined;
-      if (!existing) return;
-      const db = getDb();
-      const cfg = JSON.parse(existing.config || '{}') as Record<
-        string,
-        unknown
-      >;
-      const nodeStateMap = (cfg._nodeState ?? {}) as Record<string, unknown>;
-      nodeStateMap[nodeId] = state;
-      cfg._nodeState = nodeStateMap;
-      db.prepare('UPDATE behaviors SET config = ? WHERE id = ?').run(
-        JSON.stringify(cfg),
-        behaviorId
-      );
-    } catch {
-      /* non-fatal */
-    }
+    persistBehaviorNodeState(behaviorId, nodeId, state);
   }
 
   private getNodeConfig(behaviorId: string, nodeId: string): unknown {
@@ -324,18 +306,22 @@ export class IFacialMocapManager {
       const ts = Date.now();
 
       if (Object.keys(frame.bones).length > 0) {
-        this.graphs.get(behaviorId)?.fire(
-          'ifm',
-          'bones',
-          mkEvent(BoneRotations.fromRecord(frame.bones), ts)
-        );
+        this.graphs
+          .get(behaviorId)
+          ?.fire(
+            'ifm',
+            'bones',
+            mkEvent(BoneRotations.fromRecord(frame.bones), ts)
+          );
       }
       if (Object.keys(frame.arkit).length > 0) {
-        this.graphs.get(behaviorId)?.fire(
-          'ifm',
-          'arkit',
-          mkEvent(Blendshapes.fromRecord(frame.arkit), ts)
-        );
+        this.graphs
+          .get(behaviorId)
+          ?.fire(
+            'ifm',
+            'arkit',
+            mkEvent(Blendshapes.fromRecord(frame.arkit), ts)
+          );
       }
     };
 
@@ -356,8 +342,7 @@ export class IFacialMocapManager {
     this.receivers.delete(behaviorId);
     this.disposeGraph(behaviorId);
     broadcastBus.removeBehavior(behaviorId);
-    if (info.connected)
-      publishTracking({ behaviorId, connected: false });
+    if (info.connected) publishTracking({ behaviorId, connected: false });
     // Signal tracking loss on teardown, or every client keeps a stale
     // `tracking: true` forever (pinning avatars to their base animation).
     // Mirrors VmcManager.stopReceiver().
