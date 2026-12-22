@@ -60,4 +60,4 @@ Diese Einstellung beeinflusst nicht das sichtbare Hintergrundbild, sondern nur d
 
 Wenn du eine Kamera ausblendest — mit ihrem Augen-Knopf im Szenenbaum, über einen Logikgraphen oder indem du eine Gruppe ausblendest, in der sie liegt —, verschwindet nur ihr Umriss in der 3D-Ansicht des Editors. Ihre Ausgaben zeigen weiter, was sie sieht: die Kameraansicht-Ebenen in deinen Kompositionen und der eigene Viewer-Link der Kamera. Eine ausgeblendete Kamera bewegt sich weiterhin mit den Gruppen, in denen sie liegt.
 
-Um das Bild einer Kamera aus einer Ausgabe zu nehmen, blende stattdessen die Kameraansicht-**Ebene** in der Komposition aus.
+Um das Bild einer Kamera aus einer Ausgabe zu nehmen, blende stattdessen die Kameraansicht-**Ebene** in der Komposition aus – oder eine Gruppe, in der sie liegt, oder die Ebene, die ihre Komposition in eine andere einbindet.
