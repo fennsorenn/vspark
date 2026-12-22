@@ -200,7 +200,7 @@ their served `/uploads/…` url for image borders/backgrounds (e.g.
 those urls, and its `create_compose_layer` description spells this out. See
 [mcp-assistant.md](mcp-assistant.md).
 
-### `feed` scene node (3D) — `Viewport.tsx` (`FeedCanvasNode`)
+### `feed` scene node (3D) — `Viewport.tsx` (`FeedCanvasNode`) + `feedCanvasTexture.ts`
 
 The in-scene (3D) analog of the 2D `feed` compose layer: a `feed` scene
 `NodeKind` (added to `shared/types.ts` + `sceneNodeKindSchema`) rendered as a
@@ -210,22 +210,39 @@ fontSize, color, billboard? }`. Like the 2D layer it's a **config-free
 consumer** of the bus by identity — it reads `global ∪ its own node id` (so a
 `set_data` node targets it by picking the feed node as its `scope`).
 
-Rendering sources content from the template, not a param: it renders the htm
-template into an **in-viewport React host hidden behind the app at `z-index:-1`**
-(`createRoot`, committed synchronously via `flushSync`; the host must be in the
-viewport because `html-to-image` clips by the visible rect), inlines `url()` CSS
-assets via `lib/cssInline`, waits for emote `<img>`s, then rasterises via
-**`html-to-image`** (`toCanvas`, an SVG `<foreignObject>` = the browser's own CSS
-engine) → `drawImage` onto the CanvasTexture canvas. This replaced
-`html2canvas`, which couldn't render **border-image** (`text_canvas` still uses
-`html2canvas`). Going through real React (not an HTML string) keeps the
+Rendering sources content from the template, not a param. The canvas, texture,
+hidden host and re-capture live in `components/editor/feedCanvasTexture.ts`
+(`useFeedCanvasTexture`); the host setup, CSS scoping, image wait and
+`html-to-image` call are the **shared feed rasteriser `lib/feedRaster.ts`**, which
+the assistant's one-shot capture (`lib/captureFeed.ts`) uses too. The node renders
+the htm template into an **in-viewport React host hidden behind the app at
+`z-index:-1`** (`createRoot`, committed synchronously via `flushSync`; the host
+must be in the viewport because `html-to-image` clips by the visible rect),
+inlines `url()` CSS assets via `lib/cssInline`, waits for emote `<img>`s, then
+rasterises via **`html-to-image`** (`toCanvas`, an SVG `<foreignObject>` = the
+browser's own CSS engine) → `drawImage` onto the CanvasTexture canvas. This
+replaced `html2canvas`, which couldn't render **border-image** (`text_canvas`
+still uses `html2canvas`). Going through real React (not an HTML string) keeps the
 `<Emote>`/`with(channels)` semantics identical to the 2D layer; rasterising
 (rather than drei `<Html>`) means it composites into WebGL and screen
 recordings. `css` is scoped to the host via `@scope
 ([data-feed-scope="…"])`, same as the 2D layer. Transform/opacity overrides
 apply (`useTransformWithOverride`/`useApplyOpacity`), so it's positionable and
-animatable like any scene node. Re-renders on every bus update — fine for chat
-rates, like `text_canvas`.
+animatable like any scene node.
+
+**Re-capture.** The template re-renders into the host whenever its inputs change
+(bus data, template, CSS, styling, the host itself after a resize). The texture
+is re-captured whenever the host's DOM changes — a `MutationObserver`
+(`watchFeedHost`) — because the `Countdown` / `Progress` helpers (250 ms tick)
+and `State` holds change the DOM on their own, without new inputs.
+`createRecapture` starts captures from the node's `useFrame`, so none starts
+while the page renders no frames (off-air cap), with at most one running, at
+least 250 ms between starts, and after each capture a pause at least as long as
+that capture took. The capture work itself runs in async continuations that
+the frame budget (`components/frameBudget.tsx`) does not time; the pause keeps
+it to roughly half the wall time. A feed with a running timer therefore
+captures about every 250 ms (slower if captures are slow), per node and per
+mounted canvas.
 
 ### Shared template engine — `lib/feedTemplate.tsx`
 
