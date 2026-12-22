@@ -29,23 +29,25 @@ import {
 export type RuntimeOverrideValue = number | string | boolean;
 
 export interface RuntimeOverrideSetOpts {
-  /** Also write the value through to SQLite via the injected persist hook.
-   *  When the persist hook is unset or throws, the in-bus override is kept
-   *  and the failure is logged — transient correctness wins over eventual
-   *  consistency for streaming overlays. */
+  /** Save the value instead: the injected persist hook writes it into the
+   *  entity's saved field, and any override on that path is dropped (the
+   *  saved value now is the value; an override equal to it would only hide
+   *  later edits of the field). When the hook is unset or throws — a spawned
+   *  copy has nothing saved — the value is set as an override as usual and
+   *  the failure is logged. */
   persist?: boolean;
 }
 
-/** Caller-provided persistence hook. Receives a value already coerced to the
- *  paramPath's declared scalar type. Implementations should map the
- *  (targetKind, targetId, paramPath) tuple onto whichever underlying field
- *  the path refers to and run the appropriate UPDATE. */
+/** Caller-provided persistence hook (runtime_overrides/persist.ts in the
+ *  server). Receives a value already coerced to the paramPath's declared
+ *  scalar type, writes it into the saved field the path stands for, and
+ *  throws when it can't. */
 export type RuntimePersistFn = (
   targetKind: ParamTargetKind,
   targetId: string,
   paramPath: string,
   value: RuntimeOverrideValue
-) => void | Promise<void>;
+) => void;
 
 export class RuntimeOverrideManager {
   private _persist: RuntimePersistFn | null = null;
@@ -108,25 +110,25 @@ export class RuntimeOverrideManager {
     }
 
     const id = overrideKey(targetKind, targetId, paramPath);
+    if (opts.persist && this._persist) {
+      try {
+        this._persist(targetKind, targetId, paramPath, coerced);
+        const col = overrideCollection();
+        if (col?.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
+        return;
+      } catch (err) {
+        console.error(
+          `[runtime-overrides] persist failed for ${targetKind}:${targetId}:${paramPath}; kept as an override:`,
+          (err as Error).message
+        );
+      }
+    }
     overrideCollection()?.set(
       id,
       '',
       { id, targetKind, targetId, paramPath, value: coerced },
       { channel: RUNTIME_CHANNEL }
     );
-
-    if (opts.persist && this._persist) {
-      // Persist asynchronously; never block the override or interrupt the
-      // broadcast. Failures keep the in-bus value (intentional).
-      void Promise.resolve()
-        .then(() => this._persist!(targetKind, targetId, paramPath, coerced))
-        .catch((err) => {
-          console.error(
-            `[runtime-overrides] persist failed for ${targetKind}:${targetId}:${paramPath}:`,
-            err
-          );
-        });
-    }
   }
 
   /** Clear a single override, or all overrides for a target when paramPath is

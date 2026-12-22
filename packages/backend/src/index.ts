@@ -48,6 +48,7 @@ import {
 import { startClipLifecycle } from './track_clips/lifecycle.js';
 import { startMediaEvents } from './track_clips/mediaEvents.js';
 import { startAutoplayAnchor } from './media_control/autoplay.js';
+import { persistToDocument } from './runtime_overrides/persist.js';
 import { runtimeOverrideManager } from './runtime_overrides/manager.js';
 import { dataChannelManager } from './data_channels/manager.js';
 import { spawnManager } from './spawn/manager.js';
@@ -355,13 +356,12 @@ async function start() {
   startAutoplayAnchor();
 
   // Runtime override bus — graph-driven, parallel to track-clip overrides.
-  // The persist hook is left unset until set_*_param nodes land in Phase 1.5;
-  // until then, `persist: true` falls through to a log + no-op.
-  // See dev-notes/modules/runtime-overrides.md.
+  // A set-param node's `persist` saves into the entity's document instead
+  // (runtime_overrides/persist.ts). See dev-notes/modules/runtime-overrides.md.
   // Overrides fan out as retained mesh documents — one write reaches local
   // tabs, collab peers and object-share subscribers, so there is no forwarder
   // to install and no /ws broadcast to make.
-  runtimeOverrideManager.init(null);
+  runtimeOverrideManager.init(persistToDocument);
 
   // Data-channel bus — generic graph→frontend publish surface (set_data node →
   // feed/template compose layer). Sibling of the override bus, and like it

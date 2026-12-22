@@ -151,6 +151,9 @@ To colour a light: wire **changed** into **Set Object Property**'s **fire**,
 the colour into its **value**, the light into **target**, and set the
 property to `light.color` (`light.intensity` sets the brightness). The light
 keeps its own saved colour; the automation's colour applies while it runs.
+Tick **persist** to save the colour into the light instead: its settings then
+show it, and it stays after the automation stops. Every change is then a
+saved edit, so leave it off for values that change many times a second.
 
 ### Live values {#live-values}
 
