@@ -19,6 +19,8 @@ type ParamPathEntry = {
 
 A `coerceParamValue(entry, raw)` helper is exported alongside the registry; it normalises an `Any` input into the declared type (used by the `set_*_param` and `set_text` signal nodes until Phase 2 inference replaces the `Any` value port).
 
+`paramPathsFor(targetKind, entityKind?)` lists the paths for a target kind; given an entity kind (e.g. a scene-node kind such as `light`), it keeps only entries without a `kinds` restriction or whose `kinds` include it. Used by the Logic editor's property-path combo box on Set Object Property / Set Layer Property cards (see [signal-graph.md](signal-graph.md#implemented--phase-2-node-re-architecture--edge-time-type-inference)); tested in `packages/shared/test/paramPaths.test.ts`.
+
 ## Why a registry
 
 Before this change, valid paramPaths were implicit: the track-clip evaluator hardcoded `position.{x,y,z}`, `rotation.{x,y,z}`, `scale.{x,y,z}` for scene nodes and `x`, `y`, `rotation` for compose layers. Phase 1 added non-scalar paths (`text.content`, `opacity` for both kinds; `width`, `height` for compose layers) plus a runtime-override bus that mutates them from the graph, so three consumers need to agree on the type of a path:
@@ -57,6 +59,6 @@ Before this change, valid paramPaths were implicit: the track-clip evaluator har
 
 ## Files
 
-- `packages/shared/src/paramPaths.ts` — registry + `coerceParamValue`
+- `packages/shared/src/paramPaths.ts` — registry + `coerceParamValue` + `paramPathsFor`
 - `packages/shared/package.json` — exposes the `./paramPaths` subpath export
-- Consumers: `packages/frontend/src/components/editor/trackClipEvaluator.ts`, `packages/backend/src/signal/nodes/{set_scene_node_param,set_compose_layer_param,set_text}.ts`, `packages/backend/src/runtime_overrides/manager.ts`
+- Consumers: `packages/frontend/src/components/editor/trackClipEvaluator.ts`, the Logic canvas param-path combo box (`components/editor/signal/`), `packages/backend/src/signal/nodes/{set_scene_node_param,set_compose_layer_param,set_text}.ts`, `packages/backend/src/runtime_overrides/manager.ts`

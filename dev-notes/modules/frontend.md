@@ -58,6 +58,7 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 
 **Logic / signal graph**
 - `activeLogicId` (the active Logic; substrate canvas still `SignalGraphCanvas`), `selectedSignalNodeId`
+- `selectedGraphWire` (`{graphId, edge, fromLabel, toLabel, writable} | null`) — the wire selected on the Logic canvas, written by `SignalGraphCanvas` (cleared on graph switch / unmount), read by `GraphWireProperties` in the properties panel; see [signal-graph.md](signal-graph.md)
 - `behaviorKinds`
 
 **Clipboard**
