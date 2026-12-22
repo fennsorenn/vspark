@@ -262,7 +262,7 @@ properties, `data-*` attributes) is written only where it differs from what is
 there, and React leaves the template's DOM alone when nothing differs, so equal
 content leaves the DOM unchanged and schedules no capture. `tickCanvasSource` skips ticks while the page's frame
 rate is capped (`frameCapped()`, set by the off-air route in
-`video/offAir.ts`); a change made meanwhile stays pending and is captured on
+`video/offAir.ts`, see [video-output.md](video-output.md)); a change made meanwhile stays pending and is captured on
 the first tick back on air. The user plans to replace the 3D feed with a
 compose-scene display (a compose scene on a plane in 3D); the `CanvasSource`
 interface (a canvas, `subscribe`, optional `tick`, `dispose`) is written so

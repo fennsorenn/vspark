@@ -77,15 +77,16 @@ Key backend files:
 ### Frontend Data Flow
 
 1. `Editor.tsx` loads project/scene/nodes from REST API → populates Zustand store (`editorStore.ts`)
-2. `useWsSync()` maintains WebSocket connection and writes incoming `vmc_pose` / `vmc_blendshapes` into the store
-3. `Viewport.tsx` renders a React Three Fiber canvas, loads the VRM, and applies pose from the store to the avatar's bones
+2. `useWsSync()` maintains the WebSocket connection and writes incoming `vmc_pose` / `vmc_blendshapes` (direct, or relayed for shared avatars as `mp_shared_stream`) into `vmcPoseStore.ts` — plain module-level maps keyed by scene node id, not React or Zustand state, so pose frames cause no re-renders
+3. `Viewport.tsx` renders a React Three Fiber canvas, loads the VRM, and in `useFrame` reads the latest pose from `vmcPoseStore` and applies it to the avatar's bones
 
 Key frontend files:
 
 - [packages/frontend/src/App.tsx](packages/frontend/src/App.tsx) — router (Home `/`, Editor `/editor/:projectId`, viewers, audio page, docs)
-- [packages/frontend/src/store/editorStore.ts](packages/frontend/src/store/editorStore.ts) — Zustand store (scene graph, VRM skeletons, VMC state)
+- [packages/frontend/src/store/editorStore.ts](packages/frontend/src/store/editorStore.ts) — Zustand store (editor UI state: active project / scene, selection, projected nodes)
 - [packages/frontend/src/components/editor/Viewport.tsx](packages/frontend/src/components/editor/Viewport.tsx) — Three.js canvas, VRM loader + per-frame pose application (`setNormalizedPose`)
 - [packages/frontend/src/hooks/useWsSync.ts](packages/frontend/src/hooks/useWsSync.ts) — WebSocket sync with auto-reconnect
+- [packages/frontend/src/vmcPoseStore.ts](packages/frontend/src/vmcPoseStore.ts) — live pose / blendshape frames per avatar node, written by `useWsSync`, polled per frame by `Viewport`
 
 ### Signal Graph
 
