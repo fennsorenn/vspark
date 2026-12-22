@@ -1,4 +1,4 @@
-# Manual review after the tier-1 fix run (2026-12-22)
+# Manual review after the audit fix runs (2026-12-22)
 
 > **Status:** open. These are checks for the user to make by hand in the running app.
 > They cover what the tier-1 fixes changed, as merged into `dev` in `f53de553`
@@ -93,3 +93,60 @@
 - `SceneIncludeLayer` rebuilds its colour choice on every render.
 - A node parented under a kind that renders no children (light, audio, camera,
   godray caster) or under a flat-mounted kind isn't rendered.
+
+---
+
+# Round 2 (`bugfix/audit-r2`, not merged into dev yet)
+
+These lanes are in the round-2 branch: light migration, hidden cameras, queue loop,
+shared feed capture, spawn documents. The `tx` lane is on its own branch,
+`bugfix/r2-mesh-tx`, waiting for a decision.
+
+## Priority 1
+
+R1. **Saved lights look as before** (S#11, migration 070).
+   - Open an older project with unrotated directional or spot lights. They should light
+     the scene as they did before tier 1, and they now show a rotation in the inspector.
+   - Look for the backend start-up log line `[db] 070_light_aim:`. It reports the lights
+     it kept unrotated:
+     - on a bone or under a bone-attached parent;
+     - in a mounted collaborator's scene;
+     - lights moved by a clip ("animated"). Those used to re-aim at the origin every frame
+       and now keep a fixed direction.
+   - **Spot lights** are aimed from where they sit, one unit lower than the old light, so
+     their spot is smaller and brighter. See the open decision on this.
+   - Old preset files and archives imported now get the same rewrite. Presets saved from
+     now on carry `lightsFollowRotation: true`.
+R2. **Spawn Clip works again** (P#2). It had been broken since 2026-10-04.
+   - A copy should show in the editor, in camera views, on outputs and inside scene
+     instances, and its clip should animate it.
+   - Editing the original changes the copy. Deleting the original, its scene or the clip
+     ends the copy.
+   - Copies aren't in the tree and can't be selected.
+   - In collab, the copy shows for partners who mounted the scene.
+   - Known: a looping clip's copy never ends unless something is deleted (open
+     decision). Tabs that stay open across a server restart keep old copies (open
+     decision).
+R3. **Hidden cameras** (S#2, decision B). Hiding a camera with its eye no longer blanks its
+   outputs. Hiding its compose layer does, and so does hiding a group or include layer
+   around it. That also applies to every other layer kind inside: they used to stay
+   visible.
+   - If a project hid a camera to blank an output, that output now shows the camera.
+
+## Priority 2
+
+R4. **Repeating animation queue** (S#18). Queue two or three clips of different lengths
+   with `loopMode: 'queue'` (REST/MCP) and watch two passes in two tabs. The switch at the
+   wrap should be clean and in sync. 'last' and 'none' are unchanged.
+R5. **3D feeds** (P#6).
+   - A feed shown in several camera views is drawn once per change.
+   - Countdowns tick in every view, and a resize or template edit shows everywhere.
+   - On an off-air output the feed stops redrawing even at a reduced off-air frame rate,
+     and catches up within about one capture once the output is back on air.
+   - The editor viewport, which shows demo data, still draws its own copy.
+
+## Priority 3
+
+R6. Layers inside a hidden group are invisible but can still be clicked and selected in
+   the editor (not fixed: hit testing only checks a layer's own flag).
+R7. Video and audio layers inside a hidden group keep playing, with audio, as before.
