@@ -591,7 +591,7 @@ so every peer shares them without declaring anything:
 |---|---|---|---|---|---|
 | `committed` | reliable | yes | yes | `authority` | document state: persisted by durable peers, acked, undoable |
 | `preview` | lossy | no | no | — | high-frequency latest-wins data (gestures, sensor streams) |
-| `runtime` | reliable | yes | yes | — | retained state that lives only while its author runs (server status, runtime overrides, data fields) — see [Runtime state](#runtime-state-the-runtime-channel) |
+| `runtime` | reliable | yes | yes | — | retained state that lives only while its author runs (server status, runtime overrides, data fields) — see [Runtime state](#runtime-state-the-runtime-channel); a resubscribe drops what the snapshot lacks, see [Resubscribe drops runtime documents](#resubscribe-drops-runtime-documents) |
 | `control` | reliable | no | no | — | commands: delivered once, never retained (media commands, collab runtime events) |
 
 `ChannelRegistry.define` still accepts app channels; nothing in the app defines
@@ -768,6 +768,88 @@ On subscription with an unmet grant, the subscriber receives:
 3. Live ops after the watermark.
 
 Applying a remote op checks the origin's write grants ([Grants](#grants)), translates declared clock fields, and runs the collection's `validate` before touching the replica. The snapshot and every later op are projected through the subscriber's read grants on the way out.
+
+On a document collection (a retained channel with `ack: 'authority'`, i.e.
+`committed`) a snapshot only upserts and tombstones: a document we hold that the
+snapshot lacks is kept. Runtime collections are different, see the next section.
+
+### Resubscribe drops runtime documents
+
+**Decided** (user, 2026-12-22, audit round 2, P#2 "stale copies after a server
+restart", option A): when a tab resubscribes, it drops runtime documents that
+the snapshot no longer has. **Marked for observation:** the user expects it may
+have side effects on other projects. Report anything that looks like runtime
+state vanishing after a reconnect against this section.
+
+Why: runtime state (`runtime` channel: retained, stamped, no ack) lives only
+while its author runs and is never persisted, so an author's restart leaves no
+tombstones. Before this, a tab that stayed open across a backend restart (an OBS
+browser source) kept every runtime document it held — spawned copies were drawn
+forever, runtime overrides and data fields kept their old values — because the
+resubscribe snapshot only upserted and tombstoned.
+
+How (`MeshPeer.dropAbsentRuntime`, called at the end of `handleSubOk`, for
+every `sub_ok`, first subscribe or renewal): for each collection whose retained
+channel is retained without `ack` (the same discriminator `removeTree` uses for
+"runtime state, left to its author"), a document this peer holds is dropped
+when all of these hold:
+
+- it is absent from this snapshot;
+- it lies in this subscription leg's scope (`subscriptionMatches` on our
+  containment index, as the snapshot's tombstones are scope-filtered);
+- the sender is a source for it (`isSourceFor`: it granted us read on it, or is
+  a participant of that grantor) — a peer only answers for what it serves;
+- it is not ours (`authoredHere`: we decide it and its root stamp is ours or one
+  of our participants');
+- it is not our own presence document (`heldPresence`; we publish it again);
+- nothing changed it after the subscription went out: its newest stamp is not
+  newer than the leg's `sentAt` (our clock when the `sub` was sent), so a write
+  of ours in flight survives a snapshot taken before the source saw it;
+- no other active leg, to a different peer that is also a source for it, covers
+  it (that peer may still hold it).
+
+All drops are decided before any is applied, so a child whose scope hangs off a
+dropped parent is still matched. A drop (`Collection.dropLocal` →
+`Replica.drop`) forgets the document, its stamps, overlays and parked patches
+and removes it from the containment index. It writes **no tombstone** (the
+restarted author may republish with a clock behind the old stamps, and any
+upsert brings it back), runs no persistence taps and relays nothing. Observers
+see a `remove` with `dropped: true`, `origin` = the sender, no `v`. Persisted
+(`committed`) collections are untouched. Tests:
+`packages/mesh/test/resubscribeDrop.test.ts`,
+`packages/frontend/test/spawns.restart.test.tsx`.
+
+Known limits (descriptive):
+
+- **Not relayed.** A server that drops a collab author's runtime documents after
+  the author restarts doesn't tell its own tabs: they keep those documents until
+  they resubscribe themselves. Open — needs a decision on a wire-level drop.
+- **Overlapping sources keep.** When two active sources both grant read on a
+  document (e.g. two servers granting `live` `'*'`), the peer can't tell which
+  one holds it, so the other's active leg keeps it. In vspark's topology a tab's
+  server and a direct-link tab of another server overlap only on that other
+  server's shared scenes, which that tab does serve.
+
+Inventory of the runtime collections (`packages/shared/src/models.ts`; plugins
+add none: `packages/plugin-sdk` declares no collections or channels, and
+`plugins/` holds only the registry). "Right" is this lane's assessment
+(inferred, 2026-12-23), not a user decision; nothing found was designed to rely
+on surviving a restart, but the rows marked **watch** have a visible effect
+worth checking:
+
+| rtype | written by | after the server restarts, an open tab… | right? |
+|---|---|---|---|
+| `spawn` | server graphs (`spawn_clip`) | stops drawing the old copies | yes, the target case |
+| `runtime_override` | server graphs | shows the saved values until graphs override again | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source |
+| `data_field` | server graphs | loses the published fields until republished | yes — **watch**: feed templates/widgets show their empty state until the graph fires again |
+| `server_status` | server producers | loses statuses until producers publish again (capabilities come at boot) | yes; statuses of things that no longer run go away |
+| `runtime_variable` | server graphs, tab controls (Start / Pause, goal) | loses short-lived variables the server lost; a tab write after the resubscribe went out is kept | yes — **watch**: timers/counts read their defaults |
+| `viewer_presence` | each page (presence) | drops other pages' presence until they republish; keeps its own | yes; also clears pages closed during the restart |
+| `audio_route` | server | loses the route until the new server publishes one | yes — **watch**: with no route every page plays everything (`audio/output.ts` `outputFor`), so audio may double briefly if the route comes later than the snapshot |
+| `video_route` | server | loses the route until republished | yes; no route means no off-air cap (full rate) |
+| `plugin` | server (per loaded plugin) | loses plugin docs until the server loads its plugins again | yes; the editor loader is idempotent per version, so kinds aren't re-registered. **watch**: plugin help/locales/status may blink |
+| `plugin_catalog` | server | loses the Plugins tab rows until republished | yes |
+| `plugin_status` | plugins (server) | loses field statuses (download progress) | yes |
 
 ### Validation: one check, on the composed document
 
