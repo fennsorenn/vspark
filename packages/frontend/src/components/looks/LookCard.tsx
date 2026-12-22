@@ -23,7 +23,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
-import { lookFrameOf, type Look } from '@vspark/shared/looks';
+import { COLOUR_SET_KIND, lookFrameOf, type Look } from '@vspark/shared/looks';
 import {
   compileTemplate,
   FeedClockContext,
@@ -32,13 +32,14 @@ import {
 } from '../../lib/feedTemplate';
 import { useLooks } from '../../mesh/looks';
 import { LookView, useLookCode } from './LookView';
+import { PALETTE } from './ColourSetEditor';
+import { useSetThumbnailColours } from './colourSets';
 
 /** The stage a preview is drawn on, before scaling. */
 const STAGE_W = 560;
 const STAGE_H = 315;
 /** The card's preview width (its height keeps the stage's ratio). */
 export const CARD_W = 168;
-const SCALE = CARD_W / STAGE_W;
 
 export const SAMPLE_IMAGE = `data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z' fill='#f5b342'/><circle cx='12' cy='12' r='3' fill='#e0533d'/></svg>"
@@ -110,11 +111,54 @@ function WidgetSample({ look }: { look: Look }) {
   );
 }
 
+/** A colour set: its colours as a palette (fixed, ignoring any source). */
+function SetSample({ look }: { look: Look }) {
+  const { t } = useTranslation('looks');
+  const { colours, dynamic } = useSetThumbnailColours(look);
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(4, 1fr)',
+        background: colours.backdrop,
+      }}
+    >
+      {PALETTE.map((k) => (
+        <div key={k} style={{ background: colours[k] }} />
+      ))}
+      {dynamic && (
+        // Tells dynamic sets apart (user decision 2026-12-22); drawn at the
+        // stage's size, so it reads at card size.
+        <span
+          style={{
+            position: 'absolute',
+            left: 16,
+            top: 16,
+            padding: '6px 18px',
+            borderRadius: 999,
+            background: 'rgba(0, 0, 0, 0.72)',
+            color: '#fff',
+            font: '600 40px/1.1 system-ui, sans-serif',
+            letterSpacing: 0.5,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+          }}
+        >
+          {t('colourSet.modes.dynamic')}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** The sample element wearing `look`. */
 function Sample({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const looks = useLooks();
   const name = t('editor.previewName');
+  if (look.kind === COLOUR_SET_KIND) return <SetSample look={look} />;
   if (look.kind === 'frame')
     return (
       <LookView lookRef={{ id: look.id }} name={name}>
@@ -176,7 +220,15 @@ function Sample({ look }: { look: Look }) {
 }
 
 /** The preview area of a look card. */
-export function LookPreview({ look }: { look: Look }) {
+export function LookPreview({
+  look,
+  width = CARD_W,
+}: {
+  look: Look;
+  /** The preview's width (its height keeps the stage's ratio). */
+  width?: number;
+}) {
+  const scale = width / STAGE_W;
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const [live, setLive] = useState(false);
@@ -187,8 +239,8 @@ export function LookPreview({ look }: { look: Look }) {
       onMouseEnter={() => setLive(true)}
       onMouseLeave={() => setLive(false)}
       style={{
-        width: CARD_W,
-        height: STAGE_H * SCALE,
+        width,
+        height: STAGE_H * scale,
         overflow: 'hidden',
         borderRadius: 4,
         background:
@@ -209,7 +261,7 @@ export function LookPreview({ look }: { look: Look }) {
             height: STAGE_H,
             padding: 24,
             boxSizing: 'border-box',
-            transform: `scale(${SCALE})`,
+            transform: `scale(${scale})`,
             transformOrigin: '0 0',
             color: '#fff',
             fontFamily: 'system-ui, sans-serif',

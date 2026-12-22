@@ -1,3 +1,4 @@
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -454,8 +455,8 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
   // first edit stores the look shape.
   const picker = page.locator('.vs-frame-look');
   await expect(picker).toBeVisible({ timeout: 10_000 });
-  await expect(picker).toHaveValue('builtin:frame.solid');
-  await picker.selectOption('builtin:frame.dashed');
+  await expect(chosenLook(page, picker)).toHaveText('Solid');
+  await chooseLook(page, picker, 'Dashed');
   await expect
     .poll(async () => (await look())?.id)
     .toBe('builtin:frame.dashed');
@@ -488,7 +489,7 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
   await radius.blur();
   await expect.poll(() => v('radius')).toBe('10px');
 
-  await picker.selectOption('builtin:frame.gradient');
+  await chooseLook(page, picker, 'Gradient');
   await expect
     .poll(async () => (await look())?.id)
     .toBe('builtin:frame.gradient');
@@ -527,7 +528,7 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
   await expect(css).toHaveCount(0);
 
   // The 9-slice image look.
-  await picker.selectOption('builtin:frame.image');
+  await chooseLook(page, picker, '9-slice image');
   await expect.poll(async () => (await look())?.id).toBe('builtin:frame.image');
   await page.locator('.vs-look-var-image').selectOption(assetId);
   await expect.poll(() => v('image')).toBe(assetId);

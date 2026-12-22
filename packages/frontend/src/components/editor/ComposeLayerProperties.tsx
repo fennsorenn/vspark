@@ -55,7 +55,7 @@ import {
 } from './composePropStyles';
 import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { ElementFrameSection } from './ElementFrameSection';
-import { ElementColorsSection } from '../looks/ColorSourceSettings';
+import { ColourSetSection } from '../looks/ColourSetSection';
 import { reportsState } from './elementVisibility';
 import { VisibilitySection } from './VisibilitySection';
 import { TextLookSection } from './TextLookSection';
@@ -1264,8 +1264,13 @@ export function ComposeLayerProperties({
 
       <ElementFrameSection layer={layer} />
 
-      {canHaveFrame(layer.kind) && (
-        <ElementColorsSection
+      {(canHaveFrame(layer.kind) ||
+        layer.kind === 'text' ||
+        layer.kind === 'frame' ||
+        layer.kind === 'group' ||
+        layer.kind === 'scene_include' ||
+        layer.kind === 'compose_scene') && (
+        <ColourSetSection
           layer={layer}
           commit={(c) => commit({ config: { ...layer.config, colours: c } })}
         />

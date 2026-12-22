@@ -4,6 +4,7 @@
  * for its own colour, and goes back to no look; a 3D text node picks one.
  * Read back over REST.
  */
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -63,7 +64,7 @@ test('cov-text-looks: text layers and 3D text take text looks', async ({
   await expect(picker).toBeVisible();
   // With a look the colour is a value of the look, not a separate field.
   await expect(page.locator('.vs-text-color')).toHaveCount(0);
-  await picker.selectOption('builtin:text.outline');
+  await chooseLook(page, picker, 'Outline');
   await expect
     .poll(async () => ((await cfg()).look as Look)?.id)
     .toBe('builtin:text.outline');
@@ -84,7 +85,7 @@ test('cov-text-looks: text layers and 3D text take text looks', async ({
   await expect.poll(async () => (await cfg()).color ?? null).toBeNull();
 
   // ── No look: drawn as before, the colour field is back ──
-  await picker.selectOption('__none');
+  await chooseLook(page, picker, 'None');
   await expect.poll(async () => (await cfg()).look ?? null).toBeNull();
   await expect(page.locator('.vs-text-color')).toBeVisible();
 
@@ -115,7 +116,7 @@ test('cov-text-looks: text layers and 3D text take text looks', async ({
   await page.locator('.vs-node-row', { hasText: 'Sign' }).first().click();
   const picker3d = page.locator('.vs-text3d-look');
   await expect(picker3d).toBeVisible();
-  await picker3d.selectOption('builtin:text.shadow');
+  await chooseLook(page, picker3d, 'Shadow');
   await expect
     .poll(async () => {
       const res = await request.get(`/api/scenes/${scene3d}/nodes`);

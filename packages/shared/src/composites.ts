@@ -2766,6 +2766,58 @@ export function registerCompositeType(
   for (const fn of typeListeners) fn('add', COMPOSITE_TYPES[def.type]);
 }
 
+// ── Picture sources (colour sets, user decision 2026-12-22) ────────────────
+//
+// A picture a plugin offers project-wide — the cover of the song playing —
+// worked out from the project's feed fields like a widget type's `picture`,
+// but without a placed element. A dynamic colour set can follow one.
+
+export interface PictureSourceDef {
+  /** `<pluginId>_<name>`, kept in colour sets (and theme files). */
+  id: string;
+  /** Its name in the plugin's locale files (namespace `plugin-<id>`). */
+  name: string;
+  /** The picture's address (its server has to allow cross-origin reads),
+   *  or null while there is none. */
+  picture: (fields: FeedFields) => string | null | undefined;
+  /** Set on registration. */
+  plugin?: string;
+}
+
+/** Registered picture sources by id. */
+export const PICTURE_SOURCES: Record<string, PictureSourceDef> = {};
+
+const pictureSourceListeners = new Set<() => void>();
+let pictureSourcesVersion = 0;
+const pictureSourcesChanged = () => {
+  pictureSourcesVersion++;
+  for (const fn of pictureSourceListeners) fn();
+};
+/** Be told when picture sources come or go (returns an unsubscribe). */
+export function onPictureSourcesChange(fn: () => void): () => void {
+  pictureSourceListeners.add(fn);
+  return () => pictureSourceListeners.delete(fn);
+}
+/** Changes whenever picture sources come or go. */
+export const pictureSourcesSnapshot = (): number => pictureSourcesVersion;
+
+/** Add a plugin's picture source (its id must start with `<pluginId>_`). */
+export function registerPictureSource(
+  pluginId: string,
+  def: PictureSourceDef
+): void {
+  if (!PLUGIN_ID_RE.test(pluginId))
+    throw new Error(`invalid plugin id "${pluginId}"`);
+  if (!def.id.startsWith(`${pluginId}_`))
+    throw new Error(
+      `picture source "${def.id}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
+  if (PICTURE_SOURCES[def.id])
+    throw new Error(`picture source "${def.id}" already exists`);
+  PICTURE_SOURCES[def.id] = { ...def, plugin: pluginId };
+  pictureSourcesChanged();
+}
+
 /** Remove a plugin's composite types. Placed instances then behave as plain
  *  parents (like a type from a newer build). */
 export function unregisterCompositeContributions(pluginId: string): void {
@@ -2777,6 +2829,13 @@ export function unregisterCompositeContributions(pluginId: string): void {
   for (let i = COMPOSITE_EXTENSIONS.length - 1; i >= 0; i--)
     if (COMPOSITE_EXTENSIONS[i].plugin === pluginId)
       COMPOSITE_EXTENSIONS.splice(i, 1);
+  let gone = false;
+  for (const [id, def] of Object.entries(PICTURE_SOURCES))
+    if (def.plugin === pluginId) {
+      delete PICTURE_SOURCES[id];
+      gone = true;
+    }
+  if (gone) pictureSourcesChanged();
 }
 
 /** The type definition behind a marker, or undefined for an unknown type (a

@@ -11,8 +11,8 @@ import { Download, Trash2, X } from 'lucide-react';
 import {
   compatible,
   findFrameLook,
+  COLOUR_SET_KIND,
   findLook,
-  looksForPicker,
   orderedVars,
   discoverVars,
   lookDecls,
@@ -56,8 +56,16 @@ import {
 } from '../../mesh/lookActions';
 import { LookVarsEditor, useVarLabel } from './LookVarsEditor';
 import { LookView } from './LookView';
-import { useKindLabel, useLookName } from './LookPicker';
+import {
+  useChooserTitle,
+  useKindLabel,
+  useLookItems,
+  useLookName,
+} from './LookPicker';
+import { LookChooser } from './LookChooser';
 import { ThemeDefaults } from './ThemeDefaults';
+import { ColourSetEditor } from './ColourSetEditor';
+import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
 import { useComposeLayers } from '../../mesh/compose';
 
 const VAR_TYPES: VarType[] = [
@@ -663,9 +671,10 @@ const NO_FRAME = '__none';
  *  whose frame is "From look" wears it. */
 function LookFrameEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
+  const lookItems = useLookItems();
+  const chooserTitle = useChooserTitle();
   const looks = useLooks();
   const themes = useThemes();
-  const lookName = useLookName();
   const builtin = !look.themeId;
   const lf = look.frame ?? null;
   const target = lf?.look
@@ -686,38 +695,30 @@ function LookFrameEditor({ look }: { look: Look }) {
       <div style={section}>{t('editor.frame')}</div>
       <div style={row}>
         <span style={lbl}>{t('editor.frameLook')}</span>
-        <select
+        <LookChooser
           className="vs-look-frame"
-          value={value}
+          title={chooserTitle('frame')}
           disabled={builtin}
-          title={t('editor.frameTip')}
-          onChange={(e) => {
-            const v = e.target.value;
+          value={value}
+          items={[
+            {
+              key: NO_PREF,
+              label: t('editor.frameNoPref'),
+              hint: t('editor.frameTip'),
+            },
+            { key: NO_FRAME, label: t('picker.none') },
+            ...lookItems('frame'),
+          ]}
+          onPick={(v) =>
             setLookField(
               look.id,
               'frame',
               v === NO_PREF
                 ? null
                 : { look: v === NO_FRAME ? null : v, vars: {} }
-            );
-          }}
-          style={{ flex: 1, minWidth: 0 }}
-        >
-          <option value={NO_PREF}>{t('editor.frameNoPref')}</option>
-          <option value={NO_FRAME}>{t('picker.none')}</option>
-          {looksForPicker('frame', looks, themes).map((g) => (
-            <optgroup
-              key={g.theme?.id ?? 'builtin'}
-              label={g.theme?.name ?? t('picker.builtin')}
-            >
-              {g.looks.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {lookName(l)}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+            )
+          }
+        />
       </div>
       {target && !builtin && (
         <LookVarsEditor
@@ -728,6 +729,37 @@ function LookFrameEditor({ look }: { look: Look }) {
           onPreview={(k, v) => previewLookField(look.id, `frame.vars.${k}`, v)}
         />
       )}
+    </>
+  );
+}
+
+/** The colour set a look uses (user decision 2026-12-21): the inherited one
+ *  (a group's or scene's, else the theme's default), or one it names. */
+function LookColoursEditor({ look }: { look: Look }) {
+  const { t } = useTranslation('looks');
+  const setItems = useColourSetItems();
+  return (
+    <>
+      <div style={section}>{t('colourSet.lookSection')}</div>
+      <div style={row}>
+        <span style={lbl}>{t('colourSet.lookSet')}</span>
+        <LookChooser
+          className="vs-look-colour-set"
+          title={t('colourSet.lookSet')}
+          value={look.colours || SET_INHERITED}
+          items={[
+            {
+              key: SET_INHERITED,
+              label: t('colourSet.inherited'),
+              hint: t('colourSet.lookSetTip'),
+            },
+            ...setItems,
+          ]}
+          onPick={(k) =>
+            setLookField(look.id, 'colours', k === SET_INHERITED ? '' : k)
+          }
+        />
+      </div>
     </>
   );
 }
@@ -812,65 +844,75 @@ function LookEditor({ look }: { look: Look }) {
         {t('editor.usedBy', { count: uses })}
       </div>
 
-      {/* A widget look draws its widget's data: seen on the widget. */}
-      {look.kind === 'frame' && <Preview look={look} />}
-
-      <div style={section}>{t('editor.values')}</div>
-      {builtin ? (
-        <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
+      {look.kind === COLOUR_SET_KIND ? (
+        builtin ? null : (
+          <ColourSetEditor look={look} />
+        )
       ) : (
-        <LookVarsEditor
-          resolved={resolved}
-          level="look"
-          onSet={setValue}
-          onReset={(k) => {
-            if (declared(k)) setLookField(look.id, `vars.${k}.value`, null);
-          }}
-          onPreview={(k, v) => {
-            if (declared(k)) previewLookField(look.id, `vars.${k}.value`, v);
-          }}
-        />
-      )}
-
-      {look.kind !== 'frame' && <LookFrameEditor look={look} />}
-
-      {!builtin && (
         <>
-          <button
-            type="button"
-            className="vs-look-decls-toggle"
-            onClick={() => setShowDecls((s) => !s)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#8ab',
-              padding: 0,
-              margin: '8px 0',
-              fontSize: 11,
-              cursor: 'pointer',
-            }}
-          >
-            {showDecls ? t('editor.hideVars') : t('editor.editVars')}
-          </button>
-          {showDecls && <LookDeclarations look={look} theme={theme} />}
+          {/* A widget look draws its widget's data: seen on the widget. */}
+          {look.kind === 'frame' && <Preview look={look} />}
+
+          <div style={section}>{t('editor.values')}</div>
+          {builtin ? (
+            <div style={{ color: '#777' }}>{t('editor.builtinHint')}</div>
+          ) : (
+            <LookVarsEditor
+              resolved={resolved}
+              level="look"
+              onSet={setValue}
+              onReset={(k) => {
+                if (declared(k)) setLookField(look.id, `vars.${k}.value`, null);
+              }}
+              onPreview={(k, v) => {
+                if (declared(k))
+                  previewLookField(look.id, `vars.${k}.value`, v);
+              }}
+            />
+          )}
+
+          {look.kind !== 'frame' && <LookFrameEditor look={look} />}
+          {!builtin && <LookColoursEditor look={look} />}
+
+          {!builtin && (
+            <>
+              <button
+                type="button"
+                className="vs-look-decls-toggle"
+                onClick={() => setShowDecls((s) => !s)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#8ab',
+                  padding: 0,
+                  margin: '8px 0',
+                  fontSize: 11,
+                  cursor: 'pointer',
+                }}
+              >
+                {showDecls ? t('editor.hideVars') : t('editor.editVars')}
+              </button>
+              {showDecls && <LookDeclarations look={look} theme={theme} />}
+            </>
+          )}
+
+          <div style={section}>{t('cssLabel')}</div>
+          <Code
+            className="vs-look-editor-css"
+            value={look.css}
+            readOnly={builtin}
+            onCommit={(v) => setLookField(look.id, 'css', v)}
+          />
+          <div style={section}>{t('templateLabel')}</div>
+          <Code
+            className="vs-look-editor-template"
+            value={look.template}
+            readOnly={builtin}
+            onCommit={(v) => setLookField(look.id, 'template', v)}
+          />
+          <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
         </>
       )}
-
-      <div style={section}>{t('cssLabel')}</div>
-      <Code
-        className="vs-look-editor-css"
-        value={look.css}
-        readOnly={builtin}
-        onCommit={(v) => setLookField(look.id, 'css', v)}
-      />
-      <div style={section}>{t('templateLabel')}</div>
-      <Code
-        className="vs-look-editor-template"
-        value={look.template}
-        readOnly={builtin}
-        onCommit={(v) => setLookField(look.id, 'template', v)}
-      />
-      <div style={{ color: '#888', marginTop: 4 }}>{t('codeHint')}</div>
 
       <div style={{ ...row, marginTop: 16, flexWrap: 'wrap' }}>
         <button

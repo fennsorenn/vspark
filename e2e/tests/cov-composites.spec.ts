@@ -1,3 +1,4 @@
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, listNodes } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -404,9 +405,7 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
       look?: { id: string | null; vars?: Doc };
       css?: string;
     };
-  await page
-    .locator('select.vs-widget-look')
-    .selectOption('builtin:recent_events.ticker');
+  await chooseLook(page, '.vs-widget-look', 'Ticker');
   await expect
     .poll(async () => (await cfg()).look?.id)
     .toBe('builtin:recent_events.ticker');

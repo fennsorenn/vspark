@@ -6,10 +6,13 @@ of your project, with shared values such as an accent colour or a font.
 
 ## Picking a look {#picking}
 
-An element that has looks shows a **Look** list in its settings. The looks of
-your project's themes come first, in the order of your theme list, then the
-built-in ones. **Custom** means the element uses its own code instead of a
-look.
+An element that has looks shows its **Look** in its settings as a small
+preview with the look's name. Click it to pick another from preview tiles:
+choices like **Custom** or **None** first, then the looks of your project's
+themes in the order of your theme list, then the built-in ones. Type in the
+search field to narrow the tiles; **Esc** closes without changing anything.
+**Custom** means the element uses its own code instead of a look. Frames,
+a theme's defaults and colour sets are picked the same way.
 
 An element *follows* its look: change the look, and every element using it
 changes too.
@@ -68,7 +71,7 @@ one it shows now.
 ### Standard colours {#colour-slots}
 
 Every theme shares the same standard colours, so built-in looks, frames
-and colours taken from a picture all know what to use:
+and [colour sets](#colour-sets) all know what to use:
 
 | Colour | Used for |
 | --- | --- |
@@ -82,6 +85,8 @@ and colours taken from a picture all know what to use:
 | Muted text | less important text (Text mixed into Surface) |
 | Accent | what stands out: highlights, banners, filled bars |
 | Text on accent | text on the accent (black or white) |
+| Second accent | a second highlight: outlines, buttons (follows Accent until you set it) |
+| Third accent | a third highlight (follows Second accent until you set it) |
 | Empty bar | the empty part of a bar (Text, see-through) |
 
 The theme editor lists all of them; the paler ones are not set in this
@@ -89,36 +94,66 @@ theme. The derived ones (Row, Text on frame, Line, Muted text, Text on
 accent, Empty bar) follow a formula until you give them a value; the
 reset button next to one brings the formula back.
 
-### Colours from a picture {#colour-sources}
+### Colour sets {#colour-sets}
 
-The theme's colours can follow a picture — the cover of the song that is
-playing, a picture you placed — so the whole stream takes on its colours,
-frames included, and changes with it (blending over about a second).
+A **colour set** gives the [standard colours](#colour-slots) their values.
+Every theme has one as its default; looks follow it, so changing the set
+recolours everything of the theme, frames included. Add one with **+ New
+look → Colour set** in the Looks dock; its card shows its colours.
 
-- **For the whole project:** at the top of the Looks dock, pick the
-  element under **Theme colours follow**: a widget that shows a picture
-  (Spotify's now playing) or an image. Then pick a **Scheme**.
-- **For one element:** in its properties under **Colours**, choose **Its
-  own picture** (widgets with a picture and images), or **The theme's own
-  colours** to keep it out of the project's picture colours.
+A set picks its colours one of three ways (**Colours**):
 
-The schemes:
+- **Pick each** — you set every colour yourself.
+- **Harmony** — you pick a **harmony** and a hue on the colour wheel; the
+  set works out its colours from them:
 
-| Scheme | What it does |
-| --- | --- |
-| Two colours | Surfaces in the picture's main colour, the accent in another of its colours |
-| Monochrome | Everything in the picture's main colour |
-| High contrast | Darker darks and lighter lights, for reading from afar |
-| Vibrant | More colour everywhere |
-| Soft | Muted, gentle colours |
+  | Harmony | Colours |
+  | --- | --- |
+  | One colour | everything in one hue |
+  | Two colours, neighbours / opposite | a second hue next to the first, or across the wheel |
+  | Three neighbours | the hue and one on each side |
+  | Triad | the hue and two across from it |
+  | Four colours | two pairs across the wheel |
 
-How it works: the picture gives the colours, your theme says how light
-each one is — a dark theme stays dark. Each colour then moves to a close
-colour that is really in the picture, if there is one. Colours your theme
-works out from others (see [Colours from other colours](#derived-colours))
-are worked out from the new ones, and text is kept readable. It changes the
-[standard colours](#colour-slots); a colour a look sets itself stays. The
-picture's site has to allow reading it (Spotify's covers do).
+  **Distance** sets how far apart the hues are. The first hue colours the
+  backgrounds, frame, text and **Accent**; the others go to **Second
+  accent** and **Third accent** (with fewer hues they repeat). The presets —
+  **Balanced**, **High contrast**, **Vibrant**, **Soft** — and **Make
+  light / Make dark** fill the sliders below: **Lightness** and
+  **Strength** (how colourful) for backgrounds, frame, text and accents.
+  Text is always kept readable.
+
+- **Dynamic** — like Harmony, but a picture turns the wheel (see below).
+
+**Following a picture.** A dynamic set **Follows** a picture:
+
+- *The element's picture* — whatever the element wearing it shows: the
+  cover in a Spotify widget, an image layer's image.
+- A picture a plugin offers for the whole project, for example
+  **Spotify: current song**. Every element using the set takes that
+  song's colours — a scene, a group, a webcam frame — with no Spotify
+  widget needed.
+
+The picture's main colour sets the hue, the harmony picks the others from
+colours that are really in the picture, and your sliders still decide how
+light and strong each part is. A new picture blends in over about a
+second. While there is no picture (no song playing, the plugin not
+installed) the set uses its **Without picture** set, else the theme's
+**Fallback set**. In the Looks dock and when picking a set, dynamic sets
+carry a **Dynamic** tag; one following a plugin's picture shows the colours
+it has right now.
+
+**Which set is used** — the nearest one wins:
+
+1. the element's own (its properties, under **Colours**),
+2. the one its look names (the look editor, under **Colours**),
+3. its group's, then the scene's (their properties, under **Colours**),
+4. the theme's default **Colour set** (the theme panel, under *Defaults*).
+
+So one scene can follow the song while other scenes keep the theme's
+colours: give that scene a dynamic set. **Change single colours** on an
+element (or group) changes one colour of its set; colours worked out from
+it change along.
 
 ## Your own code {#custom}
 

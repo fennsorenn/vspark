@@ -5,7 +5,6 @@
  * with its looks, then the built-in looks. Clicking a theme or a look opens
  * it in the look editor on the right.
  */
-import { ProjectColorSource } from './ColorSourceSettings';
 import {
   useEffect,
   useMemo,
@@ -27,7 +26,9 @@ import {
 } from 'lucide-react';
 import {
   BUILTIN_LOOKS,
+  COLOUR_SET_KIND,
   LOOK_KINDS,
+  colourSetSettingDecls,
   THEME_FILE_EXT,
   type Look,
 } from '@vspark/shared/looks';
@@ -38,6 +39,7 @@ import { importTheme } from '../../mesh/themeFiles';
 import { useNotice, useRemoveChooser } from './LookEditorPanel';
 import { ThemeFromElementsDialog } from './ThemeFromElementsDialog';
 import {
+  createLook,
   createTheme,
   ensureOwnTheme,
   moveTheme,
@@ -81,9 +83,9 @@ const iconBtn: CSSProperties = {
   display: 'flex',
 };
 
-const BASE_KINDS = ['frame', 'text', 'image'];
+const BASE_KINDS = [COLOUR_SET_KIND, 'frame', 'text', 'image'];
 
-/** Where kind `k` sorts: frames, text, images; then built-in widgets by
+/** Where kind `k` sorts: colour sets, frames, text, images; then built-in widgets by
  *  name; then plugins' widgets, by plugin; then kinds nobody registered (a
  *  plugin not installed). */
 function kindKey(k: string): string {
@@ -265,8 +267,23 @@ export function LooksLibrary() {
     editLook({ kind: 'theme', id: theme.id });
   };
 
-  // A new look of `kind` starts as a copy of the kind's first built-in one.
+  // A new look of `kind` starts as a copy of the kind's first built-in one;
+  // a new colour set as a harmonic one with the standard sliders.
   const newLook = async (themeId: string, kind: string) => {
+    if (kind === COLOUR_SET_KIND) {
+      const vars = colourSetSettingDecls();
+      vars.mode = { ...vars.mode!, default: 'harmonic' };
+      const set = await createLook({
+        themeId,
+        kind,
+        name: t('dock.newLookName', { kind: kindLabel(kind) }),
+        template: '',
+        css: '',
+        vars,
+      });
+      editLook({ kind: 'look', id: set.id });
+      return;
+    }
     const base = builtinLooksOf(kind)[0];
     if (!base) return;
     const look = await duplicateLook(
@@ -480,7 +497,6 @@ export function LooksLibrary() {
         color: '#ccc',
       }}
     >
-      <ProjectColorSource />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <button
           type="button"
@@ -686,6 +702,9 @@ export function LooksLibrary() {
                     {kindLabel(k)}
                   </option>
                 ))}
+                <option value={COLOUR_SET_KIND}>
+                  {kindLabel(COLOUR_SET_KIND)}
+                </option>
               </select>
             </div>
           </div>

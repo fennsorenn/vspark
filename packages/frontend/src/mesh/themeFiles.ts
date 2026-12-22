@@ -19,6 +19,7 @@ import {
   type ThemePreset,
   type VarDecl,
   type VarDecls,
+  upgradeThemeFile,
 } from '@vspark/shared/looks';
 import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
 import { randomUUID } from '@vspark/shared/sync';
@@ -173,6 +174,7 @@ export function themeFileOf(
         vars: liveDecls(l.vars),
         ...(l.order ? { order: l.order } : {}),
         ...(l.frame ? { frame: frameForFile(l.frame, looks) } : {}),
+        ...(l.colours ? { colours: setForFile(l.colours, looks) } : {}),
       })),
       presets,
       assets: owned,
@@ -193,6 +195,12 @@ function frameForFile(f: LookFrame, looks: readonly Look[]): LookFrame {
     look: target ? target.sourceId || target.id : f.look,
     ...(Object.keys(vars).length ? { vars } : {}),
   };
+}
+
+/** A look's colour set in a theme file: the set by its source id. */
+function setForFile(id: string, looks: readonly Look[]): string {
+  const target = looks.find((l) => l.id === id);
+  return target ? target.sourceId || target.id : id;
 }
 
 /** A look's frame from a theme file: a frame of the same file by its id in
@@ -238,6 +246,8 @@ export interface ThemeImportPlan {
     look: Pick<Look, 'kind' | 'name' | 'template' | 'css' | 'sourceId'> & {
       vars: VarDecls;
       frame: LookFrame | null;
+      /** The look's colour set ('' : inherited). */
+      colours: string;
     };
   }[];
   /** Looks of the updated theme the file no longer has. */
@@ -247,12 +257,14 @@ export interface ThemeImportPlan {
 /** What reading `file` (its files already in the project as `assets`)
  *  changes: pure, so it can be tested. */
 export function planThemeImport(
-  file: ThemeFileBody,
+  fileAsRead: ThemeFileBody,
   assets: Record<string, string>,
   themes: readonly Theme[],
   looks: readonly Look[],
   newId: () => string = randomUUID
 ): ThemeImportPlan {
+  // A file from before colour sets: its colours become a set.
+  const file = upgradeThemeFile(fileAsRead);
   const existing =
     themes.find((t) => t.sourceId === file.sourceId) ??
     themes.find((t) => !t.sourceId && t.id === file.sourceId) ??
@@ -281,6 +293,7 @@ export function planThemeImport(
         sourceId: fl.sourceId,
         vars: have ? withRemoved(vars, have.vars) : vars,
         frame: null,
+        colours: '',
       },
     });
   }
@@ -288,6 +301,9 @@ export function planThemeImport(
   fileLooks.forEach((fl, i) => {
     const have = bySource.get(fl.sourceId);
     planned[i]!.look.frame = frameFromFile(fl.frame, idOf, have?.frame);
+    planned[i]!.look.colours = fl.colours
+      ? (idOf.get(fl.colours) ?? fl.colours)
+      : '';
   });
   const removed = mine
     .filter((l) => !idOf.has(l.sourceId || l.id))

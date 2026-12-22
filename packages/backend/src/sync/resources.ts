@@ -20,7 +20,6 @@
  *
  * Design: dev-notes/plans/unified-sync-layer.md
  */
-import { DEFAULT_SCHEME } from '@vspark/shared/looks';
 import { getDb } from '../db/index.js';
 import { defineResource } from './registry.js';
 import { rowToLayer, type LayerRow } from '../routes/compose-layers.js';
@@ -1120,59 +1119,6 @@ defineResource({
   },
 });
 
-/** A project's look settings (the Looks dock; @vspark/shared/looks
- *  `LookSettingsDoc`). */
-defineResource({
-  rtype: 'look_settings',
-  cls: 'document',
-  load: (id) => {
-    const r = getDb()
-      .prepare('SELECT * FROM look_settings WHERE id = ?')
-      .get(id) as unknown as
-      | {
-          id: string;
-          project_id: string;
-          colour_source: string | null;
-          colour_scheme: string;
-        }
-      | undefined;
-    if (!r) return undefined;
-    return {
-      id: r.id,
-      projectId: r.project_id,
-      colourSource: r.colour_source,
-      colourScheme: r.colour_scheme,
-    };
-  },
-  save: (dto) => {
-    const d = dto as {
-      id: string;
-      projectId: string;
-      colourSource?: string | null;
-      colourScheme?: string;
-    };
-    getDb()
-      .prepare(
-        `INSERT INTO look_settings (id, project_id, colour_source, colour_scheme)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET
-           project_id    = excluded.project_id,
-           colour_source = excluded.colour_source,
-           colour_scheme = excluded.colour_scheme,
-           updated_at    = datetime('now')`
-      )
-      .run(
-        d.id,
-        d.projectId,
-        d.colourSource ?? null,
-        d.colourScheme ?? DEFAULT_SCHEME
-      );
-  },
-  remove: (id) => {
-    getDb().prepare('DELETE FROM look_settings WHERE id = ?').run(id);
-  },
-});
-
 const parseJson = <T>(s: unknown, fallback: T): T => {
   if (typeof s !== 'string' || s === '') return fallback;
   try {
@@ -1265,14 +1211,15 @@ defineResource({
       order: r.sort_key,
       sourceId: r.source_id ?? '',
       frame: parseJson(r.frame, null),
+      colours: typeof r.colours === 'string' ? r.colours : '',
     };
   },
   save: (dto) => {
     const d = dto as Record<string, unknown>;
     getDb()
       .prepare(
-        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key, source_id, frame)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key, source_id, frame, colours)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            project_id = excluded.project_id,
            theme_id   = excluded.theme_id,
@@ -1284,6 +1231,7 @@ defineResource({
            sort_key   = excluded.sort_key,
            source_id  = excluded.source_id,
            frame      = excluded.frame,
+           colours    = excluded.colours,
            updated_at = datetime('now')`
       )
       .run(
@@ -1297,7 +1245,8 @@ defineResource({
         JSON.stringify(d.vars ?? {}),
         typeof d.order === 'string' ? d.order : '',
         typeof d.sourceId === 'string' ? d.sourceId : '',
-        d.frame && typeof d.frame === 'object' ? JSON.stringify(d.frame) : null
+        d.frame && typeof d.frame === 'object' ? JSON.stringify(d.frame) : null,
+        typeof d.colours === 'string' && d.colours ? d.colours : null
       );
   },
   remove: (id) => {

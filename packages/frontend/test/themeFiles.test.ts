@@ -20,7 +20,7 @@ const theme = (over: Partial<Theme> = {}): Theme => ({
   order: 'a',
   own: false,
   vars: {
-    accent: { type: 'color', default: '#f80' },
+    font: { type: 'font', default: 'serif' },
     wood: { type: 'image', default: 'asset-1' },
     gone: null,
   },
@@ -57,7 +57,7 @@ describe('theme files', () => {
     ]);
     expect(body.sourceId).toBe('t1');
     expect(body.version).toBe('1');
-    expect(Object.keys(body.vars)).toEqual(['accent', 'wood']);
+    expect(Object.keys(body.vars)).toEqual(['font', 'wood']);
     expect(body.looks.map((l) => l.sourceId)).toEqual(['l1', 'l2']);
     expect(body.defaults).toEqual({ frame: 'l1', image_frame: null, chat: '' });
     expect(Object.keys(body.presets)).toEqual(['p1']);
@@ -85,7 +85,7 @@ describe('theme files', () => {
       sourceId: 'src',
       version: '2',
       name: 'Cozy 2',
-      vars: { accent: { type: 'color', default: '#0f0' } },
+      vars: { font: { type: 'font', default: 'serif' } },
       defaults: { frame: 'c' },
       looks: [
         {
@@ -117,6 +117,7 @@ describe('theme files', () => {
     // What the new version no longer has is written as removed.
     expect(plan.looks[0].look.vars).toEqual({ accent: null });
     expect(plan.theme.vars).toMatchObject({ wood: null, gone: null });
+    expect(plan.theme.vars.font).toMatchObject({ default: 'serif' });
     expect(plan.theme.defaults).toEqual({
       frame: plan.looks[1].id,
       image_frame: null,
@@ -217,5 +218,32 @@ describe('theme files', () => {
       look: panelId,
       vars: { title: null },
     });
+  });
+
+  it('a file from before colour sets: its colours become the default set', () => {
+    const { body } = themeFileOf(
+      theme({ vars: { accent: { type: 'color', default: '#f80' } } }),
+      [look()]
+    );
+    const plan = planThemeImport(body, {}, [], [], ids);
+    const set = plan.looks.find((l) => l.look.kind === 'colours')!;
+    expect(set.look.vars.accent).toMatchObject({ default: '#f80' });
+    expect(plan.theme.vars.accent).toBeUndefined();
+    expect(plan.theme.defaults.colours).toBe(set.id);
+    expect(plan.theme.defaults.colours_fallback).toBe(set.id);
+  });
+
+  it('a look’s colour set goes by source id in the file and comes back by id', () => {
+    const set = look({ id: 'cs', kind: 'colours', vars: {} });
+    const { body } = themeFileOf(theme({ defaults: { colours: 'cs' } }), [
+      set,
+      look({ colours: 'cs' }),
+    ]);
+    expect(body.looks.find((l) => l.sourceId === 'l1')!.colours).toBe('cs');
+    const plan = planThemeImport(body, {}, [], [], ids);
+    const setId = plan.looks.find((l) => l.look.sourceId === 'cs')!.id;
+    expect(plan.looks.find((l) => l.look.sourceId === 'l1')!.look.colours).toBe(
+      setId
+    );
   });
 });

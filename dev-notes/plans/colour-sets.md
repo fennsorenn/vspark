@@ -1,9 +1,13 @@
 # Plan: Colour sets
 
-> **Status:** design-only — extra-hue placement decided 2026-12-21; fitting still open. Reshapes the colour-sources work of
+> **Status:** in progress on `feature/colour-sets` (started 2026-12-21), branched from
+> `feature/colour-sources`. Approach steps 1–3 and 5 implemented (2026-12-21, commits
+> f5dcaeb0..1fe0904b; as built: [looks.md](../modules/looks.md#colour-sets--frontend-phase-3-as-built));
+> step 4 (plugin SDK project-wide pictures, with the three set modes) implemented
+> 2026-12-22 (commit ada05583; as built: [looks.md](../modules/looks.md#dynamic-sets-and-plugin-picture-sources-as-built));
+> the Kiraya theme update still to do. Reshapes the colour-sources work of
 > [colour-sources.md](./colour-sources.md) (steps 2–4), which is on the branch and not
 > released.
-> Branch: `feature/colour-sources` (or a follow-up branch from it)
 
 ## Goal
 
@@ -56,12 +60,20 @@ colours; looks and elements pick a set; everything about where colours come from
   third accent fits, so picking another harmony shows them.
 - **[decided]** (user, 2026-12-21, after a sheet of six placements on the real Kiraya CSS)
   Kiraya links `accent-2` to its frame outlines and window buttons ("V1"); title, window
-  fill and content stay on `accent`. Where `accent-3` goes in Kiraya is still open.
+  fill and content stay on `accent`. 
 - **[observed]** The backdrop and the window fill can be written as formulas of an accent
   that match Kiraya's current values under monochrome (`color-mix(in oklab, accent 9%,
   surface)` ≈ #eef3ea; `oklch(from accent 0.817 c calc(h - 11))` ≈ #b2cda2), if a later
   step wants them to follow a harmony.
-- **[proposed]** (Claude, not yet confirmed) In a set with fixed colours, monochrome
+- **[decided]** (user, 2026-12-21) Fitting: a picked hue must differ from the hues already
+  picked by a minimum amount; where the picture has nothing far enough away, the colour
+  is built.
+- **[decided]** (user, 2026-12-21) `accent-2` / `accent-3` and harmonies are built as the
+  first step of colour sets, not added to the colour-sources settings being replaced.
+- **[decided]** (user, 2026-12-21) Kiraya puts `accent-3` on the cover rim and ♪, names in
+  lists, row lines and desktop dots (dots as a light shade of `accent-3`); names use
+  `readable(var(--accent-3), var(--surface), 4)` so they look unchanged under monochrome.
+- **[decided]** (user, 2026-12-21) In a set with fixed colours, monochrome
   makes `accent-2` / `accent-3` equal to `accent`; other harmonies build them from the
   accent's hue. This is what keeps Kiraya unchanged under monochrome.
 - **[observed]** The colour-sources code today: `packages/shared/src/colorSchemes.ts`
@@ -73,14 +85,64 @@ colours; looks and elements pick a set; everything about where colours come from
 
 ## Open
 
-- **Fitting:** the prototype anchors the template on the main colour and lets a range
-  pick a colour close to one already chosen, so a picture with one hue family gives three
-  near-identical hues (adjacent on a mostly-blue cover). Options: require a minimum
-  difference between picked hues, or let the template rotate freely instead of anchoring
-  on the main colour.
 - **Angle setting:** only meaningful for a base-colour set (nothing to fit to).
-- **Plugin SDK:** how a plugin declares a project-wide picture (next to the per-widget
-  `picture`).
+- **[decided]** (user, 2026-12-22) Plugin SDK, option B (chosen over "follow another
+  element's picture"): `SharedPlugin` gains `pictureSources` — a project-wide picture
+  computed from the project's feed fields, like a widget type's `picture` but without an
+  element. A dynamic set can follow one (e.g. Spotify's current song); it falls back
+  while the source gives no picture or the plugin is missing.
+- **[decided]** (user, 2026-12-22) Three set modes: **explicit** (colours by hand),
+  **harmonic** (hues by hand), **dynamic** (hues from a source: the element's picture or
+  a plugin picture source; has the fallback). Replaces "dynamic = harmonic with a
+  source".
+
+- **[decided]** (user, 2026-12-21) Two more harmonies with two colours: main + adjacent
+  and main + inverse (complementary); with these `accent-2` and `accent-3` are the same.
+- **[decided]** (user, 2026-12-21) A set that samples a picture needs a fallback for when
+  there is no picture (no song playing). Explicit or by order: open.
+- **[decided]** (user, 2026-12-21) A scene's or a group's colour set replaces the default
+  set for everything inside it; a look that names its own set keeps it, and an element's
+  explicit choice wins over both. Scenes and groups are just more links in the chain:
+  element's choice → look's own set → nearest group's set → … → scene's set → theme's
+  default set.
+- **[decided]** (user, 2026-12-21) A colour set has two modes: **explicit colours** (each
+  colour picked by hand) or **harmonic** (a Paletton-style picker: harmony, hues, intensity
+  generate the colours). Static sets can use either. A source (picture) drives the same
+  harmonic picker automatically.
+- **[decided]** (user, 2026-12-21) The harmonic mode has its own controls for how light and
+  how strong the colours are (no template set, no fixed profiles only).
+  **[proposed]** (Claude): per role — background (backdrop, surface, row), frame (frame,
+  line), text (text, muted), accents — a lightness and a strength slider; the intensities
+  (balanced, high contrast, vibrant, soft) become presets that fill these sliders. With a
+  source the same sliders set the targets the picture's colours snap to.
+- **[decided]** (user, 2026-12-21) Fallbacks: the theme names a **fallback set**, which
+  must be static (no source). Each set may name an explicit fallback; while a set has no
+  picture the walk follows those fallbacks and ends at the theme's fallback set (also on a
+  loop or a missing set).
+- **[decided]** (user, 2026-12-21) Scenes get a colour-set picker (e.g. a screen-capture
+  set only on scenes that have a screen capture).
+
+## Proposed data model (Claude, 2026-12-21, approved by the user with "go ahead" — as amended by the decisions above)
+
+- A colour set is a `Look` with `kind: 'colours'`, no template or CSS. Its variables are
+  the colour slots (`backdrop` … `accent-3`, custom colours too) plus its properties as
+  ordinary variables: `source` (none / this element's picture / …), `harmony`,
+  `intensity`. So the Looks dock, the look editor and element overrides work for it as
+  for any look; an element can override `harmony` as well as `accent`.
+- The theme's default set is `theme.defaults.colours` (the existing per-kind defaults).
+  Theme colour values leave `theme.vars`; fonts, sizes and spacing stay.
+- A look names its set like it names its frame: `look.colours?: string | null` (absent:
+  the theme's default). An element's choice and colour overrides: `config.colours`, a
+  `LookRef` (`{ id, vars }`), replacing today's `{ follow, scheme }`.
+- Resolution of a look variable with a colour `ref`: element's set override → element's
+  set → look's set → its theme's default set (built-in looks: topmost theme's default
+  set) → `decl.default`. Non-colour refs still read `theme.vars`.
+- Superseded (user, 2026-12-21): explicit / harmonic modes and the theme's static
+  fallback set, see Constraints.
+- Pictures are applied in the frontend (as today): a context maps set id → computed
+  colours, which resolution reads instead of the set's stored values.
+- Dev databases: a migration turns each theme's colour values into its default set and
+  drops `look_settings`. (Themes are not in any release yet: v0.22.0 predates them.)
 
 ## Future idea (not planned)
 

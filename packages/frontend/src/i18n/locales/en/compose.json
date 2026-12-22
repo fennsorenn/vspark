@@ -185,13 +185,13 @@
     "visFadeOut": "Fade out (s)",
     "visEditorHint": "In the editor, a selected element stays at least {{percent}} % visible.",
     "sectionColours": "Colours",
-    "coloursFollow": "Follow",
-    "coloursScheme": "Scheme",
-    "coloursFollowOption": {
-      "project": "The project’s picture colours",
-      "theme": "The theme’s own colours",
-      "own": "Its own picture"
-    }
+    "colourSet": "Colour set",
+    "colourSetInherited": "Inherited",
+    "colourSetMissing": "(deleted set)",
+    "coloursSingle_one": "Change single colours (1 changed)",
+    "coloursSingle_other": "Change single colours ({{count}} changed)",
+    "coloursSingleHide": "Hide single colours",
+    "colourSetInheritedHint": "From its group or scene, else the look’s own or the theme’s default"
   },
   "stack": {
     "noCamera": "No camera",
@@ -216,7 +216,7 @@
     "cutout": "Cut-outs: see-through holes for a game capture behind the overlay",
     "imageLook": "Image looks: draw the image as it is, or fill its shape with a (theme) colour",
     "elementVisibility": "Visibility: normal, idle and after a change",
-    "colours": "Colours from a picture"
+    "colours": "Colour sets: help"
   },
   "addToObs": {
     "header": "Add to OBS",

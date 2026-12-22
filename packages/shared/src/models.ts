@@ -170,8 +170,6 @@ export const MODELS = {
   // Project video output (@vspark/shared/videoOutput): the project's video
   // settings, and the server's route saying which pages render slowly.
   video_settings: {},
-  // A project's look settings (@vspark/shared/looks `LookSettingsDoc`).
-  look_settings: {},
   // Looks and themes (@vspark/shared/looks): a project's themes, each holding
   // its looks; removing a theme removes its looks, removing the project its
   // themes. Edited by tabs.
@@ -282,7 +280,6 @@ export const TAB_MODELS: readonly ModelName[] = [
   'asset_file',
   'theme',
   'look',
-  'look_settings',
   'video_settings',
   'video_route',
   'sound_cue',

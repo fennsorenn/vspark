@@ -35,19 +35,38 @@ import {
   type ColorError,
 } from './colorFormula.js';
 import {
-  COLOR_SCHEMES,
-  DEFAULT_SCHEME,
-  schemeColors,
-  type ColorScheme,
+  COLOUR_ROLES,
+  DEFAULT_SPREAD,
+  HARMONIES,
+  fitHarmony,
+  harmonicColors,
+  harmonyHues,
+  intensityLevels,
+  type FitHue,
+  type Harmony,
   type PictureColor,
+  type RoleLevels,
 } from './colorSchemes.js';
 export {
-  COLOR_SCHEMES,
-  DEFAULT_SCHEME,
+  COLOUR_ROLES,
+  DEFAULT_SPREAD,
+  HARMONIES,
+  INTENSITIES,
+  MIN_HUE_GAP,
+  fitHarmony,
+  harmonicColors,
+  harmonyHasSpread,
+  harmonyHues,
+  harmonyOffsets,
+  intensityLevels,
   pictureColors,
-  schemeColors,
-  type ColorScheme,
+  type ColourRole,
+  type FitHue,
+  type Harmony,
+  type Intensity,
   type PictureColor,
+  type RoleLevel,
+  type RoleLevels,
 } from './colorSchemes.js';
 export {
   computeColor,
@@ -135,6 +154,10 @@ export interface Look {
    *  no preference; `look: null`: meant to have no frame. An element whose
    *  frame is "From look" wears it (user decision 2026-12-21). */
   frame?: LookFrame | null;
+  /** The colour set the look uses (a colour-set look's id, or in a theme
+   *  file its source id). Absent or '': the set it inherits — from a group
+   *  or scene, else the theme's default set (user decision 2026-12-21). */
+  colours?: string;
 }
 
 /** The frame a look names: a frame look (its id, or in a theme file its
@@ -178,6 +201,8 @@ export interface ThemeFile {
     order?: string;
     /** The look's frame; `look` is a source id here. */
     frame?: LookFrame | null;
+    /** The look's colour set, as a source id. */
+    colours?: string;
   }[];
   presets: Record<string, ThemePreset>;
   /** The files in the zip, by the id they had where the theme was exported.
@@ -276,6 +301,12 @@ export const COLOR_SLOTS: readonly ColorSlot[] = [
   },
   { key: 'accent' },
   { key: 'accent-text', formula: 'contrast-color(var(--accent))' },
+  // A harmony's 2nd and 3rd accent hues (user decision 2026-12-21); without
+  // a harmony they are the accent, so a look linking them looks the same.
+  { key: 'accent-2', formula: 'var(--accent)' },
+  { key: 'accent-2-text', formula: 'contrast-color(var(--accent-2))' },
+  { key: 'accent-3', formula: 'var(--accent-2)' },
+  { key: 'accent-3-text', formula: 'contrast-color(var(--accent-3))' },
   {
     key: 'track',
     formula: 'color-mix(in oklab, var(--text) 25%, transparent)',
@@ -384,50 +415,9 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
   return [...own.slice(0, at), ...slots, ...own.slice(at)];
 }
 
-/** The colours a theme falls back to for a base slot it does not set,
- *  when a picture colours it: the built-in looks' own defaults. */
-const PICTURE_FALLBACK: Record<string, string> = {
-  backdrop: '#111111',
-  surface: '#1e1e1e',
-  frame: '#ffffff',
-  text: '#ffffff',
-  accent: '#9146ff',
-};
-
-/** Id of the stand-in theme a picture adds below the project's, for the
- *  built-in looks' slots no theme sets. */
-export const PICTURE_THEME_ID = '@picture';
-
-/** A theme's colour slots in a picture's colours (`#rrggbb[aa]` by slot),
- *  `scheme` deciding how (colorSchemes). A base slot the theme does not set
- *  starts from the built-in looks' default. */
-export function themePictureColors(
-  theme: Pick<Theme, 'vars'>,
-  pic: readonly PictureColor[],
-  scheme: ColorScheme
-): Record<string, string> {
-  const filled: Pick<Theme, 'vars'> = { vars: { ...theme.vars } };
-  for (const [k, v] of Object.entries(PICTURE_FALLBACK))
-    if (filled.vars[k] == null)
-      filled.vars[k] = { type: 'color', alpha: true, default: v };
-  const raw = (k: string) => {
-    const v = themeRaw(filled, k);
-    return v === null || v === undefined ? null : String(v);
-  };
-  return schemeColors(pic, scheme, {
-    slots: COLOR_SLOTS.map((s) => s.key),
-    raw,
-    color: (k) => {
-      const v = themeColor(filled, k).value;
-      return typeof v === 'string' ? v : null;
-    },
-  });
-}
-
 /** `themes` with their colour slots set to `colors` (theme id → slot →
- *  colour; `PICTURE_THEME_ID` adds a stand-in theme at the bottom). What a
- *  colour source does to resolution: looks follow theme values by `ref`, so
- *  they need no change (user decision 2026-12-21). */
+ *  colour): looks follow theme values by `ref`, so a colour set reaches
+ *  them through this (user decision 2026-12-21). */
 export function themesWithColors(
   themes: readonly Theme[],
   colors: ReadonlyMap<string, Record<string, string>>
@@ -446,80 +436,403 @@ export function themesWithColors(
     }
     return { ...t, vars };
   };
-  const out = themes.map((t) => {
+  return themes.map((t) => {
     const c = colors.get(t.id);
     return c ? withSlots(t, c) : t;
   });
-  const stand = colors.get(PICTURE_THEME_ID);
-  if (stand)
-    out.push(
-      withSlots(
+}
+
+// ── Colour sets (plan dev-notes/plans/colour-sets.md) ────────────────────────
+//
+// User decisions 2026-12-21: colours are a kind of look, a colour set. A
+// theme names a default set (any) and a fallback set (static); looks,
+// groups, scenes and elements pick sets. A set either lists its colours
+// (explicit), makes them with a harmony and sliders (harmonic), or has a
+// source (a picture) drive the harmony by itself (dynamic; a third mode,
+// user decision 2026-12-22). While a dynamic set's source has no picture,
+// its fallback is used, then the theme's fallback set.
+
+/** The look kind of a colour set. */
+export const COLOUR_SET_KIND = 'colours';
+/** `theme.defaults` keys: the theme's default set and its fallback set. */
+export const COLOURS_DEFAULT = 'colours';
+export const COLOURS_FALLBACK = 'colours_fallback';
+
+export const COLOUR_SET_MODES = ['explicit', 'harmonic', 'dynamic'] as const;
+export type ColourSetMode = (typeof COLOUR_SET_MODES)[number];
+/** A dynamic set's source: the picture of the element wearing the look. */
+export const ELEMENT_PICTURE = 'picture';
+/** Where a dynamic set's hues come from: `ELEMENT_PICTURE`, or a plugin's
+ *  picture source (`PICTURE_SOURCES`, user decision 2026-12-22) by id. */
+export type ColourSetSource = string;
+
+/** A colour set's settings, read from its variables. */
+export interface ColourSetSettings {
+  mode: ColourSetMode;
+  source: ColourSetSource;
+  harmony: Harmony;
+  /** Base hue (degrees) and spread, when set by hand. */
+  hue: number;
+  spread: number;
+  levels: RoleLevels;
+  /** The set to use while the source has no picture (a set id); null: the
+   *  theme's fallback set. */
+  fallback: string | null;
+}
+
+/** The variables that hold a set's settings (the rest are its colours). */
+export const COLOUR_SET_SETTINGS = [
+  'mode',
+  'source',
+  'harmony',
+  'hue',
+  'spread',
+  'fallback',
+  ...COLOUR_ROLES.flatMap((r) => [`${r}-light`, `${r}-strength`]),
+] as const;
+const SETTING_SET = new Set<string>(COLOUR_SET_SETTINGS);
+export const isColourSetSetting = (key: string): boolean =>
+  SETTING_SET.has(key);
+
+/** The settings' declarations, for a new set (explicit, balanced, light). */
+export function colourSetSettingDecls(): VarDecls {
+  const lv = intensityLevels('balanced');
+  const decls: VarDecls = {
+    mode: {
+      type: 'enum',
+      options: [...COLOUR_SET_MODES],
+      default: 'explicit',
+      order: -100,
+      group: 'set',
+    },
+    source: {
+      type: 'text',
+      default: ELEMENT_PICTURE,
+      order: -99,
+      group: 'set',
+    },
+    harmony: {
+      type: 'enum',
+      options: [...HARMONIES],
+      default: 'mono',
+      order: -98,
+      group: 'set',
+    },
+    hue: {
+      type: 'number',
+      min: 0,
+      max: 360,
+      step: 1,
+      default: 140,
+      order: -97,
+      group: 'set',
+    },
+    spread: {
+      type: 'number',
+      min: 0,
+      max: 120,
+      step: 1,
+      default: 30,
+      order: -96,
+      group: 'set',
+    },
+    fallback: { type: 'text', default: '', order: -95, group: 'set' },
+  };
+  COLOUR_ROLES.forEach((r, i) => {
+    decls[`${r}-light`] = {
+      type: 'number',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      default: lv[r].light,
+      order: -90 + i * 2,
+      group: 'set',
+    };
+    decls[`${r}-strength`] = {
+      type: 'number',
+      min: 0,
+      max: 0.37,
+      step: 0.005,
+      default: lv[r].strength,
+      order: -89 + i * 2,
+      group: 'set',
+    };
+  });
+  return decls;
+}
+
+/** A variable's value in a set: the element's own, the set's own, its
+ *  default. */
+function setValue(
+  vars: VarDecls,
+  own: Record<string, VarValue> | undefined,
+  key: string
+): VarValue {
+  if (own && isSet(own[key])) return own[key]!;
+  const d = vars?.[key];
+  if (!d) return null;
+  return isSet(d.value) ? d.value! : (d.default ?? null);
+}
+
+const oneOf = <T extends string>(
+  list: readonly T[],
+  v: VarValue,
+  dflt: T
+): T => ((list as readonly VarValue[]).includes(v) ? (v as T) : dflt);
+const setNum = (v: VarValue, dflt: number): number => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return v !== null && v !== '' && Number.isFinite(n) ? n : dflt;
+};
+
+/** A set's settings (`own`: an element's overrides). */
+export function colourSetSettings(
+  vars: VarDecls,
+  own?: Record<string, VarValue>
+): ColourSetSettings {
+  const get = (k: string) => setValue(vars, own, k);
+  const harmony = oneOf(HARMONIES, get('harmony'), 'mono');
+  const base = intensityLevels('balanced');
+  const levels = {} as RoleLevels;
+  for (const r of COLOUR_ROLES)
+    levels[r] = {
+      light: setNum(get(`${r}-light`), base[r].light),
+      strength: setNum(get(`${r}-strength`), base[r].strength),
+    };
+  const fb = get('fallback');
+  const src = get('source');
+  const source =
+    typeof src === 'string' && src && src !== 'none' ? src : ELEMENT_PICTURE;
+  let mode = oneOf(COLOUR_SET_MODES, get('mode'), 'explicit');
+  // Sets from before the dynamic mode (2026-12-21; their source was a
+  // choice of none / picture): harmonic with a source is dynamic.
+  if (
+    mode === 'harmonic' &&
+    vars?.source?.type === 'enum' &&
+    typeof src === 'string' &&
+    src &&
+    src !== 'none'
+  )
+    mode = 'dynamic';
+  return {
+    mode,
+    source,
+    harmony,
+    hue: setNum(get('hue'), 140),
+    spread: setNum(get('spread'), DEFAULT_SPREAD[harmony]),
+    levels,
+    fallback: typeof fb === 'string' && fb ? fb : null,
+  };
+}
+
+/** Whether a set's colours come from a source (and so may be missing). */
+export const isDynamicSet = (s: ColourSetSettings): boolean =>
+  s.mode === 'dynamic';
+
+/** A colour set's colours. */
+export interface SetColours {
+  /** `#rrggbb[aa]` by colour key: every slot plus the set's own colours. */
+  colours: Record<string, string>;
+  /** A harmonic set: the hues it used (fitted, when from a picture), for the
+   *  picker to show. */
+  hue?: number;
+  spread?: number;
+  fit?: FitHue[];
+}
+
+/**
+ * A set's colours. `own`: an element's overrides (one colour changes every
+ * value linked to it, user decision 2026-12-21). `picture`: the source's
+ * picture. Null when the set follows a source that has no picture now;
+ * `asStatic` ignores the source (a theme's fallback set must be static).
+ */
+export function colourSetColours(
+  set: Pick<Look, 'vars'>,
+  own: Record<string, VarValue> | undefined,
+  picture: readonly PictureColor[] | null | undefined,
+  opts: { asStatic?: boolean } = {}
+): SetColours | null {
+  const s = colourSetSettings(set.vars, own);
+  const dynamic = isDynamicSet(s) && !opts.asStatic;
+  if (dynamic && !picture?.length) return null;
+  const vars: VarDecls = {};
+  const extra: Omit<SetColours, 'colours'> = {};
+  // The set's own colours; a harmonic set makes its base slots itself.
+  for (const [k, d] of Object.entries(set.vars ?? {}))
+    if (d && d.type === 'color' && !isColourSetSetting(k))
+      vars[k] = { ...d, default: isSet(d.value) ? d.value : d.default };
+  if (s.mode !== 'explicit') {
+    let made: Record<string, string>;
+    if (dynamic) {
+      const fit = fitHarmony(picture!, s.harmony) ?? {
+        hues: [{ lch: [0.5, 0, 0], built: true, ideal: 0 }] as FitHue[],
+        hue: 0,
+        spread: 0,
+      };
+      made = harmonicColors(
+        s.levels,
+        fit.hues.map((h) => h.ideal),
         {
-          id: PICTURE_THEME_ID,
-          projectId: '',
-          name: '',
-          sourceId: '',
-          version: '',
-          order: '\uffff',
-          own: false,
-          vars: {},
-          defaults: {},
-        },
-        stand
-      )
-    );
-  return out;
+          colors: picture!,
+          fit: fit.hues,
+        }
+      );
+      Object.assign(extra, { hue: fit.hue, spread: fit.spread, fit: fit.hues });
+    } else {
+      made = harmonicColors(s.levels, harmonyHues(s.harmony, s.hue, s.spread));
+      Object.assign(extra, { hue: s.hue, spread: s.spread });
+    }
+    for (const [k, v] of Object.entries(made))
+      vars[k] = { type: 'color', alpha: true, default: v };
+  }
+  for (const [k, v] of Object.entries(own ?? {}))
+    if (isSet(v) && !isColourSetSetting(k))
+      vars[k] = { type: 'color', alpha: true, default: v };
+  const theme = { vars };
+  const colours: Record<string, string> = {};
+  const keys = new Set([
+    ...COLOR_SLOTS.map((c) => c.key),
+    ...Object.keys(vars),
+  ]);
+  for (const k of keys) {
+    const v = themeColor(theme, k).value;
+    if (typeof v === 'string' && v) colours[k] = v;
+  }
+  return { colours, ...extra };
 }
 
-// ── Colour sources (colour-sources plan step 4) ─────────────────────────────
+/** The colour-set looks among `looks`. */
+export const colourSets = (looks: readonly Look[]): Look[] =>
+  looks.filter((l) => l.kind === COLOUR_SET_KIND);
 
-/** A project's look settings (the Looks dock): the theme's colours follow
- *  the picture of `colourSource` (an element; null: none), used as
- *  `colourScheme` says (user decision 2026-12-21). */
-export interface LookSettingsDoc {
-  /** `ls:<projectId>` */
-  id: string;
-  projectId: string;
-  colourSource: string | null;
-  colourScheme: ColorScheme;
+/** The set a theme names for `slot` (`COLOURS_DEFAULT` /
+ *  `COLOURS_FALLBACK`): `themeId`'s when it names one, else the topmost
+ *  theme's that does. */
+export function themeColourSetId(
+  themes: readonly Theme[],
+  slot: string,
+  themeId?: string | null
+): string | null {
+  const own = themeId ? themes.find((t) => t.id === themeId) : undefined;
+  const v = own?.defaults?.[slot];
+  if (v) return v;
+  for (const t of themes) if (t.defaults?.[slot]) return t.defaults[slot]!;
+  return null;
 }
 
-export const lookSettingsId = (projectId: string): string => `ls:${projectId}`;
+/** The set a look uses in an element: the element's choice, the look's own,
+ *  the inherited one (groups, scene), the theme's default — nearest first
+ *  (user decision 2026-12-21). */
+export function lookColourSetId(
+  look: Pick<Look, 'themeId' | 'colours'>,
+  chain: { element?: string | null; inherited?: string | null },
+  themes: readonly Theme[]
+): string | null {
+  return (
+    chain.element ||
+    look.colours ||
+    chain.inherited ||
+    themeColourSetId(themes, COLOURS_DEFAULT, look.themeId)
+  );
+}
 
-export function defaultLookSettings(projectId: string): LookSettingsDoc {
+/**
+ * The colours of set `id`, walking fallbacks while a set's source has no
+ * picture: its own fallback, else the theme's fallback set; a set seen twice
+ * or missing ends the walk at the theme's fallback set, which is taken as
+ * static. `picture(set)`: the picture a set's source has now.
+ */
+export function resolveColourSet(
+  id: string | null,
+  own: Record<string, VarValue> | undefined,
+  ctx: {
+    looks: readonly Look[];
+    themes: readonly Theme[];
+    picture?: (set: Look) => readonly PictureColor[] | null | undefined;
+  }
+): SetColours & { set: Look | null } {
+  const sets = new Map(colourSets(ctx.looks).map((l) => [l.id, l]));
+  const first = id ? sets.get(id) : undefined;
+  const fallbackId = themeColourSetId(
+    ctx.themes,
+    COLOURS_FALLBACK,
+    first?.themeId
+  );
+  const seen = new Set<string>();
+  let cur = first;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const r = colourSetColours(cur, own, ctx.picture?.(cur));
+    if (r) return { set: cur, ...r };
+    const next: string | null =
+      colourSetSettings(cur.vars, own).fallback ?? fallbackId;
+    cur = next ? sets.get(next) : undefined;
+  }
+  const fb = fallbackId ? sets.get(fallbackId) : undefined;
+  if (fb)
+    return { set: fb, ...colourSetColours(fb, own, null, { asStatic: true })! };
+  return { set: null, ...colourSetColours({ vars: {} }, own, null)! };
+}
+
+/** The source id a theme's colours get when they move into a set (an
+ *  older theme, a theme file from before colour sets). */
+export const COLOURS_SOURCE_ID = 'colours';
+
+/** A theme's colour values split off into a colour set (user decision
+ *  2026-12-21: a theme's default set replaces its colour values). Null when
+ *  the theme has no colour values. `vars`: the theme's values without them;
+ *  `set`: the new set's variables (explicit, its colours as they were). */
+export function themeColoursAsSet(
+  vars: VarDecls
+): { vars: VarDecls; set: VarDecls } | null {
+  const rest: VarDecls = {};
+  const colours: VarDecls = {};
+  for (const [k, d] of Object.entries(vars ?? {})) {
+    if (d && d.type === 'color') colours[k] = d;
+    else rest[k] = d;
+  }
+  if (!Object.keys(colours).length) return null;
+  return { vars: rest, set: { ...colourSetSettingDecls(), ...colours } };
+}
+
+/** A theme file from before colour sets: its colour values become a set,
+ *  the theme's default and fallback. A newer file comes back as it is. */
+export function upgradeThemeFile<
+  F extends Pick<ThemeFile, 'vars' | 'defaults' | 'looks'>,
+>(file: F, setName = 'Colours'): F {
+  if (file.defaults?.[COLOURS_DEFAULT] || file.defaults?.[COLOURS_FALLBACK])
+    return file;
+  const split = themeColoursAsSet(file.vars);
+  if (!split) return file;
   return {
-    id: lookSettingsId(projectId),
-    projectId,
-    colourSource: null,
-    colourScheme: DEFAULT_SCHEME,
+    ...file,
+    vars: split.vars,
+    defaults: {
+      ...file.defaults,
+      [COLOURS_DEFAULT]: COLOURS_SOURCE_ID,
+      [COLOURS_FALLBACK]: COLOURS_SOURCE_ID,
+    },
+    looks: [
+      {
+        sourceId: COLOURS_SOURCE_ID,
+        kind: COLOUR_SET_KIND,
+        name: setName,
+        template: '',
+        css: '',
+        vars: split.set,
+      },
+      ...(file.looks ?? []),
+    ],
   };
 }
 
-/** Whose picture an element's colours follow: the project's colour source,
- *  none (the theme's own colours), or the element's own picture. */
-export const COLOUR_FOLLOW = ['project', 'theme', 'own'] as const;
-export type ColourFollow = (typeof COLOUR_FOLLOW)[number];
-
-/** An element's colour setting (`config.colours`). */
-export interface ElementColours {
-  follow: ColourFollow;
-  /** `own`: how its picture's colours are used. */
-  scheme: ColorScheme;
-}
-
-/** An element's colour setting, filled in (absent: follow the project). */
-export function elementColoursOf(
-  config: Record<string, unknown> | undefined
-): ElementColours {
-  const c = config?.colours as Partial<ElementColours> | undefined;
-  return {
-    follow: (COLOUR_FOLLOW as readonly unknown[]).includes(c?.follow)
-      ? c!.follow!
-      : 'project',
-    scheme: (COLOR_SCHEMES as readonly unknown[]).includes(c?.scheme)
-      ? c!.scheme!
-      : DEFAULT_SCHEME,
-  };
+/** `themes` with a set's colours as every theme's colour values: what
+ *  resolution reads (looks follow colours by `ref`). */
+export function themesWithSetColours(
+  themes: readonly Theme[],
+  colours: Record<string, string>
+): Theme[] {
+  if (!Object.keys(colours).length) return [...themes];
+  return themesWithColors(themes, new Map(themes.map((t) => [t.id, colours])));
 }
 
 const byOrder = <T extends { order?: string }>(a: T, b: T) =>

@@ -10,6 +10,11 @@ import { useTranslation } from 'react-i18next';
 import { useCollection, useMeshAll } from '@vspark/mesh-react';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import {
+  COLOURS_DEFAULT,
+  COLOURS_FALLBACK,
+  colourSets,
+  colourSetSettings,
+  isDynamicSet,
   DEFAULT_SLOTS,
   ELEMENT_FRAME_KINDS,
   FROM_LOOK,
@@ -25,7 +30,8 @@ import {
 import type { PluginDoc } from '@vspark/shared/types';
 import { setThemeField } from '../../mesh/looks';
 import { pluginForKind } from '../../plugins/loader';
-import { useFromLookLabel, useKindLabel, useLookName } from './LookPicker';
+import { useFromLookLabel, useKindLabel, useLookItems } from './LookPicker';
+import { LookChooser } from './LookChooser';
 
 const sub: CSSProperties = {
   fontSize: 11,
@@ -54,6 +60,9 @@ const cell: CSSProperties = {
 };
 const head: CSSProperties = { color: '#777', fontSize: 11 };
 
+const NO_SAY = '__noSay';
+const NONE = '__none';
+
 /** The keys of the layer slots (a look per layer kind). */
 const LAYER_SLOTS = ['frame', 'text', 'image'];
 
@@ -77,7 +86,7 @@ function SlotSelect({
   contentSlot?: string;
 }) {
   const { t } = useTranslation('looks');
-  const lookName = useLookName();
+  const lookItems = useLookItems();
   const fromLookLabel = useFromLookLabel();
   // The look new elements start with: the themes' default, else the
   // first built-in one of its kind.
@@ -93,44 +102,94 @@ function SlotSelect({
       )
     : undefined;
   const v = theme.defaults?.[slotKey];
-  const groups = looksForPicker(lookKind, looks, themes);
+  const fromFrame = contentLook ? lookFrameOf(contentLook, looks) : undefined;
   return (
-    <select
+    <LookChooser
       className={`vs-theme-default vs-theme-default-${slotKey}`}
-      aria-label={label}
       title={label}
-      value={v === undefined || v === '' ? '' : v === null ? '__none' : v}
-      onChange={(e) =>
+      compact
+      value={v === undefined || v === '' ? NO_SAY : v === null ? NONE : v}
+      items={[
+        { key: NO_SAY, label: t('editor.noSay'), hint: t('chooser.noSayHint') },
+        ...(lookKind === 'frame'
+          ? [
+              {
+                key: FROM_LOOK,
+                label: fromLookLabel(fromFrame),
+                look: fromFrame ?? undefined,
+                hint: t('chooser.fromLookHint'),
+              },
+            ]
+          : []),
+        { key: NONE, label: t('picker.none') },
+        ...lookItems(lookKind),
+      ]}
+      onPick={(k) =>
         setThemeField(
           theme.id,
           `defaults.${slotKey}`,
-          e.target.value === '__none' ? null : e.target.value
+          k === NONE ? null : k === NO_SAY ? '' : k
         )
       }
-      style={{ width: '100%', minWidth: 0 }}
-    >
-      <option value="">{t('editor.noSay')}</option>
-      {lookKind === 'frame' && (
-        <option value={FROM_LOOK}>
-          {fromLookLabel(
-            contentLook ? lookFrameOf(contentLook, looks) : undefined
-          )}
-        </option>
-      )}
-      <option value="__none">{t('picker.none')}</option>
-      {groups.map((g) => (
-        <optgroup
-          key={g.theme?.id ?? 'builtin'}
-          label={g.theme?.name ?? t('picker.builtin')}
-        >
-          {g.looks.map((l) => (
-            <option key={l.id} value={l.id}>
-              {lookName(l)}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+    />
+  );
+}
+
+/** The theme's colour sets (colour sets plan, user decision 2026-12-21):
+ *  the one looks use unless something picks another, and the one any
+ *  set following a source falls back to while it has no picture — which
+ *  must not follow a source itself. */
+function ColourDefaults({
+  theme,
+  looks,
+  themes,
+}: {
+  theme: Theme;
+  looks: readonly Look[];
+  themes: readonly Theme[];
+}) {
+  const { t } = useTranslation('looks');
+  const sets = colourSets(looks);
+  const name = new Map(themes.map((th) => [th.id, th.name]));
+  const pick = (slot: string, statics: boolean) => {
+    const v = theme.defaults?.[slot];
+    const list = statics
+      ? sets.filter((l) => !isDynamicSet(colourSetSettings(l.vars)))
+      : sets;
+    return (
+      <LookChooser
+        className={`vs-theme-default vs-theme-default-${slot}`}
+        title={t(`colourSet.theme.${slot}`)}
+        value={typeof v === 'string' && v ? v : NO_SAY}
+        items={[
+          { key: NO_SAY, label: t('editor.noSay') },
+          ...list.map((l) => ({
+            key: l.id,
+            label: l.name,
+            look: l,
+            group: (l.themeId && name.get(l.themeId)) || t('picker.builtin'),
+          })),
+        ]}
+        onPick={(k) =>
+          setThemeField(theme.id, `defaults.${slot}`, k === NO_SAY ? null : k)
+        }
+      />
+    );
+  };
+  return (
+    <>
+      <div style={sub}>{t('colourSet.theme.section')}</div>
+      <div style={row}>
+        <span style={lbl}>{t(`colourSet.theme.${COLOURS_DEFAULT}`)}</span>
+        {pick(COLOURS_DEFAULT, false)}
+      </div>
+      <div style={row}>
+        <span style={lbl} title={t('colourSet.theme.fallbackTip')}>
+          {t(`colourSet.theme.${COLOURS_FALLBACK}`)}
+        </span>
+        {pick(COLOURS_FALLBACK, true)}
+      </div>
+    </>
   );
 }
 
@@ -214,6 +273,7 @@ export function ThemeDefaults({
 
   return (
     <>
+      <ColourDefaults theme={theme} looks={looks} themes={themes} />
       <div style={sub}>{t('editor.defaultsLayers')}</div>
       {DEFAULT_SLOTS.filter((s) => LAYER_SLOTS.includes(s.key)).map((s) => {
         const label = t(`slot.${s.key}`, { defaultValue: kindLabel(s.key) });
