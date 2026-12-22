@@ -60,10 +60,18 @@ export const OUTPUT_WINDOW_X11_CLASS = 'vspark-output';
 
 export function desiredWindows(
   docs: readonly ComposeSceneDoc[],
-  viewerOrigin: string
+  viewerOrigin: string,
+  /** Whether a project is switched on: an inactive project's scenes have no
+   *  window (nothing of it runs). Default: every project is. */
+  isProjectActive: (projectId: string) => boolean = () => true
 ): OutputWindowSpec[] {
   return docs
-    .filter((d) => d.kind === 'compose_scene' && d.config?.obsWindowCapture === true)
+    .filter(
+      (d) =>
+        d.kind === 'compose_scene' &&
+        d.config?.obsWindowCapture === true &&
+        isProjectActive(d.projectId)
+    )
     .map((d) => ({
       id: d.id,
       url: composeViewerUrl(viewerOrigin, d.projectId, d.id, true),
@@ -138,11 +146,16 @@ export class OutputWindowManager {
        * runtime in the packaged release. Retried on the next scene change after
        * a failure.
        */
-      prepareLauncher?: (onProgress: (fraction: number) => void) => Promise<OutputLauncher>;
+      prepareLauncher?: (
+        onProgress: (fraction: number) => void
+      ) => Promise<OutputLauncher>;
       onStatus?: (status: OutputRuntimeStatus) => void;
       /** A compose scene's window was (re)created and shown (not the audio
        *  windows): OBS can be asked to look for it (obs/windowCapture.ts). */
       onWindowOpened?: (window: OutputWindowSpec, projectId: string) => void;
+      /** Whether a project is switched on; an inactive one's scenes get no
+       *  window. Default: every project is. */
+      isProjectActive?: (projectId: string) => boolean;
       log?: (msg: string) => void;
       restartDelayMs?: number;
     }
@@ -180,7 +193,10 @@ export class OutputWindowManager {
     }
     if (this.preparing) return false;
     // After a failure, retry on a later scene change — but not more than every 30 s.
-    if (this._status.state === 'error' && Date.now() - this.failedAt < RETRY_AFTER_ERROR_MS) {
+    if (
+      this._status.state === 'error' &&
+      Date.now() - this.failedAt < RETRY_AFTER_ERROR_MS
+    ) {
       return false;
     }
     this.preparing = true;
@@ -189,7 +205,10 @@ export class OutputWindowManager {
     this.log('preparing the output-window runtime');
     this.opts
       .prepareLauncher((fraction) =>
-        this.setStatus({ state: 'downloading', progress: Math.round(fraction * 100) })
+        this.setStatus({
+          state: 'downloading',
+          progress: Math.round(fraction * 100),
+        })
       )
       .then((launcher) => {
         this.preparing = false;
@@ -209,7 +228,11 @@ export class OutputWindowManager {
 
   /** Replace the known compose scenes; opens/updates/closes windows to match. */
   setScenes(docs: readonly ComposeSceneDoc[]): void {
-    this.sceneWindows = desiredWindows(docs, this.opts.viewerOrigin);
+    this.sceneWindows = desiredWindows(
+      docs,
+      this.opts.viewerOrigin,
+      this.opts.isProjectActive
+    );
     this.projectOf = new Map(docs.map((d) => [d.id, d.projectId]));
     this.desired = [...this.sceneWindows, ...this.audio];
     this.apply();
@@ -309,7 +332,9 @@ export function createElectronLauncher(
     });
     child.stdout?.on('data', (d: Buffer) => log(String(d).trimEnd()));
     child.stderr?.on('data', () => {}); // Chromium noise; drain so the pipe never blocks
-    child.on('error', (e) => log(`[OutputWindows] output-window process error: ${e.message}`));
+    child.on('error', (e) =>
+      log(`[OutputWindows] output-window process error: ${e.message}`)
+    );
     return {
       send: (msg) => {
         if (child.connected) child.send(msg);

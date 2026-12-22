@@ -74,7 +74,11 @@ All three are in `TAB_MODELS`.
 grants. On any presence, settings or on-air change (`scheduleRoute`) it routes
 every own project (`routeAll`) and writes the `audio_route` docs. In mode `app` it
 hands the projects to the output-window manager (`setAudioWindowSink` →
-`OutputWindowManager.setAudioProjects`). The on-air source is injected with
+`OutputWindowManager.setAudioProjects`); only active projects get an audio
+window. The routes of inactive projects are still computed and written; only the
+window is skipped. `initAudioOutput` registers `onProjectActivation(() =>
+scheduleRoute())`, so the audio window closes and reopens with the project switch
+(see [projects.md](projects.md)). The on-air source is injected with
 `setOnAirSource` (the OBS module below).
 
 ### Application window (mode `app`)
@@ -155,7 +159,8 @@ page counts.
 ## Tests
 
 - `packages/shared/test/audioOutput.test.ts` — `routeAudio`, `audioPageScenes`.
-- `packages/backend/test/audio.output.test.ts` — manager, grants, route writes.
+- `packages/backend/test/audio.output.test.ts` — manager, grants, route writes;
+  switching a project off removes its audio window, on brings it back.
 - `packages/backend/test/obs.onAir.test.ts` — program-scene walk, includes.
 - `packages/backend/test/output_window.manager.test.ts` — the audio window.
 - `packages/frontend/test/audioOutput.test.tsx` — hooks and route following.
