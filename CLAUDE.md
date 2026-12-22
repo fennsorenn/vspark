@@ -76,7 +76,7 @@ Key backend files:
 
 ### Frontend Data Flow
 
-1. `Editor.tsx` loads project/scene/nodes from REST API → populates Zustand store (`editorStore.ts`)
+1. `main.tsx` awaits `initMeshPeer()` ([mesh/peer.ts](packages/frontend/src/mesh/peer.ts)) before the first render: the tab's mesh peer subscribes to each document type over the `/mesh` WebSocket, and its replica is the document store. Projects, scenes and scene nodes are read from it through the typed hooks in `mesh/` (`useProjectDoc`, `useScenes`, `useSceneNodes`, …) and written through the `mesh/*Writes` modules; the Zustand store (`editorStore.ts`) holds editor state (open project and scene, selection, panels), not the documents. `Editor.tsx` also calls `startMeshProjection()` (projects a peer's placed objects from the replica) and `useSharedSubscriptions()` (keeps those objects subscribed to their owner); a few non-document lists (signal node kinds, behavior kinds, presets, Overlive accounts) still come over REST
 2. `useWsSync()` maintains the WebSocket connection and writes incoming `vmc_pose` / `vmc_blendshapes` (direct, or relayed for shared avatars as `mp_shared_stream`) into `vmcPoseStore.ts` — plain module-level maps keyed by scene node id, not React or Zustand state, so pose frames cause no re-renders
 3. `Viewport.tsx` renders a React Three Fiber canvas, loads the VRM, and in `useFrame` reads the latest pose from `vmcPoseStore` and applies it to the avatar's bones
 
