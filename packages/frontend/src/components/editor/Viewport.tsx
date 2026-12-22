@@ -37,6 +37,7 @@ import {
 } from '@react-three/drei';
 import { SafeEnvironment } from '../SafeEnvironment';
 import { SceneDefaultLights } from '../defaultLights';
+import { makeEffectiveVisible } from '../nodeVisibility';
 import {
   EffectComposer,
   Bloom,
@@ -6109,27 +6110,9 @@ export function SceneNodes({
   // A graph-driven `visible` runtime override wins over a node's persisted
   // `hidden` flag when present. Flat mounts break R3F's <group> nesting, so the
   // override (like the hidden flag) has to be re-walked up the parent chain.
-  const nodeEffectiveVisible = (n: StageObject): boolean => {
-    return visibleOverrides[n.id] ?? !n.hidden;
-  };
   const visibleOverride = (id: string): boolean | undefined =>
     visibleOverrides[id];
-
-  const byId = new Map(nodes.map((n) => [n.id, n] as const));
-  const isAncestorHidden = (n: StageObject): boolean => {
-    const seen = new Set<string>();
-    let cur: StageObject | undefined = n.parentId
-      ? byId.get(n.parentId)
-      : undefined;
-    while (cur && !seen.has(cur.id)) {
-      if (!nodeEffectiveVisible(cur)) return true;
-      seen.add(cur.id);
-      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-    }
-    return false;
-  };
-  const effectiveVisible = (n: StageObject) =>
-    nodeEffectiveVisible(n) && !isAncestorHidden(n);
+  const effectiveVisible = makeEffectiveVisible(nodes, visibleOverrides);
 
   return (
     <>

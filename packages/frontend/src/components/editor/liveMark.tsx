@@ -13,15 +13,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCollection, useMeshSelector } from '@vspark/mesh-react';
 import { HelpButton } from '../../help/HelpButton';
+import type { OverrideDoc } from '../../mesh/runtime';
 
-type Kind = 'scene_node' | 'compose_layer';
-interface OverrideDoc {
-  id: string;
-  targetKind: Kind;
-  targetId: string;
-  paramPath: string;
-  value: unknown;
-}
+type Kind = OverrideDoc['targetKind'];
 
 /** How often a value driven every frame is redrawn here. */
 const REFRESH_MS = 250;

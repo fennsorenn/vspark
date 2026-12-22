@@ -1,16 +1,33 @@
 import { useMemo } from 'react';
 import { useSceneNodes } from '../mesh/nodes';
 import type { StageObject } from '../store/editorStore';
+import { useSceneNodeVisibleOverrides } from '../mesh/runtime';
+import { makeEffectiveVisible } from './nodeVisibility';
 
-/** Whether scene `sceneId` has a light of its own that is shown. */
+/** Whether scene `sceneId` has a light of its own that is shown: by the same
+ *  rule as the renderer (graph overrides, hidden ancestors), and counting the
+ *  lights of the scenes it shows through visible scene instances. */
 export function sceneHasLights(
   nodes: readonly StageObject[],
-  sceneId: string | null | undefined
+  sceneId: string | null | undefined,
+  visibleOverrides: Readonly<Record<string, boolean>> = {}
 ): boolean {
   if (!sceneId) return false;
-  return nodes.some(
-    (n) => n.kind === 'light' && n.rootSceneNodeId === sceneId && !n.hidden
-  );
+  const shown = makeEffectiveVisible(nodes, visibleOverrides);
+  const seen = new Set<string>();
+  const lit = (id: string): boolean => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return nodes.some((n) => {
+      if (n.rootSceneNodeId !== id || !shown(n)) return false;
+      if (n.kind === 'light') return true;
+      if (n.kind !== 'scene_instance') return false;
+      const src = (n.properties as Record<string, unknown> | undefined)
+        ?.sourceSceneId;
+      return typeof src === 'string' && lit(src);
+    });
+  };
+  return lit(sceneId);
 }
 
 /**
@@ -54,6 +71,10 @@ export function SceneDefaultLights({
   force?: boolean;
 }) {
   const nodes = useSceneNodes();
-  const lit = useMemo(() => sceneHasLights(nodes, sceneId), [nodes, sceneId]);
+  const overrides = useSceneNodeVisibleOverrides();
+  const lit = useMemo(
+    () => sceneHasLights(nodes, sceneId, overrides),
+    [nodes, sceneId, overrides]
+  );
   return force || !lit ? <DefaultLights shadows={shadows} /> : null;
 }

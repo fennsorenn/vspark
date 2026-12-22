@@ -124,6 +124,45 @@ describe('default lights', () => {
     expect(sceneHasLights([node({ kind: 'light' })], null)).toBe(false);
   });
 
+  it('judges a light shown by the same rule as the renderer', () => {
+    const group = node({ id: 'g', kind: 'group', hidden: true });
+    const inGroup = node({ id: 'l', kind: 'light', parentId: 'g' });
+    // A light in a hidden group isn't shown, so it doesn't light the scene.
+    expect(sceneHasLights([group, inGroup], 's1')).toBe(false);
+    // A graph showing the group (or a hidden light) does.
+    expect(sceneHasLights([group, inGroup], 's1', { g: true })).toBe(true);
+    expect(
+      sceneHasLights([node({ kind: 'light', hidden: true })], 's1', {
+        x: true,
+      })
+    ).toBe(true);
+    // And a graph hiding a saved-visible light takes it away.
+    expect(sceneHasLights([node({ kind: 'light' })], 's1', { x: false })).toBe(
+      false
+    );
+  });
+
+  it('counts the lights of a scene shown through a scene instance', () => {
+    const inst = node({
+      id: 'i',
+      kind: 'scene_instance',
+      properties: { sourceSceneId: 's2' },
+    } as Partial<StageObject>);
+    const light2 = node({ id: 'l2', kind: 'light', rootSceneNodeId: 's2' });
+    expect(sceneHasLights([inst, light2], 's1')).toBe(true);
+    expect(sceneHasLights([{ ...inst, hidden: true }, light2], 's1')).toBe(
+      false
+    );
+    // Instances of each other don't loop.
+    const back = node({
+      id: 'b',
+      kind: 'scene_instance',
+      rootSceneNodeId: 's2',
+      properties: { sourceSceneId: 's1' },
+    } as Partial<StageObject>);
+    expect(sceneHasLights([inst, back], 's1')).toBe(false);
+  });
+
   it('the work light is off by default and remembered', () => {
     expect(useEditorStore.getState().workLightEnabled).toBe(false);
     useEditorStore.getState().setWorkLightEnabled(true);

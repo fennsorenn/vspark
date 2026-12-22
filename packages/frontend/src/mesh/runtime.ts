@@ -14,7 +14,9 @@ import type { AppliedChange } from '@vspark/mesh';
 import { getMeshHandles } from './peer';
 import type { RuntimeOverrideMap } from '../store/editorStore';
 
-interface OverrideDoc {
+/** A runtime override document (`runtime_override`): one per overridden
+ *  param path of a scene node or compose layer. */
+export interface OverrideDoc {
   id: string;
   targetKind: 'scene_node' | 'compose_layer';
   targetId: string;
