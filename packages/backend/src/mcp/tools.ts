@@ -824,7 +824,9 @@ export function buildToolSpecs(): ToolSpec[] {
       description:
         'Add a lane to a track clip. A lane animates ONE scalar paramPath on ONE target ' +
         '(targetKind "scene_node"|"compose_layer", targetId, paramPath from lookup_param_paths — ' +
-        'must be an animatable Float path). Returns the lane id; add keyframes with set_track_clip_keyframes.',
+        "must be an animatable Float path). defaultValue (the lane's value with no keyframes, and in " +
+        '"relative" mode the value its keyframes are offsets from) defaults to the target\'s current value. ' +
+        'Returns the lane id; add keyframes with set_track_clip_keyframes.',
       inputShape: {
         clipId: z.string(),
         targetKind: z.enum(['scene_node', 'compose_layer']),

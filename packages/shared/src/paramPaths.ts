@@ -15,6 +15,8 @@
  * applicable only to a subset of node/layer kinds — see `kinds`.
  */
 
+import { getPath } from './composites.js';
+
 export type ParamTargetKind = 'scene_node' | 'compose_layer';
 export type ParamValueType = 'Float' | 'String' | 'Bool';
 
@@ -217,7 +219,11 @@ export function getParamPathSpec(
   targetKind: ParamTargetKind,
   paramPath: string
 ): ParamPathSpec | undefined {
-  return REGISTRY[targetKind].get(paramPath);
+  // Own-key check: an unchecked kind from a request body ('constructor',
+  // 'toString', …) would otherwise reach an Object.prototype member.
+  return Object.prototype.hasOwnProperty.call(REGISTRY, targetKind)
+    ? REGISTRY[targetKind].get(paramPath)
+    : undefined;
 }
 
 /** Convenience: is this path valid for the given target kind, and (optionally)
@@ -261,6 +267,24 @@ export function paramPathsFor(
   const all = listAllParamPaths(targetKind);
   if (entityKind == null) return all;
   return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
+}
+
+/** The value a Float path has on `entity` before any lane or override acts:
+ *  the number at the path's `docPath` in the entity's document (or record —
+ *  same shape), else the spec's `defaultValue`, else 0. A new track-clip lane
+ *  starts from this, so an empty lane leaves the target where it is and, in
+ *  relative mode, its keyframes are offsets from the value the lane was made
+ *  at — the same as a lane the recorder creates. */
+export function paramBaseValue(
+  targetKind: ParamTargetKind,
+  paramPath: string,
+  entity?: unknown
+): number {
+  const spec = getParamPathSpec(targetKind, paramPath);
+  if (!spec) return 0;
+  const v = getPath(entity, spec.docPath);
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  return typeof spec.defaultValue === 'number' ? spec.defaultValue : 0;
 }
 
 /** Coerce an arbitrary JS value to the path's declared scalar type.

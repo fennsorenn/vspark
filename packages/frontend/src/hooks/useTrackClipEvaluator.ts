@@ -14,6 +14,7 @@ import {
   resolveClipTime,
 } from '../components/editor/trackClipEvaluator';
 import { playheadAt } from '@vspark/shared/clipPlayback';
+import { getParamPathSpec, paramBaseValue } from '@vspark/shared/paramPaths';
 import { commitStop } from '../mesh/playbackWrites';
 import { collectionOf } from '../mesh/docs';
 import { trackClipRecordOf } from '../mesh/hooks';
@@ -161,7 +162,7 @@ function applyLaneResult(
   if (lane.targetKind === 'scene_node') {
     const node = sceneNodesNow().find((n) => n.id === lane.targetId);
     if (!node) return;
-    const base = readNodeParam(node, lane.paramPath);
+    const base = laneBase(lane, node);
     if (base == null) return;
     const absolute =
       mode === 'relative' ? base + (rawValue - lane.defaultValue) : rawValue;
@@ -176,7 +177,7 @@ function applyLaneResult(
   if (lane.targetKind === 'compose_layer') {
     const layer = composeLayersNow().find((l) => l.id === lane.targetId);
     if (!layer) return;
-    const base = readComposeParam(layer, lane.paramPath);
+    const base = laneBase(lane, layer);
     if (base == null) return;
     const absolute =
       mode === 'relative' ? base + (rawValue - lane.defaultValue) : rawValue;
@@ -186,37 +187,13 @@ function applyLaneResult(
   }
 }
 
-/** Read the persisted base for a compose-layer paramPath. Mirrors the
- *  paramPath registry in shared (kept in sync with packages/shared/src/paramPaths.ts). */
-function readComposeParam(
-  layer: {
-    x: number;
-    y: number;
-    rotation: number;
-    width: number;
-    height: number;
-    config: Record<string, unknown>;
-  },
-  paramPath: string
-): number | null {
-  switch (paramPath) {
-    case 'x':
-      return layer.x;
-    case 'y':
-      return layer.y;
-    case 'rotation':
-      return layer.rotation;
-    case 'width':
-      return layer.width;
-    case 'height':
-      return layer.height;
-    case 'opacity':
-      return typeof layer.config.opacity === 'number'
-        ? layer.config.opacity
-        : 1;
-    default:
-      return null;
-  }
+/** The saved value a lane's param has on its target, from the shared
+ *  paramPath registry (the same base a new lane starts from). Null for a path
+ *  that isn't an animatable Float, which skips the lane. */
+function laneBase(lane: TrackClipLaneRecord, entity: unknown): number | null {
+  const spec = getParamPathSpec(lane.targetKind, lane.paramPath);
+  if (!spec || !spec.animatable || spec.type !== 'Float') return null;
+  return paramBaseValue(lane.targetKind, lane.paramPath, entity);
 }
 
 function writeComposeParam(
@@ -247,45 +224,6 @@ function writeComposeParam(
 }
 
 type V3 = { x?: number; y?: number; z?: number };
-
-/** The node transform component is stored flat as { x, y, z, rx, ry, rz, sx, sy, sz },
- *  not as nested arrays. param_path uses the conceptual "position.x" form; this
- *  helper bridges the two. */
-type FlatTransform = {
-  x?: number;
-  y?: number;
-  z?: number;
-  rx?: number;
-  ry?: number;
-  rz?: number;
-  sx?: number;
-  sy?: number;
-  sz?: number;
-  opacity?: number;
-};
-
-function flatKeyFor(paramPath: string): keyof FlatTransform | null {
-  const [group, axis] = paramPath.split('.');
-  if (axis !== 'x' && axis !== 'y' && axis !== 'z') return null;
-  if (group === 'position') return axis as 'x' | 'y' | 'z';
-  if (group === 'rotation') return ('r' + axis) as 'rx' | 'ry' | 'rz';
-  if (group === 'scale') return ('s' + axis) as 'sx' | 'sy' | 'sz';
-  return null;
-}
-
-function readNodeParam(
-  node: { components: Record<string, unknown> },
-  paramPath: string
-): number | null {
-  const t = node.components?.transform as FlatTransform | undefined;
-  if (paramPath === 'opacity') return t?.opacity ?? 1;
-  const key = flatKeyFor(paramPath);
-  if (!key) return null;
-  const v = t?.[key];
-  if (v !== undefined) return v;
-  // Defaults: scale = 1, others = 0.
-  return paramPath.startsWith('scale.') ? 1 : 0;
-}
 
 function writeNodeParam(
   acc: NodeAccumulator,
