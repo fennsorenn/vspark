@@ -29,6 +29,7 @@ import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
 import type {
   ComposeLayerRecord,
+  ComposeLayerOverride,
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
@@ -56,7 +57,7 @@ import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
 import { Camera } from 'lucide-react';
-import { compositeScalars, type ScalarLayer } from '../../compositor';
+import { effectiveGeometry } from './composeGeometry';
 import {
   compileTemplate,
   ElementStateContext,
@@ -64,7 +65,7 @@ import {
   FeedErrorBoundary,
   useElementState,
 } from '../../lib/feedTemplate';
-import { useComposeLayers } from '../../mesh/compose';
+import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
 import {
   useFeedFields,
   useRuntimeOverrides,
@@ -109,33 +110,16 @@ function cssLen(
 
 function layerStyle(
   layer: ComposeLayerRecord,
-  clipOverride?: {
-    x?: number;
-    y?: number;
-    rotation?: number;
-    width?: number;
-    height?: number;
-    opacity?: number;
-  },
+  clipOverride?: ComposeLayerOverride,
   runtimeOverride?: RuntimeOverrideMap
 ): CSSProperties {
   // Resolution order per paramPath: track-clip override > runtime override > base
-  // (the shared compositeScalars fold applies the clip layer last, so it wins).
-  // See dev-notes/plans/unified-sync-layer.md.
-  const { x, y, rotation, width, height, opacity } = compositeScalars(
-    {
-      x: layer.x,
-      y: layer.y,
-      rotation: layer.rotation,
-      width: layer.width,
-      height: layer.height,
-      opacity:
-        typeof layer.config.opacity === 'number' ? layer.config.opacity : 1,
-    },
-    [
-      runtimeOverride as ScalarLayer,
-      clipOverride as Record<string, number | undefined> | undefined,
-    ]
+  // (composeGeometry, shared with hit-testing, the selection overlay and
+  // send-to-3D).
+  const { x, y, rotation, width, height, opacity } = effectiveGeometry(
+    layer,
+    clipOverride,
+    runtimeOverride
   );
 
   const cfg = layer.config;
@@ -187,7 +171,13 @@ function layerStyle(
  *  are rare + deliberate, so the brief re-init is acceptable. */
 export const ComposeStageSizeContext = createContext('');
 
-function CameraViewLayer({ layer }: { layer: ComposeLayerRecord }) {
+function CameraViewLayer({
+  layer,
+  mode,
+}: {
+  layer: ComposeLayerRecord;
+  mode: 'editor' | 'viewer';
+}) {
   const { t } = useTranslation('compose');
   const stageSizeKey = useContext(ComposeStageSizeContext);
   // Watch the ONE camera node this layer renders through, rather than the whole
@@ -195,6 +185,8 @@ function CameraViewLayer({ layer }: { layer: ComposeLayerRecord }) {
   // of which owns a Three.js canvas) whenever any node anywhere changed.
   const cam = useSceneNode(layer.cameraNodeId);
   if (!cam) {
+    // Editor-only, like Placeholder: the output shows nothing.
+    if (mode === 'viewer') return null;
     return (
       <div
         style={{
@@ -251,9 +243,9 @@ function SceneIncludeLayer({
   const targetLayers = targetId
     ? projectLayers.filter((l) => l.rootComposeSceneId === targetId)
     : null;
-  if (!targetId) return <Placeholder text={t('stack.noScene')} />;
+  if (!targetId) return <Placeholder text={t('stack.noScene')} mode={mode} />;
   if (includeChain.includes(targetId)) {
-    return <Placeholder text={t('stack.recursiveInclude')} />;
+    return <Placeholder text={t('stack.recursiveInclude')} mode={mode} />;
   }
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -382,7 +374,7 @@ function AudioLayer({
   }, [outputAudible, muted, volume, url]);
   useElementSink(ref, url);
 
-  if (!url) return <Placeholder text={t('stack.noAudio')} />;
+  if (!url) return <Placeholder text={t('stack.noAudio')} mode={mode} />;
   return (
     <audio
       ref={ref}
@@ -579,7 +571,7 @@ function LayerContent({
 }) {
   const { t } = useTranslation('compose');
   if (layer.kind === 'camera_view') {
-    return <CameraViewLayer layer={layer} />;
+    return <CameraViewLayer layer={layer} mode={mode} />;
   }
   if (layer.kind === 'scene_include') {
     return (
@@ -901,9 +893,10 @@ function FeedLayer({
   const rawScopeId = useId();
   const scopeId = `feed-${rawScopeId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-  if (!template) return <Placeholder text={t('stack.emptyTemplate')} />;
+  if (!template)
+    return <Placeholder text={t('stack.emptyTemplate')} mode={mode} />;
   if (!compiled.render)
-    return <Placeholder text={t('stack.templateSyntaxError')} />;
+    return <Placeholder text={t('stack.templateSyntaxError')} mode={mode} />;
 
   const css = code.css;
   const scopedCss = css
@@ -935,10 +928,10 @@ function FeedLayer({
  *  output clean. */
 function Placeholder({
   text,
-  mode = 'editor',
+  mode,
 }: {
   text: string;
-  mode?: 'editor' | 'viewer';
+  mode: 'editor' | 'viewer';
 }) {
   if (mode === 'viewer') return null;
   return (
@@ -1195,7 +1188,11 @@ export function ComposeLayerStack({
   const sceneId =
     layers.find((l) => l.kind === 'compose_scene')?.id ??
     layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
-  const sceneRow = useComposeLayers().find((l) => l.id === sceneId);
+  const sceneRow = useComposeScenes().find((l) => l.id === sceneId);
+  const sceneColours = useMemo(
+    () => colourChoiceOf(sceneRow?.config),
+    [sceneRow?.config]
+  );
   const siblings = (
     <Siblings
       list={roots}
@@ -1222,9 +1219,7 @@ export function ComposeLayerStack({
       {/* The scene's colour set (an included scene without one inherits
           the including scene's). */}
       <SourcePictures projectId={sceneRow?.projectId ?? layers[0]?.projectId}>
-        <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
-          {siblings}
-        </InheritColours>
+        <InheritColours choice={sceneColours}>{siblings}</InheritColours>
       </SourcePictures>
     </div>
   );

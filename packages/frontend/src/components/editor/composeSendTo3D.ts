@@ -5,6 +5,7 @@ import {
   type StageObject,
 } from '../../store/editorStore';
 import { layerFrame } from './composeHitTest';
+import { effectiveLayersNow } from './composeGeometry';
 import { commitPromoteLayerToNode } from '../../mesh/layerWrites';
 import { DEFAULT_COMPOSE_WIDTH, DEFAULT_COMPOSE_HEIGHT } from './ComposeView';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
@@ -56,8 +57,12 @@ export function computeSendTo3DPlacement(
   cameraWorld: THREE.Matrix4 = savedCameraPose(cameraNode)
 ): SendTo3DPlacement {
   const viewport = { width: canonW, height: canonH };
-  const cf = layerFrame(viewport, camView, byId);
-  const sf = layerFrame(viewport, source, byId);
+  // Where the layers are shown: clip and graph overrides applied.
+  const shown = new Map(
+    effectiveLayersNow([...byId.values()]).map((l) => [l.id, l] as const)
+  );
+  const cf = layerFrame(viewport, shown.get(camView.id) ?? camView, shown);
+  const sf = layerFrame(viewport, shown.get(source.id) ?? source, shown);
 
   // Source centre as NDC within the camera-view rect (screen-down → world −Y).
   const nx = cf.hx > 0 ? (sf.cx - cf.cx) / cf.hx : 0;
@@ -123,11 +128,14 @@ export function findOverlappingCameraView(
   canonW: number,
   canonH: number
 ): ComposeLayerRecord | null {
-  const byId = new Map(layers.map((l) => [l.id, l] as const));
+  // Where the layers are shown: clip and graph overrides applied.
+  const shown = effectiveLayersNow(layers);
+  const byId = new Map(shown.map((l) => [l.id, l] as const));
   const viewport = { width: canonW, height: canonH };
-  const sf = layerFrame(viewport, source, byId);
+  const sf = layerFrame(viewport, byId.get(source.id) ?? source, byId);
   let best: { layer: ComposeLayerRecord; area: number } | null = null;
-  for (const l of layers) {
+  // The saved record is returned; the shown one only measures.
+  for (const [i, l] of shown.entries()) {
     if (
       l.kind !== 'camera_view' ||
       !l.cameraNodeId ||
@@ -143,7 +151,7 @@ export function findOverlappingCameraView(
       Math.max(sf.cy - sf.hy, cf.cy - cf.hy);
     if (ox > 0 && oy > 0) {
       const area = ox * oy;
-      if (!best || area > best.area) best = { layer: l, area };
+      if (!best || area > best.area) best = { layer: layers[i]!, area };
     }
   }
   return best?.layer ?? null;

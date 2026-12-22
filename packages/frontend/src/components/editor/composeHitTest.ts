@@ -2,6 +2,7 @@ import { compareByOrder } from '@vspark/shared/fracIndex';
 import type { ComposeLayerRecord } from '../../store/editorStore';
 import { edgeFromAnchor } from './composeAnchor';
 import { visibleOverrideNow } from '../../mesh/runtime';
+import { effectiveLayersNow } from './composeGeometry';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
  *  can resolve the stage's current (on-screen, already-scaled) bounding rect
@@ -175,13 +176,16 @@ export function pointInLayer(
 /** Front-to-back-painter-order list of layer ids whose visible rect contains
  *  the client-space point (cx, cy). Front = HIGHEST orderKey (drawn last).
  *  Caller provides the viewport's bounding rect so we can convert client coords
- *  to viewport-local. Nested layers are resolved relative to their parents. */
+ *  to viewport-local. Nested layers are resolved relative to their parents.
+ *  Layers are tested where they are shown: their clip and graph overrides
+ *  applied (composeGeometry). */
 export function layersAtClientPoint(
   viewportRect: DOMRect,
-  layers: ComposeLayerRecord[],
+  savedLayers: ComposeLayerRecord[],
   cx: number,
   cy: number
 ): string[] {
+  const layers = effectiveLayersNow(savedLayers);
   // viewportRect is the on-screen (scaled) stage rect; divide by the stage scale
   // to work in the stage's canonical pixel space, which is what layer coords use.
   const s = composeStageScale.current?.() ?? 1;
