@@ -16,6 +16,7 @@ import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
 import {
   behaviorContextConfig,
+  liveBehaviorConfig,
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
@@ -139,7 +140,7 @@ export class ApiControllerManager {
     const active = new Set<string>();
     for (const c of comps) {
       if (c.kind !== 'api_controller' || !c.enabled) continue;
-      this.configs.set(c.id, c.config);
+      this.configs.set(c.id, liveBehaviorConfig(c.config));
       if (!this._state.has(c.id)) {
         this._state.set(c.id, {
           sceneNodeId: c.nodeId,
@@ -161,7 +162,11 @@ export class ApiControllerManager {
         running &&
         programChanged(
           this.descriptors.get(c.id),
-          behaviorDescriptorToRun('api_controller', c.id, c.config)
+          behaviorDescriptorToRun(
+            'api_controller',
+            c.id,
+            liveBehaviorConfig(c.config)
+          )
         )
       ) {
         running.dispose();
