@@ -55,6 +55,15 @@ export function setFrameCap(fps: number | null): void {
 }
 
 /**
+ * Is the page's frame rate capped ({@link setFrameCap})? True while an output
+ * page is off air (video/offAir.ts). Shared canvas sources skip their redraws
+ * then (lib/canvasSources.ts).
+ */
+export function frameCapped(): boolean {
+  return capMs !== null;
+}
+
+/**
  * How often a frame cap has been lifted on this page. A change means the page
  * is back from a rest: its next frame's `delta` spans the whole rest, which
  * per-frame simulations (spring bones) should not take as one step.
