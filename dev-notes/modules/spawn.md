@@ -23,7 +23,7 @@ Lets a signal graph show a *copy* of a node or layer with one of its clips playi
 }
 ```
 
-- **Channel:** `runtime`: retained, stamped, never acked (so never on an undo stack), never persisted. A server restart clears every spawn.
+- **Channel:** `runtime`: retained, stamped, never acked (so never on an undo stack), never persisted. A server restart clears every spawn the server holds. It does not clear them in a tab (or a collab mounting peer) that stays open across the restart: a resubscribe snapshot adds and tombstones documents but never drops one that is simply missing from it, so such a tab keeps drawing the spawns it held. Non-looping ones disappear at `endsAt` (the frontend skips ended spawns); a looping one stays until the tab reloads. The same applies to every runtime-channel document (e.g. `runtime_override`). Not yet addressed.
 - **Containment:** `parent` is `{ rtype: kind, id: sceneId }`, so a collab grant on the scene carries the spawn to the mounting peer. The containment index keys by id across rtypes, so a runtime override aimed at the copy (`targetId = spawn id`) hangs off the spawn document and, through it, the scene.
 - **Overrides:** plain objects merge key by key, anything else replaces (`overlay` in `spawn.ts`). The copy is `{ ...overlay(source, overrides), id: spawn.id }`, so it follows every edit to the source while it lives.
   - Scene node: `hidden: false`, `parentId: null`, `boneAttachment: null`, and `components.transform` with the spatial fields (`x y z rx ry rz sx sy sz`) of the source's **world** pose (`spawn/worldTransform.ts`). The copy is detached so it stays visible when its template's parent is hidden. The world pose is baked in because scene-node transforms are local. Opacity and shadow flags on the transform follow the source.
@@ -49,8 +49,8 @@ The `spawn_clip` node emits `spawned: Event<SpawnRef>` with `{ tmpNodeId, tmpCli
 A spawn ends when its document is removed. The manager removes the spawns **it wrote** (a collab peer's spawns arrive in the same collection, and ending them is their author's job):
 
 - at `endsAt`: the manager's `sweep(now)` is registered with the clip lifecycle (`onSweep` in `track_clips/lifecycle.ts`), which runs it on every 250 ms sweep, after the finished clips have stopped;
-- on `stop(spawnId)`. Nothing in the app calls it yet;
-- when its source, or the source's scene, is removed: the manager taps `onCommitted` on the `scene_node` and `compose_layer` collections. `peer.removeTree` skips runtime documents, so it would not remove them on its own.
+- on `stop(spawnId)`. Nothing in the app calls it yet, so a looping clip's spawn ends only through the other conditions here. Switching a project off (`reconcileProjectClips`) does not end its spawns;
+- when its source, the source's scene, or its clip is removed: the manager taps `onCommitted` on the `scene_node`, `compose_layer` and `track_clip` collections. A spawn whose clip is gone could never finish, and tabs would draw it unanimated. `peer.removeTree` skips runtime documents, so it would not remove them on its own.
 
 Ending a spawn also clears the runtime overrides on the copy (`runtimeOverrideManager.clearAllForTarget`).
 
@@ -67,7 +67,8 @@ Ending a spawn also clears the runtime overrides on the copy (`runtimeOverrideMa
 
 Users:
 
-- `SceneNodes` (`components/editor/Viewport.tsx`): the editor viewport, every `CameraCanvas` (compose `camera_view` layers) and the single-camera viewer.
+- `SceneNodes` (`components/editor/Viewport.tsx`): the editor viewport, every `CameraCanvas` (compose `camera_view` layers) and the single-camera viewer. `SceneInstanceContent` too, so a `scene_instance` shows the copies spawned in its source scene.
+- `SceneDefaultLights` (`components/defaultLights.tsx`): a spawned copy of a light counts as the scene's light, so a scene whose only light is a hidden template doesn't get the default lights on top of the copy.
 - `ComposeLayerStack`: the editor's compose view, the compose viewer, and included scenes. A copy is added only to the stack that holds its source.
 - `AudioPage`, so a copy's media plays on the audio page.
 - `useTrackClipEvaluator`: each spawn whose clip exists runs that clip with `spawnPlayback(spawn)`. Lanes aimed at the source drive the copy, and the relative-mode base is read from the copy. A spawn's run is never written back as a stopped clip; the server ends it.
