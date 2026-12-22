@@ -174,6 +174,14 @@ Eigenschaft `light.color` ein (`light.intensity` setzt die Helligkeit). Das
 Licht behält seine eigene gespeicherte Farbe; die Farbe der Automatisierung
 gilt, solange sie läuft.
 
+### Live-Werte {#live-values}
+
+Was eine Automatisierung zur Laufzeit setzt – eine Position, eine Deckkraft,
+die Farbe eines Lichts –, ändert den gespeicherten Wert nicht. Das Feld in den
+Eigenschaften zeigt und bearbeitet weiter den gespeicherten Wert, und eine Zeile
+**Live** darunter zeigt den Wert, der gerade gilt. Endet die Automatisierung,
+gilt wieder der gespeicherte Wert.
+
 **Smooth** führt eine Zahl oder Farbe über **time** Sekunden an ihren
 Eingang heran, statt zu springen. Für ein weiches Überblenden feuerst du Set
 Object Property von einer **Clock** aus und führst den Wert durch Smooth.

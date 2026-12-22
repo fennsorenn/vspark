@@ -33,3 +33,16 @@ Controls whether this light calculates and casts shadows onto the scene. This se
 - **Map size** — the resolution of the shadow texture in pixels (square). Options: 512, 1024 (default), 2048, 4096. Higher values produce sharper shadow edges at the cost of GPU memory. For most stream use cases 1024 is sufficient; use 2048 if shadow edges look blocky.
 - **Bias** — a small depth offset applied during shadow lookup to reduce "shadow acne" (dark ripple artefacts on lit surfaces). Default is `-0.0005`. If you see acne, make the value slightly more negative (e.g. `-0.001`). If you see "peter-panning" (shadows detaching from objects), move it closer to zero.
 - **Shadow area** (directional lights only) — the half-extent of the shadow camera's orthographic frustum in world units. Default `10`. Everything within this square centred on the directional light's target position can receive shadows. If distant objects have no shadow, increase this value; if shadow detail looks low-res, decrease it.
+
+## Default light and work light {#work-light}
+
+A scene without any lights of its own gets a default light — a soft ambient
+light plus one light from above — so it is never black: in the editor, on
+viewer pages and in camera views alike. As soon as the scene has a light,
+only your lights (and the environment lighting) light it.
+
+The lightbulb button at the bottom of the 3D view switches on the **work
+light**: the default light on top of your own lights, so you can see what you
+are doing while arranging a dark or coloured scene. It only affects the
+editor's 3D view — viewers, camera views and your stream never see it. This
+browser remembers the setting.

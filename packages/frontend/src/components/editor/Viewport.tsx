@@ -12,7 +12,14 @@ import {
 import { NodeActive, useNodeActive } from './nodeActive';
 import { FrameBudget, frameResumes } from '../frameBudget';
 import { useTranslation } from 'react-i18next';
-import { Move, RotateCw, Scaling, type LucideIcon } from 'lucide-react';
+import {
+  Lightbulb,
+  Move,
+  RotateCw,
+  Scaling,
+  type LucideIcon,
+} from 'lucide-react';
+import { HelpButton } from '../../help/HelpButton';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { isVrm0, vrm0Offset, vrm0Rotation } from './vrmCompat';
 import {
@@ -29,6 +36,7 @@ import {
   Billboard,
 } from '@react-three/drei';
 import { SafeEnvironment } from '../SafeEnvironment';
+import { SceneDefaultLights } from '../defaultLights';
 import {
   EffectComposer,
   Bloom,
@@ -6372,6 +6380,8 @@ function GizmoToolbar({
   setMode: (m: GizmoMode) => void;
 }) {
   const { t } = useTranslation('misc');
+  const workLight = useEditorStore((s) => s.workLightEnabled);
+  const setWorkLight = useEditorStore((s) => s.setWorkLightEnabled);
   return (
     <div
       style={{
@@ -6410,6 +6420,30 @@ function GizmoToolbar({
           <Icon size={16} />
         </button>
       ))}
+      <div style={{ width: 1, background: '#2a2a3a', margin: '2px 3px' }} />
+      <button
+        className="vs-work-light"
+        title={t('viewport.workLight')}
+        aria-pressed={workLight}
+        onClick={() => setWorkLight(!workLight)}
+        style={{
+          width: 30,
+          height: 30,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+          background: workLight ? '#3a3420' : 'transparent',
+          border: `1px solid ${workLight ? '#8a7a3a' : 'transparent'}`,
+          borderRadius: 4,
+          color: workLight ? '#ec6' : '#555',
+        }}
+      >
+        <Lightbulb size={16} />
+      </button>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '0 4px' }}>
+        <HelpButton topic="lighting" anchor="work-light" />
+      </div>
     </div>
   );
 }
@@ -6963,6 +6997,8 @@ export function Viewport() {
   // pose frames settle, then fade in — avoids seeing models pop in one by one
   // and snap around when a scene is first opened.
   const fadeIn = useSceneFadeIn();
+  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const workLight = useEditorStore((s) => s.workLightEnabled);
 
   return (
     <div
@@ -6982,21 +7018,12 @@ export function Viewport() {
         frameloop="never"
       >
         <FrameBudget />
-        <ambientLight intensity={0.4} />
-        <directionalLight
-          position={[5, 10, 5]}
-          intensity={0.8}
-          castShadow={shadowsEnabled}
-          shadow-mapSize-width={2048}
-          shadow-mapSize-height={2048}
-          shadow-bias={-0.0005}
-          shadow-normalBias={0.02}
-          shadow-camera-near={0.1}
-          shadow-camera-far={50}
-          shadow-camera-left={-10}
-          shadow-camera-right={10}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
+        {/* The default lighting while the scene has no lights of its own,
+            or always with the work light on. */}
+        <SceneDefaultLights
+          sceneId={activeSceneId}
+          shadows={shadowsEnabled}
+          force={workLight}
         />
         <SceneNodes />
         <TransformGizmo mode={gizmoMode} orbitRef={orbitRef} />

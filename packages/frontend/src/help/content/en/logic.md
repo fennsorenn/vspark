@@ -152,6 +152,14 @@ the colour into its **value**, the light into **target**, and set the
 property to `light.color` (`light.intensity` sets the brightness). The light
 keeps its own saved colour; the automation's colour applies while it runs.
 
+### Live values {#live-values}
+
+What an automation sets while it runs — a position, an opacity, a light's
+colour — doesn't change the saved value. The field in the properties keeps
+showing and editing the saved value, and a **Live** line under it shows the
+value in use right now. When the automation stops, the saved value applies
+again.
+
 **Smooth** eases a number or a colour toward its input over **time** seconds
 instead of jumping. For a soft fade, fire Set Object Property from a
 **Clock** and take its value through Smooth.

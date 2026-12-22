@@ -15,6 +15,7 @@ import { ComposeSceneInteractions } from './ComposeSceneInteractions';
 import { FittedOrthoCamera } from './FittedOrthoCamera';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 import { FrameBudget } from '../frameBudget';
+import { SceneDefaultLights } from '../defaultLights';
 
 function getT(components: Record<string, unknown> | undefined) {
   const t = components?.transform as
@@ -124,6 +125,7 @@ export function CameraCanvas({
       <ComposeSceneInteractions composeLayerId={composeLayerId}>
         <SceneNodes omitKinds={['camera']} viewerMode sceneId={sceneId} />
       </ComposeSceneInteractions>
+      <SceneDefaultLights sceneId={sceneId} shadows={shadowsEnabled} />
       {shadowsEnabled && <ShadowCatcher />}
       <ShadowMaterialSync enabled={shadowsEnabled} />
       <SafeEnvironment preset="city" environmentIntensity={envIntensity} />

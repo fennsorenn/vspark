@@ -4,7 +4,8 @@
       "translate": "Translate",
       "rotate": "Rotate",
       "scale": "Scale"
-    }
+    },
+    "workLight": "Work light: light the scene evenly while editing, even when it has lights of its own"
   },
   "numericInputs": {
     "setKeyframe": "Set keyframe at playhead",
@@ -32,5 +33,11 @@
     "failed": "Couldn’t save {{subject}}. Check your connection and try again."
   },
   "mixed": "mixed",
-  "mixedTitle": "The selected items have different values here."
+  "mixedTitle": "The selected items have different values here.",
+  "liveMark": {
+    "label": "Live",
+    "title": "Set while running (by a graph, or on a spawned copy). The field shows the saved value, which is used again when that stops.",
+    "on": "on",
+    "off": "off"
+  }
 }

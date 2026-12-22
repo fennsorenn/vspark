@@ -78,6 +78,7 @@ import { previewNodePath, previewNodeTransform } from '../../mesh/writes';
 import { commitNodePatch, commitNodePath } from '../../mesh/multiEdit';
 import { MultiSelectionProperties } from './MultiSelectionProperties';
 import { MixedMark } from './mixedValues';
+import { LiveMark } from './liveMark';
 import { Text3dLookSection } from './Text3dLookSection';
 import { textLookRef } from '@vspark/shared/looks';
 import { commitEffectPatch, previewEffectPath } from '../../mesh/effectWrites';
@@ -7887,6 +7888,12 @@ export function PropertiesPanel({
               }
               style={{ marginBottom: 8 }}
             />
+            <LiveMark
+              kind="scene_node"
+              id={node.id}
+              paths={['position.x', 'position.y', 'position.z']}
+              labels={['X', 'Y', 'Z']}
+            />
 
             {/* Rotation is stored in radians on the transform component but edited in degrees;
             convert at the UI boundary so VecInput stays unit-agnostic. */}
@@ -7968,6 +7975,12 @@ export function PropertiesPanel({
               }
               style={{ marginBottom: 8 }}
             />
+            <LiveMark
+              kind="scene_node"
+              id={node.id}
+              paths={['rotation.x', 'rotation.y', 'rotation.z']}
+              labels={['X', 'Y', 'Z']}
+            />
 
             <VecInput
               className="vs-transform-scale"
@@ -8032,6 +8045,12 @@ export function PropertiesPanel({
                 ])
               }
             />
+            <LiveMark
+              kind="scene_node"
+              id={node.id}
+              paths={['scale.x', 'scale.y', 'scale.z']}
+              labels={['X', 'Y', 'Z']}
+            />
           </>
         )}
 
@@ -8071,6 +8090,7 @@ export function PropertiesPanel({
             })
           }
         />
+        <LiveMark kind="scene_node" id={node.id} paths={['opacity']} />
 
         {/* Shadow flags — only meaningful for mesh-bearing kinds. Visible only
             when some camera has shadows enabled. */}
@@ -8187,6 +8207,11 @@ export function PropertiesPanel({
                   height={28}
                 />
               </div>
+              <LiveMark
+                kind="scene_node"
+                id={node.id}
+                paths={['light.color']}
+              />
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span
                   style={{
@@ -8221,6 +8246,11 @@ export function PropertiesPanel({
                   }}
                 />
               </div>
+              <LiveMark
+                kind="scene_node"
+                id={node.id}
+                paths={['light.intensity']}
+              />
 
               {/* Shadows — ambient lights can't cast. Enabling requires the
                   camera to also have shadows on (see Camera Properties). */}
@@ -9746,6 +9776,11 @@ export function PropertiesPanel({
                       onBlur={(e) => saveTc({ content: e.target.value })}
                     />
                   )}
+                  <LiveMark
+                    kind="scene_node"
+                    id={node.id}
+                    paths={['text.content']}
+                  />
                   {row(
                     t('text.facing'),
                     <select
