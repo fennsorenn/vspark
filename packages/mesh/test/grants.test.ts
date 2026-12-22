@@ -190,6 +190,30 @@ describe('grantOverlapsSubscription', () => {
     ).toBe(false);
   });
 
+  it('a descendants-only grant overlaps its subtree, not its entity alone', () => {
+    const tree = (_rt: string, child: string, anc: string) =>
+      anc === 'root' && (child === 'root' || child === 'kid');
+    const inside = grant({
+      entityId: 'root',
+      includeDescendants: true,
+      descendantsOnly: true,
+    });
+    const at = (entityId: string, includeDescendants: boolean) => ({
+      ...allSub,
+      entityId,
+      includeDescendants,
+    });
+    expect(grantOverlapsSubscription(inside, at('root', true), tree)).toBe(
+      true
+    );
+    expect(grantOverlapsSubscription(inside, at('root', false), tree)).toBe(
+      false
+    );
+    expect(grantOverlapsSubscription(inside, at('kid', false), tree)).toBe(
+      true
+    );
+  });
+
   it('refuses disjoint path prefixes', () => {
     expect(
       grantOverlapsSubscription(

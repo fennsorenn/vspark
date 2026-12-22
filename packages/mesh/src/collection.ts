@@ -99,6 +99,18 @@ export interface TxOp {
   origin: string;
 }
 
+/** What a {@link CollectionConfig.beforeTx} hook can do with a set besides
+ *  letting it through or throwing. */
+export interface TxVerdict {
+  /** Take the subtree under `rootId` (the root included) out of this peer's
+   *  replica instead: the set's writes to documents in it are NOT applied,
+   *  passed on or forwarded to whoever decides them — each writer gets an
+   *  `acked` — and the subtree is evicted ({@link MeshPeer.evict}): gone here
+   *  and at this peer's own participants, still there for everyone else. The
+   *  set's other writes go through as usual. */
+  evict(rootId: string): void;
+}
+
 export interface CollectionConfig<T extends object> extends ModelDecl<T> {
   /** Who decides (acks) writes to this collection, when it isn't what the
    *  mesh derives: a participant's own server, or whoever granted this peer
@@ -110,8 +122,10 @@ export interface CollectionConfig<T extends object> extends ModelDecl<T> {
    *  relayed or forwarded. A set is what arrived as one `tx` (one batch on
    *  its author), what one local `removeTree` removes, or a single write.
    *  Runs before the peer works out who decides each write, so a hook may
-   *  change that (e.g. end a link). Throw to refuse the whole set. */
-  beforeTx?: (ops: readonly TxOp[]) => void;
+   *  change that (e.g. end a link). Throw to refuse the whole set; call
+   *  `tx.evict` to evict a subtree instead of writing to it (see
+   *  {@link TxVerdict}). */
+  beforeTx?: (ops: readonly TxOp[], tx: TxVerdict) => void;
 }
 
 export type Selector = string | { subtree: string } | '**';
@@ -142,7 +156,7 @@ export interface PeerCore {
   readonly clock: HlcClock;
   readonly channels: ChannelRegistry;
   localWrite<T extends object>(col: Collection<T>, w: LocalWrite): WriteHandle;
-  removeTree(rootId: string): WriteHandle[];
+  removeTree(rootId: string, opts?: { undo?: boolean }): WriteHandle[];
   request<T extends object>(
     col: Collection<T>,
     w: LocalWrite,
@@ -257,8 +271,8 @@ export class Collection<T extends object> {
   /** Remove `id` and everything under it in the cross-type containment tree
    *  (child docs and the documents hanging off them), children first, as one
    *  undo action. See {@link MeshPeer.removeTree}. */
-  removeTree(id: string): WriteHandle[] {
-    return this.peer.removeTree(id);
+  removeTree(id: string, opts?: { undo?: boolean }): WriteHandle[] {
+    return this.peer.removeTree(id, opts);
   }
 
   /** Send `data` to one participant on an unstamped channel (default

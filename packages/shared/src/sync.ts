@@ -247,7 +247,8 @@ export function keyMatches(key: string, prefix: string): boolean {
 // A grant is two orthogonal axes × rights, matched independently against a key
 // `rtype:id:subPath`:
 //   • entity selection — (rtype, id) + includeDescendants  (id/'*'; a scene is
-//     just the entity whose subtree is the scene)
+//     just the entity whose subtree is the scene); `descendantsOnly` leaves
+//     the entity itself out (see {@link grantSelects})
 //   • path selection   — a dotted sub-path prefix ('' = all paths)
 //   • rights ⊆ {read, update, create, delete}; read/update use the path axis,
 //     create/delete are structural (entity-scoped, path-independent).
@@ -266,9 +267,20 @@ export interface Grant {
   entityId: string;
   /** also covers everything below `entityId` in the containment tree */
   includeDescendants: boolean;
+  /** With `includeDescendants`: cover ONLY what is below `entityId`, not the
+   *  entity itself — e.g. delete everything inside a scene but not the scene
+   *  (collab links, packages/backend/src/mesh/collab.ts). A peer that predates
+   *  the field reads the grant as covering the entity too; the grantor, who
+   *  evaluates its own grants, still refuses it there. */
+  descendantsOnly?: boolean;
   /** dotted sub-path prefix; '' = all paths */
   pathPrefix: string;
-  rights: { read?: boolean; update?: boolean; create?: boolean; delete?: boolean };
+  rights: {
+    read?: boolean;
+    update?: boolean;
+    create?: boolean;
+    delete?: boolean;
+  };
 }
 
 /** Resolves containment for the descendants axis (injected by the host: the
@@ -287,6 +299,23 @@ export function pathCovers(prefix: string, subPath: string): boolean {
   return subPath.startsWith(prefix + '.');
 }
 
+/** Does a grant's entity axis select entity (rtype, id)? Path and rights
+ *  are not looked at. */
+export function grantSelects(
+  g: Pick<
+    Grant,
+    'entityRtype' | 'entityId' | 'includeDescendants' | 'descendantsOnly'
+  >,
+  rtype: string,
+  id: string,
+  isDescendant: IsDescendant
+): boolean {
+  if (g.entityRtype !== '*' && g.entityRtype !== rtype) return false;
+  if (g.entityId === '*') return true;
+  if (g.entityId === id) return !(g.includeDescendants && g.descendantsOnly);
+  return g.includeDescendants && isDescendant(rtype, id, g.entityId);
+}
+
 /** Does a single grant authorize `need` on `key`? (entity ∧ path ∧ right) */
 export function grantAllows(
   g: Grant,
@@ -296,12 +325,7 @@ export function grantAllows(
 ): boolean {
   if (!g.rights[need]) return false;
   const { rtype, id, subPath } = parseKey(key);
-  if (g.entityRtype !== '*' && g.entityRtype !== rtype) return false;
-  const entityOk =
-    g.entityId === '*' ||
-    g.entityId === id ||
-    (g.includeDescendants && isDescendant(rtype, id, g.entityId));
-  if (!entityOk) return false;
+  if (!grantSelects(g, rtype, id, isDescendant)) return false;
   // create/delete are structural — scoped to the entity, not a field path.
   if (need === 'create' || need === 'delete') return true;
   return pathCovers(g.pathPrefix, subPath ?? '');
@@ -353,8 +377,11 @@ export function grantCoversSubscription(
   const entityCovered =
     g.entityId === '*' ||
     (g.includeDescendants
-      ? g.entityId === sub.entityId ||
-        isDescendant(sub.entityRtype, sub.entityId, g.entityId)
+      ? g.descendantsOnly
+        ? g.entityId !== sub.entityId &&
+          isDescendant(sub.entityRtype, sub.entityId, g.entityId)
+        : g.entityId === sub.entityId ||
+          isDescendant(sub.entityRtype, sub.entityId, g.entityId)
       : g.entityId === sub.entityId && !sub.includeDescendants);
   if (!entityCovered) return false;
   // grant's path prefix must be at or above the subscription's (covers it).
