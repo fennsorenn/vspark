@@ -86,6 +86,7 @@ import {
 } from './sceneTreeMount';
 import { compileTemplate } from '../../lib/feedTemplate';
 import { useFeedCanvasTexture } from './feedCanvasTexture';
+import { tickCanvasSource } from '../../lib/canvasSources';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
@@ -5364,8 +5365,10 @@ function FeedCanvasNode({
     [node.id]
   );
 
-  // The canvas texture, its hidden React host and the re-capture.
-  const { texture, recaptureRef } = useFeedCanvasTexture({
+  // The page's shared capture of this feed (one per node and editor/output
+  // content, held by every canvas showing it) and this canvas's texture of it.
+  const { texture, source } = useFeedCanvasTexture({
+    sourceKey: `${node.id}:${viewerMode ? 'output' : 'editor'}`,
     planeW,
     planeH,
     scopeId,
@@ -5380,10 +5383,10 @@ function FeedCanvasNode({
     data: code.data,
   });
 
-  // Re-capture when the hidden DOM changed (the shell does the transform,
-  // registration and facing).
+  // Re-capture when the hidden DOM changed, unless the page is off air (the
+  // shell does the transform, registration and facing).
   useFrame(() => {
-    recaptureRef.current?.tick(performance.now());
+    if (source) tickCanvasSource(source, performance.now());
   });
 
   return (
