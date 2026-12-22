@@ -117,7 +117,10 @@ import { PoseStylizerManager } from '../src/behaviors/pose_stylizer/manager.js';
 import { LipsyncManager } from '../src/behaviors/lipsync/manager.js';
 import { TrackingManager } from '../src/behaviors/mediapipe_tracker/manager.js';
 import { ApiControllerManager } from '../src/behaviors/api_controller/manager.js';
-import { VmcManager } from '../src/behaviors/vmc_receiver/manager.js';
+import {
+  VmcManager,
+  LEARNED_TRACKER_PORT,
+} from '../src/behaviors/vmc_receiver/manager.js';
 import { IFacialMocapManager } from '../src/behaviors/ifacialmocap_receiver/manager.js';
 import { runMigrations, closeDb, getDb } from '../src/db/index.js';
 import { broadcastBus } from '../src/broadcast/bus.js';
@@ -847,27 +850,60 @@ describe('ApiControllerManager', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// VmcManager (UDP mocked via vi.mock on udp_socket_pool)
+// VmcManager / IFacialMocapManager (UDP mocked via vi.mock on udp_socket_pool)
+//
+// The managers only run the behavior's graph; its source node listens on the
+// port and reports status (nodes.mocapSources.test.ts covers the node). These
+// check that the behavior's settings reach the node through the graph.
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('VmcManager (UDP mocked)', () => {
-  // Minimal WSSync stub — VmcManager calls broadcast / onClientConnected / sendTo
   const makeWs = () => ({
     broadcast: vi.fn(),
     onClientConnected: vi.fn(),
     onMessage: vi.fn(),
     sendTo: vi.fn(),
   });
+  const listener = () =>
+    mockSubscribe.mock.calls.at(-1)![1] as unknown as (
+      b: Buffer,
+      r: { address: string; port: number }
+    ) => void;
+  const rinfo = { address: '127.0.0.1', port: 1 };
+  const vmc = (config: Record<string, unknown>, nodeId = 'node1') => ({
+    id: 'vmc1',
+    nodeId,
+    kind: 'vmc_receiver',
+    enabled: true,
+    config,
+  });
+  /** One OSC message with float args. */
+  const osc = (address: string, args: number[]): Buffer => {
+    const pad = (s: string) => {
+      const b = Buffer.from(s + '\0', 'utf8');
+      return Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
+    };
+    const data = args.map((a) => {
+      const f = Buffer.alloc(4);
+      f.writeFloatBE(a);
+      return f;
+    });
+    return Buffer.concat([
+      pad(address),
+      pad(',' + 'f'.repeat(args.length)),
+      ...data,
+    ]);
+  };
+  const body = (v: number) => osc('/Body', new Array(220).fill(v));
 
-  let ws: ReturnType<typeof makeWs>;
   let manager: VmcManager;
 
   beforeEach(() => {
     vi.useFakeTimers();
     mockSubscribe.mockClear();
     mockUnsubscribe.mockClear();
-    ws = makeWs();
-    manager = new VmcManager(ws as never);
+    statusEvents.mockClear();
+    manager = new VmcManager(makeWs() as never);
   });
 
   afterEach(() => {
@@ -875,352 +911,131 @@ describe('VmcManager (UDP mocked)', () => {
     vi.useRealTimers();
   });
 
-  it('constructor sets up the timeout interval', () => {
-    // VmcManager calls setInterval in its constructor for checkTimeouts.
-    // With fake timers we just verify the object was constructed without throwing.
-    expect(manager).toBeTruthy();
+  it('its graph listens on the behavior’s port', () => {
+    manager.syncBehaviors([vmc({ port: 39600 })]);
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(mockSubscribe.mock.calls[0][0]).toBe(39600);
+    expect(manager.getGraphDescriptor('vmc1')!.id).toBe('vmc-pipeline:vmc1');
   });
 
-  it('startReceiver() subscribes to the UDP pool', () => {
-    manager.startReceiver('vmc1', 39539);
-    expect(mockSubscribe).toHaveBeenCalledWith(
-      39539,
-      expect.any(Function),
-      expect.any(Function)
-    );
-  });
-
-  it('startReceiver() builds a graph', () => {
-    manager.startReceiver('vmc1', 39539);
-    const descriptor = manager.getGraphDescriptor('vmc1');
-    expect(descriptor).not.toBeNull();
-    expect(descriptor!.id).toBe('vmc-pipeline:vmc1');
-  });
-
-  it('startReceiver() is idempotent for the same port', () => {
-    manager.startReceiver('vmc1', 39539);
-    const callCountBefore = mockSubscribe.mock.calls.length;
-    manager.startReceiver('vmc1', 39539);
-    expect(mockSubscribe.mock.calls.length).toBe(callCountBefore);
-  });
-
-  it('startReceiver() restarts when port changes', () => {
-    manager.startReceiver('vmc1', 39539);
-    manager.startReceiver('vmc1', 39540); // different port → stop + restart
-    // First subscribe (39539) → unsubscribe → subscribe (39540)
+  it('a port edit moves the socket; another edit leaves it', () => {
+    manager.syncBehaviors([vmc({ port: 39600 })]);
+    manager.syncBehaviors([vmc({ port: 39600, mirror: true })]);
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    manager.syncBehaviors([vmc({ port: 39601, mirror: true })]);
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     expect(mockSubscribe).toHaveBeenCalledTimes(2);
-    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    expect(mockSubscribe.mock.calls[1][0]).toBe(39601);
   });
 
-  it('stopReceiver() calls unsubscribe and clears the graph', () => {
-    manager.startReceiver('vmc1', 39539);
-    manager.stopReceiver('vmc1');
-
-    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
-    // Descriptor map is not cleared by stop, but the live graph is gone.
-    expect(manager.getStates('vmc1')).toBeNull();
+  it('reports connection and tracking for the behavior', () => {
+    manager.syncBehaviors([vmc({ port: 39539 })]);
+    listener()(body(0.1), rinfo);
+    listener()(body(0.2), rinfo);
+    expect(statusEvents).toHaveBeenCalledWith('vmc_status', {
+      behaviorId: 'vmc1',
+      connected: true,
+      remoteAddress: '127.0.0.1',
+    });
+    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
+      behaviorId: 'vmc1',
+      tracking: true,
+    });
   });
 
-  it('stopReceiver() on unknown id is a no-op', () => {
-    expect(() => manager.stopReceiver('nope')).not.toThrow();
-  });
-
-  it('stopReceiver() broadcasts tracking:false when tracking was active', () => {
-    manager.startReceiver('vmc1', 39539);
-    // Simulate the /Body handler having latched tracking on. Without a
-    // teardown broadcast, clients keep a stale `tracking: true` forever
-    // (avatars pin to their base animation and never fall back to idle).
-    (
-      manager as unknown as {
-        receivers: Map<string, { trackingActive: boolean | null }>;
-      }
-    ).receivers.get('vmc1')!.trackingActive = true;
-    ws.broadcast.mockClear();
+  it('the avatar’s grace period reaches the source', () => {
+    const db = getDb();
+    db.prepare("INSERT INTO projects (id, name) VALUES ('pg', 'P')").run();
+    db.prepare(
+      `INSERT INTO scene_nodes (id, project_id, root_scene_node_id, name, kind, components, properties)
+       VALUES ('node1', 'pg', 'node1', 'Avatar', 'avatar', '{}', ?)`
+    ).run(JSON.stringify({ trackingGracePeriod: 6 }));
+    manager.syncBehaviors([vmc({ port: 39539 })]);
+    listener()(body(0.1), rinfo);
+    listener()(body(0.2), rinfo);
     statusEvents.mockClear();
-
-    manager.stopReceiver('vmc1');
-
+    vi.advanceTimersByTime(4000); // past the 2 s default
+    expect(statusEvents).not.toHaveBeenCalledWith(
+      'vmc_tracking_state',
+      expect.objectContaining({ tracking: false })
+    );
+    vi.advanceTimersByTime(2500);
     expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
       behaviorId: 'vmc1',
       tracking: false,
     });
   });
 
-  it('stopReceiver() does not broadcast tracking state when never tracking', () => {
-    manager.startReceiver('vmc1', 39539); // trackingActive stays null
-    ws.broadcast.mockClear();
+  it('stopping the behavior closes the socket and reports tracking lost', () => {
+    manager.syncBehaviors([vmc({ port: 39539 })]);
+    listener()(body(0.1), rinfo);
+    listener()(body(0.2), rinfo);
     statusEvents.mockClear();
+    manager.syncBehaviors([]);
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    expect(manager.getStates('vmc1')).toBeNull();
+    expect(statusEvents).toHaveBeenCalledWith('vmc_status', {
+      behaviorId: 'vmc1',
+      connected: false,
+    });
+    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
+      behaviorId: 'vmc1',
+      tracking: false,
+    });
+  });
 
-    manager.stopReceiver('vmc1');
-
+  it('stopping a behavior that never tracked reports no tracking state', () => {
+    manager.syncBehaviors([vmc({ port: 39539 })]);
+    manager.syncBehaviors([]);
     expect(statusEvents).not.toHaveBeenCalledWith(
       'vmc_tracking_state',
       expect.anything()
     );
   });
 
-  it('syncBehaviors() starts enabled vmc_receiver components', () => {
+  it('skips disabled behaviors and other kinds', () => {
     manager.syncBehaviors([
-      {
-        id: 'vmc1',
-        nodeId: 'node1',
-        kind: 'vmc_receiver',
-        enabled: true,
-        config: { port: 39539 },
-      },
+      { ...vmc({ port: 39539 }), enabled: false },
+      { ...vmc({}), id: 'b2', kind: 'breathing' },
     ]);
-
-    expect(mockSubscribe).toHaveBeenCalled();
-    expect(manager.getGraphDescriptor('vmc1')).not.toBeNull();
-  });
-
-  it('syncBehaviors() stops receivers not in the new list', () => {
-    manager.startReceiver('vmc1', 39539);
-    manager.syncBehaviors([]);
-
-    expect(mockUnsubscribe).toHaveBeenCalled();
-    expect(manager.getStates('vmc1')).toBeNull();
-  });
-
-  it('syncBehaviors() skips disabled or wrong-kind', () => {
-    manager.syncBehaviors([
-      {
-        id: 'vmc1',
-        nodeId: 'n',
-        kind: 'vmc_receiver',
-        enabled: false,
-        config: { port: 39539 },
-      },
-      {
-        id: 'vmc2',
-        nodeId: 'n',
-        kind: 'breathing',
-        enabled: true,
-        config: { port: 39539 },
-      },
-    ]);
-
     expect(manager.getGraphDescriptor('vmc1')).toBeNull();
-    expect(manager.getGraphDescriptor('vmc2')).toBeNull();
+    expect(manager.getGraphDescriptor('b2')).toBeNull();
+    expect(mockSubscribe).not.toHaveBeenCalled();
   });
 
-  it('getStates() returns null for an unknown receiver', () => {
+  it('getStates() / getAllGraphDescriptors() follow the running graphs', () => {
     expect(manager.getStates('ghost')).toBeNull();
-  });
-
-  it('getStates() returns graph state for a running receiver', () => {
-    manager.startReceiver('vmc1', 39539);
+    manager.start('vmc1');
+    manager.start('vmc2');
     expect(manager.getStates('vmc1')).not.toBeNull();
+    expect(manager.getAllGraphDescriptors()).toHaveLength(2);
   });
 
-  it('getAllGraphDescriptors() returns all active descriptors', () => {
-    manager.startReceiver('vmc1', 39539);
-    manager.startReceiver('vmc2', 39540);
-
-    const all = manager.getAllGraphDescriptors();
-    expect(all).toHaveLength(2);
+  it('start() is idempotent', () => {
+    manager.start('vmc1');
+    manager.start('vmc1');
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it('peekBodyCalibInput() returns null when no graph', () => {
-    expect(manager.peekBodyCalibInput('ghost')).toBeNull();
-  });
-
-  it('fireGraphEvent() is a no-op for an unknown receiver', () => {
-    expect(() => manager.fireGraphEvent('ghost', 'vmc', 'bones')).not.toThrow();
-  });
-
-  it('checkTimeouts fires via fake timer — connected receivers time out', () => {
-    manager.startReceiver('vmc1', 39539);
-
-    // Manually mark receiver as connected so we can test the timeout path.
-    // Access is internal, but we can simulate it through the fake timer advance.
-    // We advance by > 3000ms (the timeout threshold in VmcManager.checkTimeouts).
-    vi.advanceTimersByTime(4000);
-
-    // The interval fired; since no packets arrived, nothing catastrophic happens.
-    // If the receiver was marked connected, it would publish a 'vmc_status'
-    // Here we can only verify no exception is thrown (receiver starts as connected=false).
-    expect(statusEvents).not.toHaveBeenCalledWith(
-      'vmc_status',
-      expect.objectContaining({ connected: false })
-    );
-  });
-
-  it('close() unsubscribes all receivers and clears the interval', () => {
-    manager.startReceiver('vmc1', 39539);
+  it('close() stops every graph', () => {
+    manager.start('vmc1');
     manager.close();
-
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     expect(manager.getStates('vmc1')).toBeNull();
   });
 
-  // ── tracking-loss grace period (the avatar node's trackingGracePeriod) ─────
-  //
-  // Both loss paths (the signal going still, and packets going away) must wait
-  // out the configured window. Before this, a single repeated /Body packet
-  // flipped tracking off at once and the avatar snapped straight into idle on
-  // every momentary dropout.
-  //
-  // The window lives on the avatar node, not the behavior, so these tests seed a
-  // real scene_nodes row — the manager reads it back through the DB.
+  it('peekBodyCalibInput() / fireGraphEvent() tolerate an unknown behavior', () => {
+    expect(manager.peekBodyCalibInput('ghost')).toBeNull();
+    expect(() => manager.fireGraphEvent('ghost', 'vmc', 'bones')).not.toThrow();
+  });
 
-  /** Insert an avatar node carrying (or not) an explicit grace period. */
-  const seedAvatarNode = (nodeId: string, graceSeconds?: number) => {
-    const db = getDb();
-    db.prepare("INSERT INTO projects (id, name) VALUES ('pg', 'P')").run();
-    db.prepare(
-      `INSERT INTO scene_nodes (id, project_id, root_scene_node_id, name, kind, components, properties)
-       VALUES (?, 'pg', ?, 'Avatar', 'avatar', '{}', ?)`
-    ).run(
-      nodeId,
-      nodeId,
-      JSON.stringify(
-        graceSeconds == null ? {} : { trackingGracePeriod: graceSeconds }
-      )
-    );
-  };
-
-  /** Put a receiver in the "tracking, packets flowing" state the loss paths start from. */
-  const primeTracking = (id: string, graceSeconds?: number) => {
-    seedAvatarNode('node1', graceSeconds);
+  it('a Learned Tracking behavior listens on its own default port', () => {
     manager.syncBehaviors([
-      {
-        id,
-        nodeId: 'node1',
-        kind: 'vmc_receiver',
-        enabled: true,
-        config: { port: 39539 },
-      },
+      { ...vmc({ port: LEARNED_TRACKER_PORT }), kind: 'learned_tracker' },
     ]);
-    const info = (
-      manager as unknown as {
-        receivers: Map<
-          string,
-          {
-            trackingActive: boolean | null;
-            lastSeen: number;
-            connected: boolean;
-            quietSince: number | null;
-          }
-        >;
-      }
-    ).receivers.get(id)!;
-    info.trackingActive = true;
-    info.connected = true;
-    info.lastSeen = Date.now();
-    info.quietSince = null;
-    ws.broadcast.mockClear();
-    statusEvents.mockClear();
-    return info;
-  };
-
-  const trackingLost = () =>
-    statusEvents.mock.calls.some(
-      ([kind, payload]) =>
-        kind === 'vmc_tracking_state' && payload.tracking === false
-    );
-
-  it('a brief still patch does not report tracking loss', () => {
-    const info = primeTracking('vmc1', 2);
-    info.quietSince = Date.now(); // motion just stopped
-
-    vi.advanceTimersByTime(1000); // well inside the 2s window
-
-    expect(trackingLost()).toBe(false);
-  });
-
-  it('a still signal reports loss once the grace period elapses', () => {
-    const info = primeTracking('vmc1', 2);
-    info.quietSince = Date.now();
-
-    vi.advanceTimersByTime(2500);
-
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'vmc1',
-      tracking: false,
-    });
-  });
-
-  it('packets going away reports loss on the same configured clock', () => {
-    // Loss path 2 previously only fired `vmc_status`, leaving `trackingActive`
-    // stuck true until the client's own hardcoded watchdog gave up.
-    primeTracking('vmc1', 2); // lastSeen = now, then no further packets
-
-    vi.advanceTimersByTime(1000);
-    expect(trackingLost()).toBe(false);
-
-    vi.advanceTimersByTime(1500);
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'vmc1',
-      tracking: false,
-    });
-  });
-
-  it('honours a longer configured grace period', () => {
-    const info = primeTracking('vmc1', 6);
-    info.quietSince = Date.now();
-
-    vi.advanceTimersByTime(4000); // past the old hardcoded 2s
-    expect(trackingLost()).toBe(false);
-
-    vi.advanceTimersByTime(2500);
-    expect(trackingLost()).toBe(true);
-  });
-
-  it('falls back to a 2s grace period when the node sets none', () => {
-    const info = primeTracking('vmc1');
-    info.quietSince = Date.now();
-
-    vi.advanceTimersByTime(1000);
-    expect(trackingLost()).toBe(false);
-
-    vi.advanceTimersByTime(1500);
-    expect(trackingLost()).toBe(true);
-  });
-
-  it('reports loss only once while the signal stays quiet', () => {
-    const info = primeTracking('vmc1', 1);
-    info.quietSince = Date.now();
-
-    vi.advanceTimersByTime(10_000);
-
-    const losses = statusEvents.mock.calls.filter(
-      ([kind, payload]) =>
-        kind === 'vmc_tracking_state' && payload.tracking === false
-    );
-    expect(losses).toHaveLength(1);
-  });
-
-  it('never reports loss for a receiver that never tracked', () => {
-    // trackingActive stays null — there is no loss to announce, and the
-    // connect-time snapshot skips null for the same reason.
-    manager.startReceiver('vmc1', 39539);
-    ws.broadcast.mockClear();
-    statusEvents.mockClear();
-
-    vi.advanceTimersByTime(10_000);
-
-    expect(trackingLost()).toBe(false);
-  });
-
-  it('keeps the connection dot on its own fixed window', () => {
-    // "Is the source reachable" is a different question from "is it tracking";
-    // a long grace period must not delay the status dot going grey.
-    primeTracking('vmc1', 30);
-
-    vi.advanceTimersByTime(4000);
-
-    expect(statusEvents).toHaveBeenCalledWith('vmc_status', {
-      behaviorId: 'vmc1',
-      connected: false,
-    });
-    expect(trackingLost()).toBe(false);
+    expect(mockSubscribe.mock.calls[0][0]).toBe(LEARNED_TRACKER_PORT);
   });
 });
-
-// ─────────────────────────────────────────────────────────────────────────────
-// IFacialMocapManager (UDP mocked via the same vi.mock on udp_socket_pool)
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('IFacialMocapManager (UDP mocked)', () => {
   const makeWs = () => ({
@@ -1229,21 +1044,23 @@ describe('IFacialMocapManager (UDP mocked)', () => {
     onMessage: vi.fn(),
     sendTo: vi.fn(),
   });
-
-  /** The packet listener the manager handed to udpSocketPool.subscribe(). */
   const listener = () =>
     mockSubscribe.mock.calls.at(-1)![1] as (
       buf: Buffer,
       rinfo: { address: string; port: number }
     ) => void;
-  /** The onBound callback from the most recent subscribe(). */
   const onBound = () => mockSubscribe.mock.calls.at(-1)![2] as () => void;
-
   const rinfo = { address: '192.168.1.42', port: 49983 };
   const frame = (jaw: number, headX: number) =>
     Buffer.from(`jawOpen&${jaw}|=head#${headX},0,0,0,0,0|`, 'utf8');
+  const ifm = (config: Record<string, unknown>) => ({
+    id: 'ifm1',
+    nodeId: 'node1',
+    kind: 'ifacialmocap_receiver',
+    enabled: true,
+    config,
+  });
 
-  let ws: ReturnType<typeof makeWs>;
   let manager: IFacialMocapManager;
 
   beforeEach(() => {
@@ -1251,8 +1068,8 @@ describe('IFacialMocapManager (UDP mocked)', () => {
     mockSubscribe.mockClear();
     mockUnsubscribe.mockClear();
     mockSend.mockClear();
-    ws = makeWs();
-    manager = new IFacialMocapManager(ws as never);
+    statusEvents.mockClear();
+    manager = new IFacialMocapManager(makeWs() as never);
   });
 
   afterEach(() => {
@@ -1260,71 +1077,35 @@ describe('IFacialMocapManager (UDP mocked)', () => {
     vi.useRealTimers();
   });
 
-  it('startReceiver() subscribes to the UDP pool and builds a graph', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-
-    expect(mockSubscribe).toHaveBeenCalledWith(
-      49983,
-      expect.any(Function),
-      expect.any(Function)
-    );
-    expect(manager.getGraphDescriptor('ifm1')!.id).toBe(
-      'ifacialmocap-pipeline:ifm1'
-    );
-  });
-
-  it('startReceiver() is idempotent for the same port + device', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    const before = mockSubscribe.mock.calls.length;
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    expect(mockSubscribe.mock.calls.length).toBe(before);
-  });
-
-  it('startReceiver() restarts when the device address changes', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    manager.startReceiver('ifm1', 49983, '192.168.1.43');
-
-    expect(mockSubscribe).toHaveBeenCalledTimes(2);
-    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
-  });
-
-  it('handshakes the device once the socket is bound', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
+  it('its graph listens on the port and handshakes the configured device', () => {
+    manager.syncBehaviors([ifm({ port: 49983, deviceHost: '192.168.1.42' })]);
+    expect(mockSubscribe.mock.calls[0][0]).toBe(49983);
     onBound()();
-
     expect(mockSend).toHaveBeenCalledWith(
       49983,
       expect.any(Buffer),
       '192.168.1.42',
       49983
     );
-    expect((mockSend.mock.calls.at(-1)![1] as Buffer).toString()).toContain(
-      'iFacialMocap_sahuasouryya9218sauhuiayeta91555dy3719'
-    );
   });
 
-  it('does not handshake when no device address is configured', () => {
-    manager.startReceiver('ifm1', 49983, '');
+  it('a device edit sends the handshake to the new device', () => {
+    manager.syncBehaviors([ifm({ port: 49983, deviceHost: '192.168.1.42' })]);
+    manager.syncBehaviors([ifm({ port: 49983, deviceHost: '192.168.1.43' })]);
     onBound()();
-    vi.advanceTimersByTime(5000);
-
-    expect(mockSend).not.toHaveBeenCalled();
+    expect(mockSend.mock.calls.at(-1)![2]).toBe('192.168.1.43');
   });
 
-  it('retries the handshake while the device stays silent', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    onBound()();
-    mockSend.mockClear();
-
-    vi.advanceTimersByTime(3000);
-
-    expect(mockSend.mock.calls.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('reports connected on the first recognisable packet', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    listener()(frame(10, 1), rinfo);
-
+  it('the invert switches reach the parser', () => {
+    manager.syncBehaviors([ifm({ port: 49983, invertPitch: true })]);
+    const graph = (
+      manager as unknown as {
+        graphs: Map<string, { getStates: () => unknown }>;
+      }
+    ).graphs.get('ifm1')!;
+    expect(graph).toBeTruthy();
+    // A frame parses (the flips change signs, not acceptance) and connects.
+    listener()(frame(10, 5), rinfo);
     expect(statusEvents).toHaveBeenCalledWith('vmc_status', {
       behaviorId: 'ifm1',
       connected: true,
@@ -1332,264 +1113,42 @@ describe('IFacialMocapManager (UDP mocked)', () => {
     });
   });
 
-  it('ignores foreign traffic on a shared port', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    listener()(Buffer.from('not an ifacialmocap frame', 'utf8'), rinfo);
-
-    expect(statusEvents).not.toHaveBeenCalledWith(
-      'vmc_status',
-      expect.anything()
-    );
-  });
-
-  it('latches tracking on when consecutive frames differ', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    listener()(frame(10, 1), rinfo);
-    listener()(frame(40, 9), rinfo);
-
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'ifm1',
-      tracking: true,
-    });
-  });
-
-  it('drops tracking when the device stops streaming', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    listener()(frame(10, 1), rinfo);
-    listener()(frame(40, 9), rinfo);
-    ws.broadcast.mockClear();
-    statusEvents.mockClear();
-
-    vi.advanceTimersByTime(5000);
-
-    expect(statusEvents).toHaveBeenCalledWith('vmc_status', {
-      behaviorId: 'ifm1',
-      connected: false,
-    });
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'ifm1',
-      tracking: false,
-    });
-  });
-
   it('publishes the pose into the broadcast bus', () => {
-    // Via syncBehaviors, not startReceiver — the broadcast nodes need the
-    // scene-node id, which only the behavior row carries.
-    manager.syncBehaviors([
-      {
-        id: 'ifm1',
-        nodeId: 'node1',
-        kind: 'ifacialmocap_receiver',
-        enabled: true,
-        config: { port: 49983, deviceHost: '192.168.1.42' },
-      },
-    ]);
+    manager.syncBehaviors([ifm({ port: 49983, deviceHost: '192.168.1.42' })]);
     listener()(frame(10, 1), rinfo);
-
     expect(broadcastBus.publishBones).toHaveBeenCalled();
     expect(broadcastBus.publishBlendshapes).toHaveBeenCalled();
   });
 
-  it('syncBehaviors() starts enabled ifacialmocap_receiver behaviors only', () => {
+  it('starts enabled ifacialmocap_receiver behaviors only', () => {
     manager.syncBehaviors([
-      {
-        id: 'ifm1',
-        nodeId: 'node1',
-        kind: 'ifacialmocap_receiver',
-        enabled: true,
-        config: { port: 49983, deviceHost: '192.168.1.42' },
-      },
-      {
-        id: 'ifm2',
-        nodeId: 'node2',
-        kind: 'ifacialmocap_receiver',
-        enabled: false,
-        config: {},
-      },
-      {
-        id: 'vmc1',
-        nodeId: 'node3',
-        kind: 'vmc_receiver',
-        enabled: true,
-        config: {},
-      },
+      ifm({ port: 49983 }),
+      { ...ifm({}), id: 'ifm2', enabled: false },
+      { ...ifm({}), id: 'vmc1', kind: 'vmc_receiver' },
     ]);
-
     expect(manager.getGraphDescriptor('ifm1')).not.toBeNull();
     expect(manager.getStates('ifm2')).toBeNull();
     expect(manager.getStates('vmc1')).toBeNull();
   });
 
-  it('syncBehaviors() stops receivers that dropped out of the list', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    manager.syncBehaviors([]);
-
-    expect(mockUnsubscribe).toHaveBeenCalled();
-    expect(manager.getStates('ifm1')).toBeNull();
-  });
-
-  it('stopReceiver() broadcasts tracking:false when tracking was active', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
+  it('stopping the behavior closes the socket and reports tracking lost', () => {
+    manager.syncBehaviors([ifm({ port: 49983 })]);
     listener()(frame(10, 1), rinfo);
-    listener()(frame(40, 9), rinfo);
-    ws.broadcast.mockClear();
+    listener()(frame(60, 9), rinfo);
     statusEvents.mockClear();
-
-    manager.stopReceiver('ifm1');
-
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'ifm1',
-      tracking: false,
-    });
-  });
-
-  it('close() unsubscribes every receiver', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    manager.close();
-
+    manager.syncBehaviors([]);
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     expect(manager.getStates('ifm1')).toBeNull();
-  });
-
-  // ── tracking-loss grace period (shared with vmc_receiver) ──────────────────
-  //
-  // Same contract as the VmcManager block above, over this source's frame
-  // signature: a held expression must not read as a loss. iFacialMocap keeps
-  // streaming the last values when it loses the face, so "still" and "silent"
-  // are genuinely different states — `pumpStill` keeps packets flowing so these
-  // exercise the debounce rather than the silence path.
-
-  /** Insert an avatar node carrying (or not) an explicit grace period. */
-  const seedAvatarNode = (nodeId: string, graceSeconds?: number) => {
-    const db = getDb();
-    db.prepare("INSERT INTO projects (id, name) VALUES ('pg', 'P')").run();
-    db.prepare(
-      `INSERT INTO scene_nodes (id, project_id, root_scene_node_id, name, kind, components, properties)
-       VALUES (?, 'pg', ?, 'Avatar', 'avatar', '{}', ?)`
-    ).run(
-      nodeId,
-      nodeId,
-      JSON.stringify(
-        graceSeconds == null ? {} : { trackingGracePeriod: graceSeconds }
-      )
-    );
-  };
-
-  /** Latch tracking on for real: two differing frames through the live listener. */
-  const primeTracking = (id: string, graceSeconds?: number) => {
-    seedAvatarNode('node1', graceSeconds);
-    manager.syncBehaviors([
-      {
-        id,
-        nodeId: 'node1',
-        kind: 'ifacialmocap_receiver',
-        enabled: true,
-        config: { port: 49983, deviceHost: '192.168.1.42' },
-      },
-    ]);
-    listener()(frame(10, 1), rinfo);
-    listener()(frame(40, 9), rinfo);
-    ws.broadcast.mockClear();
-    statusEvents.mockClear();
-  };
-
-  /** Advance `ms` while the device keeps streaming an unchanged frame. */
-  const pumpStill = (ms: number) => {
-    for (let t = 0; t < ms; t += 250) {
-      vi.advanceTimersByTime(250);
-      listener()(frame(40, 9), rinfo);
-    }
-  };
-
-  const trackingLost = () =>
-    statusEvents.mock.calls.some(
-      ([kind, payload]) =>
-        kind === 'vmc_tracking_state' && payload.tracking === false
-    );
-
-  it('a held expression does not report tracking loss', () => {
-    primeTracking('ifm1', 2);
-
-    pumpStill(1000); // well inside the 2s window
-
-    expect(trackingLost()).toBe(false);
-  });
-
-  it('a still face reports loss once the grace period elapses', () => {
-    primeTracking('ifm1', 2);
-
-    pumpStill(2500);
-
     expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
       behaviorId: 'ifm1',
       tracking: false,
     });
   });
 
-  it('movement inside the window cancels the pending loss', () => {
-    primeTracking('ifm1', 2);
-
-    pumpStill(1500);
-    expect(trackingLost()).toBe(false);
-    listener()(frame(80, 25), rinfo); // moved again — restarts the window
-    pumpStill(1500);
-
-    expect(trackingLost()).toBe(false);
-  });
-
-  it('honours a longer configured grace period', () => {
-    primeTracking('ifm1', 6);
-
-    pumpStill(4000); // past the 2s default
-    expect(trackingLost()).toBe(false);
-
-    pumpStill(2500);
-    expect(trackingLost()).toBe(true);
-  });
-
-  it('falls back to a 2s grace period when the node sets none', () => {
-    primeTracking('ifm1');
-
-    pumpStill(1000);
-    expect(trackingLost()).toBe(false);
-
-    pumpStill(1500);
-    expect(trackingLost()).toBe(true);
-  });
-
-  it('reports loss only once while the face stays still', () => {
-    primeTracking('ifm1', 1);
-
-    pumpStill(10_000);
-
-    const losses = statusEvents.mock.calls.filter(
-      ([kind, payload]) =>
-        kind === 'vmc_tracking_state' && payload.tracking === false
-    );
-    expect(losses).toHaveLength(1);
-  });
-
-  it('never reports loss for a receiver that never tracked', () => {
-    manager.startReceiver('ifm1', 49983, '192.168.1.42');
-    ws.broadcast.mockClear();
-    statusEvents.mockClear();
-
-    vi.advanceTimersByTime(10_000);
-
-    expect(trackingLost()).toBe(false);
-  });
-
-  it('keeps the connection dot on its own fixed window', () => {
-    // A long grace period must not delay the status dot going grey.
-    primeTracking('ifm1', 30);
-
-    vi.advanceTimersByTime(4000); // no pump — the device went away
-
-    expect(statusEvents).toHaveBeenCalledWith('vmc_status', {
-      behaviorId: 'ifm1',
-      connected: false,
-    });
-    expect(trackingLost()).toBe(false);
+  it('close() stops every graph', () => {
+    manager.start('ifm1');
+    manager.close();
+    expect(manager.getStates('ifm1')).toBeNull();
   });
 });
 
@@ -1769,132 +1328,5 @@ describe('PoseStylizerManager', () => {
 
   it('exposes the stock rig for callers that want to seed or display it', () => {
     expect(manager.getDefaultRig().head.drivers.headYaw).toBeDefined();
-  });
-});
-
-// ── VmcManager: motiontracker's /MT/Present (Learned Tracking) ─────────────────
-// A plain /VMC/Ext/Bone/Pos stream carries no tracking signal (the /Body
-// frame-diff is RhyLive's), so the Learned Tracking runtime sends /MT/Present.
-
-describe('VmcManager /MT/Present', () => {
-  let manager: VmcManager;
-
-  /** One OSC message with a single int argument. */
-  const oscInt = (address: string, v: number): Buffer => {
-    const pad = (s: string) => {
-      const b = Buffer.from(s + '\0', 'utf8');
-      return Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
-    };
-    const arg = Buffer.alloc(4);
-    arg.writeInt32BE(v);
-    return Buffer.concat([pad(address), pad(',i'), arg]);
-  };
-  const rinfo = { address: '127.0.0.1', port: 1, family: 'IPv4', size: 0 };
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    mockSubscribe.mockClear();
-    statusEvents.mockClear();
-    manager = new VmcManager({
-      broadcast: vi.fn(),
-      onClientConnected: vi.fn(),
-      onMessage: vi.fn(),
-      sendTo: vi.fn(),
-    } as never);
-  });
-
-  afterEach(() => {
-    manager.close();
-    vi.useRealTimers();
-  });
-
-  const listener = () =>
-    mockSubscribe.mock.calls.at(-1)![1] as unknown as (
-      b: Buffer,
-      r: typeof rinfo
-    ) => void;
-
-  it('present = 1 latches tracking on, present = 0 lets it lapse after the grace period', () => {
-    manager.startReceiver('lt1', 39541);
-    listener()(oscInt('/MT/Present', 1), rinfo);
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'lt1',
-      tracking: true,
-    });
-    listener()(oscInt('/MT/Present', 0), rinfo);
-    vi.advanceTimersByTime(500);
-    // packets keep arriving with nobody in view
-    listener()(oscInt('/MT/Present', 0), rinfo);
-    expect(statusEvents).not.toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'lt1',
-      tracking: false,
-    });
-    for (let i = 0; i < 12; i++) {
-      vi.advanceTimersByTime(250);
-      listener()(oscInt('/MT/Present', 0), rinfo);
-    }
-    expect(statusEvents).toHaveBeenCalledWith('vmc_tracking_state', {
-      behaviorId: 'lt1',
-      tracking: false,
-    });
-  });
-
-  /** An OSC bundle of messages, each [address, ...args] with string or float args. */
-  const oscBundle = (msgs: Array<[string, ...(string | number)[]]>): Buffer => {
-    const pad = (s: string) => {
-      const b = Buffer.from(s + '\0', 'utf8');
-      return Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
-    };
-    const parts = msgs.map(([address, ...args]) => {
-      const tags =
-        ',' + args.map((a) => (typeof a === 'string' ? 's' : 'f')).join('');
-      const data = args.map((a) => {
-        if (typeof a === 'string') return pad(a);
-        const f = Buffer.alloc(4);
-        f.writeFloatBE(a);
-        return f;
-      });
-      const m = Buffer.concat([pad(address), pad(tags), ...data]);
-      const len = Buffer.alloc(4);
-      len.writeInt32BE(m.length);
-      return Buffer.concat([len, m]);
-    });
-    return Buffer.concat([pad('#bundle'), Buffer.alloc(8), ...parts]);
-  };
-
-  it('feeds /VMC/Ext/Blend/Val ARKit shapes into the arkit chain on Blend/Apply', () => {
-    manager.startReceiver('lt1', 39541);
-    const graph = (
-      manager as unknown as {
-        graphs: Map<string, { fire: (...a: unknown[]) => void }>;
-      }
-    ).graphs.get('lt1')!;
-    const fire = vi.spyOn(graph, 'fire');
-    const arkitFired = () =>
-      fire.mock.calls.filter((c) => c[0] === 'vmc' && c[1] === 'arkit');
-    // Values without Apply wait; a VRM clip name is ignored.
-    listener()(
-      oscBundle([
-        ['/VMC/Ext/Blend/Val', 'eyeBlinkLeft', 0.5],
-        ['/VMC/Ext/Blend/Val', 'Blink_L', 1],
-      ]),
-      rinfo
-    );
-    expect(arkitFired()).toHaveLength(0);
-    listener()(
-      oscBundle([
-        ['/VMC/Ext/Blend/Val', 'jawOpen', 0.25],
-        ['/VMC/Ext/Blend/Apply'],
-      ]),
-      rinfo
-    );
-    expect(arkitFired()).toHaveLength(1);
-    const ev = arkitFired()[0][2] as {
-      payload: { entries(): IterableIterator<[string, number]> };
-    };
-    expect(Object.fromEntries(ev.payload.entries())).toEqual({
-      eyeBlinkLeft: 0.5,
-      jawOpen: 0.25,
-    });
   });
 });

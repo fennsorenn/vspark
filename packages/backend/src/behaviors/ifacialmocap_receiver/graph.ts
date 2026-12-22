@@ -124,6 +124,11 @@ const IFACIALMOCAP_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
     // ── Other internal context nodes ─────────────────────────────────────────
     { id: 'comp_id', kind: 'behavior_id', position: { x: -240, y: -220 } },
+    {
+      id: 'ifm_status',
+      kind: 'tracking_status',
+      position: { x: 60, y: -220 },
+    },
     { id: 'scene_entity', kind: 'scene_entity', position: { x: 920, y: -220 } },
     // ── Behavior trigger bridges (UI buttons → graph) ────────────────────────
     {
@@ -191,6 +196,48 @@ const IFACIALMOCAP_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
+    // ── The source's avatar (grace period) and its status for the behavior ──
+    {
+      fromNodeId: 'scene_entity',
+      fromPort: 'nodeId',
+      toNodeId: 'ifm',
+      toPort: 'node',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'ifm',
+      fromPort: 'status',
+      toNodeId: 'ifm_status',
+      toPort: 'update',
+    },
+    {
+      fromNodeId: 'ifm',
+      fromPort: 'connected',
+      toNodeId: 'ifm_status',
+      toPort: 'connected',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'ifm',
+      fromPort: 'tracking',
+      toNodeId: 'ifm_status',
+      toPort: 'tracking',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'ifm',
+      fromPort: 'remoteAddress',
+      toNodeId: 'ifm_status',
+      toPort: 'remoteAddress',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'comp_id',
+      fromPort: 'id',
+      toNodeId: 'ifm_status',
+      toPort: 'behaviorId',
+      kind: 'value',
+    },
     // ── Value: socket + axis config ───────────────────────────────────────────
     {
       fromNodeId: 'cfg_device_host',

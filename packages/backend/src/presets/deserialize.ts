@@ -33,6 +33,7 @@ import {
   toDescriptorDoc,
   toGraphDescriptor,
   wireSceneTapTargets,
+  wireMocapSources,
 } from '@vspark/shared/signal';
 
 interface PresetPayload {
@@ -533,7 +534,8 @@ export async function instantiatePreset(
       // (`descriptor.nodes.<id>…`, what the graph editor and composite
       // settings write) addressing a list until the next restart re-keyed it.
       // A preset saved before taps took their node as an input gets This
-      // Entity wired in (as migration 068 does for stored graphs).
+      // Entity wired in, and mocap sources wired (as migrations 068 and 069
+      // do for stored graphs).
       descriptor: toDescriptorDoc(
         tapsWired(
           graph.ownerKind,
@@ -608,12 +610,13 @@ export async function instantiatePreset(
   return { rootId, rootIds, idMap, missingAssets };
 }
 
-/** Scene-node and behavior graphs: This Entity wired into unwired taps. */
+/** Scene-node and behavior graphs: This Entity wired into unwired taps,
+ *  and mocap sources wired as they now listen themselves. */
 function tapsWired(
   ownerKind: string,
   d: ReturnType<typeof toGraphDescriptor>
 ): ReturnType<typeof toGraphDescriptor> {
   return ownerKind === 'behavior' || ownerKind === 'scene_node'
-    ? wireSceneTapTargets(d)
+    ? wireMocapSources(wireSceneTapTargets(d), ownerKind)
     : d;
 }

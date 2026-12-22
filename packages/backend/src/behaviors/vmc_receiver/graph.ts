@@ -22,12 +22,6 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     // Each exposes ONE field from the component config via its `value` output port.
     // Columns: x=-520 (cfg), x=-240 (vmc source), x=60 (mappers+bone), x=360 (calib/bs), x=640 (arm), x=920 (out)
     {
-      id: 'cfg_host',
-      kind: 'settings',
-      position: { x: -520, y: 80 },
-      defaultConfig: { field: 'host', defaultValue: '0.0.0.0' },
-    },
-    {
       id: 'cfg_port',
       kind: 'settings',
       position: { x: -520, y: 200 },
@@ -96,6 +90,11 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
     // ── Other internal context nodes ─────────────────────────────────────────
     { id: 'comp_id', kind: 'behavior_id', position: { x: -240, y: -220 } },
+    {
+      id: 'vmc_status',
+      kind: 'tracking_status',
+      position: { x: 60, y: -220 },
+    },
     { id: 'scene_entity', kind: 'scene_entity', position: { x: 920, y: -220 } },
     // ── Component trigger bridges (UI buttons → graph) ───────────────────────
     {
@@ -183,14 +182,49 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
     },
   ],
   edges: [
-    // ── Value: socket config ──────────────────────────────────────────────────
+    // ── The source's avatar (grace period) and its status for the behavior ──
     {
-      fromNodeId: 'cfg_host',
-      fromPort: 'value',
+      fromNodeId: 'scene_entity',
+      fromPort: 'nodeId',
       toNodeId: 'vmc',
-      toPort: 'host',
+      toPort: 'node',
       kind: 'value',
     },
+    {
+      fromNodeId: 'vmc',
+      fromPort: 'status',
+      toNodeId: 'vmc_status',
+      toPort: 'update',
+    },
+    {
+      fromNodeId: 'vmc',
+      fromPort: 'connected',
+      toNodeId: 'vmc_status',
+      toPort: 'connected',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'vmc',
+      fromPort: 'tracking',
+      toNodeId: 'vmc_status',
+      toPort: 'tracking',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'vmc',
+      fromPort: 'remoteAddress',
+      toNodeId: 'vmc_status',
+      toPort: 'remoteAddress',
+      kind: 'value',
+    },
+    {
+      fromNodeId: 'comp_id',
+      fromPort: 'id',
+      toNodeId: 'vmc_status',
+      toPort: 'behaviorId',
+      kind: 'value',
+    },
+    // ── Value: socket config ──────────────────────────────────────────────────
     {
       fromNodeId: 'cfg_port',
       fromPort: 'value',
