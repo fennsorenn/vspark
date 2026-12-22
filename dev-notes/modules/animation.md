@@ -90,7 +90,7 @@ The idle slot stays resident even while the base drives the avatar — that resi
 
 Cost: an avatar loads and bakes one clip per populated slot — up to three (idle + base + an active one-shot) instead of one.
 
-Scheduled one-shots resolve through `_resolveScheduledAnimation` (scheduled-only, no idle/base fallback) into their own `scheduled` slot, so a one-shot fades against whatever loop plays underneath instead of displacing it. **Each slot advances on its own layer**: the loops are epoch-anchored (shared phase across clients) while a one-shot is anchored to its entry's `startEpoch` — a single shared layer would have driven the one-shot at the loop's phase.
+Scheduled one-shots resolve through `resolveScheduledAnimation` (scheduled-only, no idle/base fallback) into their own `scheduled` slot, so a one-shot fades against whatever loop plays underneath instead of displacing it. **Each slot advances on its own layer**: the loops are epoch-anchored (shared phase across clients) while a one-shot is anchored to its entry's `startEpoch` — a single shared layer would have driven the one-shot at the loop's phase.
 
 Blending between sources is `crossfadeAnimPose` / `crossfadeHipsPosition` (`poseComposition.ts`, unit-tested): it runs **before** tracking is stacked, so its result is what `stackBoneRotation` receives as `animQ`. A `null` side means "this source contributes nothing" and resolves to rest, so fading in from nothing or out to nothing needs no special case.
 
@@ -398,15 +398,17 @@ An avatar's clip animation is **collab-shared and clock-anchored** rather than f
 
 ### `scheduled_animation` rtype
 
-Migration `033_scheduled_animations`: `id, avatar_node_id (FK→scene_nodes ON DELETE CASCADE), clip_id, start_epoch, speed, loop, created_at`. Resource descriptor (load/save/remove) in `packages/backend/src/sync/resources.ts`; mesh binding in `packages/backend/src/mesh/index.ts` (`parent → scene_node:avatarNodeId`, `persists` when the avatar row exists). Frontend: a `scheduledAnimations` store slice fed by the mesh feeder (`sync/meshStoreFeeder.ts`), plus a `PARENTS`/`RTYPES` entry. See [mesh.md](mesh.md) for the collection mechanics.
+Migration `033_scheduled_animations`: `id, avatar_node_id (FK→scene_nodes ON DELETE CASCADE), clip_id, start_epoch, speed, loop, created_at`; migration `070_scheduled_animation_cycle` adds the nullable `cycle_start, cycle_ms` (a repeating queue, below). Resource descriptor (load/save/remove) in `packages/backend/src/sync/resources.ts`; mesh binding in `packages/backend/src/mesh/index.ts` (`parent → scene_node:avatarNodeId`, `persists` when the avatar row exists). Frontend: a `scheduledAnimations` store slice fed by the mesh feeder (`sync/meshStoreFeeder.ts`), plus a `PARENTS`/`RTYPES` entry. See [mesh.md](mesh.md) for the collection mechanics.
 
-**Clock localization.** `startEpoch` is anchored on the writer's clock. `scheduled_animation` and `clip_playback` declare it as a clock field in `@vspark/shared/models`, and every peer (servers and browser tabs) translates it onto its own clock as it arrives, using the measured offset to the sending peer. See [mesh.md](mesh.md#clock-fields).
+**Repeating queue (cycle).** **Decided** (user, 2026-12-22, audit S#18 option B): the api_controller's `loopMode: 'queue'` repeats the whole list through a cycle on the entries, with each tab computing its position as `(now − start) mod length` and no timers. As built: every entry of such a queue carries `cycleStart` (the first pass's start, ms) and `cycleMs` (one pass's length), and `loop: false`. An entry's offset into a pass is `startEpoch − cycleStart`; `scheduledOccurrence` (`packages/frontend/src/scheduledAnimation.ts`) places its current pass from the phase `(now − cycleStart) mod cycleMs`. Entries without a cycle (`null`, or docs written before 070) start once at `startEpoch`.
+
+**Clock localization.** `startEpoch` (and `cycleStart`) are anchored on the writer's clock. `scheduled_animation` declares both as clock fields, and `clip_playback` declares `startEpoch`, in `@vspark/shared/models`, and every peer (servers and browser tabs) translates it onto its own clock as it arrives, using the measured offset to the sending peer. See [mesh.md](mesh.md#clock-fields).
 
 ### Frontend clock-anchored driver — `Viewport.tsx` (AvatarNode)
 
 The old free-running mixer advance (`mixer.update(delta)`) + one-shot seek is replaced by a two-layer resolver stepped with `update(0)` so the mixer never free-runs:
 
-- `_resolveAvatarAnimation` picks the active layer: the latest-started `scheduled_animation` entry still inside its window (`startEpoch ≤ syncedNow`, and for a non-loop finite entry `startEpoch + duration/speed > syncedNow`), else the idle base loop.
+- `resolveAvatarAnimation` (in `packages/frontend/src/scheduledAnimation.ts`, with `resolveScheduledAnimation`) picks the active layer: the latest-started pass of a `scheduled_animation` entry still inside its window (pass start `≤ syncedNow`, and for a non-loop finite entry `start + duration/speed > syncedNow`), else the idle base loop. Without a cycle the pass start is `startEpoch`; with one it is the current pass's start (see Repeating queue above), and the layer is anchored to it.
 - `_anchoredTime` computes each action's playhead from the active layer against the synced clock (`Date.now()`): `action.time = (syncedNow − activeStartEpoch) · speed`, mod duration (loop) or clamped (non-loop hold). The idle loop anchors to epoch 0 for a shared phase.
 
 A clipId is resolved to a localized source URL + duration through the `animationClips` + `scheduledAnimations` store slices fed by the mesh feeder; `animRegistry` gained `vrmDuration` for the lookup.
