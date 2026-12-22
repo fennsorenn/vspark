@@ -183,6 +183,7 @@ PUT  /api/assistant-config  updates the AI Assistant settings; apiKey only overw
 | `051_emotion_profiles.sql` | `emotion_profiles` table (`id`, `project_id`, `name`, `source`, `captures` JSON): calibration profiles of the Emotion Detection behavior, the persisted form of `emotion_profile` mesh documents. Released in v0.18.0. See [emotion-detection.md](emotion-detection.md). |
 | `070_light_aim.ts` | Run-fn: gives saved directional / spot lights with no rotation a rotation that keeps their old aim (rule in `transform/legacyLightAim.ts`); skips peer-owned projects. See [scene-graph.md](scene-graph.md). |
 | `071_scheduled_animation_cycle.sql` | Adds nullable `cycle_start` + `cycle_ms` to `scheduled_animations`: the cycle an api_controller `loopMode: 'queue'` entry belongs to (NULL for entries that play once). See [animation.md](animation.md) and [api-controller.md](api-controller.md). |
+| `072_collab_scene_root_rights.sql` | Narrows stored share grants on scene roots (collab offers) to read + update: no create/delete on the scene root, so a collaborator can't delete the author's scene. Create/delete inside the scene come from the collab link's mesh grant (`mesh/collab.ts` `collabSceneGrants`). **Decided** (user, 2026-12-22, audit P#1). See [multiplayer.md](multiplayer.md#deleting-a-collab-scene). |
 
 All tables carry `project_id` FK for strict workspace isolation. The `behaviors.config` column (table renamed from `node_components` in migration 022) stores behavior config JSON including the `_nodeState` sub-key for graph persistence.
 
