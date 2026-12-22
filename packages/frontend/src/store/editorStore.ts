@@ -40,6 +40,12 @@ export interface ScheduledAnimation {
   startEpoch: number;
   speed: number;
   loop: boolean;
+  /** A repeating queue's first pass start (ms, clock-anchored like
+   *  startEpoch); null/absent for an entry that plays once. */
+  cycleStart?: number | null;
+  /** Length of one pass of a repeating queue (ms); the entry starts again
+   *  every cycleMs. Null/absent without a cycle. */
+  cycleMs?: number | null;
 }
 
 /** A track clip's transport state (a clip_playback doc), keyed by clip id.

@@ -510,6 +510,64 @@ describe('ApiControllerManager._writeSchedule', () => {
     expect(entries).toHaveLength(2);
     expect(entries[0]['loop']).toBe(false);
     expect(entries[1]['loop']).toBe(true);
+    // 'last' has no cycle.
+    expect(entries[0]['cycleStart']).toBeNull();
+    expect(entries[1]['cycleMs']).toBeNull();
+  });
+
+  it('loopMode=queue stamps every entry with one cycle over the whole list', () => {
+    const col = getMeshCollection('scheduled_animation')!;
+    const clips = [
+      { animationId: 'q1', sourceUrl: '/uploads/a.fbx', duration: 2 },
+      { animationId: 'q2', sourceUrl: '/uploads/b.fbx', duration: 1.5 },
+      { animationId: 'q3', sourceUrl: '/uploads/c.fbx', duration: 0.25 },
+    ];
+    const t0 = 1_700_000_000_000;
+
+    (
+      manager as unknown as {
+        _writeSchedule(a: string, b: typeof clips, c: string, d: number): void;
+      }
+    )._writeSchedule('avatar-node-q', clips, 'queue', t0);
+
+    const entries = (col.all() as Array<Record<string, unknown>>)
+      .filter((d) => d['avatarNodeId'] === 'avatar-node-q')
+      .sort(
+        (a, b) => (a['startEpoch'] as number) - (b['startEpoch'] as number)
+      );
+    expect(entries.map((e) => e['clipId'])).toEqual(['q1', 'q2', 'q3']);
+    expect(entries.map((e) => e['startEpoch'])).toEqual([
+      t0,
+      t0 + 2000,
+      t0 + 3500,
+    ]);
+    for (const e of entries) {
+      expect(e['loop']).toBe(false);
+      expect(e['cycleStart']).toBe(t0);
+      expect(e['cycleMs']).toBe(3750);
+    }
+  });
+
+  it('loopMode=none writes no cycle and no looping entry', () => {
+    const col = getMeshCollection('scheduled_animation')!;
+    const clips = [
+      { animationId: 'n1', sourceUrl: '/uploads/a.fbx', duration: 2 },
+      { animationId: 'n2', sourceUrl: '/uploads/b.fbx', duration: 3 },
+    ];
+    (
+      manager as unknown as {
+        _writeSchedule(a: string, b: typeof clips, c: string, d: number): void;
+      }
+    )._writeSchedule('avatar-node-n', clips, 'none', Date.now());
+    const entries = (col.all() as Array<Record<string, unknown>>).filter(
+      (d) => d['avatarNodeId'] === 'avatar-node-n'
+    );
+    expect(entries).toHaveLength(2);
+    for (const e of entries) {
+      expect(e['loop']).toBe(false);
+      expect(e['cycleStart']).toBeNull();
+      expect(e['cycleMs']).toBeNull();
+    }
   });
 });
 
@@ -643,7 +701,10 @@ describe('ApiControllerManager.setAnimationQueue', () => {
       (d) => d['avatarNodeId'] === 'sn5'
     );
     expect(entries).toHaveLength(1);
-    expect(entries[0]['loop']).toBe(true); // loopMode 'queue' → loop last
+    // loopMode 'queue' repeats the list through a cycle, not a looping entry.
+    expect(entries[0]['loop']).toBe(false);
+    expect(entries[0]['cycleStart']).toBe(Math.round(st.startedAt!));
+    expect(entries[0]['cycleMs']).toBe(3000);
   });
 });
 

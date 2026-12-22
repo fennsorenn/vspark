@@ -782,6 +782,8 @@ interface ScheduledAnimationRow {
   start_epoch: number;
   speed: number;
   loop: number;
+  cycle_start: number | null;
+  cycle_ms: number | null;
   created_at: string;
 }
 
@@ -800,6 +802,8 @@ defineResource({
       startEpoch: r.start_epoch,
       speed: r.speed,
       loop: r.loop === 1,
+      cycleStart: r.cycle_start ?? null,
+      cycleMs: r.cycle_ms ?? null,
       createdAt: r.created_at,
     };
   },
@@ -811,6 +815,8 @@ defineResource({
       startEpoch: number;
       speed?: number;
       loop?: boolean;
+      cycleStart?: number | null;
+      cycleMs?: number | null;
       createdAt?: string;
     };
     const db = getDb();
@@ -819,14 +825,17 @@ defineResource({
       .get(d.id) as { created_at: string } | undefined;
     db.prepare(
       `INSERT INTO scheduled_animations
-         (id, avatar_node_id, clip_id, start_epoch, speed, loop, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+         (id, avatar_node_id, clip_id, start_epoch, speed, loop,
+          cycle_start, cycle_ms, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
        ON CONFLICT(id) DO UPDATE SET
          avatar_node_id = excluded.avatar_node_id,
          clip_id        = excluded.clip_id,
          start_epoch    = excluded.start_epoch,
          speed          = excluded.speed,
-         loop           = excluded.loop`
+         loop           = excluded.loop,
+         cycle_start    = excluded.cycle_start,
+         cycle_ms       = excluded.cycle_ms`
     ).run(
       d.id,
       d.avatarNodeId,
@@ -834,6 +843,8 @@ defineResource({
       d.startEpoch,
       d.speed ?? 1,
       d.loop ? 1 : 0,
+      typeof d.cycleStart === 'number' ? d.cycleStart : null,
+      typeof d.cycleMs === 'number' ? d.cycleMs : null,
       d.createdAt ?? prior?.created_at ?? null
     );
   },

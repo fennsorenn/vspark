@@ -89,14 +89,15 @@ export const MODELS = {
         ? { rtype: 'scene_node', id: d.sourceNodeId }
         : null,
   },
-  // A timeline entry belongs to its avatar node; startEpoch is a wall-clock
-  // anchor on the writer's clock.
+  // A timeline entry belongs to its avatar node; startEpoch and cycleStart
+  // (the start of a repeating queue's first pass) are wall-clock anchors on
+  // the writer's clock. cycleMs is a length, not a time, so it isn't one.
   scheduled_animation: {
     parent: (d) =>
       typeof d.avatarNodeId === 'string'
         ? { rtype: 'scene_node', id: d.avatarNodeId }
         : null,
-    clockFields: ['startEpoch'],
+    clockFields: ['startEpoch', 'cycleStart'],
   },
   // Transport state belongs to its clip. Keyed on clipId, not id: the
   // containment index keys by id across every rtype, so a playback doc sharing
