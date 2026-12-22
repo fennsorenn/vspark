@@ -108,6 +108,8 @@ These are the user's to make. The recommendations below are mine.
   so new data only uses document paths. **Recommended.** Theme and preset files that
   users have exported can't be migrated, so the aliases have to stay.
 - (b) Aliases only, no migration.
+- **Decided (user, 2026-12-22): (a)** — aliases kept for good, plus a migration of the
+  project's own graphs, clips and presets to document paths.
 
 **D3. Where field types come from.** Types are needed for coercion, graph port types,
 the property combo box and the panel marker.
