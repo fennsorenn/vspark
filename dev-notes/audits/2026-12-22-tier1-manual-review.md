@@ -96,7 +96,7 @@
 
 ---
 
-# Round 2 (`bugfix/audit-r2`, not merged into dev yet)
+# Round 2 (`bugfix/audit-r2`, merged into dev as 7bbe8fbe)
 
 These lanes are in the round-2 branch: light migration, hidden cameras, queue loop,
 shared feed capture, spawn documents. The `tx` lane is on its own branch,

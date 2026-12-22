@@ -281,10 +281,20 @@ Correction to the earlier audit: the iFacialMocap `invert*` ports are used
 
 ### Round 2 decisions (user, 2026-12-22)
 
+Round 2 merged into dev as 7bbe8fbe (`bugfix/audit-r2`). The `tx` lane
+(`bugfix/r2-mesh-tx`) is not merged; the collab delete is built on it next.
+
 - **P#1, deleting a mounted collab scene:** **Decided:** deleting a mounted scene on the
   collaborator's side only removes it from the local project. The author's grant stays,
   and the collaborator can add the scene again for as long as the author doesn't
-  withdraw the grant. How the grant and the local removal are built is being worked out.
+  withdraw the grant. Agreed design (user, 2026-12-22):
+  - The collab grant keeps full rights inside the scene and gives only read and update
+    on the scene root.
+  - A delete of a mounted root, seen whole as one `tx`, becomes a local removal: stop the
+    subscription, drop the local copy without delete records, drop the link records. The
+    offer stays under "Shared with you".
+  - Undo of that removal adds the scene back from the author while the author is online.
+  - The author's own delete stays a real delete and reaches the mounted side.
 - **S#11, spot lights:** **Decided:** A. Migrated spot lights keep their position. The
   user expects no tester project to use spot lights.
 - **P#2, stopping a spawn:** **Decided:**
