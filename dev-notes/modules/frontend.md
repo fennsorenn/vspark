@@ -249,8 +249,8 @@ Maintains a persistent WS connection to `/ws` (auto-selects `wss` on HTTPS). Aut
 Incoming message handlers:
 | Kind | Effect |
 |------|--------|
-| `vmc_pose` | Writes pose data into store for Viewport to consume |
-| `vmc_blendshapes` | Writes blendshape weights into store |
+| `vmc_pose` | Writes pose data into `vmcPoseStore.ts` (module-level maps, not Zustand) for Viewport to consume |
+| `vmc_blendshapes` | Writes blendshape weights into `vmcPoseStore.ts` |
 | `sync` (envelope) | Routed through `applyRemote` — currently only `scene_node` (node_added/updated/removed). Document rtypes are read from the mesh replica (see [mesh.md](mesh.md#the-replica-is-the-store)). |
 | `server_update` | Sets `updateAvailable` + `updateInfo` in store |
 
@@ -280,7 +280,7 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 **Material overrides (implemented)**: after VRM load and whenever `node.properties.materialOverrides` changes (effect keyed on `JSON.stringify` of the record; VRM-loaded signal is `vrmBonesByNode`), Viewport calls `applyMaterialOverrides(vrm, overrides)` from `components/editor/materialOverrides.ts` to switch each material between MToon and PBR and apply per-material param overrides. `disposeMaterialOverrides(vrm)` is called on VRM unload to free the lazily-built PBR materials. See [material-overrides.md](material-overrides.md).
 
 **Per-frame work** (`useFrame`):
-1. Read `vmc_pose` from store → apply quaternions to VRM bones
+1. Read the latest pose from `vmcPoseStore` (`getVmcPose`) → apply quaternions to VRM bones
 2. Apply expressions/blendshapes (see below)
 3. Advance clip animation via the **clock-anchored avatar driver** (`_resolveAvatarAnimation` + `_anchoredTime`): the mixer is stepped with `update(0)` and each action's `time` is driven from the active `scheduled_animation` entry (or the idle base loop) against the synced clock, so it never free-runs and stays in phase across clients. See [animation.md](animation.md).
 4. Simulate particles
@@ -324,7 +324,7 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 
 ### Default lighting and work light — `components/defaultLights.tsx`
 
-Implemented in commit `720da12a` (branch `feature/work-light-and-live-marker`, not yet merged).
+Implemented in commit `720da12a` (branch `feature/work-light-and-live-marker`, merged into `dev` at `796328d9`).
 
 - `DefaultLights` — ambient (0.4) + one directional light (0.8, from `[5, 10, 5]`, optional shadows). These are the lights the editor viewport used to add unconditionally.
 - `sceneHasLights(nodes, sceneId)` — true when the scene has a `light` node (same `rootSceneNodeId`) that isn't hidden.
