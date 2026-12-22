@@ -79,6 +79,14 @@ The composites replace them.
 20. **S#4–S#10** — the remaining output-parity gaps.
 21. **P#29** — finish moving tracking into nodes. **P#30** — logic node state is stored
     differently from behaviour node state.
+21a. **P#13 — one asset reference for 2D and 3D** (decided). Plan:
+     `plans/asset-references.md` on `feature/asset-references`. Order:
+     1. the inventory and the shared reference shape (plan steps 1–2);
+     2. the asset service, the picker and the migration (steps 3, 4, 6). This is useful
+        on its own: presets keep their media, and deleting a used asset warns;
+     3. the mesh "grant follows reference" access rule (step 5), as its own stage and
+        tested in `packages/mesh` first;
+     4. presets, archives, sharing and MCP (step 7), then the delete warning (step 8).
 
 ### Tier 3 — UI conventions
 
@@ -96,8 +104,7 @@ The composites replace them.
 28. **S#13** VMC host, **S#14** MediaPipe face/pose/hands checkboxes, **S#15** DOF AF
     delay/overshoot, **S#16** particle size-Y/emissive, **S#17** Live2D blink/breath,
     **S#19** effect order and duplicates, **S#21** plugin icons and tags.
-29. **P#13** — one form of asset reference. Decided (user, 2026-12-22); planned in
-    `plans/asset-references.md` on `feature/asset-references`.
+29. (P#13 moved to tier 2, item 21a.)
 
 ### Tier 5 — consolidation with no live bug
 
