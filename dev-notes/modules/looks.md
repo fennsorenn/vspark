@@ -191,20 +191,27 @@ not yet merged into `dev`.
   2026-12-20); that change lives in the `vspark_spotify` repo (branch
   `feature/theme-values`, waiting on plugin SDK 0.2.5 being published).
 
-## Look frames, idle state and looks library
+## Look frames, element visibility and looks library
 
-Status: **implemented** on branch `feature/look-frames-idle-previews` (2026-12-21),
-not yet merged into `dev`.
+Status: looks library and look frames **implemented** on branch
+`feature/look-frames-idle-previews` (2026-12-21); element Visibility **implemented**
+on `feature/element-visibility` (2026-12-21, commit 9f1f57c5), branched from it.
+Neither is merged into `dev` yet.
 
 Decisions (user, 2026-12-21):
 
-- **Decided:** **idle state belongs to the element, not the look.** Feed content
-  reports "idle" (e.g. Spotify paused) through a template helper
-  ([data-channels.md](data-channels.md#idle-state-helper)); the element (layer) has
-  its own "when idle" setting — opacity and fade time — applied to the whole element
-  box including its frame ([compose.md](compose.md#element-idle-state-and-layer-list)).
-  The box carries `data-idle` so frame looks may style it. This replaces per-look
-  paused opacity, which was behaviour rather than look.
+- **Decided:** **visibility belongs to the element, not the look.** The element
+  (layer) has a Visibility setting — Idle, Normal and "Just changed" levels, with
+  fade-in / fade-out times — applied to the whole element box including its frame
+  ([compose.md](compose.md#element-visibility-and-layer-list)). This replaces
+  per-look paused opacity, which was behaviour rather than look. (It also replaces
+  the idle-only element setting first built on `feature/look-frames-idle-previews`,
+  never released.)
+- **Decided:** what counts as idle / a change comes from the widget type
+  ([composites.md](composites.md#widget-states)); a look can override it with the
+  `State` template helper (`idle`, `changed` props —
+  [data-channels.md](data-channels.md#element-state-helper)). The box carries
+  `data-idle` / `data-changed` so frame looks may style it.
 - **Decided:** **looks library layout.** Collapsible sections per kind / widget
   (plugin widgets grouped by plugin); looks shown as cards with a scaled preview of a
   sample element wearing the look. Previews are lazy: only visible cards render, and
@@ -259,7 +266,8 @@ Decisions (user, 2026-12-21):
   `vspark.looksDock.collapsed`. `sortKinds` order: frame / text / image, built-in
   widgets by name, plugin widgets by plugin, unregistered kinds last. Plugin widgets
   are labelled "<plugin> · <widget>".
-- Help: `looks.md` `#editing` (Frame), `#idle` (new), `#dock` (en + de).
+- Help: `looks.md` `#editing` (Frame), `#idle` (rewritten on `feature/element-visibility`
+  to cover `changed` too), `#dock` (en + de).
 
 ## Variables found in code (phase 5)
 

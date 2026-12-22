@@ -239,18 +239,28 @@ box, so the content shrinks by the frame's width and rounded corners clip it.
 
 A small frame icon in the tree marks the elements that carry a frame.
 
-## When idle {#element-idle}
+## Visibility {#element-visibility}
 
-A feed can say its content is idle — a song widget while the song is paused,
-for example. The element then fades, its frame with it, so the whole thing
-steps back until something happens again.
+A feed — every widget is one — can say what state its content is in, and
+the element sets how visible it is in each:
 
-- **Opacity** is how visible the element stays while idle (40 % unless you
-  change it).
-- **Fade (s)** is how long the fade in and out takes.
+- **Normal** — most of the time (multiplied with the layer's opacity).
+- **Idle** — while the content is idle, for example while no song plays.
+- **Stand out after a change** — for **For (s)** seconds after something
+  changes (a new song, a new follower, a new top supporter), the element
+  shows at **After a change**, then goes back.
+- **Fade in (s)** and **Fade out (s)** — how fast it gets more and less
+  visible; a quick fade in with a slow fade out suits a highlight.
 
-What counts as idle is up to the feed's look (see *Idle content* in the
-**Looks & themes** help); how the element shows it is set here, per element.
+For example: Idle 0 %, Normal 30 %, after a change 90 % for 10 s — the song
+widget is gone while nothing plays, quiet while it plays, and steps forward
+when a new song starts. Idle wins: a change while nothing plays doesn't show.
+
+What counts as idle or a change comes with the widget (a new song for the
+song widgets, a new event for *Latest Event*, the goal moving up, time added
+to a subathon, a new chat message). A look can say it differently (see *Idle
+content* in the **Looks & themes** help). In the editor, a selected element
+stays at least 25 % visible so you can still work on it.
 
 ## Text looks {#text-looks}
 

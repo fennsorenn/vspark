@@ -173,10 +173,17 @@
     "sectionTextLook": "Textdesign",
     "cutoutHint": "Ebenen unter dieser (in derselben Gruppe) sind in ihrem Kasten durchsichtig – leg sie dorthin, wo OBS deine Spielaufnahme zeigt. Mit einem Rahmen bekommt das Loch ein Fenster drumherum.",
     "sectionImageLook": "Bilddesign",
-    "sectionIdle": "Im Leerlauf",
-    "labelIdleOpacity": "Deckkraft",
-    "idleOpacityTip": "Wie sichtbar das Element ist, während sein Inhalt im Leerlauf ist, zum Beispiel während der Song pausiert. Gilt für das ganze Element samt Rahmen.",
-    "labelIdleFade": "Übergang (s)"
+    "visNormal": "Normal",
+    "visNormalTip": "Wie sichtbar das Element normalerweise ist. Wird mit seiner Deckkraft oben multipliziert.",
+    "visIdle": "Im Leerlauf",
+    "visIdleTip": "Wie sichtbar das Element ist, während sein Inhalt ruht, etwa wenn kein Song läuft. Der Leerlauf geht einer Änderung vor.",
+    "visChangedOn": "Nach einer Änderung hervorheben",
+    "visChangedTip": "Eine Weile nach einer Änderung (neuer Song, neuer Follower) zeigt sich das Element mit eigener Deckkraft.",
+    "visChanged": "Nach Änderung",
+    "visHold": "Für (s)",
+    "visFadeIn": "Einblenden (s)",
+    "visFadeOut": "Ausblenden (s)",
+    "visEditorHint": "Im Editor bleibt ein ausgewähltes Element mindestens zu {{percent}} % sichtbar."
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -200,7 +207,7 @@
     "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
     "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay",
     "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen",
-    "elementIdle": "Im Leerlauf: ein Element ausblenden, dessen Inhalt ruht"
+    "elementVisibility": "Sichtbarkeit: normal, im Leerlauf und nach einer Änderung"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

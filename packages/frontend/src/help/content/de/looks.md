@@ -95,12 +95,20 @@ Cover und der Rest bleiben draußen.
 
 ### Ruhender Inhalt {#idle}
 
-`<${State} idle=${!spotifyNowPlaying.isPlaying} />` sagt dem Element, dass
-sein Inhalt im Leerlauf ist (hier: der Song pausiert). Es zeichnet nichts.
-Im Leerlauf blendet das ganze Element – samt Rahmen – auf seine Deckkraft
-**Im Leerlauf** ab (siehe *Im Leerlauf* in der Ebenen-Hilfe), und Element und
-Rahmen tragen `data-idle`, sodass auch das CSS eines Rahmens reagieren kann:
-`:scope[data-idle] .title { opacity: .5; }`.
+`<${State} idle=${!spotifyNowPlaying.isPlaying} changed=${spotifyNowPlaying.title} />`
+sagt dem Element, in welchem Zustand sein Inhalt ist. Es zeichnet nichts.
+
+- `idle` – der Inhalt ruht (hier: der Song pausiert).
+- `changed` – ein Wert, dessen Änderung als Änderung zählt (hier: der Titel).
+  Der erste Wert ist keine Änderung.
+
+Das Element zeigt sich dann mit seinen Stufen unter **Sichtbarkeit** (siehe
+*Sichtbarkeit* in der Ebenen-Hilfe), samt Rahmen, und Element und Rahmen
+tragen `data-idle` oder, eine Weile nach einer Änderung, `data-changed` – so
+kann auch das CSS des Rahmens oder Designs reagieren: `:scope[data-changed]
+.title { animation: pop .4s; }`. Widgets sagen das schon von sich aus; ein
+`State` im Design ersetzt, was das Widget sagen würde, Teil für Teil (`idle`
+und `changed` getrennt).
 
 ## Die Designs-Leiste {#dock}
 

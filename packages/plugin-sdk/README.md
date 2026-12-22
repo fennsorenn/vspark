@@ -75,13 +75,16 @@ your widgets:
   a second — `${(p) => html`…`}` with `p.fraction`, `p.elapsed`,
   `p.remaining` and the same in ms — so a look can draw any progress display.
   Publish the state when it changes, never every second.
-- `<${State} idle=${!song.isPlaying} />` (vspark 0.23) tells the host your
-  widget's content is idle. The host fades the whole element, its frame
-  included, to the user's "When idle" opacity, and sets `data-idle` on it.
-  Use it instead of fading your own root (which can't reach the frame).
-  `State` is not defined on older hosts: guard it with
-  `${typeof State === 'function' && html`<${State} idle=${…} />`}` if your
-  presets must keep working there.
+- Give your type `states` (vspark 0.23) so the user's **Visibility**
+  setting works for every look of it, a theme's included:
+  `states: { idle: (f) => !f.song?.isPlaying, changed: (now, before) =>
+  now.song?.title !== before.song?.title }`. The host fades the whole
+  element, frame included, to the user's levels for idle, normal and "just
+  changed", and sets `data-idle` / `data-changed` on it. Use it instead of
+  fading your own root (which can't reach the frame). A look can say it
+  differently with `<${State} idle=${…} changed=${…} />`; `State` is not
+  defined on older hosts, so guard it there with
+  `${typeof State === 'function' && html`<${State} … />`}`.
 
 A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview

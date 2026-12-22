@@ -89,12 +89,19 @@ title, the cover and the rest stay outside.
 
 ### Idle content {#idle}
 
-`<${State} idle=${!spotifyNowPlaying.isPlaying} />` tells the element its
-content is idle (here: the song is paused). It draws nothing. While idle,
-the whole element — frame included — fades to its **When idle** opacity
-(see *When idle* in the layers help), and the element and its frame carry
-`data-idle`, so a frame's CSS can react too: `:scope[data-idle] .title {
-opacity: .5; }`.
+`<${State} idle=${!spotifyNowPlaying.isPlaying} changed=${spotifyNowPlaying.title} />`
+tells the element what state its content is in. It draws nothing.
+
+- `idle` — the content is idle (here: the song is paused).
+- `changed` — a value whose change counts as a change (here: the title).
+  The first value is not a change.
+
+The element then shows at its **Visibility** levels (see *Visibility* in the
+layers help), frame included, and the element and its frame carry
+`data-idle` or, for a while after a change, `data-changed` — so a frame's or
+the look's CSS can react too: `:scope[data-changed] .title { animation: pop
+.4s; }`. Widgets already say this on their own; a look's `State` replaces
+what the widget would say, part by part (`idle` and `changed` separately).
 
 ## The Looks dock {#dock}
 

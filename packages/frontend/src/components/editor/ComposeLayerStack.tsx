@@ -42,7 +42,7 @@ import { drawnElementFrame } from './elementFrame';
 import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
 import { LookView, useLookCode } from '../looks/LookView';
 import { useLooks } from '../../mesh/looks';
-import { idleOf } from './elementIdle';
+import { opacityFor, visibilityOf } from './elementVisibility';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
@@ -54,11 +54,12 @@ import {
   ElementStateContext,
   FeedContent,
   FeedErrorBoundary,
-  useElementIdle,
+  useElementState,
 } from '../../lib/feedTemplate';
 import { useComposeLayers } from '../../mesh/compose';
 import { useFeedFields, useRuntimeOverrides } from '../../mesh/runtime';
-import { useFeedDemo } from '../../mesh/composites';
+import { compositeOf, useFeedDemo } from '../../mesh/composites';
+import type { WidgetStates } from '@vspark/shared/composites';
 import { useAssetUrl } from '../../mesh/assets';
 
 interface ComposeLayerStackProps {
@@ -380,29 +381,49 @@ function AudioLayer({
 }
 
 /** An element's content inside its frame (`config.frame`, none: a plain
- *  root). Its content may say it is idle (a template's `State`): the box,
- *  frame included, then carries `data-idle` (on the frame's root too, for
- *  its CSS) and fades to the element's "When idle" opacity (elementIdle). */
+ *  root). Its content may report its state (a template's `State`, a widget
+ *  type's `states`): the box, frame included, then fades to the element's
+ *  Visibility level for that state and carries `data-idle` / `data-changed`
+ *  (on the frame's root too, for its CSS). `minOpacity`: the editor keeps a
+ *  selected element visible. */
 function FramedContent({
   layer,
   children,
+  minOpacity = 0,
 }: {
   layer: ComposeLayerRecord;
   children: ReactNode;
+  minOpacity?: number;
 }) {
   const looks = useLooks();
   const drawn = useMemo(() => drawnElementFrame(layer, looks), [layer, looks]);
   const frame = drawn?.frame;
-  const { idle, sink } = useElementIdle();
-  const when = idleOf(layer.config);
+  const vis = visibilityOf(layer.config);
+  const { state, recent, sink } = useElementState(vis.hold);
+  const target = Math.max(opacityFor(vis, state), minOpacity);
+  // Fade in and out at their own speeds: the duration is picked when the
+  // target moves (a running transition keeps the one it started with).
+  const fade = useRef({ target, seconds: vis.fadeIn });
+  if (fade.current.target !== target)
+    fade.current = {
+      target,
+      seconds: target > fade.current.target ? vis.fadeIn : vis.fadeOut,
+    };
+  const rootData = useMemo(
+    () => ({
+      ...(state === 'idle' ? { 'data-idle': '' } : {}),
+      ...(recent ? { 'data-changed': '' } : {}),
+    }),
+    [state, recent]
+  );
   return (
     <div
-      data-idle={idle ? '' : undefined}
+      {...rootData}
       style={{
         width: '100%',
         height: '100%',
-        opacity: idle ? when.opacity : 1,
-        transition: `opacity ${when.fade}s`,
+        opacity: target,
+        transition: `opacity ${fade.current.seconds}s`,
       }}
     >
       <ElementStateContext.Provider value={sink}>
@@ -411,7 +432,7 @@ function FramedContent({
           own={frame ?? {}}
           name={layer.name}
           lookOverride={drawn?.look}
-          rootData={idle ? IDLE_DATA : undefined}
+          rootData={rootData}
         >
           {children}
         </LookView>
@@ -419,8 +440,6 @@ function FramedContent({
     </div>
   );
 }
-
-const IDLE_DATA = { 'data-idle': '' };
 
 /** Where the cut-out's inside (its `[data-cutout-inside]` box) sits in its
  *  frame's root, in px of the root's own (untransformed) layout; null when
@@ -456,9 +475,11 @@ const BEHIND_CSS = `[${BEHIND}] { background: transparent !important; }`;
 function CutoutFrame({
   layer,
   children,
+  minOpacity,
 }: {
   layer: ComposeLayerRecord;
   children: ReactNode;
+  minOpacity?: number;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const owner = useRef({}).current;
@@ -520,7 +541,9 @@ function CutoutFrame({
   return (
     <div ref={wrapRef} style={{ display: 'contents' }}>
       <style>{BEHIND_CSS}</style>
-      <FramedContent layer={layer}>{children}</FramedContent>
+      <FramedContent layer={layer} minOpacity={minOpacity}>
+        {children}
+      </FramedContent>
     </div>
   );
 }
@@ -750,6 +773,56 @@ const TEXT_CONTAINER: CSSProperties = {
   pointerEvents: 'none',
 };
 
+/** A widget type's `states` (its default say on idle / changed) reported
+ *  to the element from the fields its feed draws; a look's own `State`
+ *  replaces each part (useElementState). The first fields seen are no
+ *  change. */
+function useWidgetStates(
+  states: WidgetStates | undefined,
+  fields: Record<string, unknown>
+) {
+  const sink = useContext(ElementStateContext);
+  const owner = useRef({}).current;
+  const before = useRef<Record<string, unknown> | null>(null);
+  const idleOf = states?.idle;
+  const changedOf = states?.changed;
+  useLayoutEffect(() => {
+    if (!sink) return;
+    let idle: boolean | null = null;
+    try {
+      idle = idleOf ? !!idleOf(fields) : null;
+    } catch {
+      idle = null;
+    }
+    sink.setIdle(owner, idle, true);
+  }, [sink, owner, idleOf, fields]);
+  useLayoutEffect(() => {
+    if (!sink) return;
+    sink.watchChanges(owner, !!changedOf, true);
+    if (!changedOf) {
+      before.current = null;
+      return;
+    }
+    const prev = before.current;
+    before.current = fields;
+    if (!prev || prev === fields) return;
+    let hit = false;
+    try {
+      hit = changedOf(fields, prev);
+    } catch {
+      hit = false;
+    }
+    if (hit) sink.changed(owner);
+  }, [sink, owner, changedOf, fields]);
+  useLayoutEffect(
+    () => () => {
+      sink?.setIdle(owner, null);
+      sink?.watchChanges(owner, false);
+    },
+    [sink, owner]
+  );
+}
+
 /**
  * Generic, data-shape-independent feed/template layer. Renders the data-channel
  * fields visible to this layer — the GLOBAL scope merged with this layer's own
@@ -781,6 +854,8 @@ function FeedLayer({
     useFeedFields(layer.projectId, layer.id),
     mode === 'editor'
   );
+  // The widget type's say on idle / changed (a look's `State` replaces it).
+  useWidgetStates(compositeOf('compose_layer', layer)?.def.states, fields);
   // A widget on a look: the look's code, its values as custom properties on
   // the root and as `vars` in the template. Without one, the layer's code.
   const code = useLookCode(
@@ -914,6 +989,11 @@ function LayerView({
           ),
         }
       : baseStyle;
+  // …and its Visibility level (FramedContent) likewise.
+  const minOpacity =
+    mode === 'editor' && boostOpacityIds.has(layer.id)
+      ? SELECTED_MIN_OPACITY
+      : 0;
   // Layer wrappers are passive: pointer events go to the top-level capture
   // overlay (ComposeEventCapture), which hit-tests layers analytically (see
   // composeHitTest) via data-compose-layer-id. This single-owner model removes
@@ -931,7 +1011,7 @@ function LayerView({
         // frame), so putting a frame on or off never remounts the content —
         // a video keeps playing. The frame is drawn inside the box.
         layer.kind === 'cutout' ? (
-          <CutoutFrame layer={layer}>
+          <CutoutFrame layer={layer} minOpacity={minOpacity}>
             <LayerContent
               layer={layer}
               assets={assets}
@@ -940,7 +1020,7 @@ function LayerView({
             />
           </CutoutFrame>
         ) : (
-          <FramedContent layer={layer}>
+          <FramedContent layer={layer} minOpacity={minOpacity}>
             <LayerContent
               layer={layer}
               assets={assets}

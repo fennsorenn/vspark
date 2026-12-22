@@ -243,50 +243,134 @@ export function Progress({
   );
 }
 
-/** Where a template's `State` reports to: the element drawing it (its
- *  layer), which shows the state on its whole box, frame included. */
+/** Where the element's content reports its state: a template's `State`
+ *  (the look's say) and the widget type's `states` (the default, used only
+ *  while no `State` reports that part — `fallback`). The element shows it
+ *  on its whole box, frame included (elementVisibility). */
 export interface ElementStateSink {
-  /** `owner` (one `State`) says the content is idle or not. */
-  setIdle(owner: object, idle: boolean): void;
+  /** `owner` says the content is idle or not; `null` withdraws. */
+  setIdle(owner: object, idle: boolean | null, fallback?: boolean): void;
+  /** `owner` watches for changes (true) or stops (false). */
+  watchChanges(owner: object, on: boolean, fallback?: boolean): void;
+  /** `owner` saw a change. */
+  changed(owner: object): void;
 }
 
 export const ElementStateContext = createContext<ElementStateSink | null>(null);
 
-/** An element's idle state from its `State` reports: idle while any of them
- *  says so. */
-export function useElementIdle(): { idle: boolean; sink: ElementStateSink } {
-  const [idle, setIdleState] = useState(false);
-  const owners = useRef(new Set<object>()).current;
+/** What an element's content says right now. */
+export type ElementState = 'idle' | 'changed' | 'normal';
+
+/**
+ * An element's state from its reports: idle while any report says so (the
+ * look's reports, else the type's); "changed" for `holdSeconds` after a
+ * change; idle wins over a change (user decision 2026-12-21).
+ */
+export function useElementState(holdSeconds: number): {
+  state: ElementState;
+  /** A change is being shown (also while idle hides it), for `data-changed`. */
+  recent: boolean;
+  sink: ElementStateSink;
+} {
+  const [, bump] = useState(0);
+  const reg = useRef({
+    idle: new Map<object, { idle: boolean; fallback: boolean }>(),
+    watchers: new Map<object, boolean>(),
+    until: 0,
+  }).current;
+  const hold = useRef(holdSeconds);
+  hold.current = holdSeconds;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
   const sink = useMemo<ElementStateSink>(
     () => ({
-      setIdle(owner, on) {
-        if (on) owners.add(owner);
-        else owners.delete(owner);
-        setIdleState(owners.size > 0);
+      setIdle(owner, idle, fallback = false) {
+        if (idle === null) reg.idle.delete(owner);
+        else reg.idle.set(owner, { idle, fallback });
+        bump((n) => n + 1);
+      },
+      watchChanges(owner, on, fallback = false) {
+        if (on) reg.watchers.set(owner, fallback);
+        else reg.watchers.delete(owner);
+      },
+      changed(owner) {
+        const fallback = reg.watchers.get(owner);
+        if (fallback === undefined) return;
+        // The type's changes count only while no look watches for its own.
+        if (fallback && [...reg.watchers.values()].some((f) => !f)) return;
+        const ms = Math.max(0, hold.current) * 1000;
+        reg.until = Date.now() + ms;
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => bump((n) => n + 1), ms + 20);
+        bump((n) => n + 1);
       },
     }),
-    [owners]
+    [reg]
   );
-  return { idle, sink };
+  const reports = [...reg.idle.values()];
+  const own = reports.filter((r) => !r.fallback);
+  const idle = (own.length ? own : reports).some((r) => r.idle);
+  const recent = Date.now() < reg.until;
+  return {
+    state: idle ? 'idle' : recent ? 'changed' : 'normal',
+    recent,
+    sink,
+  };
 }
+
+/** Compares a change key by value (a fresh object each render is no
+ *  change). */
+const keyOf = (v: unknown): string => {
+  try {
+    return JSON.stringify(v ?? null);
+  } catch {
+    return String(v);
+  }
+};
 
 /**
  * Tells the element what state its content is in, drawing nothing:
  *
- *   <${State} idle=${!spotifyNowPlaying.isPlaying} />
+ *   <${State} idle=${!spotifyNowPlaying.isPlaying} changed=${spotifyNowPlaying.title} />
  *
- * While idle, the element's box carries `data-idle` and fades to its
- * "When idle" opacity, frame included (user decision 2026-12-21: the content
- * says what state it is in, the element decides how that looks).
+ * `idle`: the content is idle. `changed`: a value whose change is a change
+ * (the first value is not). The element fades to its Visibility levels and
+ * carries `data-idle` / `data-changed`, frame included (user decision
+ * 2026-12-21: the content says what state it is in, the element decides how
+ * that looks). Either one replaces what the widget type would say.
  */
-export function State({ idle }: { idle?: unknown }) {
+export function State(props: { idle?: unknown; changed?: unknown }) {
   const sink = useContext(ElementStateContext);
   const owner = useRef({}).current;
-  const on = !!idle;
+  const hasIdle = 'idle' in props;
+  const hasChanged = 'changed' in props;
+  const idle = !!props.idle;
+  const key = keyOf(props.changed);
+  const prev = useRef<string | null>(null);
   useLayoutEffect(() => {
-    sink?.setIdle(owner, on);
-  }, [sink, owner, on]);
-  useLayoutEffect(() => () => sink?.setIdle(owner, false), [sink, owner]);
+    sink?.setIdle(owner, hasIdle ? idle : null);
+  }, [sink, owner, hasIdle, idle]);
+  useLayoutEffect(() => {
+    sink?.watchChanges(owner, hasChanged);
+    if (!hasChanged) prev.current = null;
+  }, [sink, owner, hasChanged]);
+  useLayoutEffect(() => {
+    if (!hasChanged) return;
+    if (prev.current !== null && prev.current !== key) sink?.changed(owner);
+    prev.current = key;
+  }, [sink, owner, hasChanged, key]);
+  useLayoutEffect(
+    () => () => {
+      sink?.setIdle(owner, null);
+      sink?.watchChanges(owner, false);
+    },
+    [sink, owner]
+  );
   return null;
 }
 

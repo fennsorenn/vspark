@@ -55,7 +55,8 @@ import {
 } from './composePropStyles';
 import { ComposeFrameProperties } from './ComposeFrameProperties';
 import { ElementFrameSection } from './ElementFrameSection';
-import { idleOf, reportsIdle } from './elementIdle';
+import { reportsState } from './elementVisibility';
+import { VisibilitySection } from './VisibilitySection';
 import { TextLookSection } from './TextLookSection';
 import { ImageLookSection } from './ImageLookSection';
 import { textLookRef } from '@vspark/shared/looks';
@@ -1262,65 +1263,11 @@ export function ComposeLayerProperties({
 
       <ElementFrameSection layer={layer} />
 
-      {reportsIdle(layer.kind) && (
-        <>
-          <div
-            style={{ ...sectionHeader, display: 'flex', alignItems: 'center' }}
-          >
-            <span style={{ flex: 1 }}>{t('properties.sectionIdle')}</span>
-            <HelpButton
-              topic="compose"
-              anchor="element-idle"
-              tip={t('help.elementIdle')}
-            />
-          </div>
-          <div style={row}>
-            <span style={label} title={t('properties.idleOpacityTip')}>
-              {t('properties.labelIdleOpacity')}
-              <MixedMark path="config.idle.opacity" />
-            </span>
-            <SliderInput
-              className="vs-layer-idle-opacity"
-              value={idleOf(layer.config).opacity}
-              min={0}
-              max={1}
-              step={0.01}
-              precision={2}
-              onChange={(o) =>
-                commit({
-                  config: {
-                    ...layer.config,
-                    idle: { ...idleOf(layer.config), opacity: o },
-                  },
-                })
-              }
-              style={{ flex: 1 }}
-            />
-          </div>
-          <div style={row}>
-            <span style={label}>
-              {t('properties.labelIdleFade')}
-              <MixedMark path="config.idle.fade" />
-            </span>
-            <SliderInput
-              className="vs-layer-idle-fade"
-              value={idleOf(layer.config).fade}
-              min={0}
-              max={3}
-              step={0.05}
-              precision={2}
-              onChange={(f) =>
-                commit({
-                  config: {
-                    ...layer.config,
-                    idle: { ...idleOf(layer.config), fade: f },
-                  },
-                })
-              }
-              style={{ flex: 1 }}
-            />
-          </div>
-        </>
+      {reportsState(layer.kind) && (
+        <VisibilitySection
+          layer={layer}
+          commit={(v) => commit({ config: { ...layer.config, visibility: v } })}
+        />
       )}
 
       {!multi && (

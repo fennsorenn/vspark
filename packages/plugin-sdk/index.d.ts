@@ -544,6 +544,18 @@ export interface CompositeTypeDef {
    *  viewer / stream output never shows it. Called when switched on (and when
    *  the live fields change). */
   demo?: (live: Record<string, unknown>) => Record<string, unknown>;
+  /** What the feed fields say about the widget's state (vspark 0.23), for
+   *  the element's Visibility setting: `idle` (e.g. no song playing) and
+   *  `changed` (comparing the fields now with the ones before: a new song).
+   *  Every look of the type, a theme's included, gets it; a look's own
+   *  `<${State} …/>` replaces it. Older hosts ignore it. */
+  states?: {
+    idle?: (fields: Record<string, unknown>) => boolean;
+    changed?: (
+      now: Record<string, unknown>,
+      before: Record<string, unknown>
+    ) => boolean;
+  };
 }
 
 /** A placeable composite: one feed layer (plus optional logic). */
