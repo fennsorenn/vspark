@@ -21,6 +21,7 @@ import type { ComposeFrame } from './composeLayerInteractions';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
 import { composeLayersNow } from '../../mesh/compose';
+import { effectiveLayersNow } from './composeGeometry';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -190,7 +191,11 @@ function parentFrameFor(layer: ComposeLayerRecord): ComposeFrame | undefined {
   // the parent frame in canonical px, and pass the scale so screen-space drag
   // deltas are converted back to canonical.
   const s = composeStageScale.current?.() ?? 1;
-  const byId = new Map(composeLayersNow().map((l) => [l.id, l] as const));
+  // The parent as shown (clip and graph overrides applied), as the selection
+  // overlay hands to resize and rotate.
+  const byId = new Map(
+    effectiveLayersNow(composeLayersNow()).map((l) => [l.id, l] as const)
+  );
   const pf = layerParentFrame(
     { width: rect.width / s, height: rect.height / s },
     layer,

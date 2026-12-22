@@ -29,6 +29,7 @@ import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
 import type {
   ComposeLayerRecord,
+  ComposeLayerOverride,
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
@@ -56,7 +57,7 @@ import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
 import { Camera } from 'lucide-react';
-import { compositeScalars, type ScalarLayer } from '../../compositor';
+import { effectiveGeometry } from './composeGeometry';
 import {
   compileTemplate,
   ElementStateContext,
@@ -109,33 +110,16 @@ function cssLen(
 
 function layerStyle(
   layer: ComposeLayerRecord,
-  clipOverride?: {
-    x?: number;
-    y?: number;
-    rotation?: number;
-    width?: number;
-    height?: number;
-    opacity?: number;
-  },
+  clipOverride?: ComposeLayerOverride,
   runtimeOverride?: RuntimeOverrideMap
 ): CSSProperties {
   // Resolution order per paramPath: track-clip override > runtime override > base
-  // (the shared compositeScalars fold applies the clip layer last, so it wins).
-  // See dev-notes/plans/unified-sync-layer.md.
-  const { x, y, rotation, width, height, opacity } = compositeScalars(
-    {
-      x: layer.x,
-      y: layer.y,
-      rotation: layer.rotation,
-      width: layer.width,
-      height: layer.height,
-      opacity:
-        typeof layer.config.opacity === 'number' ? layer.config.opacity : 1,
-    },
-    [
-      runtimeOverride as ScalarLayer,
-      clipOverride as Record<string, number | undefined> | undefined,
-    ]
+  // (composeGeometry, shared with hit-testing, the selection overlay and
+  // send-to-3D).
+  const { x, y, rotation, width, height, opacity } = effectiveGeometry(
+    layer,
+    clipOverride,
+    runtimeOverride
   );
 
   const cfg = layer.config;
