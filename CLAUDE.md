@@ -62,7 +62,7 @@ packages/
 ### Backend Data Flow
 
 1. Behavior CRUD (via `/api/scene-nodes/:id/behaviors` + `/api/behaviors/:id`) triggers the behavior managers to instantiate/destroy signal graphs
-2. `VmcManager` opens a UDP socket; incoming OSC packets fire into the graph's `vmc_packet_source` node
+2. The graph's `vmc_packet_source` node listens on its port (`udpSocketPool`, one socket per port) and fires incoming OSC data into the graph; a `tracking_status` node reports connection and tracking for the behavior
 3. Graph executes through bone mappers → calibration nodes → `pose_broadcast` node
 4. `pose_broadcast` emits `vmc_pose` / `vmc_blendshapes` messages over the shared WebSocket
 
@@ -89,7 +89,7 @@ Key frontend files:
 
 ### Signal Graph
 
-Defined entirely in [packages/shared/src/signal.ts](packages/shared/src/signal.ts). Node classes are registered in the backend registry and serialized as `GraphDescriptor` objects. The 145 built-in node kinds live under [packages/backend/src/signal/nodes/](packages/backend/src/signal/nodes/).
+Defined entirely in [packages/shared/src/signal.ts](packages/shared/src/signal.ts). Node classes are registered in the backend registry and serialized as `GraphDescriptor` objects. The 146 built-in node kinds live under [packages/backend/src/signal/nodes/](packages/backend/src/signal/nodes/).
 
 The VMC pipeline graph shape is hardcoded in [packages/backend/src/behaviors/vmc_receiver/graph.ts](packages/backend/src/behaviors/vmc_receiver/graph.ts) — it wires source → mapper → calibration → broadcast nodes. Other behaviors follow the same `behaviors/<kind>/graph.ts` + `manager.ts` pattern.
 
