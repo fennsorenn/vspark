@@ -44,6 +44,12 @@ import { refreshAllBehaviorManagers } from '../behaviors/refresh.js';
 import { logicLifecycle } from '../logic/lifecycle.js';
 import { TABLES, paramCount } from './tables.js';
 import { planRemap, remapRows, remapper, type Rows } from './remap.js';
+import {
+  LIGHT_AIM_MIGRATION,
+  parseComponents,
+  rewriteLegacyLights,
+  type AimNode,
+} from '../transform/legacyLightAim.js';
 
 export const ARCHIVE_FORMAT = 'vspark-project';
 export const ARCHIVE_FORMAT_VERSION = 1;
@@ -377,6 +383,13 @@ function importProject(
   const oldProjectId = manifest.project?.id;
   if (!tables.projects?.length || tables.projects[0].id !== oldProjectId)
     throw new ArchiveError('not_an_archive', 'the file has no project row');
+  // A file written before migration 070: its unrotated directional and spot
+  // lights get the same rotation the migration gave stored ones.
+  if (
+    !(manifest.migrations ?? []).includes(LIGHT_AIM_MIGRATION) &&
+    tables.scene_nodes
+  )
+    tables.scene_nodes = aimArchivedLights(tables.scene_nodes);
 
   const map = planRemap(tables);
   const remap = remapper(map);
@@ -460,6 +473,31 @@ function importProject(
     projectName: name,
     assetCount: moves.length,
   };
+}
+
+/** Archived scene-node rows with unrotated directional and spot lights aimed
+ *  where they shone before rotation counted (transform/legacyLightAim.ts). */
+function aimArchivedLights(
+  list: Record<string, unknown>[]
+): Record<string, unknown>[] {
+  const nodes = new Map<string, AimNode>();
+  for (const r of list)
+    nodes.set(String(r.id), {
+      kind: String(r.kind ?? ''),
+      components: parseComponents(r.components),
+      parentId: (r.parent_id as string | null) ?? null,
+      boneAttachment: (r.bone_attachment as string | null) ?? null,
+    });
+  const aimed = new Map<string, string>();
+  rewriteLegacyLights(
+    nodes.keys(),
+    (id) => nodes.get(id),
+    (id, components) => aimed.set(id, JSON.stringify(components))
+  );
+  if (!aimed.size) return list;
+  return list.map((r) =>
+    aimed.has(String(r.id)) ? { ...r, components: aimed.get(String(r.id)) } : r
+  );
 }
 
 /** The bound documents into the mesh (parents before children), then the
