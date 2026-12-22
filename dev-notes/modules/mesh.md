@@ -662,6 +662,12 @@ behalf. It never subscribes to another tab of its own server: those meet through
 the server. The set of sources follows grants and links as they change
 (`reconcileInterest`), and the caller keeps one handle throughout, across
 reconnects. `subscribe()` resolves when the first source has sent its snapshot.
+`subscribe(sub, { signal })` ends the interest when the `AbortSignal` aborts,
+also while it still waits for its first source (the handle only exists once
+the promise resolves): a snapshot that arrives later is not applied, and the
+promise resolves with the ended handle. The collab link uses it for a mounted
+scene removed while its author is offline
+(`packages/mesh/test/subscribeSignal.test.ts`).
 
 A peer learns its sources from **grant delivery**: when a link comes up, and on
 every change, each peer sends the other a `grants` message (`GrantsMsg` in
@@ -1253,6 +1259,11 @@ mount brings them back with no tombstone here to out-stamp them.
 - Current behaviour (inferred, not decided): a write from the deciding peer
   that was already on its way when the subscription ended can still land
   after the eviction and re-create that one document locally.
+- Current behaviour (inferred, not decided): `EvictMsg` reaches only the
+  tabs linked at that moment. A tab that is disconnected during the eviction
+  keeps the documents after it reconnects — the server holds neither them
+  nor a tombstone, and a snapshot does not remove what it doesn't list — and
+  its later writes to them are acked but applied nowhere. Open.
 
 Current behaviour worth knowing (descriptive, not decided):
 

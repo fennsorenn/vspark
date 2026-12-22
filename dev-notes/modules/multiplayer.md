@@ -425,17 +425,27 @@ How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
   listed under "Shared with you" and **Mount** adds it again (the usual
   mount path, `purgeMeshTombstones` included), with the author's current
   state. The scene's camera views in our compose layers are removed (real
-  removes; they are ours).
+  removes; they are ours). Our subscription is ended at once, also while it
+  still waits for an author who is offline (`subscribe(…, { signal })`, see
+  [mesh.md](mesh.md#subscriptions-and-grant-delivery)), so the author's
+  snapshot on reconnect does not bring the scene back.
 - **Undo on the tab.** `commitSceneDelete` sees the mounted link
   (`connectionsStore.collabScenes`, role `mounted`) and removes the tree with
   `undo: false`, recording an undo step instead: undo calls the existing
-  mount route (`mountCollabScene`) when the author is connected, and
-  otherwise shows a toast that names the author and says to add the scene
-  again under "Shared with you" (`sceneGraph` `scenes.undoRemoveOffline`,
-  en + de); redo removes the scene again if it is back. The confirm dialog
-  says the author keeps the scene (`scenes.confirmRemoveMounted`). The
-  camera views removed with it do not come back on undo (inferred gap, not
-  decided). When the store's link list is stale and the tab doesn't know the
+  mount route (`mountCollabScene`) when the author is connected and still
+  offers the scene (`connectionsStore.offers`), then waits up to
+  `REMOUNT_TIMEOUT_MS` (30 s) for the scene root to arrive. Otherwise it
+  shows a toast that names the author: not connected
+  (`sceneGraph` `scenes.undoRemoveOffline`), no longer offered
+  (`scenes.undoRemoveNotShared`), or the mount failed or did not arrive in
+  time (`scenes.undoRemoveFailed`; the author sends no refusal, it ignores a
+  mount it won't serve) — en + de. Redo removes the scene again if it is
+  back. The confirm dialog says the author keeps the scene
+  (`scenes.confirmRemoveMounted`). The camera views of the scene (our own
+  compose layers, removed by our server with the scene) are captured on the
+  tab before the removal and created again (`undo: false`) once the
+  re-mount has brought their cameras back; a view whose camera doesn't
+  arrive within 5 s, or a re-mount that times out, leaves them gone. When the store's link list is stale and the tab doesn't know the
   scene is mounted, the server still evicts it, but the tab's undo entry is
   the ordinary document undo, whose re-creates go to the author as edits of
   the documents that still exist there (inferred risk, not tested).
