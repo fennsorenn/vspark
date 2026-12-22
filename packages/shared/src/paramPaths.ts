@@ -15,6 +15,8 @@
  * applicable only to a subset of node/layer kinds — see `kinds`.
  */
 
+import { getPath } from './composites.js';
+
 export type ParamTargetKind = 'scene_node' | 'compose_layer';
 export type ParamValueType = 'Float' | 'String' | 'Bool';
 
@@ -30,6 +32,11 @@ export interface ParamPathSpec {
   type: ParamValueType;
   /** Default value when neither override nor stored value is present. */
   defaultValue: number | string | boolean;
+  /** Float only: the range the value is clamped to when a graph sets it —
+   *  the same range the renderer applies to the live value, so a persisted
+   *  value matches what was shown. Absent = unbounded on that side. */
+  min?: number;
+  max?: number;
   /** If true, eligible for track-clip lane targeting (only Float). */
   animatable: boolean;
   /**
@@ -110,6 +117,8 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
     docPath: 'components.transform.opacity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
+    max: 1,
     animatable: true,
   },
   // Runtime visibility toggle (graph-driven show/hide). A runtime-only override
@@ -148,6 +157,7 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
     docPath: 'components.light.intensity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
     animatable: false,
     kinds: ['light'],
   },
@@ -184,6 +194,8 @@ const COMPOSE_LAYER_PARAM_PATHS: readonly ParamPathSpec[] = [
     docPath: 'config.opacity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
+    max: 1,
     animatable: true,
   },
   // Runtime visibility toggle (graph-driven show/hide), layered over the
@@ -217,7 +229,11 @@ export function getParamPathSpec(
   targetKind: ParamTargetKind,
   paramPath: string
 ): ParamPathSpec | undefined {
-  return REGISTRY[targetKind].get(paramPath);
+  // Own-key check: an unchecked kind from a request body ('constructor',
+  // 'toString', …) would otherwise reach an Object.prototype member.
+  return Object.prototype.hasOwnProperty.call(REGISTRY, targetKind)
+    ? REGISTRY[targetKind].get(paramPath)
+    : undefined;
 }
 
 /** Convenience: is this path valid for the given target kind, and (optionally)
@@ -263,8 +279,26 @@ export function paramPathsFor(
   return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
 }
 
-/** Coerce an arbitrary JS value to the path's declared scalar type.
- *  Returns null when coercion is impossible (caller decides whether to log /
+/** The value a Float path has on `entity` before any lane or override acts:
+ *  the number at the path's `docPath` in the entity's document (or record —
+ *  same shape), else the spec's `defaultValue`, else 0. A new track-clip lane
+ *  starts from this, so an empty lane leaves the target where it is and, in
+ *  relative mode, its keyframes are offsets from the value the lane was made
+ *  at — the same as a lane the recorder creates. */
+export function paramBaseValue(
+  targetKind: ParamTargetKind,
+  paramPath: string,
+  entity?: unknown
+): number {
+  const spec = getParamPathSpec(targetKind, paramPath);
+  if (!spec) return 0;
+  const v = getPath(entity, spec.docPath);
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  return typeof spec.defaultValue === 'number' ? spec.defaultValue : 0;
+}
+
+/** Coerce an arbitrary JS value to the path's declared scalar type, and
+ *  clamp a Float into the spec's `min`/`max`. Returns null when coercion is impossible (caller decides whether to log /
  *  reject the fire). */
 export function coerceParamValue(
   spec: ParamPathSpec,
@@ -272,13 +306,14 @@ export function coerceParamValue(
 ): number | string | boolean | null {
   switch (spec.type) {
     case 'Float': {
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (typeof value === 'string') {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : null;
-      }
-      if (typeof value === 'boolean') return value ? 1 : 0;
-      return null;
+      let n: number | null = null;
+      if (typeof value === 'number') n = value;
+      else if (typeof value === 'string') n = Number(value);
+      else if (typeof value === 'boolean') n = value ? 1 : 0;
+      if (n == null || !Number.isFinite(n)) return null;
+      if (spec.min != null && n < spec.min) n = spec.min;
+      if (spec.max != null && n > spec.max) n = spec.max;
+      return n;
     }
     case 'String': {
       if (typeof value === 'string') return value;

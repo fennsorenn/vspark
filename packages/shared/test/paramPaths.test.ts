@@ -6,6 +6,7 @@ import {
   listAllParamPaths,
   paramPathsFor,
   coerceParamValue,
+  paramBaseValue,
   type ParamPathSpec,
 } from '../src/paramPaths.js';
 
@@ -101,6 +102,33 @@ describe('coerceParamValue', () => {
     animatable: false,
   };
 
+  it('Float: clamps into the spec range', () => {
+    const ranged: ParamPathSpec = {
+      path: 'o',
+      docPath: 'o',
+      type: 'Float',
+      defaultValue: 1,
+      min: 0,
+      max: 1,
+      animatable: true,
+    };
+    expect(coerceParamValue(ranged, -0.5)).toBe(0);
+    expect(coerceParamValue(ranged, '3')).toBe(1);
+    expect(coerceParamValue(ranged, 0.25)).toBe(0.25);
+  });
+
+  it('registers renderer ranges for intensity and opacity', () => {
+    expect(getParamPathSpec('scene_node', 'light.intensity')?.min).toBe(0);
+    expect(getParamPathSpec('scene_node', 'opacity')).toMatchObject({
+      min: 0,
+      max: 1,
+    });
+    expect(getParamPathSpec('compose_layer', 'opacity')).toMatchObject({
+      min: 0,
+      max: 1,
+    });
+  });
+
   it('Float: numbers, numeric strings, booleans → number; else null', () => {
     expect(coerceParamValue(floatSpec, 3.5)).toBe(3.5);
     expect(coerceParamValue(floatSpec, '2.5')).toBe(2.5);
@@ -142,5 +170,42 @@ describe('paramPathsFor', () => {
     expect(light).toContain('light.intensity');
     expect(light).toContain('opacity');
     expect(light).not.toContain('text.content');
+  });
+});
+
+describe('paramBaseValue', () => {
+  it('reads the saved field behind the path', () => {
+    const node = { components: { transform: { sx: 2.5, ry: 0.3 } } };
+    expect(paramBaseValue('scene_node', 'scale.x', node)).toBe(2.5);
+    expect(paramBaseValue('scene_node', 'rotation.y', node)).toBe(0.3);
+    const layer = { x: 40, width: 320, config: { opacity: 0.4 } };
+    expect(paramBaseValue('compose_layer', 'x', layer)).toBe(40);
+    expect(paramBaseValue('compose_layer', 'width', layer)).toBe(320);
+    expect(paramBaseValue('compose_layer', 'opacity', layer)).toBe(0.4);
+  });
+
+  it("falls back to the spec's default when the field or entity is missing", () => {
+    expect(paramBaseValue('scene_node', 'scale.y', { components: {} })).toBe(1);
+    expect(paramBaseValue('scene_node', 'opacity')).toBe(1);
+    expect(paramBaseValue('scene_node', 'position.x', null)).toBe(0);
+    expect(paramBaseValue('compose_layer', 'height', { height: 'x' })).toBe(
+      100
+    );
+    expect(paramBaseValue('compose_layer', 'opacity', { config: null })).toBe(
+      1
+    );
+  });
+
+  it('is 0 for an unknown path, kind, or non-numeric default', () => {
+    expect(paramBaseValue('scene_node', 'nope', {})).toBe(0);
+    expect(paramBaseValue('bogus' as 'scene_node', 'position.x', {})).toBe(0);
+    // Object.prototype keys are unknown kinds too, not a crash.
+    for (const k of ['constructor', 'toString', '__proto__'])
+      expect(paramBaseValue(k as 'scene_node', 'position.x', {})).toBe(0);
+    expect(
+      paramBaseValue('scene_node', 'text.content', {
+        components: { text: { content: 'hi' } },
+      })
+    ).toBe(0);
   });
 });

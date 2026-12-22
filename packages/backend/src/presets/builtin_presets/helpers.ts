@@ -49,6 +49,28 @@ export function transform(
   return { ...identity, x, y, z, ...extra };
 }
 
+/**
+ * A transform at (x, y, z) rotated so a directional or spot light on it shines
+ * at `target`. Those lights shine along the node's local -Z (the frontend's
+ * lightAim.ts); with three.js's default XYZ Euler order and rz = 0, local -Z
+ * maps to (-sin ry, cos ry·sin rx, -cos ry·cos rx).
+ */
+export function lightTransformToward(
+  x: number,
+  y: number,
+  z: number,
+  target: readonly [number, number, number] = [0, 0, 0]
+): Record<string, unknown> {
+  const dx = target[0] - x;
+  const dy = target[1] - y;
+  const dz = target[2] - z;
+  const len = Math.hypot(dx, dy, dz);
+  if (len === 0) return transform(x, y, z);
+  const ry = Math.asin(-dx / len);
+  const rx = Math.atan2(dy / len, -dz / len);
+  return transform(x, y, z, { rx, ry, rz: 0 });
+}
+
 export interface SceneNodeOpts {
   hidden?: boolean;
   properties?: Record<string, unknown>;

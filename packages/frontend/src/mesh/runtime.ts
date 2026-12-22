@@ -58,6 +58,21 @@ export function useRuntimeOverrides(
   );
 }
 
+/** {@link useRuntimeOverrides} right now, outside React; undefined when none
+ *  (or before the tab's mesh peer is up). */
+export function runtimeOverridesNow(
+  kind: OverrideDoc['targetKind'],
+  targetId: string
+): RuntimeOverrideMap | undefined {
+  const mine = getMeshHandles()
+    ?.peer.collection<OverrideDoc>('runtime_override')
+    .children(targetId)
+    .filter((d) => d.targetKind === kind && d.targetId === targetId);
+  return mine?.length
+    ? Object.fromEntries(mine.map((d) => [d.paramPath, d.value]))
+    : undefined;
+}
+
 /** Only scene-node `visible` overrides matter to
  *  {@link useSceneNodeVisibleOverrides}. Decided from the document id
  *  (`${targetKind}:${targetId}:${paramPath}`) so removals — which carry no
@@ -113,6 +128,59 @@ export function visibleOverrideNow(
     ?.peer.collection<OverrideDoc>('runtime_override')
     .get(`${kind}:${id}:visible`)?.value;
   return typeof v === 'boolean' ? v : undefined;
+}
+
+/** Graph-driven numeric overrides of the given param paths on one kind, by
+ *  entity id then path (entities without one are left out). */
+export function useNumericOverrides(
+  kind: OverrideDoc['targetKind'],
+  paths: readonly string[]
+): Record<string, Record<string, number>> {
+  const suffixes = paths.map((p) => `:${p}`);
+  return useMeshSelector(
+    useCollection<OverrideDoc>('runtime_override'),
+    '**',
+    (c) => {
+      const out: Record<string, Record<string, number>> = {};
+      for (const d of c.all()) {
+        if (
+          d.targetKind !== kind ||
+          !paths.includes(d.paramPath) ||
+          typeof d.value !== 'number'
+        )
+          continue;
+        (out[d.targetId] ??= {})[d.paramPath] = d.value;
+      }
+      return out;
+    },
+    {
+      // Decided from the document id, so removals (no doc) are classified too.
+      skip: (ch: AppliedChange<OverrideDoc>) =>
+        !(
+          ch.id.startsWith(`${kind}:`) &&
+          suffixes.some((sfx) => ch.id.endsWith(sfx))
+        ),
+      deps: [kind, paths.join(',')],
+    }
+  );
+}
+
+/** One entity's graph-driven numeric overrides of the given param paths
+ *  right now, outside React; undefined when none. */
+export function numericOverridesNow(
+  kind: OverrideDoc['targetKind'],
+  id: string,
+  paths: readonly string[]
+): Record<string, number> | undefined {
+  const col =
+    getMeshHandles()?.peer.collection<OverrideDoc>('runtime_override');
+  if (!col) return undefined;
+  let out: Record<string, number> | undefined;
+  for (const p of paths) {
+    const v = col.get(`${kind}:${id}:${p}`)?.value;
+    if (typeof v === 'number') (out ??= {})[p] = v;
+  }
+  return out;
 }
 
 /** The data fields published to one scope (an entity id, or '' for global). */

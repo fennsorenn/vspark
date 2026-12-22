@@ -12,10 +12,8 @@ import {
   getBuiltinPresets,
   getBuiltinPreset,
   serializePreset,
-  instantiatePreset,
   type BuiltinPresetSummary,
 } from '../../api/client';
-import { composeLayersNow } from '../../mesh/compose';
 import {
   ensureOwnTheme,
   setThemeField,
@@ -36,6 +34,13 @@ import { randomUUID } from '@vspark/shared/sync';
 import { useListSelection } from '../../hooks/useListSelection';
 import { meshBatch } from '../../mesh/peer';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
+import {
+  clipboardPreset,
+  copyToClipboard,
+  pasteLatestFromClipboard,
+  presetClipboardItem,
+} from '../../clipboard';
+import { instantiatePresetAtSelection } from '../../pastePreset';
 
 /** A card in the list: a theme's preset or a project preset. */
 type PresetItem =
@@ -228,52 +233,9 @@ export function PresetLibrary() {
   };
 
   /** Instantiate a preset payload, routing it to the 3D scene or the compose
-   *  scene depending on the preset's rootKind, then reload affected state. */
-  const instantiatePayload = async (
-    rawPayload: unknown
-  ): Promise<{ missingAssets: string[] } | null> => {
-    if (!projectId) return null;
-    const payload = rawPayload as { format?: string; rootKind?: string };
-    if (
-      payload.format !== 'vspark.preset.v1' &&
-      payload.format !== 'vspark.preset.v2'
-    )
-      return null;
-    const isCompose = payload.rootKind === 'compose_layer';
-    if (isCompose) {
-      if (!activeComposeSceneId) return null;
-      // Only nest under the selected layer if it actually lives in the active
-      // compose scene; otherwise the new layer would get a parent from another
-      // scene and never render (orphaned in the tree). Fall back to a root layer.
-      const selected = selectedComposeLayerId
-        ? composeLayersNow().find((l) => l.id === selectedComposeLayerId)
-        : null;
-      const parentId =
-        selected && selected.rootComposeSceneId === activeComposeSceneId
-          ? selectedComposeLayerId
-          : null;
-      const result = await instantiatePreset(
-        payload,
-        projectId,
-        // No 3D scene root for compose presets.
-        '',
-        activeComposeSceneId,
-        parentId
-      );
-      // The instantiated layers and their clips arrive through the mesh.
-      return result;
-    }
-    if (!activeSceneId) return null;
-    const result = await instantiatePreset(
-      payload,
-      projectId,
-      activeSceneId,
-      null,
-      selectedNodeId
-    );
-    // The instantiated nodes arrive through the mesh.
-    return result;
-  };
+   *  scene depending on the preset's rootKind. */
+  const instantiatePayload = (rawPayload: unknown) =>
+    instantiatePresetAtSelection(rawPayload);
 
   const handleSave = async () => {
     if (!projectId || !name.trim()) return;
@@ -514,7 +476,10 @@ export function PresetLibrary() {
         roots.ids.length > 1 ? roots.ids : roots.ids[0]!,
         false
       );
-      await navigator.clipboard.writeText(JSON.stringify(payload));
+      await copyToClipboard(
+        presetClipboardItem(payload),
+        useEditorStore.getState().setClipboard
+      );
     } catch (e) {
       console.error('Failed to copy:', e);
     }
@@ -523,11 +488,14 @@ export function PresetLibrary() {
   const handlePaste = async () => {
     if (!projectId) return;
     try {
-      const text = await navigator.clipboard.readText();
-      const payload = JSON.parse(text);
-      await instantiatePayload(payload);
-    } catch {
-      /* not a preset on clipboard, ignore */
+      const preset = clipboardPreset(
+        await pasteLatestFromClipboard(
+          useEditorStore.getState().clipboardPayload
+        )
+      );
+      if (preset) await instantiatePayload(preset);
+    } catch (e) {
+      console.error('Failed to paste:', e);
     }
   };
 

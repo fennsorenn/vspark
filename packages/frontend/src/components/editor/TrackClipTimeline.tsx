@@ -31,6 +31,7 @@ import {
   previewSeek,
 } from '../../mesh/playbackWrites';
 import { displayPlayhead } from '@vspark/shared/clipPlayback';
+import { paramBaseValue } from '@vspark/shared/paramPaths';
 import { HelpButton } from '../../help/HelpButton';
 import type {
   TrackClipRecord,
@@ -753,7 +754,7 @@ function siblings(
   };
 }
 
-function AddLanePicker({
+export function AddLanePicker({
   nodes,
   composeLayers,
   selectedNodeId,
@@ -844,7 +845,19 @@ function AddLanePicker({
       </select>
       <button
         disabled={!targetId}
-        onClick={() => onConfirm(kind, targetId, paramPath, 0)}
+        onClick={() =>
+          onConfirm(
+            kind,
+            targetId,
+            paramPath,
+            // Start from the target's current value, as a recorded lane does.
+            paramBaseValue(
+              kind,
+              paramPath,
+              targets.find((x) => x.id === targetId)
+            )
+          )
+        }
         style={btnPrimary}
       >
         {t('lane.add')}

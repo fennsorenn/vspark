@@ -142,6 +142,33 @@ describe('which set a look uses', () => {
     await settle();
     expect(text(r)).toBe('#000040');
   });
+  it('setting or clearing a group’s or scene’s choice keeps the content mounted', async () => {
+    let mounts = 0;
+    function Content() {
+      useEffect(() => {
+        mounts++;
+      }, []);
+      return <Surface />;
+    }
+    const r = render(
+      <InheritColours choice={null}>
+        <Content />
+      </InheritColours>
+    );
+    r.rerender(
+      <InheritColours choice={{ id: 'red' }}>
+        <Content />
+      </InheritColours>
+    );
+    await settle();
+    expect(text(r)).toBe('#400000');
+    r.rerender(
+      <InheritColours choice={null}>
+        <Content />
+      </InheritColours>
+    );
+    expect(mounts).toBe(1);
+  });
   it('the element’s choice wins; its single colours too', async () => {
     const r = render(
       <InheritColours choice={{ id: 'red' }}>

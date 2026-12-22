@@ -17,6 +17,7 @@ import {
 } from './ComposeLayerStack';
 import { ComposeSelectionOverlay } from './ComposeSelectionOverlay';
 import { ComposeEventCapture } from './ComposeEventCapture';
+import { useEffectiveLayers } from './composeGeometry';
 import {
   composeViewportRect,
   composeStageScale,
@@ -634,6 +635,8 @@ function DropHighlight({
   canonW: number;
   canonH: number;
 }) {
+  // Outline the layer where it is shown (clip and graph overrides applied).
+  const shown = useEffectiveLayers(layers);
   const base: CSSProperties = {
     position: 'absolute',
     inset: 0,
@@ -652,9 +655,9 @@ function DropHighlight({
       />
     );
   }
-  const layer = layers.find((l) => l.id === target);
+  const layer = shown.find((l) => l.id === target);
   if (!layer) return null;
-  const byId = new Map(layers.map((l) => [l.id, l] as const));
+  const byId = new Map(shown.map((l) => [l.id, l] as const));
   const f = layerFrame({ width: canonW, height: canonH }, layer, byId);
   const corner = (sx: number, sy: number) => ({
     x: f.cx + f.ux.x * sx * f.hx + f.uy.x * sy * f.hy,

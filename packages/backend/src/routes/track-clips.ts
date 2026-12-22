@@ -13,6 +13,10 @@ import {
 } from '../track_clips/playbackDoc.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { byId, itemOf, type IdMap } from '@vspark/shared/idMap';
+import {
+  paramBaseValue,
+  type ParamTargetKind,
+} from '@vspark/shared/paramPaths';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -398,7 +402,16 @@ router.post('/track-clips/:clipId/lanes', async (req, res) => {
     targetKind,
     targetId,
     paramPath,
-    defaultValue: defaultValue ?? 0,
+    // Without an explicit default the lane starts from the target's current
+    // value, as a recorded lane does (paramBaseValue falls back to the path's
+    // registered default when the target has no document or field).
+    defaultValue:
+      defaultValue ??
+      paramBaseValue(
+        targetKind as ParamTargetKind,
+        paramPath,
+        getMeshCollection(targetKind)?.get(targetId)
+      ),
     keyframes: {},
   };
   await col.set(clipId, `lanes.${data.id}`, data).ack;

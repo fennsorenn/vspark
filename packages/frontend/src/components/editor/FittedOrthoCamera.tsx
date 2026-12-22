@@ -17,8 +17,8 @@ export function FittedOrthoCamera({
   size: number;
   near: number;
   far: number;
-  position: [number, number, number];
-  rotation: [number, number, number];
+  position?: [number, number, number];
+  rotation?: [number, number, number];
 }) {
   const viewport = useThree((s) => s.size);
   // Guard degenerate dimensions (a 0-width/height canvas mid-resize) so the

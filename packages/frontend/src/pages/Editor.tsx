@@ -3,11 +3,15 @@ import { elementRoots } from '../store/listSelection';
 import { duplicateElements } from '../mesh/duplicateElements';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { api, serializePreset } from '../api/client';
 import {
-  api,
-  serializePreset,
-  instantiatePreset as instantiatePresetApi,
-} from '../api/client';
+  clipboardPreset,
+  copyToClipboard,
+  hasOwnClipboardKeys,
+  pasteLatestFromClipboard,
+  presetClipboardItem,
+} from '../clipboard';
+import { instantiatePresetAtSelection } from '../pastePreset';
 import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
@@ -182,7 +186,11 @@ export function Editor() {
 
       if (!e.ctrlKey && !e.metaKey) return;
 
-      if (e.key === 'c') {
+      // The signal-graph canvas copies / pastes its own nodes; an element copy
+      // here would overwrite them on the clipboard.
+      const ownKeys = hasOwnClipboardKeys(target);
+
+      if (e.key === 'c' && !ownKeys) {
         // Don't hijack a real text selection — let the browser copy the text.
         // Only copy the selected element when nothing is text-selected.
         const sel = window.getSelection();
@@ -198,7 +206,10 @@ export function Editor() {
             roots.ids.length > 1 ? roots.ids : roots.ids[0]!,
             false
           );
-          await navigator.clipboard.writeText(JSON.stringify(payload));
+          await copyToClipboard(
+            presetClipboardItem(payload),
+            state.setClipboard
+          );
         } catch {
           /* ignore */
         }
@@ -214,25 +225,17 @@ export function Editor() {
         return;
       }
 
-      if (e.key === 'v') {
+      if (e.key === 'v' && !ownKeys) {
         e.preventDefault();
         try {
-          const text = await navigator.clipboard.readText();
-          const payload = JSON.parse(text);
-          if (
-            payload.format !== 'vspark.preset.v1' &&
-            payload.format !== 'vspark.preset.v2'
-          )
-            return;
-          await instantiatePresetApi(
-            payload,
-            state.projectId!,
-            state.activeSceneId!,
-            null, // rootComposeSceneId
-            state.selectedNodeId // parentId — drop under the selection, if any
+          // Any copied node / layer preset: the tree menus' Copy, Ctrl+C,
+          // the preset library, or a bare preset JSON from outside.
+          const preset = clipboardPreset(
+            await pasteLatestFromClipboard(state.clipboardPayload)
           );
+          if (preset) await instantiatePresetAtSelection(preset);
         } catch {
-          /* not a preset on clipboard */
+          /* paste failed */
         }
       }
     },

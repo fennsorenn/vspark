@@ -132,6 +132,17 @@ export function programChanged(
   return !running || fpOf(running) !== fpOf(next);
 }
 
+/** A behavior's config as its graph nodes see it: everything but
+ *  `_nodeState`, which holds the graph's own persisted node state (restored
+ *  through the state getter, not through node config). Every manager stores
+ *  and hands out this form. */
+export function liveBehaviorConfig(
+  config: Record<string, unknown>
+): Record<string, unknown> {
+  const { _nodeState: _ignored, ...live } = config;
+  return live;
+}
+
 /** Config a node gets from the behavior it runs in, by node kind:
  *  `scene_entity` → the behavior's scene node, `behavior_id` → the behavior,
  *  `settings` → the behavior's live config (`_settings`). Merge it over the
