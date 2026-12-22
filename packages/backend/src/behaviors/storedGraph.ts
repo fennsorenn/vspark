@@ -22,6 +22,7 @@ import {
 import { graphFingerprint } from '@vspark/shared/actions';
 import { NODE_REGISTRY } from '../signal/registry.js';
 import { behaviorGraphId, behaviorTemplateGraph } from './templates.js';
+import { getMeshCollection } from '../mesh/index.js';
 
 /**
  * Reject a behavior graph that cannot run: an unknown node kind (the engine
@@ -41,7 +42,9 @@ export function validateBehaviorGraph(
   // is kept: its plugin may simply not be installed right now, and refusing
   // the write would make the rest of the graph uneditable. Only ADDING an
   // unknown node is refused. The engine runs such nodes as inert placeholders.
-  const kept = new Set((prev?.nodes ?? []).map((n) => `${n.id}\u0000${n.kind}`));
+  const kept = new Set(
+    (prev?.nodes ?? []).map((n) => `${n.id}\u0000${n.kind}`)
+  );
   const ids = new Set<string>();
   for (const n of d.nodes) {
     if (!NODE_REGISTRY.has(n.kind) && !kept.has(`${n.id}\u0000${n.kind}`))
@@ -141,14 +144,27 @@ export function behaviorContextConfig(
     settings: Record<string, unknown>;
   }
 ): Record<string, unknown> {
+  // Every node gets the project as `_projectId`, as in Logic graphs, so
+  // project-scoped nodes (a colour from the default colour set) work in a
+  // behavior graph too. Underscore-prefixed: never user config.
+  const _projectId = projectOfSceneNode(ctx.sceneNodeId);
   switch (kind) {
     case 'scene_entity':
-      return { nodeId: ctx.sceneNodeId };
+      return { nodeId: ctx.sceneNodeId, _projectId };
     case 'behavior_id':
-      return { behaviorId: ctx.behaviorId };
+      return { behaviorId: ctx.behaviorId, _projectId };
     case 'settings':
-      return { _settings: ctx.settings };
+      return { _settings: ctx.settings, _projectId };
     default:
-      return {};
+      return { _projectId };
   }
+}
+
+/** The project a scene node belongs to, from the replica; undefined when
+ *  unknown (tests without a mesh). */
+function projectOfSceneNode(id: string): string | undefined {
+  const doc = getMeshCollection('scene_node')?.get(id) as
+    | { projectId?: unknown }
+    | undefined;
+  return typeof doc?.projectId === 'string' ? doc.projectId : undefined;
 }

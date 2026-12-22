@@ -34,6 +34,7 @@ Before this change, valid paramPaths were implicit: the track-clip evaluator har
 - `opacity` — `Float`, default 1, animatable. Lives on `components.transform.opacity`.
 - `visible` — `Bool`, default true, **not animatable**. A runtime-only show/hide override layered over the persisted per-node `hidden` flag (does not rewrite the saved scene). Consumed in `Viewport.tsx` (`renderNodeElement` / `effectiveVisible` fold the override in, override-wins; R3F group nesting cascades it to descendants).
 - `text.content` — `String`, default `''`, **not animatable**. Restricted to `kinds: ['text_troika', 'text_canvas']`.
+- `light.color` — `String`, default `'#ffffff'`, **not animatable**; `light.intensity` — `Float`, default 1, **not animatable**. Both restricted to `kinds: ['light']`. Runtime-only: the saved light keeps its own values; `Viewport.tsx` `LightNode` applies the runtime overrides over them. Added on `feature/backend-picture-colours` (commit `e96d31b5`, not yet merged) so graphs can colour lights from the default colour set — see [looks.md](looks.md#colour-sets-on-the-backend-wip).
 
 **Compose layer** (`target_kind: 'compose_layer'`):
 - `x`, `y`, `rotation` — `Float`, animatable.

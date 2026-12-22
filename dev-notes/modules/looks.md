@@ -347,8 +347,11 @@ branched from `feature/colour-sources`), not yet merged: shared model (commit f5
 storage (45b3f8e0, migration 066), frontend (c2b53a25..1fe0904b, see
 [as built](#colour-sets--frontend-phase-3-as-built)). Three set modes and project-wide
 picture sources from plugins **implemented** (2026-12-22, commit ada05583, see
-[as built](#dynamic-sets-and-plugin-picture-sources-as-built)). Still planned: the Kiraya
-theme update (the user's local, uncommitted theme), lights as set consumers (future idea).
+[as built](#dynamic-sets-and-plugin-picture-sources-as-built)). Backend picture decoding
+**implemented** on `feature/backend-picture-colours` (2026-12-22, commit `dc91d2ce`); lights
+get set colours through a graph node (implemented, commit `e96d31b5`), not as set consumers
+on 3D nodes — see [Colour sets on the backend](#colour-sets-on-the-backend-wip). Still planned: the Kiraya
+theme update (the user's local, uncommitted theme).
 Plan: [plans/colour-sets.md](../plans/colour-sets.md).
 (The heading keeps "planned" because other docs link to its anchor.) The colour sets
 replace the step 4 colour sources: `look_settings` (dropped by migration 067),
@@ -441,7 +444,8 @@ User decisions (copied from the plan's `[decided]` entries):
   picture or a plugin picture source; has the fallback). Before this, "dynamic" meant a
   harmonic set with a source.
 - Future idea (user, 2026-12-21, not planned): 3D scene lights as another consumer of
-  colour sets.
+  colour sets. Superseded 2026-12-22: sets stay 2D; lights get set colours through a
+  behaviour / graph (see [Colour sets on the backend](#colour-sets-on-the-backend-wip)).
 
 The data model in the plan (colour set as a `Look` with `kind: 'colours'`,
 `theme.defaults.colours` / `colours_fallback`, `look.colours`, `config.colours`) was
@@ -526,7 +530,9 @@ Commit ada05583 on `feature/colour-sets` (2026-12-22).
   counter) for subscribers; `unregisterCompositeContributions` also removes a plugin's
   sources.
 - Registration: the frontend `plugins/loader.ts` registers `pictureSources` from a
-  plugin's shared factory. The backend loader does not — only the browser uses them.
+  plugin's shared factory. Since commit `e96d31b5` (`feature/backend-picture-colours`) the
+  backend `plugins/loader.ts` registers them too, see
+  [Colour sets on the backend](#colour-sets-on-the-backend-wip).
 - Plugin SDK `index.d.ts`: `PictureSourceDef`, `SharedPlugin.pictureSources`; README
   section. SDK 0.2.5, not published yet.
 
@@ -564,6 +570,94 @@ plugin sources; keys `colourSet.modes.dynamic`, `colourSet.modeTips`,
 
 **First user:** the Spotify plugin (separate repo `vspark_spotify`, local branch
 `feature/theme-values`, not pushed) declares `spotify_song` ("Spotify: current song").
+
+### Colour sets on the backend (WIP)
+
+Status: **implemented** on `feature/backend-picture-colours`, not yet merged: backend
+picture decoding (2026-12-22, commit `dc91d2ce`); backend set resolution, the Colour Set
+Colour and Smooth graph nodes, and light colour / intensity overrides (2026-12-22, commit
+`e96d31b5`). Still **planned**: a "follow screen brightness" light behaviour (below). (The
+heading keeps "WIP" because other docs link to its anchor.)
+
+Decisions:
+
+- **Decided (user, 2026-12-22):** colour sets are resolved on the backend too, so a
+  future signal-graph node can read a colour from the default colour set (for lights).
+- **Decided (user, 2026-12-22):** colour sets stay a 2D concept — no colour sets on 3D
+  nodes. Lights get set colours through a behaviour / graph instead. (Reason given by the
+  user: outside lights, sets have few and niche uses in 3D; a logic node can fetch a
+  colour from the default set.)
+- **Decided (user, 2026-12-22):** pictures are decoded with `sharp` on the backend,
+  staged into releases like the hotkey addon.
+
+**As built — `packages/backend/src/pictures/colours.ts`:**
+
+- `pictureColoursOf(src)` — the picture colours for an address; cached by address (the
+  latest 64, `CACHE_MAX`); `null` when the picture can't be read or decoded.
+- `readPicture(src)` — `http(s)` (10 s timeout, 16 MB cap) or `data:` URLs; any other
+  address gives `null`.
+- `pictureColoursOfBytes(bytes)` — sharp resizes to `PICTURE_SAMPLE` (48) × 48 with
+  `fit: 'fill'`, takes raw RGBA and passes it to the shared `pictureColors()`
+  (`colorSchemes.ts`), the same sampler the frontend uses. Any format sharp reads,
+  including SVG, WebP and AVIF.
+- `loadSharp()` — guarded dynamic `import()`; a failure is logged once and pictures then
+  give no colours, so sets use their fallbacks. `resetPictureColours()` is for tests.
+
+**Dependency and bundling:** `sharp` ^0.35.6 is a backend dependency. It is a native
+addon: `external` in `packages/backend/bundle.mjs` (next to `uiohook-napi`) and staged
+into release zips by `packages/backend/scripts/stageSharp.mjs <releaseDir> <platform>`,
+called in `.github/workflows/release.yml` after `stageKeyHook`. It copies sharp, its JS
+dependencies, `@img/sharp-<platform>` and (Linux / macOS) `@img/sharp-libvips-<platform>`
+into `<releaseDir>/node_modules`, resolving real pnpm store paths. pnpm installs only the
+host's platform packages, so the script runs on a runner of the release's own platform
+(the release matrix does). About 20 MB on linux-x64. Same pattern as the hotkey addon:
+see [hotkeys.md § Bundling](hotkeys.md#bundling).
+
+The backend declares `@types/node` ^22.15.0 as a devDependency so sharp's types do not
+pull in `@types/node` 25, which clashed (`ChildProcess.on` type errors).
+
+**Tests:** backend `test/pictureColours.test.ts`.
+
+**As built — sets on the backend (commit `e96d31b5`):**
+
+- **Plugin picture sources.** The backend `plugins/loader.ts` registers a plugin's
+  `pictureSources` in the shared-contributions block (skipping ids already present);
+  `unregisterCompositeContributions` removes them with the plugin's other contributions.
+- **`packages/backend/src/pictures/setColours.ts`:**
+  - `defaultSetColours(projectId)` — the colours of the project's **default** colour set.
+    Reads the project's looks and themes from the mesh collections, picks the set with
+    `themeColourSetId(themes, COLOURS_DEFAULT)` (the topmost theme naming one) and resolves
+    it with the shared `resolveColourSet` (`@vspark/shared` `looks.ts`) — all modes and
+    the fallback set, as in the frontend.
+  - `projectFeedFields(projectId)` — the feed fields a plugin picture source computes its
+    picture from: the global `''` scope, then `project:<id>`, from `dataFieldCollection()`.
+  - Pictures come from `knownPictureColours` (sync lookup of already-decoded colours, new
+    in `pictures/colours.ts`) / `pictureColoursOf` (starts a load). While a new picture
+    loads, the last colours are kept per project + source. A set whose picture is an
+    element's picture has none on the backend, so it uses its fallback.
+  - `onSetColoursChange(fn)` — called on changes to the look, theme and `data_field`
+    collections, the picture-source registry, and when a picture finishes loading.
+  - This answers the earlier open question: the backend resolves only the project's
+    default set, with the full chain of modes and fallbacks, and no element / scene chain.
+- **Graph nodes** (see [signal-graph.md](signal-graph.md#processing--utility)):
+  `colour_set_colour` ("Colour Set Colour", `nodes/colour_set.ts`) gives one colour of the
+  default set by name, and `smooth` ("Smooth", `nodes/smooth.ts`) eases numbers and
+  colours (OKLab).
+- **Lights:** param paths `light.color` / `light.intensity` (scene nodes of kind `light`,
+  runtime-only, see [paramPaths.md](paramPaths.md#entries)); the Viewport's `LightNode`
+  applies them over the saved values. A graph colours a light with Set Object Property
+  (`set_scene_node_param`).
+- **Behaviour graphs get `_projectId`** in every node's config (`behaviorContextConfig` in
+  `behaviors/storedGraph.ts`, looked up from the `scene_node` replica), as Logic graphs
+  already did, so the colour node works in behaviour graphs too.
+- **Help:** `logic.md` `{#colour-lights}` (en / de); the colour section of `lighting.md`
+  links to it.
+- **Tests:** backend `test/nodes.colourSet.test.ts`.
+
+**Planned (not built):**
+
+- A "follow screen brightness" light behaviour, fed by a screen capture measured where it
+  runs.
 
 ### Derived colours (step 1, as built)
 
