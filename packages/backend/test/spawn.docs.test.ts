@@ -21,9 +21,13 @@ import { overrideCollection, overrideKey } from '../src/mesh/runtime.js';
 import { tickMediaEvents } from '../src/track_clips/mediaEvents.js';
 import { mediaPlaybackOf } from '../src/media_control/manager.js';
 import {
+  isFinishStop,
+  reconcileProjectClips,
   resetClipLifecycle,
   sweepFinished,
 } from '../src/track_clips/lifecycle.js';
+import { triggerClip } from '../src/track_clips/playbackDoc.js';
+import { playbackDocId } from '@vspark/shared/clipPlayback';
 import type { SpawnDoc } from '@vspark/shared/spawn';
 
 describe('spawn documents', () => {
@@ -177,6 +181,142 @@ describe('spawn documents', () => {
     expect(m.stop(ref.tmpNodeId)).toBe(true);
     expect(docOf(ref.tmpNodeId)).toBeUndefined();
     expect(m.stop(ref.tmpNodeId)).toBe(false);
+  });
+
+  it('a timeout ends the spawn before the clip does, and is in the document', async () => {
+    const { clip } = await seedScene();
+    const ref = m.spawn(clip.id, { timeout: 0.5 })!;
+    const doc = docOf(ref.tmpNodeId);
+    expect(doc.endsAt).toBe(doc.startedAt + 500);
+    expect(doc.loop).toBe(false);
+    sweepFinished(doc.startedAt + 499);
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
+    sweepFinished(doc.startedAt + 500);
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('a timeout longer than the clip leaves the clip’s end', async () => {
+    const { clip } = await seedScene();
+    const doc = docOf(m.spawn(clip.id, { timeout: 10 })!.tmpNodeId);
+    expect(doc.endsAt).toBe(doc.startedAt + 2000);
+  });
+
+  it('a looping clip with a timeout loops until the timeout', async () => {
+    const { clip } = await seedScene({ loop: true });
+    const ref = m.spawn(clip.id, { timeout: 3 })!;
+    const doc = docOf(ref.tmpNodeId);
+    expect(doc).toMatchObject({ loop: true, endsAt: doc.startedAt + 3000 });
+    sweepFinished(doc.startedAt + 2999);
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
+    sweepFinished(doc.startedAt + 3000);
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('stopping the clip through the route ends its spawns', async () => {
+    const { clip } = await seedScene({ loop: true });
+    const other = await post(
+      `/api/scene-nodes/${(await seedScene()).card.id}/track-clips`,
+      { name: 'Other', loop: true }
+    );
+    const a = m.spawn(clip.id)!;
+    const b = m.spawn(clip.id)!;
+    const keep = m.spawn(other.id)!;
+    // The source's own transport was never started: a stop still ends them.
+    const res = await request(app).post(`/api/track-clips/${clip.id}/stop`);
+    expect(res.status).toBe(200);
+    expect(docOf(a.tmpNodeId)).toBeUndefined();
+    expect(docOf(b.tmpNodeId)).toBeUndefined();
+    expect(docOf(keep.tmpNodeId)).toBeDefined();
+  });
+
+  it('a tab stopping the clip (a clip_playback write) ends its spawns', async () => {
+    const { clip } = await seedScene({ loop: true });
+    triggerClip(clip.id, true);
+    const ref = m.spawn(clip.id)!;
+    // What the timeline's stop button writes (frontend mesh/playbackWrites.ts).
+    getMeshCollection('clip_playback')!.set(
+      playbackDocId(clip.id),
+      '',
+      {
+        id: playbackDocId(clip.id),
+        clipId: clip.id,
+        state: 'stopped',
+        startEpoch: null,
+        pausedAtT: null,
+        speed: 1,
+        loop: true,
+      },
+      { undo: false }
+    );
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('pausing the clip leaves its spawns', async () => {
+    const { clip } = await seedScene({ loop: true });
+    triggerClip(clip.id, true);
+    const ref = m.spawn(clip.id)!;
+    await request(app).post(`/api/track-clips/${clip.id}/pause`);
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
+  });
+
+  it('the source clip running to its end leaves its spawns', async () => {
+    const { clip } = await seedScene();
+    const pbs = getMeshCollection('clip_playback')!;
+    const id = playbackDocId(clip.id);
+    triggerClip(clip.id);
+    // The source's own run started 2.1 s ago (its clip lasts 2 s).
+    pbs.set(id, 'startEpoch', Date.now() - 2100, { undo: false });
+    const ref = m.spawn(clip.id)!;
+    // The sweep stops it as finished …
+    expect(sweepFinished()).toContain(clip.id);
+    expect(pbs.get(id)?.state).toBe('stopped');
+    // … and the spawn, started just now, keeps its own end.
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
+
+    // A tab spotting the same finish writes `stopped` too: also no stop.
+    const ref2 = m.spawn(clip.id)!;
+    triggerClip(clip.id);
+    pbs.set(id, 'startEpoch', Date.now() - 2100, { undo: false });
+    pbs.set(
+      id,
+      '',
+      { ...pbs.get(id), state: 'stopped', startEpoch: null, pausedAtT: null },
+      { undo: false }
+    );
+    expect(docOf(ref2.tmpNodeId)).toBeDefined();
+  });
+
+  it('tells a finish from a stop', () => {
+    const playing = {
+      id: 'p',
+      clipId: 'c',
+      state: 'playing' as const,
+      startEpoch: 1000,
+      pausedAtT: null,
+      speed: 1,
+      loop: false,
+    };
+    expect(isFinishStop(playing, 2, 3000)).toBe(true);
+    expect(isFinishStop(playing, 2, 2900)).toBe(true); // within the slack
+    expect(isFinishStop(playing, 2, 2000)).toBe(false);
+    expect(isFinishStop({ ...playing, loop: true }, 2, 9000)).toBe(false);
+    expect(isFinishStop(undefined, 2, 9000)).toBe(false);
+    expect(isFinishStop(playing, undefined, 9000)).toBe(false);
+  });
+
+  it('switching the project off ends its spawns', async () => {
+    const { proj, clip } = await seedScene({ loop: true });
+    const ref = m.spawn(clip.id)!;
+    reconcileProjectClips(proj.id, false);
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('switching another project off leaves them', async () => {
+    const { clip } = await seedScene({ loop: true });
+    const other = await post('/api/projects', { name: 'Q' });
+    const ref = m.spawn(clip.id)!;
+    reconcileProjectClips(other.id, false);
+    expect(docOf(ref.tmpNodeId)).toBeDefined();
   });
 
   it('deleting the source ends its spawns', async () => {

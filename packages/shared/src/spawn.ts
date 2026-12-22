@@ -7,8 +7,8 @@
  * when it started and ends. Nothing else is written: the copy is the source
  * document with the overrides laid over it, under the spawn's id, so it follows
  * every edit to the source while it lives. The clip's transport is the spawn
- * itself — it plays from `startedAt` at speed 1, and loops when there is no
- * `endsAt`.
+ * itself — it plays from `startedAt` at speed 1, and loops when the clip does
+ * (`loop`; a looping clip with a timeout still has an `endsAt`).
  *
  * These pure helpers are what the backend (lifecycle sweep, clip event lanes)
  * and every tab (renderers, clip evaluator) derive from the document, so all of
@@ -45,9 +45,13 @@ export interface SpawnDoc {
   overrides: Record<string, unknown>;
   /** Wall-clock ms the clip started at (a clock field). */
   startedAt: number;
-  /** Wall-clock ms the spawn ends at (a clock field); null for a looping clip,
-   *  which runs until the spawn is stopped or its source is deleted. */
+  /** Wall-clock ms the spawn ends at (a clock field): the earlier of the
+   *  clip's end and the spawn's timeout. Null for a looping clip without a
+   *  timeout, which runs until the spawn is stopped (see spawn.md). */
   endsAt: number | null;
+  /** Whether the clip loops on the copy. Absent in documents from writers
+   *  that predate the timeout: there a spawn loops when it has no `endsAt`. */
+  loop?: boolean;
   [k: string]: unknown;
 }
 
@@ -76,9 +80,31 @@ export function spawnedCopy<T extends { id: string }>(
 export const spawnEnded = (spawn: SpawnDoc, now = Date.now()): boolean =>
   spawn.endsAt != null && now >= spawn.endsAt;
 
+/** Whether the clip loops on the copy: `loop`, or, for a document without
+ *  it, whether the spawn has no end. */
+export const spawnLoops = (spawn: SpawnDoc): boolean =>
+  typeof spawn.loop === 'boolean' ? spawn.loop : spawn.endsAt == null;
+
+/** When a spawn ends: the earlier of the clip's end (none when it loops) and
+ *  the timeout (seconds; missing, zero or negative means none). Null when
+ *  neither applies. */
+export function spawnEndsAt(
+  startedAt: number,
+  clip: { duration: number; loop: boolean },
+  timeoutS?: number | null
+): number | null {
+  const clipEnd = clip.loop ? null : startedAt + clip.duration * 1000;
+  const timeoutEnd =
+    typeof timeoutS === 'number' && Number.isFinite(timeoutS) && timeoutS > 0
+      ? startedAt + timeoutS * 1000
+      : null;
+  if (clipEnd === null) return timeoutEnd;
+  return timeoutEnd === null ? clipEnd : Math.min(clipEnd, timeoutEnd);
+}
+
 /** The spawn's clip transport, in the shape the clip arithmetic reads
  *  (`playheadAt`, the evaluator, the event lanes): playing from `startedAt`,
- *  at speed 1, looping when the spawn has no end. */
+ *  at speed 1, looping when the clip loops (`spawnLoops`). */
 export function spawnPlayback(spawn: SpawnDoc): ClipPlaybackDoc {
   return {
     id: spawn.id,
@@ -87,7 +113,7 @@ export function spawnPlayback(spawn: SpawnDoc): ClipPlaybackDoc {
     startEpoch: spawn.startedAt,
     pausedAtT: null,
     speed: 1,
-    loop: spawn.endsAt == null,
+    loop: spawnLoops(spawn),
   };
 }
 
