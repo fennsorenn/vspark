@@ -76,9 +76,9 @@ export function isToolMediaResult(x: unknown): x is ToolMediaResult {
 }
 
 const SCENE_NODE_KINDS =
-  'avatar, model, light, camera, group, particle, billboard, video, audio, text_troika, text_canvas, feed';
+  'avatar, model, prop, live2d, light, camera, group, godray_caster, particle, billboard, video, audio, text_troika, text_canvas, feed';
 const LAYER_KINDS =
-  'image, video, audio, browser, text, feed, frame, cutout, group';
+  'camera_view, scene_include, image, video, audio, browser, text, feed, frame, cutout, group';
 
 /** Canonical shapes for the scene-node `components` bag (flat fields). Surfaced
  *  via lookup_component_schema so create/update_scene_node descriptions stay lean. */
@@ -94,7 +94,7 @@ const COMPONENT_SCHEMAS: Record<string, unknown> = {
     sx: 1,
     sy: 1,
     sz: 1,
-    note: 'position is flat x/y/z (NOT nested), rotation rx/ry/rz (deg), scale sx/sy/sz',
+    note: 'position is flat x/y/z (NOT nested), rotation rx/ry/rz in RADIANS (90° = 1.5708), scale sx/sy/sz',
   },
   light: {
     type: 'light',
@@ -103,9 +103,9 @@ const COMPONENT_SCHEMAS: Record<string, unknown> = {
     intensity: 1,
     castShadow: false,
     shadowMapSize: 1024,
-    shadowBias: 0,
-    shadowNormalBias: 0,
-    shadowCameraSize: 5,
+    shadowBias: -0.0005,
+    shadowNormalBias: 0.02,
+    shadowCameraSize: 10,
     shadowCameraFar: 50,
   },
   camera: {
@@ -936,8 +936,8 @@ export function buildToolSpecs(): ToolSpec[] {
     {
       name: 'list_assets',
       description:
-        'List a project’s asset files. Each entry: {id, name, kind (image/avatar/animation/audio/video/' +
-        'other), mime, url}. The `url` is a real served path (/uploads/…): use it as a scene node’s ' +
+        'List a project’s asset files. Each entry: {id, name, kind (image/model/animation/audio/video/' +
+        'live2d/other), mime, url}. The `url` is a real served path (/uploads/…): use it as a scene node’s ' +
         'filePath, and reference it directly inside a feed layer’s template/css — e.g. ' +
         '`border-image: url(<url>) 30 round` or `background: url(<url>)` for image borders/backgrounds.',
       inputShape: { projectId: z.string() },
@@ -945,19 +945,25 @@ export function buildToolSpecs(): ToolSpec[] {
         const rows = (await c.get(
           `/api/projects/${a.projectId}/assets`
         )) as Array<Record<string, unknown>>;
-        const kindOf = (mime: string): string => {
-          if (mime.startsWith('image/')) return 'image';
-          if (mime.startsWith('audio/')) return 'audio';
-          if (mime.startsWith('video/')) return 'video';
-          if (/gltf|glb|vrm/.test(mime)) return 'avatar';
-          if (/fbx|bvh/.test(mime)) return 'animation';
-          return 'other';
+        // The folder the upload was filed in (routes/shared.ts
+        // SUBFOLDER_BY_EXT, LIVE2D_SUBFOLDER) says what it is; the mime can't
+        // (an FBX is stored as application/octet-stream, a BVH as text/plain).
+        const FOLDER_KIND: Record<string, string> = {
+          avatars: 'model',
+          animations: 'animation',
+          images: 'image',
+          videos: 'video',
+          audio: 'audio',
+          live2d: 'live2d',
         };
+        // stored_path: /uploads/<projectId>/<folder>/…
+        const kindOf = (path: string): string =>
+          FOLDER_KIND[path.split('/')[3] ?? ''] ?? 'other';
         return (Array.isArray(rows) ? rows : []).map((r) => ({
           id: r.id,
           name: r.original_name,
           mime: r.mime_type,
-          kind: kindOf(String(r.mime_type ?? '')),
+          kind: kindOf(String(r.stored_path ?? '')),
           url: r.stored_path,
         }));
       },

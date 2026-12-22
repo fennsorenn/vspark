@@ -137,6 +137,40 @@ describe('MCP server', () => {
     expect(text(listed)).toContain('Hero');
   });
 
+  it('list_assets names each kind by where it was filed (audit 2026-12-22)', async () => {
+    const proj = (await request(app).post('/api/projects').send({ name: 'P' }))
+      .body.data;
+    const up = (name: string, mimeType: string) =>
+      request(app)
+        .post(`/api/projects/${proj.id}/assets`)
+        .send({ name, mimeType, data: Buffer.from('x').toString('base64') });
+    await up('walk.fbx', 'application/octet-stream');
+    await up('idle.bvh', 'text/plain');
+    await up('hero.vrm', 'model/gltf-binary');
+    await up('pic.png', 'image/png');
+    const r = (await mcp.callTool({
+      name: 'list_assets',
+      arguments: { projectId: proj.id },
+    })) as { content: { type: string; text?: string }[] };
+    const rows = JSON.parse(text(r)) as { name: string; kind: string }[];
+    const kind = Object.fromEntries(rows.map((x) => [x.name, x.kind]));
+    expect(kind).toEqual({
+      'walk.fbx': 'animation',
+      'idle.bvh': 'animation',
+      'hero.vrm': 'model',
+      'pic.png': 'image',
+    });
+  });
+
+  it('teaches rotations in radians (audit 2026-12-22)', async () => {
+    const r = (await mcp.callTool({
+      name: 'lookup_component_schema',
+      arguments: { component: 'transform' },
+    })) as { content: { type: string; text?: string }[] };
+    expect(text(r)).toContain('RADIANS');
+    expect(text(r)).not.toMatch(/\(deg\)/);
+  });
+
   it('bootstraps a project from nothing (create_project)', async () => {
     // Every other tool is project-scoped, so without this an MCP-only client
     // (e.g. the stdio bin in Claude Desktop) hits a dead end on a fresh install.
