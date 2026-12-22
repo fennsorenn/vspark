@@ -79,14 +79,19 @@ const node = (over: Partial<StageObject>): StageObject =>
     ...over,
   }) as StageObject;
 
-const setRuntime = (id: string, path: string, value: number | boolean) => {
-  const docId = `scene_node:${id}:${path}`;
+const setRuntime = (
+  id: string,
+  path: string,
+  value: number | boolean,
+  kind: 'scene_node' | 'compose_layer' = 'scene_node'
+) => {
+  const docId = `${kind}:${id}:${path}`;
   testPeer().collection('runtime_override').set(
     docId,
     '',
     {
       id: docId,
-      targetKind: 'scene_node',
+      targetKind: kind,
       targetId: id,
       paramPath: path,
       value,
@@ -423,14 +428,73 @@ describe('compose camera_view layer', () => {
     }
   );
 
+  // What CSS shows the canvas as: the nearest explicit `visibility` from the
+  // canvas up (an explicit 'visible' below a hidden layer would override it).
+  const shownAs = (canvas: HTMLElement): string => {
+    for (let el = canvas.parentElement; el; el = el.parentElement)
+      if (el.style.visibility && el.style.visibility !== 'inherit')
+        return el.style.visibility;
+    return 'visible';
+  };
+
   it('a hidden layer blanks the view and pauses it', () => {
     seedEditor({ nodes: [node({ id: 'cam', kind: 'camera' })] });
     const { getByTestId } = renderLayer(layer({ visible: false }), 'viewer');
-    const canvas = getByTestId('r3f-canvas');
-    const hidden: string[] = [];
-    for (let el = canvas.parentElement; el; el = el.parentElement)
-      hidden.push(el.style.visibility);
-    expect(hidden).toContain('hidden');
+    expect(shownAs(getByTestId('r3f-canvas'))).toBe('hidden');
+    expect(frameBudgetActive.at(-1)).toBe(false);
+  });
+
+  it('a layer a graph hides blanks the view and pauses it', () => {
+    seedEditor({ nodes: [node({ id: 'cam', kind: 'camera' })] });
+    setRuntime('cv', 'visible', false, 'compose_layer');
+    const { getByTestId } = renderLayer(layer(), 'viewer');
+    expect(shownAs(getByTestId('r3f-canvas'))).toBe('hidden');
+    expect(frameBudgetActive.at(-1)).toBe(false);
+  });
+
+  it.each([true, false])(
+    'a camera_view inside a group layer follows the group (group shown: %s)',
+    (groupShown) => {
+      seedEditor({ nodes: [node({ id: 'cam', kind: 'camera' })] });
+      const { getByTestId } = renderWithProviders(
+        <ComposeLayerStack
+          layers={[
+            layer({
+              id: 'grp',
+              kind: 'group',
+              cameraNodeId: null,
+              visible: groupShown,
+            }),
+            layer({ parentId: 'grp' }),
+          ]}
+          assets={[]}
+          mode="viewer"
+          includeChain={['cs1']}
+        />
+      );
+      expect(shownAs(getByTestId('r3f-canvas'))).toBe(
+        groupShown ? 'visible' : 'hidden'
+      );
+      expect(frameBudgetActive.at(-1)).toBe(groupShown);
+    }
+  );
+
+  it('a camera_view in an included compose scene blanks with the include layer', () => {
+    seedEditor({
+      nodes: [node({ id: 'cam', kind: 'camera' })],
+      composeLayers: [layer({ rootComposeSceneId: 'cs2' })],
+    });
+    const { getByTestId } = renderLayer(
+      layer({
+        id: 'inc',
+        kind: 'scene_include',
+        cameraNodeId: null,
+        config: { includeSceneId: 'cs2' },
+        visible: false,
+      }),
+      'viewer'
+    );
+    expect(shownAs(getByTestId('r3f-canvas'))).toBe('hidden');
     expect(frameBudgetActive.at(-1)).toBe(false);
   });
 });
