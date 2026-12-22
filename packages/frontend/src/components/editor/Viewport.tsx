@@ -71,18 +71,8 @@ import html2canvas from 'html2canvas';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { setViewportCapturer } from '../../lib/viewportCapture';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
-import { createRoot, type Root } from 'react-dom/client';
-import { flushSync } from 'react-dom';
 import { compileTemplate } from '../../lib/feedTemplate';
-import {
-  createFeedHost,
-  createRecapture,
-  feedElement,
-  rasterizeFeedHost,
-  scopedFeedCss,
-  watchFeedHost,
-  type Recapture,
-} from '../../lib/feedRaster';
+import { useFeedCanvasTexture } from './feedCanvasTexture';
 import { VRMLoaderPlugin } from '@pixiv/three-vrm';
 import { SpringSettler, settleSpringBones } from './springSettle';
 import type { VRM, VRMHumanBoneName, VRMPose } from '@pixiv/three-vrm';
@@ -5304,10 +5294,6 @@ function TextCanvasNode({ node }: { node: StageObject }) {
  *  renders the htm template into an off-screen React root, and rasterises it with
  *  the shared feed rasteriser (lib/feedRaster.ts) so emotes + arbitrary template
  *  markup composite into WebGL and recordings (like text_canvas). See dev-notes/modules/data-channels.md. */
-/** Shortest time between two captures of a 3D feed (ms) — the tick of the
- *  feed time helpers. */
-const FEED_RECAPTURE_MS = 250;
-
 function FeedCanvasNode({
   node,
   viewerMode,
@@ -5317,10 +5303,6 @@ function FeedCanvasNode({
 }) {
   const outerRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const rootRef = useRef<Root | null>(null);
-  const recaptureRef = useRef<Recapture | null>(null);
-  const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
   const t = useTransformWithOverride(node);
   useApplyOpacity(outerRef, t.opacity);
   const camera = useThree((s) => s.camera);
@@ -5366,122 +5348,21 @@ function FeedCanvasNode({
     [node.id]
   );
 
-  // One-time canvas + texture + off-screen React host. Re-captures mutate the
-  // canvas in place so the CanvasTexture identity stays stable.
-  useEffect(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(planeW * 256));
-    canvas.height = Math.max(1, Math.round(planeH * 256));
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    setTexture(tex);
-
-    const host = createFeedHost({
-      width: canvas.width,
-      height: canvas.height,
-      scopeId,
-      style: { lineHeight: '1.2', wordBreak: 'break-word' },
-    });
-    hostRef.current = host;
-    rootRef.current = createRoot(host);
-
-    // Capture whenever the hidden DOM changes — new inputs, but also the time
-    // helpers (Countdown / Progress tick every 250 ms) and State holds, which
-    // change it on their own. Captures start from the frame loop (useFrame
-    // below), so none starts while the page renders no frames (off-air cap).
-    // The capture work itself runs outside the frame budget's timing, so
-    // createRecapture spaces captures by their measured duration as well as
-    // by FEED_RECAPTURE_MS, one at a time.
-    let disposed = false;
-    const recapture = createRecapture({
-      minIntervalMs: FEED_RECAPTURE_MS,
-      capture: async () => {
-        // skipFonts: system fonts render natively in foreignObject.
-        const rendered = await rasterizeFeedHost(host, {
-          width: canvas.width,
-          height: canvas.height,
-          pixelRatio: 1,
-          skipFonts: true,
-        });
-        if (disposed) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(rendered, 0, 0);
-        tex.needsUpdate = true;
-      },
-    });
-    recaptureRef.current = recapture;
-    const unwatch = watchFeedHost(host, () => recapture.markDirty());
-
-    return () => {
-      disposed = true;
-      unwatch();
-      recapture.dispose();
-      recaptureRef.current = null;
-      // Defer unmount: React forbids unmounting a root synchronously from within
-      // a commit/cleanup phase.
-      const root = rootRef.current;
-      queueMicrotask(() => root?.unmount());
-      host.remove();
-      tex.dispose();
-      hostRef.current = null;
-      rootRef.current = null;
-    };
-  }, [planeW, planeH, scopeId]);
-
-  // Re-render the template into the hidden host whenever data / template /
-  // styling changes; the DOM change schedules a capture. Async because the
-  // CSS asset inlining is.
-  useEffect(() => {
-    const host = hostRef.current;
-    const root = rootRef.current;
-    if (!host || !root) return;
-    let cancelled = false;
-
-    const color = cfg.color ?? '#ffffff';
-    const fontSize = cfg.fontSize ?? 28;
-    const padding = cfg.padding ?? 16;
-    host.style.color = color;
-    host.style.fontSize = `${fontSize}px`;
-    host.style.padding = `${padding}px`;
-    // The look's values as custom properties on the host (the scope root).
-    for (const prop of Array.from(host.style))
-      if (prop.startsWith('--') && !(prop in code.style))
-        host.style.removeProperty(prop);
-    for (const [k, v] of Object.entries(code.style))
-      host.style.setProperty(k, String(v));
-    for (const a of Array.from(host.attributes))
-      if (a.name.startsWith('data-') && a.name !== 'data-feed-scope')
-        host.removeAttribute(a.name);
-    for (const [k, v] of Object.entries(code.data)) host.setAttribute(k, v);
-
-    const draw = async () => {
-      // Inlining is cached, so this is cheap on re-renders.
-      const scopedCss = await scopedFeedCss(css, scopeId);
-      if (cancelled) return;
-      // A bad template renders as nothing (FeedContent swallows the throw) and
-      // retries on the next update.
-      flushSync(() => {
-        root.render(feedElement({ compiled, template, channels, scopedCss }));
-      });
-    };
-    void draw();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    channels,
+  // The canvas texture, its hidden React host and the re-capture.
+  const { texture, recaptureRef } = useFeedCanvasTexture({
+    planeW,
+    planeH,
+    scopeId,
     compiled,
     template,
     css,
-    scopeId,
-    cfg.color,
-    cfg.fontSize,
-    cfg.padding,
-    code.style,
-    code.data,
-  ]);
+    channels,
+    color: cfg.color,
+    fontSize: cfg.fontSize,
+    padding: cfg.padding,
+    style: code.style,
+    data: code.data,
+  });
 
   // Register the node's group so it's selectable and the transform gizmo can
   // attach (like billboard/particle/model flat mounts).

@@ -4,7 +4,7 @@
  * inputs — at most one capture at a time, and no faster than its interval.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 
@@ -26,6 +26,7 @@ import {
   watchFeedHost,
 } from '../src/lib/feedRaster';
 import { captureFeedImage } from '../src/lib/captureFeed';
+import { useFeedCanvasTexture } from '../src/components/editor/feedCanvasTexture';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -193,5 +194,41 @@ describe('captureFeedImage', () => {
       expect.objectContaining({ pixelRatio: 2, width: 40, height: 20 })
     );
     expect(document.querySelector('[data-feed-scope]')).toBeNull();
+  });
+});
+
+describe('useFeedCanvasTexture', () => {
+  it('renders the feed into the new host after a resize', async () => {
+    const template = '<b className="msg">${msg}</b>';
+    const base = {
+      scopeId: 'sz',
+      compiled: compileTemplate(template),
+      template,
+      css: '',
+      channels: { msg: 'hello' },
+      style: {},
+      data: {},
+    };
+    const { result, rerender, unmount } = renderHook(
+      (p: { planeW: number; planeH: number }) =>
+        useFeedCanvasTexture({ ...base, ...p }),
+      { initialProps: { planeW: 1, planeH: 1 } }
+    );
+    const host = () =>
+      document.querySelector<HTMLElement>('[data-feed-scope="sz"]');
+    await waitFor(() =>
+      expect(host()?.querySelector('.msg')?.textContent).toBe('hello')
+    );
+    const first = result.current.texture;
+
+    rerender({ planeW: 2, planeH: 1 });
+    await waitFor(() => expect(host()?.style.width).toBe('512px'));
+    expect(result.current.texture).not.toBe(first);
+    expect(document.querySelectorAll('[data-feed-scope="sz"]')).toHaveLength(1);
+    // Same inputs, new host: the template is rendered into it again.
+    await waitFor(() =>
+      expect(host()?.querySelector('.msg')?.textContent).toBe('hello')
+    );
+    unmount();
   });
 });
