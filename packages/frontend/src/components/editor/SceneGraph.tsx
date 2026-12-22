@@ -24,6 +24,7 @@ import {
   commitNodePatch,
   commitSceneCreate,
   commitSceneDelete,
+  mountedSceneLink,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
 import { ActionsPanel } from './actions/ActionsPanel';
@@ -2574,10 +2575,21 @@ export function SceneGraph() {
   };
 
   const handleDeleteScene = async (scene: (typeof scenes)[number]) => {
+    // A scene mounted from its author is only removed from this project.
+    const mounted = mountedSceneLink(scene.id);
     if (
       !(await confirm({
-        message: t('scenes.confirmDelete', { name: scene.name }),
-        confirmLabel: t('common:actions.delete'),
+        message: mounted
+          ? t('scenes.confirmRemoveMounted', {
+              name: scene.name,
+              author:
+                useConnectionsStore.getState().nameById[mounted.peerId] ??
+                mounted.peerId.slice(0, 8),
+            })
+          : t('scenes.confirmDelete', { name: scene.name }),
+        confirmLabel: mounted
+          ? t('scenes.removeMounted')
+          : t('common:actions.delete'),
         danger: true,
       }))
     )

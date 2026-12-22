@@ -22,6 +22,7 @@ export type {
   RequestOutcome,
   Selector,
   TxOp,
+  TxVerdict,
   WriteHandle,
   WriteOpts,
   WriteOutcome,
@@ -56,6 +57,7 @@ export type {
   SubOkMsg,
   SubscriptionRequest,
   TxMsg,
+  EvictMsg,
 } from './wire.js';
 export {
   BlobError,

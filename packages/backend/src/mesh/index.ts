@@ -32,7 +32,7 @@ import {
   type Collection,
   type HLC,
   type MeshPeer,
-  type TxOp,
+  type CollectionConfig,
 } from '@vspark/mesh';
 import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -117,7 +117,7 @@ import { validateFeedConfig } from '@vspark/shared/feedValidation';
 import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
 import { isClientParticipant, participantServer } from '@vspark/shared/sync';
-import { isMountedHere, unlinkCollabScene } from './collab.js';
+import { isMountedHere, resetMeshCollab, unlinkCollabScene } from './collab.js';
 import { MODELS } from '@vspark/shared/models';
 import {
   AUDIO_MODES,
@@ -160,8 +160,9 @@ interface RtypeBinding {
   /** Sees each set of committed writes before any of it is applied or
    *  passed on — a tab's batch arrives as one set (mesh `tx`), a local
    *  `removeTree` is one set, any other write a set of one. See
-   *  `CollectionConfig.beforeTx` in @vspark/mesh. Throw to refuse the set. */
-  beforeTx?: (ops: readonly TxOp[]) => void;
+   *  `CollectionConfig.beforeTx` in @vspark/mesh. Throw to refuse the set;
+   *  `tx.evict(rootId)` evicts a subtree instead of writing to it. */
+  beforeTx?: CollectionConfig<Dto>['beforeTx'];
   /** Hand `onSaved` the document as it was persisted before this write (read
    *  back from SQLite ahead of the save; undefined on a create). For side
    *  effects that depend on what changed rather than on the new state alone. */
@@ -225,20 +226,26 @@ const BINDINGS: RtypeBinding[] = [
   {
     rtype: 'scene_node',
     clients: TAB_AUTHORED,
-    // Deleting a scene we mounted deletes our copy only: its collab link
-    // ends first, before any of the removal is applied or passed on. A tab's
-    // delete arrives as one set (children first, the root last), so the
-    // root is seen while nothing has moved yet. A removal from anyone else
-    // (the author) is the author's to make, and ends the link afterwards.
-    beforeTx: (ops) => {
+    // Deleting a scene we mounted removes it from this project only
+    // (**Decided**, user 2026-12-22, audit P#1): its collab link ends, and
+    // the set's removes inside the scene become an eviction — our rows and
+    // replica documents go, with no tombstones and nothing sent to the
+    // author. The author's grant and offer stay, so it can be mounted again.
+    // A tab's delete arrives as one set (children first, the root last), so
+    // the root is seen while nothing has moved yet. A removal from anyone
+    // else (the author) is the author's to make, and ends the link
+    // afterwards (onRemoved).
+    beforeTx: (ops, tx) => {
       for (const o of ops)
         if (
           o.rtype === 'scene_node' &&
           o.op === 'remove' &&
           isOurs(o.origin) &&
           isMountedHere(o.id)
-        )
+        ) {
           unlinkCollabScene(_peer, o.id);
+          tx.evict(o.id);
+        }
     },
     onRemoving: (id) => {
       clearOverridesOf('scene_node')(id);
@@ -981,6 +988,7 @@ export function resetBackendMesh(): void {
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetMeshSpawns();
+  resetMeshCollab();
   resetAudioOutput();
   resetVideoOutput();
 }
@@ -1034,7 +1042,18 @@ function bindCollection(
     const key = `${b.rtype}:${c.id}`;
     applyingFromMesh.add(key);
     try {
-      if (c.op === 'remove') {
+      if (c.op === 'remove' && c.evicted) {
+        // Evicted (MeshPeer.evict): the peer drops the whole subtree itself,
+        // children first; the document lives on where it is decided, so no
+        // tombstone — and none left over from before.
+        b.onRemoving?.(c.id);
+        clearStatusOf(c.id);
+        if (b.persists && !rowExists(b.table, c.id)) return;
+        r.remove?.(c.id);
+        clearTombstone(b.rtype, c.id);
+        sync.document.remove(b.rtype, c.id);
+        b.onRemoved?.(c.id);
+      } else if (c.op === 'remove') {
         b.onRemoving?.(c.id);
         // Dependents first, while their rows still exist: a node's behaviors,
         // effects, clips and graphs go through their collections (each with a

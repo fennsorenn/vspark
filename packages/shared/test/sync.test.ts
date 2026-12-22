@@ -202,6 +202,35 @@ describe('subscriptions', () => {
     ...over,
   });
 
+  it('descendantsOnly covers what is below the entity, not the entity', () => {
+    const isDesc: IsDescendant = (_rt, child, anc) =>
+      (child === 'kid' || child === 'parent') && anc === 'parent';
+    const inside = grant({
+      entityId: 'parent',
+      includeDescendants: true,
+      descendantsOnly: true,
+      rights: { delete: true, read: true },
+    });
+    expect(grantAllows(inside, 'scene_node:kid', 'delete', isDesc)).toBe(true);
+    expect(grantAllows(inside, 'scene_node:parent', 'delete', isDesc)).toBe(
+      false
+    );
+    // Only meaningful with includeDescendants: alone it is the exact entity.
+    const exact = grant({ entityId: 'parent', descendantsOnly: true });
+    expect(grantAllows(exact, 'scene_node:parent', 'read', isDesc)).toBe(true);
+    // A subscription to the entity itself isn't covered; one below it is.
+    expect(
+      grantCoversSubscription(
+        inside,
+        sub({ entityId: 'parent', includeDescendants: true }),
+        isDesc
+      )
+    ).toBe(false);
+    expect(
+      grantCoversSubscription(inside, sub({ entityId: 'kid' }), isDesc)
+    ).toBe(true);
+  });
+
   it('grantCoversSubscription requires read + entity + path containment', () => {
     expect(grantCoversSubscription(grant(), sub(), noDesc)).toBe(true);
     // no read right

@@ -115,6 +115,11 @@ restocked on (re)subscribe.
 > The scene is still persisted and co-edited in both projects; while the author
 > is offline it is read-only for the mounting peer, and working on it without
 > the author is what a local copy is for (planned).
+>
+> **Decided by the user, 2026-12-22 (audit P#1):** the grant keeps full rights
+> inside the scene and gives only read + update on the scene root; deleting a
+> mounted scene removes it from the mounting peer's project only (see
+> [multiplayer.md](multiplayer.md#deleting-a-collab-scene)).
 
 This principle no longer carries principle 2, which is the job it was originally
 written for. The field rewriting existed to force a foreign tree into the local
@@ -657,6 +662,12 @@ behalf. It never subscribes to another tab of its own server: those meet through
 the server. The set of sources follows grants and links as they change
 (`reconcileInterest`), and the caller keeps one handle throughout, across
 reconnects. `subscribe()` resolves when the first source has sent its snapshot.
+`subscribe(sub, { signal })` ends the interest when the `AbortSignal` aborts,
+also while it still waits for its first source (the handle only exists once
+the promise resolves): a snapshot that arrives later is not applied, and the
+promise resolves with the ended handle. The collab link uses it for a mounted
+scene removed while its author is offline
+(`packages/mesh/test/subscribeSignal.test.ts`).
 
 A peer learns its sources from **grant delivery**: when a link comes up, and on
 every change, each peer sends the other a `grants` message (`GrantsMsg` in
@@ -855,7 +866,9 @@ Implements principle 9's whitelist (`packages/mesh/src/grants.ts`, wired in
 
 **Shape.** A `Grant` (from `@vspark/shared/sync`) gives one `grantee` rights
 (`read` / `update` / `create` / `delete`) on `entityRtype × entityId` (optionally
-`includeDescendants` through the containment index) `× pathPrefix`. A
+`includeDescendants` through the containment index, and with
+`descendantsOnly` only what is below the entity, not the entity itself —
+`grantSelects` in `@vspark/shared/sync`) `× pathPrefix`. A
 participant's access is the union of every grant that names it, its server
 (`participantServer`) or `'*'` (`granteeCandidates`). There are no deny rules,
 and nothing is reachable without a grant. API: `peer.grants.grant(g) → gid`,
@@ -879,9 +892,17 @@ concern by [grant delivery](#subscriptions-and-grant-delivery).
   `runtime_variable`, `spawn`) get `{ read: true }` where they are created.
   `node_stream` gets none — it is server-to-server only. There is no
   blanket grant and no collection flag standing in for one.
-- Collab scenes (`mesh/collab.ts`): the author grants the mounting peer RUCD on
-  the scene subtree, one way. Object shares (`mesh/shares.ts`): the owner
-  mirrors each share grant.
+- Collab scenes (`mesh/collab.ts` `collabSceneGrants`): the author grants the
+  mounting peer, one way, read + update on the scene root and everything in
+  it, and create + delete on everything inside it (`descendantsOnly`), so not
+  on the root. **Decided** (user, 2026-12-22, audit P#1). Object shares
+  (`mesh/shares.ts`): the owner mirrors each share grant; a share of a scene
+  root stores update without create/delete (`addShare`; migration 072
+  narrowed the stored ones).
+- A peer that predates `descendantsOnly` reads such a grant as covering the
+  entity too, so an older collaborator may still send a remove of the scene
+  root; the author evaluates its own grants and refuses it (`denied`).
+  Removes inside the scene are accepted.
 
 **Reads are projected at one egress point.** Every message a peer sends goes
 through `MeshPeer.transmit` → `egress`, which cuts it down to what the recipient
@@ -1206,6 +1227,43 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
   arrives alone (a set of one), for each local committed write (a set of
   one), and for a local `removeTree`, which shows its whole removal once
   before removing anything. Hydration (`put`) skips it.
+- **Evicting instead of writing.** A hook gets a second argument, `tx`
+  (`TxVerdict` in `collection.ts`): `tx.evict(rootId)` makes the set's
+  writes to documents in that subtree (as the index places them before the
+  set) not happen — not applied, relayed or forwarded to whoever decides
+  them; each writer gets `acked` — and the subtree is evicted (next
+  section). The set's other writes go through as usual. Used by the
+  `scene_node` binding for a mounted collab scene's delete. Tests:
+  `packages/mesh/test/evict.test.ts`.
+
+## Evicting a subtree (`MeshPeer.evict`)
+
+`peer.evict(rootId)` drops a subtree from this peer's replica without
+removing it anywhere: every document at or under `rootId` (cross-type,
+children first) loses its document, stamps, overlays, parked patches and
+tombstone, and its containment-index entry. Nothing is sent toward whoever
+decides those documents, so they live on there, and a later subscription or
+mount brings them back with no tombstone here to out-stamp them.
+
+- Observers get a `remove` change with `evicted: true` and no stamp. The
+  persistence taps get it too: the backend tap deletes the row, clears any
+  persisted tombstone, and writes none (`mesh/index.ts` `bindCollection`).
+- The peer's own participants (its tabs) that announced the `evict`
+  capability (`caps: ['tx', 'evict']`) get `EvictMsg { t: 'evict', docs:
+  {rtype, id}[] }` and evict the same documents — including any tombstone a
+  tab's own optimistic remove left. A peer accepts it only from its own
+  server.
+- Undo history is left alone; a caller that evicts something the user
+  deleted records its own undo step (see
+  [multiplayer.md](multiplayer.md#deleting-a-collab-scene)).
+- Current behaviour (inferred, not decided): a write from the deciding peer
+  that was already on its way when the subscription ended can still land
+  after the eviction and re-create that one document locally.
+- Current behaviour (inferred, not decided): `EvictMsg` reaches only the
+  tabs linked at that moment. A tab that is disconnected during the eviction
+  keeps the documents after it reconnects — the server holds neither them
+  nor a tombstone, and a snapshot does not remove what it doesn't list — and
+  its later writes to them are acked but applied nowhere. Open.
 
 Current behaviour worth knowing (descriptive, not decided):
 
@@ -1233,8 +1291,9 @@ Current behaviour worth knowing (descriptive, not decided):
   hook did when the write is refused after it ran (a persistence-tap
   failure; on a local write, `authority-offline` or `denied`; a refusal by
   the deciding peer the write was forwarded to). A hook with side effects
-  that can't be reversed (the `scene_node` collab unlink) relies on the
-  write going through.
+  that can't be reversed relies on the write going through. The `scene_node`
+  collab unlink evicts the scene in the same hook, so those writes are acked
+  here and never reach a peer that could refuse them.
 
 ## Structural writes — a subtree delete must remove descendants explicitly
 
@@ -1341,8 +1400,8 @@ collection as its hook (see
 [Writes that travel together](#writes-that-travel-together-tx)). The
 `scene_node` binding uses it for collab scenes: a removal of a scene root this
 server mounted, made here or by one of its tabs, ends the collab link
-(`unlinkCollabScene` in `mesh/collab.ts`) before any of the removal is
-applied. Its `onRemoved` ends the link of a scene this server mounted whose
+(`unlinkCollabScene` in `mesh/collab.ts`) and evicts the scene
+(`tx.evict`) instead of removing it. Its `onRemoved` ends the link of a scene this server mounted whose
 root was removed by its author, deferred past the send; a scene this server
 authors keeps its links when deleted, so an undo reaches its peers again. See
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene).

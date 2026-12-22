@@ -222,9 +222,19 @@ export interface TxMsg {
   ops: OpEnvelope[];
 }
 
+/** Server → its own participants: drop these documents from your replica,
+ *  without a removal — no tombstone, nothing written back (see
+ *  `MeshPeer.evict`). Accepted only from the receiver's own server, and sent
+ *  only to a participant that announced the `evict` capability. */
+export interface EvictMsg {
+  t: 'evict';
+  docs: { rtype: string; id: string }[];
+}
+
 /** What the sender's mesh understands beyond the base protocol, sent first
  *  on every new link. A peer that sends none (an older one) gets only the
- *  base messages; an older peer ignores this message. Known: `'tx'`. */
+ *  base messages; an older peer ignores this message. Known: `'tx'`,
+ *  `'evict'`. */
 export interface CapsMsg {
   t: 'caps';
   caps: string[];
@@ -232,6 +242,7 @@ export interface CapsMsg {
 
 export type MeshMessage =
   | TxMsg
+  | EvictMsg
   | CapsMsg
   | BlobGetMsg
   | BlobMoreMsg

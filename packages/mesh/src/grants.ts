@@ -21,6 +21,7 @@
 import {
   grantAllows,
   granteeCandidates,
+  grantSelects,
   pathCovers,
   type Grant,
   type IsDescendant,
@@ -47,12 +48,7 @@ export function grantSelectsEntity(
   id: string,
   isDescendant: IsDescendant
 ): boolean {
-  if (g.entityRtype !== '*' && g.entityRtype !== rtype) return false;
-  return (
-    g.entityId === '*' ||
-    g.entityId === id ||
-    (g.includeDescendants && isDescendant(rtype, id, g.entityId))
-  );
+  return grantSelects(g, rtype, id, isDescendant);
 }
 
 /** The parts of entity (rtype, id) that `grants` can read. */
@@ -143,11 +139,15 @@ export function grantOverlapsSubscription(
     g.entityRtype !== sub.entityRtype
   )
     return false;
+  // A descendants-only grant still overlaps a subscription to its entity's
+  // subtree: what is below the entity is in both.
   const entityOverlap =
     g.entityId === '*' ||
     sub.entityId === '*' ||
-    g.entityId === sub.entityId ||
+    (g.entityId === sub.entityId &&
+      (!g.descendantsOnly || sub.includeDescendants)) ||
     (g.includeDescendants &&
+      g.entityId !== sub.entityId &&
       isDescendant(sub.entityRtype, sub.entityId, g.entityId)) ||
     (sub.includeDescendants &&
       isDescendant(g.entityRtype, g.entityId, sub.entityId));
