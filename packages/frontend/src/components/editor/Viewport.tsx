@@ -108,6 +108,7 @@ import { meshBatch } from '../../mesh/peer';
 import { topmostIds } from '../../store/listSelection';
 import { parentIn } from '../../mesh/elementBatch';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
+import { aimLightAtLocalTarget, createLocalLightTarget } from './lightAim';
 
 import type { AnimEntry } from '../../animRegistry';
 import {
@@ -3895,6 +3896,16 @@ function LightNode({
   const shadowCameraSize = lc?.shadowCameraSize ?? 10; // directional ortho half-extent
   const shadowCameraFar = lc?.shadowCameraFar ?? 50;
 
+  // Directional and spot lights aim at this object, one unit along the
+  // group's local -Z, so they follow the node's rotation (see lightAim.ts).
+  const lightTarget = useMemo(() => createLocalLightTarget(), []);
+  const aimRef = useCallback(
+    (light: THREE.DirectionalLight | THREE.SpotLight | null) => {
+      if (light) aimLightAtLocalTarget(light, lightTarget);
+    },
+    [lightTarget]
+  );
+
   useEffect(() => {
     if (!groupRef.current) return;
     return registerNodeGroup(node.id, groupRef.current);
@@ -3906,6 +3917,7 @@ function LightNode({
       position={[t.x, t.y, t.z]}
       rotation={[t.rx, t.ry, t.rz]}
     >
+      <primitive object={lightTarget} />
       {lightType === 'point' && (
         <pointLight
           color={color}
@@ -3921,6 +3933,7 @@ function LightNode({
       )}
       {lightType === 'directional' && (
         <directionalLight
+          ref={aimRef}
           color={color}
           intensity={intensity}
           castShadow={castShadow}
@@ -3941,6 +3954,7 @@ function LightNode({
       )}
       {lightType === 'spot' && (
         <spotLight
+          ref={aimRef}
           color={color}
           intensity={intensity}
           castShadow={castShadow}
