@@ -1189,6 +1189,10 @@ export function ComposeLayerStack({
     layers.find((l) => l.kind === 'compose_scene')?.id ??
     layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
   const sceneRow = useComposeScenes().find((l) => l.id === sceneId);
+  const sceneColours = useMemo(
+    () => colourChoiceOf(sceneRow?.config),
+    [sceneRow?.config]
+  );
   const siblings = (
     <Siblings
       list={roots}
@@ -1215,9 +1219,7 @@ export function ComposeLayerStack({
       {/* The scene's colour set (an included scene without one inherits
           the including scene's). */}
       <SourcePictures projectId={sceneRow?.projectId ?? layers[0]?.projectId}>
-        <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
-          {siblings}
-        </InheritColours>
+        <InheritColours choice={sceneColours}>{siblings}</InheritColours>
       </SourcePictures>
     </div>
   );

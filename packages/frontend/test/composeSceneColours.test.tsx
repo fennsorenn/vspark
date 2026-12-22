@@ -9,7 +9,8 @@ import { seedEditor } from './helpers/mesh';
 import type { ComposeLayerRecord } from '../src/api/client';
 
 // Record the inherited choice on the DOM, so the test can see which choice
-// wraps a layer.
+// wraps a layer, and every choice passed in, so it can see their identity.
+const seen = vi.hoisted(() => [] as unknown[]);
 vi.mock('../src/components/looks/colourSets', async (orig) => ({
   ...(await orig<typeof import('../src/components/looks/colourSets')>()),
   InheritColours: ({
@@ -18,7 +19,10 @@ vi.mock('../src/components/looks/colourSets', async (orig) => ({
   }: {
     choice: { id?: string | null } | null;
     children: ReactNode;
-  }) => <div data-inherit={choice?.id ?? ''}>{children}</div>,
+  }) => {
+    seen.push(choice);
+    return <div data-inherit={choice?.id ?? ''}>{children}</div>;
+  },
 }));
 
 const { ComposeLayerStack } =
@@ -73,5 +77,30 @@ describe('compose scene colours', () => {
     expect(layer!.closest('[data-inherit]')?.getAttribute('data-inherit')).toBe(
       'red'
     );
+  });
+
+  it('the scene’s choice keeps its identity across stack renders', () => {
+    const scene = row('cs1', 'compose_scene', {
+      rootComposeSceneId: null,
+      config: { colours: { id: 'red' } },
+    });
+    const text = row('t1', 'text', {
+      parentId: 'cs1',
+      config: { content: 'hi' },
+    });
+    seedEditor({
+      projectId: 'p1',
+      composeScenes: [scene],
+      composeLayers: [text],
+    });
+    const r = renderWithProviders(
+      <ComposeLayerStack layers={[text]} assets={[]} />
+    );
+    const first = seen.at(-1);
+    expect(first).toMatchObject({ id: 'red' });
+    seen.length = 0;
+    r.rerender(<ComposeLayerStack layers={[{ ...text }]} assets={[]} />);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.at(-1)).toBe(first);
   });
 });
