@@ -2,6 +2,7 @@ import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
 import {
   behaviorContextConfig,
+  liveBehaviorConfig,
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
@@ -128,7 +129,8 @@ export class ManualCalibrationManager {
     const active = new Set<string>();
     for (const c of comps) {
       if (c.kind !== 'manual_calibration' || !c.enabled) continue;
-      const { _nodeState: saved, ...liveConfig } = c.config;
+      const saved = c.config._nodeState;
+      const liveConfig = liveBehaviorConfig(c.config);
       // Restore persisted node state.
       const stateMap = this.nodeStates.get(c.id) ?? new Map<string, unknown>();
       for (const [nid, st] of Object.entries(
@@ -159,8 +161,7 @@ export class ManualCalibrationManager {
     // Hot-apply config updates (per-bone calibration reads config live).
     for (const c of comps) {
       if (active.has(c.id)) {
-        const { _nodeState: _saved, ...liveConfig } = c.config;
-        this.behaviorConfigs.set(c.id, liveConfig);
+        this.behaviorConfigs.set(c.id, liveBehaviorConfig(c.config));
         this.behaviorNodeIds.set(c.id, c.nodeId);
       }
     }

@@ -8,6 +8,7 @@
  * difference. `_nodeState` is left out: the graph writes it itself.
  */
 import type { SignalGraph } from '../signal/engine.js';
+import { liveBehaviorConfig } from './storedGraph.js';
 
 const lastSeen = new WeakMap<SignalGraph, string>();
 
@@ -16,8 +17,7 @@ export function noticeConfig(
   config: Record<string, unknown>
 ): void {
   if (!graph) return;
-  const { _nodeState: _ignored, ...live } = config;
-  const key = JSON.stringify(live);
+  const key = JSON.stringify(liveBehaviorConfig(config));
   const prev = lastSeen.get(graph);
   lastSeen.set(graph, key);
   if (prev !== undefined && prev !== key) graph.configChanged();

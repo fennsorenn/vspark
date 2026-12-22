@@ -6,6 +6,7 @@ import { getDb } from '../../db/index.js';
 import { BehaviorKind } from '../decorator.js';
 import {
   behaviorContextConfig,
+  liveBehaviorConfig,
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
@@ -150,7 +151,8 @@ export class LipsyncManager {
     const active = new Set<string>();
     for (const c of comps) {
       if (c.kind !== 'lipsync_processor' || !c.enabled) continue;
-      const { _nodeState: saved, ...liveConfig } = c.config;
+      const saved = c.config._nodeState;
+      const liveConfig = liveBehaviorConfig(c.config);
       const stateMap = this.nodeStates.get(c.id) ?? new Map<string, unknown>();
       for (const [nid, st] of Object.entries(
         (saved ?? {}) as Record<string, unknown>
@@ -179,9 +181,9 @@ export class LipsyncManager {
     }
     for (const c of comps) {
       if (active.has(c.id)) {
-        this.configs.set(c.id, c.config);
+        this.configs.set(c.id, liveBehaviorConfig(c.config));
         this.nodeIds.set(c.id, c.nodeId);
-        this._syncCapture(c.id, c.config);
+        this._syncCapture(c.id, liveBehaviorConfig(c.config));
       }
     }
   }

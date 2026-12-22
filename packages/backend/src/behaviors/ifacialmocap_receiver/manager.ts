@@ -9,6 +9,7 @@ import { broadcastBus } from '../../broadcast/bus.js';
 import { HEAD_CALIB_BONES } from './graph.js';
 import {
   behaviorContextConfig,
+  liveBehaviorConfig,
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
@@ -198,7 +199,7 @@ export class IFacialMocapManager {
         stateMap.set(nid, st);
       this.nodeStates.set(c.id, stateMap);
       // Strip _nodeState from the live config so nodes don't see it.
-      const { _nodeState: _removed, ...liveConfig } = c.config;
+      const liveConfig = liveBehaviorConfig(c.config);
       this.behaviorConfigs.set(c.id, liveConfig);
       this.behaviorNodeIds.set(c.id, c.nodeId);
       this.start(c.id);
@@ -220,7 +221,7 @@ export class IFacialMocapManager {
     // Hot-apply config + nodeId updates to running receivers.
     for (const c of comps) {
       if (active.has(c.id)) {
-        this.behaviorConfigs.set(c.id, c.config);
+        this.behaviorConfigs.set(c.id, liveBehaviorConfig(c.config));
         this.behaviorNodeIds.set(c.id, c.nodeId);
       }
     }

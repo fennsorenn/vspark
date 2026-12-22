@@ -8,6 +8,7 @@ import { initBlendshapesBroadcast } from '../../signal/nodes/blendshapes_broadca
 import { broadcastBus } from '../../broadcast/bus.js';
 import {
   behaviorContextConfig,
+  liveBehaviorConfig,
   behaviorDescriptorToRun,
   programChanged,
 } from '../storedGraph.js';
@@ -281,7 +282,7 @@ export class VmcManager {
         stateMap.set(nid, st);
       this.nodeStates.set(c.id, stateMap);
       // Strip _nodeState from the live config so nodes don't see it.
-      const { _nodeState: _removed, ...liveConfig } = c.config;
+      const liveConfig = liveBehaviorConfig(c.config);
       this.behaviorConfigs.set(c.id, liveConfig);
       this.behaviorNodeIds.set(c.id, c.nodeId);
       this.behaviorKinds.set(c.id, c.kind);
@@ -293,7 +294,7 @@ export class VmcManager {
       // The runtime sends to the port the graph's source listens on: both
       // read the behavior's `port` setting.
       if (c.kind === 'learned_tracker')
-        this._applyRuntime(c.id, c.nodeId, c.config, learnedPort(c.config));
+        this._applyRuntime(c.id, c.nodeId, liveConfig, learnedPort(liveConfig));
       // Its stored graph was edited (or reset): rebuild the running one.
       if (
         programChanged(
@@ -312,7 +313,7 @@ export class VmcManager {
     // Hot-apply config + nodeId updates to running receivers.
     for (const c of comps) {
       if (active.has(c.id)) {
-        this.behaviorConfigs.set(c.id, c.config);
+        this.behaviorConfigs.set(c.id, liveBehaviorConfig(c.config));
         this.behaviorNodeIds.set(c.id, c.nodeId);
       }
     }
