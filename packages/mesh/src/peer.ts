@@ -203,6 +203,10 @@ interface OutSub {
   interest: Interest;
   status: 'pending' | 'waiting' | 'active';
   timer?: ReturnType<typeof setTimeout>;
+  /** Our clock when the subscription went out: anything held here with a
+   *  newer stamp changed after it, so the snapshot cannot know about it
+   *  (see dropAbsentRuntime). */
+  sentAt: HLC;
 }
 
 interface InSub {
@@ -549,6 +553,7 @@ export class MeshPeer implements PeerCore {
         sub: interest.sub,
         interest,
         status: 'pending',
+        sentAt: this.clock.tick(),
       };
       leg.timer = setTimeout(
         () => this.dropLeg(leg, true),
@@ -2627,6 +2632,7 @@ export class MeshPeer implements PeerCore {
         continue; // snapshot doc fails validation — skip it
       }
       const v = d.v ?? { t: 0, c: 0, n: senderId };
+      this.yieldStaleRuntime(entry, senderId, col, d);
       const meta = { origin: senderId, channel: col.retainedChannel };
       const applied = (
         change: ReturnType<AnyCollection['applyOp']>,
@@ -2709,9 +2715,137 @@ export class MeshPeer implements PeerCore {
       }
     }
 
+    this.dropAbsentRuntime(entry, senderId, msg);
+
     const interest = entry.interest;
     interest.resolve?.(interest.handle);
     interest.resolve = undefined;
+  }
+
+  /** A snapshot is the source's whole state in the subscription's scope.
+   *  On a document collection (`ack: 'authority'`) its docs and tombstones
+   *  are reconciled by LWW and nothing else happens: a document missing from
+   *  it was never removed, or its tombstone says so. Runtime state (a
+   *  retained channel without authority acks — the `runtime` channel) lives
+   *  only while its author runs and leaves no tombstones when that author
+   *  restarts, so a document we hold that the snapshot lacks is gone at the
+   *  source: drop it here, locally, without a tombstone (a later upsert of
+   *  any stamp brings it back) and without relaying anything.
+   *
+   *  Kept: everything `heldFromSender` says the sender doesn't answer for —
+   *  documents outside the subscription's scope, those the sender is not a
+   *  source for, those this server or its participants wrote, those another
+   *  active subscription leg serves from a different peer, our own presence
+   *  (we publish it again), and anything changed after the subscription
+   *  went out (a write of ours in flight). A runtime document the snapshot
+   *  does carry replaces ours even when ours is stamped newer
+   *  (`yieldStaleRuntime`). **Decided** (user, 2026-12-22), marked for
+   *  observation — see dev-notes/modules/mesh.md "Resubscribe drops runtime
+   *  documents". */
+  private dropAbsentRuntime(
+    entry: OutSub,
+    senderId: string,
+    msg: SubOkMsg
+  ): void {
+    const present = new Set(msg.docs.map((d) => `${d.rtype}\0${d.id}`));
+    const drops: { col: AnyCollection; id: string }[] = [];
+    for (const [rtype, col] of this.collections) {
+      if (!this.isRuntimeIn(entry, col)) continue;
+      for (const id of col.replica.ids()) {
+        if (present.has(`${rtype}\0${id}`)) continue;
+        if (!this.heldFromSender(entry, senderId, col, id)) continue;
+        drops.push({ col, id });
+      }
+    }
+    // Decided before any is dropped: a child's scope can hang off a parent
+    // dropped with it.
+    for (const { col, id } of drops) {
+      this.presenceOwners.delete(`${col.rtype}\0${id}`);
+      col.dropLocal(id, { origin: senderId, channel: col.retainedChannel! });
+    }
+  }
+
+  /** Is `col` runtime state (its retained channel is retained without
+   *  authority acks) that `entry`'s subscription carries? */
+  private isRuntimeIn(entry: OutSub, col: AnyCollection): boolean {
+    const channel = col.retainedChannel;
+    if (!channel) return false;
+    const props = this.channels.get(channel);
+    if (!props?.retained || props.ack) return false;
+    return this.channelOk(entry.sub, channel, col);
+  }
+
+  /** Is our copy of runtime document (col, id) one this peer holds only
+   *  because `senderId` served it — so `senderId`'s snapshot answers for it?
+   *  The caller has checked `isRuntimeIn`. False for documents outside the
+   *  leg's scope, those the sender is no source for, our own (`authoredHere`)
+   *  and our own presence, anything changed after the subscription went out
+   *  (a write of ours in flight), and documents another active leg serves. */
+  private heldFromSender(
+    entry: OutSub,
+    senderId: string,
+    col: AnyCollection,
+    id: string
+  ): boolean {
+    const rtype = col.rtype;
+    const key = makeKey(rtype, id);
+    if (!subscriptionMatches(entry.sub, key, this.index.isDescendant))
+      return false;
+    if (!this.isSourceFor(senderId, rtype, id)) return false;
+    if (this.authoredHere(col, id)) return false;
+    if (this.heldPresence.has(`${rtype}\0${id}`)) return false;
+    const newest = col.replica.newestStamp(id);
+    if (newest && compareHLC(newest, entry.sentAt) > 0) return false;
+    return !this.servedElsewhere(entry, rtype, id);
+  }
+
+  /** Did this server, or one of its own participants, write (col, id)? Its
+   *  root stamp says who created (or last replaced) it. Runtime state lives
+   *  as long as its writer runs, so whatever the source we read from says,
+   *  and whoever decides writes to it — a collab author that granted us a
+   *  write on its scene decides the runtime state our graphs write there —
+   *  our own copy stands. Never true on a participant (a tab): its server
+   *  holds what it wrote, and a tab write in flight is kept by `sentAt`. */
+  private authoredHere(col: AnyCollection, id: string): boolean {
+    if (this.upstream) return false;
+    const n = col.replica.rootStamp(id)?.n;
+    return (
+      n !== undefined && (n === this.id || participantServer(n) === this.id)
+    );
+  }
+
+  /** Before a snapshot document is applied: if it is runtime state we hold
+   *  only from `senderId` and our copy carries a newer stamp than the
+   *  snapshot's, our copy is from before the sender restarted (with a clock
+   *  now behind it) — the snapshot is the sender's whole state, so forget our
+   *  stamps and let it apply. */
+  private yieldStaleRuntime(
+    entry: OutSub,
+    senderId: string,
+    col: AnyCollection,
+    d: SubOkMsg['docs'][number]
+  ): void {
+    if (!col.replica.has(d.id) || !this.isRuntimeIn(entry, col)) return;
+    let snap: HLC = d.v ?? { t: 0, c: 0, n: senderId };
+    for (const pv of Object.values(d.paths ?? {}))
+      if (compareHLC(pv, snap) > 0) snap = pv;
+    const held = col.replica.newestStamp(d.id);
+    if (!held || compareHLC(held, snap) <= 0) return;
+    if (!this.heldFromSender(entry, senderId, col, d.id)) return;
+    col.replica.forgetStamps(d.id);
+  }
+
+  /** Does an active leg to a peer other than `entry`'s cover (rtype, id),
+   *  from a peer that is a source for it? That peer may still hold it. */
+  private servedElsewhere(entry: OutSub, rtype: string, id: string): boolean {
+    const key = makeKey(rtype, id);
+    for (const leg of this.outSubs.values()) {
+      if (leg === entry || leg.peer === entry.peer) continue;
+      if (leg.status !== 'active') continue;
+      if (!subscriptionMatches(leg.sub, key, this.index.isDescendant)) continue;
+      if (this.isSourceFor(leg.peer, rtype, id)) return true;
+    }
+    return false;
   }
 
   // --- acks --------------------------------------------------------------------------------

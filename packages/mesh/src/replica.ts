@@ -53,6 +53,10 @@ export interface AppliedChange<T> {
    *  (`MeshPeer.evict`), not a removal — no stamp, no tombstone; it still
    *  exists wherever it is decided. */
   evicted?: boolean;
+  /** remove only: the document was dropped locally, not removed — no
+   *  tombstone, no stamp, nothing relayed, taps don't run (see
+   *  `Replica.drop`). */
+  dropped?: boolean;
 }
 
 interface ParkedPatch {
@@ -245,6 +249,31 @@ export class Replica<T extends object> {
     this.parked.delete(id);
     this.tombs.set(id, { v, at: Date.now() });
     return { op: 'remove', id, v, ...metaFields(meta) };
+  }
+
+  /** Forget `id` here without a tombstone: the document is gone from this
+   *  replica, nothing records that it was removed, and any later upsert (of
+   *  whatever stamp) brings it back. Used when the source this peer got the
+   *  document from no longer holds it (MeshPeer.dropAbsentRuntime). Null when
+   *  the document isn't here. */
+  drop(id: string, meta: ApplyMeta): AppliedChange<T> | null {
+    if (!this.docs.has(id)) return null;
+    this.docs.delete(id);
+    this.composed.delete(id);
+    this.rootStamps.delete(id);
+    this.pathStamps.delete(id);
+    this.overlays.delete(id);
+    this.parked.delete(id);
+    return { op: 'remove', id, ...metaFields(meta), dropped: true };
+  }
+
+  /** Forget `id`'s stamps (root, fields) but keep its value, so the next
+   *  upsert of any stamp replaces it. Used when the source this peer got a
+   *  runtime document from answers for it with a copy stamped older than
+   *  ours (MeshPeer.yieldStaleRuntime). */
+  forgetStamps(id: string): void {
+    this.rootStamps.delete(id);
+    this.pathStamps.delete(id);
   }
 
   // --- ephemeral writes --------------------------------------------------------
