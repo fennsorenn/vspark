@@ -143,13 +143,17 @@ export function useServerStatus(
 
 /** Every status of one kind, by key. */
 export function useServerStatuses(kind: string): Record<string, StatusDoc> {
-  return useMeshSelector(useCollection<StatusDoc>('server_status'), '**', (c) =>
-    Object.fromEntries(
-      c
-        .all()
-        .filter((d) => d.kind === kind)
-        .map((d) => [d.key, d])
-    )
+  return useMeshSelector(
+    useCollection<StatusDoc>('server_status'),
+    '**',
+    (c) =>
+      Object.fromEntries(
+        c
+          .all()
+          .filter((d) => d.kind === kind)
+          .map((d) => [d.key, d])
+      ),
+    { deps: [kind] }
   );
 }
 
