@@ -243,12 +243,13 @@ const BINDINGS: RtypeBinding[] = [
       clearOverridesOf('scene_node')(id);
       removeCameraViewsOf(id);
     },
-    // A collab scene whose root is gone ends its links here (the author
-    // deleted it, or we deleted one we authored). After what is being sent
-    // has gone out: ending the link revokes the grants that let the removal
-    // reach the peers.
+    // A scene we mounted whose root is gone (its author deleted it: our own
+    // delete ended the link already, in beforeTx) ends its link here. After
+    // what is being sent has gone out: ending the link drops the
+    // subscription that carried the removal. A scene we AUTHOR keeps its
+    // links when deleted, so an undo of the delete reaches its peers again.
     onRemoved: (id) => {
-      if (!isCollabScene(id)) return;
+      if (!isMountedHere(id)) return;
       queueMicrotask(() => {
         if (!rowExists('scene_nodes', id)) unlinkCollabScene(_peer, id);
       });

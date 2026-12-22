@@ -1217,6 +1217,24 @@ Current behaviour worth knowing (descriptive, not decided):
   as it does when the ops arrive one by one.
 - A `tx` refused by a subscriber (not the deciding peer) is dropped whole
   there.
+- All or nothing holds per deciding peer. The check runs against the
+  receiving peer's own state; in step 3 each op goes to whoever decides it.
+  When the ops of one set are decided by different peers (a document this
+  peer decides plus one granted from another server), each deciding peer
+  accepts or refuses its own part: the part decided here can be acked and
+  committed while the part passed on is refused there. Whether to refuse
+  mixed sets, or to hold the local part until the remote part is decided, is
+  open (inferred gap, not decided).
+- On a refusal a forwarder may already have applied the creates of the set.
+  The deciding peer places every create of a refused set in the containment
+  index (not only those checked before the failing op), so the restated
+  removal reaches every subtree subscriber.
+- `beforeTx` runs before the write is decided, and nothing undoes what a
+  hook did when the write is refused after it ran (a persistence-tap
+  failure; on a local write, `authority-offline` or `denied`; a refusal by
+  the deciding peer the write was forwarded to). A hook with side effects
+  that can't be reversed (the `scene_node` collab unlink) relies on the
+  write going through.
 
 ## Structural writes — a subtree delete must remove descendants explicitly
 
@@ -1324,8 +1342,9 @@ collection as its hook (see
 `scene_node` binding uses it for collab scenes: a removal of a scene root this
 server mounted, made here or by one of its tabs, ends the collab link
 (`unlinkCollabScene` in `mesh/collab.ts`) before any of the removal is
-applied. Its `onRemoved` ends the links of a collab scene whose root was
-removed from elsewhere, deferred past the send. See
+applied. Its `onRemoved` ends the link of a scene this server mounted whose
+root was removed by its author, deferred past the send; a scene this server
+authors keeps its links when deleted, so an undo reaches its peers again. See
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene).
 
 All collections are wired identically (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`, `animation_clip`, `scheduled_animation`). A generic `(rtype, id, hlc)` tombstone table replaces the legacy `collab_tombstones`; tombstones are GC'd by age (offline peer may resurrect a deletion — accepted policy).

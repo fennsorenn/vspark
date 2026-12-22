@@ -399,12 +399,18 @@ How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
   `unlinkCollabScene`: our subscription to the author goes, our grants and
   share grants for the scene are revoked, the `collab_scenes` rows go, and
   with them the mount stamp.
-- **A collab scene whose root is removed from elsewhere** (the author deleted
-  it), or one we authored and deleted here: the removal is applied and passed
-  on as usual (our tabs, and — for a scene we author — the peers that mount
-  it, whose copies are removed too), then `onRemoved` calls
-  `unlinkCollabScene`, deferred to a microtask so the removal has gone out
-  before the grants that carry it are revoked.
+- **A scene we mounted, deleted by its author.** The removal is applied and
+  passed on to our tabs, then `onRemoved` calls `unlinkCollabScene`, deferred
+  to a microtask so the removal has gone out before the link is ended.
+- **A scene we author, deleted here** (tab, REST or undo): the removal is
+  applied and passed on as usual — the peers that mount it lose their copies
+  — and the link stays: the `collab_scenes` rows and our grants to those
+  peers are kept, so an undo of the delete re-creates the scene at those
+  peers too. (Inferred, not decided: the rows of a deleted authored scene
+  stay until the scene is unshared.) A mounting peer that is a vspark
+  server ends its own link (and its subscription) when the removal reaches
+  it (previous bullet), so — inferred from the code, not tested — the undo's
+  re-creates no longer reach it there.
 
 **Known gap (open, needs a decision):** on the mounted side, ending the link
 does not stop the removal reaching the author while the author is linked.
@@ -412,7 +418,10 @@ The author's grant on the scene, delivered to us, is what makes the author
 the deciding peer for those documents (`authorityFor`, `grantorOfWrite` in
 `packages/mesh/src/peer.ts`), and only the author can revoke it — so the
 removes are still forwarded to the author and delete the author's scene.
-This was so before the change too, on every path including REST.
+This was so before the change too, on every path including REST. And the
+hook ends the link before the removal is decided: if the removal is then
+refused (by the author it was forwarded to, or `authority-offline` while the
+author is away), the scene stays but is no longer linked.
 
 ## Status
 

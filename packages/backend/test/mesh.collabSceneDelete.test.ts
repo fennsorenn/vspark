@@ -5,8 +5,9 @@
  * root last). The scene_node binding's `beforeTx` hook sees the whole set
  * before any of it is applied or passed on, so for a scene this server
  * MOUNTED it ends the collab link first. A removal that comes from the
- * author ends the link here once it has been applied. The REST route is a
- * plain mesh removal now and takes the same path.
+ * author ends the link here once it has been applied. A scene this server
+ * AUTHORS keeps its links when deleted, so an undo reaches its peers again.
+ * The REST route is a plain mesh removal now and takes the same path.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -218,7 +219,8 @@ describe('deleting a collab scene through the mesh', () => {
     ).toEqual([]);
   });
 
-  it('REST DELETE of a scene we author reaches the peer that mounts it, then ends the link', async () => {
+  /** A scene this server authors, mounted by MOUNTER (subscribed). */
+  async function authoredAndMounted() {
     const sceneId = (
       await request(app)
         .post(`/api/projects/${localProject}/scenes`)
@@ -239,17 +241,51 @@ describe('deleting a collab scene through the mesh', () => {
     });
     await mounter.flush();
     expect(mounted.get(sceneId)).toBeTruthy();
+    const grantsTo = () =>
+      server.grants
+        .list()
+        .filter((g) => g.grantee === peerId && g.entityId === sceneId);
+    return { sceneId, peerId, server, mounter, mounted, grantsTo };
+  }
+
+  it('REST DELETE of a scene we author reaches the peer that mounts it; the link stays', async () => {
+    const { sceneId, peerId, mounter, mounted, grantsTo } =
+      await authoredAndMounted();
 
     const del = await request(app).delete(`/api/scenes/${sceneId}`);
     expect(del.status).toBe(200);
     await mounter.flush();
 
     expect(mounted.get(sceneId)).toBeUndefined();
-    expect(links(sceneId)).toEqual([]);
-    expect(
-      server.grants
-        .list()
-        .filter((g) => g.grantee === peerId && g.entityId === sceneId)
-    ).toEqual([]);
+    expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
+    expect(grantsTo()).toHaveLength(1);
+  });
+
+  it("undo of a tab's delete of a scene we author brings it back at the mounting peer", async () => {
+    const { sceneId, peerId, server, mounter, mounted, grantsTo } =
+      await authoredAndMounted();
+    const tab = attach(makeClientParticipantId(server.id, 'tab'));
+    const tabNodes = tab.peer.collection<Dto>('scene_node');
+    subscribeAll(tab.peer);
+    await tab.flush();
+    expect(tabNodes.get(sceneId)).toBeTruthy();
+    const flush = async () => {
+      for (let i = 0; i < 3; i++) {
+        await tab.flush();
+        await mounter.flush();
+      }
+    };
+
+    const acks = Promise.all(tab.peer.removeTree(sceneId).map((h) => h.ack));
+    await flush();
+    expect((await acks).every((o) => o.status === 'acked')).toBe(true);
+    expect(mounted.get(sceneId)).toBeUndefined();
+
+    expect(tab.peer.undo()).toBe(true);
+    await flush();
+    expect(rowIds(sceneId)).toContain(sceneId);
+    expect(mounted.get(sceneId)).toBeTruthy();
+    expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
+    expect(grantsTo()).toHaveLength(1);
   });
 });

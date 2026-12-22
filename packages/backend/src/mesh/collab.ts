@@ -118,7 +118,7 @@ export function initMeshCollab(peer: MeshPeer): void {
  *  subscriptions for it (so what we do to it next no longer reaches those
  *  peers), and remove its collab_scenes rows. Idempotent. Run before a scene
  *  we mounted is deleted here (scene_node `beforeTx`, mesh/index.ts) and
- *  after a collab scene's root is gone (its author deleted it, or we did). */
+ *  after its author deleted it (scene_node `onRemoved`). */
 export function unlinkCollabScene(
   peer: MeshPeer | null,
   sceneId: string
