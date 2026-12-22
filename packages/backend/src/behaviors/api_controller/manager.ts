@@ -263,9 +263,12 @@ export class ApiControllerManager {
   /** Project the resolved queue onto the avatar's scheduled_animation timeline
    *  (the synced, clock-anchored playback model that drives playback). Replaces
    *  this avatar's entries: each clip gets a startEpoch from the running
-   *  duration sum, and the final clip loops when loopMode holds/loops it. The
-   *  in-memory queue/startedAt on BehaviorState is kept only for the REST
-   *  `/state` status read. See dev-notes/plans/avatar-animation.md. */
+   *  duration sum. loopMode 'last' loops the final clip; loopMode 'queue'
+   *  stamps every entry with the cycle (cycleStart = the first pass's start,
+   *  cycleMs = one pass's length) and each reader places the entry in the
+   *  current pass by `(now - cycleStart) mod cycleMs` — no timer rewrites the
+   *  timeline. The in-memory queue/startedAt on BehaviorState is kept only for
+   *  the REST `/state` status read. See dev-notes/plans/avatar-animation.md. */
   private _writeSchedule(
     avatarNodeId: string,
     clips: ApiAnimationQueueEntry[],
@@ -279,10 +282,21 @@ export class ApiControllerManager {
       if ((doc as { avatarNodeId?: string }).avatarNodeId === avatarNodeId)
         void col.remove((doc as { id: string }).id).ack;
     if (clips.length === 0 || startedAt == null) return;
+    const lengthsMs = clips.map((c) => Math.max(0.001, c.duration) * 1000);
+    const cycle =
+      loopMode === 'queue'
+        ? {
+            cycleStart: Math.round(startedAt),
+            cycleMs: Math.max(
+              1,
+              Math.round(lengthsMs.reduce((a, b) => a + b, 0))
+            ),
+          }
+        : { cycleStart: null, cycleMs: null };
     let epoch = startedAt;
     clips.forEach((c, i) => {
       const isLast = i === clips.length - 1;
-      const loop = isLast && (loopMode === 'last' || loopMode === 'queue');
+      const loop = isLast && loopMode === 'last';
       const id = randomUUID();
       void col.set(id, '', {
         id,
@@ -291,8 +305,9 @@ export class ApiControllerManager {
         startEpoch: Math.round(epoch),
         speed: 1,
         loop,
+        ...cycle,
       }).ack;
-      epoch += Math.max(0.001, c.duration) * 1000;
+      epoch += lengthsMs[i];
     });
   }
 

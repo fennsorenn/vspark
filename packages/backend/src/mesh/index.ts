@@ -426,9 +426,9 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'scheduled_animation',
     clients: TAB_READ_DELETE,
     table: 'scheduled_animations',
-    // startEpoch is anchored on the writer's clock: the shared declaration
-    // lists it as a clock field, and the mesh translates it onto ours as it
-    // arrives, so our tabs read it against their clocks like a locally
+    // startEpoch and cycleStart are anchored on the writer's clock: the shared
+    // declaration lists them as clock fields, and the mesh translates them
+    // onto ours as they arrive, so our tabs read it against their clocks like a locally
     // authored timeline.
     persists: (d) => rowExists('scene_nodes', d.avatarNodeId),
   },
