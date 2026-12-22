@@ -3992,7 +3992,7 @@ function CameraNode({ node }: { node: StageObject }) {
   }, [node.id]);
 
   const near = cc?.near ?? 0.1;
-  const far = cc?.far ?? 100;
+  const far = cc?.far ?? 1000;
   const fov = cc?.fov ?? 50;
   const projection = cc?.projection ?? 'perspective';
   const orthoSize = cc?.orthoSize ?? 2;

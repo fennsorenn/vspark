@@ -139,6 +139,26 @@
     "api_controller": {
       "label": "API Controller",
       "description": "Drives the avatar via REST: set/queue animations and blendshape expressions."
+    },
+    "vmc_receiver_2d": {
+      "label": "VMC Receiver (2D)",
+      "description": "Drives a 2D puppet from VMC head pose + ARKit blendshapes. Same VMC ingest as the 3D receiver, minus the skeleton-based arm IK."
+    },
+    "manual_calibration": {
+      "label": "Manual Calibration",
+      "description": "Manually calibrate the pose: per bone, a multiplier and offset per axis. Multiplier scales how far a rotation travels; offset shifts the neutral 0."
+    },
+    "pose_stylizer": {
+      "label": "Stylized Tracking",
+      "description": "Post-processes tracking into stylized motion: a few drivers (head, torso, arms) are read off the performance and fanned back out across the whole body, the way a 2D avatar is rigged. Pick whether the body follows the head or twists against it. Adds follow-through and keeps tracking glitches from producing broken poses."
+    },
+    "blendshape_limiter": {
+      "label": "Expression Limits",
+      "description": "Stops expressions from stacking into broken faces: exclusive groups let only the strongest of a set of competing expressions through, and clamp rules cap shapes like mouth-open or eye-close while an expression such as joy is active."
+    },
+    "emotion_detection": {
+      "label": "Emotion Detection",
+      "description": "Drives the avatar's emotion expressions from the face tracking, calibrated on your own face: record a few seconds of each emotion, and the avatar shows them as strongly as you do. Replaces the fixed emotion rows of the tracker's expression mapping while it is on."
     }
   }
 }
