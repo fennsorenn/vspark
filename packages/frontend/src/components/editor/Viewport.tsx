@@ -5772,7 +5772,8 @@ function ModelNode({
 }
 
 function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
-  const nodes = useSceneNodes();
+  // With spawned copies: an instance shows its source scene as drawn.
+  const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
   const sourceNodes = nodes.filter(
     (n) => n.rootSceneNodeId === sourceSceneId && n.kind !== 'scene'

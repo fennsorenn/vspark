@@ -2,7 +2,7 @@
  * A spawn is one runtime `spawn` document (dev-notes/modules/spawn.md): it
  * names the copy's source, the clip that runs on it and the copy's overrides,
  * hangs off the source's scene, and is removed at its end, on stop, and when
- * its source goes. Nothing about a spawn travels over /ws.
+ * its source or its clip goes. Nothing about a spawn travels over /ws.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
@@ -195,6 +195,14 @@ describe('spawn documents', () => {
     const { scene, clip } = await seedScene({ loop: true });
     const ref = m.spawn(clip.id)!;
     getMeshPeer()!.removeTree(scene.id);
+    expect(docOf(ref.tmpNodeId)).toBeUndefined();
+  });
+
+  it('deleting the spawn’s clip ends its spawns (it can never finish)', async () => {
+    const { clip } = await seedScene({ loop: true });
+    const ref = m.spawn(clip.id)!;
+    const res = await request(app).delete(`/api/track-clips/${clip.id}`);
+    expect(res.status).toBeLessThan(300);
     expect(docOf(ref.tmpNodeId)).toBeUndefined();
   });
 

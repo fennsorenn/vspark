@@ -13,6 +13,8 @@ import { useWithSpawns } from '../src/mesh/spawns';
 import { useSceneNodes } from '../src/mesh/nodes';
 import { useComposeLayers } from '../src/mesh/compose';
 import { SceneNodes, getNodeGroup } from '../src/components/editor/Viewport';
+import { SceneDefaultLights } from '../src/components/defaultLights';
+import type { StageObject } from '../src/store/editorStore';
 import { useTrackClipEvaluator } from '../src/hooks/useTrackClipEvaluator';
 import { useEditorStore } from '../src/store/editorStore';
 
@@ -184,6 +186,87 @@ describe('SceneNodes draws spawned copies', () => {
     for (let o: THREE_Object | null = copy; o; o = o.parent)
       visible &&= o.visible;
     expect(visible).toBe(true);
+  });
+});
+
+describe('scene instances and scene checks see spawned copies', () => {
+  let mounted: R3FTestRoot | null = null;
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  });
+  afterEach(async () => {
+    await mounted?.unmount();
+    mounted = null;
+    vi.restoreAllMocks();
+  });
+
+  /** scene-1 holds only a hidden template `kind`; scene-2 instances scene-1. */
+  function seedTemplate(kind: string, extra: Partial<StageObject> = {}): void {
+    seedEditor({
+      scenes: [
+        { id: 'scene-1', name: 'S' },
+        { id: 'scene-2', name: 'T' },
+      ],
+      nodes: [
+        {
+          id: 'card',
+          kind,
+          name: 'Template',
+          parentId: null,
+          hidden: true,
+          rootSceneNodeId: 'scene-1',
+          components: { transform: transform(1) },
+          ...extra,
+        },
+        {
+          id: 'inst',
+          kind: 'scene_instance',
+          name: 'Instance',
+          parentId: null,
+          rootSceneNodeId: 'scene-2',
+          properties: { sourceSceneId: 'scene-1' },
+          components: { transform: transform(0) },
+        },
+      ],
+      activeSceneId: 'scene-1',
+    } as Parameters<typeof seedEditor>[0]);
+  }
+
+  it('a scene instance draws the copies spawned in its source scene', async () => {
+    seedTemplate('group');
+    putSpawn();
+    mounted = await mountR3F(
+      <MeshProvider peer={testPeer()}>
+        <SceneNodes sceneId="scene-2" />
+      </MeshProvider>
+    );
+    expect(getNodeGroup('card')).not.toBeNull();
+    expect(getNodeGroup('__spawn:a')).not.toBeNull();
+  });
+
+  it('a spawned light keeps the default lights off', async () => {
+    seedTemplate('light');
+    const ambients = () => {
+      let n = 0;
+      mounted!.state().scene.traverse((o) => {
+        if ((o as { isAmbientLight?: boolean }).isAmbientLight) n++;
+      });
+      return n;
+    };
+    mounted = await mountR3F(
+      <MeshProvider peer={testPeer()}>
+        <SceneDefaultLights sceneId="scene-1" />
+      </MeshProvider>
+    );
+    // Only the hidden template: the scene is unlit.
+    expect(ambients()).toBe(1);
+    putSpawn();
+    await mounted.render(
+      <MeshProvider peer={testPeer()}>
+        <SceneDefaultLights sceneId="scene-1" />
+      </MeshProvider>
+    );
+    expect(ambients()).toBe(0);
   });
 });
 

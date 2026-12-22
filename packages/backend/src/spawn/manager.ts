@@ -10,8 +10,9 @@
  * source while it lives.
  *
  * A spawn ends — its document is removed — at `endsAt` (the clip lifecycle's
- * sweep), on `stop`, or when its source or the source's scene is deleted. The
- * runtime channel is never persisted, so a restart clears every spawn.
+ * sweep), on `stop`, or when its source, the source's scene or its clip is
+ * deleted. The runtime channel is never persisted, so a restart clears every
+ * spawn this server holds (tabs that stay open keep theirs — see spawn.md).
  *
  * See dev-notes/modules/spawn.md.
  */
@@ -52,14 +53,17 @@ export class SpawnManager {
   init(): void {
     this.dispose();
     this._unsubs.push(onSweep((now) => this.sweep(now)));
-    // Deleting a source (or its scene) ends its spawns, whoever deleted it.
-    for (const rtype of ['scene_node', 'compose_layer']) {
+    // Deleting a source (or its scene) ends its spawns, whoever deleted it;
+    // so does deleting the clip that runs on the copy (it can never finish).
+    for (const rtype of ['scene_node', 'compose_layer', 'track_clip']) {
       const col = getMeshCollection(rtype);
       if (!col) continue;
       this._unsubs.push(
         col.onCommitted((c) => {
           if (c.op === 'remove')
-            this._endWhere((s) => s.source === c.id || s.sceneId === c.id);
+            this._endWhere(
+              (s) => s.source === c.id || s.sceneId === c.id || s.clip === c.id
+            );
         })
       );
     }

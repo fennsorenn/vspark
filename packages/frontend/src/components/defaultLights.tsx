@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 import { useSceneNodes } from '../mesh/nodes';
+import { useWithSpawns } from '../mesh/spawns';
 import type { StageObject } from '../store/editorStore';
 import { useSceneNodeVisibleOverrides } from '../mesh/runtime';
 import { makeEffectiveVisible } from './nodeVisibility';
 
 /** Whether scene `sceneId` has a light of its own that is shown: by the same
  *  rule as the renderer (graph overrides, hidden ancestors), and counting the
- *  lights of the scenes it shows through visible scene instances. */
+ *  lights of the scenes it shows through visible scene instances. Pass the
+ *  list with spawned copies (`useWithSpawns`) to count those too. */
 export function sceneHasLights(
   nodes: readonly StageObject[],
   sceneId: string | null | undefined,
@@ -70,7 +72,8 @@ export function SceneDefaultLights({
   shadows?: boolean;
   force?: boolean;
 }) {
-  const nodes = useSceneNodes();
+  // Judged on what is drawn: a spawned copy of a light lights the scene.
+  const nodes = useWithSpawns('scene_node', useSceneNodes());
   const overrides = useSceneNodeVisibleOverrides();
   const lit = useMemo(
     () => sceneHasLights(nodes, sceneId, overrides),
