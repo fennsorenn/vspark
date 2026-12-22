@@ -44,7 +44,13 @@ describe('track-clips API (mesh-backed)', () => {
     // CREATE
     const create = await request(app)
       .post(`/api/scene-nodes/${NODE}/track-clips`)
-      .send({ name: 'Clip A', duration: 4, loop: false, mode: 'override', autoplay: false });
+      .send({
+        name: 'Clip A',
+        duration: 4,
+        loop: false,
+        mode: 'override',
+        autoplay: false,
+      });
     expect(create.status).toBe(201);
     expect(create.body.ok).toBe(true);
     const id = create.body.data.id as string;
@@ -129,7 +135,9 @@ describe('track-clips API (mesh-backed)', () => {
     expect(laneUpd.body.data.defaultValue).toBe(1.5);
 
     // DELETE lane
-    const laneDel = await request(app).delete(`/api/track-clip-lanes/${laneId}`);
+    const laneDel = await request(app).delete(
+      `/api/track-clip-lanes/${laneId}`
+    );
     expect(laneDel.status).toBe(200);
     expect(laneDel.body.data.id).toBe(laneId);
   });
@@ -207,6 +215,19 @@ describe('track-clips API (mesh-backed)', () => {
     };
     expect(after.lanes[laneId].keyframes.k1.value).toBe(9);
     expect(after.lanes[laneId].keyframes.k2.value).toBe(1);
+  });
+
+  it('adds a lane whose targetKind is an Object.prototype key without crashing', async () => {
+    const clipId = (
+      await request(app)
+        .post(`/api/scene-nodes/${NODE}/track-clips`)
+        .send({ name: 'ProtoKind' })
+    ).body.data.id as string;
+    const res = await request(app)
+      .post(`/api/track-clips/${clipId}/lanes`)
+      .send({ targetKind: 'constructor', targetId: NODE, paramPath: 'x' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.defaultValue).toBe(0);
   });
 
   it('returns 400 when lane is missing required fields', async () => {

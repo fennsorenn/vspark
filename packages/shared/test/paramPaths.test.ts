@@ -172,6 +172,9 @@ describe('paramBaseValue', () => {
   it('is 0 for an unknown path, kind, or non-numeric default', () => {
     expect(paramBaseValue('scene_node', 'nope', {})).toBe(0);
     expect(paramBaseValue('bogus' as 'scene_node', 'position.x', {})).toBe(0);
+    // Object.prototype keys are unknown kinds too, not a crash.
+    for (const k of ['constructor', 'toString', '__proto__'])
+      expect(paramBaseValue(k as 'scene_node', 'position.x', {})).toBe(0);
     expect(
       paramBaseValue('scene_node', 'text.content', {
         components: { text: { content: 'hi' } },

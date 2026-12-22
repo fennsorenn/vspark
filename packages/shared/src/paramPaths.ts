@@ -15,6 +15,8 @@
  * applicable only to a subset of node/layer kinds — see `kinds`.
  */
 
+import { getPath } from './composites.js';
+
 export type ParamTargetKind = 'scene_node' | 'compose_layer';
 export type ParamValueType = 'Float' | 'String' | 'Bool';
 
@@ -217,7 +219,11 @@ export function getParamPathSpec(
   targetKind: ParamTargetKind,
   paramPath: string
 ): ParamPathSpec | undefined {
-  return REGISTRY[targetKind].get(paramPath);
+  // Own-key check: an unchecked kind from a request body ('constructor',
+  // 'toString', …) would otherwise reach an Object.prototype member.
+  return Object.prototype.hasOwnProperty.call(REGISTRY, targetKind)
+    ? REGISTRY[targetKind].get(paramPath)
+    : undefined;
 }
 
 /** Convenience: is this path valid for the given target kind, and (optionally)
@@ -274,16 +280,9 @@ export function paramBaseValue(
   paramPath: string,
   entity?: unknown
 ): number {
-  const spec = REGISTRY[targetKind]?.get(paramPath);
+  const spec = getParamPathSpec(targetKind, paramPath);
   if (!spec) return 0;
-  let v: unknown = entity;
-  for (const key of spec.docPath.split('.')) {
-    if (v == null || typeof v !== 'object') {
-      v = undefined;
-      break;
-    }
-    v = (v as Record<string, unknown>)[key];
-  }
+  const v = getPath(entity, spec.docPath);
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   return typeof spec.defaultValue === 'number' ? spec.defaultValue : 0;
 }
