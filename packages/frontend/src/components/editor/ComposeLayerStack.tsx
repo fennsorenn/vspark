@@ -57,7 +57,7 @@ import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
 import { Camera } from 'lucide-react';
-import { effectiveGeometry } from './composeGeometry';
+import { effectiveGeometry, layerVisible } from './composeGeometry';
 import {
   compileTemplate,
   ElementStateContext,
@@ -109,20 +109,10 @@ function cssLen(
   return config[unitKey] === '%' ? `${value}%` : `${value}px`;
 }
 
-/** The layer's own visibility: a graph-driven `visible` runtime override wins
- *  over the persisted flag when present (mirrors opacity's
- *  override-replaces-base semantics). */
-function layerVisible(
-  layer: ComposeLayerRecord,
-  runtimeOverride?: RuntimeOverrideMap
-): boolean {
-  const runtimeVisible = runtimeOverride?.['visible'];
-  return typeof runtimeVisible === 'boolean' ? runtimeVisible : layer.visible;
-}
-
 /** Whether the enclosing layers (parent layers, and the layers including this
  *  compose scene) are all shown. A layer inside a hidden one is not shown
- *  either; a camera_view uses it to pause its render loop. */
+ *  either; a camera_view uses it to pause its render loop. Hit-testing applies
+ *  the same rule outside React (composeHitTest `layerShownNow`). */
 const LayerShownContext = createContext(true);
 
 function layerStyle(
@@ -144,7 +134,7 @@ function layerStyle(
     typeof cfg.blendMode === 'string' && cfg.blendMode !== 'normal'
       ? (cfg.blendMode as CSSProperties['mixBlendMode'])
       : undefined;
-  const visible = layerVisible(layer, runtimeOverride);
+  const visible = layerVisible(layer, runtimeOverride?.['visible']);
   const style: CSSProperties = {
     position: 'absolute',
     width: cssLen(width, cfg, 'widthUnit'),
@@ -1023,7 +1013,8 @@ function LayerView({
   const kids = orderSiblings(childrenByParent.get(layer.id) ?? []);
   const baseStyle = layerStyle(layer, clipOverride, runtimeOverride);
   const shown =
-    useContext(LayerShownContext) && layerVisible(layer, runtimeOverride);
+    useContext(LayerShownContext) &&
+    layerVisible(layer, runtimeOverride?.['visible']);
   const style =
     mode === 'editor' && boostOpacityIds.has(layer.id)
       ? {

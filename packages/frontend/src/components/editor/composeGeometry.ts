@@ -37,6 +37,19 @@ export interface LayerGeometry {
   opacity: number;
 }
 
+/** The layer's own visibility: a graph-driven `visible` override (when it is
+ *  a boolean) wins over the saved flag, mirroring opacity's
+ *  override-replaces-base semantics. The layer stack renders by this, and
+ *  hit-testing picks by it (composeHitTest `layerShownNow`, which applies it
+ *  to the layer and every layer enclosing it, as the stack does through
+ *  `LayerShownContext`). */
+export function layerVisible(
+  layer: ComposeLayerRecord,
+  visibleOverride: unknown
+): boolean {
+  return typeof visibleOverride === 'boolean' ? visibleOverride : layer.visible;
+}
+
 /** The layer's geometry with its runtime override, then its clip override,
  *  folded over the saved values. */
 export function effectiveGeometry(
