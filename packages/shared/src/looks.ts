@@ -1061,7 +1061,13 @@ export function frameSlotKey(kind: string): string {
 /** The element kinds a theme can name a default look for, and the kind of
  *  look each takes: frame layers, and the frame each framed kind starts with
  *  (user decision 2026-12-16: configurable per kind). */
-export const DEFAULT_SLOTS: { key: string; lookKind: LookKind }[] = [
+export const DEFAULT_SLOTS: {
+  key: string;
+  lookKind: LookKind;
+  /** The widget type a widget slot belongs to (its look, or with
+   *  `lookKind: 'frame'` its frame). */
+  widget?: string;
+}[] = [
   { key: 'frame', lookKind: 'frame' },
   { key: 'text', lookKind: 'text' },
   { key: 'image', lookKind: 'image' },
@@ -1298,7 +1304,33 @@ export function registerWidgetLooks(def: CompositeTypeDef): void {
   unregisterWidgetLooks(def.type);
   BUILTIN_LOOKS.push(...site.setting.presets.map((p) => presetLook(def, p)));
   LOOK_KINDS.push(def.type);
-  DEFAULT_SLOTS.push({ key: def.type, lookKind: def.type });
+  DEFAULT_SLOTS.push({ key: def.type, lookKind: def.type, widget: def.type });
+  if (widgetTakesFrame(def))
+    DEFAULT_SLOTS.push({
+      key: frameSlotKey(def.type),
+      lookKind: 'frame',
+      widget: def.type,
+    });
+}
+
+/** Whether a widget can carry a frame: its look sits on a compose layer
+ *  (a 3D widget's look is on a scene node, which has no frame). */
+export function widgetTakesFrame(def: CompositeTypeDef): boolean {
+  const site = widgetLookSite(def);
+  return !!site && def.parts[site.part] === 'compose_layer';
+}
+
+/** The frame a widget of `type` starts with when placed: the topmost
+ *  theme's default for it (`<type>_frame`), else none. Widgets do not take
+ *  the `feed_frame` default: that one is for plain feed layers. */
+export function defaultWidgetFrameFor(
+  type: string,
+  themes: readonly Theme[]
+): ElementFrame | null {
+  const def = COMPOSITE_TYPES[type];
+  if (!def || !widgetTakesFrame(def)) return null;
+  const id = defaultLookFor(frameSlotKey(type), themes, null);
+  return id ? { id, vars: {} } : null;
 }
 
 export function unregisterWidgetLooks(type: string): void {
@@ -1306,8 +1338,8 @@ export function unregisterWidgetLooks(type: string): void {
     if (BUILTIN_LOOKS[i].kind === type) BUILTIN_LOOKS.splice(i, 1);
   const k = LOOK_KINDS.indexOf(type);
   if (k >= 0) LOOK_KINDS.splice(k, 1);
-  const d = DEFAULT_SLOTS.findIndex((x) => x.key === type);
-  if (d >= 0) DEFAULT_SLOTS.splice(d, 1);
+  for (let i = DEFAULT_SLOTS.length - 1; i >= 0; i--)
+    if (DEFAULT_SLOTS[i].widget === type) DEFAULT_SLOTS.splice(i, 1);
 }
 
 /** A widget's look config from its code (a widget from before looks): the

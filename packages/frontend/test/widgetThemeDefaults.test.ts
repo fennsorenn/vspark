@@ -62,4 +62,40 @@ describe('widgets start with the theme default', () => {
     expect(withThemeDefaults(payload, [theme({ goal: '' })])).toBe(payload);
     expect(withThemeDefaults(payload, [theme({ goal: null })])).toBe(payload);
   });
+
+  it("frames a compose widget with its type's default frame, never a 3D one", () => {
+    const out = withThemeDefaults(payload, [
+      theme({
+        goal_frame: 'win',
+        chat_overlay_3d_frame: 'win',
+        feed_frame: 'x',
+      }),
+    ]);
+    expect(out.composeLayers[0].config.frame).toEqual({ id: 'win', vars: {} });
+    // The look stays the preset's when the theme names only a frame.
+    expect(out.composeLayers[0].config.look.id).toBe('builtin:goal.bar');
+    expect(
+      (out.sceneNodes[0] as { properties: Record<string, unknown> }).properties
+        .frame
+    ).toBeUndefined();
+    // Plain feeds' default is not a widget's.
+    expect(withThemeDefaults(payload, [theme({ feed_frame: 'x' })])).toBe(
+      payload
+    );
+  });
+
+  it('keeps a frame the preset already has', () => {
+    const framed = structuredClone(payload);
+    (framed.composeLayers[0].config as Record<string, unknown>).frame = {
+      id: 'own',
+      vars: {},
+    };
+    const out = withThemeDefaults(framed, [theme({ goal_frame: 'win' })]);
+    expect(
+      (out.composeLayers[0].config as Record<string, unknown>).frame
+    ).toEqual({
+      id: 'own',
+      vars: {},
+    });
+  });
 });

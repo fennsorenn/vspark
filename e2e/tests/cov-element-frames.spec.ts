@@ -1,7 +1,8 @@
 /**
  * vs-element-frame-* — frames on elements (themes plan, phase 3): pick a
  * frame look for an image, change a value, turn it into own code, remove it
- * (None); a theme default for images framing a new image from the palette;
+ * (None); a theme default for images framing a new image from the palette,
+ * and one for a widget type framing a new widget;
  * the tree's Frame ▸ / Remove frame menu and frame marker; and a look chip
  * from the Looks dock dropped onto an element. Asserted by REST read-back of
  * `config.frame`.
@@ -165,4 +166,30 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
       return (l?.config.frame as Frame)?.id;
     })
     .toBe('builtin:frame.gradient');
+
+  // ── A theme default frames new widgets of a type (Latest event) ──
+  await page.locator('.vs-tab-looks').click();
+  await page.locator('.vs-looks-theme').filter({ hasText: 'Framed' }).click();
+  await page
+    .locator('.vs-theme-default-latest_event_frame')
+    .selectOption({ label: 'Double' });
+  await expect(
+    page.locator('.vs-theme-default-latest_event_frame')
+  ).not.toHaveValue('');
+  await page.locator('.vs-tab-create').click();
+  await page
+    .locator('.vs-palette-composite')
+    .filter({ hasText: /^Latest Event/ })
+    .first()
+    .click();
+  await expect
+    .poll(async () => {
+      const l = (await layers(request, sceneId)).find(
+        (x) =>
+          (x.config.composite as { type?: string } | undefined)?.type ===
+          'latest_event'
+      );
+      return (l?.config.frame as Frame)?.id;
+    })
+    .toBe('builtin:frame.double');
 });

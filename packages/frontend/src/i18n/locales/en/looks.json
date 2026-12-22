@@ -108,7 +108,8 @@
   "kind": {
     "frame": "Frame",
     "text": "Text",
-    "image": "Image"
+    "image": "Image",
+    "missingPlugin": "{{plugin}}: {{name}} (plugin not installed)"
   },
   "slot": {
     "frame": "Frame layers",
@@ -171,7 +172,16 @@
     "version": "Version",
     "versionTip": "Shown to whoever imports this theme; importing a file of the same theme updates it in place.",
     "export": "Export",
-    "exportTip": "Save this theme as a file (.vstheme) with its looks, presets and images"
+    "exportTip": "Save this theme as a file (.vstheme) with its looks, presets and images",
+    "defaultsLayers": "Layers",
+    "defaultsFrames": "Frames on elements",
+    "defaultsWidgets": "Widgets",
+    "defaultsPluginWidgets": "Widgets: {{name}}",
+    "defaultsLook": "Look",
+    "defaultsFrame": "Frame",
+    "defaultsLookOf": "Look of a new {{name}}",
+    "defaultsFrameOf": "Frame around a new {{name}}",
+    "defaultsNoFrame": "3D widgets have no frame"
   },
   "remove": {
     "title": "Still in use",
@@ -253,5 +263,13 @@
     "confirmOne": "Delete “{{name}}”?",
     "confirmMany": "Delete {{count}} looks?",
     "confirmLabel": "Delete"
+  },
+  "frameKind": {
+    "image": "Images",
+    "video": "Videos",
+    "camera_view": "Camera views",
+    "browser": "Browsers",
+    "feed": "Plain feeds",
+    "cutout": "Cut-outs"
   }
 }

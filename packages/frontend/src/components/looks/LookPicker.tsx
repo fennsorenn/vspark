@@ -8,6 +8,9 @@ import { looksForPicker, type Look } from '@vspark/shared/looks';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import { labelKey } from '../editor/composites/CompositeSettings';
+import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import type { PluginDoc } from '@vspark/shared/types';
+import { pluginForKind } from '../../plugins/loader';
 
 /** A look's shown name: a theme look's own, a built-in one translated. */
 export function useLookName(): (
@@ -24,15 +27,25 @@ export function useLookName(): (
 
 /** A look kind's shown name: a frame, or the widget type it styles. */
 export function useKindLabel(): (kind: string) => string {
-  const { t } = useTranslation('looks');
+  const { t, i18n } = useTranslation('looks');
   const { t: tc } = useTranslation('composites');
+  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
   return (kind) => {
     const def = COMPOSITE_TYPES[kind];
-    return def
-      ? tc(labelKey(def, `type.${kind}`), { defaultValue: kind })
-      : t(`kind.${kind}`, { defaultValue: kind });
+    if (def) return tc(labelKey(def, `type.${kind}`), { defaultValue: kind });
+    if (BASE_KINDS.has(kind)) return t(`kind.${kind}`, { defaultValue: kind });
+    // A widget type nobody registered: a plugin's that is not installed (a
+    // theme keeps its looks for it until the plugin is back).
+    const plugin = pluginForKind(pluginDocs, kind, i18n.resolvedLanguage);
+    const pid = kind.slice(0, kind.indexOf('_'));
+    return t('kind.missingPlugin', {
+      plugin: plugin ?? pid,
+      name: kind.slice(pid.length + 1).replace(/_/g, ' '),
+    });
   };
 }
+
+const BASE_KINDS = new Set(['frame', 'text', 'image']);
 
 const NONE = '__none';
 

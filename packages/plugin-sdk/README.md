@@ -48,6 +48,27 @@ whose code matches (CSS custom-property values are ignored, so the other look
 settings don't turn it into "Custom"), and switching presets keeps those
 values. Label each preset with `option.<key>.<id>` in your locales.
 
+### Looks and themes for your widgets
+
+Each preset of a `template` setting is a built-in **look** of your widget
+type (the look kind is the type id, e.g. `spotify_now_playing`), and each
+setting with a `cssVar` link is one of the look's values. So that themes fit
+your widgets:
+
+- Give `cssVar` links a `themeVar` (0.2.5) — `font`, `text`, `accent`,
+  `surface`, `track`, `border`, `radius`, `shadow`, `gap`, `padding` — and
+  the value follows the user's theme in your built-in looks.
+- Declare every `--…` property your settings link in every preset's CSS, so
+  the settings keep working after the user switches looks.
+- A theme can ship its own looks for your type (kind = your type id). They
+  declare the same `--…` properties as values; the values' names come from
+  your settings' labels. Without your plugin those looks stay in the theme,
+  marked "plugin not installed".
+- A theme can also name a default look and a default **frame** per widget
+  type (vspark 0.23); the frame is drawn around your widget's feed layer. A
+  preset whose background can be turned off (e.g. a `background` colour
+  setting) sits well inside a frame.
+
 A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview
 (never in the stream output), laid over the live fields — return only the

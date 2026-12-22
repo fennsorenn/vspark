@@ -9,10 +9,8 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Trash2, X } from 'lucide-react';
 import {
-  DEFAULT_SLOTS,
   compatible,
   findLook,
-  looksForPicker,
   orderedVars,
   discoverVars,
   lookDecls,
@@ -56,6 +54,7 @@ import {
 import { LookVarsEditor, useVarLabel } from './LookVarsEditor';
 import { LookView } from './LookView';
 import { useKindLabel, useLookName } from './LookPicker';
+import { ThemeDefaults } from './ThemeDefaults';
 import { useComposeLayers } from '../../mesh/compose';
 
 const VAR_TYPES: VarType[] = [
@@ -324,12 +323,10 @@ function ThemeEditor({ theme }: { theme: Theme }) {
   const looks = useLooks();
   const themes = useThemes();
   const editLook = useEditorStore((s) => s.editLook);
-  const lookName = useLookName();
   const removeChooser = useRemoveChooser();
   const chooseRelease = useReleaseChooser();
   const assets = useAssets();
   const label = useVarLabel();
-  const kindLabel = useKindLabel();
   const alert = useNotice();
   const confirm = useConfirm();
   const [exporting, setExporting] = useState(false);
@@ -449,46 +446,7 @@ function ThemeEditor({ theme }: { theme: Theme }) {
       <div style={{ color: '#777', marginBottom: 6 }}>
         {t('editor.defaultsHint')}
       </div>
-      {DEFAULT_SLOTS.map((slot) => {
-        const v = theme.defaults?.[slot.key];
-        const groups = looksForPicker(slot.lookKind, looks, themes);
-        return (
-          <div key={slot.key} style={row}>
-            <span style={lbl}>
-              {t(`slot.${slot.key}`, { defaultValue: kindLabel(slot.key) })}
-            </span>
-            <select
-              className={`vs-theme-default vs-theme-default-${slot.key}`}
-              value={
-                v === undefined || v === '' ? '' : v === null ? '__none' : v
-              }
-              onChange={(e) =>
-                setThemeField(
-                  theme.id,
-                  `defaults.${slot.key}`,
-                  e.target.value === '__none' ? null : e.target.value
-                )
-              }
-              style={{ flex: 1, minWidth: 0 }}
-            >
-              <option value="">{t('editor.noSay')}</option>
-              <option value="__none">{t('picker.none')}</option>
-              {groups.map((g) => (
-                <optgroup
-                  key={g.theme?.id ?? 'builtin'}
-                  label={g.theme?.name ?? t('picker.builtin')}
-                >
-                  {g.looks.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {lookName(l)}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-        );
-      })}
+      <ThemeDefaults theme={theme} looks={looks} themes={themes} />
 
       <div style={{ ...row, marginTop: 16 }}>
         <button

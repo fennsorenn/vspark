@@ -99,8 +99,10 @@ URLs). Other helpers: `sortThemes`, `findLook` (project looks, then built-ins),
   [compose.md](compose.md#cut-out-layer). Since 2026-12-20 a framed cut-out's
   hole is the frame's measured inside, and the boxes behind that inside get
   `background: transparent !important` via `data-cutout-behind`.)
-- `DEFAULT_SLOTS` — the keys a theme can name a default for: `frame` (frame layers) and
-  `<kind>_frame` per frame-capable kind (`frameSlotKey`). `defaultFrameFor(kind,
+- `DEFAULT_SLOTS` — the keys a theme can name a default for: `frame` (frame layers),
+  `text`, `image`, `<kind>_frame` per frame-capable kind (`frameSlotKey`), and per
+  registered widget type `<type>` plus `<type>_frame` (see
+  [Widget default frames](#widget-default-frames-and-plugin-widget-looks)). `defaultFrameFor(kind,
   themes)` gives a new element's frame (none when no theme names one).
 - `LOOK_KINDS` — kinds a theme can hold (the dock's "+ Look"); starts as `['frame']`,
   widget kinds join when their composite type is registered.
@@ -147,6 +149,47 @@ looks generated from that setting's `TemplatePreset`s (still declared in
   values are contiguous (groups in order of their first value), so a group header is
   not repeated when a look interleaves groups. Help `looks.md` `{#sources}` (en/de)
   mentions the paler values. Test: `frontend/test/lookVarsEditor.test.tsx`.
+
+## Widget default frames and plugin-widget looks
+
+Status: **implemented** on branch `feature/widget-default-frames` (2026-12-20/21),
+not yet merged into `dev`.
+
+- **Widget slots are generated at registration.** `DEFAULT_SLOTS` entries carry an
+  optional `widget` (the widget type the slot belongs to). `registerWidgetLooks(def)`
+  adds, per widget type, the look slot `<type>` and — only when
+  `widgetTakesFrame(def)` — the frame slot `frameSlotKey(type)` = `<type>_frame`
+  (`lookKind: 'frame'`). `widgetTakesFrame` is true when the widget's look site part
+  is a `compose_layer`; 3D widgets (look on a scene node) get no frame slot.
+  `unregisterWidgetLooks(type)` removes every slot whose `widget` is that type. A
+  type without template presets registers no looks and so no slots.
+- **Default frame per widget type.** **Decided:** by the user (2026-12-20) —
+  themes name a default frame per widget type. `defaultWidgetFrameFor(type, themes)`
+  gives the topmost theme's `<type>_frame`, else `null`. Widgets do not fall back to
+  `feed_frame`; that slot stays for plain feed layers created from the Feed tile.
+  `withThemeDefaults` in `compositeModel.ts` (placement from the Create palette only)
+  sets `config.frame` on the widget's panel layer from it, unless the preset already
+  framed that layer, next to setting the default look.
+- **Known limit:** a default slot names only a look id (`{ id, vars: {} }`), no
+  values, so a widget framed by default shows the frame look's default title.
+- **Theme panel "Defaults for new elements"** — `components/looks/ThemeDefaults.tsx`,
+  rendered by `LookEditorPanel`. **Decided:** by the user (2026-12-20) — table by
+  section. Sections: Layers (`frame` / `text` / `image` slots), Frames on elements
+  (one row per `ELEMENT_FRAME_KINDS` kind), Widgets as a grid with Look and Frame
+  columns (a "—" in the Frame column for widgets without a frame slot), and plugin widgets under
+  "Widgets: <plugin name>" — grouped by `COMPOSITE_TYPES[type].plugin`, the name from
+  `pluginForKind` over the mesh `plugin` collection. Built-in widgets come first.
+- **Looks for a plugin that is not installed.** `useKindLabel` (`LookPicker.tsx`)
+  labels a look kind nobody registered as "<plugin>: <name> (plugin not installed)"
+  (i18n `looks` `kind.missingPlugin`, en/de). Theme import does not filter looks by
+  kind, so a theme keeps such looks until the plugin is back.
+- **Plugin authors:** `packages/plugin-sdk/README.md` section "Looks and themes for
+  your widgets" — link look values to theme values with `SettingLink.themeVar`,
+  declare all CSS variables in every preset, themes can ship looks per widget type,
+  and a theme can name a default look and frame per type.
+- The Spotify plugin's look values are linked via `themeVar` (user decision
+  2026-12-20); that change lives in the `vspark_spotify` repo (branch
+  `feature/theme-values`, waiting on plugin SDK 0.2.5 being published).
 
 ## Variables found in code (phase 5)
 
@@ -243,6 +286,14 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
   removal and detach find it. en/de labels in the `looks` namespace.
 - **New default slot**: add an entry to `DEFAULT_SLOTS` (`{ key, lookKind }`); keys are
   document paths, so no dots. Use `defaultLookFor(key, themes, fallback)` at creation.
+  Widget slots are not added by hand: `registerWidgetLooks` generates `<type>` and
+  (compose-layer widgets) `<type>_frame` with `widget: type`. The Theme panel lists
+  slots by section in `ThemeDefaults.tsx`; a new non-widget slot needs a row there and
+  an en/de `slot.<key>` label.
+- **Look support for a plugin widget**: give the widget's template setting
+  `TemplatePreset`s (they become built-in looks and create the type's look / frame
+  slots), and link look values to theme values with `SettingLink.themeVar`. Author
+  guide: `packages/plugin-sdk/README.md` ("Looks and themes for your widgets").
 - **New frame-capable kind**: add it to `ELEMENT_FRAME_KINDS` (gives it a slot), wrap
   its content in `FramedContent`, and show `ElementFrameSection` in its properties.
   Which further kinds (included scenes, groups) is still open in the plan.
@@ -451,3 +502,6 @@ frontend `test/themeAssets.test.ts`, `test/AssetOptions.test.tsx`,
 `cov-theme-assets.spec.ts` (handles `vs-theme-section`, `vs-project-section`,
 `vs-theme-preset-card`, `vs-preset-card`, `vs-section-toggle`; covers the context menu and
 collapse).
+Widget default frames: shared `test/widgetLooks.test.ts`, frontend
+`test/widgetThemeDefaults.test.ts`, `test/kindLabel.test.tsx`; e2e
+`cov-element-frames.spec.ts` (widget type frame default step).

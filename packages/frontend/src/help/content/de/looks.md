@@ -75,6 +75,11 @@ jede Widget-Art bekommen eine eigene Zeile. Klicke ein Theme oder ein Design,
 um es rechts zu bearbeiten; wähle wieder eine Ebene, um ihre Einstellungen
 zurückzubekommen.
 
+Ein Theme kann Designs für die Widgets eines Plugins mitbringen (zum Beispiel
+ein *Now playing* für Spotify). Ohne das Plugin bleiben sie im Theme, in einer
+Zeile mit **Plugin nicht installiert**; sobald das Plugin installiert ist,
+funktionieren sie und seine Widgets können sie verwenden.
+
 Die Reihenfolge der Themes zählt: Die Design-Listen zeigen die Designs des
 obersten Themes zuerst, und für neue Elemente gilt das oberste Theme, das einen
 Standard nennt. Ziehe ein Theme an seinem Griff oder nutze die Pfeile, um die
@@ -109,11 +114,21 @@ Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
 - **Theme-Werte** sind eine gemeinsame Palette – zum Beispiel eine
   `accent`-Farbe oder eine `font`. Ein Design des Themes kann einem Theme-Wert
   folgen; änderst du ihn einmal, ändern sich alle Designs, die ihm folgen.
-- **Standards** legen fest, mit welchem Design neue Elemente starten, je Art
-  von Element: Text-Ebenen und 3D-Text (siehe **Compose** → *Textdesigns*), Rahmen-Ebenen, und der Rahmen, mit dem Bilder, Videos,
-  Kameraansichten, Browser-Quellen und Feeds starten (siehe **Compose** →
-  *Rahmen an Elementen* in der Hilfe). **Keine Vorgabe** überlässt es dem
-  nächsten Theme in der Liste; **Keiner** heißt: kein Design (kein Rahmen).
+- **Standards** legen fest, mit welchem Design neue Elemente starten. Das
+  Theme-Panel zeigt sie in drei Teilen:
+  - **Ebenen**: Rahmen-Ebenen, Text-Ebenen und 3D-Text (siehe **Compose** →
+    *Textdesigns*) und Bild-Ebenen.
+  - **Rahmen an Elementen**: der Rahmen, mit dem Bilder, Videos,
+    Kameraansichten, Browser-Quellen, einfache Feed-Ebenen und Ausschnitte
+    starten (siehe **Compose** → *Rahmen an Elementen* in der Hilfe).
+  - **Widgets**: eine Zeile je Art von Widget, mit dem **Design**, mit dem es
+    startet, und dem **Rahmen** drumherum – zum Beispiel ein kleines Fenster
+    um jedes neue *Letzte Ereignis*. 3D-Widgets haben keinen Rahmen. Widgets
+    aus einem Plugin stehen unter dem Namen des Plugins.
+
+  **Keine Vorgabe** überlässt es dem nächsten Theme in der Liste; **Keiner**
+  heißt: kein Design (kein Rahmen). Der Rahmen eines Widgets kommt nur aus
+  seiner eigenen Zeile, nicht vom Rahmen für einfache Feeds.
 
 **Theme löschen** entfernt das Theme und seine Designs. Gehören dem Theme
 Dateien oder Vorlagen, wählst du zuerst, ob sie im Projekt bleiben oder mit

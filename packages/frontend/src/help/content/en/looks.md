@@ -69,6 +69,11 @@ what they are for — frames, text, images and each widget type get their own
 row. Click a theme or a look to edit it on the right; select a layer again to
 get its settings back.
 
+A theme can bring looks for a plugin's widgets (for example a *Now playing*
+for Spotify). Without that plugin they stay in the theme, in a row marked
+**plugin not installed**; once the plugin is installed they work and its
+widgets can use them.
+
 The order of the themes matters: the look lists show the top theme's looks
 first, and for new elements the top theme that names a default wins. Drag a
 theme by its handle, or use the arrows, to change the order. **New theme**
@@ -100,11 +105,21 @@ A theme has a name, **theme values** and **defaults**:
 - **Theme values** are a shared palette — for example an `accent` colour or
   a `font`. A look of the theme can follow a theme value; change it once and
   every look following it changes.
-- **Defaults** say which look new elements start with, per kind of element:
-  text layers and 3D text (see **Compose** → *Text looks*), frame layers, and the frame that images, videos, camera views, browser
-  sources and feeds start with (see **Compose** → *Frames on elements* in
-  the help). **No say** leaves it to the next theme in the list; **None**
-  means no look (no frame).
+- **Defaults** say which look new elements start with. The theme panel
+  lists them in three parts:
+  - **Layers**: frame layers, text layers and 3D text (see **Compose** →
+    *Text looks*), and image layers.
+  - **Frames on elements**: the frame that images, videos, camera views,
+    browser sources, plain feed layers and cut-outs start with (see
+    **Compose** → *Frames on elements* in the help).
+  - **Widgets**: one row per kind of widget, with the **Look** it starts with
+    and the **Frame** drawn around it, for example a small window around
+    every new *Latest event*. 3D widgets have no frame. Widgets from a plugin
+    are listed under the plugin's name.
+
+  **No say** leaves it to the next theme in the list; **None** means no look
+  (no frame). A widget's frame comes only from its own row, not from the
+  plain feeds' frame.
 
 **Delete theme** removes the theme and its looks. If the theme owns files
 or presets, you first choose whether they stay in the project or go with
