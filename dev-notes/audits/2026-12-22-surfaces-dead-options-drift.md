@@ -59,11 +59,16 @@ Decisions from the tier-1 run (user, 2026-12-22):
   collection's hooks the whole set before applying or relaying anything; the scene-node
   hook unmounts a collab scene first, so the removes never reach the author. A `tx` is
   checked and applied all or nothing. Peers that don't support it get the single ops,
-  which is today's behaviour. Still open: whether the mounted side drops its link
-  records when the author deletes the scene.
-- **P#2, spawned copies:** the user leans to a variant of B: one runtime document per
-  spawn that says "show a copy of document X with these fields overridden, for this
-  long". It is not a full copy of the document. Being confirmed.
+  which is today's behaviour. **Decided** too: when the author deletes the scene, the
+  mounted side drops its link records.
+- **P#2, spawned copies:** **Decided:** a variant of B. One runtime `spawn` document per
+  spawn: `{ source: X, clip: C, overrides: { hidden: false, transform: <world pose> },
+  startedAt, endsAt }`, placed in X's scene.
+  - The copy follows edits to X. Deleting X ends it.
+  - Renderers expand spawns into virtual nodes and layers through one hook; the tree and
+    inspector don't see them.
+  - The clip runs against the copy.
+  - Children aren't copied, as today.
 - **S#18, "queue" loop:** **Decided:** B. `scheduled_animation` gets a cycle start and a
   cycle length, and each tab computes its position as `(now - start) mod length`. No
   timers. Needs a migration.
