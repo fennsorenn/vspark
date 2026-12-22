@@ -8,6 +8,7 @@ import {
   useMemo,
   useContext,
   useCallback,
+  createContext,
 } from 'react';
 import { NodeActive, useNodeActive } from './nodeActive';
 import { FrameBudget, frameResumes } from '../frameBudget';
@@ -34,7 +35,9 @@ import {
   Line,
   TransformControls,
   Billboard,
+  PerspectiveCamera,
 } from '@react-three/drei';
+import { FittedOrthoCamera } from './FittedOrthoCamera';
 import { SafeEnvironment } from '../SafeEnvironment';
 import { SceneDefaultLights } from '../defaultLights';
 import { makeEffectiveVisible } from '../nodeVisibility';
@@ -72,7 +75,11 @@ import { toCanvas as htmlToCanvas } from 'html-to-image';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { inlineCssAssetUrls } from '../../lib/cssInline';
 import { setViewportCapturer } from '../../lib/viewportCapture';
-import { compositeScalars, type ScalarLayer } from '../../compositor';
+import {
+  getTransform,
+  resolveTransform,
+  type Transform,
+} from './nodeTransform';
 import { createRoot, type Root } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import {
@@ -903,105 +910,18 @@ function addBoneAxes(root: THREE.Object3D, size: number) {
 }
 void addBoneAxes; // retained for debugging — re-enable calls above when needed
 
-interface Transform {
-  x: number;
-  y: number;
-  z: number;
-  rx: number;
-  ry: number;
-  rz: number;
-  sx: number;
-  sy: number;
-  sz: number;
-  /** Uniform descendant-mesh opacity (1 = fully opaque). Persisted on
-   *  components.transform; applied per-frame by useApplyMeshFlags. */
-  opacity: number;
-  /** Whether this node's descendant meshes cast shadows. Only has a visible
-   *  effect when the active camera has shadows enabled. Default true. */
-  castShadow: boolean;
-  /** Whether this node's descendant meshes receive shadows. Default true. */
-  receiveShadow: boolean;
-}
-
-function getTransform(
-  node: StageObject,
-  transform: Record<string, unknown> | undefined = node.components
-    ?.transform as Record<string, unknown> | undefined
-): Transform {
-  const t = transform as Partial<Transform> | undefined;
-  return {
-    x: t?.x ?? 0,
-    y: t?.y ?? 0,
-    z: t?.z ?? 0,
-    rx: t?.rx ?? 0,
-    ry: t?.ry ?? 0,
-    rz: t?.rz ?? 0,
-    sx: t?.sx ?? 1,
-    sy: t?.sy ?? 1,
-    sz: t?.sz ?? 1,
-    opacity: t?.opacity ?? 1,
-    castShadow: t?.castShadow ?? true,
-    receiveShadow: t?.receiveShadow ?? true,
-  };
-}
-
 /** Hook: subscribe to this node's track-clip and runtime overrides and return a
  *  transform with both merged on top of the persisted base. Per-node
  *  subscription keeps the re-render blast radius tight.
  *
  *  Resolution order per field: track-clip override > runtime override > base
- *  (the shared {@link compositeScalars} fold applies the clip layer last, so it
- *  wins). See dev-notes/plans/unified-sync-layer.md. */
+ *  ({@link resolveTransform}). See dev-notes/plans/unified-sync-layer.md. */
 function useTransformWithOverride(node: StageObject): Transform {
   const clipOverride = useEditorStore((s) => s.nodeTransformOverrides[node.id]);
   const runtimeOverride = useRuntimeOverrides('scene_node', node.id);
   // A running gesture or another tab's drag tween (liveNodes), per node.
   const base = getTransform(node, useLiveTransform(node));
-  if (!clipOverride && !runtimeOverride) return base;
-  // Base + both override layers keyed by paramPath, folded low → high.
-  const baseMap = {
-    'position.x': base.x,
-    'position.y': base.y,
-    'position.z': base.z,
-    'rotation.x': base.rx,
-    'rotation.y': base.ry,
-    'rotation.z': base.rz,
-    'scale.x': base.sx,
-    'scale.y': base.sy,
-    'scale.z': base.sz,
-    opacity: base.opacity,
-  };
-  const clipLayer: ScalarLayer = clipOverride
-    ? {
-        'position.x': clipOverride.position?.x,
-        'position.y': clipOverride.position?.y,
-        'position.z': clipOverride.position?.z,
-        'rotation.x': clipOverride.rotation?.x,
-        'rotation.y': clipOverride.rotation?.y,
-        'rotation.z': clipOverride.rotation?.z,
-        'scale.x': clipOverride.scale?.x,
-        'scale.y': clipOverride.scale?.y,
-        'scale.z': clipOverride.scale?.z,
-        opacity: clipOverride.opacity,
-      }
-    : undefined;
-  const r = compositeScalars(baseMap, [
-    runtimeOverride as ScalarLayer,
-    clipLayer,
-  ]);
-  return {
-    ...base,
-    x: r['position.x'],
-    y: r['position.y'],
-    z: r['position.z'],
-    rx: r['rotation.x'],
-    ry: r['rotation.y'],
-    rz: r['rotation.z'],
-    sx: r['scale.x'],
-    sy: r['scale.y'],
-    sz: r['scale.z'],
-    opacity: r.opacity,
-  };
+  return resolveTransform(base, clipOverride, runtimeOverride);
 }
 
 /** Per-frame mesh-material opacity walk. Sets `transparent` + `opacity` on
@@ -4144,6 +4064,66 @@ function CameraNode({ node }: { node: StageObject }) {
   );
 }
 
+/** The camera an output canvas renders through (CameraCanvas). Provided by
+ *  {@link SceneNodes} so the scene tree mounts that camera in its parents'
+ *  groups, like the editor's camera gizmo, instead of the gizmo. */
+const ViewCameraContext = createContext<string | null>(null);
+
+/** A camera node in the scene tree: the canvas' own view camera when it is
+ *  the one this canvas renders through, else the editor gizmo. */
+function CameraKindNode({ node }: { node: StageObject }) {
+  const viewCameraId = useContext(ViewCameraContext);
+  return viewCameraId === node.id ? (
+    <ViewCamera node={node} />
+  ) : (
+    <CameraNode node={node} />
+  );
+}
+
+/** The render camera of an output canvas, placed by the node's resolved
+ *  transform (track clip > runtime override > saved, with the live overlay)
+ *  inside its parents' groups — the same placement as the editor's gizmo.
+ *  Position and rotation only: the camera's own scale isn't applied. */
+function ViewCamera({ node }: { node: StageObject }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const t = useTransformWithOverride(node);
+  const cc = node.components?.camera as
+    | {
+        projection?: 'perspective' | 'orthographic';
+        fov?: number;
+        near?: number;
+        far?: number;
+        orthoSize?: number;
+      }
+    | undefined;
+  // Registered like the gizmo, so a bone-attached camera follows its bone in
+  // this canvas too (BoneAttacher resolves the group per canvas).
+  useEffect(() => {
+    if (!groupRef.current) return;
+    return registerNodeGroup(node.id, groupRef.current);
+  }, [node.id]);
+  const near = cc?.near ?? 0.1;
+  const far = cc?.far ?? 1000;
+  return (
+    <group
+      ref={groupRef}
+      position={[t.x, t.y, t.z]}
+      rotation={[t.rx, t.ry, t.rz]}
+    >
+      {(cc?.projection ?? 'perspective') === 'perspective' ? (
+        <PerspectiveCamera
+          makeDefault
+          fov={cc?.fov ?? 50}
+          near={near}
+          far={far}
+        />
+      ) : (
+        <FittedOrthoCamera size={cc?.orthoSize ?? 2} near={near} far={far} />
+      )}
+    </group>
+  );
+}
+
 interface BillboardConfig {
   facing: 'screen' | 'world';
   backface: 'none' | 'mirror' | 'unmirrored';
@@ -6004,7 +5984,7 @@ function renderNodeElement(
     return (
       <NodeActive key={node.id} visible={visible}>
         <group visible={visible}>
-          <CameraNode node={node} />
+          <CameraKindNode node={node} />
         </group>
       </NodeActive>
     );
@@ -6073,12 +6053,17 @@ export function SceneNodes({
   omitKinds,
   viewerMode,
   sceneId,
+  viewCameraId,
 }: {
   omitNodeId?: string;
   omitKinds?: string[];
   viewerMode?: boolean;
   /** Scene whose nodes to render. Defaults to the store's active scene. */
   sceneId?: string;
+  /** The camera this canvas renders through: mounted as the canvas' default
+   *  camera in its place in the tree (kept even when `omitKinds` lists
+   *  cameras). */
+  viewCameraId?: string;
 } = {}) {
   const { activeSceneId } = useEditorStore();
   const nodes = useSceneNodes();
@@ -6088,7 +6073,7 @@ export function SceneNodes({
     (n) =>
       n.rootSceneNodeId === effectiveSceneId &&
       n.id !== omitNodeId &&
-      !omitKinds?.includes(n.kind)
+      (n.id === viewCameraId || !omitKinds?.includes(n.kind))
   );
   const rootNodes = sceneNodes.filter((n) => !n.parentId);
   // Particle and billboard nodes are always rendered at the top level so their React
@@ -6115,7 +6100,7 @@ export function SceneNodes({
   const effectiveVisible = makeEffectiveVisible(nodes, visibleOverrides);
 
   return (
-    <>
+    <ViewCameraContext.Provider value={viewCameraId ?? null}>
       {rootNodes.map((node) =>
         renderNodeElement(node, sceneNodes, viewerMode, visibleOverride)
       )}
@@ -6168,7 +6153,7 @@ export function SceneNodes({
           </group>
         </NodeActive>
       ))}
-    </>
+    </ViewCameraContext.Provider>
   );
 }
 

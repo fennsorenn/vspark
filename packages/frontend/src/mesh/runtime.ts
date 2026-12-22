@@ -58,6 +58,21 @@ export function useRuntimeOverrides(
   );
 }
 
+/** {@link useRuntimeOverrides} right now, outside React; undefined when none
+ *  (or before the tab's mesh peer is up). */
+export function runtimeOverridesNow(
+  kind: OverrideDoc['targetKind'],
+  targetId: string
+): RuntimeOverrideMap | undefined {
+  const mine = getMeshHandles()
+    ?.peer.collection<OverrideDoc>('runtime_override')
+    .children(targetId)
+    .filter((d) => d.targetKind === kind && d.targetId === targetId);
+  return mine?.length
+    ? Object.fromEntries(mine.map((d) => [d.paramPath, d.value]))
+    : undefined;
+}
+
 /** Only scene-node `visible` overrides matter to
  *  {@link useSceneNodeVisibleOverrides}. Decided from the document id
  *  (`${targetKind}:${targetId}:${paramPath}`) so removals — which carry no

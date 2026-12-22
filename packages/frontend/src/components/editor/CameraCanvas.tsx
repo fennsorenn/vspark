@@ -1,5 +1,4 @@
 import { Canvas } from '@react-three/fiber';
-import { PerspectiveCamera } from '@react-three/drei';
 import { SafeEnvironment } from '../SafeEnvironment';
 import * as THREE from 'three';
 import type { StageObject } from '../../store/editorStore';
@@ -12,36 +11,22 @@ import {
   type ShadowQuality,
 } from './Viewport';
 import { ComposeSceneInteractions } from './ComposeSceneInteractions';
-import { FittedOrthoCamera } from './FittedOrthoCamera';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 import { FrameBudget } from '../frameBudget';
 import { SceneDefaultLights } from '../defaultLights';
-
-function getT(components: Record<string, unknown> | undefined) {
-  const t = components?.transform as
-    | Partial<{
-        x: number;
-        y: number;
-        z: number;
-        rx: number;
-        ry: number;
-        rz: number;
-      }>
-    | undefined;
-  return {
-    x: t?.x ?? 0,
-    y: t?.y ?? 0,
-    z: t?.z ?? 0,
-    rx: t?.rx ?? 0,
-    ry: t?.ry ?? 0,
-    rz: t?.rz ?? 0,
-  };
-}
+import { makeEffectiveVisible } from '../nodeVisibility';
+import { useSceneNodes } from '../../mesh/nodes';
+import { useSceneNodeVisibleOverrides } from '../../mesh/runtime';
 
 /**
- * Renders one camera's 3D scene into a self-contained R3F canvas. Used by
- * camera_view compose layers (one canvas per layer) and, for now, by the
- * compose/viewer 3D output. The canvas is pointer-events:none so the compose
+ * Renders one camera's 3D scene into a self-contained R3F canvas: what the
+ * camera's outputs show. Used by camera_view compose layers (one canvas per
+ * layer) and by the single-camera viewer route. The camera is mounted in the
+ * scene tree under its parents (SceneNodes `viewCameraId`), so it follows
+ * track clips, graph overrides and its parent groups like the editor's camera
+ * gizmo. The camera's background image sits behind the canvas; a hidden camera
+ * (hidden itself, by a graph, or by a hidden ancestor) shows nothing and
+ * pauses its render loop. The canvas is pointer-events:none so the compose
  * event-capture overlay owns input; in-layer 3D interaction is wired through
  * ComposeSceneInteractions, keyed by composeLayerId.
  *
@@ -64,72 +49,82 @@ export function CameraCanvas({
 }) {
   const cc = cameraNode.components?.camera as
     | {
-        projection?: 'perspective' | 'orthographic';
-        fov?: number;
-        near?: number;
-        far?: number;
-        orthoSize?: number;
         shadowsEnabled?: boolean;
         shadowQuality?: ShadowQuality;
         envIntensity?: number;
+        backgroundImage?: string;
       }
     | undefined;
-  const projection = cc?.projection ?? 'perspective';
-  const orthoSize = cc?.orthoSize ?? 2;
   const shadowsEnabled = cc?.shadowsEnabled ?? false;
   const envIntensity = cc?.envIntensity ?? 1;
-  const t = getT(cameraNode.components as Record<string, unknown> | undefined);
+  const bgImage = cc?.backgroundImage || null;
+  // The renderer's visibility rule (graph override > saved flag, hidden
+  // ancestors hide it too).
+  const nodes = useSceneNodes();
+  const visibleOverrides = useSceneNodeVisibleOverrides();
+  const shown = makeEffectiveVisible(nodes, visibleOverrides)(cameraNode);
   // Hide the view until the avatar(s) have loaded and the first pose frames
   // settle, then fade in — avoids the pop-in/glitch when a scene first opens.
   const fadeIn = useSceneFadeIn();
 
   return (
-    <Canvas
-      // Rendered by the page's shared, budgeted loop (see frameBudget.tsx).
-      frameloop="never"
-      // Measure the OFFSET (layout) size, not getBoundingClientRect: the compose
-      // stage is CSS transform-scaled, so the bounding rect is the scaled size,
-      // which R3F would then apply back as the canvas' layout size (leaving it
-      // fractionally sized and not filling its layer). offsetWidth/Height are the
-      // unscaled canonical dimensions.
-      resize={{ offsetSize: true }}
-      gl={{ alpha: true, antialias: true, toneMapping: THREE.NoToneMapping }}
-      shadows={canvasShadowsProp(shadowsEnabled, cc?.shadowQuality)}
+    <div
       style={{
+        position: 'relative',
         width: '100%',
         height: '100%',
-        background: 'transparent',
-        ...fadeIn,
+        pointerEvents: 'none',
+        visibility: shown ? 'visible' : 'hidden',
       }}
-      onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
     >
-      <FrameBudget active={active} />
-      {projection === 'perspective' ? (
-        <PerspectiveCamera
-          makeDefault
-          fov={cc?.fov ?? 50}
-          near={cc?.near ?? 0.1}
-          far={cc?.far ?? 1000}
-          position={[t.x, t.y, t.z]}
-          rotation={[t.rx, t.ry, t.rz]}
-        />
-      ) : (
-        <FittedOrthoCamera
-          size={orthoSize}
-          near={cc?.near ?? 0.1}
-          far={cc?.far ?? 1000}
-          position={[t.x, t.y, t.z]}
-          rotation={[t.rx, t.ry, t.rz]}
+      {bgImage && (
+        <img
+          src={bgImage}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            pointerEvents: 'none',
+          }}
+          alt=""
         />
       )}
-      <ComposeSceneInteractions composeLayerId={composeLayerId}>
-        <SceneNodes omitKinds={['camera']} viewerMode sceneId={sceneId} />
-      </ComposeSceneInteractions>
-      <SceneDefaultLights sceneId={sceneId} shadows={shadowsEnabled} />
-      {shadowsEnabled && <ShadowCatcher />}
-      <ShadowMaterialSync enabled={shadowsEnabled} />
-      <SafeEnvironment preset="city" environmentIntensity={envIntensity} />
-      <CameraEffects forceNodeId={cameraNode.id} sceneId={sceneId} />
-    </Canvas>
+      <Canvas
+        // Rendered by the page's shared, budgeted loop (see frameBudget.tsx).
+        frameloop="never"
+        // Measure the OFFSET (layout) size, not getBoundingClientRect: the compose
+        // stage is CSS transform-scaled, so the bounding rect is the scaled size,
+        // which R3F would then apply back as the canvas' layout size (leaving it
+        // fractionally sized and not filling its layer). offsetWidth/Height are the
+        // unscaled canonical dimensions.
+        resize={{ offsetSize: true }}
+        gl={{ alpha: true, antialias: true, toneMapping: THREE.NoToneMapping }}
+        shadows={canvasShadowsProp(shadowsEnabled, cc?.shadowQuality)}
+        style={{
+          width: '100%',
+          height: '100%',
+          background: 'transparent',
+          ...fadeIn,
+        }}
+        onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
+      >
+        <FrameBudget active={active && shown} />
+        <ComposeSceneInteractions composeLayerId={composeLayerId}>
+          <SceneNodes
+            omitKinds={['camera']}
+            viewCameraId={cameraNode.id}
+            viewerMode
+            sceneId={sceneId}
+          />
+        </ComposeSceneInteractions>
+        <SceneDefaultLights sceneId={sceneId} shadows={shadowsEnabled} />
+        {shadowsEnabled && <ShadowCatcher />}
+        <ShadowMaterialSync enabled={shadowsEnabled} />
+        <SafeEnvironment preset="city" environmentIntensity={envIntensity} />
+        <CameraEffects forceNodeId={cameraNode.id} sceneId={sceneId} />
+      </Canvas>
+    </div>
   );
 }
