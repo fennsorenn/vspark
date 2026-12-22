@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { putAsset } from '../assets/store.js';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join, extname } from 'path';
 import { randomUUID } from 'crypto';
@@ -89,19 +90,15 @@ export function materializeAsset(
 
   const storedPath = `/uploads/${projectId}/${sub}/${filename}`;
   const assetFileId = randomUUID();
-  getDb()
-    .prepare(
-      'INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    )
-    .run(
-      assetFileId,
-      projectId,
-      name,
-      storedPath,
-      mime || MIME_BY_EXT[ext] || 'application/octet-stream',
-      buf.length,
-      sha256
-    );
+  putAsset({
+    id: assetFileId,
+    projectId,
+    originalName: name,
+    storedPath,
+    mimeType: mime || MIME_BY_EXT[ext] || 'application/octet-stream',
+    size: buf.length,
+    hash: sha256,
+  });
 
   return { assetFileId, storedPath };
 }

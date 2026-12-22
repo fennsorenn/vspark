@@ -34,7 +34,10 @@
       "pasteLayerAtRoot": "Ebene auf oberster Ebene einfügen",
       "nothingToPaste": "Nichts zum Einfügen",
       "deleteScene": "Szene löschen",
-      "duplicateScene": "Szene duplizieren"
+      "duplicateScene": "Szene duplizieren",
+      "frame": "Rahmen",
+      "removeFrame": "Rahmen entfernen",
+      "duplicateLayer": "Ebene duplizieren"
     },
     "duplicateName": "{{name}} (Kopie)",
     "errors": {
@@ -44,6 +47,19 @@
       "createFailed": "Compose-Szene konnte nicht erstellt werden",
       "transferFailed": "Übertragung fehlgeschlagen",
       "duplicateFailed": "Szene konnte nicht dupliziert werden"
+    },
+    "framed": "Rahmen: {{look}}",
+    "multi": {
+      "deleteTitle": "{{count}} Ebenen löschen",
+      "deleteConfirm_one": "{{count}} Ebene löschen?",
+      "deleteConfirm_other": "{{count}} Ebenen löschen?",
+      "branchMsg_one": "Eine davon enthält verschachtelte Ebenen. Was soll damit geschehen?",
+      "branchMsg_other": "{{count}} davon enthalten verschachtelte Ebenen. Was soll damit geschehen?",
+      "skippedParts_one": "{{count}} ausgewählte Ebene gehört zu einem Widget und bleibt erhalten.",
+      "skippedParts_other": "{{count}} ausgewählte Ebenen gehören zu einem Widget und bleiben erhalten.",
+      "ctxDelete": "{{count}} Ebenen löschen",
+      "ctxCopy": "{{count}} Ebenen kopieren",
+      "ctxDuplicate": "{{count}} Ebenen duplizieren"
     }
   },
   "view": {
@@ -143,35 +159,6 @@
     "orderForward": "Nach vorne",
     "orderFront": "Ganz vorne",
     "sectionFrame": "Rahmen",
-    "frame": {
-      "mode": "Modus",
-      "modeCss": "Stil (CSS)",
-      "modeImage": "9-Slice-Bild",
-      "style": "Stil",
-      "styles": {
-        "solid": "Durchgezogen",
-        "dashed": "Gestrichelt",
-        "double": "Doppelt",
-        "glow": "Leuchten",
-        "gradient": "Verlauf",
-        "custom": "Eigenes CSS"
-      },
-      "color": "Farbe",
-      "thickness": "Stärke",
-      "radius": "Ecken",
-      "cssHint": "CSS-Angaben für den Rahmen, z. B. border, border-radius, box-shadow, outline.",
-      "image": "Bild",
-      "slice": "Aufteilung – wie viele Pixel vom oberen, rechten, unteren und linken Bildrand Ecken und Seiten sind",
-      "width": "Breite",
-      "repeat": "Seiten",
-      "repeats": {
-        "stretch": "Strecken",
-        "repeat": "Wiederholen",
-        "round": "Wiederholen (passend)",
-        "space": "Wiederholen (mit Abstand)"
-      },
-      "fill": "Auch die Bildmitte zeigen"
-    },
     "anchor": {
       "top-left": "Oben links",
       "top-center": "Oben",
@@ -182,7 +169,29 @@
       "bottom-left": "Unten links",
       "bottom-center": "Unten",
       "bottom-right": "Unten rechts"
-    }
+    },
+    "sectionTextLook": "Textdesign",
+    "cutoutHint": "Ebenen unter dieser (in derselben Gruppe) sind in ihrem Kasten durchsichtig – leg sie dorthin, wo OBS deine Spielaufnahme zeigt. Mit einem Rahmen bekommt das Loch ein Fenster drumherum.",
+    "sectionImageLook": "Bilddesign",
+    "visNormal": "Normal",
+    "visNormalTip": "Wie sichtbar das Element normalerweise ist. Wird mit seiner Deckkraft oben multipliziert.",
+    "visIdle": "Im Leerlauf",
+    "visIdleTip": "Wie sichtbar das Element ist, während sein Inhalt ruht, etwa wenn kein Song läuft. Der Leerlauf geht einer Änderung vor.",
+    "visChangedOn": "Nach einer Änderung hervorheben",
+    "visChangedTip": "Eine Weile nach einer Änderung (neuer Song, neuer Follower) zeigt sich das Element mit eigener Deckkraft.",
+    "visChanged": "Nach Änderung",
+    "visHold": "Für (s)",
+    "visFadeIn": "Einblenden (s)",
+    "visFadeOut": "Ausblenden (s)",
+    "visEditorHint": "Im Editor bleibt ein ausgewähltes Element mindestens zu {{percent}} % sichtbar.",
+    "sectionColours": "Farben",
+    "colourSet": "Farbset",
+    "colourSetInherited": "Geerbt",
+    "colourSetMissing": "(gelöschtes Set)",
+    "coloursSingle_one": "Einzelne Farben ändern (1 geändert)",
+    "coloursSingle_other": "Einzelne Farben ändern ({{count}} geändert)",
+    "coloursSingleHide": "Einzelne Farben ausblenden",
+    "colourSetInheritedHint": "Von seiner Gruppe oder Szene, sonst das eigene des Designs oder das Standard-Set des Themes"
   },
   "stack": {
     "noCamera": "Keine Kamera",
@@ -201,7 +210,13 @@
     "layerProperties": "Mehr zu Ebenen: Bild-, Video-, Browserquellen- und Vorlagen-Typen.",
     "obsWindowCapture": "Mehr dazu, wann sich die OBS-Fensteraufnahme statt einer Browserquelle lohnt.",
     "addToObs": "Erfahre, wie „Zu OBS hinzufügen“ diese Compose-Szene in OBS einfügt.",
-    "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder"
+    "frame": "So funktionieren Rahmen: Stile, eigenes CSS und 9-Slice-Bilder",
+    "elementFrame": "Rahmen an Elementen: Standard je Art, Alt-Ablegen und Designs ablegen",
+    "textLook": "Textdesigns: Schrift, Farbe, Kontur, Schatten und Fläche",
+    "cutout": "Ausschnitte: durchsichtige Löcher für eine Spielaufnahme hinter dem Overlay",
+    "imageLook": "Bilddesigns: das Bild unverändert zeichnen oder seine Form mit einer (Theme-)Farbe füllen",
+    "elementVisibility": "Sichtbarkeit: normal, im Leerlauf und nach einer Änderung",
+    "colours": "Farbsets: Hilfe"
   },
   "addToObs": {
     "header": "Zu OBS hinzufügen",

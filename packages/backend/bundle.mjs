@@ -29,6 +29,7 @@ const SHARED_ALIAS = {
   '@vspark/shared/mediaPlayback': '../shared/src/mediaPlayback.ts',
   '@vspark/shared/audioOutput': '../shared/src/audioOutput.ts',
   '@vspark/shared/videoOutput': '../shared/src/videoOutput.ts',
+  '@vspark/shared/looks': '../shared/src/looks.ts',
   '@vspark/shared/idMap': '../shared/src/idMap.ts',
   '@vspark/shared/style_rig': '../shared/src/style_rig.ts',
   '@vspark/shared/blendshapeLimits': '../shared/src/blendshapeLimits.ts',
@@ -53,7 +54,10 @@ const COMMON = {
   // Kept external and required at runtime from node_modules (staged by
   // scripts/stageKeyHook.mjs); the HotkeyManager loads it with a guarded
   // dynamic import and reports a failure if it can't be resolved.
-  external: ['uiohook-napi'],
+  // sharp (picture decoding for colour sets) likewise: its binding and
+  // libvips come as per-platform packages it loads from beside itself
+  // (staged by scripts/stageSharp.mjs; loaded in src/pictures/colours.ts).
+  external: ['uiohook-napi', 'sharp'],
   alias: SHARED_ALIAS,
   define: { 'import.meta.url': '__importMetaUrl' },
   banner: {
@@ -61,7 +65,8 @@ const COMMON = {
   },
 };
 
-// Bundle all TS/JS into a single CJS file. sqlite-wasm is pure JS — no native addons to externalize.
+// Bundle all TS/JS into a single CJS file. sqlite-wasm is pure JS; the native
+// addons (uiohook-napi, sharp) are external, see COMMON.
 await build({
   ...COMMON,
   entryPoints: ['src/index.ts'],

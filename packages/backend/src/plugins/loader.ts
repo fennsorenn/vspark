@@ -31,6 +31,9 @@ import {
   COMPOSITE_EXTENSION_SDK,
   type CompositeExtensionDef,
   unregisterCompositeContributions,
+  PICTURE_SOURCES,
+  registerPictureSource,
+  type PictureSourceDef,
   type CompositeTypeDef,
 } from '@vspark/shared/composites';
 import { SignalNode, mkEvent } from '@vspark/shared/signal';
@@ -100,6 +103,8 @@ interface SharedOutput {
   compositePresets?: FeedCompositePreset[];
   /** Sections added to existing composite types (e.g. on the alert). */
   compositeExtensions?: CompositeExtensionDef[];
+  /** Project-wide pictures colour sets can follow. Since SDK 0.2.5. */
+  pictureSources?: PictureSourceDef[];
 }
 
 /** The SDK object handed to the backend and shared factories. */
@@ -344,6 +349,11 @@ export class PluginHost {
     // Not in the summary: it counts placeable widgets, which these are not.
     for (const def of shared.compositeExtensions ?? [])
       registerCompositeExtension(id, def);
+    // Project-wide pictures colour sets follow (a song's cover), so sets
+    // resolve here too (graphs' colour nodes); removed with the rest by
+    // unregisterCompositeContributions.
+    for (const def of shared.pictureSources ?? [])
+      if (!PICTURE_SOURCES[def.id]) registerPictureSource(id, def);
   }
 
   /** Undo everything a plugin registered (failed activation, shutdown). */

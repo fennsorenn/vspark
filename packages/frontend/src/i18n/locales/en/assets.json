@@ -9,7 +9,8 @@
     "components": "Behaviors",
     "effects": "Effects",
     "clips": "Timeline",
-    "presets": "Presets"
+    "presets": "Presets",
+    "looks": "Looks"
   },
   "search": {
     "placeholder": "Search…"
@@ -41,7 +42,9 @@
     "addToNode": "Add to {{name}}",
     "added": "✓ Added",
     "add": "+ Add",
-    "remove": "Remove"
+    "remove": "Remove",
+    "missing": "File missing",
+    "missingHint": "The file was deleted from the project's uploads folder. Put it back at the same place and everything that uses it works again."
   },
   "actions": {
     "addToScene": "Add to Scene",
@@ -92,7 +95,8 @@
     "deleteFailed": "Delete failed",
     "live2dUploadFailed": "Live2D upload failed",
     "live2dZipFailed": "Could not read that zip archive.",
-    "live2dZipNoManifest": "That zip does not contain a Live2D model (no *.model3.json inside)."
+    "live2dZipNoManifest": "That zip does not contain a Live2D model (no *.model3.json inside).",
+    "copyFailed": "Could not copy the file."
   },
   "resize": {
     "dragTitle": "Drag to resize"
@@ -106,7 +110,8 @@
     "create": "Learn how to add objects (avatars, cameras, lights, props) to your scene.",
     "effects": "Learn what camera effects do and how to add them.",
     "presets": "Learn how to save and reuse building blocks as presets.",
-    "live2dMissing": "Learn what a Live2D bundle must contain and what to do about missing files."
+    "live2dMissing": "Learn what a Live2D bundle must contain and what to do about missing files.",
+    "looks": "Looks and themes"
   },
   "live2d": {
     "report": {
@@ -158,5 +163,27 @@
       "title": "Which model?",
       "lead": "“{{name}}” contains {{count}} Live2D models. vspark uploads one model at a time — choose the one you want."
     }
+  },
+  "sections": {
+    "theme": "Theme: {{name}}",
+    "project": "Project",
+    "emptyTheme": "Drag files here to move them into this theme — hold Ctrl to copy instead.",
+    "help": "Files in a theme travel with its theme file. Drag a file onto a section to move it there; hold Ctrl to copy it.",
+    "inTheme": "{{name}} ({{theme}})",
+    "moveTo": "Move to",
+    "copyTo": "Copy to",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "moveToN": "Move {{count}} items to",
+    "copyToN": "Copy {{count}} items to"
+  },
+  "selection": {
+    "delete": "Delete",
+    "deleteN": "Delete {{count}} files",
+    "confirmTitle": "Delete files?",
+    "confirmOne": "Delete “{{name}}”? This can’t be undone.",
+    "confirmMany": "Delete {{count}} files? This can’t be undone.",
+    "confirmLabel": "Delete",
+    "hint": "Click to select, Ctrl-click to add or remove, Shift-click for a range."
   }
 }

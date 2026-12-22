@@ -59,6 +59,23 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
     animatable: false,
     kinds: ['text_troika', 'text_canvas'],
   },
+  // A light's colour and brightness, set by graphs (a colour from the
+  // default colour set, user decision 2026-12-22). Runtime-only like
+  // `visible`: the saved light keeps its own. Not animatable by clips yet.
+  {
+    path: 'light.color',
+    type: 'String',
+    defaultValue: '#ffffff',
+    animatable: false,
+    kinds: ['light'],
+  },
+  {
+    path: 'light.intensity',
+    type: 'Float',
+    defaultValue: 1,
+    animatable: false,
+    kinds: ['light'],
+  },
 ] as const;
 
 const COMPOSE_LAYER_PARAM_PATHS: readonly ParamPathSpec[] = [
@@ -127,6 +144,17 @@ export function listAllParamPaths(
   targetKind: ParamTargetKind
 ): readonly ParamPathSpec[] {
   return Array.from(REGISTRY[targetKind].values());
+}
+
+/** The paths a target can take: every one of `targetKind`, or — with
+ *  `entityKind` (a node's / layer's kind) — only those that apply to it. */
+export function paramPathsFor(
+  targetKind: ParamTargetKind,
+  entityKind?: string | null
+): readonly ParamPathSpec[] {
+  const all = listAllParamPaths(targetKind);
+  if (entityKind == null) return all;
+  return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
 }
 
 /** Coerce an arbitrary JS value to the path's declared scalar type.

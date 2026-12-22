@@ -14,6 +14,21 @@ const writes = vi.hoisted(() => ({
 }));
 vi.mock('../src/mesh/layerWrites', () => writes);
 
+vi.mock('../src/mesh/compose', async (orig) => ({
+  ...(await orig<object>()),
+  composeLayersNow: () => [
+    {
+      id: 'F',
+      kind: 'frame',
+      config: { look: { id: 'builtin:frame.solid', vars: {} } },
+    },
+  ],
+}));
+vi.mock('../src/mesh/looks', async (orig) => ({
+  ...(await orig<object>()),
+  looksNow: () => [],
+}));
+
 import { dropAssetIntoCompose } from '../src/components/editor/createKinds';
 
 const image = { id: 'a1', kind: 'image', name: 'Logo' };
@@ -33,12 +48,10 @@ describe('dropAssetIntoCompose', () => {
     await dropAssetIntoCompose(image, 'cs', {
       onto: { id: 'F', kind: 'frame', parentId: null },
     });
-    expect(writes.commitLayerPath).toHaveBeenCalledWith('F', 'assetId', 'a1');
-    expect(writes.commitLayerPath).toHaveBeenCalledWith(
-      'F',
-      'config.mode',
-      'image'
-    );
+    // The frame (a solid look) switches to the built-in 9-slice look.
+    expect(writes.commitLayerPath).toHaveBeenCalledWith('F', 'config', {
+      look: { id: 'builtin:frame.image', vars: { image: 'a1' } },
+    });
     expect(writes.commitLayerCreate).not.toHaveBeenCalled();
   });
 

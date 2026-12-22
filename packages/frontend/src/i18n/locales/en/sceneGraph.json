@@ -11,7 +11,11 @@
     "add": "+ Add…",
     "addClip": "New clip",
     "addLogic": "New logic graph",
-    "empty": "Nothing added yet"
+    "empty": "Nothing added yet",
+    "pasteBehaviors_one": "Paste behavior",
+    "pasteBehaviors_other": "Paste {{count}} behaviors",
+    "pasteEffects_one": "Paste effect",
+    "pasteEffects_other": "Paste {{count}} effects"
   },
   "collab": {
     "badgeSharing": "You're sharing this scene",
@@ -44,7 +48,19 @@
     "failDelete": "Failed to delete node",
     "failMove": "Failed to move node",
     "failCopy": "Failed to copy node (serialize)",
-    "failPaste": "Failed to paste node"
+    "failPaste": "Failed to paste node",
+    "multi": {
+      "deleteTitle": "Delete {{count}} nodes",
+      "deleteConfirm_one": "Delete {{count}} node?",
+      "deleteConfirm_other": "Delete {{count}} nodes?",
+      "branchMsg_one": "One of them has children. What should happen to them?",
+      "branchMsg_other": "{{count}} of them have children. What should happen to them?",
+      "skippedParts_one": "{{count}} selected node is part of a composite and stays.",
+      "skippedParts_other": "{{count}} selected nodes are parts of a composite and stay.",
+      "ctxDelete": "Delete {{count}} nodes",
+      "ctxCopy": "Copy {{count}} nodes",
+      "ctxDuplicate": "Duplicate {{count}} nodes"
+    }
   },
   "bones": {
     "expand": "Expand all bones",
@@ -54,14 +70,21 @@
   "behaviors": {
     "empty": "No behaviors",
     "addButton": "+ Add Behavior",
-    "pasteTitle": "Paste component from clipboard onto this node",
+    "pasteTitle": "Paste a copied behavior onto this node",
     "pasteButton": "⧉ Paste",
     "other": "Other",
     "disable": "Disable",
     "enable": "Enable",
-    "ctxCopy": "Copy component",
-    "ctxRemove": "Remove component",
-    "failPaste": "Failed to paste logic"
+    "ctxCopy": "Copy behavior",
+    "ctxRemove": "Remove behavior",
+    "failPaste": "Failed to paste logic",
+    "selection": {
+      "copyN": "Copy {{count}} behaviors",
+      "enableN": "Enable {{count}} behaviors",
+      "disableN": "Disable {{count}} behaviors",
+      "removeN": "Remove {{count}} behaviors",
+      "confirmMany": "Remove {{count}} behaviors?"
+    }
   },
   "effects": {
     "header": "Effects",
@@ -72,7 +95,14 @@
     "ctxCopy": "Copy effect",
     "ctxRemove": "Remove effect",
     "disable": "Disable",
-    "enable": "Enable"
+    "enable": "Enable",
+    "selection": {
+      "copyN": "Copy {{count}} effects",
+      "enableN": "Enable {{count}} effects",
+      "disableN": "Disable {{count}} effects",
+      "removeN": "Remove {{count}} effects",
+      "confirmMany": "Remove {{count}} effects?"
+    }
   },
   "camera": {
     "previewEnable": "Preview effects in viewport",
@@ -109,7 +139,8 @@
     "shareEveryone": "Everyone connected",
     "shareNobody": "No one connected",
     "shareDisabled": "Multiplayer is off",
-    "delete": "Delete"
+    "delete": "Delete",
+    "duplicateNode": "Duplicate node"
   },
   "remote": {
     "tip": "Shared object from a connected peer. You can move and place this container; its contents are owned and updated live by their server.",
@@ -143,7 +174,8 @@
     "failRename": "Failed to rename logic",
     "failToggle": "Failed to toggle logic",
     "failDelete": "Failed to delete logic",
-    "failPaste": "Failed to paste logic"
+    "failPaste": "Failed to paste logic",
+    "selectSeveral": "Select several graphs to copy, turn on or off, or delete them together."
   },
   "palette": {
     "tileTitle": "Click to add, or drag onto the scene / viewport",

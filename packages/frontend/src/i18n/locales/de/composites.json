@@ -12,6 +12,8 @@
     "subathon": "Subathon-Timer",
     "recent_events": "Letzte Ereignisse",
     "top_supporters": "Top-Unterstützer",
+    "latest_event": "Letztes Ereignis",
+    "top_supporter": "Top-Unterstützer (Platz 1)",
     "ad_break": "Werbepause"
   },
   "group": {
@@ -113,7 +115,11 @@
     "rowGap": "Abstand zwischen Zeilen",
     "rowPadding": "Zeilenabstand innen",
     "nameWeight": "Namensstärke",
-    "shadowColor": "Textschatten"
+    "shadowColor": "Textschatten",
+    "event": "Ereignis",
+    "boxColor": "Hintergrund",
+    "boxRadius": "Ecken",
+    "boxPadding": "Innenabstand"
   },
   "option": {
     "trigger": {
@@ -204,7 +210,10 @@
       "banner": "Banner",
       "minimal": "Minimal",
       "latestLine": "Nur das Neueste (eine Zeile)",
-      "latestEach": "Das Neueste je Art"
+      "latestEach": "Das Neueste je Art",
+      "card": "Karte",
+      "line": "Eine Zeile",
+      "bigName": "Großer Name"
     },
     "overrun": {
       "outlive": "Nach dem Alert zu Ende laufen lassen",
@@ -233,6 +242,14 @@
       "700": "Fett",
       "800": "Extrafett",
       "900": "Schwarz"
+    },
+    "event": {
+      "follow": "Follow",
+      "sub": "Abo",
+      "gift": "Verschenkte Abos",
+      "bits": "Bits",
+      "tip": "Trinkgeld",
+      "raid": "Raid"
     }
   },
   "unavailable": "nicht verfügbar (Teil entfernt)",
@@ -281,6 +298,8 @@
     "css": "CSS",
     "hint": "Änderungen gelten, sobald das Feld den Fokus verliert. Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen – behalte die --…-Deklarationen bei, die ein eigenes Design nutzt."
   },
+  "cssLengthTip": "Eine Größe mit Einheit: px, em, %, … Eine reine Zahl wird als px genommen.",
   "demo": "Demodaten",
-  "demoTip": "Füllt die Vorschau mit Beispieldaten, damit du das ohne echte Events einrichten kannst. Nur der Editor zeigt sie – deine Stream-Ausgabe zeigt immer die echten Daten."
+  "demoTip": "Füllt die Vorschau mit Beispieldaten, damit du das ohne echte Events einrichten kannst. Nur der Editor zeigt sie – deine Stream-Ausgabe zeigt immer die echten Daten.",
+  "partDuplicateSkipped": "Teile eines Widgets werden nicht einzeln dupliziert. Dupliziere stattdessen das Widget."
 }

@@ -30,8 +30,17 @@ import {
   Volume2,
   type LucideIcon,
   Frame,
+  SquareDashed,
 } from 'lucide-react';
-import { FRAME_DEFAULTS } from './composeFrame';
+import {
+  FRAME_LOOK_IDS,
+  defaultLookFor,
+  initialImageLook,
+  initialTextLook,
+} from '@vspark/shared/looks';
+import { initialFrame } from './elementFrame';
+import { applyFrameImage as applyFrameImageTo } from './composeFrame';
+import { looksNow, themesNow } from '../../mesh/looks';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneNodesNow } from '../../mesh/nodes';
 
@@ -281,7 +290,17 @@ export async function createSceneNode(
       billboard: true,
       facing: 'screen' as 'screen' | 'world',
     };
-  } else if (def.kind === 'live2d') {
+  }
+  // 3D text starts with the theme's text look; its colour then follows it.
+  if (def.kind === 'text_troika' || def.kind === 'text_canvas') {
+    const look = initialTextLook(themesNow());
+    const text = components.text as Record<string, unknown>;
+    if (look) {
+      text.look = look;
+      delete text.color;
+    }
+  }
+  if (def.kind === 'live2d') {
     components.live2d = { ...LIVE2D_DEFAULTS };
   } else if (def.kind === 'feed') {
     components.feed = {
@@ -402,6 +421,7 @@ export const LAYER_KIND_DEFS: LayerKindDef[] = [
   { kind: 'text', label: 'Text', icon: Type },
   { kind: 'feed', label: 'Feed', icon: Rss },
   { kind: 'frame', label: 'Frame', icon: Frame },
+  { kind: 'cutout', label: 'Cut-out', icon: SquareDashed },
   { kind: 'group', label: 'Group', icon: Folder },
 ];
 
@@ -419,6 +439,8 @@ export async function createLayer(
     name?: string;
     /** Top-left position in the parent's px (anchored top-left). */
     at?: { x: number; y: number };
+    /** Without the kind's default frame (Alt held on drop). */
+    noFrame?: boolean;
   } = {}
 ): Promise<void> {
   const baseName = opts.name
@@ -457,8 +479,28 @@ export async function createLayer(
           : kind === 'audio'
             ? { autoplay: false, loop: false, muted: false, volume: 1 }
             : kind === 'frame'
-              ? { ...FRAME_DEFAULTS }
+              ? {
+                  look: {
+                    id:
+                      defaultLookFor('frame', themesNow(), null) ??
+                      FRAME_LOOK_IDS.solid,
+                    vars: {},
+                  },
+                }
               : {};
+  if (kind === 'text') {
+    const look = initialTextLook(themesNow());
+    if (look) config.look = look;
+  }
+  // Images start with the theme's image look, if a theme names one.
+  if (kind === 'image') {
+    const look = initialImageLook(themesNow());
+    if (look) config.look = look;
+  }
+
+  // Framed kinds start with the theme's default frame for the kind.
+  const frame = initialFrame(kind, themesNow(), opts.noFrame);
+  if (frame !== undefined) config.frame = frame;
 
   // Scene includes default to the first OTHER compose scene; reassign in
   // properties. They mount that scene's whole layer stack.
@@ -524,6 +566,13 @@ export function assetLayerKind(
     : null;
 }
 
+/** Make an image asset a frame layer's 9-slice image (and switch the frame
+ *  to image mode). */
+export function applyFrameImage(layerId: string, assetId: string): void {
+  const layer = composeLayersNow().find((l) => l.id === layerId);
+  if (layer) applyFrameImageTo(layer, assetId, looksNow());
+}
+
 /** Drop an asset from the bottom drawer onto the compose tree or preview.
  *
  *  Dropped ONTO a layer of the matching kind (an image on an image layer), it
@@ -531,13 +580,6 @@ export function assetLayerKind(
  *  layer next to it instead. Dropped onto a group it becomes a child of the
  *  group; anywhere else it becomes a new layer in `parentId`'s group. Returns
  *  false when no layer can show the asset. */
-/** Make an image asset a frame layer's 9-slice image (and switch the frame
- *  to image mode). */
-export function applyFrameImage(layerId: string, assetId: string): void {
-  commitLayerPath(layerId, 'assetId', assetId);
-  commitLayerPath(layerId, 'config.mode', 'image');
-}
-
 export async function dropAssetIntoCompose(
   asset: { id: string; kind: string; name: string },
   composeSceneId: string,
@@ -548,6 +590,8 @@ export async function dropAssetIntoCompose(
     parentId?: string | null;
     add?: boolean;
     at?: { x: number; y: number };
+    /** A new layer comes without its default frame (Alt held). */
+    noFrame?: boolean;
   } = {}
 ): Promise<boolean> {
   const kind = assetLayerKind(asset.kind);
@@ -573,6 +617,7 @@ export async function dropAssetIntoCompose(
     assetId: asset.id,
     name: asset.name,
     at: opts.at,
+    noFrame: opts.noFrame,
   });
   return true;
 }

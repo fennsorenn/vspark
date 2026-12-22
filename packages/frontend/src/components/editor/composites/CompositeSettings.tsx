@@ -15,6 +15,7 @@ import {
   extensionToggleWrites,
   readSetting,
   settingVisible,
+  withPx,
   writeSetting,
   type CompositeExtensionDef,
   type CompositeRootRtype,
@@ -25,6 +26,7 @@ import {
 } from '@vspark/shared/composites';
 import { useEditorStore } from '../../../store/editorStore';
 import { HelpButton } from '../../../help/HelpButton';
+import { ColorPicker } from '../../ColorPicker';
 import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
 import { triggerBases, useNameSuggestions } from '../../../mesh/names';
@@ -39,12 +41,17 @@ import {
 } from './CompositeControls';
 import {
   commitSettingWrites,
+  previewSettingWrites,
   compositeOf,
   compositeView,
   dissolveComposite,
   setCompositeDemo,
   owningCompositeId,
 } from './compositeModel';
+import { useAssets } from '../../../mesh/assets';
+import { widgetLookSettings } from '@vspark/shared/looks';
+import { WidgetLookSection, widgetLookOf } from './WidgetLookSection';
+import { AssetOptions } from '../AssetOptions';
 
 const sectionHeader: CSSProperties = {
   fontSize: 10,
@@ -83,6 +90,8 @@ const TYPE_ANCHOR: Record<string, string> = {
   subathon: 'subathon',
   recent_events: 'recent',
   top_supporters: 'top',
+  latest_event: 'latest',
+  top_supporter: 'topone',
   ad_break: 'adbreak',
 };
 
@@ -115,7 +124,13 @@ export function CompositeSettings({
     return other ? readSetting(view, def, other) : undefined;
   };
 
-  const shown = def.settings.filter((s) => settingVisible(view, def, s));
+  // A widget on a look: its look section replaces the Template setting, and
+  // the look settings are the look's values there.
+  const onLook = !!widgetLookOf(view, def);
+  const lookSettings = new Set(onLook ? widgetLookSettings(def) : []);
+  const shown = def.settings.filter(
+    (s) => !lookSettings.has(s) && settingVisible(view, def, s)
+  );
   const groups: { group: string; settings: CompositeSetting[] }[] = [];
   for (const s of shown) {
     const g = groups.find((x) => x.group === s.group);
@@ -125,18 +140,29 @@ export function CompositeSettings({
   // Plugin sections on this type (e.g. text-to-speech on an alert) come
   // before the type's own `extensions` group (how they are waited for).
   const extensions = extensible(def) ? extensionsOf(def.type) : [];
+  const preview = (s: CompositeSetting, v: unknown) =>
+    previewSettingWrites(writeSetting(view, def, s, v));
   const renderGroup = ({ group, settings }: (typeof groups)[number]) => (
     <div key={group}>
       <div style={groupHeader}>{t(labelKey(def, `group.${group}`))}</div>
-      {settings.map((s) => (
-        <SettingRow
-          key={s.key}
-          setting={s}
-          value={readSetting(view, def, s)}
-          onValue={(v) => commitSettingWrites(writeSetting(view, def, s, v))}
-          ctx={{ view, def, readOther }}
-        />
-      ))}
+      {settings.map((s) =>
+        onLook && s.control === 'template' ? (
+          <WidgetLookSection
+            key={s.key}
+            view={view}
+            def={def}
+            name={String((root as { name?: unknown } | undefined)?.name ?? '')}
+          />
+        ) : (
+          <SettingRow
+            key={s.key}
+            setting={s}
+            value={readSetting(view, def, s)}
+            onValue={(v) => commitSettingWrites(writeSetting(view, def, s, v))}
+            ctx={{ view, def, readOther, preview }}
+          />
+        )
+      )}
     </div>
   );
 
@@ -283,6 +309,8 @@ function ExtensionSection({
                 view,
                 def: extDef,
                 readOther: read,
+                preview: (o, v) =>
+                  previewSettingWrites(writeSetting(view, def, o, v)),
                 values: () =>
                   Object.fromEntries(
                     ext.settings.map((o) => [o.key, read(o.key)])
@@ -302,6 +330,9 @@ interface SettingCtx {
   readOther: (key: string) => unknown;
   /** The section's settings by key (sent with a plugin command). */
   values?: () => Record<string, unknown>;
+  /** Show a setting's in-flight value (a colour being dragged) to everyone,
+   *  without committing it. */
+  preview?: (s: CompositeSetting, v: unknown) => void;
 }
 
 /** A label key of the composite type: plugin types keep their labels (`type.`,
@@ -339,6 +370,7 @@ function SettingRow({
             field={s}
             value={value}
             onValue={onValue}
+            onPreview={(v) => ctx.preview?.(s, v)}
             projectId={projectId ?? ''}
             read={ctx.readOther}
             values={ctx.values ?? (() => ({}))}
@@ -398,7 +430,7 @@ function SettingControl({
   ctx: SettingCtx;
 }) {
   const { t } = useTranslation('composites');
-  const assets = useEditorStore((st) => st.assets);
+  const assets = useAssets();
   const names = useNameSuggestions(
     s.suggest === 'variable'
       ? { kind: 'variable', scope: '' }
@@ -474,6 +506,8 @@ function SettingControl({
           value={str}
           onCommit={onChange}
           suggestions={suggestions}
+          normalize={s.cssLength ? withPx : undefined}
+          title={s.cssLength ? t('cssLengthTip') : undefined}
         />
       );
     case 'number': {
@@ -524,15 +558,15 @@ function SettingControl({
     case 'color':
       return (
         <>
-          {/^#[0-9a-f]{6}$/i.test(str) && (
-            <input
-              type="color"
-              className={`vs-composite-setting ${keyClass}`}
-              value={str}
-              onChange={(e) => onChange(e.target.value)}
-              style={{ width: 28, height: 20, padding: 0, border: 'none' }}
-            />
-          )}
+          <ColorPicker
+            className={`vs-composite-setting ${keyClass}`}
+            value={str}
+            onChange={onChange}
+            onPreview={(v) => ctx.preview?.(s, v)}
+            alpha={s.alpha === true}
+            width={28}
+            height={20}
+          />
           <DraftText
             className={`vs-composite-setting ${keyClass}`}
             value={str}
@@ -554,11 +588,7 @@ function SettingControl({
           style={{ ...inputStyle, flex: 1, minWidth: 0 }}
         >
           <option value="">{t('noAsset')}</option>
-          {fits.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <AssetOptions assets={fits} />
         </select>
       );
     }

@@ -5,7 +5,7 @@
  * or toggling one off, is undoable. The REST endpoints stay for outside
  * services (principle 5); they are not how this tab writes.
  */
-import { createDoc, patchDoc, removeDoc, setField } from './docs';
+import { createDoc, patchDoc, previewField, removeDoc, setField } from './docs';
 import type { CameraEffectRecord } from '../api/client';
 
 import { randomUUID } from '@vspark/shared/sync';
@@ -16,6 +16,14 @@ export const commitEffectPath = (
   path: string,
   value: unknown
 ): void => void setField(RTYPE, id, path, value);
+
+/** In-flight value of one field (a colour being dragged): shown to everyone,
+ *  not committed; the commit clears it. */
+export const previewEffectPath = (
+  id: string,
+  path: string,
+  value: unknown
+): void => previewField(RTYPE, id, path, value);
 
 export const commitEffectPatch = (
   id: string,

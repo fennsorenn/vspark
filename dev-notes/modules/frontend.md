@@ -19,11 +19,13 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 Zustand store for the editor session's **view and UI state**. Synced documents
 are not in it: since step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)
 the tab's mesh replica is the document store, read through the hooks in
-`src/mesh/` (`hooks.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`) and written
+`src/mesh/` (`hooks.ts`, `compose.ts`, `nodes.ts`, `runtime.ts`, `assets.ts`) and written
 through `src/mesh/*Writes.ts` — see [mesh.md](mesh.md#the-replica-is-the-store).
 The slices that were removed are nodes, scenes, behaviors, camera effects,
 compose layers/scenes, track clips, logic, clip playback, schedules, animation
-clips, statuses, runtime overrides and data channels. View-only slices layered
+clips, statuses, runtime overrides, data channels and project files
+(`assets` + `setAssets` / `addAsset` / `deleteAsset`, removed with
+`feature/assets-on-mesh`). View-only slices layered
 over the replica: `liveNodes` / `liveLayers` (gesture + preview tween overlay)
 and `projectedNodes` (placed remote objects, until W7). Key slices:
 
@@ -56,6 +58,7 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 
 **Logic / signal graph**
 - `activeLogicId` (the active Logic; substrate canvas still `SignalGraphCanvas`), `selectedSignalNodeId`
+- `selectedGraphWire` (`{graphId, edge, fromLabel, toLabel, writable} | null`) — the wire selected on the Logic canvas, written by `SignalGraphCanvas` (cleared on graph switch / unmount), read by `GraphWireProperties` in the properties panel; see [signal-graph.md](signal-graph.md)
 - `behaviorKinds`
 
 **Clipboard**
@@ -64,11 +67,180 @@ Default per-avatar expression weights are stored on the scene node itself, not i
 **Audio output**
 - `outputAudio: {media, cues, sinkId}` — what this page plays according to the project's audio route, written by `useAudioOutput` (`src/audio/output.ts`); see [audio-output.md](audio-output.md)
 
+**Project files** (`asset_file` documents; see [asset-management.md](asset-management.md#frontend--project-files-from-the-replica))
+- the open project's files: replica (`useAssets()`, `assetsNow()`, `assetNow(id)`, `useAssetUrl(id)` in `mesh/assets.ts`); no page loads them over REST
+
 **Camera effects**
 - `selectedEffect`; the effects themselves: replica (`useCameraEffects` in `mesh/hooks.ts`)
 - 16 effect kinds: ToneMapping, Bloom, Vignette, DOF, ChromaticAberration, SSAO, Outline, Noise, Scanline, Pixelation, ASCII, DotScreen, Glitch, SMAA, TiltShift, Water
 
 Actions are standard Zustand setters. Document edits are not store actions; they are mesh writes (`src/mesh/*Writes.ts`).
+
+**Multi-selection** — `selections`, see [below](#multi-selection--storelistselectionts).
+
+## Multi-selection — `store/listSelection.ts`
+
+Steps 1–9 of [plans/multi-select.md](../plans/multi-select.md), all merged into `dev`. Three layers:
+
+- **`store/listSelection.ts`** — pure click rules, no React or store. `SelectionKind =
+  'scene_node' | 'compose_layer' | 'asset' | 'track_clip' | 'preset' | 'look' | 'action'
+  | 'logic' | 'behavior' | 'camera_effect'` (the last six since step 9, see *Further
+  lists* below; `track_clip` since step 8;
+  `applySelection` keeps `selectedTrackClipId` as its primary and `selectTrackClip` goes
+  through `primaryOf`, see [track-clips.md](track-clips.md#selecting-several-clips-and-keyframes)); `ListSelection {ids, anchor, primary}`.
+  `selectModeOf(e)` maps a pointer event to a mode: plain click = replace, Ctrl/⌘ =
+  toggle, Shift = range from the anchor, Ctrl/⌘+Shift = add range. Helpers:
+  `nextSelection`, `pruneSelection` (drop ids no longer present), `singleSelection`,
+  `inOrder`, `topmostIds(ids, parentOf)` (the ids with no ancestor among `ids`),
+  `elementRoots(state)` (step 5: the elements a copy or preset acts on — the compose
+  layer selection if a layer is selected, else the scene node selection; all selected
+  ids only when the primary is part of a multi-selection, else the primary alone; used
+  by Preset Library Save / Copy and Editor Ctrl+C / Ctrl+D). Range selection works on the visual order the caller passes in.
+- **`editorStore`** — `selections: Partial<Record<SelectionKind, ListSelection>>` with
+  actions `select(kind, id, mode, order)`, `setSelection`, `clearSelection`,
+  `pruneSelection`. For `scene_node` and `compose_layer` the set's `primary` stays in step
+  with the existing `selectedNodeId` / `selectedComposeLayerId`: the old setters
+  `selectNode` / `selectComposeLayer` replace the set, or move focus within it when the id
+  is already selected. Setting the set of one of those two kinds drops the other kind's
+  set (the primary fields are left alone). The `asset` set is independent and coexists
+  with either. **Decided** (user, 2026-12-17): selection is view state and not undoable.
+- **`hooks/useListSelection.ts`** — `useListSelection(kind, visualOrder)` returns `ids`,
+  `primary`, `isSelected`, `onItemClick`, `ensureSelected` (select an unselected item
+  before a context menu or drag acts on it), `selectAll`, `clear`.
+
+*Extension point:* a new list opts in by calling `useListSelection` with its kind and
+its items in display order, and wiring `onItemClick` / `isSelected` to its rows. A list
+with a new kind of item adds it to `SelectionKind`. Users: the Assets dock
+([asset-management.md](asset-management.md#selecting-several-files)) and the compose
+tree ([compose.md](compose.md#selecting-several-layers)). The scene tree
+([scene-graph.md](scene-graph.md#selecting-several-nodes)) calls the store's `select`
+directly with `selectModeOf(e)` and a row order read from the rendered tree, rather
+than `useListSelection`.
+
+**Further lists** (step 9). Users of the same model: preset cards
+([presets.md](presets.md#selecting-several-presets)), Looks
+([looks.md](looks.md#selecting-several-looks)), actions
+([actions.md](actions.md#selecting-several-actions)), logic graphs
+([project-graphs.md](project-graphs.md#selecting-several-logic-graphs)), behaviors and
+camera effects ([scene-graph.md](scene-graph.md#selecting-several-behaviors-or-effects)).
+The pattern they share (proposed by the implementing agent, following steps 1–8; the
+user decided which lists, not the pattern): a plain click keeps its old meaning (open /
+edit the item; preset cards had no click action, so a click selects); Ctrl/Shift
+select; the context menu on a selected item acts on all of them; delete asks once; bulk
+writes are one `meshBatch` (one undo step). Most lists show "N selected" with a
+`HelpButton` to a `{#select-several}` help anchor and handle Esc / Ctrl+A / Delete on
+their container. Two hooks build on `useListSelection` for lists whose items span owners:
+
+- `hooks/useLogicSelection.ts` — kind `logic`, shared by `LogicSection` (tree) and
+  `LogicListPanel` (Graphs tab in `SceneGraph.tsx`).
+- `hooks/useComponentSelection.ts` — kinds `behavior` / `camera_effect`; one selection
+  can span several nodes (**decided**, user, 2026-12-19). Also exports `pasteBehaviors` /
+  `pasteEffects`.
+
+`mesh/hooks.useAllCameraEffects()` (new in step 9) returns every camera effect in the
+replica, used for selections across nodes. `ContextMenu.tsx` clamps itself into the
+window (opens left / up near the edges; `abd0e4fc`).
+
+The clipboard can hold several items since step 9 (**decided**, user, 2026-12-19) —
+`ClipboardContent`, `clipboardItems`, `clipboardOf`; see
+[clipboard.md](clipboard.md#several-items).
+
+The Properties panel for several selected nodes or layers is described under
+*Properties panel for several items* below (step 8; it replaced step 7's
+`SelectionHeader`).
+
+**Batch writes** — [mesh/elementBatch.ts](../../packages/frontend/src/mesh/elementBatch.ts),
+generic over `rtype` `'scene_node' | 'compose_layer'`: `elementsDeletePlan(rtype, ids)`,
+`commitElementsDelete(rtype, ids, keepChildren)` (moved here from `layerWrites`, whose
+`layersDeletePlan` / `commitLayersDelete` now wrap it), `parentIn(rtype)`, and the
+scene-node-only `commitNodesMove(ids, parentId, bone)`. On the delete side,
+`hooks/useDeleteElement.ts` has a generic `deleteMany(rtype, ids, single)` behind
+`deleteComposeLayers(ids)` and `deleteSceneNodes(ids)`.
+
+**Duplicate** (step 6) — [mesh/duplicateElements.ts](../../packages/frontend/src/mesh/duplicateElements.ts),
+generic over the same two rtypes:
+
+- `duplicateGroups(rtype, ids, docs, isPart)` — pure. Drops unknown ids, scenes
+  (`scene_node` kind `scene`, `compose_layer` kind `compose_scene`; those have their own
+  Duplicate) and ids nested in another selected id (`topmostIds`); counts composite parts
+  as skipped; groups the rest by scene / compose scene, `parentId`, and for nodes
+  `boneAttachment`.
+- `duplicateElements(rtype, ids)` — per group, one multi-root preset serialize +
+  instantiate ([presets.md](presets.md#several-roots-in-one-preset)) with that group's
+  parent, bone and scene; toasts `composites:partDuplicateSkipped` when parts were
+  skipped (`common:selection.duplicateFailed` on failure); selects the new `rootIds`
+  with `setSelection` and returns them.
+
+Entry points: Ctrl+D in `pages/Editor.tsx` (via `elementRoots`, so a compose layer
+selection takes precedence), and the scene / compose tree row menus. Observed (inferred
+from the implementation, not decided): a duplicate is not undone by Ctrl+Z, because
+instantiate is a server-side REST write, as with paste.
+
+**Properties panel for several items** (step 8). **Decided** (user, 2026-12-18): basic
+props on top, then the kinds with counts ("3 Image · 4 Alert"); clicking a kind opens the
+fields for that kind only, with "mixed" where the values differ; with one kind it is open
+by default. **Decided** (user, 2026-12-18): the existing panels are reused (no per-kind
+field schemas); the name field and the behaviors / effects / clips / logic lists are
+hidden (those lists live in the trees); composite settings stay.
+
+- [components/editor/MultiSelectionProperties.tsx](../../packages/frontend/src/components/editor/MultiSelectionProperties.tsx)
+  — `kindGroups` groups the selection by kind. Basic section: for nodes position /
+  rotation (degrees) / scale on `components.transform.*`; for layers x/y, width/height,
+  rotation; written to every selected item via `multiEdit.commitAll` (one batch). Kind
+  chips `vs-multi-kind`. The open kind renders `<PropertiesPanel embeddedNodeId={rep} />`
+  (embedded mode: no shell / header, name or transform) or `<ComposeLayerProperties
+  layer multi />` (`multi` hides name, position, size, rotation, stack order). The
+  representative is the primary if it is of that kind, else the kind's first id. Kind
+  labels come from the `kinds` i18n namespace; the component does not import
+  `createKinds` (that pulls remote-edit wiring into component tests).
+- [mesh/multiEdit.ts](../../packages/frontend/src/mesh/multiEdit.ts) (replaces step 7's
+  `sameKindEdits.ts`) — a module-level scope `{rtype, ids, representativeId}`, set by
+  `MultiSelectionProperties` while a kind is open. Wrappers `commitNodePath` /
+  `commitNodePatch` / `commitLayerPath` / `commitLayerPatch` are what the panel files
+  import instead of `mesh/writes` / `mesh/layerWrites` (`PropertiesPanel`,
+  `ComposeLayerProperties`, `TextLookSection`, `ImageLookSection`,
+  `Text3dLookSection`, `TrackingMix`). A write to the representative also writes the
+  changed leaves (`changedLeaves` / `pathLeaves`, a diff against the representative's
+  current doc) to the other ids, in one `meshBatch`. Own fields (`id`, `name`, `kind`,
+  `parentId`, `boneAttachment`, `orderKey`, `rootSceneNodeId`, `rootComposeSceneId`)
+  are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
+  (url / content / template / css): copied on blur only if the value changed. Previews
+  (a drag in flight) show only on the representative. Why a leaf diff: panels write
+  whole objects such as `config: {...layer.config, opacity}`; copying the object would
+  copy the representative's other settings too.
+- [components/editor/mixedValues.tsx](../../packages/frontend/src/components/editor/mixedValues.tsx)
+  — `MixedValuesProvider` (the docs), `isMixed` (JSON compare of `getPath`; a missing
+  value counts as its own value), `useMixed`, `MixedMark` badge (`vs-mixed-mark`).
+  `NumInput` `mixedPath` / `VecInput` `mixedPaths`: empty with placeholder "mixed"; a
+  mixed field starts empty on focus, so leaving it untouched commits nothing.
+- **Tagged as mixed-aware so far:** the basic fields; layer visible, clip contents,
+  opacity, blend, asset, fit, autoplay, loop, on-end, muted, volume, font size (field),
+  colour, align, weight, lock; node light type / colour / intensity / castShadow /
+  mapSize / bias / area, camera projection / fov / size / shadow quality / env intensity
+  / background, transform opacity. Untagged fields still edit all items but show the
+  representative's value.
+- Known limitation (inferred by the implementing agent): if the representative lacks a
+  component object that its peers have, a path write copies the whole object to them.
+
+i18n: `common:selection.{count,help,position,rotation,scale,size,kinds,pickKind,editingKind}`,
+`misc:{mixed,mixedTitle}`, `kinds` gained `node.light` / `node.audio` / `node.live2d`;
+`common:selection.showing/allTransform/allMost` were removed with `SelectionHeader`.
+Help: `scene.md` `{#select-nodes}`, `compose.md` `{#select-layers}` (en/de).
+
+*Extension point:* to make another field show "mixed", pass `mixedPath` (`NumInput`) /
+`mixedPaths` (`VecInput`) or use `useMixed` + `MixedMark` for other controls. A new
+panel file that writes node or layer docs imports the `multiEdit` wrappers instead of
+`mesh/writes` / `mesh/layerWrites`, so its edits reach the whole selection.
+
+Shared 3D gizmo and compose group drag: see
+[scene-graph.md](scene-graph.md#selecting-several-nodes) and
+[compose.md](compose.md#selecting-several-layers).
+
+Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/nodeBatch.test.ts`,
+`packages/frontend/test/multiEdit.test.ts`, `multiSelectionProperties.test.ts`,
+`mixedNumInput.test.tsx`; e2e `cov-multi-properties.spec.ts` (mixed kinds, two lights
+keep their own colours, one undo), `cov-compose-group-edit.spec.ts` (shared X "mixed",
+then a typed value), `cov-compose-multiselect.spec.ts`.
 
 ## WebSocket sync — `hooks/useWsSync.ts`
 
@@ -263,6 +435,8 @@ Inspector for the selected node. Sections:
 **Base Animation picker (implemented)**:
 - New **Base Animation** control in the avatar Animation section — an animation picker (`vs-base-anim-url`), a clear button (`vs-base-anim-clear`), and a speed input (`vs-base-anim-speed`) plus a `HelpButton`. Persists `properties.animation.base = {url?, clipId?, speed?}` (distinct from `idle`): the base drives the anim layer while tracking is live, idle when tracking is absent. i18n keys `properties.avatar.baseAnimation` + `properties.help.baseAnimation` (EN/DE); help `{#base-animation}` in `avatar.md`. See [animation.md](animation.md).
 
+**Colour fields (implemented)**: every colour input (20 call sites) uses the shared `components/ColorPicker.tsx` — see [Colour picker](#colour-picker--componentscolorpickertsx) below.
+
 **Numeric inputs (implemented)**: `numericInputs.tsx` caps displayed precision at 3 decimals everywhere (`MAX_DISPLAY_DECIMALS`; an explicit `precision` prop is honoured but clamped to ≤3). Only the shown/editable text is rounded — the stored value keeps full precision. The mouse wheel steps a number field only while that field has focus; otherwise the wheel scrolls the panel. **Decided** (user, 2026-12-10): wheel-on-focus only, no setting.
 
 ### `AssetManager.tsx` (bottom dock)
@@ -304,6 +478,41 @@ formerly labelled "Components" and "Clips"). File upload sends base64 to
 - **Pickers** — `PropertiesPanel` "Pick…" buttons (animation / texture /
   background) flash the relevant asset tab (flash-only; the tab's existing
   "Apply to <node>" buttons do the assignment).
+
+### Colour picker — `components/ColorPicker.tsx`
+
+One picker for all colour inputs. **Decided** (user, 2026-12-14): one library
+picker (`react-colorful`, dependency approved) with an eyedropper, for all
+colour inputs, with transparency.
+
+- **Swatch** over a checkerboard, always shown (an empty value draws a red
+  diagonal). Clicking opens a popover (portal) with `HexAlphaColorPicker` or
+  `HexColorPicker`, a hex field, an eyedropper button (`window.EyeDropper`;
+  hidden where the browser lacks it) and a help button → `overview#colours`.
+- **Props:** `value`, `onChange` (settled pick only: pointer release, Enter,
+  eyedropper pick, popover close), `onPreview` (live, while dragging), `alpha`
+  (default `false`), `fallback`, `className`, `title`, `width`, `height`.
+  Also exports `parseColor` / `formatColor`.
+- **Output:** `#rrggbb` when opaque or when `alpha` is off, otherwise
+  `#rrggbbaa`.
+- **Where alpha is on:** CSS consumers — compose text colour, compose
+  background, frame `color` / `color2`, feed node colour, composite look
+  colours. Off for THREE.Color / troika / chroma-key shader / 3D text consumers
+  and, by default, for plugin `SchemaForm` fields (they opt in with
+  `FieldExtras.alpha`, see [plugins.md](plugins.md)).
+- **Live while dragging, one write on release.** Every usage passes
+  `onPreview`, which sends the in-between values over the mesh preview channel
+  (`previewField`: lossy, not stored, not undoable, seen by every page);
+  `onChange` commits once on release and clears the preview. Composite looks go
+  through `previewSettingWrites` (`mesh/composites.ts`), action and plugin
+  settings through `OnSetting(path, value, { preview: true })` →
+  `previewActionSetting`, effects/layers/nodes through `previewEffectPath` /
+  `previewLayerPath` / `previewNodePath`. **Decided** (user, 2026-12-15): all
+  colour fields preview live via the mesh.
+- Handles: the usage's own `className` on the swatch (`ColorPicker` is in the
+  e2e `COMPONENTS` set), plus fixed `vs-color-picker-hex` / `-eyedropper` /
+  `-area` inside the popover; see [testing.md](testing.md). Strings in
+  `common:colorPicker.*` (en/de).
 
 ### `signal/SignalGraphCanvas.tsx`
 Visual graph editor. Renders `SignalNodeCard` components connected by bezier edges. Node palette via `NodePalette`. Supports node drag, edge drawing, and live port value display (via `/api/signal/graphs/:id/node-states` polling).

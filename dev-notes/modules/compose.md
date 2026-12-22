@@ -54,7 +54,7 @@ The frontend exposes compose scenes as a separate top-level concept from 3D scen
 Table `compose_layers` (migration [008_compose_layers.sql](../../packages/backend/src/db/migrations/008_compose_layers.sql) + later patches 016, 018). Layers are project-scoped (was scene-scoped). `camera_node_id` is nullable — on a `camera_view` layer it names the 3D camera node whose output that layer renders. `parent_id` (migration 016) supports nesting (`compose_scene` → group layer → image, etc.). `root_compose_scene_id` (migration 018) points at the owning `compose_scene` row. `compose_scene` rows additionally carry `width`/`height` (the canonical compose resolution).
 
 Per-layer fields:
-- `kind`: `'compose_scene' | 'scene_include' | 'camera_view' | 'image' | 'video' | 'audio' | 'browser' | 'text' | 'feed' | 'group' | 'frame'` (`frame` — see [Frame layer](#frame-layer))
+- `kind`: `'compose_scene' | 'scene_include' | 'camera_view' | 'image' | 'video' | 'audio' | 'browser' | 'text' | 'feed' | 'group' | 'frame' | 'cutout'` (`frame` — see [Frame layer](#frame-layer); `cutout` — see [Cut-out layer](#cut-out-layer))
 - `asset_id` (image/video/audio), `url` (browser), or `camera_node_id` (camera_view)
 - Layout: `x`, `y` (offsets from the anchor point), `width`, `height`, `anchorH` (`ComposeAnchorH`: `left|center|right`) / `anchorV` (`ComposeAnchorV`: `top|center|bottom`) — see [Anchors](#anchors), `rotation` (degrees, CSS transform around centre)
 - Display: `visible`, `name` (opacity is not a column — it lives in `config.opacity`)
@@ -301,18 +301,207 @@ The name of a layer and of a compose scene is the editable heading at the top of
 
 Text layers have `config.fontSizeUnit`: `'px'` (default) or `'%'` — percent of the layer height, rendered with container query units (`cqh`). The properties toggle converts the current size so the text keeps its rendered size (`layerPxSize` / `convertFontSize` in `composeHitTest.ts`). New alert presets use `%`; see [composites.md](composites.md#percent-alerts).
 
+## Image layer looks
+
+`image` layers can carry a look (kind `image`; built-ins plain and mask) in
+`config.look`. With a look set, the image layer in `ComposeLayerStack.tsx` renders
+through `LookView` and passes `--image` (the asset's `url(...)`) and `--image-size`
+(from the layer's fit, `imageFitSize`) via `LookView`'s `style` prop; without one it
+renders the plain `<img>` as before. Properties: `ImageLookSection` below the asset / fit
+settings. New image layers get `initialImageLook(themes)` (none unless a theme names a
+default). SVG files are accepted as image assets. See
+[looks.md](looks.md#image-looks).
+
 ## Frame layer
 
 Kind `frame` (shared types + schema, frontend client type): a layer that shows only a frame. **Decided** (user, 2026-12-10): frames are a layer kind showing only a frame, drawn with CSS or a 9-slice image, from built-in styles or custom code.
 
-- `composeFrame.ts` — `frameStyle(config, url)` builds the style object.
-  - **css mode**: styles `solid`, `dashed`, `double`, `glow`, `gradient`, `custom`. `custom` takes CSS declarations and parses them into a style object; braces and markup are dropped.
-  - **image mode**: 9-slice through `border-image` — slice `[t, r, b, l]`, width, repeat, fill.
-- `ComposeFrameProperties.tsx` — the settings panel. The shared layer-settings styles moved to `composePropStyles.ts`.
-- An image dropped or applied onto a frame becomes its image and switches it to image mode (`applyFrameImage` in `createKinds.ts`).
-- The MCP tool `create_compose_layer` describes the frame config (see [mcp-assistant.md](mcp-assistant.md)).
+Since themes phase 1 a frame layer draws a **frame look** (see [looks.md](looks.md)): `config.look` is a `LookRef` (built-in `builtin:frame.solid|dashed|double|glow|gradient|image`, a theme's look, or `id: null` = Custom with the layer's own `config.template` / `config.css`). The old `mode` / `style` / `color` / `color2` / `thickness` / `radius` / 9-slice fields were converted by migration 060; an old-shape config arriving later (old preset, REST) is read through `frameConfigWithLook` and stored in the new shape on its first edit.
 
-To add a built-in style: extend the style union and the switch in `frameStyle`, then add the option and its en/de labels to the settings panel.
+- `composeFrame.ts` — `frameConfig` / `frameLookOf` / `writeFrame` / `previewFrame` / `pickFrameLook`; `applyFrameImage` (an image dropped onto a frame becomes its image look).
+- `ComposeFrameProperties.tsx` — the settings panel.
+- The MCP tool `create_compose_layer` describes the frame config (see [mcp-assistant.md](mcp-assistant.md)).
+- Frames on other elements (`config.frame` on image / video / camera view / browser / feed / cut-out layers): [looks.md](looks.md#frontend).
+
+To add a built-in frame style: add a `Look` to `BUILTIN_FRAME_LOOKS` in `@vspark/shared/looks` (and its id to `FRAME_LOOK_IDS`), with en/de labels in the `looks` namespace.
+
+## Cut-out layer
+
+Kind `cutout` (shared `ComposeLayerKind` + `composeLayerKindSchema`, frontend client type, `LAYER_KIND_DEFS` in `createKinds.ts` with the `SquareDashed` icon, `LAYER_KIND_ICON` in `icons.tsx`). **Decided** (user, 2026-12-16): a cut-out is its own layer kind that can carry a frame — not a toggle on frame layers, and not hole coordinates held only in a theme. Purpose: transparent "windows" in the overlay so a game capture placed under the vspark source in OBS shows through.
+
+Behaviour (descriptive, as implemented):
+
+- A cut-out draws nothing itself: its content is a `[data-cutout-inside]` box filling the frame's inside (or the whole box without a frame) — a dashed outline in the editor, invisible in the viewer. Only its frame, if it has one, is drawn.
+- **Without a frame**, the hole is the cut-out's whole box. **With a frame**, the hole is only the frame's inside (measured on the page); the frame's border, title bar and rounded corners show what lies below them. **Decided** (user, 2026-12-20): a framed cut-out's hole is the frame's actual, measured inside, and cut-outs force the frame's background off with an `!important` style.
+- The background is forced off only on the boxes behind the inside (the inside's ancestors up to the look root), so other parts of a look — e.g. a title bar painted with a background — keep theirs. This narrowing is Claude's implementation choice (inferred, not a user decision).
+- Overlapping framed cut-outs: the upper one cuts the lower one's frame where its inside is, and each frame's border/corners show what lies below — it reads as stacked windows.
+- It masks the layers **below** it among its **siblings** (same parent: a group, or the compose scene's top level), including those layers' children. Layers above it are not affected; layers in other parents are not affected.
+- A hidden cut-out (`layer.visible === false`) cuts nothing.
+- The hole is the cut-out's **unrotated** box at its **stored** position: rotation is ignored, and track-clip / runtime overrides of the cut-out are not applied to the hole.
+- `cutout` is in `ELEMENT_FRAME_KINDS`, so it can carry `config.frame` and has the theme default slot `cutout_frame` (see [looks.md](looks.md)).
+
+Implementation:
+
+- [components/editor/composeCutout.ts](../../packages/frontend/src/components/editor/composeCutout.ts) — `cutoutsAbove(siblings)` (for each sibling, the visible cut-outs above it) and `cutoutMask(cutouts, insetsOf?)` (the CSS mask style; with `insetsOf`, each hole shrinks by its frame insets — `holeAxis` takes `inStart`/`inEnd`, the offset grows by the inset of the edge it counts from, and the size is wrapped in `max(0px, …)` only when insets are present, so unframed holes produce the same strings as before). It also holds a small module store of measured `CutoutInsets` keyed by cut-out layer id: `setCutoutInsets(id, insets | null, owner)` (a clear only removes that owner's own value, so a second copy of the layer on the page keeps working; changes under 0.5px are ignored), `cutoutInsetsOf`, `subscribeCutoutInsets`, `cutoutInsetsVersion`.
+- `CutoutFrame` (in `ComposeLayerStack.tsx`) wraps `FramedContent` for cut-outs. On every render it measures the `[data-cutout-inside]` box's offsets within the look root (`[data-look-scope]`) via the offsetParent chain (layout px, untransformed), and re-measures on ResizeObserver (inside + root) and a MutationObserver (`childList`, `subtree`) for template re-renders; it clears its insets on unmount. It marks the inside's ancestors up to the look root with `data-cutout-behind`; the rule `[data-cutout-behind] { background: transparent !important; }` makes them see-through. This is done in JS rather than CSS `:has()` because older OBS browser sources (CEF) lack `:has()`.
+- `Siblings` subscribes to the insets store (`useSyncExternalStore`) and passes `cutoutInsetsOf` to `cutoutMask`.
+- `ComposeLayerStack.tsx` renders every sibling list through a `Siblings` component that wraps each layer in a host div (`position: absolute; inset: 0` in the parent's box). The host is always present, so adding or removing a cut-out does not remount the layers below (videos keep playing). A layer with cut-outs above it gets a CSS mask on its host: the full box minus the union of the holes, combined with `mask-composite: subtract, add, …` and the legacy `-webkit-mask-composite: source-out, source-over, …` for older OBS browser sources (CEF).
+- Hole positions are solved for the CSS background-/mask-position percentage semantics (`q × (box − hole) + px`), so px and % units and left / right / center anchors line up with where the cut-out is drawn.
+- Properties panel: cut-out layers show a hint and a `HelpButton` to `compose#cutouts`.
+- MCP: `LAYER_KINDS` in `backend/src/mcp/tools.ts` includes `cutout`; the `create_compose_layer` description explains it (see [mcp-assistant.md](mcp-assistant.md)).
+- Tests: `packages/frontend/test/composeCutout.test.ts` (mask maths, insets maths, insets store), `e2e/tests/cov-cutout.spec.ts` (incl. "a framed cut-out cuts only the inside of its frame": 20px solid frame → hole at 120/220, 600×320).
+
+## Selecting several layers
+
+Step 3 of [plans/multi-select.md](../plans/multi-select.md); the selection model itself
+(`useListSelection`, `topmostIds`, the multi-selection Properties panel) is in
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
+
+**Tree** ([ComposeTree.tsx](../../packages/frontend/src/components/editor/ComposeTree.tsx)).
+Rows use `useListSelection('compose_layer', order)`, where `order` is the compose
+scene's visual order (depth-first, front-first, `visualOrder`). Click / Ctrl / Shift
+follow the shared rules; selected rows carry `aria-selected` on `.vs-layer-row`. Each
+scene root is focusable (`tabIndex -1`): Esc clears the selection, Ctrl+A selects all
+layers of that scene. `ClipsSection` / `LogicSection` show only under the primary row.
+With several selected, the row context menu shows only entries that act on all:
+"Copy N layers" (step 5), "Duplicate N layers" (step 6) and "Delete N layers".
+
+**Duplicate** (step 6). Ctrl+D in the editor (a layer selection takes precedence over
+a node selection, via `elementRoots`), the single-layer menu entry "Duplicate layer"
+(`compose:tree.ctx.duplicateLayer`) and the multi menu "Duplicate N layers"
+(`tree.multi.ctxDuplicate`) call `duplicateElements('compose_layer', ids)`
+([frontend.md](frontend.md#multi-selection--storelistselectionts)): one preset per
+parent group, new roots selected. Compose scenes (they have their own Duplicate) and
+composite parts are skipped. Observed, not decided: new layers land where instantiate
+places sibling roots, not necessarily right after the original, and a duplicate is not
+undone by Ctrl+Z (server-side instantiate, as with paste).
+
+**Drag.** Dragging a selected row while several are selected sets
+`text/compose-layers` (JSON ids) beside the existing `text/compose-layer`. A plain
+same-scene drop of several calls `commitLayersMove` (row before / after / inside; a
+scene root drop moves them to the front of the top level). Copy drops and cross-scene
+drops of several (step 5) serialize the selection as one multi-root preset
+([presets.md](presets.md#several-roots-in-one-preset)), instantiate it at the target,
+and select the new roots; a cross-scene move skips composite parts and deletes the
+originals in one batch.
+
+**Writes** ([mesh/layerWrites.ts](../../packages/frontend/src/mesh/layerWrites.ts)).
+Since step 4, `layersDeletePlan` and `commitLayersDelete` are thin wrappers over
+`elementsDeletePlan` / `commitElementsDelete` in `mesh/elementBatch.ts`, shared with
+the scene tree:
+
+- `layersDeletePlan(ids)` → `{ids, skippedParts, withChildren}`: `ids` with composite
+  parts removed, the skipped parts, and the layers that have children which are not
+  themselves being deleted.
+- `commitLayersDelete(ids, keepChildren)` — one `meshBatch`, one undo action. Without
+  `keepChildren` it removes each topmost subtree via `peer.removeTree`. With
+  `keepChildren` it moves each deleted layer's non-deleted children to its nearest
+  surviving ancestor (dissolving composite roots first, as the single-layer path
+  does), then removes the layers.
+- `commitLayersMove(ids, parentId, index)` — moves the topmost ids, front-first, into
+  slot `index` among the target parent's children listed front-first; keys come from
+  `keysBetween`; one undo action. It skips composite parts that would leave their
+  parent, and skips moves into a layer's own subtree. Siblings are restricted to the moved
+  layers' compose scene, because top-level layers have `parentId: null` just like
+  compose scenes themselves (a bug found in e2e and fixed in `a5928639`).
+
+**Delete flow** ([hooks/useDeleteElement.ts](../../packages/frontend/src/hooks/useDeleteElement.ts)).
+`deleteComposeLayers(ids)` asks once ("Delete N layers?"), or — if any have children —
+offers the with/without-children choice once for all; it mentions skipped composite
+parts. `deleteSelected` uses it when several layers are selected.
+
+**Canvas.** [ComposeSelectionOverlay.tsx](../../packages/frontend/src/components/editor/ComposeSelectionOverlay.tsx)
+outlines every other selected layer (no handles) and, since step 7, draws a dashed
+screen-aligned box (`vs-compose-group-box`) around all selected outlines; resize and
+rotate handles stay on the primary (group resize / rotate is not built).
+**Group drag** (step 7). `ComposeEventCapture` routes a canvas drag to `startDragMany`
+(`composeLayerInteractions.ts`) when the `compose_layer` selection has more than one id
+including the primary. It moves the topmost selected layers by the same screen delta,
+each in its own parent frame via the pure `movedLayerPosition` (screen delta → stored
+x/y through the parent's rotation, units, anchor signs and stage scale); locked layers
+stay put; the commit is one `meshBatch` (one undo step). Proposal by the implementing
+agent, not a user decision: a group drag does not snap, since one pull cannot line up
+several boxes.
+**Properties** (step 8; replaced step 7's `SelectionHeader` + same-kind edits).
+With several layers selected, `MultiSelectionProperties` shows x/y, width/height and
+rotation for all of them, then the layer kinds with counts; the open kind renders
+`<ComposeLayerProperties layer multi />` for a representative layer (`multi` hides name,
+position, size, rotation and stack order). Edits there go through the `mesh/multiEdit.ts`
+wrappers (also in the look sections and for `useLayerField` drafts on blur) and reach
+every selected layer of that kind, changed leaves only, one undo step; differing values
+show "mixed". Details:
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
+
+**Decided** (user, 2026-12-17): copying several layers (Ctrl+C, Ctrl-drag, cross-scene
+drag) moves to step 5 — built 2026-12-17 and merged into `dev` (`6d65eef1`), see above.
+Delete asks once, with the
+with/without-children choice once for all; selected layers nested in another selected
+layer go with their ancestor; composite parts are skipped. With several selected, the
+row menu shows only entries that act on all of them.
+
+i18n: `compose.json` `tree.multi.*`, `common.json` `selection.*` (en/de; `selection.showing` was removed in step 8); help:
+`compose.md` `{#select-layers}` (en/de; also carries the step 5 copy, step 6
+Duplicate, step 7 group box and step 8 Properties panel bullets). Duplicate i18n: `compose.json` `tree.ctx.duplicateLayer`,
+`tree.multi.ctxDuplicate`, `composites.json` `partDuplicateSkipped`, `common.json`
+`selection.duplicateFailed`. Tests: `packages/frontend/test/layerBatch.test.ts`,
+`packages/frontend/test/duplicateElements.test.ts`,
+`packages/frontend/test/layerDragMany.test.ts`,
+`e2e/tests/cov-compose-multiselect.spec.ts`, `e2e/tests/cov-compose-group-edit.spec.ts`,
+`e2e/tests/cov-multi-properties.spec.ts`.
+
+## Element visibility and layer list
+
+Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
+9f1f57c5; branched from `feature/look-frames-idle-previews`), not yet merged into
+`dev`. Replaces the earlier idle-only setting (`config.idle`, `elementIdle.ts`,
+`useElementIdle`, "When idle" section, help anchor `#element-idle`), which was never
+released.
+
+Decisions (user, 2026-12-21):
+
+- **Decided:** an element (layer) has a **Visibility** section with three levels:
+  **Idle**, **Normal**, and **"Just changed"** for N seconds after a change. Applied
+  to the whole element box including its frame. Replaces per-look paused opacity
+  ([looks.md](looks.md#look-frames-element-visibility-and-looks-library)).
+- **Decided:** Idle wins over a change.
+- **Decided:** separate fade-in and fade-out times.
+- **Decided:** what counts as a change (and as idle) comes from the widget type by
+  default, and a look's `State` helper can override it — see
+  [composites.md](composites.md#widget-states) and
+  [data-channels.md](data-channels.md#element-state-helper).
+- **Decided** (user, 2026-12-21): the composite tag is removed from the layer list
+  (compose tree) — it takes space and most users don't care about the difference.
+  As built: removed from `ComposeTree` only; the scene tree and the create palette
+  keep it (the user said "layer list"). See [composites.md](composites.md).
+
+As built:
+
+- `components/editor/elementVisibility.ts`: stored as `config.visibility` =
+  `{ idle, normal, changed, hold, fadeIn, fadeOut }`; defaults idle 0.4, normal 1,
+  changed `null` (off) or 0–1, hold 8 s, fadeIn 0.3 s, fadeOut 0.6 s; clamped.
+  Exports `visibilityOf`, `opacityFor(visibility, state)`, `reportsState` (true for
+  feed layers).
+- `ComposeLayerStack`: `FeedLayer` calls `useWidgetStates(def.states, fields)` (def
+  = `compositeOf` the feed layer), which reports the type's rules to the element
+  state sink as fallback. `FramedContent` sets opacity = `opacityFor(visibility,
+  state)`; in the editor a selected layer is floored at `SELECTED_MIN_OPACITY`
+  (0.25) via a `minOpacity` prop (also passed through `CutoutFrame`). The transition
+  duration is `fadeIn` when the target opacity rises and `fadeOut` when it falls
+  (picked when the target moves).
+- `data-idle` / `data-changed` are set on the box and on the frame look's root, so
+  frame looks may style them. `data-changed` stays for the hold time even while idle
+  hides the change.
+- UI: `VisibilitySection.tsx` in `ComposeLayerProperties`, shown for feed layers —
+  Normal, Idle, a "Stand out after a change" checkbox that reveals "After a change"
+  + "For (s)", Fade in / Fade out, and a hint about the editor floor for the selected
+  layer.
+- Help: `compose.md` `#element-frames` ("From look"), `#element-visibility`
+  (replaces `#element-idle`), en + de.
+- Tests: `frontend/test/feedTemplate.state.test.tsx` covers `useElementState`
+  (hold time, restart, idle wins, the type's say vs a look's `State`) and
+  `visibilityOf` / `opacityFor`; `shared/test/widgetStates.test.ts` the
+  built-in change rules. `VisibilitySection` has no unit test (its handles
+  are blessed; no e2e exercises them yet).
 
 ## Frontend Pieces
 
@@ -322,7 +511,7 @@ To add a built-in style: extend the style union and the switch in `frameStyle`, 
 - [components/editor/ComposeLayerStack.tsx](../../packages/frontend/src/components/editor/ComposeLayerStack.tsx) — shared editor/viewer renderer (presentation only; no pointer handlers).
 - [components/editor/ComposeEventCapture.tsx](../../packages/frontend/src/components/editor/ComposeEventCapture.tsx) — full-viewport input overlay; owns pointer + wheel routing.
 - [components/editor/composeHitTest.ts](../../packages/frontend/src/components/editor/composeHitTest.ts) — analytical layer hit-testing + `composeViewportRect` module-level getter.
-- [components/editor/composeLayerInteractions.ts](../../packages/frontend/src/components/editor/composeLayerInteractions.ts) — drag / resize / rotate gesture math.
+- [components/editor/composeLayerInteractions.ts](../../packages/frontend/src/components/editor/composeLayerInteractions.ts) — drag / resize / rotate gesture math; `startDragMany` / `movedLayerPosition` for group drags (see [Selecting several layers](#selecting-several-layers)).
 - [components/editor/ComposeSelectionOverlay.tsx](../../packages/frontend/src/components/editor/ComposeSelectionOverlay.tsx) — selection chrome; resize + rotate handles only (no drag body — the capture overlay handles drag). Renders inside the scaled stage in canonical coords; takes a `scale` prop to counter-scale handle chrome and also draws dashed container-ancestor outlines.
 - `ComposeSceneInteractions` (inside the Canvas) — installs `composeScenePicker`, `composeSceneDragStarter`, `composeSceneWheel` module handles and runs the `useFrame` wheel-impulse integrator.
 - [components/editor/ComposeLayerProperties.tsx](../../packages/frontend/src/components/editor/ComposeLayerProperties.tsx) — right-panel properties (name, x/y, anchor grid, w/h, rotation, visibility, opacity, "Clip contents to bounds" toggle `vs-layer-clip`, kind-specific asset/url, and the **Stack order** buttons — see [Ordering](#ordering)). Wired into `PropertiesPanel` ahead of the effect/scene branches. Also exports **`ComposeSceneProperties`** (compose-scene resolution + preview background — see "Compose-scene settings panel").
@@ -347,8 +536,13 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   `.vs-compose-obs-window` checkbox in `ComposeSceneProperties` (`ComposeLayerProperties.tsx`).
 - **Backend:** `packages/backend/src/output_window/manager.ts`. `OutputWindowManager`
   observes the `compose_layer` mesh collection (debounced `all()` resync) and keeps one
-  window per enabled compose scene for the server's lifetime. The pure `desiredWindows()`
-  maps scenes to `{ id, url, width, height, title }`. A crashed child restarts with
+  window per enabled compose scene of an active project for the server's lifetime. The pure
+  `desiredWindows(docs, viewerOrigin, isProjectActive = () => true)` maps scenes to
+  `{ id, url, width, height, title }` and skips compose scenes of inactive projects; the
+  manager takes an `isProjectActive` option and passes it through. `index.ts` supplies it
+  from `projects/activation.ts` and registers `onProjectActivation(() => resync())`, so
+  switching a project off closes its scenes' windows and switching it on opens them (see
+  [projects.md](projects.md)). A crashed child restarts with
   exponential backoff; it is stopped from `shutdown()` and `process.on('exit')`.
 - **Electron:** `packages/output-window/main.cjs`, one process for all windows. Windows are
   frameless, transparent and `skipTaskbar`. Placement depends on the platform (`LINUX_X11`
@@ -437,7 +631,9 @@ measurements: [plans/obs-output-window.md](../plans/obs-output-window.md).
   workspace. Not tested on other window managers.
 - **Viewer:** `ViewerPage` with `?output=window` keeps the document transparent outside OBS.
 - **Window title:** `obsOutputWindowTitle(name)` in `@vspark/shared` (`vspark – <scene>`).
-  OBS Window Capture matches by title, so renaming a scene requires re-picking it in OBS.
+  OBS Window Capture matches by title; when a scene is renamed, the backend retargets the
+  OBS captures to the new title (and renames default-named sources/scenes) while OBS is
+  connected — see [obs.md § Compose scene rename](obs.md#6-compose-scene-rename--packagesbackendsrcobsscenerenamets).
 - **Viewer origin:** `VSPARK_VIEWER_ORIGIN`, else the backend port when bundled, else Vite
   (`VITE_DEV_PORT`, default 5173). Resolved by `resolveViewerOrigin()` in backend `index.ts`,
   shared by the output windows and the OBS command handler; the per-scene viewer URL is built

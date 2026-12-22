@@ -118,6 +118,16 @@ export interface UndoEntry {
   after: unknown;
 }
 
+/** A step of an undo action that is not a document write this peer made —
+ *  e.g. files a server copied on this peer's request. Undo calls `undo`,
+ *  redo calls `redo`; neither is checked against the guarded policy. They
+ *  run while the inverse is replayed, so any committed write they make
+ *  synchronously is not logged as a new action. */
+export interface UndoStep {
+  undo: () => void;
+  redo: () => void;
+}
+
 export interface UndoStatus {
   canUndo: boolean;
   canRedo: boolean;
@@ -132,7 +142,7 @@ export interface UndoStatus {
  *  remote authority the entry is only pushed on ack, so acks that arrive late
  *  or out of order still land in the right group. */
 interface UndoGroup {
-  entries: UndoEntry[];
+  entries: (UndoEntry | UndoStep)[];
   placed: boolean;
 }
 
@@ -709,6 +719,12 @@ export class MeshPeer implements PeerCore {
     });
   }
 
+  /** Log a step that isn't a document write (see {@link UndoStep}) into the
+   *  open batch's action, or as an action of its own. */
+  recordUndoStep(step: UndoStep): void {
+    this.pushUndo(step, this.currentGroup);
+  }
+
   canUndo(): boolean {
     return this.undoStack.length > 0;
   }
@@ -730,10 +746,7 @@ export class MeshPeer implements PeerCore {
     if (!group) return false;
     // All-or-nothing: a partially applied action would leave the graph in a
     // state the user never authored (half a deleted subtree restored).
-    const resolved = group.entries.map((e) => ({
-      e,
-      col: this.collections.get(e.rtype),
-    }));
+    const resolved = group.entries.map(resolveEntry(this.collections));
     // Policy is checked on the action's NET effect, not every write: an action that
     // touched one doc twice leaves only its final value on that doc, and the
     // intermediate state it passed through was never the committed state.
@@ -742,8 +755,11 @@ export class MeshPeer implements PeerCore {
       this.replay('undo', () => {
         // Reverse order: children were removed before their parent, so the
         // parent must come back first.
-        for (let i = resolved.length - 1; i >= 0; i--)
-          this.applyInverse(resolved[i].col!, resolved[i].e);
+        for (let i = resolved.length - 1; i >= 0; i--) {
+          const r = resolved[i];
+          if (r.step) r.step.undo();
+          else this.applyInverse(r.col!, r.e!);
+        }
       });
       this.redoStack.push(group);
     }
@@ -756,16 +772,15 @@ export class MeshPeer implements PeerCore {
   redo(): boolean {
     const group = this.redoStack.pop();
     if (!group) return false;
-    const resolved = group.entries.map((e) => ({
-      e,
-      col: this.collections.get(e.rtype),
-    }));
+    const resolved = group.entries.map(resolveEntry(this.collections));
     // Mirror of undo: the pre-action value of each doc is the FIRST entry's
     // `before`, whatever the action did to it afterwards.
     const ok = this.groupPolicyAllows(resolved, 'first');
     if (ok) {
       this.replay('redo', () => {
-        for (const { e, col } of resolved) this.applyForward(col!, e);
+        for (const r of resolved)
+          if (r.step) r.step.redo();
+          else this.applyForward(r.col!, r.e!);
       });
       this.undoStack.push(group);
     }
@@ -793,7 +808,10 @@ export class MeshPeer implements PeerCore {
   /** Log one confirmed write into its action. A group reaches the stack on its
    *  first confirmed write, so a batch whose writes all fail leaves no action;
    *  later writes of the same batch append to the group already in place. */
-  private pushUndo(entry: UndoEntry, group?: UndoGroup | null): void {
+  private pushUndo(
+    entry: UndoEntry | UndoStep,
+    group?: UndoGroup | null
+  ): void {
     const g = group ?? { entries: [], placed: false };
     g.entries.push(entry);
     if (!g.placed) {
@@ -834,7 +852,7 @@ export class MeshPeer implements PeerCore {
    *  the doc as it was before the action). Docs touched more than once are
    *  collapsed so the action's intermediate states are never compared. */
   private groupPolicyAllows(
-    resolved: { e: UndoEntry; col: AnyCollection | undefined }[],
+    resolved: Resolved[],
     edge: 'first' | 'last'
   ): boolean {
     const net = new Map<
@@ -842,8 +860,10 @@ export class MeshPeer implements PeerCore {
       { e: UndoEntry; col: AnyCollection | undefined }
     >();
     for (const r of resolved) {
+      if (!r.e) continue; // a step: never checked
       const key = `${r.e.rtype}\u0000${r.e.id}`;
-      if (edge === 'last' || !net.has(key)) net.set(key, r);
+      if (edge === 'last' || !net.has(key))
+        net.set(key, { e: r.e, col: r.col });
     }
     for (const { e, col } of net.values()) {
       if (!col) return false;
@@ -2631,6 +2651,21 @@ function done(o: WriteOutcome): WriteHandle {
 }
 
 /** Classify a committed write by its before/after committed values. */
+/** An undo-log entry with what replaying it needs: a document write and its
+ *  collection, or a step. */
+interface Resolved {
+  e?: UndoEntry;
+  col?: AnyCollection;
+  step?: UndoStep;
+}
+
+const resolveEntry =
+  (collections: Map<string, AnyCollection>) =>
+  (e: UndoEntry | UndoStep): Resolved =>
+    'undo' in e && typeof e.undo === 'function'
+      ? { step: e }
+      : { e: e as UndoEntry, col: collections.get((e as UndoEntry).rtype) };
+
 function makeUndoEntry(
   rtype: string,
   id: string,

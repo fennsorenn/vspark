@@ -38,6 +38,54 @@ logic.
 Right-click a **scene** row to add a node, or paste a copied node or logic graph,
 at the scene's top level.
 
+## Selecting several nodes {#select-nodes}
+
+- **Click** a node to select it; **Ctrl-click** (**⌘-click** on a Mac) adds a
+  node or takes it out again; **Shift-click** selects every node between the
+  last one you clicked and this one, as the list shows them. **Ctrl+A**
+  selects all shown nodes of the active scene, **Esc** clears the selection.
+  Clicking a selected node keeps it selected.
+- The gizmo in the 3D view sits in the middle of all selected nodes: moving,
+  turning or scaling it does the same to every one of them, around that
+  middle, and **Ctrl+Z** undoes it in one step.
+- The **Properties** panel shows what the selected nodes have in common:
+  position, rotation and scale at the top, then their kinds with a count (for
+  example "2 Camera · 3 Light"). A change at the top goes to every selected
+  node. Click a kind to open its settings: a change there goes to every
+  selected node of that kind — only the value you changed. With only one kind
+  selected, its settings are open right away. A field shows **mixed** when
+  the nodes have different values in it. The name stays per node.
+- **Delete** (the key or the right-click menu) removes all selected nodes
+  after one question — and if some of them have children, one choice for
+  all: delete those too, or keep them. **Ctrl+Z** brings everything back in
+  one step. Parts of a composite stay where they are.
+- **Drag** one of the selected nodes onto another node to make them all its
+  children, or between rows to move them all to that level — within the same
+  scene. **Ctrl+Z** undoes it in one step.
+- **Copy** several nodes at once: **Ctrl+C**, **Copy N nodes** in the
+  right-click menu, or a drag with **Ctrl** held (dragging them onto another
+  scene moves them there). **Save** in the Presets tab makes one preset
+  of all selected nodes; pasting or adding it brings them back side by side.
+- **Duplicate** with **Ctrl+D** or **Duplicate node** / **Duplicate N nodes** in the right-click menu: each
+  selected node is copied with everything below it and placed next to the
+  original, and the copies are selected. Parts of a composite aren't
+  duplicated on their own.
+
+## Several behaviors or effects {#select-components}
+
+Under the nodes in the tree, **Ctrl**-click (**⌘** on a Mac) behaviors to
+select several — also under different nodes, for example *Breathing* on all
+your avatars — and **Shift**-click for a range. Camera effects work the same
+way; behaviors and effects are selected separately. Right-click one of them
+to **Copy**, **Enable**, **Disable** or **Remove** them all; removing several
+asks once, and one **Ctrl+Z** brings them back. The **Delete** key on a
+clicked behavior or effect removes it (or all selected ones) — not the node —
+and **Esc** clears the selection.
+
+To paste copied behaviors or effects, open **+ Add…** under the node you want
+them on and pick **Paste**. A camera has each effect only once, so effects it
+already has are skipped.
+
 ## Cameras {#cameras}
 
 The camera decides what your viewers see. You can position it, point it at your

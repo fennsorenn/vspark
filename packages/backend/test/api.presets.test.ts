@@ -20,9 +20,8 @@ async function seedNode(app: Express) {
   await request(app)
     .post(`/api/projects/${projectId}/scenes`)
     .send({ name: 'S', populate: false });
-  const sceneId = (
-    await request(app).get(`/api/projects/${projectId}/scenes`)
-  ).body.data.scenes[0].id as string;
+  const sceneId = (await request(app).get(`/api/projects/${projectId}/scenes`))
+    .body.data.scenes[0].id as string;
   const nodeId = (
     await request(app)
       .post(`/api/scenes/${sceneId}/nodes`)
@@ -228,6 +227,96 @@ describe('presets API – /presets/instantiate', () => {
     expect(res.body.data).toBeDefined();
     expect(res.body.data.idMap).toBeDefined();
     expect(typeof res.body.data.idMap).toBe('object');
+  });
+
+  it('several roots make one preset and come back as sibling roots', async () => {
+    const add = async (name: string, parentId?: string) =>
+      (
+        await request(app)
+          .post(`/api/scenes/${sceneId}/nodes`)
+          .send({ name, kind: 'group', ...(parentId ? { parentId } : {}) })
+      ).body.data.id as string;
+    const second = await add('Second');
+    const child = await add('Child', second);
+    const ser = await request(app)
+      .post('/api/presets/serialize')
+      // `child` sits inside `second`: it is taken with it, not again.
+      .send({ rootKind: 'scene_node', rootIds: [nodeId, second, child] });
+    expect(ser.status).toBe(200);
+    const payload = ser.body.data;
+    expect(payload.exportedFrom.rootIds).toEqual([nodeId, second]);
+    expect(
+      payload.sceneNodes.map(
+        (n: { name: string; parentPresetId: string | null }) => [
+          n.name,
+          !!n.parentPresetId,
+        ]
+      )
+    ).toEqual([
+      ['Root', false],
+      ['Second', false],
+      ['Child', true],
+    ]);
+
+    const parent = await add('Target');
+    const res = await request(app).post('/api/presets/instantiate').send({
+      payload,
+      projectId,
+      rootSceneNodeId: sceneId,
+      parentId: parent,
+    });
+    expect(res.status).toBe(200);
+    const { rootIds } = res.body.data as { rootIds: string[] };
+    expect(rootIds).toHaveLength(2);
+    const rows = getDb()
+      .prepare('SELECT id, name, parent_id FROM scene_nodes WHERE id IN (?, ?)')
+      .all(...rootIds) as { name: string; parent_id: string }[];
+    expect(rows.map((r) => [r.name, r.parent_id]).sort()).toEqual([
+      ['Root', parent],
+      ['Second', parent],
+    ]);
+
+    // Saved as a project preset too.
+    const created = await request(app)
+      .post(`/api/projects/${projectId}/presets`)
+      .send({ name: 'Two', rootKind: 'scene_node', rootIds: [nodeId, second] });
+    expect(created.status).toBe(201);
+  });
+
+  it('several compose layers keep their relative order as new roots', async () => {
+    const scene = (
+      await request(app)
+        .post(`/api/projects/${projectId}/compose-scenes`)
+        .send({ name: 'C' })
+    ).body.data.id as string;
+    const layer = async (name: string, orderKey: string) =>
+      (
+        await request(app)
+          .post(`/api/compose-scenes/${scene}/layers`)
+          .send({ name, kind: 'group', orderKey })
+      ).body.data.id as string;
+    const back = await layer('Back', 'a1');
+    const front = await layer('Front', 'a3');
+    const ser = await request(app)
+      .post('/api/presets/serialize')
+      .send({ rootKind: 'compose_layer', rootIds: [front, back] });
+    const res = await request(app).post('/api/presets/instantiate').send({
+      payload: ser.body.data,
+      projectId,
+      rootSceneNodeId: sceneId,
+      rootComposeSceneId: scene,
+    });
+    expect(res.status).toBe(200);
+    const rows = getDb()
+      .prepare(
+        `SELECT name, order_key FROM compose_layers WHERE id IN (${(res.body.data.rootIds as string[]).map(() => '?').join(',')})`
+      )
+      .all(...(res.body.data.rootIds as string[])) as {
+      name: string;
+      order_key: string;
+    }[];
+    rows.sort((a, b) => (a.order_key < b.order_key ? -1 : 1));
+    expect(rows.map((r) => r.name)).toEqual(['Back', 'Front']);
   });
 
   /**

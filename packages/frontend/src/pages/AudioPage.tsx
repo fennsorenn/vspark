@@ -22,7 +22,6 @@ import { useComposeLayers } from '../mesh/compose';
 import { useSceneNodes } from '../mesh/nodes';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
-import { api } from '../api/client';
 import type { ComposeLayerRecord } from '../api/client';
 import {
   useEditorStore,
@@ -33,6 +32,7 @@ import {
   useMediaFollower,
   useMediaPlayback,
 } from '../components/editor/mediaFollower';
+import { useAssetUrl, useAssets } from '../mesh/assets';
 
 /** A video or audio entity the audio page plays. */
 export interface AudioEntity {
@@ -131,10 +131,8 @@ export function audioEntities(
 function EntityPlayer({ entity }: { entity: AudioEntity }) {
   const ref = useRef<HTMLMediaElement | null>(null);
   const playback = useMediaPlayback(entity.targetId);
-  const swapUrl = useEditorStore((s) =>
-    entity.kind === 'video' && playback?.sourceAssetId
-      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
-      : null
+  const swapUrl = useAssetUrl(
+    entity.kind === 'video' ? playback?.sourceAssetId : null
   );
   const src = swapUrl ?? entity.src;
   useMediaFollower(ref, playback, entity.loop && !swapUrl, src);
@@ -174,10 +172,6 @@ export function AudioPage() {
     document.body.style.background = 'transparent';
     if (!projectId) return;
     useEditorStore.getState().setProject(projectId, '');
-    api
-      .getAssets(projectId)
-      .then((rows) => useEditorStore.getState().setAssets(rows))
-      .catch(() => {});
   }, [projectId]);
 
   const routeId = audioRouteId(projectId ?? '');
@@ -188,7 +182,7 @@ export function AudioPage() {
   );
   const layers = useComposeLayers();
   const nodes = useSceneNodes();
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const entities =
     media && route ? audioEntities(route.scenes, layers, nodes, assets) : [];
   return (

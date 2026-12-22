@@ -48,6 +48,63 @@ whose code matches (CSS custom-property values are ignored, so the other look
 settings don't turn it into "Custom"), and switching presets keeps those
 values. Label each preset with `option.<key>.<id>` in your locales.
 
+### Looks and themes for your widgets
+
+Each preset of a `template` setting is a built-in **look** of your widget
+type (the look kind is the type id, e.g. `spotify_now_playing`), and each
+setting with a `cssVar` link is one of the look's values. So that themes fit
+your widgets:
+
+- Give `cssVar` links a `themeVar` (0.2.5) — a colour slot (`backdrop`,
+  `surface`, `row`, `frame`, `frame-text`, `line`, `text`, `muted`,
+  `accent`, `accent-text`, `track`; vspark 0.23) or `font`, `radius`,
+  `shadow`, `gap`, `padding` — and the value follows the user's theme in
+  your built-in looks, and its colour set (also one that follows a
+  picture).
+- Declare every `--…` property your settings link in every preset's CSS, so
+  the settings keep working after the user switches looks.
+- A theme can ship its own looks for your type (kind = your type id). They
+  declare the same `--…` properties as values; the values' names come from
+  your settings' labels. Without your plugin those looks stay in the theme,
+  marked "plugin not installed".
+- A theme can also name a default look and a default **frame** per widget
+  type (vspark 0.23); the frame is drawn around your widget's feed layer. A
+  preset whose background can be turned off (e.g. a `background` colour
+  setting) sits well inside a frame.
+- A preset's template can use the host's time helpers: `<${Progress}
+  state=${…} className="bar" />` (a bar from `{ startedAt, durationMs,
+  isPlaying, progressMs }`) and `<${Countdown} state=${…} />`. Given a
+  function child (vspark 0.23), either calls it with the position four times
+  a second — `${(p) => html`…`}` with `p.fraction`, `p.elapsed`,
+  `p.remaining` and the same in ms — so a look can draw any progress display.
+  Publish the state when it changes, never every second.
+- Give your type `states` (vspark 0.23) so the user's **Visibility**
+  setting works for every look of it, a theme's included:
+  `states: { idle: (f) => !f.song?.isPlaying, changed: (now, before) =>
+  now.song?.title !== before.song?.title }`. The host fades the whole
+  element, frame included, to the user's levels for idle, normal and "just
+  changed", and sets `data-idle` / `data-changed` on it. Use it instead of
+  fading your own root (which can't reach the frame). A look can say it
+  differently with `<${State} idle=${…} changed=${…} />`; `State` is not
+  defined on older hosts, so guard it there with
+  `${typeof State === 'function' && html`<${State} … />`}`.
+- Give your type `picture` (vspark 0.23) — `picture: (f) =>
+  f.song?.coverUrl` — and a colour set that follows "the element's
+  picture" takes its colours on your elements. Your looks need nothing for
+  it beyond `themeVar`s. The picture's server has to allow cross-origin
+  reads.
+- Offer `pictureSources` (SDK 0.2.5, vspark 0.23) for pictures that matter
+  project-wide — `{ id: 'myplugin_song', name: 'pictureSource.song',
+  picture: (f) => f.song?.coverUrl }` (`name` is a key in your locale
+  files) — and a dynamic colour set can follow it: a whole scene, frames
+  included, takes the song's colours, with no widget of yours needed.
+- `<${ImageColors} src=${…} className="…">…<//>` (vspark 0.23) gives a look
+  the colours of an image — e.g. your cover art — as `--img-background`,
+  `--img-accent`, `--img-text` and `--img-accent-text` on its box (or, with a
+  function child, as `c.background` etc.). The image's server has to allow
+  cross-origin reads. Undefined on older hosts: guard with `typeof
+  ImageColors === 'function'`.
+
 A composite type's `demo(live)` (0.2.1) returns sample feed fields; the
 settings then get a "Demo data" switch that shows them in the editor preview
 (never in the stream output), laid over the live fields — return only the

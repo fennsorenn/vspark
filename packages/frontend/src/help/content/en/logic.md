@@ -13,6 +13,16 @@ An **automation** is a single logic setup: a canvas of connected nodes that does
 one job. You can have several automations, each handling a different scenario.
 Automations can belong to the whole project, to one scene node, or to a layer.
 
+### Several graphs at once {#select-several}
+
+In the Graphs tab or under an element in the tree, **Ctrl**-click (**⌘** on a
+Mac) graphs to select several — also from different elements — and
+**Shift**-click for a range. Right-click one of them to **Copy**, **Enable**,
+**Disable** or **Delete** them all. Pasting copied graphs adds them all to
+the element (or the project) you paste on; delete asks once, and one undo
+brings everything back. Graphs that belong to an action or a behavior can't
+be selected — they go with their action or behavior.
+
 ## Nodes and wires {#nodes}
 
 ![Event and value wires](/help/diagrams/logic-wire.svg)
@@ -25,7 +35,9 @@ random number, play an animation — and the wires carry information from one no
 to the next, left to right.
 
 To build something, drag nodes from the palette onto the canvas and connect an
-output of one node to an input of another.
+output of one node to an input of another. To remove a wire, click it: it
+lights up and the panel on the right shows where it runs, with **Remove wire**.
+**Delete** or **Backspace** removes it too.
 
 ## Events and values {#events}
 
@@ -124,3 +136,22 @@ data along as the **payload**. This lets one automation start another, for
 example a chat command that sets off an alert built elsewhere. A trigger can't
 set itself off again while it is still being handled, so loops stop on their
 own. The **name** box suggests the trigger names already used in the project.
+
+## Lights in theme colours {#colour-lights}
+
+**Colour Set Colour** gives one colour of your project's default colour set
+(the one your topmost theme names): type its name into **name**, such as
+`accent`, `accent-2`, `accent-3`, `text`, `surface`, `backdrop` or `frame`. It
+fires **changed** when that colour changes — you edit the set, or another
+song starts for a set that follows the song's cover — and once when the
+automation starts. A set that follows an element's picture has no element
+here, so it uses its fallback set.
+
+To colour a light: wire **changed** into **Set Object Property**'s **fire**,
+the colour into its **value**, the light into **target**, and set the
+property to `light.color` (`light.intensity` sets the brightness). The light
+keeps its own saved colour; the automation's colour applies while it runs.
+
+**Smooth** eases a number or a colour toward its input over **time** seconds
+instead of jumping. For a soft fade, fire Set Object Property from a
+**Clock** and take its value through Smooth.

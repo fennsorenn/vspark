@@ -2,6 +2,7 @@ import type { ComposeLayerRecord } from '../../store/editorStore';
 import { useEditorStore } from '../../store/editorStore';
 import { commitLayerPatch } from '../../mesh/layerWrites';
 import { previewLayerFields } from '../../mesh/layerWrites';
+import { meshBatch } from '../../mesh/peer';
 import { setSnapGuides, clearSnapGuides } from './composeSnap';
 import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
 
@@ -268,6 +269,73 @@ export function startDrag(
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
     useEditorStore.getState().setLiveLayer(layer.id, null);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+
+/** Where a layer's stored x/y go for a screen-space pointer delta (no
+ *  snapping): the delta is mapped into the parent's (possibly rotated) axes
+ *  and its units. */
+export function movedLayerPosition(
+  layer: Pick<ComposeLayerRecord, 'x' | 'y' | 'anchorH' | 'anchorV' | 'config'>,
+  frame: ComposeFrame | undefined,
+  dxScreen: number,
+  dyScreen: number
+): { x: number; y: number } {
+  const { sx, sy } = anchorSigns(layer as ComposeLayerRecord);
+  const scale = frame?.scale ?? 1;
+  const pa = frame?.angle ?? 0;
+  const dxs = dxScreen / scale;
+  const dys = dyScreen / scale;
+  const dx = Math.cos(pa) * dxs + Math.sin(pa) * dys;
+  const dy = -Math.sin(pa) * dxs + Math.cos(pa) * dys;
+  return {
+    x: layer.x + deltaInUnit(dx * sx, layer.config, 'xUnit', frame?.width ?? 0),
+    y:
+      layer.y + deltaInUnit(dy * sy, layer.config, 'yUnit', frame?.height ?? 0),
+  };
+}
+
+/** Move several layers together (multi-select step 7): every layer follows
+ *  the pointer by the same screen distance, each in its own parent's frame;
+ *  locked layers stay. No snapping — one pull can't line up several boxes.
+ *  The release commits them all as ONE undo step. */
+export function startDragMany(
+  e: { clientX: number; clientY: number },
+  items: readonly { layer: ComposeLayerRecord; frame?: ComposeFrame }[]
+) {
+  const moving = items.filter((it) => it.layer.config.locked !== true);
+  if (moving.length === 0) return;
+  for (const it of moving) suppressLayerParams(it.layer.id, ['x', 'y']);
+  const start = { x: e.clientX, y: e.clientY };
+  const emits = new Map(
+    moving.map((it) => [it.layer.id, makePreviewEmitter(it.layer.id)])
+  );
+  const last = new Map<string, { x: number; y: number }>();
+  const store = () => useEditorStore.getState();
+
+  const move = (ev: PointerEvent) => {
+    for (const it of moving) {
+      const pos = movedLayerPosition(
+        it.layer,
+        it.frame,
+        ev.clientX - start.x,
+        ev.clientY - start.y
+      );
+      last.set(it.layer.id, pos);
+      store().setLiveLayer(it.layer.id, pos);
+      emits.get(it.layer.id)!(pos);
+    }
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    if (last.size)
+      meshBatch(() => {
+        for (const [id, pos] of last) commitLayerPatch(id, pos);
+      });
+    for (const it of moving) store().setLiveLayer(it.layer.id, null);
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);

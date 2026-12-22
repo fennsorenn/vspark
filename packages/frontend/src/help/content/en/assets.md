@@ -16,6 +16,10 @@ files vspark accepts are:
 - **Videos** — video clips placed in the scene or in the Compose view (`.mp4`, `.webm`, `.mov`, and more).
 - **Audio** — sound files played as part of the scene (`.mp3`, `.wav`, `.ogg`, and more).
 
+Files can also belong to a theme: they then show in the theme's own section
+and travel with its theme file. Drag a file onto a section to move it (see
+**Looks & themes** → *Files in a theme*).
+
 ## Uploading files {#uploading}
 
 There are two ways to add files to the Assets dock:
@@ -29,6 +33,13 @@ There are two ways to add files to the Assets dock:
 
 A progress indicator appears while the file is uploading. If a file fails to
 upload, a message will tell you which file could not be added.
+
+Files you copy into the project's folder inside vspark's `uploads` folder (for
+example `uploads/<project>/audio/`) show up in the Assets dock by themselves
+within a second — no restart needed. Replacing a file there updates it too. If
+you delete a file there, its card stays and shows **File missing**: put the file
+back in the same place and everything that uses it works again. To remove a file
+for good, delete it in the Assets dock.
 
 You can also **drop image files straight onto the 3D viewport** — each image is
 uploaded and added to the scene as a billboard (image plane) in one step.
@@ -67,3 +78,20 @@ Once a file is uploaded, you can put it to work in several ways:
 If a button does not appear on a card, check that the right kind of object is
 selected in the scene. For example, the **Apply** button for an animation only
 shows up when an avatar or model is selected.
+
+## Selecting several files {#select}
+
+You can work with several files at once in the Assets dock:
+
+- **Click** a card to select it. **Ctrl-click** (**⌘-click** on a Mac) adds
+  a card or takes it out again; **Shift-click** selects every card between
+  the last one you clicked and this one. **Ctrl+A** selects all cards shown.
+- Click an empty spot or press **Esc** to clear the selection.
+- **Drag** one of the selected cards onto a theme's section to move them all
+  there; hold **Ctrl** while dropping to copy them instead.
+- **Right-click** a selected card: **Move to**, **Copy to** and **Delete**
+  act on all selected files.
+- **Ctrl+Z** undoes a move or a copy of several files in one step (undoing
+  a copy deletes the copies). Deleting can't be undone, so vspark asks first.
+- Only the cards you can see stay selected: switching tabs, searching or
+  folding a section away deselects the cards it hides.

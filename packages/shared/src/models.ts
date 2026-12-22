@@ -124,7 +124,7 @@ export const MODELS = {
           : null,
   },
   // A project-level workflow (dev-notes/modules/actions.md). Like project
-  // logic it has no parent: there is no `project` rtype.
+  // logic it has no parent document.
   action: {},
   // Runtime state hangs off the entity it targets or is scoped to; a global
   // data field (scope '') belongs to no entity.
@@ -153,6 +153,16 @@ export const MODELS = {
   // that says which page plays.
   viewer_presence: { channels: [RUNTIME], presence: true },
   audio_settings: {},
+  // A file of a project (uploads, files found in its uploads folder, preset
+  // and archive imports): name, path, type, size, hash, model metadata.
+  // Written by the server only; it hangs off its project, so removing the
+  // project removes its files' documents.
+  asset_file: {
+    parent: (d) =>
+      typeof d.projectId === 'string' && d.projectId !== ''
+        ? { rtype: 'project', id: d.projectId }
+        : null,
+  },
   // A project of this install: name, description and the active switch
   // (an inactive project runs nothing on the server).
   project: {},
@@ -160,6 +170,21 @@ export const MODELS = {
   // Project video output (@vspark/shared/videoOutput): the project's video
   // settings, and the server's route saying which pages render slowly.
   video_settings: {},
+  // Looks and themes (@vspark/shared/looks): a project's themes, each holding
+  // its looks; removing a theme removes its looks, removing the project its
+  // themes. Edited by tabs.
+  theme: {
+    parent: (d) =>
+      typeof d.projectId === 'string' && d.projectId !== ''
+        ? { rtype: 'project', id: d.projectId }
+        : null,
+  },
+  look: {
+    parent: (d) =>
+      typeof d.themeId === 'string' && d.themeId !== ''
+        ? { rtype: 'theme', id: d.themeId }
+        : null,
+  },
   video_route: { channels: [RUNTIME] },
   // A one-shot sound for a whole project (not hung off the `project`
   // document). A copy for the peers that mount one of the project's
@@ -187,7 +212,7 @@ export const MODELS = {
   // persistent ones (committed, persisted in the `variables` table), and
   // `runtime_variable` the short-lived ones (retained, gone on restart). Two
   // collections because a collection allows only one retained channel. Neither
-  // has a parent: variables are project-wide and there is no `project` rtype.
+  // has a parent: variables are project-wide.
   variable: {},
   runtime_variable: { channels: [RUNTIME] },
   // Calibration profiles of the Emotion Detection behavior: the user's face as
@@ -202,7 +227,7 @@ export const MODELS = {
   plugin: { channels: [RUNTIME] },
   // A plugin provider's account in a project (no tokens — those never leave
   // the server) and the provider's app credentials per project. Project-wide,
-  // no parent (there is no `project` rtype).
+  // no parent.
   plugin_account: {},
   plugin_app: {},
   // The Plugins window: what registries offer and what is installed
@@ -220,6 +245,11 @@ export const MODELS = {
   hotkey_command: { channels: [CONTROL] },
   // Project export / import requests (the file travels as a mesh blob).
   project_archive: { channels: [CONTROL] },
+  // Theme file export / import requests (themes plan phase 6).
+  theme_file: { channels: [CONTROL] },
+  // File and preset library requests: copy a file, a preset from a payload
+  // (theme assets plan).
+  library_command: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes, and
   // runtime events per collab scene.
   node_stream: { channels: ['preview'] },
@@ -247,6 +277,9 @@ export const TAB_MODELS: readonly ModelName[] = [
   'viewer_presence',
   'audio_settings',
   'audio_route',
+  'asset_file',
+  'theme',
+  'look',
   'video_settings',
   'video_route',
   'sound_cue',
@@ -265,4 +298,6 @@ export const TAB_MODELS: readonly ModelName[] = [
   'obs_command',
   'hotkey_command',
   'project_archive',
+  'theme_file',
+  'library_command',
 ];

@@ -11,7 +11,11 @@
     "add": "+ Hinzufügen…",
     "addClip": "Neuer Clip",
     "addLogic": "Neuer Logikgraph",
-    "empty": "Noch nichts hinzugefügt"
+    "empty": "Noch nichts hinzugefügt",
+    "pasteBehaviors_one": "Verhalten einfügen",
+    "pasteBehaviors_other": "{{count}} Verhalten einfügen",
+    "pasteEffects_one": "Effekt einfügen",
+    "pasteEffects_other": "{{count}} Effekte einfügen"
   },
   "collab": {
     "badgeSharing": "Du teilst diese Szene",
@@ -44,7 +48,19 @@
     "failDelete": "Knoten konnte nicht gelöscht werden",
     "failMove": "Knoten konnte nicht verschoben werden",
     "failCopy": "Knoten konnte nicht kopiert werden (Serialisierung)",
-    "failPaste": "Knoten konnte nicht eingefügt werden"
+    "failPaste": "Knoten konnte nicht eingefügt werden",
+    "multi": {
+      "deleteTitle": "{{count}} Knoten löschen",
+      "deleteConfirm_one": "{{count}} Knoten löschen?",
+      "deleteConfirm_other": "{{count}} Knoten löschen?",
+      "branchMsg_one": "Einer davon hat untergeordnete Elemente. Was soll damit geschehen?",
+      "branchMsg_other": "{{count}} davon haben untergeordnete Elemente. Was soll damit geschehen?",
+      "skippedParts_one": "{{count}} ausgewählter Knoten gehört zu einem Widget und bleibt erhalten.",
+      "skippedParts_other": "{{count}} ausgewählte Knoten gehören zu einem Widget und bleiben erhalten.",
+      "ctxDelete": "{{count}} Knoten löschen",
+      "ctxCopy": "{{count}} Knoten kopieren",
+      "ctxDuplicate": "{{count}} Knoten duplizieren"
+    }
   },
   "bones": {
     "expand": "Alle Knochen einblenden",
@@ -61,7 +77,14 @@
     "enable": "Aktivieren",
     "ctxCopy": "Verhalten kopieren",
     "ctxRemove": "Verhalten entfernen",
-    "failPaste": "Logik konnte nicht eingefügt werden"
+    "failPaste": "Logik konnte nicht eingefügt werden",
+    "selection": {
+      "copyN": "{{count}} Verhalten kopieren",
+      "enableN": "{{count}} Verhalten aktivieren",
+      "disableN": "{{count}} Verhalten deaktivieren",
+      "removeN": "{{count}} Verhalten entfernen",
+      "confirmMany": "{{count}} Verhalten entfernen?"
+    }
   },
   "effects": {
     "header": "Effekte",
@@ -72,7 +95,14 @@
     "ctxCopy": "Effekt kopieren",
     "ctxRemove": "Effekt entfernen",
     "disable": "Deaktivieren",
-    "enable": "Aktivieren"
+    "enable": "Aktivieren",
+    "selection": {
+      "copyN": "{{count}} Effekte kopieren",
+      "enableN": "{{count}} Effekte aktivieren",
+      "disableN": "{{count}} Effekte deaktivieren",
+      "removeN": "{{count}} Effekte entfernen",
+      "confirmMany": "{{count}} Effekte entfernen?"
+    }
   },
   "camera": {
     "previewEnable": "Effekte im Ansichtsfenster vorschauen",
@@ -109,7 +139,8 @@
     "shareEveryone": "Alle Verbundenen",
     "shareNobody": "Niemand verbunden",
     "shareDisabled": "Multiplayer ist aus",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "duplicateNode": "Knoten duplizieren"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",
@@ -143,7 +174,8 @@
     "failRename": "Logik konnte nicht umbenannt werden",
     "failToggle": "Logik konnte nicht umgeschaltet werden",
     "failDelete": "Logik konnte nicht gelöscht werden",
-    "failPaste": "Logik konnte nicht eingefügt werden"
+    "failPaste": "Logik konnte nicht eingefügt werden",
+    "selectSeveral": "Wähle mehrere Graphen aus, um sie gemeinsam zu kopieren, ein- oder auszuschalten oder zu löschen."
   },
   "palette": {
     "tileTitle": "Klicken zum Hinzufügen oder in die Szene / Ansicht ziehen",

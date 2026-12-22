@@ -91,6 +91,10 @@ before 2026-11-06 the zip carried no `node_modules`, so hotkeys silently never
 fired in packaged releases; until 2026-12-11 the staged package was
 `node-global-key-listener` with its per-platform key-server binaries.)
 
+`sharp` (backend picture decoding for colour sets) is staged the same way by
+`scripts/stageSharp.mjs`, run right after `stageKeyHook.mjs`; see
+[looks.md § Colour sets on the backend](looks.md#colour-sets-on-the-backend-wip).
+
 ### Platform support
 
 Windows, macOS, and Linux under **X11 only**. Under Wayland the hook only sees

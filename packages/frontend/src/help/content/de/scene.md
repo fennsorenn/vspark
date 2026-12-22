@@ -42,6 +42,62 @@ Behaviors und seine Logik.
 Rechtsklicke eine **Szenen**-Zeile, um auf der obersten Ebene der Szene einen
 Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
 
+## Mehrere Knoten auswählen {#select-nodes}
+
+- **Klicke** auf einen Knoten, um ihn auszuwählen; mit **Strg-Klick**
+  (**⌘-Klick** auf dem Mac) fügst du einen Knoten hinzu oder nimmst ihn
+  wieder heraus; **Umschalt-Klick** wählt alle Knoten zwischen dem zuletzt
+  angeklickten und diesem aus, so wie die Liste sie zeigt. **Strg+A** wählt
+  alle angezeigten Knoten der aktiven Szene aus, **Esc** hebt die Auswahl
+  auf. Ein Klick auf einen ausgewählten Knoten lässt ihn ausgewählt.
+- Das Gizmo in der 3D-Ansicht sitzt in der Mitte aller ausgewählten Knoten:
+  Verschiebst, drehst oder skalierst du es, passiert dasselbe mit jedem von
+  ihnen, um diese Mitte herum, und **Strg+Z** macht es in einem Schritt
+  rückgängig.
+- Der **Eigenschaften**-Bereich zeigt, was die ausgewählten Knoten gemeinsam
+  haben: oben Position, Drehung und Skalierung, darunter ihre Arten mit
+  Anzahl (zum Beispiel „2 Kamera · 3 Licht“). Eine Änderung oben gilt für
+  jeden ausgewählten Knoten. Klicke auf eine Art, um ihre Einstellungen zu
+  öffnen: Eine Änderung dort gilt für jeden ausgewählten Knoten dieser Art –
+  nur der Wert, den du geändert hast. Ist nur eine Art ausgewählt, sind ihre
+  Einstellungen gleich offen. Ein Feld zeigt **gemischt**, wenn die Knoten
+  darin unterschiedliche Werte haben. Der Name bleibt je Knoten.
+- **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
+  ausgewählten Knoten nach einer einzigen Rückfrage – und wenn einige davon
+  Unterknoten haben, entscheidest du einmal für alle: diese mitlöschen oder
+  behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
+  Widgets bleiben, wo sie sind.
+- **Ziehe** einen der ausgewählten Knoten auf einen anderen Knoten, um alle
+  zu dessen Unterknoten zu machen, oder zwischen zwei Zeilen, um alle auf
+  diese Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
+  in einem Schritt rückgängig.
+- **Kopiere** mehrere Knoten auf einmal: mit **Strg+C**, mit **N Knoten
+  kopieren** im Rechtsklick-Menü oder durch Ziehen mit gedrückter
+  **Strg**-Taste (ziehst du sie auf eine andere Szene, werden sie dorthin
+  verschoben). **Speichern** im Vorlagen-Tab macht aus allen
+  ausgewählten Knoten eine Vorlage; beim Einfügen oder Hinzufügen erscheinen
+  sie wieder nebeneinander.
+- **Duplizieren** mit **Strg+D** oder **Knoten duplizieren** / **N Knoten duplizieren** im Rechtsklick-Menü:
+  Jeder ausgewählte Knoten wird mit allem darunter kopiert und neben das
+  Original gesetzt, und die Kopien sind danach ausgewählt. Teile eines
+  Widgets werden nicht einzeln dupliziert.
+
+## Mehrere Verhalten oder Effekte {#select-components}
+
+Unter den Knoten im Baum wählst du mit **Strg**-Klick (**⌘** auf dem Mac)
+mehrere Verhalten aus – auch unter verschiedenen Knoten, zum Beispiel
+*Atmung* auf all deinen Avataren –, mit **Umschalt**-Klick einen Bereich.
+Kamera-Effekte funktionieren genauso; Verhalten und Effekte werden getrennt
+ausgewählt. Rechtsklicke eines davon, um alle zu **kopieren**, zu
+**aktivieren**, zu **deaktivieren** oder zu **entfernen**; beim Entfernen
+mehrerer wird einmal nachgefragt, und ein **Strg+Z** holt sie zurück. Die
+**Entf**-Taste auf einem angeklickten Verhalten oder Effekt entfernt es (oder
+alle ausgewählten) – nicht den Knoten –, und **Esc** hebt die Auswahl auf.
+
+Um kopierte Verhalten oder Effekte einzufügen, öffne **+ Hinzufügen…** unter
+dem Knoten, auf den sie sollen, und wähle **Einfügen**. Eine Kamera hat jeden
+Effekt nur einmal, daher werden Effekte übersprungen, die sie schon hat.
+
 ## Kameras {#cameras}
 
 Die Kamera bestimmt, was deine Zuschauer sehen. Du kannst sie positionieren, auf

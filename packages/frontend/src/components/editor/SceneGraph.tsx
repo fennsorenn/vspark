@@ -1,20 +1,15 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import {
   commitBehaviorCreate,
-  commitBehaviorDelete,
   commitBehaviorPatch,
 } from '../../mesh/behaviorWrites';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  commitEffectCreate,
-  commitEffectDelete,
-  commitEffectPatch,
-} from '../../mesh/effectWrites';
+import { commitEffectCreate, commitEffectPatch } from '../../mesh/effectWrites';
 import { commitClipCreate } from '../../mesh/clipWrites';
 import {
   commitLogicCreate,
-  commitLogicDelete,
+  commitLogicPaste,
   commitLogicPatch,
   commitLogicPath,
 } from '../../mesh/logicWrites';
@@ -45,7 +40,11 @@ import {
   getCollabScenes,
 } from '../../api/client';
 import { useConfirm, usePrompt, useChoose } from '../DialogProvider';
-import { copyToClipboard, pasteFromClipboard } from '../../clipboard';
+import {
+  copyToClipboard,
+  pasteFromClipboard,
+  clipboardItems,
+} from '../../clipboard';
 import {
   NODE_KIND_DEFS,
   createSceneNode,
@@ -85,9 +84,15 @@ import {
 import {
   dissolveComposite,
   isCompositeRoot,
+  owningCompositeId,
   partDeleteBlocked,
+  refusePartMove,
 } from '../../mesh/composites';
 import { CompositeTag } from './composites/CompositeTag';
+import { selectModeOf } from '../../store/listSelection';
+import { commitElementsDelete, commitNodesMove } from '../../mesh/elementBatch';
+import { duplicateElements } from '../../mesh/duplicateElements';
+import { useDeleteElement } from '../../hooks/useDeleteElement';
 
 /** Inline scene-node kind icon (lucide), replacing the old emoji map. */
 function KindIcon({ kind, size = 14 }: { kind: string; size?: number }) {
@@ -134,6 +139,7 @@ function MergedSections({
   const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
   const nodeKind = useSceneNode(nodeId)?.kind ?? '';
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
+  const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const setBottomTab = useEditorStore((s) => s.setBottomTab);
 
   const [logicCount, setLogicCount] = useState(0);
@@ -214,6 +220,31 @@ function MergedSections({
         })),
       });
     }
+    // Copied behaviors / effects (the flat tree has no paste buttons).
+    const copiedBehaviors = include.behaviors
+      ? clipboardItems(clipboardPayload, 'node-component').length
+      : 0;
+    if (copiedBehaviors)
+      items.push({
+        kind: 'item',
+        label: t('sections.pasteBehaviors', { count: copiedBehaviors }),
+        onClick: () => void pasteBehaviors(nodeId, clipboardPayload),
+      });
+    const copiedEffects =
+      include.effects && isCamera
+        ? clipboardItems(clipboardPayload, 'camera-effect').length
+        : 0;
+    if (copiedEffects)
+      items.push({
+        kind: 'item',
+        label: t('sections.pasteEffects', { count: copiedEffects }),
+        onClick: () =>
+          void pasteEffects(
+            nodeId,
+            clipboardPayload,
+            effects.map((e) => e.kind)
+          ),
+      });
     items.push(
       {
         kind: 'item',
@@ -931,6 +962,23 @@ function SceneNodeContextMenu({
         {t('context.copyNode')}
       </div>
 
+      <div
+        className="vs-node-ctx-duplicate"
+        style={itemStyle}
+        onMouseEnter={(e) =>
+          ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
+        }
+        onMouseLeave={(e) =>
+          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
+        }
+        onClick={() => {
+          void duplicateElements('scene_node', [menu.nodeId]);
+          onClose();
+        }}
+      >
+        {t('context.duplicateNode')}
+      </div>
+
       {canPasteNode && (
         <div
           style={itemStyle}
@@ -1012,38 +1060,20 @@ function BehaviorsSection({
   const receiverStatus = useTrackingStatuses();
   const behaviorKinds = useEditorStore((s) => s.behaviorKinds);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteBehavior = clipboardPayload?.kind === 'node-component';
+  const canPasteBehavior =
+    clipboardItems(clipboardPayload, 'node-component').length > 0;
   const components = nodeBehaviors.filter(
     (c) => !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
   );
+  // Several behaviors, also across nodes (multi-select step 9).
+  const behaviorOrder = useMemo(
+    () => components.map((c) => c.id),
+    [components]
+  );
+  const behaviorSel = useComponentSelection('behavior', behaviorOrder);
 
-  const handleCopyBehavior = async (comp: Behavior) => {
-    await copyToClipboard(
-      {
-        kind: 'node-component',
-        component: {
-          kind: comp.kind,
-          enabled: comp.enabled,
-          config: comp.config,
-        },
-      },
-      setClipboard
-    );
-  };
-
-  const handlePasteBehavior = async () => {
-    const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'node-component') return;
-    const comp: Behavior = {
-      id: newBehaviorId(),
-      nodeId,
-      kind: payload.component.kind,
-      enabled: payload.component.enabled,
-      config: { ...payload.component.config },
-    };
-    await commitBehaviorCreate(nodeId, comp);
-  };
+  const handlePasteBehavior = async () =>
+    void pasteBehaviors(nodeId, await pasteFromClipboard(clipboardPayload));
   const [showAddMenu, setShowAddMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -1072,10 +1102,6 @@ function BehaviorsSection({
   const handleToggleEnabled = async (comp: Behavior) => {
     const next = !comp.enabled;
     commitBehaviorPatch(comp.id, { enabled: next });
-  };
-
-  const handleRemove = async (comp: Behavior) => {
-    await commitBehaviorDelete(comp.id);
   };
 
   return (
@@ -1132,7 +1158,10 @@ function BehaviorsSection({
         return (
           <div
             key={comp.id}
+            className="vs-behavior-row"
+            aria-selected={behaviorSel.sel.isSelected(comp.id)}
             style={{
+              outline: 'none',
               display: 'flex',
               alignItems: 'center',
               gap: 6,
@@ -1140,11 +1169,23 @@ function BehaviorsSection({
               borderBottom: '1px solid #1a1a1a',
               fontSize: 12,
               cursor: 'pointer',
-              background: isSelected ? '#1a3a5a' : 'transparent',
+              background: isSelected
+                ? '#1a3a5a'
+                : behaviorSel.sel.isSelected(comp.id)
+                  ? '#1c2a36'
+                  : 'transparent',
             }}
-            onClick={() => selectBehavior(isSelected ? null : comp.id)}
+            onClick={(e) =>
+              behaviorSel.onRowClick(e, comp.id, () =>
+                selectBehavior(isSelected ? null : comp.id)
+              )
+            }
+            // Focusable, so Delete / Esc act on the row (not the node).
+            tabIndex={-1}
+            onKeyDown={(e) => behaviorSel.onRowKeyDown(e, comp.id)}
             onContextMenu={(e) => {
               e.preventDefault();
+              behaviorSel.onRowMenu(comp.id);
               setCtxMenu({ x: e.clientX, y: e.clientY, comp });
             }}
           >
@@ -1362,27 +1403,7 @@ function BehaviorsSection({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('behaviors.ctxCopy'),
-              onClick: () => void handleCopyBehavior(ctxMenu.comp),
-            },
-            {
-              kind: 'item',
-              label: ctxMenu.comp.enabled
-                ? t('behaviors.disable')
-                : t('behaviors.enable'),
-              onClick: () => handleToggleEnabled(ctxMenu.comp),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('behaviors.ctxRemove'),
-              onClick: () => handleRemove(ctxMenu.comp),
-              danger: true,
-            },
-          ]}
+          items={behaviorSel.menuFor(ctxMenu.comp.id)}
         />
       )}
     </div>
@@ -1403,44 +1424,23 @@ function CameraEffectsSection({
   const selectEffect = useEditorStore((s) => s.selectEffect);
   const clearSelectedEffect = useEditorStore((s) => s.clearSelectedEffect);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteEffect = clipboardPayload?.kind === 'camera-effect';
+  const canPasteEffect =
+    clipboardItems(clipboardPayload, 'camera-effect').length > 0;
+  // Several effects, also across cameras (multi-select step 9).
+  const effectOrder = useMemo(() => effects.map((e) => e.id), [effects]);
+  const effectSel = useComponentSelection('camera_effect', effectOrder);
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
     effect: import('../../store/editorStore').CameraEffectRecord;
   } | null>(null);
 
-  const handleCopyEffect = async (
-    effect: import('../../store/editorStore').CameraEffectRecord
-  ) => {
-    await copyToClipboard(
-      {
-        kind: 'camera-effect',
-        effect: {
-          kind: effect.kind,
-          enabled: effect.enabled,
-          config: effect.config,
-        },
-      },
-      setClipboard
-    );
-  };
-
-  const handlePasteEffect = async () => {
-    const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'camera-effect') return;
-    // Refuse silently if this kind is already present (mirrors handleAdd).
-    if (effects.some((e) => e.kind === payload.effect.kind)) return;
-    const effect = {
-      id: newBehaviorId(),
+  const handlePasteEffect = async () =>
+    void pasteEffects(
       nodeId,
-      kind: payload.effect.kind,
-      enabled: payload.effect.enabled,
-      config: { ...payload.effect.config },
-    };
-    await commitEffectCreate(nodeId, effect);
-  };
+      await pasteFromClipboard(clipboardPayload),
+      effects.map((e) => e.kind)
+    );
   const [showAddMenu, setShowAddMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -1472,17 +1472,6 @@ function CameraEffectsSection({
   ) => {
     const next = !effect.enabled;
     commitEffectPatch(effect.id, { enabled: next });
-  };
-
-  const handleRemove = async (
-    effect: import('../../store/editorStore').CameraEffectRecord
-  ) => {
-    if (
-      selectedEffect?.nodeId === nodeId &&
-      selectedEffect.kind === effect.kind
-    )
-      clearSelectedEffect();
-    await commitEffectDelete(effect.id);
   };
 
   return (
@@ -1536,7 +1525,10 @@ function CameraEffectsSection({
         return (
           <div
             key={effect.id}
+            className="vs-effect-row"
+            aria-selected={effectSel.sel.isSelected(effect.id)}
             style={{
+              outline: 'none',
               display: 'flex',
               alignItems: 'center',
               gap: 6,
@@ -1544,15 +1536,25 @@ function CameraEffectsSection({
               borderBottom: '1px solid #1a1a2a',
               fontSize: 12,
               cursor: 'pointer',
-              background: isSelected ? '#1a3a5a' : 'transparent',
+              background: isSelected
+                ? '#1a3a5a'
+                : effectSel.sel.isSelected(effect.id)
+                  ? '#1c2a36'
+                  : 'transparent',
             }}
-            onClick={() =>
-              isSelected
-                ? clearSelectedEffect()
-                : selectEffect(nodeId, effect.kind)
+            onClick={(e) =>
+              effectSel.onRowClick(e, effect.id, () =>
+                isSelected
+                  ? clearSelectedEffect()
+                  : selectEffect(nodeId, effect.kind)
+              )
             }
+            // Focusable, so Delete / Esc act on the row (not the node).
+            tabIndex={-1}
+            onKeyDown={(e) => effectSel.onRowKeyDown(e, effect.id)}
             onContextMenu={(e) => {
               e.preventDefault();
+              effectSel.onRowMenu(effect.id);
               setCtxMenu({ x: e.clientX, y: e.clientY, effect });
             }}
           >
@@ -1727,27 +1729,7 @@ function CameraEffectsSection({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('effects.ctxCopy'),
-              onClick: () => void handleCopyEffect(ctxMenu.effect),
-            },
-            {
-              kind: 'item',
-              label: ctxMenu.effect.enabled
-                ? t('effects.disable')
-                : t('effects.enable'),
-              onClick: () => handleToggleEnabled(ctxMenu.effect),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('effects.ctxRemove'),
-              onClick: () => handleRemove(ctxMenu.effect),
-              danger: true,
-            },
-          ]}
+          items={effectSel.menuFor(ctxMenu.effect.id)}
         />
       )}
     </div>
@@ -1760,6 +1742,12 @@ const formatBoneName = (name: string) =>
 // ---------- Graph list panel ----------
 import type { GraphDescriptor } from '@vspark/shared/signal';
 import type { LogicRecord, ScopedLogicRecord } from '../../api/client';
+import { useLogicSelection } from '../../hooks/useLogicSelection';
+import {
+  pasteBehaviors,
+  pasteEffects,
+  useComponentSelection,
+} from '../../hooks/useComponentSelection';
 import {
   useAllBehaviors,
   useCameraEffects,
@@ -1773,11 +1761,11 @@ import { commitActionPatch, useProjectActions } from '../../mesh/actions';
 import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
 import { actionTitleKey } from './actions/modelKeys';
+import { useAssets } from '../../mesh/assets';
 
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
   const { projectId } = useParams<{ projectId: string }>();
-  const confirm = useConfirm();
   const prompt = usePrompt();
   const { activeLogicId, setActiveLogic } = useEditorStore();
   const [behaviorLogic, setBehaviorLogic] = useState<GraphDescriptor[]>([]);
@@ -1785,8 +1773,7 @@ function LogicListPanel() {
   const [actionLogicOpen, setActionLogicOpen] = useState(true);
   const [behaviorLogicOpen, setBehaviorLogicOpen] = useState(false);
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
-  const setClipboard = useEditorStore((s) => s.setClipboard);
-  const canPasteLogic = clipboardPayload?.kind === 'graph';
+  const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
@@ -1871,8 +1858,24 @@ function LogicListPanel() {
     return projectActions
       .filter((a) => graphs.has(a.id))
       .map((a) => ({ action: a, graph: graphs.get(a.id)! }))
-      .sort((x, y) => Number(x.action.kind !== ACTION_KIND) - Number(y.action.kind !== ACTION_KIND));
+      .sort(
+        (x, y) =>
+          Number(x.action.kind !== ACTION_KIND) -
+          Number(y.action.kind !== ACTION_KIND)
+      );
   }, [storeLogic, projectActions]);
+
+  // Several graphs (multi-select step 9): project and node/layer graphs, in
+  // the order shown.
+  const logicOrder = useMemo(
+    () => [...projectLogic.map((g) => g.id), ...scopedLogic.map((g) => g.id)],
+    [projectLogic, scopedLogic]
+  );
+  const logicSel = useLogicSelection(logicOrder);
+  const pickedStyle = (id: string): React.CSSProperties =>
+    logicSel.sel.isSelected(id) && id !== activeLogicId
+      ? { background: '#1c2a36' }
+      : {};
 
   const handleToggleScopedEnabled = (g: ScopedLogicRecord) => {
     commitLogicPatch(g.id, { enabled: !g.enabled });
@@ -1936,55 +1939,68 @@ function LogicListPanel() {
     commitLogicPath(g.id, 'enabled', !g.enabled);
   };
 
-  const handleDelete = async (g: LogicRecord) => {
-    if (
-      !(await confirm({
-        message: t('logic.confirmDelete', { name: g.name }),
-        confirmLabel: t('common:actions.delete'),
-        danger: true,
-      }))
-    )
-      return;
-    try {
-      await commitLogicDelete(g.id);
-      if (activeLogicId === g.id) setActiveLogic(null);
-    } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failDelete'));
-    }
-  };
-
-  const handleCopy = async (g: LogicRecord) => {
-    await copyToClipboard(
-      {
-        kind: 'graph',
-        name: g.name,
-        descriptor: g.descriptor,
-        sourceOwnerKind: 'project',
-      },
-      setClipboard
-    );
-  };
-
   const handlePaste = async () => {
     if (!projectId) return;
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
       // Name and descriptor land in one committed write, so a paste is a single
       // undoable action rather than the create + PUT pair it used to be.
-      const created = await commitLogicCreate(
+      const created = await commitLogicPaste(
         { kind: 'project', id: projectId },
-        payload.name,
-        payload.descriptor
+        items
       );
-      setActiveLogic(created.id);
+      if (created.length === 1) setActiveLogic(created[0]!.id);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('logic.failPaste'));
     }
   };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '4px 0' }}>
+    <div
+      className="vs-logic-list"
+      tabIndex={-1}
+      style={{ flex: 1, overflowY: 'auto', padding: '4px 0', outline: 'none' }}
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest('input, select, textarea'))
+          return;
+        const ids = logicSel.sel.ids;
+        if (e.key === 'Escape' && ids.length) {
+          e.stopPropagation();
+          logicSel.sel.clear();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          logicSel.sel.selectAll();
+        } else if (e.key === 'Delete' && ids.length) {
+          // The graphs, not the selected scene element.
+          e.preventDefault();
+          e.stopPropagation();
+          logicSel.deleteSelected();
+        }
+      }}
+    >
+      {logicSel.sel.ids.length > 1 && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: '2px 12px 4px',
+            fontSize: 11,
+            color: '#8ab',
+          }}
+        >
+          {t('common:selection.count', { count: logicSel.sel.ids.length })}
+          <HelpButton
+            topic="logic"
+            anchor="select-several"
+            tip={t('logic.selectSeveral')}
+            size={12}
+          />
+        </div>
+      )}
       {/* Standalone (project) graphs */}
       <div
         style={{
@@ -2053,10 +2069,17 @@ function LogicListPanel() {
           return (
             <div
               key={g.id}
-              style={rowStyle(active)}
-              onClick={() => setActiveLogic(active ? null : g.id)}
+              className="vs-logic-row"
+              aria-selected={logicSel.sel.isSelected(g.id)}
+              style={{ ...rowStyle(active), ...pickedStyle(g.id) }}
+              onClick={(e) =>
+                logicSel.onRowClick(e, g.id, () =>
+                  setActiveLogic(active ? null : g.id)
+                )
+              }
               onContextMenu={(e) => {
                 e.preventDefault();
+                logicSel.onRowMenu(g.id);
                 setCtxMenu({ x: e.clientX, y: e.clientY, graph: g });
               }}
             >
@@ -2152,8 +2175,19 @@ function LogicListPanel() {
             return (
               <div
                 key={g.id}
-                style={rowStyle(active)}
-                onClick={() => setActiveLogic(active ? null : g.id)}
+                className="vs-logic-row"
+                aria-selected={logicSel.sel.isSelected(g.id)}
+                style={{ ...rowStyle(active), ...pickedStyle(g.id) }}
+                onClick={(e) =>
+                  logicSel.onRowClick(e, g.id, () =>
+                    setActiveLogic(active ? null : g.id)
+                  )
+                }
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  logicSel.onRowMenu(g.id);
+                  setCtxMenu({ x: e.clientX, y: e.clientY, graph: g });
+                }}
               >
                 <span style={{ opacity: g.enabled ? 0.9 : 0.35 }}>⊕</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -2277,7 +2311,9 @@ function LogicListPanel() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {tActions(actionTitleKey(action) ?? kindKey(action.kind, 'label'))}
+                    {tActions(
+                      actionTitleKey(action) ?? kindKey(action.kind, 'label')
+                    )}
                     {on ? '' : ' ' + t('logic.disabled')}
                   </div>
                 </div>
@@ -2373,32 +2409,18 @@ function LogicListPanel() {
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('logic.ctxCopy'),
-              onClick: () => void handleCopy(ctxMenu.graph),
-            },
-            {
-              kind: 'item',
-              label: t('logic.ctxRename'),
-              onClick: () => handleRename(ctxMenu.graph),
-            },
-            {
-              kind: 'item',
-              label: ctxMenu.graph.enabled
-                ? t('logic.disable')
-                : t('logic.enable'),
-              onClick: () => handleToggleEnabled(ctxMenu.graph),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('logic.ctxDelete'),
-              onClick: () => handleDelete(ctxMenu.graph),
-              danger: true,
-            },
-          ]}
+          items={logicSel.menuFor(
+            ctxMenu.graph.id,
+            ctxMenu.graph.ownerKind === 'project'
+              ? [
+                  {
+                    kind: 'item',
+                    label: t('logic.ctxRename'),
+                    onClick: () => handleRename(ctxMenu.graph),
+                  },
+                ]
+              : []
+          )}
         />
       )}
     </div>
@@ -2427,7 +2449,6 @@ export function SceneGraph() {
     selectedNodeId,
     selectNode,
     vrmBonesByNode,
-    assets,
     setHoveredBone,
     boneListExpanded,
     setBoneListExpanded,
@@ -2436,8 +2457,22 @@ export function SceneGraph() {
     sceneSelected,
     setSceneSelected,
   } = useEditorStore();
+  const assets = useAssets();
   const scenes = useScenes();
   const allNodes = useSceneNodes();
+  // Multi-selection (plan: dev-notes/plans/multi-select.md): the selected
+  // nodes, the rows' visual order (read from the tree as rendered, so
+  // collapsed branches are left out), and the nodes a drag carries.
+  const selectedNodeIds = useEditorStore((s) => s.selections.scene_node?.ids);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const rowOrder = () =>
+    Array.from(
+      treeRef.current?.querySelectorAll<HTMLElement>('.vs-node-row') ?? []
+    )
+      .map((el) => el.dataset.attachId ?? '')
+      .filter(Boolean);
+  const dragMany = useRef<string[] | null>(null);
+  const { deleteSceneNodes } = useDeleteElement();
 
   const dockTab = useEditorStore((s) => s.leftTab);
   const setDockTab = useEditorStore((s) => s.setLeftTab);
@@ -2447,7 +2482,8 @@ export function SceneGraph() {
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const setClipboard = useEditorStore((s) => s.setClipboard);
   const canPasteSceneNodeClipboard = clipboardPayload?.kind === 'scene-node';
-  const canPasteLogicClipboard = clipboardPayload?.kind === 'graph';
+  const canPasteLogicClipboard =
+    clipboardItems(clipboardPayload, 'graph').length > 0;
   // Collapsed scene roots (scene id set).
   const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(
     new Set()
@@ -2650,6 +2686,19 @@ export function SceneGraph() {
     }
   };
 
+  /** Several nodes to the clipboard as one preset (multi-select step 5). */
+  const handleCopyNodes = async (ids: readonly string[]) => {
+    try {
+      const preset = await api.serializePreset('scene_node', ids, true);
+      await copyToClipboard(
+        { kind: 'scene-node', preset: preset as never },
+        setClipboard
+      );
+    } catch (e) {
+      alert(e instanceof Error ? e.message : t('nodes.failCopy'));
+    }
+  };
+
   const handlePasteNodeAsChild = async (
     parentNodeId: string | null,
     bone: string | null = null,
@@ -2674,13 +2723,10 @@ export function SceneGraph() {
 
   const handlePasteLogicAtNode = async (nodeId: string) => {
     const payload = await pasteFromClipboard(clipboardPayload);
-    if (!payload || payload.kind !== 'graph') return;
+    const items = clipboardItems(payload, 'graph');
+    if (items.length === 0) return;
     try {
-      await commitLogicCreate(
-        { kind: 'scene_node', id: nodeId },
-        payload.name,
-        payload.descriptor
-      );
+      await commitLogicPaste({ kind: 'scene_node', id: nodeId }, items);
     } catch (e) {
       alert(e instanceof Error ? e.message : t('logic.failPaste'));
     }
@@ -2715,6 +2761,16 @@ export function SceneGraph() {
   const handleDragStart = (e: React.DragEvent, nodeId: string) => {
     e.stopPropagation();
     setDragNodeId(nodeId);
+    // A selected row drags the selection (a plain drop moves it within the
+    // scene; Ctrl or another scene copies / re-homes it); any other row is
+    // selected alone first.
+    const sel = useEditorStore.getState().selections.scene_node?.ids ?? [];
+    if (sel.length > 1 && sel.includes(nodeId)) dragMany.current = sel;
+    else {
+      dragMany.current = null;
+      if (!sel.includes(nodeId))
+        useEditorStore.getState().select('scene_node', nodeId, 'replace');
+    }
     // Allow both so the cursor can switch to a copy affordance when Ctrl/⌘
     // is held over a drop target (see the row/scene onDragOver handlers).
     e.dataTransfer.effectAllowed = 'copyMove';
@@ -2752,6 +2808,26 @@ export function SceneGraph() {
   ) => {
     const dragged = nodes.find((n) => n.id === draggedId);
     if (!dragged) return;
+    // Several selected nodes, moved within their scene: one undo action.
+    const many = dragMany.current;
+    dragMany.current = null;
+    if (
+      many &&
+      !copy &&
+      many.every(
+        (id) =>
+          nodes.find((n) => n.id === id)?.rootSceneNodeId === targetSceneId
+      )
+    ) {
+      if (many.includes(parentId ?? '')) return;
+      if (commitNodesMove(many, parentId, bone).length && parentId)
+        setCollapsedNodes((s) => {
+          const n = new Set(s);
+          n.delete(parentId);
+          return n;
+        });
+      return;
+    }
     // Never drop a node into itself or its own subtree.
     if (isSelfOrDescendant(draggedId, parentId)) return;
     const sameScene = dragged.rootSceneNodeId === targetSceneId;
@@ -2762,9 +2838,22 @@ export function SceneGraph() {
     }
 
     if (!projectId) return;
+    // Several selected nodes copied, or moved to another scene: one preset
+    // with a top-level entry each (multi-select step 5).
+    let ids = many ?? [draggedId];
+    if (many && !copy) {
+      const parts = ids.filter((id) => owningCompositeId('scene_node', id));
+      if (parts.length) refusePartMove('scene_node', parts[0]!);
+      ids = ids.filter((id) => !parts.includes(id));
+      if (ids.length === 0) return;
+    }
     try {
-      const preset = await api.serializePreset('scene_node', draggedId, true);
-      const { rootId } = await api.instantiatePreset(
+      const preset = await api.serializePreset(
+        'scene_node',
+        ids.length > 1 ? ids : ids[0]!,
+        true
+      );
+      const { rootId, rootIds } = await api.instantiatePreset(
         preset,
         projectId,
         targetSceneId,
@@ -2774,9 +2863,14 @@ export function SceneGraph() {
       );
       // The instantiated subtree (and the removal, for a move) arrives through
       // the mesh: the routes write through it.
-      if (!copy) await api.deleteNode(draggedId);
+      if (!copy)
+        await (ids.length > 1
+          ? commitElementsDelete('scene_node', ids, false)
+          : api.deleteNode(ids[0]!));
       setActiveScene(targetSceneId);
-      selectNode(rootId);
+      if (rootIds && rootIds.length > 1)
+        useEditorStore.getState().setSelection('scene_node', rootIds);
+      else selectNode(rootId);
       setSceneSelected(false);
     } catch (err) {
       alert(err instanceof Error ? err.message : t('nodes.failMove'));
@@ -2869,7 +2963,8 @@ export function SceneGraph() {
   };
 
   const renderNode = (node: StageObject, depth = 0) => {
-    const isSelected = selectedNodeId === node.id;
+    const isSelected =
+      selectedNodeId === node.id || !!selectedNodeIds?.includes(node.id);
     const isHidden = node.hidden ?? false;
     // Projected (remote) inner nodes are hidden from the tree — only the opaque
     // remote_object container they live under is shown + editable. Exception
@@ -2957,14 +3052,24 @@ export function SceneGraph() {
             borderBottom:
               dropZone === 'after' ? '2px solid #4a8' : '2px solid transparent',
           }}
-          onClick={() => {
+          aria-selected={isSelected}
+          onClick={(e) => {
             if (node.rootSceneNodeId !== activeSceneId)
               setActiveScene(node.rootSceneNodeId);
-            selectNode(isSelected ? null : node.id);
+            // A plain click selects only this row (user decision
+            // 2026-12-17: no more "click again to deselect").
+            useEditorStore
+              .getState()
+              .select('scene_node', node.id, selectModeOf(e), rowOrder());
             setSceneSelected(false);
           }}
           onContextMenu={(e) => {
             e.preventDefault();
+            const sel = useEditorStore.getState().selections.scene_node?.ids;
+            if (!sel?.includes(node.id))
+              useEditorStore
+                .getState()
+                .select('scene_node', node.id, 'replace');
             setCtxMenu({ nodeId: node.id, x: e.clientX, y: e.clientY });
           }}
         >
@@ -3678,9 +3783,41 @@ export function SceneGraph() {
 
           {/* Scene roots */}
           <div
-            style={{ flex: 1, overflowY: 'auto', padding: '4px 0' }}
+            ref={treeRef}
+            tabIndex={-1}
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '4px 0',
+              outline: 'none',
+            }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDropOnRoot}
+            onKeyDown={(e) => {
+              const target = e.target as HTMLElement;
+              if (target.closest('input, textarea, [contenteditable="true"]'))
+                return;
+              if (e.key === 'Escape' && (selectedNodeIds?.length ?? 0) > 0) {
+                e.stopPropagation();
+                useEditorStore.getState().clearSelection('scene_node');
+              } else if (
+                (e.ctrlKey || e.metaKey) &&
+                e.key.toLowerCase() === 'a'
+              ) {
+                // All shown objects of the active scene.
+                e.preventDefault();
+                const inScene = new Set(
+                  nodes
+                    .filter((n) => n.rootSceneNodeId === activeSceneId)
+                    .map((n) => n.id)
+                );
+                useEditorStore.getState().setSelection(
+                  'scene_node',
+                  rowOrder().filter((id) => inScene.has(id))
+                );
+                setSceneSelected(false);
+              }
+            }}
           >
             {scenes.length === 0 ? (
               <div
@@ -3699,23 +3836,63 @@ export function SceneGraph() {
           </div>
 
           {/* Context menu */}
-          {ctxMenu && (
-            <SceneNodeContextMenu
-              menu={ctxMenu}
-              nodes={nodes}
+          {ctxMenu &&
+          (selectedNodeIds?.length ?? 0) > 1 &&
+          selectedNodeIds!.includes(ctxMenu.nodeId) ? (
+            // Several selected: only what acts on all of them (user
+            // decision 2026-12-17).
+            <ContextMenu
+              x={ctxMenu.x}
+              y={ctxMenu.y}
               onClose={() => setCtxMenu(null)}
-              onAddChild={(parentId, type) => handleAdd(type, parentId)}
-              onReparent={(id, newParentId) => handleReparent(id, newParentId)}
-              onUnparent={(id) => handleReparent(id, null, null)}
-              onDelete={handleDelete}
-              onCopy={(id) => void handleCopyNode(id)}
-              onPasteNode={(parentId) =>
-                void handlePasteNodeAsChild(parentId, null)
-              }
-              onPasteLogic={(id) => void handlePasteLogicAtNode(id)}
-              canPasteNode={canPasteSceneNodeClipboard}
-              canPasteLogic={canPasteLogicClipboard}
+              items={[
+                {
+                  kind: 'item',
+                  label: t('nodes.multi.ctxCopy', {
+                    count: selectedNodeIds!.length,
+                  }),
+                  onClick: () => void handleCopyNodes(selectedNodeIds!),
+                },
+                {
+                  kind: 'item',
+                  label: t('nodes.multi.ctxDuplicate', {
+                    count: selectedNodeIds!.length,
+                  }),
+                  onClick: () =>
+                    void duplicateElements('scene_node', selectedNodeIds!),
+                },
+                { kind: 'divider' },
+                {
+                  kind: 'item',
+                  label: t('nodes.multi.ctxDelete', {
+                    count: selectedNodeIds!.length,
+                  }),
+                  danger: true,
+                  onClick: () => void deleteSceneNodes(selectedNodeIds!),
+                },
+              ]}
             />
+          ) : (
+            ctxMenu && (
+              <SceneNodeContextMenu
+                menu={ctxMenu}
+                nodes={nodes}
+                onClose={() => setCtxMenu(null)}
+                onAddChild={(parentId, type) => handleAdd(type, parentId)}
+                onReparent={(id, newParentId) =>
+                  handleReparent(id, newParentId)
+                }
+                onUnparent={(id) => handleReparent(id, null, null)}
+                onDelete={handleDelete}
+                onCopy={(id) => void handleCopyNode(id)}
+                onPasteNode={(parentId) =>
+                  void handlePasteNodeAsChild(parentId, null)
+                }
+                onPasteLogic={(id) => void handlePasteLogicAtNode(id)}
+                canPasteNode={canPasteSceneNodeClipboard}
+                canPasteLogic={canPasteLogicClipboard}
+              />
+            )
           )}
           {sceneCtxMenu && (
             <SceneContextMenu

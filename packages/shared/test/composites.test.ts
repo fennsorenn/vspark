@@ -11,6 +11,8 @@ import {
   RECENT_EVENTS_COMPOSITE,
   SUBATHON_COMPOSITE,
   TOP_SUPPORTERS_COMPOSITE,
+  LATEST_EVENT_COMPOSITE,
+  TOP_SUPPORTER_COMPOSITE,
   readSource,
   swapNodeWrites,
   SCROLLING_CHAT_COMPOSITE,
@@ -28,6 +30,7 @@ import {
   readSetting,
   settingVisible,
   writeCssVar,
+  withPx,
   writeSetting,
   type CompositeSetting,
   type CompositeTypeDef,
@@ -561,6 +564,29 @@ describe('chat settings', () => {
     expect(w.read(CHAT_OVERLAY_COMPOSITE, 'maxMessages')).toBe(50);
   });
 
+  it('writes a plain font size with px added', () => {
+    const w = world(
+      {
+        root: {
+          id: 'root',
+          config: {
+            composite: {
+              type: 'chat_overlay',
+              parts: { panel: 'root', feed: 'g' },
+            },
+            css: '.chat{--chat-size:20px;}',
+          },
+        },
+      },
+      'root',
+      'compose_layer'
+    );
+    w.write(CHAT_OVERLAY_COMPOSITE, 'fontSize', '30');
+    expect(getPath(w.docs.root, 'config.css')).toBe('.chat{--chat-size:30px;}');
+    w.write(CHAT_OVERLAY_COMPOSITE, 'fontSize', '2em');
+    expect(getPath(w.docs.root, 'config.css')).toBe('.chat{--chat-size:2em;}');
+  });
+
   it('scrolling chat crossing time moves the end of the sweep', () => {
     const w = world(
       {
@@ -592,6 +618,21 @@ describe('chat settings', () => {
     expect(getPath(w.docs.c, 'lanes.l.keyframes.b.t')).toBe(10);
     expect(w.docs.c.duration).toBe(10);
     expect(w.read(SCROLLING_CHAT_COMPOSITE, 'account')).toBeUndefined();
+  });
+});
+
+describe('withPx', () => {
+  it('adds px to plain numbers only', () => {
+    expect(withPx('30')).toBe('30px');
+    expect(withPx(' 1.5 ')).toBe(' 1.5px ');
+    expect(withPx('.5')).toBe('.5px');
+    expect(withPx('6 10')).toBe('6px 10px');
+    expect(withPx('6px 10')).toBe('6px 10px');
+    expect(withPx('-2')).toBe('-2px');
+    expect(withPx('2em')).toBe('2em');
+    expect(withPx('50%')).toBe('50%');
+    expect(withPx('calc(1em + 2px)')).toBe('calc(1em + 2px)');
+    expect(withPx('')).toBe('');
   });
 });
 
@@ -989,6 +1030,72 @@ describe('more widget settings', () => {
     expect(w.read(TOP_SUPPORTERS_COMPOSITE, 'accentColor')).toBe('#f0f');
   });
 
+  it('latest event swaps its kind; the default title follows, an own title stays', () => {
+    const w = widget(
+      'latest_event',
+      'flow',
+      [
+        gnode('src', 'overlive_follow', { account: 'a1' }),
+        gnode('online', 'overlive_stream_online', { account: 'a1' }),
+        gnode('tl', 'tally', { keep: 1 }),
+        gnode('sd', 'set_data', { title: 'Latest follower' }),
+      ],
+      []
+    );
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'event')).toBe('follow');
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'account')).toBe('a1');
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'period')).toBe('always');
+    w.write(LATEST_EVENT_COMPOSITE, 'event', 'bits');
+    expect(graphNodes(w.docs).src.kind).toBe('overlive_redemption');
+    expect(graphNodes(w.docs).src.defaultConfig).toMatchObject({
+      account: 'a1',
+      currencyKind: 'bits',
+    });
+    expect(graphEdges(w.docs).sort()).toEqual([
+      'src:amount:tl:amount',
+      'src:displayName:tl:user',
+      'src:event:tl:add',
+    ]);
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'title')).toBe('Latest cheer');
+    expect(w.write(LATEST_EVENT_COMPOSITE, 'event', 'bits')).toEqual([]);
+    expect(w.write(LATEST_EVENT_COMPOSITE, 'event', 'named')).toEqual([]);
+    w.write(LATEST_EVENT_COMPOSITE, 'title', 'Danke!');
+    w.write(LATEST_EVENT_COMPOSITE, 'event', 'raid');
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'event')).toBe('raid');
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'title')).toBe('Danke!');
+    w.write(LATEST_EVENT_COMPOSITE, 'period', 'stream');
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'period')).toBe('stream');
+  });
+
+  it('top supporter ranks by one metric, its title following the metric', () => {
+    const w = widget(
+      'top_supporter',
+      'flow',
+      [
+        gnode('src', 'overlive_redemption', {
+          account: '',
+          currencyKind: 'bits',
+        }),
+        gnode('online', 'overlive_stream_online', { account: '' }),
+        gnode('tl', 'tally', { topCount: 1 }),
+        gnode('sd', 'set_data', { title: 'Top cheerer' }),
+      ],
+      []
+    );
+    expect(w.read(TOP_SUPPORTER_COMPOSITE, 'metric')).toBe('bits');
+    w.write(TOP_SUPPORTER_COMPOSITE, 'metric', 'gift');
+    expect(graphNodes(w.docs).src.kind).toBe('overlive_gift_bomb');
+    expect(w.read(TOP_SUPPORTER_COMPOSITE, 'title')).toBe('Top gifter');
+    expect(w.write(TOP_SUPPORTER_COMPOSITE, 'metric', 'follow')).toEqual([]);
+  });
+
+  it('one-viewer widgets without their graph read as unavailable', () => {
+    const w = widget('latest_event', 'flow', [], []);
+    delete w.docs.g;
+    expect(w.read(LATEST_EVENT_COMPOSITE, 'event')).toBeUndefined();
+    expect(w.write(LATEST_EVENT_COMPOSITE, 'event', 'sub')).toEqual([]);
+  });
+
   it('ad break: account over both ad nodes, the message', () => {
     const w = widget(
       'ad_break',
@@ -1111,8 +1218,10 @@ describe('built-in widget looks', () => {
       'chat_overlay_3d',
       'countdown',
       'goal',
+      'latest_event',
       'recent_events',
       'subathon',
+      'top_supporter',
       'top_supporters',
     ]);
   });

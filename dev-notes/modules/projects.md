@@ -63,6 +63,8 @@ What filters on activation today:
 | Media autoplay | `media_control/autoplay.ts` ([media.md](media.md)) |
 | Overlive, OBS WebSocket | `refreshProject` tears down when inactive ([overlive.md](overlive.md), [obs.md](obs.md)) |
 | Plugins | `projects.loaded()` returns active projects; `onLoaded` / `onUnloaded` follow activation ([plugins.md](plugins.md)) |
+| Compose output windows | `output_window/manager.ts` `desiredWindows` skips scenes of inactive projects; `index.ts` resyncs on `onProjectActivation` ([compose.md](compose.md#obs-window-capture-output)) |
+| Audio window (mode `app`) | `audio_output/manager.ts` `routeAll` asks for the window only for active projects; `initAudioOutput` reschedules routing on `onProjectActivation`. Audio routes of inactive projects are still computed ([audio-output.md](audio-output.md)) |
 
 ### Adding a new per-project runtime
 
@@ -89,7 +91,9 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 ## Tests
 
 - Backend `test/projects.activation.test.ts`; `projectArchive.test.ts` asserts
-  imports are inactive.
+  imports are inactive. `output_window.manager.test.ts` (an inactive project's
+  compose scenes get no window) and `audio.output.test.ts` (audio window follows
+  the switch) cover the output windows.
 - Frontend `test/projects.activation.test.tsx`.
 - e2e `tests/cov-project-activation.spec.ts`.
 
@@ -97,4 +101,7 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 
 - Out of scope in the plan: making `project` the parent document of scenes and
   project graphs, so removing a project also removes its documents from the mesh
-  replica (today they linger until a restart).
+  replica (today they linger until a restart). The first document type parented
+  to `project` is `asset_file` (a project's files, see
+  [asset-management.md](asset-management.md)), so a project's file documents do
+  go with it.

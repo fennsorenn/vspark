@@ -105,6 +105,27 @@ Inline expandable list of logic attached to a single scene node ("object") or co
 
 The Logic panel (`LogicListPanel` in `SceneGraph.tsx`) lists three groups: **Global Logic** (project scope), **Scoped Logic** (scene-node + compose-layer owned, each row labelled with its owner name + scope), and **Behavior Logic** (the graphs the behavior managers run — editable since migration 047). All three come from the store rather than the 3-second REST poll they used to. The scoped rows are the one hybrid: the documents come from the mesh, but the owner NAME is a join the store cannot do (the panel is project-wide, while only the open scene's nodes are loaded), so `GET /api/projects/:id/scoped-logic` is still fetched for the names — re-fetched when the mesh reports an owned graph whose name is unknown, not on a timer. Behavior Logic is runtime state (`GET /api/signal/graphs`, built by the behavior managers), so it is re-fetched when a behavior or graph document changes. The Scoped Logic section exists so the active scoped logic shows as selected and can be switched without leaving the Logic tab — the inline per-owner lists in the scene/compose trees remain the place to create them.
 
+### Selecting several logic graphs
+
+Multi-select step 9 (`ffa47a57`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)).
+`hooks/useLogicSelection.ts` (kind `logic`) is shared by `LogicSection` (tree) and
+`LogicListPanel` (Graphs tab), so one selection spans owners. Only graphs owned by a
+scene node, compose layer or the project are selectable (`selectableGraph`); action and
+behavior graphs are not. Rows `vs-logic-row`; the Graphs tab list (`vs-logic-list`)
+handles Esc / Ctrl+A / Delete and shows "N selected" (`role=status`, string
+`sceneGraph` `logic.selectSeveral`, `9c9d9097`) with a `HelpButton` to `logic.md`
+`{#select-several}`. Menu with several: **Copy N / Enable N / Disable N /
+Delete N** (confirm once); the single-row menu is unchanged (the Graphs tab keeps Rename
+for project graphs).
+
+Copy N puts several `graph` items on the clipboard
+([clipboard.md](clipboard.md#several-items)). Every graph paste site (`LogicSection`,
+`ComposeTree` ×2, `SceneGraph` ×2) reads the items with `clipboardItems` and writes them
+with `mesh/logicWrites.commitLogicPaste(owner, items)` — one batch, one undo step. Help
+`logic.md` `{#select-several}` (en/de). Tests `logicWrites.test.ts`,
+`clipboardMany.test.ts`; e2e `cov-logic-multiselect.spec.ts`.
+
 ### `SignalGraphCanvas` — writable
 
 The canvas (the signal-graph substrate editor, name kept) is writable for all logic, and it reads the graph FROM THE STORE — the mesh feeder keeps it current, so another tab's edit appears without a refetch. Every edit commits the ELEMENT it changes through `mesh/logicWrites.ts`:

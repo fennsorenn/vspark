@@ -52,13 +52,30 @@ according to the **easing** you choose:
 
 **To add a keyframe** drag the playhead (the vertical line) to the time you
 want, then click on a lane's timeline area. **To move a keyframe** drag it left
-or right along the lane. **To delete a keyframe** right-click it and choose
-Delete, or select it and press the Delete keyframe button in the inspector
-panel below the timeline.
+or right along the lane. **To delete a keyframe** right-click it (it goes
+straight away; Ctrl+Z brings it back), or select it and press the Delete
+keyframe button in the inspector panel below the timeline.
 
 Click any keyframe to select it and reveal the inspector, where you can type
 an exact value, choose the easing mode, and drag the bezier handles to shape
 the curve.
+
+
+## Selecting several keyframes or clips {#select-several}
+
+- **Keyframes:** Ctrl-click (⌘-click on a Mac) adds a keyframe to the
+  selection or takes it out; Shift-click selects every keyframe of that lane
+  between the last one you clicked and this one. **Ctrl+A** in the timeline
+  selects all keyframes of the clip, **Esc** clears the selection.
+- **Drag** one of the selected keyframes to move them all in time by the same
+  amount — the one you hold also takes its new value. A plain click on one of
+  them selects just that one again.
+- **Delete** (or Backspace) in the timeline, or the **Delete N keyframes**
+  button, removes all selected keyframes. **Ctrl+Z** brings them back in one
+  step.
+- **Clips:** in a node's or layer's Clips list, Ctrl-click and Shift-click
+  select several clips; **Delete N clips** in the right-click menu removes
+  them all in one undoable step.
 
 ## Transport — play, pause, stop, resume {#transport}
 

@@ -74,7 +74,11 @@ All three are in `TAB_MODELS`.
 grants. On any presence, settings or on-air change (`scheduleRoute`) it routes
 every own project (`routeAll`) and writes the `audio_route` docs. In mode `app` it
 hands the projects to the output-window manager (`setAudioWindowSink` →
-`OutputWindowManager.setAudioProjects`). The on-air source is injected with
+`OutputWindowManager.setAudioProjects`); only active projects get an audio
+window. The routes of inactive projects are still computed and written; only the
+window is skipped. `initAudioOutput` registers `onProjectActivation(() =>
+scheduleRoute())`, so the audio window closes and reopens with the project switch
+(see [projects.md](projects.md)). The on-air source is injected with
 `setOnAirSource` (the OBS module below).
 
 ### Application window (mode `app`)
@@ -134,7 +138,12 @@ page counts.
   collects the video/audio layers of the route's scenes, of their
   `scene_include`s, and the 3D video/audio nodes of scenes their camera views
   show. 3D audio plays non-positionally on this page (Claude's choice, not
-  confirmed by the user).
+  confirmed by the user). File URLs come from the project's `asset_file`
+  documents (`useAssets` / `useAssetUrl`, `mesh/assets.ts`), not a one-time
+  REST load, so a sound uploaded while the page runs (e.g. an Alert widget's
+  sound with mode `web` in OBS) plays there. Until `feature/assets-on-mesh`
+  the page loaded the file list once and never played such a sound; see
+  [asset-management.md](asset-management.md#the-file-list-is-a-mesh-document-type-asset_file).
 - Settings → **Audio** tab — `components/editor/AudioPanel.tsx`: mode radios,
   scene checkboxes (multi-scene warning in manual), the audio page URL to copy
   (web), runtime status (app), the device picker (shown when an output window is
@@ -150,7 +159,8 @@ page counts.
 ## Tests
 
 - `packages/shared/test/audioOutput.test.ts` — `routeAudio`, `audioPageScenes`.
-- `packages/backend/test/audio.output.test.ts` — manager, grants, route writes.
+- `packages/backend/test/audio.output.test.ts` — manager, grants, route writes;
+  switching a project off removes its audio window, on brings it back.
 - `packages/backend/test/obs.onAir.test.ts` — program-scene walk, includes.
 - `packages/backend/test/output_window.manager.test.ts` — the audio window.
 - `packages/frontend/test/audioOutput.test.tsx` — hooks and route following.

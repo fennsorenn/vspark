@@ -73,6 +73,7 @@ export function FlashEdge({
   targetPosition,
   data,
   markerEnd,
+  selected,
 }: EdgeProps) {
   const d = data as FlashEdgeData;
   const [tooltip, setTooltip] = useState(false);
@@ -96,8 +97,13 @@ export function FlashEdge({
     setTooltip(false);
   }, []);
 
-  const strokeWidth = d.flashing ? 3.5 : d.isValue ? 1.5 : 2;
-  const glow = d.flashing ? `drop-shadow(0 0 5px ${d.color})` : 'none';
+  // A selected wire is thicker and glows, so a click shows it took (the
+  // side panel then offers Remove; Delete / Backspace remove it too).
+  const strokeWidth = d.flashing || selected ? 3.5 : d.isValue ? 1.5 : 2;
+  const glow =
+    d.flashing || selected
+      ? `drop-shadow(0 0 ${selected ? 6 : 5}px ${selected ? '#ffffff' : d.color})`
+      : 'none';
 
   return (
     <>
@@ -120,7 +126,7 @@ export function FlashEdge({
           style={{
             stroke: d.color,
             strokeWidth,
-            strokeDasharray: d.isValue ? '4 3' : undefined,
+            strokeDasharray: d.isValue && !selected ? '4 3' : undefined,
             filter: glow,
             transition: 'filter 0.5s ease-out, stroke-width 0.3s ease-out',
           }}

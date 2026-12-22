@@ -45,10 +45,17 @@ const MESH_SLICES: Record<string, string> = {
   composeScenes: 'compose_layer',
   nodes: 'scene_node',
   scenes: 'scene_node',
+  themes: 'theme',
+  looks: 'look',
 };
 
 /** Project-scoped collections: the hooks show only the open project's. */
-const PROJECT_SCOPED = new Set(['compose_layer', 'scene_node']);
+const PROJECT_SCOPED = new Set([
+  'compose_layer',
+  'scene_node',
+  'theme',
+  'look',
+]);
 
 /** Each seed is newer than the last, so re-seeding a document replaces it. */
 let seedClock = 0;
@@ -87,6 +94,30 @@ export function seedEditor(state: Record<string, unknown>): void {
     const col = testPeer().collection<{ id: string }>(rtype);
     for (const d of docs)
       col.put(d as { id: string }, { v: { t: ++seedClock, c: 0, n: 'seed' } });
+  }
+  // Files (the editor's `AssetFile` shape) → `asset_file` documents.
+  if ('assets' in rest) {
+    const files = rest.assets as Record<string, unknown>[];
+    delete rest.assets;
+    const col = testPeer().collection<{ id: string }>('asset_file');
+    files.forEach((f, i) =>
+      col.put(
+        {
+          id: f.id as string,
+          projectId: (f.projectId as string | undefined) ?? projectId,
+          originalName: (f.name as string | undefined) ?? '',
+          storedPath: (f.url as string | undefined) ?? '',
+          mimeType: (f.mimeType as string | undefined) ?? '',
+          size: 0,
+          hash: '',
+          isDeduplicated: false,
+          // Listed newest first: keep the seeded order.
+          createdAt: new Date(Date.UTC(2026, 0, 1) - i * 1000).toISOString(),
+          metadata: f.metadata ?? null,
+        } as { id: string },
+        { v: { t: ++seedClock, c: 0, n: 'seed' } }
+      )
+    );
   }
   useEditorStore.setState(rest as never);
 }

@@ -50,3 +50,32 @@ Integrierte Vorlagen funktionieren genauso — klicke einfach auf **Verwenden**.
 Du kannst außerdem eine `.json`-Datei **importieren**, die aus einem anderen
 vspark-Projekt exportiert wurde, oder eine in die Zwischenablage kopierte
 Vorlage **einfügen**.
+
+## Vorlagen in Themes {#themes}
+
+**Theme** an einer Vorlage kopiert sie in ein Theme. Die Vorlagen eines
+Themes stehen oben in der Bibliothek unter dem Namen des Themes und reisen
+mit der Theme-Datei (siehe **Designs & Themes** → *Vorlagen in einem Theme*).
+Ziehe eine Vorlage auf einen anderen Abschnitt, um sie zu verschieben; halte
+**Strg** (**⌘** auf dem Mac), um sie zu kopieren (siehe **Designs & Themes**
+→ *Dateien in einem Theme*).
+
+## Mehrere Vorlagen auswählen {#select-several}
+
+Klicke auf eine Kachel, um sie auszuwählen, mit **Strg**-Klick (**⌘** auf dem
+Mac) fügst du eine hinzu oder entfernst sie, mit **Umschalt**-Klick wählst du
+einen Bereich. **Strg+A** wählt alle aus, **Esc** hebt die Auswahl auf.
+
+Ein Rechtsklick auf eine ausgewählte Kachel bietet Aktionen für alle:
+
+- **Verwenden** fügt jede ausgewählte Vorlage ein, eine nach der anderen.
+- **Exportieren** lädt jede als eigene `.json`-Datei herunter.
+- **Zu Theme hinzufügen** kopiert die ausgewählten Projekt-Vorlagen in ein
+  Theme.
+- **Verschieben nach** / **Kopieren nach** verschieben oder kopieren sie in
+  ein Theme oder das Projekt. Ziehst du eine der ausgewählten Kacheln,
+  wandern alle mit.
+- **Löschen** (oder die **Entf**-Taste) fragt einmal nach und löscht dann
+  alle. Vorlagen in einem Theme kommen mit Rückgängig zurück, im Projekt
+  gespeicherte nicht. Integrierte Vorlagen lassen sich nicht löschen und
+  bleiben außen vor.

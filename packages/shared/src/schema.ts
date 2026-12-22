@@ -314,6 +314,7 @@ export const composeLayerKindSchema = z
     'text',
     'feed',
     'frame',
+    'cutout',
   ])
   .openapi('ComposeLayerKind');
 export const composeAnchorHSchema = z
@@ -631,6 +632,9 @@ export const presetPayloadSchema = z
       sceneId: z.string().optional(),
       rootSceneNodeId: z.string().optional(),
       rootId: z.string(),
+      /** A preset made from several elements of one kind: their ids, the
+       *  first being `rootId`. Older builds ignore it. */
+      rootIds: z.array(z.string()).optional(),
     }),
     assets: z.array(presetAssetSchema),
     sceneNodes: z.array(presetSceneNodeSchema).optional(),
@@ -646,8 +650,13 @@ export const createPresetSchema = z
     name: z.string().min(1),
     description: z.string().optional(),
     rootKind: presetRootKindSchema,
-    rootId: z.string(),
+    rootId: z.string().optional(),
+    /** Several elements of `rootKind` (a multi-selection) in one preset. */
+    rootIds: z.array(z.string()).optional(),
     embedAssets: z.boolean().optional(),
+  })
+  .refine((b) => !!b.rootId || !!b.rootIds?.length, {
+    message: 'rootId or rootIds required',
   })
   .openapi('CreatePreset');
 
@@ -667,8 +676,12 @@ export const instantiatePresetSchema = z
 export const serializePresetSchema = z
   .object({
     rootKind: presetRootKindSchema,
-    rootId: z.string(),
+    rootId: z.string().optional(),
+    rootIds: z.array(z.string()).optional(),
     embedAssets: z.boolean().optional(),
+  })
+  .refine((b) => !!b.rootId || !!b.rootIds?.length, {
+    message: 'rootId or rootIds required',
   })
   .openapi('SerializePreset');
 

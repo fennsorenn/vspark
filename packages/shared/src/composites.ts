@@ -27,9 +27,11 @@ import { pluginKey, qualifyForm } from './actionCore.js';
 import {
   AD_LOOKS,
   GOAL_LOOKS,
+  LATEST_LOOKS,
   LIST_VARS,
   RECENT_LOOKS,
   TOP_LOOKS,
+  TOP_ONE_LOOKS,
   chatLooks,
   timerLooks,
 } from './compositeLooks.js';
@@ -191,6 +193,9 @@ export interface SettingLink {
    *  Writing then brings a widget still on a built-in look up to that look's
    *  current code (which declares it), or adds the declaration. */
   cssDefault?: string;
+  /** For a `cssVar` link: the theme value this property follows in the
+   *  widget's built-in looks (`accent`, `font`, …; see looks.ts). */
+  themeVar?: string;
 }
 
 /** One field write: a dotted path on a document, `null` deletes a keyed
@@ -241,6 +246,10 @@ export interface CompositeSetting extends FieldExtras {
   /** `number`: the unit shown after the value (e.g. `px` or `%`), read from
    *  the parts — a caption's font size is in px or in % of its height. */
   unit?: (v: CompositeView) => string | undefined;
+  /** `text` holding a CSS length (or several, like a padding): a plain
+   *  number is written with `px` added (`withPx`), since CSS ignores a
+   *  unitless size. */
+  cssLength?: boolean;
   links?: SettingLink[];
   /** `account`: whose accounts to list — `overlive` (default) or a plugin
    *  provider `<pluginId>:<provider>`. */
@@ -273,6 +282,43 @@ export interface CompositeSetting extends FieldExtras {
   addLabel?: string;
 }
 
+export type FeedFields = Record<string, unknown>;
+
+/** See CompositeTypeDef.states. */
+export interface WidgetStates {
+  idle?: (fields: FeedFields) => boolean;
+  changed?: (now: FeedFields, before: FeedFields) => boolean;
+}
+
+/** Whether `key` reads differently in `now` than in `before` (by value). */
+export function fieldChanged(
+  now: FeedFields,
+  before: FeedFields,
+  read: (f: FeedFields) => unknown
+): boolean {
+  return (
+    JSON.stringify(read(now) ?? null) !== JSON.stringify(read(before) ?? null)
+  );
+}
+
+const first = (v: unknown): unknown => (Array.isArray(v) ? v[0] : undefined);
+const last = (v: unknown): unknown =>
+  Array.isArray(v) ? v[v.length - 1] : undefined;
+
+/** Seconds left on a published countdown state, by the publisher's clock. */
+function timerLeft(t: unknown): number | null {
+  if (!t || typeof t !== 'object') return null;
+  const s = t as {
+    endsAt?: number | null;
+    remaining?: number;
+    running?: boolean;
+    now?: number;
+  };
+  if (s.running && typeof s.endsAt === 'number')
+    return s.endsAt - (typeof s.now === 'number' ? s.now : Date.now() / 1000);
+  return typeof s.remaining === 'number' ? s.remaining : null;
+}
+
 export interface CompositeTypeDef {
   type: string;
   rootRtype: CompositeRootRtype;
@@ -283,6 +329,16 @@ export interface CompositeTypeDef {
    *  fields to show over the live ones (`live`) while demo data is on. Only
    *  the editor preview uses it. */
   demo?: (live: Record<string, unknown>) => Record<string, unknown>;
+  /** What the type's feed fields say about its state, for the element's
+   *  Visibility (user decision 2026-12-21): `idle` (e.g. no song playing),
+   *  `changed` (comparing the fields now with the ones before: a new song,
+   *  a new follower). Every look of the type gets it; a look's own
+   *  `<${State} …/>` replaces it. */
+  states?: WidgetStates;
+  /** The picture the type's feed fields show (a song's cover, a follower's
+   *  avatar): its address, or null / undefined for none. The theme's
+   *  colours can follow it (colour-sources plan step 4). */
+  picture?: (fields: FeedFields) => string | null | undefined;
   /** Set on registration: the plugin that contributed this type. Its labels
    *  (type, groups, settings, options) live in the plugin's namespace. */
   plugin?: string;
@@ -386,6 +442,12 @@ export function readSetting(
   return first ? readLink(v, def, first) : undefined;
 }
 
+/** `value` with `px` added to each plain number (`30` → `30px`,
+ *  `6 10` → `6px 10px`); numbers with a unit and other words stay. */
+export function withPx(value: string): string {
+  return value.replace(/(^|\s)(-?(?:\d+\.?\d*|\.\d+))(?=\s|$)/g, '$1$2px');
+}
+
 /** The writes that set a setting: every link that still exists. */
 export function writeSetting(
   v: CompositeView,
@@ -394,6 +456,7 @@ export function writeSetting(
   value: unknown
 ): FieldWrite[] {
   if (s.set) return s.set(v, value);
+  if (s.cssLength && typeof value === 'string') value = withPx(value);
   if (s.control === 'template') {
     const val = value as TemplateValue;
     const out: FieldWrite[] = [];
@@ -1058,6 +1121,7 @@ export const ALERT_COMPOSITE: CompositeTypeDef = {
     {
       key: 'textColor',
       control: 'color',
+      alpha: true,
       group: 'text',
       links: [{ part: 'caption', path: 'config.color' }],
     },
@@ -1384,18 +1448,21 @@ const chatLookSettings = (
   {
     key: 'fontSize',
     control: 'text',
+    cssLength: true,
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-size' }],
   },
   {
     key: 'textColor',
     control: 'color',
+    alpha: true,
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-color' }],
   },
   {
     key: 'bubbleColor',
     control: 'color',
+    alpha: true,
     group: 'look',
     links: [{ part: cssPart, path: cssPath, cssVar: '--chat-bubble' }],
   },
@@ -1427,6 +1494,11 @@ export const CHAT_OVERLAY_COMPOSITE: CompositeTypeDef = {
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', feed: 'logic' },
   demo: () => ({ chat: DEMO_CHAT }),
+  // A new message.
+  states: {
+    changed: (now, before) =>
+      fieldChanged(now, before, (f) => (last(f.chat) as { id?: unknown })?.id),
+  },
   settings: [
     ...chatFeedSettings,
     templateSetting(chatLooks('16px')),
@@ -1737,12 +1809,14 @@ const widgetLook = (
   {
     key: 'fontSize',
     control: 'text',
+    cssLength: true,
     group: 'look',
     links: [{ part: 'panel', path: 'config.css', cssVar: '--w-size' }],
   },
   {
     key: 'textColor',
     control: 'color',
+    alpha: true,
     group: 'look',
     links: [{ part: 'panel', path: 'config.css', cssVar: '--w-color' }],
   },
@@ -1751,6 +1825,7 @@ const widgetLook = (
         {
           key: 'accentColor',
           control: 'color' as const,
+          alpha: true,
           group: 'look',
           links: [{ part: 'panel', path: 'config.css', cssVar: '--w-accent' }],
         },
@@ -1761,6 +1836,7 @@ const widgetLook = (
         {
           key: 'trackColor',
           control: 'color' as const,
+          alpha: true,
           group: 'look',
           links: [{ part: 'panel', path: 'config.css', cssVar: '--w-track' }],
         },
@@ -1771,37 +1847,47 @@ const widgetLook = (
 /** Row look of the list widgets (recent events): custom properties their
  *  looks declare. Added after widgets were placed, so each carries its
  *  default (`cssDefault`) — see `LIST_VARS` in compositeLooks. */
-const listLook = (): CompositeSetting[] => {
-  const v = (
-    key: string,
-    cssVar: keyof typeof LIST_VARS,
-    control: CompositeSetting['control'],
-    extra: Partial<CompositeSetting> = {}
-  ): CompositeSetting => ({
-    key,
-    control,
-    group: 'look',
-    links: [
-      {
-        part: 'panel',
-        path: 'config.css',
-        cssVar,
-        cssDefault: LIST_VARS[cssVar],
-      },
-    ],
-    ...extra,
-  });
-  return [
-    v('rowColor', '--w-row', 'color'),
-    v('rowRadius', '--w-radius', 'text'),
-    v('rowGap', '--w-gap', 'text'),
-    v('rowPadding', '--w-pad', 'text'),
-    v('nameWeight', '--w-weight', 'select', {
-      options: ['400', '600', '700', '800', '900'],
-    }),
-    v('shadowColor', '--w-shadow', 'color'),
-  ];
-};
+/** A look setting on one of the list widgets' custom properties. */
+const listVar = (
+  key: string,
+  cssVar: keyof typeof LIST_VARS,
+  control: CompositeSetting['control'],
+  extra: Partial<CompositeSetting> = {}
+): CompositeSetting => ({
+  key,
+  control,
+  group: 'look',
+  links: [
+    {
+      part: 'panel',
+      path: 'config.css',
+      cssVar,
+      cssDefault: LIST_VARS[cssVar],
+    },
+  ],
+  ...extra,
+});
+
+const NAME_WEIGHTS = ['400', '600', '700', '800', '900'];
+
+const listLook = (): CompositeSetting[] => [
+  listVar('rowColor', '--w-row', 'color', { alpha: true }),
+  listVar('rowRadius', '--w-radius', 'text', { cssLength: true }),
+  listVar('rowGap', '--w-gap', 'text', { cssLength: true }),
+  listVar('rowPadding', '--w-pad', 'text', { cssLength: true }),
+  listVar('nameWeight', '--w-weight', 'select', { options: NAME_WEIGHTS }),
+  listVar('shadowColor', '--w-shadow', 'color', { alpha: true }),
+];
+
+/** The one-entry widgets (latest event, top supporter): the same custom
+ *  properties, named for a single box. */
+const singleLook = (): CompositeSetting[] => [
+  listVar('boxColor', '--w-row', 'color', { alpha: true }),
+  listVar('boxRadius', '--w-radius', 'text', { cssLength: true }),
+  listVar('boxPadding', '--w-pad', 'text', { cssLength: true }),
+  listVar('nameWeight', '--w-weight', 'select', { options: NAME_WEIGHTS }),
+  listVar('shadowColor', '--w-shadow', 'color', { alpha: true }),
+];
 
 const cfgPath = (node: string, port: string) =>
   `descriptor.nodes.${node}.defaultConfig.${port}`;
@@ -1914,6 +2000,11 @@ export const GOAL_COMPOSITE: CompositeTypeDef = {
   type: 'goal',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // The goal moved up.
+  states: {
+    changed: (now, before) =>
+      Number(now.current) > Number(before.current ?? Infinity),
+  },
   // Keeps your own label / target; fills what the goal's events bring.
   demo: (live) => {
     const target = Number(live.target) > 0 ? Number(live.target) : 50;
@@ -2130,6 +2221,14 @@ export const SUBATHON_COMPOSITE: CompositeTypeDef = {
   type: 'subathon',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // Time was added (a second's slack for the clocks).
+  states: {
+    changed: (now, before) => {
+      const a = timerLeft(now.timer);
+      const b = timerLeft(before.timer);
+      return a !== null && b !== null && a > b + 1;
+    },
+  },
   demo: () => ({ timer: demoTimer() }),
   settings: [
     {
@@ -2268,6 +2367,10 @@ export const RECENT_EVENTS_COMPOSITE: CompositeTypeDef = {
   type: 'recent_events',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // A new entry on top.
+  states: {
+    changed: (now, before) => fieldChanged(now, before, (f) => first(f.recent)),
+  },
   demo: () => ({
     recent: [
       { at: 6, name: 'PixelPanda', label: RECENT_LABELS.bits, amount: 500 },
@@ -2342,6 +2445,10 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
   type: 'top_supporters',
   rootRtype: 'compose_layer',
   parts: { panel: 'compose_layer', flow: 'logic' },
+  // The list changed (names, order or totals).
+  states: {
+    changed: (now, before) => fieldChanged(now, before, (f) => f.top),
+  },
   demo: (live) => ({
     title: has(live.title) ? live.title : 'Top supporters',
     top: [
@@ -2410,6 +2517,184 @@ export const TOP_SUPPORTERS_COMPOSITE: CompositeTypeDef = {
   ],
 };
 
+// ── Latest event / top supporter: one viewer each ──
+
+/**
+ * A select that swaps the widget's one source node (`src`, wired into the
+ * tally by `edgesOf`). The title follows the source while it is still the
+ * previous source's default ("Latest follower" → "Latest cheer"); a title of
+ * your own stays.
+ */
+function singleSourceSetting<S extends EventSource>(
+  getDef: () => CompositeTypeDef,
+  key: string,
+  options: readonly S[],
+  titles: Record<S, string>,
+  edgesOf: (src: S) => GraphEdgeDescriptor[]
+): CompositeSetting {
+  return {
+    key,
+    control: 'select',
+    group: 'list',
+    options: [...options],
+    get(v) {
+      if (!partDoc(v, getDef(), 'flow')) return undefined;
+      const src = readSource(graphNode(v, getDef(), 'flow', 'src'));
+      return src && (options as readonly string[]).includes(src)
+        ? src
+        : undefined;
+    },
+    set(v, value) {
+      const def = getDef();
+      const p = partDoc(v, def, 'flow');
+      const src = value as S;
+      if (!p || !options.includes(src)) return [];
+      const prev = readSource(graphNode(v, def, 'flow', 'src')) as
+        | S
+        | undefined;
+      if (prev === src) return [];
+      const out = swapNodeWrites(
+        p.id,
+        p.doc,
+        'src',
+        EVENT_SOURCE_SPECS[src],
+        edgesOf(src)
+      );
+      const title = (
+        graphNode(v, def, 'flow', 'sd')?.defaultConfig as Doc | undefined
+      )?.title;
+      if (prev && title === titles[prev])
+        out.push({
+          rtype: 'logic',
+          id: p.id,
+          path: cfgPath('sd', 'title'),
+          value: titles[src],
+        });
+      return out;
+    },
+  };
+}
+
+/** Kinds the latest-event widget can show. */
+export const LATEST_SOURCES = RECENT_SOURCES;
+export type LatestSource = RecentSource;
+/** Each kind's default title, which follows the kind until edited. */
+export const LATEST_TITLES: Record<LatestSource, string> = {
+  follow: 'Latest follower',
+  sub: 'Latest subscriber',
+  gift: 'Latest gifter',
+  bits: 'Latest cheer',
+  tip: 'Latest tip',
+  raid: 'Latest raid',
+};
+export const latestEdges = (src: EventSource) => topEdges(src);
+
+export const LATEST_EVENT_COMPOSITE: CompositeTypeDef = {
+  type: 'latest_event',
+  rootRtype: 'compose_layer',
+  parts: { panel: 'compose_layer', flow: 'logic' },
+  // A new event.
+  states: {
+    changed: (now, before) => fieldChanged(now, before, (f) => f.last),
+  },
+  demo: (live) => ({
+    title: has(live.title) ? live.title : LATEST_TITLES.follow,
+    last: { at: 1, name: 'captain_cozy', label: '', amount: 1 },
+  }),
+  settings: [
+    singleSourceSetting(
+      () => LATEST_EVENT_COMPOSITE,
+      'event',
+      LATEST_SOURCES,
+      LATEST_TITLES,
+      latestEdges
+    ),
+    accountSetting(
+      () => LATEST_EVENT_COMPOSITE,
+      'flow',
+      ['src', 'online'],
+      'list'
+    ),
+    {
+      key: 'title',
+      control: 'text',
+      group: 'list',
+      links: [{ part: 'flow', path: cfgPath('sd', 'title') }],
+    },
+    edgeSetting(
+      () => LATEST_EVENT_COMPOSITE,
+      'flow',
+      'period',
+      'list',
+      RECENT_RESET_EDGES,
+      ['stream', 'always']
+    ),
+    templateSetting(LATEST_LOOKS),
+    ...widgetLook(true),
+    ...singleLook(),
+  ],
+};
+
+/** Each metric's default title, which follows the metric until edited. */
+export const TOP_ONE_TITLES: Record<TopMetric, string> = {
+  bits: 'Top cheerer',
+  tip: 'Top tipper',
+  gift: 'Top gifter',
+  sub: 'Top subscriber',
+  raid: 'Top raider',
+};
+
+export const TOP_SUPPORTER_COMPOSITE: CompositeTypeDef = {
+  type: 'top_supporter',
+  rootRtype: 'compose_layer',
+  parts: { panel: 'compose_layer', flow: 'logic' },
+  // Someone new on top.
+  states: {
+    changed: (now, before) =>
+      fieldChanged(
+        now,
+        before,
+        (f) => (first(f.top) as { name?: unknown })?.name
+      ),
+  },
+  demo: (live) => ({
+    title: has(live.title) ? live.title : TOP_ONE_TITLES.bits,
+    top: [{ name: 'PixelPanda', total: 2500 }],
+  }),
+  settings: [
+    singleSourceSetting(
+      () => TOP_SUPPORTER_COMPOSITE,
+      'metric',
+      TOP_METRICS,
+      TOP_ONE_TITLES,
+      topEdges
+    ),
+    accountSetting(
+      () => TOP_SUPPORTER_COMPOSITE,
+      'flow',
+      ['src', 'online'],
+      'list'
+    ),
+    {
+      key: 'title',
+      control: 'text',
+      group: 'list',
+      links: [{ part: 'flow', path: cfgPath('sd', 'title') }],
+    },
+    edgeSetting(
+      () => TOP_SUPPORTER_COMPOSITE,
+      'flow',
+      'period',
+      'list',
+      RECENT_RESET_EDGES,
+      ['stream', 'always']
+    ),
+    templateSetting(TOP_ONE_LOOKS),
+    ...widgetLook(true),
+    ...singleLook(),
+  ],
+};
+
 // ── Ad break ──
 
 export const AD_BREAK_COMPOSITE: CompositeTypeDef = {
@@ -2443,10 +2728,21 @@ export const COMPOSITE_TYPES: Record<string, CompositeTypeDef> = {
   [SUBATHON_COMPOSITE.type]: SUBATHON_COMPOSITE,
   [RECENT_EVENTS_COMPOSITE.type]: RECENT_EVENTS_COMPOSITE,
   [TOP_SUPPORTERS_COMPOSITE.type]: TOP_SUPPORTERS_COMPOSITE,
+  [LATEST_EVENT_COMPOSITE.type]: LATEST_EVENT_COMPOSITE,
+  [TOP_SUPPORTER_COMPOSITE.type]: TOP_SUPPORTER_COMPOSITE,
   [AD_BREAK_COMPOSITE.type]: AD_BREAK_COMPOSITE,
 };
 
 const PLUGIN_ID_RE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+
+type TypeListener = (change: 'add' | 'remove', def: CompositeTypeDef) => void;
+const typeListeners: TypeListener[] = [];
+
+/** Be told when a plugin adds or removes a composite type (looks.ts keeps
+ *  the widget looks in step; it cannot be imported from here). */
+export function onCompositeTypeChange(fn: TypeListener): void {
+  typeListeners.push(fn);
+}
 
 /** Add a plugin's composite type (its id must start with `<pluginId>_`). The
  *  placeable payload is registered separately on the backend. */
@@ -2467,16 +2763,79 @@ export function registerCompositeType(
     settings: qualifySettings(pluginId, def.settings),
     plugin: pluginId,
   };
+  for (const fn of typeListeners) fn('add', COMPOSITE_TYPES[def.type]);
+}
+
+// ── Picture sources (colour sets, user decision 2026-12-22) ────────────────
+//
+// A picture a plugin offers project-wide — the cover of the song playing —
+// worked out from the project's feed fields like a widget type's `picture`,
+// but without a placed element. A dynamic colour set can follow one.
+
+export interface PictureSourceDef {
+  /** `<pluginId>_<name>`, kept in colour sets (and theme files). */
+  id: string;
+  /** Its name in the plugin's locale files (namespace `plugin-<id>`). */
+  name: string;
+  /** The picture's address (its server has to allow cross-origin reads),
+   *  or null while there is none. */
+  picture: (fields: FeedFields) => string | null | undefined;
+  /** Set on registration. */
+  plugin?: string;
+}
+
+/** Registered picture sources by id. */
+export const PICTURE_SOURCES: Record<string, PictureSourceDef> = {};
+
+const pictureSourceListeners = new Set<() => void>();
+let pictureSourcesVersion = 0;
+const pictureSourcesChanged = () => {
+  pictureSourcesVersion++;
+  for (const fn of pictureSourceListeners) fn();
+};
+/** Be told when picture sources come or go (returns an unsubscribe). */
+export function onPictureSourcesChange(fn: () => void): () => void {
+  pictureSourceListeners.add(fn);
+  return () => pictureSourceListeners.delete(fn);
+}
+/** Changes whenever picture sources come or go. */
+export const pictureSourcesSnapshot = (): number => pictureSourcesVersion;
+
+/** Add a plugin's picture source (its id must start with `<pluginId>_`). */
+export function registerPictureSource(
+  pluginId: string,
+  def: PictureSourceDef
+): void {
+  if (!PLUGIN_ID_RE.test(pluginId))
+    throw new Error(`invalid plugin id "${pluginId}"`);
+  if (!def.id.startsWith(`${pluginId}_`))
+    throw new Error(
+      `picture source "${def.id}" of plugin "${pluginId}" must start with "${pluginId}_"`
+    );
+  if (PICTURE_SOURCES[def.id])
+    throw new Error(`picture source "${def.id}" already exists`);
+  PICTURE_SOURCES[def.id] = { ...def, plugin: pluginId };
+  pictureSourcesChanged();
 }
 
 /** Remove a plugin's composite types. Placed instances then behave as plain
  *  parents (like a type from a newer build). */
 export function unregisterCompositeContributions(pluginId: string): void {
   for (const [type, def] of Object.entries(COMPOSITE_TYPES))
-    if (def.plugin === pluginId) delete COMPOSITE_TYPES[type];
+    if (def.plugin === pluginId) {
+      delete COMPOSITE_TYPES[type];
+      for (const fn of typeListeners) fn('remove', def);
+    }
   for (let i = COMPOSITE_EXTENSIONS.length - 1; i >= 0; i--)
     if (COMPOSITE_EXTENSIONS[i].plugin === pluginId)
       COMPOSITE_EXTENSIONS.splice(i, 1);
+  let gone = false;
+  for (const [id, def] of Object.entries(PICTURE_SOURCES))
+    if (def.plugin === pluginId) {
+      delete PICTURE_SOURCES[id];
+      gone = true;
+    }
+  if (gone) pictureSourcesChanged();
 }
 
 /** The type definition behind a marker, or undefined for an unknown type (a

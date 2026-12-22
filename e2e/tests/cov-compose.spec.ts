@@ -1,3 +1,4 @@
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -400,8 +401,8 @@ test('cov-compose: text font size in % of the layer height', async ({
     .toEqual(['px', 10]);
 });
 
-// vs-frame-* — a frame layer's settings: the CSS styles with their colour,
-// thickness and corners, custom CSS, then the 9-slice image mode.
+// vs-frame-* / vs-look-* — a frame layer's look: the built-in looks with their
+// values and source icons, custom code, then the 9-slice image look.
 test('cov-compose: frame layer settings', async ({ page, request }) => {
   const { projectId } = await seedProjectScene(request);
   const sceneRes = await request.post(
@@ -434,62 +435,119 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
     (await getComposeLayer(request, layerId, composeSceneId))!;
   const cfg = async () => (await layer()).config;
 
+  // A stand-in for the browser's screen eyedropper (it would wait for a
+  // real click on the screen).
+  await page.addInitScript(() => {
+    (window as unknown as { EyeDropper: unknown }).EyeDropper = class {
+      open() {
+        return Promise.resolve({ sRGBHex: '#123456' });
+      }
+    };
+  });
   await page.goto(`/editor/${projectId}`);
   await page.getByRole('button', { name: 'Compose', exact: true }).click();
   await page.locator('.vs-layer-row', { hasText: 'MyFrame' }).first().click();
+  type LookCfg = { id: string | null; vars?: Record<string, unknown> };
+  const look = async () => (await cfg()).look as LookCfg | undefined;
+  const v = async (k: string) => (await look())?.vars?.[k];
 
-  const style = page.locator('.vs-frame-style');
-  await expect(style).toBeVisible({ timeout: 10_000 });
-  await style.selectOption('dashed');
-  await expect.poll(async () => (await cfg()).style).toBe('dashed');
+  // A frame made the old way (`mode: 'css'`) reads as the solid look; the
+  // first edit stores the look shape.
+  const picker = page.locator('.vs-frame-look');
+  await expect(picker).toBeVisible({ timeout: 10_000 });
+  await expect(chosenLook(page, picker)).toHaveText('Solid');
+  await chooseLook(page, picker, 'Dashed');
+  await expect
+    .poll(async () => (await look())?.id)
+    .toBe('builtin:frame.dashed');
 
-  await page.locator('.vs-frame-color').fill('#ff0000');
-  await expect.poll(async () => (await cfg()).color).toBe('#ff0000');
+  // Colour picker: hex field (Enter commits), then the eyedropper (mocked
+  // above — keeps the transparency already set).
+  await page.locator('.vs-look-var-color').click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#ff000080');
+  await hex.press('Enter');
+  await expect.poll(() => v('color')).toBe('#ff000080');
+  await page.locator('.vs-color-picker-eyedropper').click();
+  await expect.poll(() => v('color')).toBe('#12345680');
+  await page.keyboard.press('Escape');
+  await expect(hex).toHaveCount(0);
 
-  const thickness = page.locator('.vs-frame-thickness input');
+  // The source icon of an own value resets it to the look's.
+  const colorRow = page.locator('.vs-look-var-source').first();
+  await colorRow.click();
+  await expect.poll(() => v('color')).toBeNull();
+
+  const thickness = page.locator('.vs-look-var-thickness');
   await thickness.fill('5');
   await thickness.blur();
-  await expect.poll(async () => (await cfg()).thickness).toBe(5);
+  await expect.poll(() => v('thickness')).toBe('5px');
+  await expect(thickness).toHaveValue('5px');
 
-  const radius = page.locator('.vs-frame-radius input');
+  const radius = page.locator('.vs-look-var-radius');
   await radius.fill('10');
   await radius.blur();
-  await expect.poll(async () => (await cfg()).radius).toBe(10);
+  await expect.poll(() => v('radius')).toBe('10px');
 
-  await style.selectOption('gradient');
-  await page.locator('.vs-frame-color2').fill('#00ff00');
-  await expect.poll(async () => (await cfg()).color2).toBe('#00ff00');
+  await chooseLook(page, picker, 'Gradient');
+  await expect
+    .poll(async () => (await look())?.id)
+    .toBe('builtin:frame.gradient');
+  // Second colour: a click in the picker area commits on release; then a hex.
+  await page.locator('.vs-look-var-color2').click();
+  const area = page.locator(
+    '.vs-color-picker-area .react-colorful__saturation'
+  );
+  const box = (await area.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75);
+  await expect.poll(() => v('color2')).toMatch(/^#[0-9a-f]{6}$/);
+  await hex.fill('#00ff00');
+  await hex.press('Enter');
+  await expect.poll(() => v('color2')).toBe('#00ff00');
+  await page.keyboard.press('Escape');
 
-  await style.selectOption('custom');
+  // Edit code: the frame becomes Custom, starting from the look's code.
+  await page.locator('.vs-frame-edit-code').click();
+  await expect.poll(async () => (await look())?.id).toBeNull();
+  await expect
+    .poll(async () => (await cfg()).css as string)
+    .toContain('linear-gradient');
   const css = page.locator('.vs-frame-css');
-  await css.fill('border: 3px solid blue');
+  await css.fill(':scope { border: 3px solid blue; }');
   await css.blur();
   await expect
     .poll(async () => (await cfg()).css)
-    .toBe('border: 3px solid blue');
-
-  await page.locator('.vs-frame-mode').selectOption('image');
-  await expect.poll(async () => (await cfg()).mode).toBe('image');
-  await page.locator('.vs-frame-image').selectOption(assetId);
-  await expect.poll(async () => (await layer()).assetId).toBe(assetId);
-
-  const sliceTop = page.locator('.vs-frame-slice input').first();
-  await sliceTop.fill('12');
-  await sliceTop.blur();
+    .toBe(':scope { border: 3px solid blue; }');
+  const template = page.locator('.vs-frame-template');
+  await template.fill('<div className="bar">${name}</div>');
+  await template.blur();
   await expect
-    .poll(async () => ((await cfg()).slice as number[] | undefined)?.[0])
-    .toBe(12);
+    .poll(async () => (await cfg()).template)
+    .toBe('<div className="bar">${name}</div>');
+  await page.locator('.vs-frame-code-toggle').click();
+  await expect(css).toHaveCount(0);
 
-  const width = page.locator('.vs-frame-width input');
+  // The 9-slice image look.
+  await chooseLook(page, picker, '9-slice image');
+  await expect.poll(async () => (await look())?.id).toBe('builtin:frame.image');
+  await page.locator('.vs-look-var-image').selectOption(assetId);
+  await expect.poll(() => v('image')).toBe(assetId);
+
+  const slice = page.locator('.vs-look-var-slice');
+  await slice.fill('12 30 30 30');
+  await slice.blur();
+  await expect.poll(() => v('slice')).toBe('12 30 30 30');
+
+  const width = page.locator('.vs-look-var-width');
   await width.fill('20');
   await width.blur();
-  await expect.poll(async () => (await cfg()).width).toBe(20);
+  await expect.poll(() => v('width')).toBe('20px');
 
-  await page.locator('.vs-frame-repeat').selectOption('round');
-  await expect.poll(async () => (await cfg()).repeat).toBe('round');
+  await page.locator('.vs-look-var-repeat').selectOption('round');
+  await expect.poll(() => v('repeat')).toBe('round');
 
-  await page.locator('.vs-frame-fill').click();
-  await expect.poll(async () => (await cfg()).fill).toBe(true);
+  await page.locator('.vs-look-var-fill').click();
+  await expect.poll(() => v('fill')).toBe(true);
 });
 
 // Percent is relative to the parent: switching a nested layer's width to %

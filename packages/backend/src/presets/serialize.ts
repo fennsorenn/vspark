@@ -58,15 +58,44 @@ function serializeClipEvents(
   });
 }
 
+/** Several roots (a multi-selection) in one preset: each root's subtree, in
+ *  the order given; a root inside another root's subtree is taken with that
+ *  one, not again. Each root becomes a parentless entry. */
+function subtreesOf(
+  roots: readonly string[],
+  descendants: (id: string) => string[]
+): { ids: string[]; roots: string[] } {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  const all = roots.map((r) => descendants(r));
+  roots.forEach((r, i) => {
+    // Inside another root's subtree: skip.
+    if (all.some((d, j) => j !== i && d.includes(r) && d[0] !== r)) return;
+    kept.push(r);
+    for (const id of all[i]!)
+      if (!seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+  });
+  return { ids, roots: kept };
+}
+
+const rootList = (rootIds: string | readonly string[]) =>
+  typeof rootIds === 'string' ? [rootIds] : [...new Set(rootIds)];
+
 export function serializeSceneNodeSubtree(
-  rootId: string,
+  rootIds: string | readonly string[],
   opts: SerializeOpts = {}
 ) {
   _assetSeq = 0;
   _nodeSeq = 0;
   const db = getDb();
 
-  const nodeIds = getSceneNodeDescendants(rootId);
+  const picked = subtreesOf(rootList(rootIds), getSceneNodeDescendants);
+  const nodeIds = picked.ids;
+  const rootId = picked.roots[0] ?? '';
   const realToPreset = new Map<string, string>();
   const assets: PresetAsset[] = [];
   const assetPathToPresetId = new Map<string, string>();
@@ -314,6 +343,7 @@ export function serializeSceneNodeSubtree(
       projectId: rootNode?.project_id ?? '',
       rootSceneNodeId: rootNode?.root_scene_node_id ?? '',
       rootId,
+      ...(picked.roots.length > 1 ? { rootIds: picked.roots } : {}),
     },
     assets: substitute(assets),
     sceneNodes: substitute(sceneNodes),
@@ -325,22 +355,26 @@ export function serializeSceneNodeSubtree(
 }
 
 export function serializeComposeLayerSubtree(
-  rootId: string,
+  rootIds: string | readonly string[],
   opts: SerializeOpts = {}
 ) {
   _assetSeq = 0;
   _nodeSeq = 0;
   const db = getDb();
 
+  const roots = rootList(rootIds);
   // A compose scene's top-level layers name it as their root, not as their
   // parent, so a whole scene is collected through root_compose_scene_id.
+  // (A whole scene is always a preset of its own.)
   const rootRow = db
     .prepare('SELECT kind FROM compose_layers WHERE id = ?')
-    .get(rootId) as { kind?: string } | undefined;
-  const isScene = rootRow?.kind === 'compose_scene';
-  const layerIds = isScene
-    ? getComposeSceneLayers(rootId)
-    : getComposeLayerDescendants(rootId);
+    .get(roots[0] ?? '') as { kind?: string } | undefined;
+  const isScene = roots.length === 1 && rootRow?.kind === 'compose_scene';
+  const picked = isScene
+    ? { ids: getComposeSceneLayers(roots[0]!), roots }
+    : subtreesOf(roots, getComposeLayerDescendants);
+  const rootId = picked.roots[0] ?? '';
+  const layerIds = picked.ids;
   const realToPreset = new Map<string, string>();
   const assets: PresetAsset[] = [];
   const assetIdToPresetId = new Map<string, string>();
@@ -536,6 +570,7 @@ export function serializeComposeLayerSubtree(
       projectId: rootLayer?.project_id ?? '',
       rootComposeSceneId: rootLayer?.root_compose_scene_id ?? '',
       rootId,
+      ...(picked.roots.length > 1 ? { rootIds: picked.roots } : {}),
     },
     assets: substitute(assets),
     composeLayers: substitute(composeLayers),

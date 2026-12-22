@@ -44,3 +44,28 @@ Built-in presets work the same way — just click **Use** on the card.
 
 You can also **Import** a `.json` file exported from another vspark project,
 or **Paste** one you copied to the clipboard on another machine.
+
+## Presets in themes {#themes}
+
+**Theme** on a preset card copies the preset into a theme. A theme's presets
+show at the top of the library under the theme's name and travel with the
+theme's file (see **Looks & themes** → *Presets in a theme*). Drag a
+preset onto another section to move it; hold **Ctrl** (**⌘** on a Mac) to
+copy it (see **Looks & themes** → *Files in a theme*).
+
+## Selecting several presets {#select-several}
+
+Click a card to select it, **Ctrl**-click (**⌘** on a Mac) to add or remove
+one, **Shift**-click to select a range. **Ctrl+A** selects all, **Esc**
+clears the selection.
+
+Right-click a selected card for actions on all of them:
+
+- **Use** places every selected preset, one after the other.
+- **Export** downloads each one as its own `.json` file.
+- **Add to theme** copies the selected project presets into a theme.
+- **Move to** / **Copy to** move or copy them to a theme or the project.
+  Dragging one of the selected cards moves them all.
+- **Delete** (or the **Delete** key) asks once, then deletes them all.
+  Presets in a theme come back with undo; presets saved in the project don't.
+  Built-in presets can't be deleted and are left out.

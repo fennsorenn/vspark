@@ -11,14 +11,28 @@
  *     tree. Deleting one is a subtree delete, like deleting a node with
  *     children.
  */
-import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
+import {
+  keyBetween,
+  keysBetween,
+  compareByOrder,
+} from '@vspark/shared/fracIndex';
+import { topmostIds } from '../store/listSelection';
+import { commitElementsDelete, elementsDeletePlan } from './elementBatch';
 import { meshBatch } from './peer';
 import { actionLabel, reportRejected } from './writeFeedback';
-import { collectionOf, createDoc, patchDoc, removeDoc, setField } from './docs';
+import {
+  collectionOf,
+  createDoc,
+  patchDoc,
+  previewField,
+  removeDoc,
+  setField,
+} from './docs';
 import { composeAllNow, composeScenesNow } from './compose';
 import {
   isCompositeRoot,
   markerPath,
+  owningCompositeId,
   partDeleteBlocked,
   partMoveBlocked,
   refusePartMove,
@@ -69,6 +83,16 @@ export function previewLayerFields(
   if (!col.get(id)) return;
   for (const [path, value] of Object.entries(patch))
     col.set(id, path, value, { channel: 'preview' });
+}
+
+/** In-flight value of one field (a colour being dragged), throttled like a
+ *  slider: shown to everyone, not committed; the commit clears it. */
+export function previewLayerPath(
+  id: string,
+  path: string,
+  value: unknown
+): void {
+  previewField(RTYPE, id, path, value);
 }
 
 // A composite's part stays in its container and goes only with the composite
@@ -124,6 +148,85 @@ export async function commitLayerDeleteKeepChildren(
   if (refused && refused.status === 'rejected')
     reportRejected(actionLabel(RTYPE), refused.reason);
   return !refused;
+}
+
+// ── Several layers at once (multi-select, dev-notes/plans/multi-select.md) ──
+
+const parentOfLayer = (id: string) =>
+  all().find((l) => l.id === id)?.parentId ?? null;
+
+/** What deleting several layers would do (see {@link elementsDeletePlan}). */
+export const layersDeletePlan = (ids: readonly string[]) =>
+  elementsDeletePlan(RTYPE, ids);
+
+/** Delete several layers as ONE undo action (see
+ *  {@link commitElementsDelete}). */
+export const commitLayersDelete = (
+  ids: readonly string[],
+  keepChildren: boolean
+) => commitElementsDelete(RTYPE, ids, keepChildren);
+
+/** Move several layers of one compose scene under `parentId`, into the slot
+ *  `index` among its children listed front-first (as the tree shows them),
+ *  keeping their order — ONE undo action. `ids` are taken front-first; a
+ *  layer inside another of them goes along with it; composite parts and a
+ *  move into a layer's own subtree are left out. Returns the moved ids. */
+export function commitLayersMove(
+  ids: readonly string[],
+  parentId: string | null,
+  index: number
+): string[] {
+  const layers = all();
+  const byId = new Map(layers.map((l) => [l.id, l]));
+  const insideMoved = (id: string, cand: string | null): boolean => {
+    for (
+      let p = cand, n = 0;
+      p && n < 1000;
+      p = byId.get(p)?.parentId ?? null, n++
+    )
+      if (p === id) return true;
+    return false;
+  };
+  const moving = topmostIds(ids, parentOfLayer).filter((id) => {
+    const l = byId.get(id);
+    if (!l || insideMoved(id, parentId)) return false;
+    if ((l.parentId ?? null) !== parentId && owningCompositeId(RTYPE, id))
+      return false;
+    return true;
+  });
+  if (moving.length === 0) return [];
+  const movingSet = new Set(moving);
+  // Siblings at the target, front-first, without the moved ones.
+  // Top-level layers have no parent, like the compose scenes themselves:
+  // stay within the moved layers' scene.
+  const scene = byId.get(moving[0]!)!.rootComposeSceneId;
+  const rest = layers
+    .filter(
+      (l) =>
+        (l.parentId ?? null) === parentId &&
+        l.rootComposeSceneId === scene &&
+        l.id !== scene &&
+        !movingSet.has(l.id)
+    )
+    .sort((a, b) => compareByOrder(b, a));
+  const at = Math.max(0, Math.min(index, rest.length));
+  const above = rest[at - 1] ?? null; // nearer the front: the larger key
+  const below = rest[at] ?? null;
+  // Keys ascend back→front; the first of `moving` is the front-most.
+  const keys = keysBetween(
+    below?.orderKey ?? null,
+    above?.orderKey ?? null,
+    moving.length
+  ).reverse();
+  meshBatch(() =>
+    moving.forEach((id, i) => {
+      const patch: Partial<ComposeLayerRecord> = { orderKey: keys[i] };
+      if ((byId.get(id)!.parentId ?? null) !== parentId)
+        patch.parentId = parentId;
+      patchDoc(RTYPE, id, patch);
+    })
+  );
+  return moving;
 }
 
 /** Create a layer; the backend re-derives `projectId`. A new layer goes to the

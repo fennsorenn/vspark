@@ -12,6 +12,8 @@
     "subathon": "Subathon Timer",
     "recent_events": "Recent Events",
     "top_supporters": "Top Supporters",
+    "latest_event": "Latest Event",
+    "top_supporter": "Top Supporter",
     "ad_break": "Ad Break"
   },
   "group": {
@@ -113,7 +115,11 @@
     "rowGap": "Space between rows",
     "rowPadding": "Row padding",
     "nameWeight": "Name weight",
-    "shadowColor": "Text shadow"
+    "shadowColor": "Text shadow",
+    "event": "Event",
+    "boxColor": "Background",
+    "boxRadius": "Corners",
+    "boxPadding": "Padding"
   },
   "option": {
     "trigger": {
@@ -204,7 +210,10 @@
       "banner": "Banner",
       "minimal": "Minimal",
       "latestLine": "Latest only (one line)",
-      "latestEach": "Latest of each kind"
+      "latestEach": "Latest of each kind",
+      "card": "Card",
+      "line": "One line",
+      "bigName": "Large name"
     },
     "overrun": {
       "outlive": "Let it finish after the alert",
@@ -233,6 +242,14 @@
       "700": "Bold",
       "800": "Extra bold",
       "900": "Black"
+    },
+    "event": {
+      "follow": "Follow",
+      "sub": "Sub",
+      "gift": "Gifted subs",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid"
     }
   },
   "unavailable": "not available (part removed)",
@@ -281,6 +298,8 @@
     "css": "CSS",
     "hint": "Changes apply when the field loses focus. The look settings (font, colours, …) change the CSS variables, so keep the --… declarations a custom template uses."
   },
+  "cssLengthTip": "A size with a unit: px, em, %, … A plain number is taken as px.",
   "demo": "Demo data",
-  "demoTip": "Fill the preview with sample data so you can set this up without real events. Only the editor shows it — your stream output always shows the real data."
+  "demoTip": "Fill the preview with sample data so you can set this up without real events. Only the editor shows it — your stream output always shows the real data.",
+  "partDuplicateSkipped": "Parts of a composite aren't duplicated on their own. Duplicate the composite instead."
 }

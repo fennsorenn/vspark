@@ -19,6 +19,7 @@ import {
 } from './fields';
 import { buttonStyle, inputStyle } from './styles';
 import { HelpButton } from '../../../help/HelpButton';
+import { ColorPicker } from '../../ColorPicker';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
 import { TemplateInput, listVocab } from './TemplateInput';
 
@@ -47,8 +48,8 @@ const handle = (path: string) =>
  *  `account`); re-target their writes to the declared path. */
 const retarget =
   (onSetting: OnSetting, fixed: string, path: string): OnSetting =>
-  (p, v) =>
-    onSetting(path + p.slice(fixed.length), v);
+  (p, v, o) =>
+    onSetting(path + p.slice(fixed.length), v, o);
 
 function SchemaRow({
   field,
@@ -73,6 +74,7 @@ function SchemaRow({
   const label = t(field.label);
   const hint = field.hint ? t(field.hint) : '';
   const set = (v: unknown) => onSetting(field.path, v);
+  const preview = (v: unknown) => onSetting(field.path, v, { preview: true });
   const str = typeof value === 'string' ? value : '';
   const num = typeof value === 'number' ? value : (field.min ?? 0);
 
@@ -87,6 +89,7 @@ function SchemaRow({
             field={field}
             value={value}
             onValue={set}
+            onPreview={preview}
             projectId={projectId}
             read={read}
             values={values}
@@ -173,11 +176,12 @@ function SchemaRow({
     case 'color':
       return (
         <Field label={label} hint={hint || undefined} extra={extra}>
-          <input
-            type="color"
+          <ColorPicker
             className={handle(field.path)}
-            value={str || '#ffffff'}
-            onChange={(e) => set(e.target.value)}
+            value={str}
+            onChange={set}
+            onPreview={preview}
+            alpha={field.alpha === true}
           />
         </Field>
       );
@@ -291,6 +295,7 @@ export function RecordsEditor({
   field,
   value,
   onValue,
+  onPreview,
   projectId,
   read,
   values,
@@ -300,6 +305,9 @@ export function RecordsEditor({
   };
   value: unknown;
   onValue: (entries: Record<string, unknown>[]) => void;
+  /** An entry's in-flight value (a colour being dragged); omitted, only the
+   *  settled value is written. */
+  onPreview?: (entries: Record<string, unknown>[]) => void;
   projectId: string;
   read: (path: string) => unknown;
   values: () => Record<string, unknown>;
@@ -409,11 +417,13 @@ export function RecordsEditor({
                 read={readEntry}
                 values={entryValues}
                 projectId={projectId}
-                onSetting={(p, v) =>
-                  onValue(
-                    entries.map((e, j) => (j === i ? withPath(e, p, v) : e))
-                  )
-                }
+                onSetting={(p, v, o) => {
+                  const next = entries.map((e, j) =>
+                    j === i ? withPath(e, p, v) : e
+                  );
+                  if (o?.preview) onPreview?.(next);
+                  else onValue(next);
+                }}
               />
             )}
           </div>

@@ -38,6 +38,8 @@ A layer is one flat element in your Compose Scene. Among the kinds:
   [Feed layers](#feed) below).
 - **Frame** — only a frame, drawn around the layer's box (see
   [Frames](#frames) below).
+- **Cut-out** — a see-through hole in the layers below it, for a game
+  capture behind the overlay (see [Cut-outs](#cutouts) below).
 
 Select a layer in the tree to edit its settings in the Properties panel on
 the right. To rename it, click its name at the top of the settings.
@@ -48,6 +50,41 @@ layer of the same kind — an image onto an image layer — it **replaces** that
 layer's file; hold **Shift** to add it as a new layer instead. Dropped onto a
 group, it goes into the group. Tiles from the Create palette can be dropped onto
 the preview too, and the new layer appears where you drop it.
+
+## Selecting several layers {#select-layers}
+
+- **Click** a layer to select it; **Ctrl-click** (**⌘-click** on a Mac) adds
+  a layer or takes it out again; **Shift-click** selects every layer between
+  the last one you clicked and this one, as the list shows them. **Ctrl+A**
+  selects all layers of that compose scene, **Esc** clears the selection.
+- The preview outlines every selected layer and draws one dashed box around
+  them all. Dragging on the preview moves all of them together (locked
+  layers stay put), and **Ctrl+Z** undoes it in one step. The handles to
+  resize and rotate belong to the layer you clicked last.
+- The Properties panel shows what the selected layers have in common:
+  position, size and rotation at the top, then their kinds with a count (for
+  example "3 Image · 1 Text"). A change at the top goes to every selected
+  layer. Click a kind to open its settings: a change there goes to every
+  selected layer of that kind — only the value you changed, so their other
+  settings stay. With only one kind selected, its settings are open right
+  away. A field shows **mixed** when the layers have different values in it.
+  The name stays per layer.
+- **Delete** (the key or the right-click menu) removes all selected layers
+  after one question — and if some of them contain other layers, one choice
+  for all: delete those too, or keep them. **Ctrl+Z** brings everything back
+  in one step. Parts of a composite stay where they are.
+- **Drag** one of the selected layers to move them all to that spot, in the
+  same compose scene; their order stays the same, and **Ctrl+Z** undoes it in
+  one step.
+- **Copy** several layers at once: **Ctrl+C**, **Copy N layers** in the
+  right-click menu, or a drag with **Ctrl** held (dragging them into another
+  compose scene moves them there). **Save** in the Presets tab makes one
+  preset of all selected layers; pasting or adding it brings them back side
+  by side.
+- **Duplicate** with **Ctrl+D** or **Duplicate layer** / **Duplicate N layers** in the right-click menu: each
+  selected layer is copied with the layers inside it and placed in the same
+  spot of the tree, and the copies are selected. Parts of a composite aren't
+  duplicated on their own.
 
 ## Layer ordering {#ordering}
 
@@ -158,20 +195,128 @@ markup itself.
 
 A **Frame** layer draws only a frame around its box — put it over a camera view
 or an image to frame it. Add one from the Create palette, then size it like any
-other layer. It has two modes:
+other layer. The frame is drawn inside the layer's box.
 
-- **Style (CSS)** — pick **Solid**, **Dashed**, **Double**, **Glow** or
-  **Gradient**, then the **Colour** (two for a gradient), the **Thickness** and
-  the **Corners** (rounding; a gradient frame always has square corners). With
-  **Custom CSS** you write the frame's CSS yourself, for example
-  `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
-- **9-slice image** — use a picture of a frame. **Slice** says how many pixels
+Pick the frame's **Look**: the looks of your project's themes come first, then
+the built-in ones — **Solid**, **Dashed**, **Double**, **Glow**, **Gradient**
+and **9-slice image**. Below the look you set its values, such as **Colour**,
+**Thickness** and **Corners** (a gradient frame always has square corners).
+The icon next to each value shows where it comes from; see
+**Looks & themes** in the help — hover it for details, click it to undo your own change.
+
+- **9-slice image** uses a picture of a frame. **Slice** says how many pixels
   of the picture's top, right, bottom and left edge are the corners and sides:
   the corners keep their shape, the sides stretch (or repeat, under **Sides**)
   to fit the layer, so the frame works at any size. **Width** is how wide the
-  frame is drawn. Drop an image from the asset drawer onto the frame to use it.
+  frame is drawn. Drop an image from the asset drawer onto a frame to use it.
+- **Edit code** turns the frame into your own code (**Custom**), starting from
+  the look's: CSS where `:scope` is the frame's box, and optionally an HTML
+  template — for example a window title bar showing `${vars.title}`.
 
+## Frames on elements {#element-frames}
 
+Images, videos, camera views, browser sources, feeds and cut-outs can carry a
+frame of their own — no separate frame layer needed. It is drawn inside the element's
+box, so the content shrinks by the frame's width and rounded corners clip it.
+
+- In the layer's settings, **Frame** picks the frame look (**None** removes
+  it). The values and **Edit code** work as for a frame layer (see
+  [Frames](#frames)).
+- **From look** wears the frame the element's look is made for, shown as
+  for example "Panel (from look)" or "None (from look)". Change the look and
+  the frame follows. The values the look fills in show paler; set your own
+  over them. Picking a frame yourself keeps it, whatever the look.
+- New elements start with the frame your themes name for their kind — for
+  example images with a wood frame, videos with none. Set it under
+  **Defaults** of a theme (see **Looks & themes** in the help). Where no theme
+  names one, new elements start with **From look**.
+- Hold **Alt** while dropping an image, a video or a palette tile to place it
+  without its default frame.
+- Right-click a layer in the tree for **Frame ▸** (pick a look) and
+  **Remove frame**.
+- Drag a frame look from the **Looks** dock onto an element, in the tree or
+  in the preview, to frame it with that look.
+
+A small frame icon in the tree marks the elements that carry a frame.
+
+## Visibility {#element-visibility}
+
+A feed — every widget is one — can say what state its content is in, and
+the element sets how visible it is in each:
+
+- **Normal** — most of the time (multiplied with the layer's opacity).
+- **Idle** — while the content is idle, for example while no song plays.
+- **Stand out after a change** — for **For (s)** seconds after something
+  changes (a new song, a new follower, a new top supporter), the element
+  shows at **After a change**, then goes back.
+- **Fade in (s)** and **Fade out (s)** — how fast it gets more and less
+  visible; a quick fade in with a slow fade out suits a highlight.
+
+For example: Idle 0 %, Normal 30 %, after a change 90 % for 10 s — the song
+widget is gone while nothing plays, quiet while it plays, and steps forward
+when a new song starts. Idle wins: a change while nothing plays doesn't show.
+
+What counts as idle or a change comes with the widget (a new song for the
+song widgets, a new event for *Latest Event*, the goal moving up, time added
+to a subathon, a new chat message). A look can say it differently (see *Idle
+content* in the **Looks & themes** help). In the editor, a selected element
+stays at least 25 % visible so you can still work on it.
+
+## Text looks {#text-looks}
+
+A text layer can use a **text look** — font, colour, weight, letter spacing,
+upper case, an **outline**, a **shadow** and a **panel** behind the text
+(background, padding, corners). New text layers start with the text look
+your themes name as the default for **Text** (else **Plain**); an alert's
+caption takes it too when the alert is placed.
+
+The layer's own **font**, **colour** and **weight** are its values of the
+look: set one and it overrides the look; click its source icon to follow the
+look again. Pick **None** to draw the text as before looks. Size, alignment
+and HTML stay settings of the layer.
+
+## Image looks {#image-looks}
+
+An image layer can use an **image look**. Two are built in:
+
+- **Plain** draws the image as it is, with optional rounded **corners**.
+- **Mask (colour)** uses only the image's **shape** (its transparent parts
+  stay empty) and fills it with a **colour**. The colour follows your theme's
+  **accent** colour, so changing the theme recolours the image — handy for
+  icons. Use an image with a transparent background (an SVG or PNG).
+
+Set the colour on the layer to override the theme; click its source icon to
+follow the theme again. **None** draws the image as before looks. New image
+layers start with the look your themes name for **Image layers** (by default
+none). In a look's own code the image is available as `var(--image)` (a CSS
+url) and its fit as `var(--image-size)`.
+
+## Cut-outs {#cutouts}
+
+A **cut-out** layer draws nothing itself: the layers **below** it are
+see-through inside its box. Put one where OBS shows your game capture (or a
+camera) underneath the vspark source — the background and everything else
+under the cut-out leave a hole, so the capture shows there.
+
+- It cuts through the layers below it in the **same group** (or the whole
+  scene, when it sits at the top level), including what is inside them.
+  Layers above it are drawn as usual.
+- Give it a **frame** (a window look, for example) to draw a window around
+  the hole; new cut-outs start with the frame your themes name for
+  **Cut-out frame**. With a frame, the hole is only the frame's **inside**:
+  the frame's border, title bar and rounded corners show what lies below
+  them, and the frame's inside is always see-through, whatever colour its
+  look gives it.
+- Two cut-outs on top of each other look like stacked windows: the upper one
+  also cuts through the lower one's frame. Move one up or down in the list to
+  bring it to the front.
+- In the editor a dashed outline marks the hole; the output shows nothing
+  there.
+- The hole is the cut-out's box (or its frame's inside) without its
+  rotation, at its set position (an animated position does not move the
+  hole).
+
+## OBS window capture {#obs-window-capture}
 
 Usually you add a compose scene to OBS as a **Browser Source** (the broadcast
 viewer link). That works well, but all Browser Sources in OBS share one
@@ -193,7 +338,8 @@ shows the progress. In OBS:
 
 Transparency is kept, and the window keeps its full frame rate while a
 fullscreen game is running. If you rename the compose scene, the window title
-changes too — pick the window again in OBS.
+changes too; while OBS is connected, vspark points the Window Capture at the
+new title by itself (see **Add to OBS** below).
 
 Independent of the capture method, two settings help a lot: **limit your
 game's frame rate** (in-game limiter or graphics driver), and tick **Shutdown
@@ -224,5 +370,10 @@ What vspark adds depends on **Enable for OBS window capture**:
 If the compose scene's resolution differs from the OBS canvas, the source is
 scaled to fit the canvas. Adding the same compose scene again reuses its source
 instead of making a copy: it is added to the chosen OBS scene and its settings
-are refreshed. If you rename the compose scene, the next **Add to OBS** creates
-a source under the new name.
+are refreshed.
+
+If you rename the compose scene while OBS is connected, OBS follows: the window
+capture looks for the window under its new title, and the source and the OBS
+scene vspark made are renamed too. Names you changed in OBS yourself stay as
+they are. A rename while OBS is not connected is not carried over; the next
+**Add to OBS** then creates a source under the new name.

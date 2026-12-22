@@ -12,6 +12,8 @@ import { useComposeLayers } from '../../../mesh/compose';
 import { useAllBehaviors, useTrackClips } from '../../../mesh/hooks';
 import type { ResponseField, ResponseFieldValue } from './responseFields';
 import { inputStyle } from './styles';
+import { useAssets } from '../../../mesh/assets';
+import { AssetOptions } from '../AssetOptions';
 
 export function FieldEditor({
   field,
@@ -32,7 +34,7 @@ export function FieldEditor({
   const composeLayers = useComposeLayers();
   const trackClips = useTrackClips();
   const expressionsByNode = useEditorStore((s) => s.vrmExpressionsByNode);
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const behaviorOptions = useBehaviorOptions();
   const cls = `${className} ${className}-${field.key}`;
   const cur = value === undefined ? '' : String(value);
@@ -138,9 +140,22 @@ export function FieldEditor({
         .map((l) => ({ value: l.id, label: l.name || l.id })),
     ];
   } else if (field.control === 'asset') {
-    options = assets
-      .filter((a) => !field.assetKind || a.kind === field.assetKind)
-      .map((a) => ({ value: a.id, label: a.name || a.id }));
+    // Grouped by theme: the project's own files first (theme assets).
+    return wrap(
+      <select
+        className={cls}
+        value={cur}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        style={{ ...inputStyle, maxWidth: 150 }}
+      >
+        <option value="">{t('field.choose')}</option>
+        <AssetOptions
+          assets={assets
+            .filter((a) => !field.assetKind || a.kind === field.assetKind)
+            .map((a) => ({ ...a, name: a.name || a.id }))}
+        />
+      </select>
+    );
   } else if (field.control === 'behavior') {
     options = behaviorOptions;
   } else if (field.control === 'expression') {

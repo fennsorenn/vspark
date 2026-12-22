@@ -17,6 +17,12 @@
  * them.
  */
 import { randomUUID } from 'crypto';
+import {
+  COMPOSITE_TYPES,
+  compositeMarkerOf,
+  type CompositeRootRtype,
+} from '@vspark/shared/composites';
+import { convertWidgetPart, widgetLookSite } from '@vspark/shared/looks';
 import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { matchAssetByHash, materializeAsset } from './assets.js';
@@ -143,6 +149,9 @@ interface PresetPayload {
 
 export interface InstantiateResult {
   rootId: string;
+  /** Every new top-level element, in the preset's order (several when the
+   *  preset was made from a multi-selection). */
+  rootIds: string[];
   idMap: Record<string, string>;
   missingAssets: string[];
 }
@@ -162,6 +171,35 @@ async function commit(
   const outcome = await col.set(id, '', doc).ack;
   if (outcome.status === 'rejected')
     throw new Error(`${rtype} ${id} rejected: ${outcome.reason}`);
+}
+
+/** Widgets in a preset from before looks (a saved preset, a plugin's
+ *  widget, an old clipboard) get their look as they are placed — the same
+ *  conversion as migration 061. Marker parts are real ids by now. */
+function convertLegacyWidgets(
+  payload: PresetPayload,
+  idMap: Record<string, string>
+): void {
+  const parts = new Map<string, Record<string, unknown>>();
+  const roots: { rtype: CompositeRootRtype; doc: Record<string, unknown> }[] =
+    [];
+  for (const l of payload.composeLayers ?? []) {
+    const doc = l as unknown as Record<string, unknown>;
+    parts.set(idMap[l.presetId], doc);
+    roots.push({ rtype: 'compose_layer', doc });
+  }
+  for (const n of payload.sceneNodes ?? []) {
+    const doc = { properties: n.properties, components: n.componentsBag };
+    parts.set(idMap[n.presetId], doc);
+    roots.push({ rtype: 'scene_node', doc });
+  }
+  for (const { rtype, doc } of roots) {
+    const marker = compositeMarkerOf(rtype, doc);
+    const def = marker ? COMPOSITE_TYPES[marker.type] : undefined;
+    const site = def ? widgetLookSite(def) : undefined;
+    const part = site ? parts.get(marker!.parts[site.part]) : undefined;
+    if (def && part) convertWidgetPart(def, part);
+  }
 }
 
 export async function instantiatePreset(
@@ -224,6 +262,7 @@ export async function instantiatePreset(
   // Now rewrite every `__preset:<tag>` token in nested JSON to its real id.
   const substituted = makeImportSubstituter(presetToReal)(payloadInput);
   const payload = substituted as PresetPayload;
+  convertLegacyWidgets(payload, idMap);
 
   // These two just read the pre-built map. They stay because the write code
   // below resolves parent / owner / target refs that live in TOP-LEVEL fields,
@@ -277,13 +316,16 @@ export async function instantiatePreset(
   }
 
   let rootId = '';
+  const rootIds: string[] = [];
 
   if (payload.rootKind === 'scene_node' && payload.sceneNodes) {
     // Insert scene nodes parents-first (they're subtree-ordered)
     for (const node of payload.sceneNodes) {
       const realId = mintId(node.presetId);
-      const isRoot = !rootId;
-      if (isRoot) rootId = realId;
+      // Every parentless entry is a root (several from a multi-selection).
+      const isRoot = !node.parentPresetId;
+      if (!rootId) rootId = realId;
+      if (isRoot) rootIds.push(realId);
 
       const parentId = node.parentPresetId
         ? resolveId(node.parentPresetId)
@@ -416,6 +458,7 @@ export async function instantiatePreset(
     for (const layer of payload.composeLayers) {
       const realId = mintId(layer.presetId);
       if (!rootId) rootId = realId;
+      if (!layer.parentPresetId) rootIds.push(realId);
 
       const isSceneRoot = layer === sceneRoot;
       const parentId = sceneRoot
@@ -553,5 +596,5 @@ export async function instantiatePreset(
     });
   }
 
-  return { rootId, idMap, missingAssets };
+  return { rootId, rootIds, idMap, missingAssets };
 }

@@ -127,7 +127,7 @@ No migration was added for the remodel: the stored rows are converted at boot
 ### Mesh model `action`
 
 DTO `{ id, projectId, kind, name, enabled, settings, templateFingerprint,
-createdAt }`. No parent (there is no `project` rtype, same as project Logic).
+createdAt }`. No parent (not hung off the `project` document, same as project Logic).
 In `TAB_MODELS`; tabs have full rights (`TAB_AUTHORED`). The backend
 `validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
 and a project that is not this server's; it refuses a missing name for every
@@ -566,6 +566,17 @@ with its own tooltip. The selected row has an accent border.
 The Logic panel lists action graphs in their own *Action Logic* section
 (**decided** by the user), labelled with the action's name; the row's dot
 switches the action itself.
+
+#### Selecting several actions
+
+Multi-select step 9 (`c54426e0`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)). Selection kind
+`action`; a plain click still opens the action, Ctrl/Shift select. Rows carry
+`aria-selected` (in the selection) beside `aria-pressed` (open). The list
+(`vs-action-list`) handles Esc / Ctrl+A / Delete. A new row context menu: **Enable N /
+Disable N / Delete N** — delete confirms once and removes each action with its graph
+(`removeDoc`), all in one batch. Help `actions.md` `{#select-several}` (en/de); e2e
+`cov-actions-multiselect.spec.ts`.
 
 ### Action editor (`ActionEditor.tsx`)
 

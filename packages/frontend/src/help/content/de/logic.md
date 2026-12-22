@@ -15,6 +15,18 @@ verbundenen Knoten, die eine Aufgabe erfüllt. Du kannst mehrere Automatisierung
 haben, von denen jede ein anderes Szenario behandelt. Automatisierungen können
 zum gesamten Projekt, zu einem Szenenknoten oder zu einer Ebene gehören.
 
+### Mehrere Graphen auf einmal {#select-several}
+
+Im Reiter Graphen oder unter einem Element im Baum wählst du mit
+**Strg**-Klick (**⌘** auf dem Mac) mehrere Graphen aus – auch von
+verschiedenen Elementen –, mit **Umschalt**-Klick einen Bereich. Rechtsklicke
+einen davon, um alle zu **kopieren**, zu **aktivieren**, zu **deaktivieren**
+oder zu **löschen**. Eingefügte Graphen landen alle beim Element (oder im
+Projekt), auf dem du einfügst; Löschen fragt einmal nach, und ein Rückgängig
+holt alles zurück. Graphen, die zu einer Aktion oder einem Verhalten gehören,
+lassen sich nicht auswählen – sie gehören zu ihrer Aktion oder ihrem
+Verhalten.
+
 ## Knoten und Verbindungen {#nodes}
 
 ![Ereignis- und Wertverbindungen](/help/diagrams/logic-wire.svg)
@@ -28,7 +40,10 @@ Animation abspielen —, und die Verbindungen tragen Informationen von einem Kno
 zum nächsten, von links nach rechts.
 
 Um etwas zu bauen, ziehe Knoten aus der Palette auf die Arbeitsfläche und
-verbinde einen Ausgang eines Knotens mit einem Eingang eines anderen.
+verbinde einen Ausgang eines Knotens mit einem Eingang eines anderen. Um eine
+Verbindung zu entfernen, klicke sie an: Sie leuchtet auf, und das Feld rechts
+zeigt, wo sie verläuft, mit **Verbindung entfernen**. **Entf** oder die
+**Rücktaste** entfernen sie ebenfalls.
 
 ## Ereignisse und Werte {#events}
 
@@ -141,3 +156,24 @@ andere starten, zum Beispiel ein Chat-Befehl, der einen woanders gebauten Alarm
 auslöst. Ein Auslöser kann sich nicht erneut selbst auslösen, solange er noch
 verarbeitet wird — Schleifen brechen also von selbst ab. Das Feld **name** schlägt
 die Auslösernamen vor, die im Projekt schon verwendet werden.
+
+## Lichter in Theme-Farben {#colour-lights}
+
+**Colour Set Colour** liefert eine Farbe aus dem Standard-Farbset deines
+Projekts (dem, das dein oberstes Theme nennt): Trag ihren Namen bei **name**
+ein, etwa `accent`, `accent-2`, `accent-3`, `text`, `surface`, `backdrop` oder
+`frame`. Der Knoten feuert **changed**, wenn sich diese Farbe ändert — du
+bearbeitest das Set, oder ein anderes Lied beginnt bei einem Set, das dem
+Cover des Lieds folgt — und einmal beim Start der Automatisierung. Ein Set,
+das dem Bild eines Elements folgt, hat hier kein Element und nimmt sein
+Ersatzset.
+
+So färbst du ein Licht: Verbinde **changed** mit **fire** von **Set Object
+Property**, die Farbe mit **value**, das Licht mit **target**, und stelle als
+Eigenschaft `light.color` ein (`light.intensity` setzt die Helligkeit). Das
+Licht behält seine eigene gespeicherte Farbe; die Farbe der Automatisierung
+gilt, solange sie läuft.
+
+**Smooth** führt eine Zahl oder Farbe über **time** Sekunden an ihren
+Eingang heran, statt zu springen. Für ein weiches Überblenden feuerst du Set
+Object Property von einer **Clock** aus und führst den Wert durch Smooth.

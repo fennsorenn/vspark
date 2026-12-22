@@ -16,4 +16,6 @@ vi.mock('../src/mesh/peer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/mesh/peer')>()),
   getMeshHandles: () => testHandles(),
   meshBatch: <T>(fn: () => T): T => testPeer().batch(fn),
+  meshRecordUndoStep: (step: import('@vspark/mesh').UndoStep) =>
+    testPeer().recordUndoStep(step),
 }));

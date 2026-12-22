@@ -4,7 +4,9 @@
 [../plans/composites.md](../plans/composites.md).
 **Batch 2 (stream widgets): implemented (in `dev`, merge
 545225b).** Plan: [../plans/stream-widgets.md](../plans/stream-widgets.md). 3D variants
-of the widgets: planned (second pass).
+of the widgets: planned (second pass). **Latest Event + Top Supporter widgets:
+implemented (in `dev`, merge 1ac4eb12)** — see
+[One-viewer widgets](#one-viewer-widgets).
 
 A composite is a built-in template placed as **one object** in the scene tree or the
 compose tree, with its own settings ("Message", "Sound", "Show for", …). It is an
@@ -110,6 +112,8 @@ the id.
   in use (`triggerBase`: the `<base>` of timer trigger sets, via `triggerBases`);
   set on alert `triggerName`, goal `countTrigger` + `variable`, countdown / subathon
   `finishTrigger` + `controlName`.
+  `cssLength?: boolean` marks a `text` setting that holds a CSS length (see
+  [Size units](#size-units)).
 - `FieldWrite { rtype, id, path, value }` — one dotted-path write on a part document;
   `null` deletes a keyed element.
 
@@ -128,6 +132,26 @@ the id.
 empty). `writeSetting` writes to every link that still exists. `settingVisible`
 evaluates `when`. `dissolveWrite` produces the write that drops the marker.
 
+### Size units {#size-units}
+
+A unitless size is invalid CSS, so a look setting that wrote the raw text (e.g.
+`--w-size: 30`) had no effect. `withPx(value)` (exported from
+`packages/shared/src/composites.ts`) adds `px` to each plain number (`30` → `30px`,
+`6 10` → `6px 10px`); values with a unit, `%` or `calc(…)` are left as they are.
+`writeSetting` applies it to settings with `cssLength: true`. Currently set on the
+`fontSize` setting of the chat looks (`--chat-size`) and the widget look
+(`--w-size`), and on the list look settings `rowRadius`, `rowGap`, `rowPadding`. A
+new text setting that holds a CSS length opts in by setting the flag.
+
+In the UI, `CompositeSettings` passes `withPx` as `DraftText`'s `normalize` prop
+(`components/editor/actions/draftInputs.tsx`) plus a tooltip
+(`composites:cssLengthTip`) through its `title` prop. `normalize` rewrites the entry on
+commit, and the field shows the result even when it equals the stored value.
+**Decided** (user, 2026-12-14): a plain number gets `px` appended visibly (the field
+shows the unit), not implicitly. The help page `composites.md` (en / de) has a note on
+size units. Tests: `packages/shared/test/composites.test.ts` (`withPx`, chat
+`fontSize` write), `packages/frontend/test/draftInputs.test.tsx`.
+
 ### Built-in types (`COMPOSITE_TYPES`)
 
 | Type | Root | Parts |
@@ -141,6 +165,8 @@ evaluates `when`. `dissolveWrite` produces the write that drops the marker.
 | `subathon` | compose layer | `panel`, `flow` (logic) |
 | `recent_events` | compose layer | `panel`, `flow` (logic) |
 | `top_supporters` | compose layer | `panel`, `flow` (logic) |
+| `latest_event` | compose layer | `panel`, `flow` (logic) |
+| `top_supporter` | compose layer | `panel`, `flow` (logic) |
 | `ad_break` | compose layer | `panel`, `flow` (logic) |
 
 Code-defined settings:
@@ -209,6 +235,8 @@ declared on first write. Timers keep their state in a `deadline` node's variable
 | `subathon` | Per source: event node → `math` (amount × rate) → `pack_event`; merged by one `unpack_event` → `math` multiply by the `step_lookup` factor of `deadline.total` → `clamp` to `[0, cap − total]` (`math` subtract) → `deadline.add`. `deadline` variable `subathon`, graph scope, persistent; timer triggers | controls, account, initial length, title, per sub / gift / 100 bits / tip / follow, hard cap (0 = none, stored as `NO_CAP`), planned start, stages (`stages` control), control name, look |
 | `recent_events` | Per source: event node → `pack_event` (with a config-only `label`) → one `unpack_event` → `tally` (variable `recent`, graph scope, persistent); stream-online → `tally.reset` for per-stream lists | account, show + label per source (follow / sub / gift / bits / tip / raid; `toggle`s over edges), max entries, period, look |
 | `top_supporters` | One event source `src` → `tally` (variable `top`); stream-online reset | metric (bits / tip / gift / sub / raid, swaps `src`), account, title, max entries, period, look |
+| `latest_event` | One event source `src` → `tally` (name `latest`, keep 1, persistent) → `set_data` fields `last`, `title`; stream-online reset edges only when period = stream | event (one of `RECENT_SOURCES`, swaps `src`), account, title, period, look |
+| `top_supporter` | One event source `src` → `tally` (name `topone`, `topCount` 1, persistent) → `set_data` fields `top`, `title`; stream-online reset | metric (`TOP_METRICS`, swaps `src`), account, title, period, look |
 | `ad_break` | `overlive_ad_start` → `deadline.start` with `durationSeconds`; `overlive_ad_end` → `reset`; `deadline` variable `ad`, not persistent | account, message, look |
 
 Notes (observed, as built):
@@ -237,6 +265,55 @@ Shared helpers in `composites.ts` for these definitions:
 - `edgeToggleWrites(graphId, graphDoc, edges, on)` — make a set of edges present or
   absent (the basis of the select / toggle settings that switch a graph's wiring).
 - `gEdge(...)` — edge shorthand; `NO_CAP` — the stored "no hard cap" value (1e9 s).
+- `singleSourceSetting(getDef, key, options, titles, edgesOf)` — a select that swaps a
+  widget's one `src` node (`swapNodeWrites`) and, if the `sd` node's title still equals
+  the previous source's default in `titles`, writes the new source's default title.
+  Used by `latest_event` and `top_supporter`.
+- Look settings: `listVar(key, cssVar, control, extra)` builds one look setting on a
+  `LIST_VARS` custom property (with `cssDefault`). `listLook()` (list widgets: rowColor,
+  rowRadius, rowGap, rowPadding, nameWeight, shadowColor) and `singleLook()` (one-viewer
+  widgets: boxColor, boxRadius, boxPadding, nameWeight, shadowColor on `--w-row`,
+  `--w-radius`, `--w-pad`, `--w-weight`, `--w-shadow`) are both built from it.
+
+### One-viewer widgets (`latest_event`, `top_supporter`) {#one-viewer-widgets}
+
+Two widgets that show a single viewer, next to the list widgets `recent_events` /
+`top_supporters`:
+
+- **Latest Event** (`LATEST_EVENT_COMPOSITE`, preset
+  `builtin:composite-latest-event`, palette icon `BellRing`): the latest follower /
+  sub / gifter / cheer / tip / raid. Setting `event` selects the kind
+  (`LATEST_SOURCES` = `RECENT_SOURCES`; edges `latestEdges`, same as `topEdges`).
+  Default titles in `LATEST_TITLES` ("Latest follower", …).
+- **Top Supporter** (`TOP_SUPPORTER_COMPOSITE`, preset
+  `builtin:composite-top-supporter`, palette icon `Crown`): the #1 of a ranking with
+  their total. Setting `metric` over `TOP_METRICS`; default titles in `TOP_ONE_TITLES`
+  ("Top cheerer", …).
+
+As built:
+
+- The backend payload builder is `singleWidget(...)` in
+  `packages/backend/src/presets/builtin_presets/composites.ts` (graph nodes `src`,
+  `online`, `lid` → `tally` `tl` → `set_data` `sd`, scoped to the root layer; a
+  320×110 feed layer). Its `resetOnStream` flag decides whether `RECENT_RESET_EDGES`
+  are wired at placement.
+- The default title follows the chosen kind / metric while it still equals the
+  previous kind's default; a user-written title stays (`singleSourceSetting`).
+- The period setting (stream / always) toggles `RECENT_RESET_EDGES`, as in the list
+  widgets.
+- Top Supporter defaults to period "this stream", like Top Supporters — Claude's choice
+  mirroring the list widget, not a user decision.
+- **Decided (user, 2026-12-16):** Latest Event keeps its entry across streams by
+  default (the preset has no reset edges), so there is no empty card at stream start.
+- **Decided (user):** one kind per Latest Event widget — place several widgets for
+  several kinds — rather than one multi-row widget.
+- Looks: `LATEST_LOOKS` / `TOP_ONE_LOOKS`, see [Template presets](#template-presets).
+- Demo data: latest event shows `captain_cozy`, top supporter `PixelPanda` with 2500;
+  both keep the user's title.
+- Frontend: palette entries in `compositeModel.ts`; help anchors `latest` / `topone`
+  (`TYPE_ANCHOR` in `CompositeSettings.tsx`); i18n keys `type.*`,
+  `setting.event` / `boxColor` / `boxRadius` / `boxPadding`, `option.event.*`,
+  `option.template.card` / `line` / `bigName` in `composites.json`.
 
 ## Backend
 
@@ -295,7 +372,11 @@ Shared helpers in `composites.ts` for these definitions:
     (stage list + the end time each threshold corresponds to, from the initial length
     and planned start). Variable reads / writes go through `mesh/variables.ts`
     ([variables.md](variables.md)).
-  - `CompositeTag.tsx` — the tag on palette tiles and scene / compose tree rows.
+  - `CompositeTag.tsx` — the tag on palette tiles and scene tree rows.
+    **Decided** (user, 2026-12-21): the tag is removed from the layer list (compose
+    tree) — it takes space and most users don't care about the difference.
+    Implemented on `feature/look-frames-idle-previews`: removed from `ComposeTree`
+    only; the scene tree and the create palette keep it (the user said "layer list").
 - Context menus: **Dissolve** in `ComposeTree` and the `SceneGraph` node menu.
   `ComposeTree` hides "send to 3D" for parts and refuses cross-scene moves of parts.
 - `vs-` handles: `vs-palette-composite`, `vs-composite-settings`,
@@ -309,7 +390,8 @@ Shared helpers in `composites.ts` for these definitions:
 
 Namespace `composites` (EN / DE). Help page `help/content/{en,de}/composites.md`,
 anchors `{#composites}` `{#settings}` `{#alert}` `{#chat}` `{#widgets}` (sub-anchors
-`{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#adbreak}`) `{#parts}`
+`{#goal}` `{#countdown}` `{#subathon}` `{#recent}` `{#top}` `{#latest}` `{#topone}`
+`{#adbreak}`) `{#parts}`
 `{#dissolve}` `{#template}` `{#demo}` `{#extensions}` (EN "Add-ons", DE „Erweiterungen");
 topic registered in `help/docs.ts` after `presets`. The German terms are in the [i18n-help.md](i18n-help.md)
 vocabulary table: **Decided (user):** a composite is a *Widget*; Teil, Auflösen
@@ -325,7 +407,11 @@ and Benannter Auslöser were chosen by Claude and are not yet confirmed.
 - frontend `packages/frontend/test/composites.test.tsx`, `names.test.tsx`
 - e2e `e2e/tests/cov-composites.spec.ts` (third test: timer buttons, stages, goal by
   hand, list toggles; a second goal gets `goal 2` and its variable input suggests
-  `goal`)
+  `goal`; latest event / top supporter: switching the kind / metric swaps `src` and the
+  default title follows, demo data shows)
+- shared `packages/shared/test/widgetLooks.test.ts` includes `latest_event` /
+  `top_supporter`; shared `composites.test.ts` covers the kind / metric swap, title
+  following, and a widget without its graph reading as unavailable
 
 ## Plugin composites
 
@@ -390,13 +476,19 @@ feed widgets:
 | `timerLooks(cls)` | big, pill, box | `countdown`, `subathon` |
 | `RECENT_LOOKS` | list, ticker, latest, latestLine, latestEach | `recent_events` |
 | `TOP_LOOKS` | list, podium, ticker | `top_supporters` |
+| `LATEST_LOOKS` | card, line, bigName | `latest_event` |
+| `TOP_ONE_LOOKS` | card, line, bigName | `top_supporter` |
 | `AD_LOOKS` | banner, pill, minimal | `ad_break` |
 
-The `widgetCss` / `chatVars` helpers moved here from the backend.
+The `widgetCss` / `chatVars` helpers moved here from the backend. `LATEST_LOOKS` and
+`TOP_ONE_LOOKS` both come from the internal `singleLooks(cls, …)` builder, which emits
+the same three looks around a different CSS class; their CSS declares the list
+variables through `listVars(...)`.
 
 - `templateSetting(presets, prefix = 'config')` in `composites.ts` builds the setting
   (key `template`, control `template`, group `look`, links `<prefix>.template` +
-  `<prefix>.css` on part `panel`). All 8 feed widget types have one; the alert and
+  `<prefix>.css` on part `panel`). All 10 feed widget types have one (8 when template
+presets shipped; `latest_event` / `top_supporter` added later); the alert and
   scrolling chat have no feed template, so no Template setting.
 - The backend payloads (`presets/builtin_presets/composites.ts`) place each widget's
   `looks[0]`; the inline templates / CSS were removed from the backend. The generated
@@ -426,6 +518,40 @@ already-placed instances show Custom (an observed consequence, not a user decisi
   `feature/plugin-api-2`, pushed) — three looks each for now playing
   (card / bar / minimal), cover (square / framed / record), title
   (inline / stacked / pill) and requests (list / cards / upnext).
+- Spotify Code bars — implemented in the Spotify plugin (2026-12-21, `../vspark_spotify`,
+  branch `feature/theme-values`, local commit d007736, not pushed; not this repo):
+  - `src/core/spotifyCode.ts` fetches and parses the SVG from
+    `https://scannables.scdn.co/uri/plain/svg/000000/white/640/<trackUri>` — an
+    undocumented public endpoint, so it may change without notice (an observation, not a
+    decision). After the background there are 23 rects; height 11 + 7·level gives a level
+    0–7. The first, middle and last bars are reference bars (0 / 7 / 0).
+  - `SpotifyCodes` caches per track URI (50 entries). The service adds `code` to the
+    now-playing field when it is known; otherwise it fetches it and republishes when it
+    arrives, if that track is still playing.
+  - `plugin.json` network permissions add `scannables.scdn.co`; the demo data has a
+    made-up code.
+  - Untested: whether a code drawn by a look (e.g. half-dimmed as a progress bar, without
+    the Spotify logo) still scans.
+  - Album colours for looks come from vspark's general `ImageColors` helper instead
+    ([looks.md](looks.md#image-colours-in-looks)).
+
+### Themes and looks (widget looks)
+
+**Status:** implemented (themes plan phase 4, in `dev`). Plan:
+[../plans/themes.md](../plans/themes.md); detail in
+[looks.md](looks.md#widget-looks-phase-4).
+
+The `TemplatePreset`s above are now also turned into built-in looks
+(`builtin:<type>.<presetId>`, kind = composite type) by `registerWidgetLooks` in
+`@vspark/shared/looks`; plugin types are registered through `onCompositeTypeChange`.
+Widgets *refer* to a look at `<prefix>.look` (`config.look` 2D,
+`components.feed.look` 3D) and keep their variable values there instead of in
+`config.css` (**Decided**, user, 2026-12-16). Existing built-in widgets are converted
+by migration 061, old presets on instantiate (`convertLegacyWidgets`). In look mode
+`CompositeSettings` hides the look-value settings. Plugins map their CSS variables to
+theme variables with `SettingLink.themeVar` (plugin SDK 0.2.5). Plugin widgets placed
+before this version stay on the legacy Template UI (Claude's choice, not a user
+decision).
 
 ## Demo data
 
@@ -445,9 +571,9 @@ get it too (the user chose to include the Spotify plugin).
   (goal label / target, top supporters title, ad message) and fill only event-driven
   fields.
 - `feedFieldsWithDemo(def, marker, live)` does the merge.
-- All 8 built-in feed widgets have demo data: chat 2D / 3D (`DEMO_CHAT`), goal (74 % of
+- All 10 built-in feed widgets have demo data: chat 2D / 3D (`DEMO_CHAT`), goal (74 % of
   the target), countdown / subathon / ad break (a running timer with ~20 min left, via
-  `demoTimer()`), recent events, top supporters.
+  `demoTimer()`), recent events, top supporters, latest event, top supporter.
 - `RECENT_LABELS` (default per-source texts) moved from the backend presets into shared
   and is used by both.
 
@@ -479,6 +605,50 @@ template select → ticker; code editor shows `--w-accent`).
 
 **Adding demo data to a type:** give its `CompositeTypeDef` a `demo(live)` returning
 only the event-driven feed fields (spread `live` fields you want to keep).
+
+## Widget states
+
+**Status:** implemented on `feature/element-visibility` (2026-12-21, commit
+9f1f57c5), not yet merged into `dev`.
+
+**Decided (user, 2026-12-21):** a widget type says by default what counts as idle
+and as a change, for the element's Visibility setting
+([compose.md](compose.md#element-visibility-and-layer-list)); a look's `State`
+helper can override it ([data-channels.md](data-channels.md#element-state-helper)).
+Widgets with change rules: song widgets (plugin), latest event, top supporter(s),
+recent events, goal (up only), subathon (time added), chat overlay. Countdown and
+ad break have none.
+
+### Model (`@vspark/shared/composites`)
+
+- `CompositeTypeDef.states?: WidgetStates`, `WidgetStates = { idle?(fields):
+  boolean; changed?(now, before): boolean }`.
+- `fieldChanged` helper compares by JSON.
+- Rules as built: `latest_event` — `last`; `top_supporter` — the first name;
+  `top_supporters` — `top`; `recent_events` — the first of `recent`; goal —
+  `current` rose; subathon — seconds left rose by more than 1 s (`timerLeft` uses the
+  publisher's `now`); `chat_overlay` — last message id. No built-in type has an
+  `idle` rule (only the Spotify plugin's types do, see below).
+- Frontend: `ComposeLayerStack`'s `FeedLayer` runs `useWidgetStates(def.states,
+  fields)`, reporting to the element state sink as fallback. 3D widgets ignore it.
+
+### Plugin SDK
+
+`packages/plugin-sdk/index.d.ts` gets the same `states` (vspark 0.23; older hosts
+ignore it). The Spotify plugin (`../vspark_spotify`, branch `feature/theme-values`,
+commit 95b4736, local, not pushed) gives its types `states`: idle while no song
+plays; changed on title / artist / cover; the requests widget changes when its queue
+changes. Its overlay's own fade moved from `.paused` to a `dim` class added only
+when `typeof State !== 'function'` (older hosts), so newer hosts don't fade twice;
+its `pausedOpacity` setting now only matters on older hosts.
+
+### Tests
+
+`packages/shared/test/widgetStates.test.ts`.
+
+**Adding change rules to a type:** give its `CompositeTypeDef` a `states` with
+`changed(now, before)` (and `idle(fields)` if it has an idle condition), using
+`fieldChanged` for JSON comparison.
 
 ## Composite extensions
 

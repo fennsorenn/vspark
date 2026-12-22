@@ -97,8 +97,8 @@ are gone.
 
 ### 3. Tab → OBS commands — `obs_command`
 
-Status: **implemented** on branch `feature/obs-add-compose-scene` (commit
-c35056ca), not yet merged into `dev`. First (and so far only) command: **Add to
+Status: **implemented**, merged into `dev` (branch
+`feature/obs-add-compose-scene`, commit c35056ca; merge d2f689d0). First (and so far only) command: **Add to
 OBS** for a compose scene.
 
 ```
@@ -178,6 +178,45 @@ unchanged settings of the `xcomposite_input` inputs capturing those titles
 OBS's X11 capture finds a new window while its source is off air. Linux only.
 **Decided (user, 2026-12-14).** Why and measurements:
 [compose.md § OBS window capture output](compose.md#obs-window-capture-output).
+
+### 6. Compose scene rename — `packages/backend/src/obs/sceneRename.ts`
+
+Renaming a compose scene in vspark carries the rename over to OBS.
+**Decided (user, 2026-12-14):** the OBS source and OBS scene are renamed too,
+unless they were renamed in OBS in the meantime. This is implemented by matching
+the default names; a hand-named source or scene keeps its name (its capture is
+still retargeted).
+
+```
+index.ts: observe compose_layer mesh collection (250 ms debounce)
+  → composeSceneRenameWatcher(onRename)   diff of compose_scene names between checks
+  → ObsWsManager.composeSceneRenamed(r)   after WINDOW_LOOKUP_DELAY_MS, identified client only
+  → followComposeSceneRename(request, {projectId, sceneId, oldName, newName})
+```
+
+- **Watcher.** `composeSceneRenameWatcher` keeps the compose_scene names seen at
+  the last check and reports each changed one; the first check only records.
+  Wired in backend `index.ts` after `obsWsManager.startAll()`.
+- **Delay.** `composeSceneRenamed` waits `WINDOW_LOOKUP_DELAY_MS` so the output
+  window already carries its new title, and runs only when the project's OBS
+  client is identified. Failures are logged as
+  `[obs-ws] scene rename not carried over: …`.
+- **Which sources count as the scene's.** `GetInputList` (all kinds), then:
+  window captures (`xcomposite_input`, `window_capture`) whose title
+  (`windowTitleOf`) is the old output-window title — these get
+  `windowCaptureSettings(kind, newTitle)` applied (overlay); and browser sources
+  whose URL shows this compose scene (`composeSceneOfUrl`).
+- **Source rename.** A matched source still named `obsSourceName(oldName, mode)`
+  is renamed (`SetInputName`) to the new default name, unless that name is taken.
+- **Scene rename.** An OBS scene named exactly the old compose scene name that
+  holds one of those sources is renamed (`SetSceneName`), unless the new name is
+  taken.
+- Returns `{retargeted, sources, scenes}`.
+- **Limitations (not decisions):** a rename made while OBS is not connected is
+  not carried over later. Windows `window_capture` retargeting is untested.
+- **Verified** 2026-12-14 against OBS 32.2 on Linux X11: default-named source and
+  scene renamed and back; hand-named sources/scenes kept their names with
+  captures retargeted; captures stayed live after the rename, on air and off air.
 
 ## Event mapping
 
@@ -259,6 +298,8 @@ payload.
   `TOPIC_ORDER`. See [i18n-help.md](i18n-help.md).
 - Add to OBS: `compose` namespace `addToObs.*` + `help.addToObs` keys (en/de);
   help section `## Add to OBS {#add-to-obs}` in `help/content/{en,de}/compose.md`.
+  The `{#add-to-obs}` section also says that a compose-scene rename is carried
+  over to OBS (flow 6).
 - `editorStore.obsConnections` is the source of truth (so live
   `server_status` documents of kind `obs_connection` reach the status pills via
   `patchObsConnectionStatus`, called from `applyStatus` in
@@ -274,6 +315,8 @@ payload.
 `onClientConnected` hook registers `ws.on('close', () =>
 obsManager.handleClientGone(ws))`. The WS `onMessage` dispatcher handles
 `client_hello` → `handleHello`.
+After `startAll()`, it observes the `compose_layer` mesh collection (250 ms
+debounce) and feeds `composeSceneRenameWatcher` → `composeSceneRenamed` (flow 6).
 
 ## Caveats / decisions
 
@@ -380,4 +423,6 @@ with `sendObsCommand`. Add to OBS returns its failures as typed
   `scene_include` expansion (flow 4).
 - `packages/backend/test/obs.windowCapture.test.ts` — the capture refresh;
   `obs.ws_manager.test.ts` covers `windowOpened` (flow 5).
+- `packages/backend/test/obs.sceneRename.test.ts` — the rename carry-over and
+  the watcher (flow 6).
 - No e2e yet (it would need a fake obs-websocket server).

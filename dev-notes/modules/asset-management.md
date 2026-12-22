@@ -1,6 +1,71 @@
 # Asset Management
 
-Covers file upload, storage, discovery, and placement into scenes.
+Covers file upload, storage, discovery, the file list as mesh documents, and
+placement into scenes.
+
+## The file list is a mesh document type (`asset_file`)
+
+A project's files are `asset_file` mesh documents. Every open page (editor,
+viewers, output windows, the audio page) reads them from its replica, so a file
+uploaded, changed or removed while a page is open reaches that page at once.
+
+Before (until `feature/assets-on-mesh`, commit f907e707), each page loaded the
+list once over REST (`api.getAssets`), and a file uploaded later was unknown to
+an open page: an Alert widget's sound uploaded while the OBS audio browser
+source (audio mode `web`) was running never played there (reproduced and
+confirmed fixed 2026-12-14).
+
+**Decided** (user, 2026-12-14): the file list is a full persisted mesh document
+type, and every writer goes through the mesh — chosen over a backend-published
+runtime projection of the table.
+
+- **Model** (`packages/shared/src/models.ts`): `asset_file`, parent = its
+  `project` document (removing the project removes its file documents); in
+  `TAB_MODELS`. Document shape = the shared `AssetFile` type: `id`,
+  `projectId`, `originalName`, `storedPath`, `mimeType`, `size`, `hash`,
+  `isDeduplicated`, `createdAt`, `metadata` (object or null).
+- **Binding** (`BINDINGS` in `packages/backend/src/mesh/index.ts`): table
+  `asset_files`, `clients: { read: true }` (tabs read; only the server writes),
+  `persists` = the project row exists. Resource descriptor in
+  `sync/resources.ts` (`assetRowToDoc` exported).
+- **`file_mtime` is not in the document.** It stays a server-only column, the
+  folder scan's freshness gate, written with `setAssetMtime`.
+- **Writer API** — `packages/backend/src/assets/store.ts`:
+  - `putAsset(a)` — add a file (or replace its document); fills defaults
+  - `updateAsset(id, fields)` — sets whole fields, not a merge: new `metadata`
+    replaces the old object; no-op for an unknown id
+  - `removeAsset(id)` — removes the document (and row); deleting the file on
+    disk is the caller's job
+  - `assetDoc(id)` — current document (mesh, else the row)
+  - `setAssetMtime(id, mtime)` — the server-only freshness column
+  - All writes pass `undo: false`. Without a mesh (scripts, tests without one)
+    they fall back to the resource's direct save/remove.
+- **Every writer goes through the store:** `routes/assets.ts` (upload, Live2D
+  bundle, delete), `routes/shared.ts` `discoverAssets` (uploads-folder scan,
+  hash backfill, freshness self-heal), `presets/assets.ts`,
+  `multiplayer/collabScene.ts` `recordCollabAsset`. Project import:
+  the `asset_files` entry in `projectArchive/tables.ts` has `rtype:
+  'asset_file'`, so imported rows are mirrored into the mesh (see
+  [project-archive.md](project-archive.md)). Per the decision
+  above, new code that writes `asset_files` goes through the store too; a
+  direct SQL write would not reach open pages.
+- **Startup scan:** `index.ts` runs `discoverAssets` for every own project
+  (`owner_peer_id IS NULL`) at startup, because pages no longer trigger it
+  through the REST list.
+- **Folder watcher:** `assets/uploadsWatcher.ts` — one recursive `fs.watch`
+  on `UPLOADS_DIR` (Node's own, no dependency). A change under
+  `<projectId>/…` (not `thumbnails/`) schedules `discoverAssets` for that
+  project, debounced 500 ms per project; `index.ts` runs it only for own
+  projects. vspark's own uploads/deletes fire it too and find nothing new.
+- **Missing files:** `asset_files.missing` (migration 058, document field
+  `missing`). The scan sets it when a listed file is gone from disk and clears
+  it when the file is back at the same path; the entry and its id stay, so
+  whatever uses the file works again. The Assets dock shows a "File missing"
+  badge. **Decided** (user, 2026-12-15): a file deleted by hand keeps its
+  entry, marked missing, rather than being removed. Removing for good is a
+  delete in the Assets dock.
+
+See [mesh.md](mesh.md) for the mesh machinery.
 
 ## Backend — `routes/assets.ts`
 
@@ -47,27 +112,48 @@ POST   /projects/:projectId/assets    body: { name, data (base64), mimeType }
 DELETE /assets/:assetId
 ```
 
-**GET** runs `discoverAssets()` before returning — scans `uploads/<projectId>/` subdirs and inserts DB records for any files found on disk but not yet registered. This is the recovery mechanism if files are placed manually or restored from backup.
+**GET** runs `discoverAssets()` before returning — scans `uploads/<projectId>/` subdirs and registers any files found on disk but not yet known. The route still exists for API users, but no page calls it any more (pages read `asset_file` documents), so the scan that matters for pages is the one at startup (see above).
+
+`POST /projects/:projectId/assets/bundle` uploads a Live2D model folder; it registers the `.model3.json` manifest as the asset.
 
 **POST** flow:
 1. `sanitizeStem()` — strip path traversal, spaces, special chars
 2. `allocateFilename()` — find non-colliding name (e.g., `model_2.vrm` if `model.vrm` exists)
 3. `writeFileSync()` base64-decoded data to disk
 4. `extractVrmMetadata()` (`vrm/metadata.ts`) on VRM/GLB → `metadata` JSON + record `file_mtime` (non-fatal; non-VRM `.glb` stores partial/empty metadata, never throws)
-5. `INSERT INTO asset_files`
+5. `putAsset(...)` (document + row) and `setAssetMtime`
 6. Return asset record
 
-**DELETE** removes the DB record and deletes the file from disk.
+**DELETE** deletes the file (and its cached thumbnail) from disk, then `removeAsset`.
 
 ### Key functions
 
 - `sanitizeStem(name)` — removes path separators, spaces, and non-safe chars from the filename stem
 - `allocateFilename(dir, stem, ext)` — increments suffix until a free name is found
-- `discoverAssets(projectId)` — scans all subdirs under `uploads/<projectId>/` and upserts missing DB records. Extracts `metadata` for newly-discovered VRM/GLB files and runs a freshness/self-heal loop — `statSync` size+mtime gate trusts stored `hash`+`metadata`; on a mismatch it recomputes sha256 and, if the hash drifted, updates `hash`+`size`+`file_mtime`+`metadata` together. Also closes the existing gap where a file overwritten in place kept a stale hash (which broke preset re-linking by hash). See [backend-api.md](backend-api.md).
+- `discoverAssets(projectId)` (`routes/shared.ts`) — scans all subdirs under `uploads/<projectId>/` and adds missing files through `putAsset`. Extracts `metadata` for newly-discovered VRM/GLB files and runs a freshness/self-heal loop — `statSync` size+mtime gate trusts stored `hash`+`metadata`; on a mismatch it recomputes sha256 and, if the hash drifted, updates `hash`+`size`+`metadata` (`updateAsset`) and `file_mtime` (`setAssetMtime`) together. Also closes the existing gap where a file overwritten in place kept a stale hash (which broke preset re-linking by hash). See [backend-api.md](backend-api.md).
+
+## Frontend — project files from the replica
+
+`packages/frontend/src/mesh/assets.ts`:
+
+- `useAssets()` — the open project's files, newest first (as the REST list
+  was); one stable view object per document version (WeakMap), so unchanged
+  files keep their identity across renders
+- `assetsNow()` / `assetNow(id)` — imperative reads for handlers and callbacks
+- `useAssetUrl(id)` — one file's URL, or null
+- `assetFromDoc(doc)` — document → the editor's `AssetFile` view (`name`,
+  `url`, `kind`, `metadata`, ...)
+
+The editor store has no `assets` slice any more (`setAssets` / `addAsset` /
+`deleteAsset` removed); `Editor`, `ViewerPage` and `AudioPage` no longer call
+`api.getAssets`. After an upload or delete, the list updates from the document
+the server writes. Tests seed files with `seedEditor({ assets })`, which seeds
+`asset_file` documents. Tests: backend `test/mesh.assetFile.test.ts`, frontend
+`test/meshAssets.test.tsx`.
 
 ## Frontend — `AssetManager.tsx`
 
-Tabbed panel. Reads from `useEditorStore`: `assets`, `activeSceneId`, `selectedNodeId`, `nodes`, `behaviors`, `cameraEffects`.
+Tabbed panel. Reads files with `useAssets()`; other state (`activeSceneId`, `selectedNodeId`, ...) from `useEditorStore` and the replica hooks.
 
 Upload `<input>`s (and the drop zone) accept **multiple** files: `handleUploadFiles(FileList | File[])` iterates and POSTs each, reporting any failures together. The same upload path backs OS image-file drag-and-drop onto the compose viewport (see [compose.md](compose.md)).
 
@@ -124,12 +210,92 @@ and how playback is driven.
 
 ## Asset kinds (frontend classification)
 
-Assets in the store carry a `kind` field derived from MIME type (`AssetKind` union
-in `api/client.ts`, classified by `guessAssetKind`):
+Asset views carry a `kind` field derived from the file name's extension (`AssetKind` union
+in `api/client.ts`, classified by `guessAssetKind` in `src/assetKind.ts`):
 - `model` — VRM/GLB/GLTF
 - `animation` — FBX/BVH
 - `image` — raster images
 - `video` — `.mp4 .webm .mov .m4v .ogv` (`video/*`)
 - `audio` — `.mp3 .wav .ogg .m4a .aac .flac` (`audio/*`)
+- `live2d` — a `.model3.json` manifest
 
-This is set client-side from the MIME type; it is not stored in the DB.
+This is set client-side from the file name; it is not stored in the DB or the document.
+
+## Theme assets
+
+Implemented; theme-side detail (ownership doc, theme files, deletion) is in
+[looks.md](looks.md#theme-assets), plan [../plans/theme-assets.md](../plans/theme-assets.md).
+The asset manager lists files in one section per theme (theme order) plus a Project
+section (files in no theme), via `components/editor/ThemeSections.tsx`. Dropping a file
+onto a section moves it; Ctrl/⌘-drop copies it through the `library_command`
+`copy_asset` control command (server-side copy, Live2D folders included). **Decided**
+(user, 2026-12-17): a file belongs to at most one theme, copies allowed; every asset kind,
+models included, can be theme-owned.
+
+Each item in a section has a context menu (`components/editor/ContextMenu.tsx`) with
+**Move to** and **Copy to** submenus listing the project and every theme; Move to leaves
+out the item's current place. Section headers collapse (button `vs-section-toggle`; a
+collapsed header shows the item count). Both are described with the `ThemeSections`
+component in [looks.md](looks.md#theme-assets).
+
+### Selecting several files
+
+Phase 2 of [../plans/multi-select.md](../plans/multi-select.md); the selection model
+(`asset` kind, `useListSelection`) is described in
+[frontend.md](frontend.md#multi-selection--storelistselectionts).
+
+- **Clicks** — plain / Ctrl/⌘ / Shift / Ctrl+Shift on cards (`vs-asset-card`, selected
+  cards also `vs-asset-card-selected`), in grid order across sections. A click on empty
+  space in the grid (`vs-asset-grid`) clears. Keys on the grid: Esc clears, Ctrl+A selects
+  every shown card, Delete deletes the selected files after a confirmation and stops the
+  editor's global Delete handler.
+- **Only visible cards stay selected** — the set is pruned when the tab, the search or a
+  section's collapsed state changes, and after a delete.
+- **Drag** — dragging a selected card carries the whole selection as `DND_ASSETS` (JSON
+  array of ids) next to the single-file `DND_ASSET`; a theme section drop moves (or
+  Ctrl/⌘-copies) all of them.
+- **Menu** — `ThemeSections` takes optional `onItemMenu`, `menuCount` (the submenus read
+  "Move N items to" / "Copy N items to") and `extraMenuItems`.
+- **Batch helpers** (`frontend/src/mesh/themeAssets.ts`): `moveAssets(ids, to)` writes
+  every ownership change in one `meshBatch` (one undo step). `copyAssets(ids, to)` sends
+  `library_command` `copy_assets`, then records an undo step with
+  `meshRecordUndoStep` (undo → `delete_assets` of the copies, redo → `copy_assets` again
+  with the same ids) in the same batch as the theme-ownership writes for the copies.
+  `deleteAssets(ids)` sends `delete_assets`; the card's × button uses it too.
+  **Decided** (user, 2026-12-17): batch copy is undoable; delete asks for confirmation
+  and is not undoable. **Decided** (user): the copy's undo is a custom mesh undo step
+  ([mesh.md](mesh.md#undo--redo-per-peer)) rather than asset documents authored by the tab.
+- **Backend** — `copy_assets` / `delete_assets` are described with the library commands
+  in [looks.md](looks.md#theme-assets). `deleteAssetFiles` (`backend/src/assets/fileAssets.ts`)
+  removes the row, the file on disk (or the whole Live2D folder) and the cached thumbnail.
+- **i18n / help** — `assets.json` keys `sections.moveToN`, `sections.copyToN`,
+  `selection.*`; help `assets.md` `{#select}` (en/de), linked from `looks.md`.
+- **Tests** — `frontend/test/assetBatch.test.ts`, the `ThemeSections` test,
+  `backend/test/libraryCommands.test.ts`, e2e `e2e/tests/cov-asset-multiselect.spec.ts`.
+
+### File pickers grouped by theme
+
+`components/editor/AssetOptions.tsx`:
+
+- `AssetOptions` renders the `<option>`s of a `<select>`: the project's own files (in no
+  theme) first, then one `<optgroup>` per theme in theme order.
+- `AssetSuggestions` does the same for a `<datalist>`; a datalist has no group headings,
+  so theme files are labelled `name (Theme)`.
+
+Both use `pickerGroups(items, themes)` from `mesh/themeAssets.ts`. Used in
+`LookVarsEditor`, `CompositeSettings`, `ComposeLayerProperties` (image / video / audio
+layers, compose background), `PropertiesPanel` (Live2D model select and seven datalists)
+and the actions `FieldEditor`.
+
+**Decided** (user, 2026-12-17): in pickers, themeless files come first, then the themes in
+theme order. (The Assets dock and the preset library put the theme sections first.)
+
+### Thumbnails
+
+Image previews in `AssetThumb.tsx` sit on a mid-grey checkerboard, so dark or transparent
+images (e.g. black SVG icons) stay visible.
+
+`backend/src/assets/fileAssets.ts` holds the file helpers used by copy and theme import:
+`copyAsset`, `addAssetFromFile`, `addLive2dFromFolder` (hash reuse of an identical file is
+gated by a `reuse(id)` predicate, so theme import never takes a file away from another
+theme), `hashFileStreamed`, `live2dFolderOf`.

@@ -72,6 +72,8 @@ Design → executed → follow-ups. Each supersedes roughly what came before it.
 | [`tracking-mix.md`](./tracking-mix.md)             | shipped — migration `044`, see [`../modules/animation.md`](../modules/animation.md)  |
 | [`actions.md`](./actions.md)                       | **design-only** — project-level preauthored workflows (Actions) + the nodes they need; editable Behavior graphs |
 | [`tts-plugin.md`](./tts-plugin.md)                 | **in progress** (started 2026-12-07, host branch `feature/plugin-audio-hooks`) — TTS plugin (separate repo `vspark_tts`) + generic host hooks: `ctx.media` audio, `api_key` account providers, composite extensions, extension readiness / overrun policy |
+| [`themes.md`](./themes.md)                         | **design-only** (2026-12-16) — themes and looks: frame looks, frames on elements, typed look variables (theme → look → element), Looks dock, theme export / import |
+| [`colour-sources.md`](./colour-sources.md)         | **in progress** (2026-12-21, branch `feature/colour-sources`) — derived colours (CSS formulas), shared colour slots, sampling schemes, colour sources recolouring themes from a picture; step 1 (derived colours) under way |
 
 ## Cross-cutting / process
 

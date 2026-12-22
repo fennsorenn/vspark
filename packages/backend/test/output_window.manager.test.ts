@@ -8,7 +8,10 @@ import {
 
 const ORIGIN = 'http://localhost:5173';
 
-function scene(id: string, over: Partial<ComposeSceneDoc> = {}): ComposeSceneDoc {
+function scene(
+  id: string,
+  over: Partial<ComposeSceneDoc> = {}
+): ComposeSceneDoc {
   return {
     id,
     projectId: 'p1',
@@ -68,6 +71,15 @@ describe('desiredWindows', () => {
       height: 1080,
       title: 'vspark – Scene a',
     });
+  });
+
+  it('an inactive project’s scenes have no window', () => {
+    const wins = desiredWindows(
+      [scene('a'), scene('b', { projectId: 'off' })],
+      ORIGIN,
+      (p) => p !== 'off'
+    );
+    expect(wins.map((w) => w.id)).toEqual(['a']);
   });
 
   it('falls back to 1920x1080 for scenes without a resolution', () => {
@@ -145,7 +157,10 @@ describe('OutputWindowManager', () => {
     expect(procs[0].lines).toHaveLength(1);
     mgr.setScenes([scene('a', { name: 'Renamed', width: 1280, height: 720 })]);
     expect(procs[0].lines).toHaveLength(2);
-    expect(procs[0].last.windows[0]).toMatchObject({ title: 'vspark – Renamed', width: 1280 });
+    expect(procs[0].last.windows[0]).toMatchObject({
+      title: 'vspark – Renamed',
+      width: 1280,
+    });
   });
 
   it('runs the audio window alone, and next to scene windows (audio mode app)', () => {
@@ -228,7 +243,10 @@ describe('OutputWindowManager', () => {
     finish();
     await vi.waitFor(() => expect(procs).toHaveLength(1));
     expect(procs[0].last.windows.map((w) => w.id)).toEqual(['a', 'b']);
-    expect(statuses).toEqual([{ state: 'downloading', progress: 50 }, { state: 'ready' }]);
+    expect(statuses).toEqual([
+      { state: 'downloading', progress: 50 },
+      { state: 'ready' },
+    ]);
     lazy.stop();
   });
 
@@ -243,7 +261,9 @@ describe('OutputWindowManager', () => {
       log,
     });
     lazy.setScenes([scene('a')]);
-    await vi.waitFor(() => expect(lazy.status).toEqual({ state: 'error', message: 'offline' }));
+    await vi.waitFor(() =>
+      expect(lazy.status).toEqual({ state: 'error', message: 'offline' })
+    );
     lazy.setScenes([scene('a', { name: 'x' })]);
     expect(attempts).toBe(1); // throttled
     vi.advanceTimersByTime(30_000);
@@ -253,7 +273,11 @@ describe('OutputWindowManager', () => {
   });
 
   it('logs once and stays inert when the Electron runtime is unavailable', () => {
-    const inert = new OutputWindowManager({ viewerOrigin: ORIGIN, launcher: null, log });
+    const inert = new OutputWindowManager({
+      viewerOrigin: ORIGIN,
+      launcher: null,
+      log,
+    });
     inert.setScenes([scene('a')]);
     inert.setScenes([scene('b')]);
     expect(log).toHaveBeenCalledTimes(1);

@@ -42,6 +42,8 @@ Arten:
   gespeist wird (siehe [Feed-Ebenen](#feed) unten).
 - **Rahmen** — nur ein Rahmen um den Kasten der Ebene (siehe
   [Rahmen](#frames) unten).
+- **Ausschnitt** — ein durchsichtiges Loch in den Ebenen darunter, für eine
+  Spielaufnahme hinter dem Overlay (siehe [Ausschnitte](#cutouts) unten).
 
 Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
@@ -54,6 +56,46 @@ Bildebene —, **ersetzt** er deren Datei; halte die **Umschalttaste**, um ihn
 stattdessen als neue Ebene hinzuzufügen. Auf einer Gruppe abgelegt, landet er in
 der Gruppe. Kacheln aus der Erstellen-Palette kannst du ebenfalls auf die
 Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
+
+## Mehrere Ebenen auswählen {#select-layers}
+
+- **Klicke** auf eine Ebene, um sie auszuwählen; mit **Strg-Klick**
+  (**⌘-Klick** auf dem Mac) fügst du eine Ebene hinzu oder nimmst sie wieder
+  heraus; **Umschalt-Klick** wählt alle Ebenen zwischen der zuletzt
+  angeklickten und dieser aus, so wie die Liste sie zeigt. **Strg+A** wählt
+  alle Ebenen dieser Compose-Szene aus, **Esc** hebt die Auswahl auf.
+- Die Vorschau umrandet jede ausgewählte Ebene und zeichnet einen
+  gestrichelten Rahmen um alle. Ziehen in der Vorschau verschiebt alle
+  gemeinsam (gesperrte Ebenen bleiben, wo sie sind), und **Strg+Z** macht es
+  in einem Schritt rückgängig. Die Griffe zum Skalieren und Drehen gehören zur
+  zuletzt angeklickten Ebene.
+- Das Eigenschaften-Panel zeigt, was die ausgewählten Ebenen gemeinsam
+  haben: oben Position, Größe und Drehung, darunter ihre Arten mit Anzahl
+  (zum Beispiel „3 Bild · 1 Text“). Eine Änderung oben gilt für jede
+  ausgewählte Ebene. Klicke auf eine Art, um ihre Einstellungen zu öffnen:
+  Eine Änderung dort gilt für jede ausgewählte Ebene dieser Art – nur der
+  Wert, den du geändert hast, ihre übrigen Einstellungen bleiben. Ist nur eine
+  Art ausgewählt, sind ihre Einstellungen gleich offen. Ein Feld zeigt
+  **gemischt**, wenn die Ebenen darin unterschiedliche Werte haben. Der Name
+  bleibt je Ebene.
+- **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
+  ausgewählten Ebenen nach einer einzigen Rückfrage – und wenn einige davon
+  andere Ebenen enthalten, entscheidest du einmal für alle: diese mitlöschen
+  oder behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
+  Widgets bleiben, wo sie sind.
+- **Ziehe** eine der ausgewählten Ebenen, um alle an diese Stelle derselben
+  Compose-Szene zu verschieben; ihre Reihenfolge bleibt erhalten, und
+  **Strg+Z** macht es in einem Schritt rückgängig.
+- **Kopiere** mehrere Ebenen auf einmal: mit **Strg+C**, mit **N Ebenen
+  kopieren** im Rechtsklick-Menü oder durch Ziehen mit gedrückter **Strg**-Taste
+  (ziehst du sie in eine andere Compose-Szene, werden sie dorthin verschoben).
+  **Speichern** im Vorlagen-Tab macht aus allen ausgewählten Ebenen
+  eine Vorlage; beim Einfügen oder Hinzufügen erscheinen sie wieder
+  nebeneinander.
+- **Duplizieren** mit **Strg+D** oder **Ebene duplizieren** / **N Ebenen duplizieren** im Rechtsklick-Menü:
+  Jede ausgewählte Ebene wird mit den Ebenen darin kopiert und an dieselbe
+  Stelle im Baum gesetzt, und die Kopien sind danach ausgewählt. Teile eines
+  Widgets werden nicht einzeln dupliziert.
 
 ## Reihenfolge der Ebenen {#ordering}
 
@@ -178,22 +220,141 @@ im Vorlagen-Markup selbst inline angegeben.
 
 Eine **Rahmen**-Ebene zeichnet nur einen Rahmen um ihren Kasten – lege sie über
 eine Kameraansicht oder ein Bild, um es einzurahmen. Füge sie über die
-Erstellen-Palette hinzu und gib ihr eine Größe wie jeder anderen Ebene. Sie hat
-zwei Modi:
+Erstellen-Palette hinzu und gib ihr eine Größe wie jeder anderen Ebene. Der
+Rahmen wird innerhalb des Kastens der Ebene gezeichnet.
 
-- **Stil (CSS)** – wähle **Durchgezogen**, **Gestrichelt**, **Doppelt**,
-  **Leuchten** oder **Verlauf**, dann die **Farbe** (zwei bei einem Verlauf),
-  die **Stärke** und die **Ecken** (Rundung; ein Verlaufsrahmen hat immer
-  eckige Ecken). Mit **Eigenes CSS** schreibst du das CSS des Rahmens selbst,
-  zum Beispiel `border: 6px solid #fff; border-radius: 12px; box-shadow: 0 0 12px #fff;`.
-- **9-Slice-Bild** – verwende ein Bild eines Rahmens. **Aufteilung** gibt an,
-  wie viele Pixel vom oberen, rechten, unteren und linken Bildrand die Ecken und
+Wähle das **Design** des Rahmens: zuerst kommen die Designs aus den Themes
+deines Projekts, dann die mitgelieferten – **Durchgezogen**, **Gestrichelt**,
+**Doppelt**, **Leuchten**, **Verlauf** und **9-Slice-Bild**. Darunter stellst
+du seine Werte ein, etwa **Farbe**, **Stärke** und **Ecken** (ein
+Verlaufsrahmen hat immer eckige Ecken). Das Symbol neben jedem Wert zeigt, woher
+er kommt; siehe „Designs & Themes“ — fahre mit der Maus darüber für Details,
+klicke es, um deine eigene Änderung zurückzunehmen.
+
+- **9-Slice-Bild** verwendet ein Bild eines Rahmens. **Ränder** gibt an, wie
+  viele Pixel vom oberen, rechten, unteren und linken Bildrand die Ecken und
   Seiten sind: Die Ecken behalten ihre Form, die Seiten werden gestreckt (oder
   unter **Seiten** wiederholt), damit der Rahmen in jeder Größe passt.
   **Breite** ist, wie breit der Rahmen gezeichnet wird. Ziehe ein Bild aus der
-  Asset-Leiste auf den Rahmen, um es zu verwenden.
+  Asset-Leiste auf einen Rahmen, um es zu verwenden.
+- **Code bearbeiten** macht aus dem Rahmen deinen eigenen Code (**Eigenes**),
+  ausgehend vom Code des Designs: CSS, in dem `:scope` der Kasten des Rahmens
+  ist, und optional ein HTML-Template – zum Beispiel eine Fenster-Titelleiste,
+  die `${vars.title}` zeigt.
 
+## Rahmen an Elementen {#element-frames}
 
+Bilder, Videos, Kameraansichten, Browser-Quellen, Feeds und Ausschnitte können
+einen eigenen Rahmen tragen – ohne eigene Rahmen-Ebene. Er wird innerhalb des
+Kastens des Elements gezeichnet: Der Inhalt wird um die Rahmenbreite kleiner,
+und runde Ecken schneiden ihn ab.
+
+- In den Einstellungen der Ebene wählt **Rahmen** das Rahmen-Design
+  (**Keiner** entfernt ihn). Die Werte und **Code bearbeiten** funktionieren
+  wie bei einer Rahmen-Ebene (siehe [Rahmen](#frames)).
+- **Vom Design** trägt den Rahmen, für den das Design des Elements gemacht ist,
+  angezeigt etwa als „Panel (vom Design)“ oder „Keiner (vom Design)“. Wechselst
+  du das Design, wechselt der Rahmen mit. Die Werte, die das Design ausfüllt,
+  erscheinen blasser; eigene Werte setzt du darüber. Wählst du selbst einen
+  Rahmen, bleibt er, egal welches Design.
+- Neue Elemente starten mit dem Rahmen, den deine Themes für ihre Art nennen –
+  zum Beispiel Bilder mit Holzrahmen, Videos ohne. Das legst du unter den
+  **Standards** eines Themes fest (siehe **Designs & Themes** in der Hilfe).
+  Nennt kein Theme einen, starten neue Elemente mit **Vom Design**.
+- Halte beim Ablegen eines Bildes, Videos oder einer Palettenkachel **Alt**
+  gedrückt, um es ohne seinen Standardrahmen einzufügen.
+- Rechtsklick auf eine Ebene im Baum bietet **Rahmen ▸** (Design wählen) und
+  **Rahmen entfernen**.
+- Ziehe ein Rahmen-Design aus dem **Designs**-Dock auf ein Element, im Baum
+  oder in der Vorschau, um es damit einzurahmen.
+
+Ein kleines Rahmen-Symbol im Baum zeigt, welche Elemente einen Rahmen tragen.
+
+## Sichtbarkeit {#element-visibility}
+
+Ein Feed – jedes Widget ist einer – kann sagen, in welchem Zustand sein
+Inhalt ist, und das Element legt fest, wie sichtbar es jeweils ist:
+
+- **Normal** – meistens (multipliziert mit der Deckkraft der Ebene).
+- **Im Leerlauf** – während der Inhalt ruht, etwa wenn kein Song läuft.
+- **Nach einer Änderung hervorheben** – **Für (s)** Sekunden nach einer
+  Änderung (neuer Song, neuer Follower, neuer Top-Supporter) zeigt sich das
+  Element mit **Nach Änderung**, danach wieder normal.
+- **Einblenden (s)** und **Ausblenden (s)** – wie schnell es sichtbarer und
+  unsichtbarer wird; schnell ein- und langsam ausblenden passt zu einem
+  Hinweis.
+
+Zum Beispiel: Leerlauf 0 %, Normal 30 %, nach einer Änderung 90 % für 10 s –
+das Song-Widget ist weg, solange nichts läuft, dezent, während ein Song läuft,
+und tritt hervor, wenn ein neuer beginnt. Der Leerlauf geht vor: Eine Änderung,
+während nichts läuft, zeigt sich nicht.
+
+Was als Leerlauf oder Änderung zählt, bringt das Widget mit (ein neuer Song bei
+den Song-Widgets, ein neues Ereignis bei *Letztes Ereignis*, ein Ziel, das
+steigt, Zeit, die zu einem Subathon kommt, eine neue Chat-Nachricht). Ein
+Design kann es anders sagen (siehe *Ruhender Inhalt* in der Hilfe **Designs &
+Themes**). Im Editor bleibt ein ausgewähltes Element mindestens zu 25 %
+sichtbar, damit du weiter daran arbeiten kannst.
+
+## Textdesigns {#text-looks}
+
+Eine Text-Ebene kann ein **Textdesign** verwenden – Schrift, Farbe, Stärke,
+Zeichenabstand, Großbuchstaben, eine **Kontur**, einen **Schatten** und eine
+**Fläche** hinter dem Text (Hintergrund, Innenabstand, Ecken). Neue
+Text-Ebenen starten mit dem Textdesign, das deine Themes als Standard für
+**Text** nennen (sonst **Schlicht**); die Beschriftung eines Alerts bekommt es
+beim Platzieren ebenfalls.
+
+**Schrift**, **Farbe** und **Stärke** der Ebene sind ihre Werte des Designs:
+Setzt du einen, überschreibt er das Design; klicke sein Quellen-Symbol, um
+wieder dem Design zu folgen. **Keiner** zeichnet den Text wie vor den
+Designs. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
+
+## Bilddesigns {#image-looks}
+
+Eine Bild-Ebene kann ein **Bilddesign** verwenden. Zwei sind eingebaut:
+
+- **Schlicht** zeichnet das Bild unverändert, auf Wunsch mit abgerundeten
+  **Ecken**.
+- **Maske (Farbe)** nutzt nur die **Form** des Bildes (durchsichtige Stellen
+  bleiben leer) und füllt sie mit einer **Farbe**. Die Farbe folgt der
+  **Akzentfarbe** deines Themes – änderst du das Theme, färbt sich das Bild
+  mit um, praktisch für Symbole. Nimm ein Bild mit durchsichtigem
+  Hintergrund (SVG oder PNG).
+
+Setzt du die Farbe an der Ebene, überschreibt sie das Theme; klicke ihr
+Quellen-Symbol, um wieder dem Theme zu folgen. **Keiner** zeichnet das Bild
+wie vor den Designs. Neue Bild-Ebenen starten mit dem Design, das deine
+Themes für **Bildebenen** nennen (standardmäßig keines). Im eigenen Code
+eines Designs steht das Bild als `var(--image)` (eine CSS-URL) bereit und
+seine Einpassung als `var(--image-size)`.
+
+## Ausschnitte {#cutouts}
+
+Ein **Ausschnitt** zeichnet selbst nichts: Die Ebenen **unter** ihm sind in
+seinem Kasten durchsichtig. Leg ihn dorthin, wo OBS unter der vspark-Quelle
+deine Spielaufnahme (oder eine Kamera) zeigt – Hintergrund und alles andere
+unter dem Ausschnitt bekommen ein Loch, und die Aufnahme ist dort zu sehen.
+
+- Er schneidet durch die Ebenen unter ihm in **derselben Gruppe** (oder durch
+  die ganze Szene, wenn er auf oberster Ebene liegt), samt ihrem Inhalt.
+  Ebenen über ihm werden normal gezeichnet.
+- Gib ihm einen **Rahmen** (zum Beispiel ein Fenster-Design), um ein Fenster
+  um das Loch zu zeichnen; neue Ausschnitte starten mit dem Rahmen, den deine
+  Themes für **Ausschnitt-Rahmen** nennen. Mit Rahmen ist das Loch nur das
+  **Innere** des Rahmens: Rand, Titelleiste und runde Ecken des Rahmens
+  zeigen, was unter ihnen liegt, und das Innere des Rahmens ist immer
+  durchsichtig, egal welche Farbe sein Design ihm gibt.
+- Zwei übereinanderliegende Ausschnitte sehen aus wie gestapelte Fenster: Der
+  obere schneidet auch durch den Rahmen des unteren. Schieb einen in der Liste
+  nach oben oder unten, um ihn nach vorn zu holen.
+- Im Editor markiert eine gestrichelte Linie das Loch; die Ausgabe zeigt dort
+  nichts.
+- Das Loch ist der Kasten des Ausschnitts (oder das Innere seines Rahmens)
+  ohne Drehung, an seiner eingestellten Position (eine animierte Position
+  verschiebt das Loch nicht).
+
+## OBS-Fensteraufnahme {#obs-window-capture}
 
 Normalerweise fügst du eine Kompositionsszene als **Browserquelle** in OBS ein
 (der Link zum Broadcast-Viewer). Das funktioniert gut, aber alle
@@ -217,7 +378,9 @@ Fortschritt. In OBS:
 
 Die Transparenz bleibt erhalten, und das Fenster behält seine volle Bildrate,
 während ein Spiel im Vollbild läuft. Benennst du die Kompositionsszene um,
-ändert sich auch der Fenstertitel — wähle das Fenster in OBS dann neu aus.
+ändert sich auch der Fenstertitel; solange OBS verbunden ist, richtet vspark die
+Fensteraufnahme selbst auf den neuen Titel aus (siehe **Zu OBS hinzufügen**
+weiter unten).
 
 Unabhängig von der Aufnahmeart helfen zwei Einstellungen viel: **begrenze die
 Bildrate deines Spiels** (Limiter im Spiel oder im Grafiktreiber) und aktiviere
@@ -249,6 +412,11 @@ Was vspark hinzufügt, hängt von **Für OBS-Fensteraufnahme aktivieren** ab:
 Weicht die Auflösung der Compose-Szene von der OBS-Leinwand ab, wird die Quelle
 passend auf die Leinwand skaliert. Fügst du dieselbe Compose-Szene erneut
 hinzu, wird ihre Quelle wiederverwendet statt kopiert: Sie kommt in die gewählte
-OBS-Szene, und ihre Einstellungen werden aufgefrischt. Benennst du die
-Compose-Szene um, legt das nächste **Zu OBS hinzufügen** eine Quelle unter dem
-neuen Namen an.
+OBS-Szene, und ihre Einstellungen werden aufgefrischt.
+
+Benennst du die Compose-Szene um, während OBS verbunden ist, zieht OBS mit: Die
+Fensteraufnahme sucht das Fenster unter seinem neuen Titel, und die Quelle und
+die OBS-Szene, die vspark angelegt hat, werden mit umbenannt. Namen, die du in
+OBS selbst geändert hast, bleiben, wie sie sind. Eine Umbenennung ohne
+OBS-Verbindung wird nicht nachgeholt; das nächste **Zu OBS hinzufügen** legt
+dann eine Quelle unter dem neuen Namen an.

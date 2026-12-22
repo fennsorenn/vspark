@@ -12,10 +12,18 @@ import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { NumInput, VecInput, SliderInput } from './numericInputs';
 import { CSS_BLEND_MODES, readChroma } from './videoFx';
 import { HelpButton } from '../../help/HelpButton';
+import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
 import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
-import { commitLayerPatch, commitLayerPath } from '../../mesh/layerWrites';
+import { previewLayerPath } from '../../mesh/layerWrites';
+import {
+  commitLayerPatch,
+  commitLayerPath,
+  commitWithScope,
+} from '../../mesh/multiEdit';
+import type { MeshField } from '../../hooks/useMeshField';
+import { MixedMark } from './mixedValues';
 import {
   DEFAULT_COMPOSE_WIDTH,
   DEFAULT_COMPOSE_HEIGHT,
@@ -46,6 +54,13 @@ import {
   select,
 } from './composePropStyles';
 import { ComposeFrameProperties } from './ComposeFrameProperties';
+import { ElementFrameSection } from './ElementFrameSection';
+import { ColourSetSection } from '../looks/ColourSetSection';
+import { reportsState } from './elementVisibility';
+import { VisibilitySection } from './VisibilitySection';
+import { TextLookSection } from './TextLookSection';
+import { ImageLookSection } from './ImageLookSection';
+import { canHaveFrame, textLookRef } from '@vspark/shared/looks';
 import { useSceneNodes } from '../../mesh/nodes';
 import { useServerStatus } from '../../mesh/runtime';
 import {
@@ -53,6 +68,8 @@ import {
   CompositeSettings,
 } from './composites/CompositeSettings';
 import { compositeOf } from '../../mesh/composites';
+import { useAssets } from '../../mesh/assets';
+import { AssetOptions } from './AssetOptions';
 
 // The old `numInput` / `NumberField` / `KfBtn` helpers were removed when the
 // numeric controls were unified — see ./numericInputs.tsx.
@@ -94,11 +111,16 @@ function OrderButton({
 
 export function ComposeLayerProperties({
   layer,
+  multi = false,
 }: {
   layer: ComposeLayerRecord;
+  /** Part of the multi-selection panel: the name, position, size, rotation
+   *  and stack order (one item's own, or in the shared basic section) are
+   *  left out, and edits go to every layer of this kind (mesh/multiEdit). */
+  multi?: boolean;
 }) {
   const { t } = useTranslation('compose');
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const composeLayers = useComposeLayers();
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   const nodes = useSceneNodes();
@@ -115,6 +137,16 @@ export function ComposeLayerProperties({
 
   const commit = (patch: Partial<ComposeLayerRecord>) =>
     commitLayerPatch(layer.id, patch);
+  /** A text draft's binding whose blur also goes to the other selected
+   *  layers of this kind (mesh/multiEdit.commitWithScope). */
+  const scoped = (field: MeshField<string>, path: string) => {
+    const b = field.bind();
+    return {
+      ...b,
+      onBlur: () =>
+        commitWithScope('compose_layer', layer.id, path, b.value, b.onBlur),
+    };
+  };
 
   // Text fields bind to the layer document: a local draft while typing (so a
   // replica echo can't clobber it), one committed write on blur. The URL and
@@ -362,14 +394,16 @@ export function ComposeLayerProperties({
           })()}
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <input
-            type="text"
-            className="vs-layer-name title-input"
-            aria-label={t('properties.sectionName')}
-            title={t('properties.renameTitle')}
-            {...nameField.bind()}
-            style={titleInput}
-          />
+          {!multi && (
+            <input
+              type="text"
+              className="vs-layer-name title-input"
+              aria-label={t('properties.sectionName')}
+              title={t('properties.renameTitle')}
+              {...nameField.bind()}
+              style={titleInput}
+            />
+          )}
           <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
             {scopeLabel}
           </div>
@@ -402,6 +436,7 @@ export function ComposeLayerProperties({
             onChange={() => toggleLock('locked')}
           />
           {t('properties.lockLayer2d')}
+          <MixedMark path="config.locked" />
         </label>
         {layer.kind === 'camera_view' && (
           <label
@@ -487,56 +522,60 @@ export function ComposeLayerProperties({
         </>
       )}
 
-      <div style={sectionHeader}>{t('properties.sectionPosition')}</div>
-      <VecInput
-        className="vs-layer-position"
-        values={[layer.x, layer.y]}
-        labels={['X', 'Y']}
-        step={1}
-        axisSuffix={(axis) =>
-          unitSelectInline(
-            axis === 0 ? 'x' : 'y',
-            axis === 0 ? 'xUnit' : 'yUnit',
-            axis === 0 ? 'vs-layer-x-unit' : 'vs-layer-y-unit'
-          )
-        }
-        onChange={(_next, axis) => {
-          // Suppress any active clip override so the typed value isn't masked.
-          const paramPath = axis === 0 ? 'x' : 'y';
-          useEditorStore
-            .getState()
-            .suppressOverride('compose_layer', layer.id, paramPath);
-        }}
-        onCommit={(next, axis) =>
-          commit(axis === 0 ? { x: next[0] } : { y: next[1] })
-        }
-        canRecord={canRecord}
-        onSetAxisKeyframe={(axis, value) => {
-          const paramPath = axis === 0 ? 'x' : 'y';
-          return recordKeyframe({
-            targetKind: 'compose_layer',
-            targetId: layer.id,
-            paramPath,
-            value,
-          });
-        }}
-        onSetGroupKeyframe={() =>
-          recordKeyframes([
-            {
-              targetKind: 'compose_layer',
-              targetId: layer.id,
-              paramPath: 'x',
-              value: layer.x,
-            },
-            {
-              targetKind: 'compose_layer',
-              targetId: layer.id,
-              paramPath: 'y',
-              value: layer.y,
-            },
-          ])
-        }
-      />
+      {!multi && (
+        <>
+          <div style={sectionHeader}>{t('properties.sectionPosition')}</div>
+          <VecInput
+            className="vs-layer-position"
+            values={[layer.x, layer.y]}
+            labels={['X', 'Y']}
+            step={1}
+            axisSuffix={(axis) =>
+              unitSelectInline(
+                axis === 0 ? 'x' : 'y',
+                axis === 0 ? 'xUnit' : 'yUnit',
+                axis === 0 ? 'vs-layer-x-unit' : 'vs-layer-y-unit'
+              )
+            }
+            onChange={(_next, axis) => {
+              // Suppress any active clip override so the typed value isn't masked.
+              const paramPath = axis === 0 ? 'x' : 'y';
+              useEditorStore
+                .getState()
+                .suppressOverride('compose_layer', layer.id, paramPath);
+            }}
+            onCommit={(next, axis) =>
+              commit(axis === 0 ? { x: next[0] } : { y: next[1] })
+            }
+            canRecord={canRecord}
+            onSetAxisKeyframe={(axis, value) => {
+              const paramPath = axis === 0 ? 'x' : 'y';
+              return recordKeyframe({
+                targetKind: 'compose_layer',
+                targetId: layer.id,
+                paramPath,
+                value,
+              });
+            }}
+            onSetGroupKeyframe={() =>
+              recordKeyframes([
+                {
+                  targetKind: 'compose_layer',
+                  targetId: layer.id,
+                  paramPath: 'x',
+                  value: layer.x,
+                },
+                {
+                  targetKind: 'compose_layer',
+                  targetId: layer.id,
+                  paramPath: 'y',
+                  value: layer.y,
+                },
+              ])
+            }
+          />
+        </>
+      )}
       <div style={row}>
         <span style={label}>{t('properties.labelAnchor')}</span>
         <div
@@ -560,50 +599,53 @@ export function ComposeLayerProperties({
         </div>
       </div>
 
-      <div style={sectionHeader}>{t('properties.sectionSize')}</div>
-      <VecInput
-        className="vs-layer-size"
-        values={[layer.width, layer.height]}
-        labels={['W', 'H']}
-        step={1}
-        min={[0, 0]}
-        axisSuffix={(axis) =>
-          unitSelectInline(
-            axis === 0 ? 'width' : 'height',
-            axis === 0 ? 'widthUnit' : 'heightUnit',
-            axis === 0 ? 'vs-layer-w-unit' : 'vs-layer-h-unit'
-          )
-        }
-        onCommit={(next, axis) =>
-          commit(axis === 0 ? { width: next[0] } : { height: next[1] })
-        }
-      />
+      {!multi && (
+        <>
+          <div style={sectionHeader}>{t('properties.sectionSize')}</div>
+          <VecInput
+            className="vs-layer-size"
+            values={[layer.width, layer.height]}
+            labels={['W', 'H']}
+            step={1}
+            min={[0, 0]}
+            axisSuffix={(axis) =>
+              unitSelectInline(
+                axis === 0 ? 'width' : 'height',
+                axis === 0 ? 'widthUnit' : 'heightUnit',
+                axis === 0 ? 'vs-layer-w-unit' : 'vs-layer-h-unit'
+              )
+            }
+            onCommit={(next, axis) =>
+              commit(axis === 0 ? { width: next[0] } : { height: next[1] })
+            }
+          />
 
-      <div style={sectionHeader}>{t('properties.sectionRotation')}</div>
-      <NumInput
-        className="vs-layer-rotation"
-        value={layer.rotation}
-        step={1}
-        prefix="∠"
-        suffix="°"
-        onChange={() =>
-          useEditorStore
-            .getState()
-            .suppressOverride('compose_layer', layer.id, 'rotation')
-        }
-        onCommit={(v) => commit({ rotation: v })}
-        canRecord={canRecord}
-        onSetKeyframe={(value) =>
-          recordKeyframe({
-            targetKind: 'compose_layer',
-            targetId: layer.id,
-            paramPath: 'rotation',
-            value,
-          })
-        }
-        style={{ width: 110 }}
-      />
-
+          <div style={sectionHeader}>{t('properties.sectionRotation')}</div>
+          <NumInput
+            className="vs-layer-rotation"
+            value={layer.rotation}
+            step={1}
+            prefix="∠"
+            suffix="°"
+            onChange={() =>
+              useEditorStore
+                .getState()
+                .suppressOverride('compose_layer', layer.id, 'rotation')
+            }
+            onCommit={(v) => commit({ rotation: v })}
+            canRecord={canRecord}
+            onSetKeyframe={(value) =>
+              recordKeyframe({
+                targetKind: 'compose_layer',
+                targetId: layer.id,
+                paramPath: 'rotation',
+                value,
+              })
+            }
+            style={{ width: 110 }}
+          />
+        </>
+      )}
       <div style={sectionHeader}>{t('properties.sectionVisibility')}</div>
       <div style={row}>
         <label
@@ -622,6 +664,7 @@ export function ComposeLayerProperties({
             onChange={(e) => commit({ visible: e.target.checked })}
           />
           {t('properties.labelVisible')}
+          <MixedMark path="visible" />
         </label>
       </div>
       <div style={row}>
@@ -645,10 +688,14 @@ export function ComposeLayerProperties({
             }
           />
           {t('properties.labelClipContents')}
+          <MixedMark path="config.clipContents" />
         </label>
       </div>
       <div style={row}>
-        <span style={label}>{t('properties.labelOpacity')}</span>
+        <span style={label}>
+          {t('properties.labelOpacity')}
+          <MixedMark path="config.opacity" />
+        </span>
         <SliderInput
           className="vs-layer-opacity"
           value={
@@ -663,7 +710,10 @@ export function ComposeLayerProperties({
         />
       </div>
       <div style={row}>
-        <span style={label}>{t('properties.labelBlend')}</span>
+        <span style={label}>
+          {t('properties.labelBlend')}
+          <MixedMark path="config.blendMode" />
+        </span>
         <select
           className="vs-layer-blend"
           value={(layer.config.blendMode as string | undefined) ?? 'normal'}
@@ -688,6 +738,7 @@ export function ComposeLayerProperties({
             {layer.kind === 'image'
               ? t('properties.sectionImageAsset')
               : t('properties.sectionVideoAsset')}
+            <MixedMark path="assetId" />
             {pickBtn(layer.kind === 'image' ? 'images' : 'videos')}
           </div>
           <select
@@ -696,14 +747,13 @@ export function ComposeLayerProperties({
             style={{ ...select, width: '100%' }}
           >
             <option value="">{t('properties.optionNoneAsset')}</option>
-            {compatibleAssets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <AssetOptions assets={compatibleAssets} />
           </select>
           <div style={{ ...row, marginTop: 6 }}>
-            <span style={label}>{t('properties.labelFit')}</span>
+            <span style={label}>
+              {t('properties.labelFit')}
+              <MixedMark path="config.objectFit" />
+            </span>
             <select
               value={(layer.config.objectFit as string | undefined) ?? 'cover'}
               onChange={(e) =>
@@ -718,6 +768,7 @@ export function ComposeLayerProperties({
               <option value="fill">fill</option>
             </select>
           </div>
+          {layer.kind === 'image' && <ImageLookSection layer={layer} />}
         </>
       )}
 
@@ -725,7 +776,10 @@ export function ComposeLayerProperties({
         <>
           <div style={sectionHeader}>{t('properties.sectionPlayback')}</div>
           <div style={row}>
-            <span style={label}>{t('properties.labelAutoplay')}</span>
+            <span style={label}>
+              {t('properties.labelAutoplay')}
+              <MixedMark path="config.autoplay" />
+            </span>
             <input
               type="checkbox"
               checked={layer.config.autoplay !== false}
@@ -737,7 +791,10 @@ export function ComposeLayerProperties({
             />
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelLoop')}</span>
+            <span style={label}>
+              {t('properties.labelLoop')}
+              <MixedMark path="config.loop" />
+            </span>
             <input
               type="checkbox"
               checked={layer.config.loop !== false}
@@ -749,7 +806,10 @@ export function ComposeLayerProperties({
             />
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelOnEnd')}</span>
+            <span style={label}>
+              {t('properties.labelOnEnd')}
+              <MixedMark path="config.onEnd" />
+            </span>
             <select
               value={(layer.config.onEnd as string | undefined) ?? 'freeze'}
               onChange={(e) =>
@@ -764,7 +824,10 @@ export function ComposeLayerProperties({
             </select>
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelMuted')}</span>
+            <span style={label}>
+              {t('properties.labelMuted')}
+              <MixedMark path="config.muted" />
+            </span>
             <input
               type="checkbox"
               checked={layer.config.muted !== false}
@@ -776,7 +839,10 @@ export function ComposeLayerProperties({
             />
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelVolume')}</span>
+            <span style={label}>
+              {t('properties.labelVolume')}
+              <MixedMark path="config.volume" />
+            </span>
             <input
               type="number"
               min={0}
@@ -826,18 +892,18 @@ export function ComposeLayerProperties({
                   <>
                     <div style={row}>
                       <span style={label}>{t('properties.labelKeyColor')}</span>
-                      <input
-                        type="color"
+                      {/* The key colour feeds the shader: no alpha. */}
+                      <ColorPicker
                         value={ck.color}
-                        onChange={(e) => saveCk({ color: e.target.value })}
-                        style={{
-                          width: 40,
-                          height: 22,
-                          background: 'none',
-                          border: '1px solid #333',
-                          borderRadius: 4,
-                          cursor: 'pointer',
-                        }}
+                        onPreview={(v) =>
+                          previewLayerPath(
+                            layer.id,
+                            'config.chromaKey.color',
+                            v
+                          )
+                        }
+                        onChange={(v) => saveCk({ color: v })}
+                        height={22}
                       />
                     </div>
                     <div style={row}>
@@ -902,15 +968,14 @@ export function ComposeLayerProperties({
             style={{ ...select, width: '100%' }}
           >
             <option value="">{t('properties.optionNoneAsset')}</option>
-            {compatibleAssets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <AssetOptions assets={compatibleAssets} />
           </select>
           <div style={sectionHeader}>{t('properties.sectionPlayback')}</div>
           <div style={row}>
-            <span style={label}>{t('properties.labelAutoplay')}</span>
+            <span style={label}>
+              {t('properties.labelAutoplay')}
+              <MixedMark path="config.autoplay" />
+            </span>
             <input
               type="checkbox"
               checked={layer.config.autoplay === true}
@@ -922,7 +987,10 @@ export function ComposeLayerProperties({
             />
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelLoop')}</span>
+            <span style={label}>
+              {t('properties.labelLoop')}
+              <MixedMark path="config.loop" />
+            </span>
             <input
               type="checkbox"
               checked={layer.config.loop === true}
@@ -932,7 +1000,10 @@ export function ComposeLayerProperties({
             />
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelMuted')}</span>
+            <span style={label}>
+              {t('properties.labelMuted')}
+              <MixedMark path="config.muted" />
+            </span>
             <input
               type="checkbox"
               checked={layer.config.muted === true}
@@ -942,7 +1013,10 @@ export function ComposeLayerProperties({
             />
           </div>
           <div style={row}>
-            <span style={label}>{t('properties.labelVolume')}</span>
+            <span style={label}>
+              {t('properties.labelVolume')}
+              <MixedMark path="config.volume" />
+            </span>
             <input
               type="number"
               min={0}
@@ -972,33 +1046,47 @@ export function ComposeLayerProperties({
           <div style={sectionHeader}>{t('properties.sectionUrl')}</div>
           <input
             type="text"
-            {...urlField.bind()}
+            {...scoped(urlField, 'config.url')}
             placeholder="https://…"
             style={textInput}
           />
         </>
       )}
 
+      {layer.kind === 'cutout' && (
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            alignItems: 'flex-start',
+            marginTop: 8,
+          }}
+        >
+          <div
+            style={{ fontSize: 11, color: '#888', lineHeight: 1.4, flex: 1 }}
+          >
+            {t('properties.cutoutHint')}
+          </div>
+          <HelpButton topic="compose" anchor="cutouts" tip={t('help.cutout')} />
+        </div>
+      )}
+
       {layer.kind === 'frame' && (
-        <ComposeFrameProperties
-          layer={layer}
-          assets={assets}
-          commit={commit}
-          pickButton={pickBtn('images')}
-        />
+        <ComposeFrameProperties layer={layer} pickButton={pickBtn('images')} />
       )}
 
       {layer.kind === 'text' && (
         <>
           <div style={sectionHeader}>{t('properties.sectionText')}</div>
           <textarea
-            {...contentField.bind()}
+            {...scoped(contentField, 'config.content')}
             rows={3}
             style={{ ...textInput, resize: 'vertical' }}
           />
           <div style={{ ...row, marginTop: 6 }}>
             <span style={label}>{t('properties.labelFontSize')}</span>
             <NumInput
+              mixedPath="config.fontSize"
               className="vs-text-fontsize"
               value={
                 typeof layer.config.fontSize === 'number'
@@ -1024,28 +1112,36 @@ export function ComposeLayerProperties({
               <option value="%">%</option>
             </select>
           </div>
+          <TextLookSection layer={layer} />
+          {!textLookRef(layer.config) && (
+            <>
+              <div style={row}>
+                <span style={label}>
+                  {t('properties.labelColor')}
+                  <MixedMark path="config.color" />
+                </span>
+                <ColorPicker
+                  className="vs-text-color"
+                  value={
+                    (layer.config.color as string | undefined) ?? '#ffffff'
+                  }
+                  onPreview={(v) =>
+                    previewLayerPath(layer.id, 'config.color', v)
+                  }
+                  onChange={(v) =>
+                    commit({ config: { ...layer.config, color: v } })
+                  }
+                  alpha
+                  height={26}
+                />
+              </div>
+            </>
+          )}
           <div style={row}>
-            <span style={label}>{t('properties.labelColor')}</span>
-            <input
-              className="vs-text-color"
-              type="color"
-              value={(layer.config.color as string | undefined) ?? '#ffffff'}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, color: e.target.value } })
-              }
-              style={{
-                width: 40,
-                height: 26,
-                padding: 0,
-                border: '1px solid #3a3a3a',
-                borderRadius: 4,
-                background: '#2a2a2a',
-                cursor: 'pointer',
-              }}
-            />
-          </div>
-          <div style={row}>
-            <span style={label}>{t('properties.labelAlign')}</span>
+            <span style={label}>
+              {t('properties.labelAlign')}
+              <MixedMark path="config.align" />
+            </span>
             <select
               className="vs-text-align"
               value={(layer.config.align as string | undefined) ?? 'left'}
@@ -1059,20 +1155,27 @@ export function ComposeLayerProperties({
               <option value="right">{t('properties.alignRight')}</option>
             </select>
           </div>
-          <div style={row}>
-            <span style={label}>{t('properties.labelWeight')}</span>
-            <select
-              className="vs-text-weight"
-              value={String(layer.config.weight ?? 'normal')}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, weight: e.target.value } })
-              }
-              style={{ ...select, width: '100%' }}
-            >
-              <option value="normal">Normal</option>
-              <option value="700">Bold</option>
-            </select>
-          </div>
+          {!textLookRef(layer.config) && (
+            <div style={row}>
+              <span style={label}>
+                {t('properties.labelWeight')}
+                <MixedMark path="config.weight" />
+              </span>
+              <select
+                className="vs-text-weight"
+                value={String(layer.config.weight ?? 'normal')}
+                onChange={(e) =>
+                  commit({
+                    config: { ...layer.config, weight: e.target.value },
+                  })
+                }
+                style={{ ...select, width: '100%' }}
+              >
+                <option value="normal">Normal</option>
+                <option value="700">Bold</option>
+              </select>
+            </div>
+          )}
           <div style={row}>
             <label
               className="vs-text-allowhtml"
@@ -1107,7 +1210,7 @@ export function ComposeLayerProperties({
           <>
             <div style={sectionHeader}>{t('properties.sectionTemplate')}</div>
             <textarea
-              {...templateField.bind()}
+              {...scoped(templateField, 'config.template')}
               placeholder={
                 '<div className="chat">\n  ${(chat || []).map((m) => html`\n    <div key=${m.id}>${m.displayName}: <${Emote} html=${m.html} /></div>\n  `)}\n</div>'
               }
@@ -1134,7 +1237,7 @@ export function ComposeLayerProperties({
 
             <div style={sectionHeader}>{t('properties.sectionStyles')}</div>
             <textarea
-              {...cssField.bind()}
+              {...scoped(cssField, 'config.css')}
               placeholder={'.chat { display:flex; flex-direction:column; }'}
               rows={6}
               spellCheck={false}
@@ -1159,38 +1262,68 @@ export function ComposeLayerProperties({
           </>
         )}
 
-      <div style={sectionHeader}>{t('properties.sectionStackOrder')}</div>
-      <div style={row}>
-        <OrderButton
-          className="vs-layer-order-back"
-          label={t('properties.orderBack')}
-          disabled={orderIdx <= 0}
-          onClick={() => moveTo(0)}
+      <ElementFrameSection layer={layer} />
+
+      {(canHaveFrame(layer.kind) ||
+        layer.kind === 'text' ||
+        layer.kind === 'frame' ||
+        layer.kind === 'group' ||
+        layer.kind === 'scene_include' ||
+        layer.kind === 'compose_scene') && (
+        <ColourSetSection
+          layer={layer}
+          commit={(c) => commit({ config: { ...layer.config, colours: c } })}
         />
-        <OrderButton
-          className="vs-layer-order-backward"
-          label={t('properties.orderBackward')}
-          disabled={orderIdx <= 0}
-          onClick={() => moveTo(orderIdx - 1)}
+      )}
+
+      {reportsState(layer.kind) && (
+        <VisibilitySection
+          layer={layer}
+          commit={(v) => commit({ config: { ...layer.config, visibility: v } })}
         />
-        <OrderButton
-          className="vs-layer-order-forward"
-          label={t('properties.orderForward')}
-          disabled={orderIdx < 0 || orderIdx >= siblings.length - 1}
-          onClick={() => moveTo(orderIdx + 1)}
-        />
-        <OrderButton
-          className="vs-layer-order-front"
-          label={t('properties.orderFront')}
-          disabled={orderIdx < 0 || orderIdx >= siblings.length - 1}
-          onClick={() => moveTo(siblings.length - 1)}
-        />
-      </div>
-      <div
-        style={{ fontSize: 10, color: '#555', lineHeight: 1.4, marginTop: -2 }}
-      >
-        {t('properties.stackOrderHint')}
-      </div>
+      )}
+
+      {!multi && (
+        <>
+          <div style={sectionHeader}>{t('properties.sectionStackOrder')}</div>
+          <div style={row}>
+            <OrderButton
+              className="vs-layer-order-back"
+              label={t('properties.orderBack')}
+              disabled={orderIdx <= 0}
+              onClick={() => moveTo(0)}
+            />
+            <OrderButton
+              className="vs-layer-order-backward"
+              label={t('properties.orderBackward')}
+              disabled={orderIdx <= 0}
+              onClick={() => moveTo(orderIdx - 1)}
+            />
+            <OrderButton
+              className="vs-layer-order-forward"
+              label={t('properties.orderForward')}
+              disabled={orderIdx < 0 || orderIdx >= siblings.length - 1}
+              onClick={() => moveTo(orderIdx + 1)}
+            />
+            <OrderButton
+              className="vs-layer-order-front"
+              label={t('properties.orderFront')}
+              disabled={orderIdx < 0 || orderIdx >= siblings.length - 1}
+              onClick={() => moveTo(siblings.length - 1)}
+            />
+          </div>
+          <div
+            style={{
+              fontSize: 10,
+              color: '#555',
+              lineHeight: 1.4,
+              marginTop: -2,
+            }}
+          >
+            {t('properties.stackOrderHint')}
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -1204,7 +1337,7 @@ export function ComposeSceneProperties({
   scene: ComposeLayerRecord;
 }) {
   const { t } = useTranslation('compose');
-  const assets = useEditorStore((s) => s.assets);
+  const assets = useAssets();
   const imageAssets = assets.filter((a) => a.kind === 'image');
 
   const w =
@@ -1340,20 +1473,15 @@ export function ComposeSceneProperties({
       {mode === 'color' && (
         <div style={row}>
           <span style={label}>{t('sceneProps.bgColor')}</span>
-          <input
+          <ColorPicker
             className="vs-compose-bg-color"
-            type="color"
             value={pb.color ?? '#000000'}
-            onChange={(e) => setPb({ color: e.target.value })}
-            style={{
-              width: 40,
-              height: 26,
-              padding: 0,
-              border: '1px solid #3a3a3a',
-              borderRadius: 4,
-              background: '#2a2a2a',
-              cursor: 'pointer',
-            }}
+            onPreview={(v) =>
+              previewLayerPath(scene.id, 'config.previewBg.color', v)
+            }
+            onChange={(v) => setPb({ color: v })}
+            alpha
+            height={26}
           />
           <span style={{ fontSize: 12, color: '#888' }}>
             {pb.color ?? '#000000'}
@@ -1368,11 +1496,7 @@ export function ComposeSceneProperties({
           style={{ ...select, width: '100%' }}
         >
           <option value="">{t('properties.optionNoneAsset')}</option>
-          {imageAssets.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <AssetOptions assets={imageAssets} />
         </select>
       )}
     </div>

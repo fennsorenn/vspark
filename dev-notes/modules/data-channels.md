@@ -257,6 +257,84 @@ scope for both the renderer and `validateFeedTemplate`.
 `validateFeedTemplate` in `packages/shared/src/feedValidation.ts` mirrors the extra
 `Countdown` parameter, so templates using it validate.
 
+**Function-child form for `Progress` / `Countdown` — implemented:** both helpers
+take an optional function child (render prop) that receives the current position, so a
+look or template can use it in any markup, not only the bar width:
+
+```
+<${Progress} state=${spotifyNowPlaying}>${(p) => html`
+  <span className="time">-${p.remaining}</span>
+`}<//>
+```
+
+- `Progress` with a function child draws nothing of its own and calls the function every
+  250 ms with `ProgressInfo` = `{ fraction (0–1), elapsedMs, remainingMs, durationMs,
+  playing, elapsed, remaining }`. `elapsed` / `remaining` are clock strings via
+  `formatCountdown` (elapsed rounds down, remaining rounds up). `progressInfo(state,
+  nowMs)` is exported alongside `progressFraction`.
+- `Countdown` with a function child calls it with `CountdownInfo` = `{ seconds (≥ 0),
+  text (formatted in the helper's `format`), running }`.
+- Without a function child both helpers render as described above.
+- `validateFeedTemplate` (shared) needed no change — it only parses the template.
+- Everything inside the function re-renders 4×/s; the user help recommends keeping only
+  the moving part inside it (title, cover etc. outside).
+- **Decided (user, 2026-12-21):** the function (render-prop) syntax, over CSS variables +
+  nested helper components, because it is more versatile.
+- Docs: user help `help/content/{en,de}/looks.md` section `{#time}` ("Time in a
+  template"); the plugin SDK README's looks section mentions it (as of vspark 0.23).
+  Tests: `packages/frontend/test/feedTemplate.progress.test.tsx`. No built-in look
+  presets use the function-child form yet.
+
+**`<ImageColors>` helper — implemented** on branch `feature/image-colors` (2026-12-21),
+not yet merged. Colours from any image (e.g. an album cover) for use in a look.
+
+- **Decided** (user, 2026-12-21): image colours are a general vspark look helper that
+  works for any image, not something the Spotify plugin computes in its backend
+  ("option 2"). Look-side context: [looks.md](looks.md#image-colours-in-looks).
+- Code: `packages/frontend/src/lib/imageColors.ts` (palette + loading) and the
+  `ImageColors` component in `feedTemplate.tsx`.
+
+Template usage — `<${ImageColors} src=${url} className=... style=...>children<//>`:
+
+- With ordinary children it renders a `div` carrying `className`, the four CSS variables
+  `--img-background`, `--img-accent`, `--img-text`, `--img-accent-text`, and
+  `data-dark` (from `dark`).
+- With a function child it renders no element of its own and calls the function with the
+  colours (`null` until they are known).
+- While a new `src` loads, the previous colours stay, so CSS transitions on the variables
+  blend from old to new. `src` null / empty → no colours.
+- No fallback inside the helper: without colours the variables are simply unset, and the
+  look's own CSS fallback applies, e.g. `var(--img-background, var(--card))`.
+- Compiled-template parameter: 7th, after `State`. `validateFeedTemplate`
+  (`packages/shared/src/feedValidation.ts`) now lists both `State` and `ImageColors` —
+  `State` had been missing from that list before; harmless, since names resolve at render
+  time.
+
+`imageColors.ts`:
+
+- `loadImageColors(src)` draws the image (`crossOrigin = 'anonymous'`) at 48×48 on a
+  canvas and reads the pixels. Any failure — load error, tainted canvas because the host
+  sends no CORS headers, no canvas available — returns `null`. Results are cached by URL
+  (64 entries). `knownImageColors(src)` is the synchronous cache lookup;
+  `imageColorVars(c)` builds the four `--img-*` variables.
+- `paletteOf(rgbaPixels)`:
+  - pixels with alpha < 128 are skipped; colours are grouped into boxes of 3 bits per
+    channel;
+  - `background` = average of the most common box;
+  - `accent` = the box with the best score saturation × closeness of lightness to 0.55 ×
+    sqrt(share), among boxes with ≥ 1 % share, saturation > 0.25 and contrast > 1.4
+    against the background; if none qualifies, the background's hue made lighter or
+    darker. The accent's lightness is then moved until its contrast with the background
+    is ≥ 3;
+  - `text` / `accentText` = near white (`#ffffff`) or near black (`#111111`), whichever
+    contrasts more with background / accent;
+  - `dark` = background luminance < 0.2.
+- Tests: `packages/frontend/test/imageColors.test.tsx` (palette, readability contrasts,
+  CSS variables in a template, function child).
+- Docs: user help `help/content/{en,de}/looks.md` section `{#image-colors}`; the plugin
+  SDK README has a bullet (vspark 0.23; guard with `typeof ImageColors === 'function'`
+  for older hosts).
+
 ### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
 `dataChannels: Record<scope, Record<field, value>>` slice with
 `mergeDataChannels(scope, fields)` and `clearDataChannels(scope, field?)`.
@@ -266,6 +344,37 @@ document is gone). `FeedLayer` selects
 `dataChannels['']` and `dataChannels[layer.id]` and merges them (`global ∪ own`).
 Shared by `Editor` and `ViewerPage` (both call `useWsSync` + render
 `ComposeLayerStack`), so streamed output matches the editor.
+
+## Element state helper
+
+Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
+9f1f57c5), not yet merged into `dev`. Replaces the idle-only helper
+(`useElementIdle`) from `feature/look-frames-idle-previews`, which was never
+released.
+
+**Decided** (user, 2026-12-21): what counts as idle / as a change comes from the
+widget type by default ([composites.md](composites.md#widget-states)), and a look's
+template can override it with the `State` helper. The element then applies its
+Visibility setting — see
+[compose.md](compose.md#element-visibility-and-layer-list) and
+[looks.md](looks.md#look-frames-element-visibility-and-looks-library).
+
+As built (`lib/feedTemplate.tsx`):
+
+- `State` helper, passed to compiled templates as the 6th parameter. Props: `idle`
+  (boolean) and `changed` (a key; a change is when its JSON value differs). The
+  presence of a prop decides whether that `State` reports that part.
+- `ElementStateSink` = `{ setIdle(owner, idle | null, fallback?), watchChanges(owner,
+  on, fallback?), changed(owner) }`. The widget type reports with `fallback`; the
+  look's reports (non-fallback) replace the type's — separately for idle and for
+  changes.
+- `useElementState(holdSeconds)` → `{ state: 'idle' | 'changed' | 'normal', recent,
+  sink }`. The first value seen is never a change; each change restarts the hold.
+  Idle wins over a change.
+- 3D widgets (`Viewport` / `captureFeed`) provide no sink, so `State` and the type's
+  `states` are no-ops there.
+- Plugin SDK README (`packages/plugin-sdk/README.md`) documents `State`, with a
+  `typeof State === 'function'` guard for older hosts.
 
 ## Wiring a chat overlay
 1. In a project (or scoped) graph: `overlive_chat_feed` → `set_data`. On

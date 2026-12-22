@@ -172,11 +172,42 @@ async function start() {
       if (sceneNodes) initMeshAssets(mp, sceneNodes);
     }
   }
+  // Files dropped into a project's uploads folder by hand become asset_file
+  // documents (assets/store.ts). Pages read the file list from the mesh, so
+  // the scan no longer runs when a page lists the files: run it at start, and
+  // again for a project whenever its folder changes (assets/uploadsWatcher.ts).
+  {
+    const { discoverAssets, UPLOADS_DIR } = await import('./routes/shared.js');
+    const { watchUploads } = await import('./assets/uploadsWatcher.js');
+    const ids = getDb()
+      .prepare('SELECT id FROM projects WHERE owner_peer_id IS NULL')
+      .all() as { id: string }[];
+    for (const { id } of ids)
+      try {
+        discoverAssets(id);
+      } catch (e) {
+        console.warn(`[assets] scan of ${id} failed: ${(e as Error).message}`);
+      }
+    // Only own projects: a joined project's files are the host's. (Prepared
+    // per call: the db wrapper finalizes a statement after it ran.)
+    watchUploads(UPLOADS_DIR, {
+      onProject: (id) => {
+        const own = getDb()
+          .prepare(
+            'SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL'
+          )
+          .get(id);
+        if (own) discoverAssets(id);
+      },
+    });
+  }
   // OBS window capture: one off-screen output window per compose scene that has
   // it enabled, kept in step with live compose-layer changes.
   {
     const composeLayers = getMeshCollection('compose_layer');
     if (composeLayers) {
+      const { isProjectActive, onProjectActivation } =
+        await import('./projects/activation.js');
       const viewerOrigin = resolveViewerOrigin();
       // From source Electron is in node_modules; the packaged release downloads
       // the pinned, checksum-verified build on first use into <install>/runtime.
@@ -202,6 +233,7 @@ async function start() {
           publishStatus('output_window', 'main', { ...status }),
         onWindowOpened: (window, projectId) =>
           onOutputWindowOpened?.(projectId, window.title),
+        isProjectActive,
       });
       outputWindows = mgr;
       publishStatus('output_window', 'main', { ...mgr.status });
@@ -218,6 +250,8 @@ async function start() {
         }, 250);
       });
       resync();
+      // Switching a project off closes its scenes' windows; on, opens them.
+      onProjectActivation(() => resync());
       // Audio mode `app`: the project's transparent audio window.
       const { setAudioWindowSink } = await import('./audio_output/manager.js');
       setAudioWindowSink((ids) => outputWindows?.setAudioProjects(ids));
@@ -419,6 +453,27 @@ async function start() {
   obsWsManager.startAll();
   onOutputWindowOpened = (projectId, title) =>
     obsWsManager.windowOpened(projectId, title);
+  // A renamed compose scene: point OBS's captures, sources and scene at the
+  // new name (obs/sceneRename.ts).
+  {
+    const composeLayers = getMeshCollection('compose_layer');
+    if (composeLayers) {
+      const { composeSceneRenameWatcher } =
+        await import('./obs/sceneRename.js');
+      const check = composeSceneRenameWatcher((r) =>
+        obsWsManager.composeSceneRenamed(r)
+      );
+      let pending: ReturnType<typeof setTimeout> | null = null;
+      composeLayers.observe('**', () => {
+        if (pending) return;
+        pending = setTimeout(() => {
+          pending = null;
+          check(composeLayers.all() as never);
+        }, 250);
+      });
+      check(composeLayers.all() as never);
+    }
+  }
   onProjectActivation((projectId) => obsWsManager.refreshProject(projectId));
   // "Add to OBS" in the compose scene settings: obs_command requests from tabs.
   {

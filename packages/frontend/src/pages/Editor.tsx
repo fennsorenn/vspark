@@ -1,4 +1,6 @@
 import { useEffect, useCallback, useRef, useState } from 'react';
+import { elementRoots } from '../store/listSelection';
+import { duplicateElements } from '../mesh/duplicateElements';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -28,6 +30,7 @@ import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanne
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
 import { PropertiesPanel } from '../components/editor/PropertiesPanel';
+import { LookEditorPanel } from '../components/looks/LookEditorPanel';
 import { AssetManager } from '../components/editor/AssetManager';
 import { SignalGraphCanvas } from '../components/editor/signal/SignalGraphCanvas';
 import { ActionEditor } from '../components/editor/actions/ActionEditor';
@@ -81,7 +84,6 @@ export function Editor() {
   const {
     setProject,
     setActiveScene,
-    setAssets,
     setBehaviorKinds,
     selectComposeScene,
     setOverliveAccounts,
@@ -89,6 +91,7 @@ export function Editor() {
     activeLogicId,
     leftTab,
     activeLogicWritable,
+    lookEditing,
   } = useEditorStore();
   const [kindMeta, setKindMeta] = useState<NodeKindMeta[]>([]);
 
@@ -184,18 +187,31 @@ export function Editor() {
         // Only copy the selected element when nothing is text-selected.
         const sel = window.getSelection();
         if (sel && sel.toString().length > 0) return;
-        const rootKind = state.selectedComposeLayerId
-          ? 'compose_layer'
-          : 'scene_node';
-        const rootId = state.selectedComposeLayerId ?? state.selectedNodeId;
-        if (!rootId) return;
+        // Several selected elements of one kind copy as one preset with a
+        // top-level entry each (multi-select step 5).
+        const roots = elementRoots(state);
+        if (!roots) return;
         e.preventDefault();
         try {
-          const payload = await serializePreset(rootKind, rootId, false);
+          const payload = await serializePreset(
+            roots.rootKind,
+            roots.ids.length > 1 ? roots.ids : roots.ids[0]!,
+            false
+          );
           await navigator.clipboard.writeText(JSON.stringify(payload));
         } catch {
           /* ignore */
         }
+      }
+
+      // Ctrl+D duplicates the selected nodes or layers beside the
+      // originals (multi-select step 6).
+      if (e.key.toLowerCase() === 'd' && !e.shiftKey && !e.altKey) {
+        const roots = elementRoots(state);
+        if (!roots) return;
+        e.preventDefault();
+        await duplicateElements(roots.rootKind, roots.ids);
+        return;
       }
 
       if (e.key === 'v') {
@@ -244,14 +260,10 @@ export function Editor() {
     if (!projectId) return;
 
     api
-      .getAssets(projectId)
-      .then(setAssets)
-      .catch(() => {});
-    api
       .getOverliveAccounts(projectId)
       .then(setOverliveAccounts)
       .catch(() => {});
-  }, [projectId, setProject, setActiveScene, setAssets, setOverliveAccounts]);
+  }, [projectId, setProject, setActiveScene, setOverliveAccounts]);
 
   // The project's name, live from its document (renames follow).
   const projectDoc = useProjectDoc(projectId);
@@ -334,7 +346,7 @@ export function Editor() {
           {leftTab === 'compose' && <ComposeView />}
           {leftTab === 'actions' && <ActionEditor />}
         </div>
-        <PropertiesPanel />
+        {lookEditing ? <LookEditorPanel /> : <PropertiesPanel />}
       </div>
       {leftTab === 'graphs' ? (
         <NodePalette kindMeta={kindMeta} graphReadonly={!activeLogicWritable} />

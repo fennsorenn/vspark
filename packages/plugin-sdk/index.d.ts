@@ -473,6 +473,14 @@ export interface SettingLink {
   part: string;
   path: string;
   cssVar?: string;
+  /** For a `cssVar` link of a widget with a Template setting: the theme
+   *  value this property follows in the widget's built-in looks — a colour
+   *  slot (`backdrop`, `surface`, `row`, `frame`, `frame-text`, `line`,
+   *  `text`, `muted`, `accent`, `accent-text`, `track`; vspark 0.23) or
+   *  `font`, `radius`, `shadow`, `gap`, `padding` (SDK 0.2.5). Since vspark's looks, each preset of a
+   *  Template setting is a built-in look of the type; its `cssVar` settings
+   *  are the look's values (the code keeps using `var(--name)`). */
+  themeVar?: string;
 }
 
 export interface CompositeSetting extends FieldExtras {
@@ -537,6 +545,24 @@ export interface CompositeTypeDef {
    *  viewer / stream output never shows it. Called when switched on (and when
    *  the live fields change). */
   demo?: (live: Record<string, unknown>) => Record<string, unknown>;
+  /** What the feed fields say about the widget's state (vspark 0.23), for
+   *  the element's Visibility setting: `idle` (e.g. no song playing) and
+   *  `changed` (comparing the fields now with the ones before: a new song).
+   *  Every look of the type, a theme's included, gets it; a look's own
+   *  `<${State} …/>` replaces it. Older hosts ignore it. */
+  states?: {
+    idle?: (fields: Record<string, unknown>) => boolean;
+    changed?: (
+      now: Record<string, unknown>,
+      before: Record<string, unknown>
+    ) => boolean;
+  };
+  /** The picture the feed fields show (vspark 0.23): its address, or
+   *  null / undefined for none — e.g. `(f) => f.song?.coverUrl`. A colour
+   *  set that follows "the element's picture" takes its colours from it on
+   *  elements of this type. The picture's server has to allow cross-origin
+   *  reads. Older hosts ignore it. */
+  picture?: (fields: Record<string, unknown>) => string | null | undefined;
 }
 
 /** A placeable composite: one feed layer (plus optional logic). */
@@ -679,6 +705,24 @@ export interface SharedPlugin {
   compositePresets?: FeedCompositePreset[];
   /** Sections on existing composite types. Since SDK 0.2.2. */
   compositeExtensions?: CompositeExtensionDef[];
+  /** Pictures colour sets can follow. Since SDK 0.2.5 (vspark 0.23);
+   *  older hosts ignore them. */
+  pictureSources?: PictureSourceDef[];
+}
+
+/** A picture the plugin offers project-wide (SDK 0.2.5, vspark 0.23), e.g.
+ *  the cover of the song playing: a dynamic colour set can follow it, so a
+ *  whole scene takes the song's colours without your widget being placed. */
+export interface PictureSourceDef {
+  /** `<pluginId>_<name>`; colour sets (and theme files) keep it. */
+  id: string;
+  /** Its name: a key in your locale files (shown as "Follow: …"). */
+  name: string;
+  /** The picture's address from the project's feed fields (what your
+   *  backend publishes), or null / undefined while there is none — the set
+   *  then uses its fallback. The picture's server has to allow cross-origin
+   *  reads. */
+  picture: (fields: Record<string, unknown>) => string | null | undefined;
 }
 
 /** `shared.mjs` default export. Runs in the backend AND the browser. */

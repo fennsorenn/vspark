@@ -1,0 +1,84 @@
+name: Native addons
+
+# The release ships two native addons beside bundle.cjs: the global keyboard
+# hook (uiohook-napi, scripts/stageKeyHook.mjs) and sharp (picture colours,
+# scripts/stageSharp.mjs). Those staging scripts otherwise run for the first
+# time inside release.yml — after the tag exists — so a broken one leaves a
+# tag without a release. This runs them on both release platforms and loads
+# sharp from the staged tree, outside the repo, so nothing resolves from the
+# workspace's node_modules by accident.
+#
+# Runs on pushes that touch the addons or how they are staged, and on PRs
+# into main (the release gate).
+
+on:
+  push:
+    paths:
+      - 'packages/backend/scripts/stage*.mjs'
+      - 'packages/backend/package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/native-addons.yml'
+      - '.github/workflows/release.yml'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+
+jobs:
+  stage:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win-x64
+          - os: ubuntu-latest
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Stage the addons as a release does
+        shell: bash
+        run: |
+          OUT="$RUNNER_TEMP/vspark"
+          node packages/backend/scripts/stageKeyHook.mjs "$OUT" ${{ matrix.platform }}
+          node packages/backend/scripts/stageSharp.mjs "$OUT" ${{ matrix.platform }}
+
+      - name: Load sharp from the staged tree and read a picture
+        shell: bash
+        working-directory: ${{ runner.temp }}/vspark
+        run: |
+          cat > check.cjs <<'EOF'
+          const sharp = require('sharp');
+          const svg = Buffer.from(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#ff8800"/></svg>'
+          );
+          sharp(svg)
+            .resize(4, 4, { fit: 'fill' })
+            .ensureAlpha()
+            .raw()
+            .toBuffer()
+            .then((px) => {
+              if (px[0] !== 0xff || px[1] !== 0x88) {
+                console.error('unexpected pixel', [...px.slice(0, 4)]);
+                process.exit(1);
+              }
+              console.log('sharp', sharp.versions.sharp, 'libvips', sharp.versions.vips, 'ok');
+            })
+            .catch((e) => {
+              console.error(e);
+              process.exit(1);
+            });
+          EOF
+          node check.cjs

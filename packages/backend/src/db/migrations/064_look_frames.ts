@@ -1,0 +1,1 @@
+export default "-- 064_look_frames: the frame a look is made for (@vspark/shared/looks\n-- `LookFrame`, user decision 2026-12-21). JSON: { look, vars } — `look`\n-- null: meant to have no frame; the column null: no preference.\nALTER TABLE looks ADD COLUMN frame TEXT;\n";

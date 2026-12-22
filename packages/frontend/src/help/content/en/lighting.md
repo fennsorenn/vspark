@@ -18,7 +18,7 @@ Selects the physical behaviour of the light.
 
 ## Color {#color}
 
-The tint of the light. Click the colour swatch to open the colour picker. Default is white (`#ffffff`). A warm orange simulates tungsten; a cool blue-white simulates overcast daylight.
+The tint of the light. Click the colour swatch to open the colour picker. Default is white (`#ffffff`). A warm orange simulates tungsten; a cool blue-white simulates overcast daylight. An automation can colour a light from your theme's colours while it runs — see [Lights in theme colours](topic:logic#colour-lights).
 
 ## Intensity {#intensity}
 

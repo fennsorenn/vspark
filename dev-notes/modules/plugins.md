@@ -122,6 +122,12 @@ plugin namespace (`plugin-<id>:<key>`; qualified at registration by `pluginKey`)
 Generated forms (`SchemaForm.tsx`) render `FormField`s: text, textarea, number,
 slider, select (option labels `option.<path>.<value>`), toggle, color, duration,
 account (`overlive` or a plugin provider), rank, cooldown, list; `when` hides a field.
+A `color` field renders the shared `ColorPicker` (see
+[frontend.md](frontend.md#colour-picker--componentscolorpickertsx)) without
+transparency, writing `#rrggbb`; a field opts in to transparency with
+`FieldExtras.alpha: true` (then the value may be `#rrggbbaa`). Only for fields
+whose consumer reads 8-digit hex (CSS). Built-in composite CSS colour settings
+set it.
 A text field (not a `list` control) that declares `placeholders` renders as
 `TemplateInput` with `listVocab` (see [actions.md](actions.md#forms-and-i18n)):
 buttons insert the declared placeholders, any other `${…}` is flagged as not
@@ -212,7 +218,8 @@ TTS-specific editor code. First user: the TTS plugin (voice download circle,
 test-voice button).
 
 - A field (`FormField`, `CompositeSetting`) may declare `FieldExtras`:
-  `status(read) → statusId | undefined` and `buttons: { id, icon, label, when? }[]`
+  `status(read) → statusId | undefined`, `buttons: { id, icon, label, when? }[]`
+  and `alpha?: boolean` (colour fields only: offer transparency, see above)
   (`packages/shared/src/actionCore.ts`). `qualifyForm` stamps `plugin` on each field
   and qualifies button labels; composite extensions know their plugin already.
 - Editor: `components/editor/PluginFieldExtras.tsx`, rendered after the control in

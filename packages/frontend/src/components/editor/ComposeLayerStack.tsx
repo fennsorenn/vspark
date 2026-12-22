@@ -1,12 +1,24 @@
+import {
+  cutoutInsetsOf,
+  cutoutInsetsVersion,
+  cutoutMask,
+  cutoutsAbove,
+  setCutoutInsets,
+  subscribeCutoutInsets,
+  type CutoutInsets,
+} from './composeCutout';
 import { compareByOrder } from '@vspark/shared/fracIndex';
 import {
   createContext,
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useSyncExternalStore,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore } from '../../store/editorStore';
@@ -20,7 +32,25 @@ import type {
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
-import { frameStyle } from './composeFrame';
+import { frameLookOf } from './composeFrame';
+import {
+  FRAME_LOOK_IDS,
+  canHaveFrame,
+  type LookRef,
+} from '@vspark/shared/looks';
+import { drawnElementFrame } from './elementFrame';
+import { imageFitSize, imageLookRef, textLookRef } from '@vspark/shared/looks';
+import {
+  colourChoiceOf,
+  ElementColours,
+  InheritColours,
+  ReportPicture,
+  SourcePictures,
+  useReportPicture,
+} from '../looks/colourSets';
+import { LookView, useLookCode } from '../looks/LookView';
+import { useLooks } from '../../mesh/looks';
+import { opacityFor, visibilityOf } from './elementVisibility';
 import { anchorCss } from './composeAnchor';
 import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
@@ -29,12 +59,16 @@ import { Camera } from 'lucide-react';
 import { compositeScalars, type ScalarLayer } from '../../compositor';
 import {
   compileTemplate,
+  ElementStateContext,
   FeedContent,
   FeedErrorBoundary,
+  useElementState,
 } from '../../lib/feedTemplate';
 import { useComposeLayers } from '../../mesh/compose';
 import { useFeedFields, useRuntimeOverrides } from '../../mesh/runtime';
-import { useFeedDemo } from '../../mesh/composites';
+import { compositeOf, useFeedDemo } from '../../mesh/composites';
+import type { WidgetStates } from '@vspark/shared/composites';
+import { useAssetUrl } from '../../mesh/assets';
 
 interface ComposeLayerStackProps {
   layers: ComposeLayerRecord[];
@@ -219,12 +253,14 @@ function SceneIncludeLayer({
   }
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-      <ComposeLayerStack
-        layers={targetLayers ?? []}
-        assets={assets}
-        includeChain={[...includeChain, targetId]}
-        mode={mode}
-      />
+      <InheritColours choice={colourChoiceOf(layer.config)}>
+        <ComposeLayerStack
+          layers={targetLayers ?? []}
+          assets={assets}
+          includeChain={[...includeChain, targetId]}
+          mode={mode}
+        />
+      </InheritColours>
     </div>
   );
 }
@@ -255,11 +291,7 @@ function VideoLayer({
   const volume =
     playback?.volume ?? (typeof cfg.volume === 'number' ? cfg.volume : 1);
   // A collection video swapped in by a command plays instead, once.
-  const swapUrl = useEditorStore((s) =>
-    playback?.sourceAssetId
-      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
-      : null
-  );
+  const swapUrl = useAssetUrl(playback?.sourceAssetId);
   const src = swapUrl ?? url;
   const { stopped, ended } = useMediaFollower(ref, playback, loop, src);
   const hidden = onEnd === 'hide' && (stopped || ended);
@@ -358,6 +390,178 @@ function AudioLayer({
   );
 }
 
+/** An element's content inside its frame (`config.frame`, none: a plain
+ *  root). Its content may report its state (a template's `State`, a widget
+ *  type's `states`): the box, frame included, then fades to the element's
+ *  Visibility level for that state and carries `data-idle` / `data-changed`
+ *  (on the frame's root too, for its CSS). `minOpacity`: the editor keeps a
+ *  selected element visible. */
+function FramedContent({
+  layer,
+  children,
+  minOpacity = 0,
+}: {
+  layer: ComposeLayerRecord;
+  children: ReactNode;
+  minOpacity?: number;
+}) {
+  const looks = useLooks();
+  const drawn = useMemo(() => drawnElementFrame(layer, looks), [layer, looks]);
+  const frame = drawn?.frame;
+  const vis = visibilityOf(layer.config);
+  // The element's colour-set choice (colour sets).
+  const colours = useMemo(() => colourChoiceOf(layer.config), [layer.config]);
+  const { state, recent, sink } = useElementState(vis.hold);
+  const target = Math.max(opacityFor(vis, state), minOpacity);
+  // Fade in and out at their own speeds: the duration is picked when the
+  // target moves (a running transition keeps the one it started with).
+  const fade = useRef({ target, seconds: vis.fadeIn });
+  if (fade.current.target !== target)
+    fade.current = {
+      target,
+      seconds: target > fade.current.target ? vis.fadeIn : vis.fadeOut,
+    };
+  const rootData = useMemo(
+    () => ({
+      ...(state === 'idle' ? { 'data-idle': '' } : {}),
+      ...(recent ? { 'data-changed': '' } : {}),
+    }),
+    [state, recent]
+  );
+  return (
+    <div
+      {...rootData}
+      style={{
+        width: '100%',
+        height: '100%',
+        opacity: target,
+        transition: `opacity ${fade.current.seconds}s`,
+      }}
+    >
+      <ElementStateContext.Provider value={sink}>
+        <ElementColours choice={colours}>
+          <LookView
+            lookRef={frame}
+            own={frame ?? {}}
+            name={layer.name}
+            lookOverride={drawn?.look}
+            rootData={rootData}
+          >
+            {children}
+          </LookView>
+        </ElementColours>
+      </ElementStateContext.Provider>
+    </div>
+  );
+}
+
+/** Where the cut-out's inside (its `[data-cutout-inside]` box) sits in its
+ *  frame's root, in px of the root's own (untransformed) layout; null when
+ *  it is not laid out. */
+function measureInside(inside: HTMLElement, root: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  for (let e: HTMLElement = inside; e !== root; ) {
+    const p = e.offsetParent as HTMLElement | null;
+    if (!p || !root.contains(p)) return null;
+    // offsetLeft counts from the parent's padding edge: add its border.
+    x += e.offsetLeft + p.clientLeft;
+    y += e.offsetTop + p.clientTop;
+    e = p;
+  }
+  const insets: CutoutInsets = {
+    top: y,
+    left: x,
+    right: root.offsetWidth - x - inside.offsetWidth,
+    bottom: root.offsetHeight - y - inside.offsetHeight,
+  };
+  return insets;
+}
+
+// The boxes behind a cut-out frame's inside (the inside's ancestors up to the
+// frame's root) draw no background, so the frame cannot cover its own hole.
+// Only those: a title bar painted with a background keeps it.
+const BEHIND = 'data-cutout-behind';
+const BEHIND_CSS = `[${BEHIND}] { background: transparent !important; }`;
+
+/** A cut-out's frame: measures where the frame's inside is, so the hole is
+ *  only that (composeCutout), and keeps the boxes behind it see-through. */
+function CutoutFrame({
+  layer,
+  children,
+  minOpacity,
+}: {
+  layer: ComposeLayerRecord;
+  children: ReactNode;
+  minOpacity?: number;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const owner = useRef({}).current;
+  const framed = !!drawnElementFrame(layer, useLooks());
+  const id = layer.id;
+
+  const measure = () => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const inside = wrap.querySelector<HTMLElement>('[data-cutout-inside]');
+    const root = inside?.closest<HTMLElement>('[data-look-scope]') ?? null;
+    const chain = new Set<Element>();
+    if (framed && inside && root && wrap.contains(root)) {
+      for (let e = inside.parentElement; e; e = e.parentElement) {
+        chain.add(e);
+        if (e === root) break;
+      }
+      const insets = measureInside(inside, root);
+      if (insets) setCutoutInsets(id, insets, owner);
+    } else {
+      setCutoutInsets(id, null, owner);
+    }
+    for (const el of Array.from(wrap.querySelectorAll(`[${BEHIND}]`)))
+      if (!chain.has(el)) el.removeAttribute(BEHIND);
+    for (const el of chain)
+      if (!el.hasAttribute(BEHIND)) el.setAttribute(BEHIND, '');
+  };
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
+
+  // Every render (the look or the box may have changed)…
+  useLayoutEffect(() => measureRef.current());
+  // …and whenever the frame's boxes resize or its template re-renders.
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const run = () => measureRef.current();
+    const ro = new ResizeObserver(run);
+    const observe = () => {
+      ro.disconnect();
+      const inside = wrap.querySelector('[data-cutout-inside]');
+      const root = inside?.closest('[data-look-scope]');
+      if (inside) ro.observe(inside);
+      if (root) ro.observe(root);
+    };
+    observe();
+    const mo = new MutationObserver(() => {
+      observe();
+      run();
+    });
+    mo.observe(wrap, { childList: true, subtree: true });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      setCutoutInsets(id, null, owner);
+    };
+  }, [id, owner]);
+
+  return (
+    <div ref={wrapRef} style={{ display: 'contents' }}>
+      <style>{BEHIND_CSS}</style>
+      <FramedContent layer={layer} minOpacity={minOpacity}>
+        {children}
+      </FramedContent>
+    </div>
+  );
+}
+
 function LayerContent({
   layer,
   assets,
@@ -391,7 +595,7 @@ function LayerContent({
   if (layer.kind === 'image') {
     const url = resolveAssetUrl(layer, assets);
     if (!url) return <Placeholder text={t('stack.noImage')} mode={mode} />;
-    return (
+    const img = (
       <img
         src={url}
         alt=""
@@ -404,6 +608,36 @@ function LayerContent({
           pointerEvents: 'none',
         }}
       />
+    );
+    const lookRef = imageLookRef(layer.config);
+    const report = <ReportPicture src={url} />;
+    if (!lookRef)
+      return (
+        <>
+          {report}
+          {img}
+        </>
+      );
+    // The look gets the image itself (`--image`) and its fit, so it can use
+    // the image as a mask or background.
+    return (
+      <LookView
+        lookRef={lookRef}
+        own={{
+          template: layer.config.template as string | undefined,
+          css: layer.config.css as string | undefined,
+        }}
+        name={layer.name}
+        style={
+          {
+            '--image': `url(${JSON.stringify(url)})`,
+            '--image-size': imageFitSize(objectFit),
+          } as CSSProperties
+        }
+      >
+        {report}
+        {img}
+      </LookView>
     );
   }
   if (layer.kind === 'video') {
@@ -423,12 +657,31 @@ function LayerContent({
   if (layer.kind === 'feed') {
     return <FeedLayer layer={layer} mode={mode} />;
   }
+  if (layer.kind === 'cutout') {
+    // Nothing of its own: the layers below are see-through here. The box
+    // fills the frame's inside, where CutoutFrame measures the hole; the
+    // editor outlines it so it can be found.
+    return (
+      <div
+        data-cutout-inside=""
+        style={{
+          width: '100%',
+          height: '100%',
+          boxSizing: 'border-box',
+          ...(mode === 'editor'
+            ? { border: '2px dashed rgba(160, 160, 160, 0.8)' }
+            : {}),
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
   if (layer.kind === 'frame') {
-    const url =
-      layer.config.mode === 'image' ? resolveAssetUrl(layer, assets) : null;
-    if (layer.config.mode === 'image' && !url)
+    const { ref, own } = frameLookOf(layer);
+    // The 9-slice look without its image draws nothing: show the placeholder.
+    if (ref.id === FRAME_LOOK_IDS.image && !ref.vars?.image)
       return <Placeholder text={t('stack.noFrameImage')} mode={mode} />;
-    return <div style={frameStyle(layer.config, url)} />;
+    return <LookView lookRef={ref} own={own} name={layer.name} />;
   }
   const url = (layer.config.url as string | undefined) ?? '';
   if (!url) return <Placeholder text={t('stack.noUrl')} mode={mode} />;
@@ -473,7 +726,12 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
     weight?: number | string;
     align?: 'left' | 'center' | 'right';
     allowHtml?: boolean;
+    template?: string;
+    css?: string;
   };
+  // A text look (themes plan phase 7) sets font, colour and weight on its
+  // root, the element's own fields as its values; the text inherits them.
+  const lookRef = useMemo(() => textLookRef(layer.config), [layer.config]);
   // '%' sizes the text in percent of the layer's own height (container query
   // units against a wrapper), so it scales when the layer — or the group it
   // is sized in percent of — is resized.
@@ -483,10 +741,14 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
   const style: CSSProperties = {
     width: '100%',
     height: '100%',
-    fontFamily: cfg.fontFamily ?? 'inherit',
+    ...(lookRef
+      ? {}
+      : {
+          fontFamily: cfg.fontFamily ?? 'inherit',
+          color: cfg.color ?? '#ffffff',
+          fontWeight: cfg.weight ?? 'normal',
+        }),
     fontSize: size === null ? 16 : relative ? `${size}cqh` : `${size}px`,
-    color: cfg.color ?? '#ffffff',
-    fontWeight: cfg.weight ?? 'normal',
     textAlign: cfg.align ?? 'left',
     pointerEvents: 'none',
     display: 'flex',
@@ -510,8 +772,19 @@ function TextLayer({ layer }: { layer: ComposeLayerRecord }) {
   ) : (
     <div style={style}>{content}</div>
   );
-  if (!relative) return inner;
-  return <div style={TEXT_CONTAINER}>{inner}</div>;
+  const styled = lookRef ? (
+    <LookView
+      lookRef={lookRef}
+      own={{ template: cfg.template, css: cfg.css }}
+      name={layer.name}
+    >
+      {inner}
+    </LookView>
+  ) : (
+    inner
+  );
+  if (!relative) return styled;
+  return <div style={TEXT_CONTAINER}>{styled}</div>;
 }
 
 /** The query container a '%' font size measures against: the layer's box. */
@@ -521,6 +794,56 @@ const TEXT_CONTAINER: CSSProperties = {
   containerType: 'size',
   pointerEvents: 'none',
 };
+
+/** A widget type's `states` (its default say on idle / changed) reported
+ *  to the element from the fields its feed draws; a look's own `State`
+ *  replaces each part (useElementState). The first fields seen are no
+ *  change. */
+function useWidgetStates(
+  states: WidgetStates | undefined,
+  fields: Record<string, unknown>
+) {
+  const sink = useContext(ElementStateContext);
+  const owner = useRef({}).current;
+  const before = useRef<Record<string, unknown> | null>(null);
+  const idleOf = states?.idle;
+  const changedOf = states?.changed;
+  useLayoutEffect(() => {
+    if (!sink) return;
+    let idle: boolean | null = null;
+    try {
+      idle = idleOf ? !!idleOf(fields) : null;
+    } catch {
+      idle = null;
+    }
+    sink.setIdle(owner, idle, true);
+  }, [sink, owner, idleOf, fields]);
+  useLayoutEffect(() => {
+    if (!sink) return;
+    sink.watchChanges(owner, !!changedOf, true);
+    if (!changedOf) {
+      before.current = null;
+      return;
+    }
+    const prev = before.current;
+    before.current = fields;
+    if (!prev || prev === fields) return;
+    let hit = false;
+    try {
+      hit = changedOf(fields, prev);
+    } catch {
+      hit = false;
+    }
+    if (hit) sink.changed(owner);
+  }, [sink, owner, changedOf, fields]);
+  useLayoutEffect(
+    () => () => {
+      sink?.setIdle(owner, null);
+      sink?.watchChanges(owner, false);
+    },
+    [sink, owner]
+  );
+}
 
 /**
  * Generic, data-shape-independent feed/template layer. Renders the data-channel
@@ -540,16 +863,36 @@ function FeedLayer({
   mode: 'editor' | 'viewer';
 }) {
   const { t } = useTranslation('compose');
-  const cfg = layer.config as { template?: string; css?: string };
+  const cfg = layer.config as {
+    template?: string;
+    css?: string;
+    look?: LookRef;
+  };
   // GLOBAL ∪ this project's fields ∪ the layer's own (later wins); in the
   // editor, a composite's demo data over them when it is on.
-  const channels = useFeedDemo(
+  const fields = useFeedDemo(
     'compose_layer',
     layer,
     useFeedFields(layer.projectId, layer.id),
     mode === 'editor'
   );
-  const template = typeof cfg.template === 'string' ? cfg.template : '';
+  // The widget type's say on idle / changed (a look's `State` replaces it).
+  const def = compositeOf('compose_layer', layer)?.def;
+  useWidgetStates(def?.states, fields);
+  // The picture it shows, for its own colours (colour sources).
+  useReportPicture(pictureOf(def, fields));
+  // A widget on a look: the look's code, its values as custom properties on
+  // the root and as `vars` in the template. Without one, the layer's code.
+  const code = useLookCode(
+    cfg.look && typeof cfg.look === 'object' ? cfg.look : undefined,
+    { template: cfg.template, css: cfg.css },
+    layer.name
+  );
+  const channels = useMemo(
+    () => (cfg.look ? { ...fields, vars: code.vars } : fields),
+    [fields, code.vars, cfg.look]
+  );
+  const template = code.template;
   const compiled = useMemo(() => compileTemplate(template), [template]);
   const rawScopeId = useId();
   const scopeId = `feed-${rawScopeId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -558,7 +901,7 @@ function FeedLayer({
   if (!compiled.render)
     return <Placeholder text={t('stack.templateSyntaxError')} />;
 
-  const css = typeof cfg.css === 'string' ? cfg.css : '';
+  const css = code.css;
   const scopedCss = css
     ? `@scope ([data-feed-scope="${scopeId}"]) {\n${css}\n}`
     : '';
@@ -566,7 +909,13 @@ function FeedLayer({
   return (
     <div
       data-feed-scope={scopeId}
-      style={{ width: '100%', height: '100%', pointerEvents: 'none' }}
+      {...code.data}
+      style={{
+        width: '100%',
+        height: '100%',
+        pointerEvents: 'none',
+        ...code.style,
+      }}
     >
       {scopedCss && <style>{scopedCss}</style>}
       <FeedErrorBoundary key={template}>
@@ -645,6 +994,9 @@ function LayerView({
    *  editor so the selection stays visible. */
   boostOpacityIds: Set<string>;
 }) {
+  // Its colour-set choice: what it wears (text and frame layers; framed kinds
+  // apply theirs in FramedContent) and what its children inherit.
+  const colours = useMemo(() => colourChoiceOf(layer.config), [layer.config]);
   // Per-layer subscription to its track-clip override: this keeps re-renders
   // localized to layers being animated; idle layers don't re-render each rAF.
   const clipOverride = useEditorStore((s) => s.composeLayerOverrides[layer.id]);
@@ -665,6 +1017,11 @@ function LayerView({
           ),
         }
       : baseStyle;
+  // …and its Visibility level (FramedContent) likewise.
+  const minOpacity =
+    mode === 'editor' && boostOpacityIds.has(layer.id)
+      ? SELECTED_MIN_OPACITY
+      : 0;
   // Layer wrappers are passive: pointer events go to the top-level capture
   // overlay (ComposeEventCapture), which hit-tests layers analytically (see
   // composeHitTest) via data-compose-layer-id. This single-owner model removes
@@ -677,24 +1034,95 @@ function LayerView({
         pointerEvents: 'none',
       }}
     >
-      <LayerContent
-        layer={layer}
-        assets={assets}
-        includeChain={includeChain}
-        mode={mode}
-      />
-      {kids.map((k) => (
-        <LayerView
-          key={k.id}
-          layer={k}
+      {canHaveFrame(layer.kind) ? (
+        // Framed kinds always render through the look root (empty without a
+        // frame), so putting a frame on or off never remounts the content —
+        // a video keeps playing. The frame is drawn inside the box.
+        layer.kind === 'cutout' ? (
+          <CutoutFrame layer={layer} minOpacity={minOpacity}>
+            <LayerContent
+              layer={layer}
+              assets={assets}
+              includeChain={includeChain}
+              mode={mode}
+            />
+          </CutoutFrame>
+        ) : (
+          <FramedContent layer={layer} minOpacity={minOpacity}>
+            <LayerContent
+              layer={layer}
+              assets={assets}
+              includeChain={includeChain}
+              mode={mode}
+            />
+          </FramedContent>
+        )
+      ) : layer.kind === 'text' || layer.kind === 'frame' ? (
+        <ElementColours choice={colours}>
+          <LayerContent
+            layer={layer}
+            assets={assets}
+            includeChain={includeChain}
+            mode={mode}
+          />
+        </ElementColours>
+      ) : (
+        <LayerContent
+          layer={layer}
           assets={assets}
           includeChain={includeChain}
-          childrenByParent={childrenByParent}
           mode={mode}
-          boostOpacityIds={boostOpacityIds}
         />
-      ))}
+      )}
+      {kids.length > 0 && (
+        // A group's (any element's) colour set is what is inside it uses.
+        <InheritColours choice={colours}>
+          <Siblings
+            list={kids}
+            assets={assets}
+            includeChain={includeChain}
+            childrenByParent={childrenByParent}
+            mode={mode}
+            boostOpacityIds={boostOpacityIds}
+          />
+        </InheritColours>
+      )}
     </div>
+  );
+}
+
+/** A sibling list, back to front. Each layer sits in a host filling the
+ *  parent's box, which masks it where cut-outs above it are (composeCutout). */
+function Siblings({
+  list,
+  ...rest
+}: {
+  list: ComposeLayerRecord[];
+  assets: AssetFile[];
+  includeChain: string[];
+  childrenByParent: Map<string | null, ComposeLayerRecord[]>;
+  mode: 'editor' | 'viewer';
+  boostOpacityIds: Set<string>;
+}) {
+  const above = cutoutsAbove(list);
+  // Re-render when a framed cut-out's measured inside changes.
+  useSyncExternalStore(subscribeCutoutInsets, cutoutInsetsVersion);
+  return (
+    <>
+      {list.map((k, i) => (
+        <div
+          key={k.id}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            ...cutoutMask(above[i], cutoutInsetsOf),
+          }}
+        >
+          <LayerView layer={k} {...rest} />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -759,6 +1187,20 @@ export function ComposeLayerStack({
     return ids;
   }, [layers, selectedId, mode]);
 
+  const sceneId =
+    layers.find((l) => l.kind === 'compose_scene')?.id ??
+    layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
+  const sceneRow = useComposeLayers().find((l) => l.id === sceneId);
+  const siblings = (
+    <Siblings
+      list={roots}
+      assets={assets}
+      includeChain={includeChain}
+      childrenByParent={childrenByParent}
+      mode={mode}
+      boostOpacityIds={boostOpacityIds}
+    />
+  );
   // The container stays pointer-transparent so empty space falls through to the
   // parent viewport (click-to-deselect). Individual layer wrappers re-enable
   // pointer events on their own bounds. Selection chrome lives on a separate
@@ -772,17 +1214,26 @@ export function ComposeLayerStack({
         pointerEvents: 'none',
       }}
     >
-      {roots.map((l) => (
-        <LayerView
-          key={l.id}
-          layer={l}
-          assets={assets}
-          includeChain={includeChain}
-          childrenByParent={childrenByParent}
-          mode={mode}
-          boostOpacityIds={boostOpacityIds}
-        />
-      ))}
+      {/* The scene's colour set (an included scene without one inherits
+          the including scene's). */}
+      <SourcePictures projectId={sceneRow?.projectId ?? layers[0]?.projectId}>
+        <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
+          {siblings}
+        </InheritColours>
+      </SourcePictures>
     </div>
   );
+}
+
+/** The picture a widget's feed fields show (its type's `picture`). */
+function pictureOf(
+  def: { picture?: (f: Record<string, unknown>) => unknown } | undefined,
+  fields: Record<string, unknown>
+): string | null {
+  try {
+    const v = def?.picture?.(fields);
+    return typeof v === 'string' && v ? v : null;
+  } catch {
+    return null;
+  }
 }

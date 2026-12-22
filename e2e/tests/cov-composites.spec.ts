@@ -1,3 +1,4 @@
+import { chooseLook, chosenLook } from '../fixtures/lookChooser';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, listNodes } from '../fixtures/seed';
 import type { APIRequestContext } from '@playwright/test';
@@ -11,8 +12,8 @@ import type { APIRequestContext } from '@playwright/test';
  *      its Trigger to a named trigger (graph head node), set the Gap (show
  *      sequencer), switch a plugin's section on and off (and the add-on
  *      settings), then Dissolve (marker gone).
- *   2. Scene: place a 3D Chat Overlay and dissolve it from the tree's
- *      right-click menu.
+ *   2. Scene: place a 3D Chat Overlay, set a transparent bubble colour with
+ *      the colour picker, and dissolve it from the tree's right-click menu.
  */
 
 type Doc = Record<string, unknown>;
@@ -139,7 +140,9 @@ test('cov-composites: place, configure and dissolve an alert', async ({
   const ext = page.locator('.vs-composite-extension-hello-wave');
   await ext.locator('.vs-composite-extension-toggle').click();
   await expect
-    .poll(async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind)
+    .poll(
+      async () => (await graphNode(request, parts.queue, 'x_hello_wave'))?.kind
+    )
     .toBe('hello_greet');
   await page.locator('select.vs-composite-setting-overrun').selectOption('cut');
   await expect
@@ -221,6 +224,22 @@ test('cov-composites: place a 3D chat overlay and dissolve it from the tree', as
     '24'
   );
 
+  // A look colour (a look value): the swatch always shows and its picker
+  // takes a transparent colour; it lands in the widget's own values.
+  await page.locator('.vs-look-var-chat-bubble').first().click();
+  const hex = page.locator('.vs-color-picker-hex');
+  await hex.fill('#11223380');
+  await hex.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(async () =>
+      // `components` comes back as a JSON string.
+      JSON.stringify(await listNodes(request, sceneId)).includes(
+        '\\"chat-bubble\\":\\"#11223380\\"'
+      )
+    )
+    .toBe(true);
+
   await page
     .locator('.vs-node-row')
     .filter({ hasText: 'Chat Overlay 3D' })
@@ -258,7 +277,7 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
   await page.locator('.vs-compose-scene-row').first().click();
 
   /** Place a widget from the palette; resolves to its marker's parts. */
-  async function placeWidget(label: string, type: string) {
+  async function placeWidget(label: string | RegExp, type: string) {
     const before = new Set(
       (await layersOf(request, composeSceneId)).map((l) => l.id)
     );
@@ -380,17 +399,53 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
     .toBe(true);
   await expect(page.getByText('PixelPanda').first()).toBeVisible();
 
-  // Template: another look, then the code editor.
-  await page
-    .locator('select.vs-composite-setting-template')
-    .selectOption('ticker');
+  // Look: another built-in look, a value of its own, then own code.
+  const cfg = async () =>
+    ((await recentRoot())?.config ?? {}) as {
+      look?: { id: string | null; vars?: Doc };
+      css?: string;
+    };
+  await chooseLook(page, '.vs-widget-look', 'Ticker');
   await expect
-    .poll(async () =>
-      String(((await recentRoot())?.config as Doc | undefined)?.template)
+    .poll(async () => (await cfg()).look?.id)
+    .toBe('builtin:recent_events.ticker');
+  const gap = page.locator('.vs-look-var-w-gap');
+  await gap.fill('14');
+  await gap.blur();
+  await expect
+    .poll(async () => (await cfg()).look?.vars?.['w-gap'])
+    .toBe('14px');
+  await page.locator('.vs-widget-edit-code').click();
+  await expect.poll(async () => (await cfg()).look?.id).toBeNull();
+  await expect(page.locator('.vs-widget-css')).toHaveValue(/var\(--w-accent\)/);
+
+  // Latest event: another kind swaps the source; the default title follows.
+  const latest = await placeWidget(/^Latest Event/, 'latest_event');
+  await page.locator('select.vs-composite-setting-event').selectOption('bits');
+  await expect
+    .poll(async () => {
+      const src = await graphNode(request, latest.flow, 'src');
+      const sd = await graphNode(request, latest.flow, 'sd');
+      return [
+        src?.kind,
+        (src?.defaultConfig as Doc)?.currencyKind,
+        (sd?.defaultConfig as Doc)?.title,
+      ];
+    })
+    .toEqual(['overlive_redemption', 'bits', 'Latest cheer']);
+  await page.locator('.vs-composite-demo').click();
+  await expect(page.getByText('captain_cozy').first()).toBeVisible();
+
+  // Top supporter: the #1 only, with their total.
+  const one = await placeWidget(/^Top Supporter(?!s)/, 'top_supporter');
+  await page.locator('select.vs-composite-setting-metric').selectOption('tip');
+  await expect
+    .poll(
+      async () =>
+        ((await graphNode(request, one.flow, 'sd'))?.defaultConfig as Doc)
+          ?.title
     )
-    .toContain('className="item"');
-  await page.locator('.vs-composite-template-code').click();
-  await expect(page.locator('.vs-composite-template-css')).toHaveValue(
-    /--w-accent/
-  );
+    .toBe('Top tipper');
+  await page.locator('.vs-composite-demo').click();
+  await expect(page.getByText('2500').first()).toBeVisible();
 });

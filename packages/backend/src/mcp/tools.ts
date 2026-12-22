@@ -77,7 +77,8 @@ export function isToolMediaResult(x: unknown): x is ToolMediaResult {
 
 const SCENE_NODE_KINDS =
   'avatar, model, light, camera, group, particle, billboard, video, audio, text_troika, text_canvas, feed';
-const LAYER_KINDS = 'image, video, audio, browser, text, feed, frame, group';
+const LAYER_KINDS =
+  'image, video, audio, browser, text, feed, frame, cutout, group';
 
 /** Canonical shapes for the scene-node `components` bag (flat fields). Surfaced
  *  via lookup_component_schema so create/update_scene_node descriptions stay lean. */
@@ -542,12 +543,19 @@ export function buildToolSpecs(): ToolSpec[] {
         'wants a large slice like 100–130, a thin rule wants ~15–30) and give the element enough ' +
         'border-width/padding for the art to show; use `round`/`repeat` for tiling edges, `stretch` for a ' +
         'single corner frame. render_feed_template lets you preview the result before applying.\n' +
-        'A "frame" layer draws only a frame around its box. config.mode "css" (default): config.style one of ' +
-        'solid, dashed, double, glow, gradient (config.color, config.color2 for the gradient, config.thickness ' +
-        'px, config.radius px) or custom (config.css: CSS declarations for the box, e.g. "border: 6px solid ' +
-        '#fff; border-radius: 12px"). config.mode "image": a 9-slice image from assetId with config.slice ' +
-        '[top, right, bottom, left] px of the image, config.width px drawn, config.repeat stretch|repeat|round|' +
-        'space, config.fill to draw the middle.',
+        'A "frame" layer draws only a frame around its box, through a look: config.look = { id, vars } with id ' +
+        'one of builtin:frame.solid, .dashed, .double, .glow, .gradient (vars color, color2, thickness, radius) or ' +
+        'builtin:frame.image (vars image = an asset id, slice "T R B L", width, repeat stretch|repeat|round|space, ' +
+        'fill true/false); id null = own code in config.css (`:scope` is the box) and optional config.template. ' +
+        'The older config.mode / config.style shape is still read. Image, video, camera_view, browser, feed and cutout ' +
+        'layers can carry a frame of their own in config.frame (same { id, vars } shape; null = none). A feed ' +
+        'layer placed as a widget renders config.look the same way (its config.template / config.css are only ' +
+        'used when look.id is null). A "text" layer can take a text look in config.look: builtin:text.plain, ' +
+        '.outline, .shadow, .pill, .banner (vars font, color, weight, letter-spacing, line-height, uppercase, ' +
+        'outline-width, outline-color, shadow-x, shadow-y, shadow-blur, shadow-color, background, padding, radius); ' +
+        'its own config.fontFamily / color / weight override the look; no config.look = drawn as before looks. ' +
+        'A "cutout" layer draws nothing itself and makes the layers below it (same parent) see-through across ' +
+        'its box, so a game capture in OBS shows through; give it a window in config.frame (same { id, vars } shape).',
       inputShape: {
         composeSceneId: z.string(),
         name: z.string(),
@@ -1263,7 +1271,9 @@ export function buildToolSpecs(): ToolSpec[] {
         'Select an entity in the user’s editor so its properties open and it is highlighted. ' +
         'entityKind: "scene_node" (Scene tab), "compose_layer" or "compose_scene" (Compose tab), ' +
         '"scene" (the 3D scene), or "behavior" (a behavior by its id). Helpful to show the user what ' +
-        'you just created or are talking about. For a camera effect use ui_select_camera_effect.',
+        'you just created or are talking about. For a camera effect use ui_select_camera_effect. ' +
+        'To select several scene nodes or several compose layers at once, pass `ids` (one kind; the ' +
+        'last one is shown in Properties) instead of `id`.',
       inputShape: {
         sessionId: z.string(),
         entityKind: z.enum([
@@ -1273,13 +1283,32 @@ export function buildToolSpecs(): ToolSpec[] {
           'scene',
           'behavior',
         ]),
-        id: z.string(),
+        id: z.string().optional(),
+        ids: z.array(z.string()).optional(),
       },
-      handler: (c, a) =>
-        c.post('/api/ui-actions', {
+      handler: (c, a) => {
+        const ids = Array.isArray(a.ids) ? (a.ids as string[]) : undefined;
+        if (!a.id && !ids?.length)
+          throw new Error('ui_select_entity needs `id` or `ids`');
+        if (
+          ids &&
+          ids.length > 1 &&
+          a.entityKind !== 'scene_node' &&
+          a.entityKind !== 'compose_layer'
+        )
+          throw new Error(
+            'several ids are only for scene_node or compose_layer'
+          );
+        return c.post('/api/ui-actions', {
           sessionId: a.sessionId,
-          action: { type: 'select_entity', entityKind: a.entityKind, id: a.id },
-        }),
+          action: {
+            type: 'select_entity',
+            entityKind: a.entityKind,
+            id: a.id ?? ids![ids!.length - 1],
+            ...(ids ? { ids } : {}),
+          },
+        });
+      },
     },
     {
       name: 'ui_select_camera_effect',

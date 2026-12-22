@@ -84,7 +84,7 @@ Transport is folded **into** the type. The old `PortKind` / `PortDecl.kind` / `p
 
 ## Node Registry — `signal/registry.ts`
 
-`NODE_REGISTRY` maps kind string → node class. All 143 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
+`NODE_REGISTRY` maps kind string → node class. All 145 built-in node kinds are registered here. `getAllNodeKindMeta()` returns per-port `{name, resolved, typeTag, transport}` + `dynamic` flag and display metadata for each kind — this drives the UI node palette.
 
 To register a node: import the class and add it to the registry (and, if it has dynamic or non-trivial ports, add its `inferPorts` entry to `INFER_BY_KIND` in `infer_nodes.ts`).
 
@@ -150,6 +150,8 @@ Organized by role:
 | `multiply` | Scalar `a × b`. Used by breathing to derive the counter-rotated amplitude (`amp × -1`). |
 | `math` ("Math") | `a`, `b`, `op` → `value`. `op` is `add` / `subtract` / `multiply` / `divide` / `min` / `max` (anything else adds). An unset operand counts as 0; divide by 0 gives 0 (so a downstream variable never stores a non-JSON value). Numeric strings count as numbers. |
 | `clamp` | `value`, `min`, `max` → `value`. An empty bound leaves that side open. |
+| `smooth` ("Smooth", tag math, `nodes/smooth.ts`) | `value` (Any), `time` (Float, seconds to reach 95 %) → `value`. Numbers ease exponentially; colours ease in OKLab (shared `parseColor` / `convertColor` / `toHex`); other values pass through. Time-based on `performance.now()` per pull, so it moves only when pulled — pull it from a writer fired by a Clock. Used to fade light colour / brightness ([looks.md](looks.md#colour-sets-on-the-backend-wip)). |
+| `colour_set_colour` ("Colour Set Colour", tag input, `nodes/colour_set.ts`) | `name` (String) → `colour` (String `#rrggbb`, alpha dropped); event out `changed`, fired when the colour changes and once at start. A colour of the project's **default** colour set (`defaultSetColours` in `backend/src/pictures/setColours.ts`); reads the injected `_projectId`, so it works in Logic and behaviour graphs. See [looks.md](looks.md#colour-sets-on-the-backend-wip). |
 | `step_lookup` ("Step Lookup") | `x`, `steps` (Any: `[{ at, value }, …]` or its JSON text, any order), `below` (default 1) → `value`: the value of the highest step whose `at` `x` has reached, else `below`. |
 | `date_time` ("Date / Time") | `text` → `seconds` (epoch; 0 if invalid), `fromNow` (seconds until then, negative once past), `valid`. A time of day (`20:00`, `20:00:30`) means its next occurrence; anything `Date.parse` accepts means that moment. Parsing is `parseDateTime` in `@vspark/shared/variables` (shared with the editor's countdown Start button). |
 | `log` | Debug node: on the `trigger` event path, prints the event payload plus every value wired into its `inputs` **list** port (Any) to the backend console, in connection order. Optional `label` value port / `config.label` prefixes log lines. **Breaking change:** its value-input port was renamed from `input` (single Any) to `inputs` (Any list) — saved graphs wired into the old `input` port need re-wiring. |
@@ -271,6 +273,11 @@ its timer until it expires (no behavior template uses one).
 **Context injected by `LogicManager`** — besides `_projectId`, every node's config
 carries `_logicId` (the graph's id); `logic_id` reads it.
 
+**Context in behaviour graphs** — since commit `e96d31b5` (`feature/backend-picture-colours`),
+`behaviorContextConfig` in `behaviors/storedGraph.ts` also gives every node `_projectId`,
+looked up from the `scene_node` replica (undefined when there is no mesh, e.g. in tests),
+so project-scoped nodes such as `colour_set_colour` work in behaviour graphs too.
+
 ### Config/context
 | Kind | Description |
 |------|-------------|
@@ -323,6 +330,10 @@ Phase 1 of the signal-graph expansion (stream-overlay flows: chat billboards, et
 Phase 2 (branch `feature/signal-graph-nodes-v2`) landed both architecture changes big-bang: the class-instance/decorator node model and edge-time structural inference. The mechanics are documented above under [Node model](#node-model--class-instance--decorator-phase-2), [Runtime](#runtime--signalenginets), and [Edge-time type inference](#edge-time-type-inference--inferencets--signal_typests--infer_nodests). Verification: the whole monorepo type-checks clean; the engine canary loads all four pipeline graphs (VMC / breathing / mediapipe / lipsync) with **0 dropped edges**.
 
 **Frontend** (`SignalGraphCanvas`): builds an `InferGraph` **mirror** from the descriptor using the same shared inference, so it renders RESOLVED/dynamic ports (`pack_event` grows named-field slots, `unpack_event` grows per-field outputs live), validates drags via `mirror.tryAddEdge` (rejections surface in a transient banner), and derives edge transport from the resolved types. `NodePortMeta` consumers moved from `type`/`portKind` to `typeTag`/`transport`. `pack_event` has an on-card named-field editor (add/remove). `SignalNodeCard` / `NodePalette` updated.
+
+**Wire selection and removal** (branch `feature/graph-wire-panel`, 2026-12-22): `FlashEdge` (`components/editor/signal/FlashEdge.tsx`) draws a selected wire thicker (3.5 px), solid, with a white glow; before this a selected wire looked the same as an unselected one, so removing it was not discoverable (user report, 2026-12-22). `SignalGraphCanvas` publishes the selected wire to the editor store as `selectedGraphWire` (`{graphId, edge, fromLabel, toLabel, writable}`), cleared on graph switch and on unmount. On the Logic tab, `PropertiesPanel` shows `GraphWireProperties` (`components/editor/signal/GraphWireProperties.tsx`) for it: both ends, plus a "Remove wire" button (`vs-graph-wire-remove`, calls `commitGraphEdgeDelete`) when the graph is writable. Delete/Backspace on the canvas still removes a selected wire too. Strings: `signalGraph` namespace `wire.*`; help: `logic.md` `{#nodes}`. Tests: `packages/frontend/test/graphWires.test.tsx`, `e2e/tests/cov-graph-wires.spec.ts`.
+
+**Property path combo box** (same branch; user request 2026-12-22): the `paramPath` static input on Set Object Property / Set Layer Property cards is an input + datalist combo box (`vs-graph-param-path`, commits on blur / Enter; free text is still accepted). It suggests the param-path registry's paths for the node's target kind; when a target entity is picked on the card (`targetId` static, not wired), only the paths for that entity's kind, via `paramPathsFor` — see [paramPaths.md](paramPaths.md).
 
 **New / rewritten nodes** (see the node-kind tables above): `pack_event`, `queue_events`, and the `unpack_event` rewrite.
 

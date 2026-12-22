@@ -16,7 +16,39 @@ A preset payload (`format: 'vspark.preset.v2'`) is rooted at either a scene node
 Track clips carry their **event/marker lane** as well as scalar lanes/keyframes: `serialize.ts`'s `serializeClipEvents()` emits an `events` array per clip (each: `presetId`, `t`, `action`, `targetKind`, `targetPresetId` remapped through the same `realToPreset` map as lanes, `payload`); `deserialize.ts` premints event presetIds and carries the events into the clip document it commits (resolving `targetPresetId` via `resolveId`). See [track-clips.md](track-clips.md).
 - **Assets** — referenced files (avatar GLB, animation clip sources, etc.) are listed in an `assets[]` array. With `embedAssets: true` the file bytes are base64-inlined; without, only the SHA-256 hash + original path are recorded, and import attempts to match an existing asset by hash. See `presets/assets.ts`.
 
-`exportedFrom: { projectId, rootSceneNodeId, rootId }` is audit-trail metadata and is **deliberately excluded from id substitution** (replacing the source rootId with a placeholder would be misleading; the field is never read on import). See `fd6e6cb`.
+`exportedFrom: { projectId, rootSceneNodeId, rootId, rootIds? }` is audit-trail metadata and is **deliberately excluded from id substitution** (replacing the source rootId with a placeholder would be misleading; the field is never read on import). See `fd6e6cb`.
+
+## Several roots in one preset
+
+Step 5 of [plans/multi-select.md](../plans/multi-select.md). A preset can be made from
+several elements of one kind (several scene nodes, or several compose layers). The
+format stays `vspark.preset.v2`: each root becomes one top-level entry (an entry
+without `parentPresetId`) in the node / layer list. **Decided** (user, 2026-12-17): no
+v3 and no mixed 3D/2D presets.
+
+- **Serialize** ([presets/serialize.ts](../../packages/backend/src/presets/serialize.ts)).
+  `serializeSceneNodeSubtree` / `serializeComposeLayerSubtree` take one root id or a
+  list (duplicates dropped). `subtreesOf(roots, descendants)` drops roots that sit
+  inside another selected root, so they come along once with their ancestor. With more
+  than one remaining root, `exportedFrom.rootIds` lists them; with one, the payload is
+  as before. A single `compose_scene` root still takes the whole-scene path. Compose
+  layer order is kept (covered by a test).
+- **Routes** ([routes/presets.ts](../../packages/backend/src/routes/presets.ts)).
+  Create and serialize accept `rootIds: string[]` beside `rootId`, read through
+  `rootsOf(body)`. In `@vspark/shared` `schema.ts`, `rootId` is optional with a refine
+  requiring `rootId` or a non-empty `rootIds`; `exportedFrom.rootIds` is optional.
+- **Instantiate** ([presets/deserialize.ts](../../packages/backend/src/presets/deserialize.ts)).
+  The result carries `rootIds` — every new top-level element, in the preset's order —
+  beside `rootId`. Sibling compose roots get their own order keys from the existing
+  relative-order pass.
+- **Frontend.** `api.createPreset` / `api.serializePreset` accept several ids. The
+  Preset Library's Save (title "Save the selected nodes or layers as one preset") and
+  copy use `elementRoots(state)` from `store/listSelection.ts`
+  ([frontend.md](frontend.md#multi-selection--storelistselectionts)). Clipboard and
+  drag paths: [clipboard.md](clipboard.md), [scene-graph.md](scene-graph.md#selecting-several-nodes),
+  [compose.md](compose.md#selecting-several-layers).
+- **Tests.** `packages/backend/test/api.presets.test.ts` (multi-root, nested root
+  skipped, layer order kept); `e2e/tests/cov-multi-copy.spec.ts`.
 
 ## Built-in presets (shipped, read-only)
 
@@ -89,11 +121,11 @@ Placeholders that don't match (e.g. a Twitch account id referenced from inside a
 | Method + path | Purpose |
 |---|---|
 | `GET    /api/projects/:projectId/presets` | List preset summaries for a project. |
-| `POST   /api/projects/:projectId/presets` | Save a serialised subtree as a named preset (body: `{ name, description?, rootKind, rootId, embedAssets? }`). |
+| `POST   /api/projects/:projectId/presets` | Save a serialised subtree as a named preset (body: `{ name, description?, rootKind, rootId \| rootIds, embedAssets? }`). |
 | `GET    /api/presets/:id` | Fetch a single preset with full `payload`. |
 | `DELETE /api/presets/:id` | Drop a preset row. |
-| `POST   /api/presets/serialize` | Stateless: serialise a subtree, return the payload without saving (used by clipboard copy paths). |
-| `POST   /api/presets/instantiate` | Insert payload into a target project (body: `{ payload, projectId, rootSceneNodeId? \| rootComposeSceneId?, parentId?, boneAttachment? }`). Returns the newly minted root id. Accepts both `vspark.preset.v1` and `v2`. |
+| `POST   /api/presets/serialize` | Stateless: serialise a subtree, return the payload without saving (used by clipboard copy paths). Takes `rootId` or `rootIds`. |
+| `POST   /api/presets/instantiate` | Insert payload into a target project (body: `{ payload, projectId, rootSceneNodeId? \| rootComposeSceneId?, parentId?, boneAttachment? }`). Returns the newly minted root id and `rootIds` (all top-level elements). Accepts both `vspark.preset.v1` and `v2`. |
 
 **Paste-onto-bone**: `instantiate` accepts a `boneAttachment` target field. When set, the root scene node is created as a child of `parentId` (typically the VRM avatar) with that bone name, so a user can paste a sword preset onto a hand bone in the scene tree.
 
@@ -110,6 +142,30 @@ Track-clip lanes, keyframes and events are **keyed children of the clip document
 Bottom-dock drawer (one of the editor's `bottomTab` options, alongside Assets and the Timeline tab (formerly "Clips") — see `310cbaa`). Lists project presets, supports drag-drop instantiation onto the scene tree / compose tree, name + description editing, and delete. Uses thumbnails when `thumbnail_path` is set on the row.
 
 Preset payloads also flow through the clipboard for copy/paste of scene-node and compose-layer subtrees — see [clipboard.md](clipboard.md). The clipboard path serialises via `POST /api/presets/serialize`, ships the payload in a `ClipboardPayload` of kind `'scene-node'` / `'compose-layer'`, and re-instantiates on paste via `POST /api/presets/instantiate`.
+
+### Selecting several presets
+
+Multi-select step 9 (`0b348c3d`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)). Selection kind
+`preset`; ids are `<themeId>/<key>` for a theme preset, the preset id for a project
+preset, `builtin:<id>` for a built-in. Preset cards had no click action, so a plain click
+selects; Ctrl/Shift extend. The grid (`vs-preset-grid`) handles Esc / Ctrl+A / Delete
+and shows "N selected" with a help button.
+
+Card menu with several selected (theme and project cards through `ThemeSections`
+`extraMenuItems` / `onItemMenu` / `menuCount`; built-in cards, `vs-preset-builtin-card`,
+have their own `ContextMenu`):
+
+- **Use N** — instantiates them one after another over REST. **Export N** — one `.json`
+  download each. (**Decided**, user, 2026-12-19: Use all and Export all.)
+- **Add to theme** (project presets) — the theme is asked once; one `meshBatch`.
+- **Move to / Copy to**.
+- **Delete N** — confirmation once. Theme presets are removed in one batch and are
+  undoable; project presets are deleted over REST and are not undoable, which the
+  dialog says. Built-ins are selectable but never deleted.
+
+Dragging a selected card carries a `DND_PRESET` array of `PresetSource`. Help
+`presets.md` `{#select-several}` (en/de). e2e `e2e/tests/cov-preset-multiselect.spec.ts`.
 
 ## Cross-references
 

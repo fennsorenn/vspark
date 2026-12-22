@@ -1,3 +1,6 @@
+import { useTextLook3d, colorAlpha, type TextLookValues } from './textLook3d';
+import { useLookCode } from '../looks/LookView';
+import type { LookRef } from '@vspark/shared/looks';
 import {
   useRef,
   useEffect,
@@ -85,6 +88,16 @@ import {
   previewNodeTransform,
 } from '../../mesh/writes';
 import { mergedTransform } from './transformMerge';
+import {
+  applyMultiDrag,
+  selectionCentre,
+  startMultiDrag,
+  transformOf,
+  type MultiDrag,
+} from './multiTransform';
+import { meshBatch } from '../../mesh/peer';
+import { topmostIds } from '../../store/listSelection';
+import { parentIn } from '../../mesh/elementBatch';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 
 import type { AnimEntry } from '../../animRegistry';
@@ -178,6 +191,7 @@ import {
   useSceneNodeVisibleOverrides,
 } from '../../mesh/runtime';
 import { useFeedDemo } from '../../mesh/composites';
+import { useAssetUrl, useAssets } from '../../mesh/assets';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
 
@@ -2514,7 +2528,7 @@ function AvatarNode({
   // Once the avatar VRM is loaded, probe each .fbx asset in the project for its real
   // clip duration and POST an animation_clips row. The backend route upserts so this is
   // idempotent. Skips assets already registered for this node.
-  const assetsForProbe = useEditorStore((s) => s.assets);
+  const assetsForProbe = useAssets();
   useEffect(() => {
     if (!vrmLoaded || node.kind !== 'avatar') return;
     let cancelled = false;
@@ -3847,8 +3861,20 @@ function LightNode({
       }
     | undefined;
   const lightType = lc?.lightType ?? 'point';
-  const color = lc?.color ?? '#ffffff';
-  const intensity = lc?.intensity ?? 1;
+  // A graph may set the colour and brightness for now (`light.color`,
+  // `light.intensity`, e.g. a colour from the default colour set); the
+  // saved light keeps its own.
+  const live = useRuntimeOverrides('scene_node', node.id);
+  const liveColor = live?.['light.color'];
+  const liveIntensity = live?.['light.intensity'];
+  const color =
+    typeof liveColor === 'string' && liveColor
+      ? liveColor
+      : (lc?.color ?? '#ffffff');
+  const intensity =
+    typeof liveIntensity === 'number' && Number.isFinite(liveIntensity)
+      ? Math.max(0, liveIntensity)
+      : (lc?.intensity ?? 1);
   const iconColor = '#ffaa22';
 
   // Shadow casting is opt-in per light. These props are inert unless the
@@ -4484,11 +4510,7 @@ function VideoNode({
   // backend's autoplay anchor, commands and clip event lanes.
   const playback = useMediaPlayback(node.id);
   // A collection video swapped in by a command plays instead, once.
-  const swapUrl = useEditorStore((s) =>
-    playback?.sourceAssetId
-      ? (s.assets.find((a) => a.id === playback.sourceAssetId)?.url ?? null)
-      : null
-  );
+  const swapUrl = useAssetUrl(playback?.sourceAssetId);
   const src = swapUrl ?? vc.sourceUrl;
   const muted = playback?.muted ?? vc.muted;
   const volume = playback?.volume ?? vc.volume;
@@ -4910,6 +4932,105 @@ function useTextContent(node: StageObject): string {
 }
 
 /** SDF text via troika-three-text. Crisp at any distance, no HTML. */
+// ── Text looks on 3D text (themes plan phase 7) ──
+
+/** Troika draws one outline: the look's outline, else its shadow as an
+ *  offset, blurred outline. Sizes are relative to the font (a look's px at a
+ *  48 px reference size). */
+function applyTroikaLook(inst: TroikaText, look: TextLookValues | null) {
+  const pct = (v: number) => `${(v / 48) * 100}%`;
+  const t = inst as unknown as Record<string, unknown>;
+  if (look && look.outlineWidth > 0) {
+    Object.assign(t, {
+      outlineWidth: pct(look.outlineWidth),
+      outlineColor: look.outlineColor.slice(0, 7),
+      outlineOpacity: colorAlpha(look.outlineColor),
+      outlineOffsetX: 0,
+      outlineOffsetY: 0,
+      outlineBlur: 0,
+    });
+  } else if (look && colorAlpha(look.shadowColor) > 0) {
+    Object.assign(t, {
+      outlineWidth: 0,
+      outlineColor: look.shadowColor.slice(0, 7),
+      outlineOpacity: colorAlpha(look.shadowColor),
+      outlineOffsetX: pct(look.shadowX),
+      outlineOffsetY: pct(look.shadowY),
+      outlineBlur: pct(look.shadowBlur),
+    });
+  } else {
+    Object.assign(t, {
+      outlineWidth: 0,
+      outlineOpacity: 1,
+      outlineOffsetX: 0,
+      outlineOffsetY: 0,
+      outlineBlur: 0,
+    });
+  }
+}
+
+function canvasFont(look: TextLookValues, size: number): string {
+  const family = look.font === 'inherit' ? 'sans-serif' : look.font;
+  return `${look.weight} ${size}px ${family}`;
+}
+
+/** The look's panel: its background over the whole canvas. */
+function paintLookPanel(
+  ctx: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  look: TextLookValues
+) {
+  if (colorAlpha(look.background) === 0) return;
+  ctx.fillStyle = look.background;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, look.radius);
+  ctx.fill();
+}
+
+/** A line with the look's shadow and outline under the fill. */
+function drawLookText(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  x: number,
+  y: number,
+  look: TextLookValues
+) {
+  ctx.save();
+  if (colorAlpha(look.shadowColor) > 0) {
+    ctx.shadowColor = look.shadowColor;
+    ctx.shadowOffsetX = look.shadowX;
+    ctx.shadowOffsetY = look.shadowY;
+    ctx.shadowBlur = look.shadowBlur;
+  }
+  if (look.outlineWidth > 0) {
+    ctx.lineWidth = look.outlineWidth * 2;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = look.outlineColor;
+    ctx.strokeText(line, x, y);
+    // The shadow once, under the outline.
+    ctx.shadowColor = 'transparent';
+  }
+  ctx.fillText(line, x, y);
+  ctx.restore();
+}
+
+/** The off-DOM host of rich (HTML) text, styled as the look. */
+function styleHostWithLook(host: HTMLDivElement, look: TextLookValues) {
+  if (look.font !== 'inherit') host.style.fontFamily = look.font;
+  host.style.fontWeight = look.weight;
+  if (look.letterSpacing) host.style.letterSpacing = `${look.letterSpacing}px`;
+  if (look.uppercase) host.style.textTransform = 'uppercase';
+  host.style.background = look.background;
+  host.style.borderRadius = `${look.radius}px`;
+  if (colorAlpha(look.shadowColor) > 0)
+    host.style.textShadow = `${look.shadowX}px ${look.shadowY}px ${look.shadowBlur}px ${look.shadowColor}`;
+  if (look.outlineWidth > 0)
+    host.style.setProperty(
+      '-webkit-text-stroke',
+      `${look.outlineWidth}px ${look.outlineColor}`
+    );
+}
+
 function TextTroikaNode({ node }: { node: StageObject }) {
   const outerRef = useRef<THREE.Group>(null);
   const billboardRef = useRef<THREE.Group>(null);
@@ -4925,6 +5046,7 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     maxWidth?: number;
     billboard?: boolean;
   };
+  const look = useTextLook3d(node);
   const camera = useThree((s) => s.camera);
 
   // Create the troika Text mesh once and attach into the group.
@@ -4945,7 +5067,8 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     if (!inst) return;
     inst.text = content;
     inst.fontSize = cfg.fontSize ?? 0.2;
-    inst.color = cfg.color ?? '#ffffff';
+    inst.color = look?.color ?? cfg.color ?? '#ffffff';
+    applyTroikaLook(inst, look);
     inst.anchorX = cfg.anchorX ?? 'center';
     inst.anchorY = cfg.anchorY ?? 'middle';
     // 0 (or missing) = no wrap. The property panel uses 0 to mean "infinite"
@@ -4959,6 +5082,7 @@ function TextTroikaNode({ node }: { node: StageObject }) {
     cfg.anchorX,
     cfg.anchorY,
     cfg.maxWidth,
+    look,
   ]);
 
   useFrame(() => {
@@ -5002,6 +5126,7 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     height?: number;
     billboard?: boolean;
   };
+  const look = useTextLook3d(node);
   const planeW = cfg.width ?? 2;
   const planeH = cfg.height ?? 0.5;
   const camera = useThree((s) => s.camera);
@@ -5030,8 +5155,9 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     if (!canvas || !tex) return;
     let cancelled = false;
     const fontSize = cfg.fontSize ?? 48;
-    const color = cfg.color ?? '#ffffff';
+    const color = look?.color ?? cfg.color ?? '#ffffff';
     const padding = cfg.padding ?? 16;
+    const shown = look?.uppercase ? content.toUpperCase() : content;
     const draw = async () => {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
@@ -5050,6 +5176,7 @@ function TextCanvasNode({ node }: { node: StageObject }) {
         host.style.fontSize = `${fontSize}px`;
         host.style.lineHeight = '1.2';
         host.style.wordBreak = 'break-word';
+        if (look) styleHostWithLook(host, look);
         host.innerHTML = safe;
         document.body.appendChild(host);
         try {
@@ -5095,12 +5222,16 @@ function TextCanvasNode({ node }: { node: StageObject }) {
           document.body.removeChild(host);
         }
       } else {
+        if (look) paintLookPanel(ctx, canvas, look);
         ctx.fillStyle = color;
-        ctx.font = `${fontSize}px sans-serif`;
+        ctx.font = look
+          ? canvasFont(look, fontSize)
+          : `${fontSize}px sans-serif`;
+        if (look?.letterSpacing) ctx.letterSpacing = `${look.letterSpacing}px`;
         ctx.textBaseline = 'top';
         // Naive word-wrap; good enough for short overlay text.
         const maxWidth = canvas.width - padding * 2;
-        const words = content.split(/\s+/);
+        const words = shown.split(/\s+/);
         const lines: string[] = [];
         let line = '';
         for (const w of words) {
@@ -5113,7 +5244,8 @@ function TextCanvasNode({ node }: { node: StageObject }) {
         if (line) lines.push(line);
         let y = padding;
         for (const l of lines) {
-          ctx.fillText(l, padding, y);
+          if (look) drawLookText(ctx, l, padding, y, look);
+          else ctx.fillText(l, padding, y);
           y += fontSize * 1.2;
         }
         tex.needsUpdate = true;
@@ -5123,7 +5255,7 @@ function TextCanvasNode({ node }: { node: StageObject }) {
     return () => {
       cancelled = true;
     };
-  }, [content, cfg.fontSize, cfg.color, cfg.padding, cfg.allowHtml]);
+  }, [content, cfg.fontSize, cfg.color, cfg.padding, cfg.allowHtml, look]);
 
   useFrame(() => {
     if (cfg.billboard && billboardRef.current) {
@@ -5181,6 +5313,7 @@ function FeedCanvasNode({
   const cfg = (node.components?.feed ?? {}) as {
     template?: string;
     css?: string;
+    look?: LookRef;
     width?: number;
     height?: number;
     padding?: number;
@@ -5190,18 +5323,28 @@ function FeedCanvasNode({
   };
   const planeW = cfg.width ?? 2;
   const planeH = cfg.height ?? 1.2;
-  const template = typeof cfg.template === 'string' ? cfg.template : '';
-  const css = typeof cfg.css === 'string' ? cfg.css : '';
+  // A widget on a look: the look's code and values (see the 2D FeedLayer).
+  const code = useLookCode(
+    cfg.look && typeof cfg.look === 'object' ? cfg.look : undefined,
+    { template: cfg.template, css: cfg.css },
+    node.name
+  );
+  const template = code.template;
+  const css = code.css;
   const compiled = useMemo(() => compileTemplate(template), [template]);
 
   // Fields visible to this node: GLOBAL ∪ its project's ∪ its own id (later
   // wins), mirroring the 2D feed layer's consumer-by-identity model; in the
   // editor, a composite's demo data over them when it is on.
-  const channels = useFeedDemo(
+  const fields = useFeedDemo(
     'scene_node',
     node,
     useFeedFields(node.projectId, node.id),
     !viewerMode
+  );
+  const channels = useMemo(
+    () => (cfg.look ? { ...fields, vars: code.vars } : fields),
+    [fields, code.vars, cfg.look]
   );
   const scopeId = useMemo(
     () => `feed3d-${node.id.replace(/[^a-zA-Z0-9_-]/g, '')}`,
@@ -5268,6 +5411,16 @@ function FeedCanvasNode({
     host.style.fontSize = `${fontSize}px`;
     host.style.padding = `${padding}px`;
     host.style.boxSizing = 'border-box';
+    // The look's values as custom properties on the host (the scope root).
+    for (const prop of Array.from(host.style))
+      if (prop.startsWith('--') && !(prop in code.style))
+        host.style.removeProperty(prop);
+    for (const [k, v] of Object.entries(code.style))
+      host.style.setProperty(k, String(v));
+    for (const a of Array.from(host.attributes))
+      if (a.name.startsWith('data-') && a.name !== 'data-feed-scope')
+        host.removeAttribute(a.name);
+    for (const [k, v] of Object.entries(code.data)) host.setAttribute(k, v);
 
     const draw = async () => {
       const ctx = canvas.getContext('2d');
@@ -5339,6 +5492,8 @@ function FeedCanvasNode({
     cfg.color,
     cfg.fontSize,
     cfg.padding,
+    code.style,
+    code.data,
   ]);
 
   // Register the node's group so it's selectable and the transform gizmo can
@@ -6023,7 +6178,110 @@ export function SceneNodes({
   );
 }
 
-function TransformGizmo({
+function TransformGizmo(props: {
+  mode: GizmoMode;
+  orbitRef: React.RefObject<any>;
+}) {
+  // Several nodes selected (the primary among them): one shared gizmo at
+  // their centre (multi-select step 7).
+  const multi = useEditorStore((s) => {
+    const ids = s.selections.scene_node?.ids;
+    return ids && ids.length > 1 && ids.includes(s.selectedNodeId ?? '')
+      ? ids
+      : null;
+  });
+  return multi ? (
+    <MultiTransformGizmo ids={multi} {...props} />
+  ) : (
+    <SingleTransformGizmo {...props} />
+  );
+}
+
+/** The gizmo for several selected nodes: it sits on a pivot at the centre of
+ *  the topmost selected nodes (a node inside another selected one moves with
+ *  it), the drag is applied to each around that centre, and the release
+ *  commits every node's transform as ONE undo step. */
+function MultiTransformGizmo({
+  ids,
+  mode,
+  orbitRef,
+}: {
+  ids: readonly string[];
+  mode: GizmoMode;
+  orbitRef: React.RefObject<any>;
+}) {
+  const [pivot, setPivot] = useState<THREE.Group | null>(null);
+  const dragRef = useRef<MultiDrag | null>(null);
+  const lastPreviewAtRef = useRef(0);
+  const rootIds = useMemo(() => topmostIds(ids, parentIn('scene_node')), [ids]);
+  // Looked up when used: a node's group can remount.
+  const targets = () =>
+    rootIds
+      .map((id) => ({ id, group: getNodeGroup(id) }))
+      .filter((t): t is { id: string; group: THREE.Group } => t.group != null);
+
+  // Follow the selection's centre while nothing is dragged (undo, other
+  // tabs and the panels move the nodes too).
+  useFrame(() => {
+    if (!pivot || dragRef.current) return;
+    selectionCentre(
+      targets().map((t) => t.group),
+      pivot.position
+    );
+    pivot.quaternion.identity();
+    pivot.scale.set(1, 1, 1);
+  });
+
+  const onChange = () => {
+    const drag = dragRef.current;
+    if (!drag || !pivot) return;
+    applyMultiDrag(drag, pivot);
+    const now = performance.now();
+    if (now - lastPreviewAtRef.current < 33) return;
+    lastPreviewAtRef.current = now;
+    for (const it of drag.items)
+      previewNodeTransform(it.id, transformOf(it.group));
+  };
+
+  const onEnd = () => {
+    if (orbitRef.current) orbitRef.current.enabled = true;
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag) return;
+    const nodes = new Map(sceneNodesNow().map((n) => [n.id, n]));
+    meshBatch(() => {
+      for (const it of drag.items) {
+        const node = nodes.get(it.id);
+        if (!node) continue;
+        commitNodePath(
+          node.id,
+          'components.transform',
+          mergedTransform(node, transformOf(it.group))
+        );
+      }
+    });
+  };
+
+  return (
+    <>
+      <group ref={setPivot} />
+      {pivot && rootIds.length > 0 && (
+        <TransformControls
+          object={pivot}
+          mode={mode}
+          onMouseDown={() => {
+            if (orbitRef.current) orbitRef.current.enabled = false;
+            if (pivot) dragRef.current = startMultiDrag(pivot, targets());
+          }}
+          onObjectChange={onChange}
+          onMouseUp={onEnd}
+        />
+      )}
+    </>
+  );
+}
+
+function SingleTransformGizmo({
   mode,
   orbitRef,
 }: {

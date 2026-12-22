@@ -1,4 +1,5 @@
 import type { Live2dBundleReport, Live2dFileRef } from '@vspark/shared/live2d';
+import { guessAssetKind } from '../assetKind';
 import { itemsOf, type IdMap } from '@vspark/shared/idMap';
 import { toGraphDescriptor } from '@vspark/shared/signal';
 
@@ -145,18 +146,6 @@ function parseAssetMetadata(
   }
 }
 
-function guessAssetKind(name: string): AssetKind {
-  // Live2D manifests carry a compound extension; match before the simple-ext logic.
-  if (name.toLowerCase().endsWith('.model3.json')) return 'live2d';
-  const ext = name.split('.').pop()?.toLowerCase() ?? '';
-  if (['fbx', 'bvh'].includes(ext)) return 'animation';
-  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif'].includes(ext))
-    return 'image';
-  if (['mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(ext)) return 'video';
-  if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext)) return 'audio';
-  return 'model';
-}
-
 export interface SceneRuntimeSettings {
   /** Broadcast Bus tick rate in Hz. Defaults to 60 when undefined. */
   broadcastTickHz?: number;
@@ -242,6 +231,8 @@ export interface AssetFile {
    *  targets, expressions). Null for non-model files. Used to populate UI
    *  lists without loading the model in the viewport. */
   metadata: import('@vspark/shared').VrmAssetMetadata | null;
+  /** The file on disk is gone (deleted outside vspark); the entry stays. */
+  missing?: boolean;
 }
 
 export interface BehaviorRecord {
@@ -271,7 +262,8 @@ export type ComposeLayerKind =
   | 'camera_view'
   | 'text'
   | 'feed'
-  | 'frame';
+  | 'frame'
+  | 'cutout';
 export type ComposeAnchorH = 'left' | 'center' | 'right';
 export type ComposeAnchorV = 'top' | 'center' | 'bottom';
 
@@ -1415,7 +1407,9 @@ export const createPreset = (
     name: string;
     description?: string;
     rootKind: string;
-    rootId: string;
+    /** One root, or several of `rootKind` (a multi-selection). */
+    rootId?: string;
+    rootIds?: string[];
     embedAssets?: boolean;
   }
 ) =>
@@ -1446,14 +1440,20 @@ export const getBuiltinPreset = (id: string) =>
 export const deletePreset = (id: string) =>
   request<void>(`/presets/${id}`, { method: 'DELETE' });
 
+/** A preset payload of one element's subtree — or of several elements of
+ *  `rootKind` (a multi-selection), each a top-level entry. */
 export const serializePreset = (
   rootKind: string,
-  rootId: string,
+  rootId: string | readonly string[],
   embedAssets?: boolean
 ) =>
   request<unknown>(`/presets/serialize`, {
     method: 'POST',
-    body: JSON.stringify({ rootKind, rootId, embedAssets }),
+    body: JSON.stringify(
+      typeof rootId === 'string'
+        ? { rootKind, rootId, embedAssets }
+        : { rootKind, rootIds: rootId, embedAssets }
+    ),
   });
 
 /** Duplicate a compose scene (layers, logic, clips) in its project. */
@@ -1476,6 +1476,8 @@ export const instantiatePreset = (
 ) =>
   request<{
     rootId: string;
+    /** Every new top-level element (several from a multi-root preset). */
+    rootIds?: string[];
     idMap: Record<string, string>;
     missingAssets: string[];
   }>(`/presets/instantiate`, {

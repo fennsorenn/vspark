@@ -26,11 +26,14 @@ import {
 } from '@vspark/shared/actions';
 import {
   COMPOSITE_EXTENSIONS,
+  PICTURE_SOURCES,
   COMPOSITE_EXTENSION_SDK,
   COMPOSITE_TYPES,
   registerCompositeExtension,
+  registerPictureSource,
   registerCompositeType,
   type CompositeExtensionDef,
+  type PictureSourceDef,
   type CompositeTypeDef,
 } from '@vspark/shared/composites';
 import type { PluginDoc } from '@vspark/shared/types';
@@ -49,6 +52,8 @@ interface SharedOutput {
   compositeTypes?: CompositeTypeDef[];
   compositePresets?: Array<{ type: string; name: string }>;
   compositeExtensions?: CompositeExtensionDef[];
+  /** Project-wide pictures colour sets can follow. Since SDK 0.2.5. */
+  pictureSources?: PictureSourceDef[];
 }
 
 /** Where plugin documents come from (the tab's replica in the app). */
@@ -117,6 +122,8 @@ async function loadOne(
   for (const def of out.compositeExtensions ?? [])
     if (!COMPOSITE_EXTENSIONS.some((e) => e.id === def.id))
       registerCompositeExtension(id, def);
+  for (const def of out.pictureSources ?? [])
+    if (!PICTURE_SOURCES[def.id]) registerPictureSource(id, def);
   for (const preset of out.compositePresets ?? []) {
     if (COMPOSITE_DEFS.some((c) => c.type === preset.type)) continue;
     registerCompositeDef(id, {

@@ -140,6 +140,99 @@ hold children.
 - A **self/descendant cycle guard** (`isSelfOrDescendant`) rejects drops that would parent a node into itself or one of its own descendants.
 - Visual feedback: distinct before / after / inside drop indicators on the target row.
 
+### Selecting several nodes
+
+Step 4 of [plans/multi-select.md](../plans/multi-select.md); the selection model
+(`selectModeOf`, the store's `selections` slice, the multi-selection Properties panel) and the shared batch
+writes in `mesh/elementBatch.ts` are in
+[frontend.md](frontend.md#multi-selection--storelistselectionts). The compose tree
+counterpart is [compose.md](compose.md#selecting-several-layers).
+
+- **Click.** Rows call the store's `select('scene_node', id, selectModeOf(e), rowOrder())`.
+  `rowOrder()` reads the `data-attach-id` of the rendered `.vs-node-row` elements, so
+  rows in collapsed branches are not part of a Shift range. Rows carry `aria-selected`.
+  **Decided** (user, 2026-12-17): a plain click on a selected row keeps it selected; there
+  is no click-to-deselect.
+- **Keys.** The tree container is focusable: Esc clears the selection, Ctrl+A selects
+  all shown nodes of the active scene.
+- **Drag.** Dragging a selected row while several are selected records them (`dragMany`
+  ref); a plain same-scene drop moves them all with `commitNodesMove(ids, parentId, bone)`
+  — the topmost selected nodes get the new `parentId` and `boneAttachment` in one
+  `meshBatch` / undo action, skipping composite parts that would leave their parent and
+  moves into a node's own subtree. As there is no stored sibling order, a before/after
+  drop of several joins the target's parent group. Ctrl-copy and cross-scene drops of a
+  selection (plan step 5) serialize it as one multi-root preset
+  ([presets.md](presets.md#several-roots-in-one-preset)), instantiate it at the target
+  and select the new `rootIds`; a cross-scene move skips composite parts and deletes the
+  originals with `commitElementsDelete` in one batch.
+- **Context menu / delete.** With several selected, the row context menu shows only
+  "Copy N nodes" (step 5, `handleCopyNodes` → clipboard), "Duplicate N nodes" (step 6)
+  and "Delete N nodes" (`sceneGraph:nodes.multi.*`, en/de). `deleteSelected` routes several
+  selected nodes through `deleteSceneNodes(ids)` in `hooks/useDeleteElement.ts`.
+- **Properties** (step 8; replaced step 7's `SelectionHeader` + same-kind transform
+  edits). With several nodes selected, `MultiSelectionProperties` shows position /
+  rotation (degrees) / scale on `components.transform.*` for all of them, then the node
+  kinds with counts; the open kind renders `<PropertiesPanel embeddedNodeId={rep} />`
+  (embedded: no shell, header, name or transform; behaviors / effects lists hidden).
+  Its writes go through the `mesh/multiEdit.ts` wrappers and reach every selected node
+  of that kind; differing values show "mixed". See
+  [frontend.md](frontend.md#multi-selection--storelistselectionts).
+- **Viewport** (step 7). In the viewport,
+  `TransformGizmo` (`Viewport.tsx`) uses `MultiTransformGizmo` when the `scene_node`
+  selection has more than one id including the primary, else `SingleTransformGizmo`
+  (the earlier behaviour). The multi gizmo attaches `TransformControls` to an invisible
+  pivot group at the centre of the topmost selected nodes (`topmostIds` +
+  `parentIn('scene_node')`); while not dragging, `useFrame` re-centres it with identity
+  rotation and scale. Node groups are looked up via `getNodeGroup` on each use, since
+  they can remount. Previews go through `previewNodeTransform` throttled to ~30 Hz;
+  mouse-up commits every node's merged transform in one `meshBatch` (one undo step).
+  The maths is in [components/editor/multiTransform.ts](../../packages/frontend/src/components/editor/multiTransform.ts)
+  (pure three.js): `selectionCentre`; `startMultiDrag(pivot, nodes)` snapshots the
+  pivot's inverse and each node's world matrix and parent inverse; `applyMultiDrag`
+  sets each node's local position / quaternion / scale to
+  `parentInv · (pivotNow · pivotStartInv) · worldStart`; `transformOf`.
+- **Duplicate** (step 6). Ctrl+D in the editor, the single-node menu entry "Duplicate
+  node" (`vs-node-ctx-duplicate`, `sceneGraph:context.duplicateNode`) and the multi menu
+  "Duplicate N nodes" (`nodes.multi.ctxDuplicate`) call `duplicateElements('scene_node',
+  ids)` ([frontend.md](frontend.md#multi-selection--storelistselectionts)): one preset
+  per (parent, bone) group, placed under the same parent and bone, new roots selected.
+  The scene node itself and composite parts are skipped. Observed, not decided: not
+  undone by Ctrl+Z (server-side instantiate, as with paste).
+- **Help.** `scene.md` `{#select-nodes}` (en/de) — also carries the step 5 copy, step
+  6 Duplicate, step 7 shared gizmo and step 8 Properties panel bullets.
+- **Tests.** `packages/frontend/test/nodeBatch.test.ts`,
+  `packages/frontend/test/duplicateElements.test.ts`,
+  `packages/frontend/test/multiTransform.test.ts`; the 3D multi-gizmo drag has no e2e
+  (WebGL);
+  `e2e/tests/cov-scene-multiselect.spec.ts`, `e2e/tests/cov-multi-properties.spec.ts`, `e2e/tests/cov-multi-copy.spec.ts` (copy
+  and paste of several nodes; second test: duplicate with Ctrl+D and the row menu).
+
+### Selecting several behaviors or effects
+
+Multi-select step 9 (`7faaa158`; model in
+[frontend.md](frontend.md#multi-selection--storelistselectionts)).
+`hooks/useComponentSelection.ts` (kinds `behavior`, `camera_effect`) is used by
+`BehaviorsSection` and `CameraEffectsSection`. **Decided** (user, 2026-12-19): one
+selection can span several nodes (e.g. disable breathing on all avatars at once); the
+effect side reads `mesh/hooks.useAllCameraEffects()`. Rows `vs-behavior-row` /
+`vs-effect-row`. Menu with several: **Copy N / Enable N / Disable N / Remove N** —
+Remove confirms only for several (a single remove never asked); removing closes the
+behavior / effect settings if they were open.
+
+Paste: `pasteBehaviors` / `pasteEffects` (one batch; effects skip kinds the camera
+already has, and duplicates). **Decided** (user, 2026-12-19): paste is reachable in the
+tree — the "+ Add…" menu of `MergedSections` offers "Paste behavior(s)" / "Paste
+effect(s)"; the older paste buttons exist only in non-flat sections, which the tree does
+not use. See [clipboard.md](clipboard.md#several-items).
+
+Keys (`9c9d9097`): behavior / effect rows are focusable (`tabIndex -1`) and
+`useComponentSelection.onRowKeyDown` handles them — Delete / Backspace removes the
+row's item, or the selection it is in (several ask once), and stops propagation so the
+editor's document-level Delete (`pages/Editor.tsx`) does not delete the node; Esc clears
+the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
+`pasteTitle`) say "behavior" (they said "component" before). Help `scene.md`
+`{#select-components}` (en/de). Test `componentPaste.test.ts`; e2e `cov-behavior-multiselect.spec.ts`.
+
 ### Node row controls
 
 - **Visibility toggle** (eye icon) → `PUT /scene-nodes/:id` with `{ hidden: !current }`
@@ -173,6 +266,8 @@ to metadata.
 **BehaviorsSection** (component renamed from `NodeComponentsSection`): shows ordered list of `behaviors` rows for the selected node (sorted by `sort_order`). Excludes camera effects. Supports enable toggle and remove.
 
 **CameraEffectsSection**: shown only for camera nodes. Lists `camera_effects` rows for this node. Supports enable toggle and remove.
+
+Both sections support selecting several rows, across nodes — see *Selecting several behaviors or effects* above.
 
 **LogicListPanel** (renamed from `GraphListPanel`): browsable list of the project's Logic and behavior signal graphs (VMC pipeline, breathing, etc.). Selecting a logic sets `activeLogicId` in the store, which opens the `SignalGraphCanvas` (the signal-graph substrate editor).
 

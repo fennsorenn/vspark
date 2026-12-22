@@ -1119,6 +1119,141 @@ defineResource({
   },
 });
 
+const parseJson = <T>(s: unknown, fallback: T): T => {
+  if (typeof s !== 'string' || s === '') return fallback;
+  try {
+    const v = JSON.parse(s) as unknown;
+    return v && typeof v === 'object' ? (v as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+/** A project's theme (migration 059, @vspark/shared/looks). */
+defineResource({
+  rtype: 'theme',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb().prepare('SELECT * FROM themes WHERE id = ?').get(id) as
+      | Record<string, unknown>
+      | undefined;
+    if (!r) return undefined;
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      name: r.name,
+      sourceId: r.source_id,
+      version: r.version,
+      order: r.sort_key,
+      own: r.own === 1,
+      vars: parseJson(r.vars, {}),
+      defaults: parseJson(r.defaults, {}),
+      presets: parseJson(r.presets, {}),
+      assets: parseJson(r.assets, {}),
+    };
+  },
+  save: (dto) => {
+    const d = dto as Record<string, unknown>;
+    getDb()
+      .prepare(
+        `INSERT INTO themes (id, project_id, name, source_id, version, sort_key, own, vars, defaults, presets, assets)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id = excluded.project_id,
+           name       = excluded.name,
+           source_id  = excluded.source_id,
+           version    = excluded.version,
+           sort_key   = excluded.sort_key,
+           own        = excluded.own,
+           vars       = excluded.vars,
+           defaults   = excluded.defaults,
+           presets    = excluded.presets,
+           assets     = excluded.assets,
+           updated_at = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.projectId,
+        typeof d.name === 'string' ? d.name : '',
+        typeof d.sourceId === 'string' ? d.sourceId : '',
+        typeof d.version === 'string' ? d.version : '',
+        typeof d.order === 'string' ? d.order : '',
+        d.own ? 1 : 0,
+        JSON.stringify(d.vars ?? {}),
+        JSON.stringify(d.defaults ?? {}),
+        JSON.stringify(d.presets ?? {}),
+        JSON.stringify(d.assets ?? {})
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM themes WHERE id = ?').run(id);
+  },
+});
+
+/** A look of a theme (migration 059, @vspark/shared/looks). */
+defineResource({
+  rtype: 'look',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb().prepare('SELECT * FROM looks WHERE id = ?').get(id) as
+      | Record<string, unknown>
+      | undefined;
+    if (!r) return undefined;
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      themeId: r.theme_id,
+      kind: r.kind,
+      name: r.name,
+      template: r.template,
+      css: r.css,
+      vars: parseJson(r.vars, {}),
+      order: r.sort_key,
+      sourceId: r.source_id ?? '',
+      frame: parseJson(r.frame, null),
+      colours: typeof r.colours === 'string' ? r.colours : '',
+    };
+  },
+  save: (dto) => {
+    const d = dto as Record<string, unknown>;
+    getDb()
+      .prepare(
+        `INSERT INTO looks (id, project_id, theme_id, kind, name, template, css, vars, sort_key, source_id, frame, colours)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id = excluded.project_id,
+           theme_id   = excluded.theme_id,
+           kind       = excluded.kind,
+           name       = excluded.name,
+           template   = excluded.template,
+           css        = excluded.css,
+           vars       = excluded.vars,
+           sort_key   = excluded.sort_key,
+           source_id  = excluded.source_id,
+           frame      = excluded.frame,
+           colours    = excluded.colours,
+           updated_at = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.projectId,
+        d.themeId,
+        typeof d.kind === 'string' ? d.kind : '',
+        typeof d.name === 'string' ? d.name : '',
+        typeof d.template === 'string' ? d.template : '',
+        typeof d.css === 'string' ? d.css : '',
+        JSON.stringify(d.vars ?? {}),
+        typeof d.order === 'string' ? d.order : '',
+        typeof d.sourceId === 'string' ? d.sourceId : '',
+        d.frame && typeof d.frame === 'object' ? JSON.stringify(d.frame) : null,
+        typeof d.colours === 'string' && d.colours ? d.colours : null
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM looks WHERE id = ?').run(id);
+  },
+});
+
 interface VariableRow {
   id: string;
   project_id: string;
@@ -1383,5 +1518,103 @@ defineResource({
   },
   remove: (id) => {
     getDb().prepare('DELETE FROM projects WHERE id = ?').run(id);
+  },
+});
+
+interface AssetFileRow {
+  id: string;
+  project_id: string;
+  original_name: string;
+  stored_path: string;
+  mime_type: string;
+  size: number;
+  hash: string;
+  is_deduplicated: number;
+  created_at: string;
+  metadata: string | null;
+  missing?: number;
+}
+
+/** An `asset_files` row as its document (assets/store.ts). `file_mtime` is
+ *  the folder scan's freshness gate and stays a server-only column. */
+export function assetRowToDoc(r: AssetFileRow): Record<string, unknown> {
+  let metadata: unknown = null;
+  if (r.metadata) {
+    try {
+      metadata = JSON.parse(r.metadata);
+    } catch {
+      /* corrupt metadata → none */
+    }
+  }
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    originalName: r.original_name,
+    storedPath: r.stored_path,
+    mimeType: r.mime_type,
+    size: r.size,
+    hash: r.hash,
+    isDeduplicated: !!r.is_deduplicated,
+    createdAt: r.created_at,
+    metadata,
+    missing: !!r.missing,
+  };
+}
+
+/** A project's file (uploads, the folder scan, preset / archive imports). */
+defineResource({
+  rtype: 'asset_file',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM asset_files WHERE id = ?')
+      .get(id) as unknown as AssetFileRow | undefined;
+    return r ? assetRowToDoc(r) : undefined;
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      projectId: string;
+      originalName: string;
+      storedPath: string;
+      mimeType?: string;
+      size?: number;
+      hash?: string;
+      isDeduplicated?: boolean;
+      createdAt?: string;
+      metadata?: unknown;
+      missing?: boolean;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash, is_deduplicated, created_at, metadata, missing)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           project_id      = excluded.project_id,
+           original_name   = excluded.original_name,
+           stored_path     = excluded.stored_path,
+           mime_type       = excluded.mime_type,
+           size            = excluded.size,
+           hash            = excluded.hash,
+           is_deduplicated = excluded.is_deduplicated,
+           metadata        = excluded.metadata,
+           missing         = excluded.missing`
+      )
+      .run(
+        d.id,
+        d.projectId,
+        d.originalName,
+        d.storedPath,
+        d.mimeType ?? 'application/octet-stream',
+        d.size ?? 0,
+        d.hash ?? '',
+        d.isDeduplicated ? 1 : 0,
+        d.createdAt ?? null,
+        d.metadata == null ? null : JSON.stringify(d.metadata),
+        d.missing ? 1 : 0
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM asset_files WHERE id = ?').run(id);
   },
 });

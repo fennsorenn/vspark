@@ -88,6 +88,9 @@ const COMPONENTS = new Set([
   'DraftText',
   'DraftNumber',
   'SettingCheck',
+  // Colour fields (components/ColorPicker.tsx): the usage's handle is the
+  // swatch; the popover's own controls carry fixed `vs-color-picker-*` handles.
+  'ColorPicker',
 ]);
 
 /** Any literal `vs-…` token anywhere in a string. */

@@ -14,6 +14,15 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
+import {
+  EMPTY_SELECTION,
+  nextSelection,
+  pruneSelection as prune,
+  singleSelection,
+  type ListSelection,
+  type SelectMode,
+  type SelectionKind,
+} from './listSelection';
 
 /** One entry on an avatar's animation timeline (a scheduled_animation doc). */
 /** What a viewer or audio page may play (see EditorState.outputAudio). */
@@ -133,7 +142,8 @@ export type BottomDockTab =
   | 'components'
   | 'effects'
   | 'clips'
-  | 'presets';
+  | 'presets'
+  | 'looks';
 
 // ── Dock-layout persistence ────────────────────────────────────────────────
 // The active tabs + dock height are session-spanning UI prefs, persisted to
@@ -145,6 +155,7 @@ const LS = {
   bottomDockHeight: 'vspark.bottomDockHeight',
   composeSnap: 'vspark.composeSnap',
   composeAttach: 'vspark.composeAttach',
+  collapsedSections: 'vspark.collapsedSections',
 };
 function lsGet(key: string): string | null {
   try {
@@ -172,6 +183,7 @@ const BOTTOM_TABS: BottomDockTab[] = [
   'effects',
   'clips',
   'presets',
+  'looks',
 ];
 function initialLeftTab(): LeftDockTab {
   const v = lsGet(LS.leftTab) as LeftDockTab | null;
@@ -187,6 +199,14 @@ function initialBottomDockHeight(): number {
 }
 function initialComposeSnap(): boolean {
   return lsGet(LS.composeSnap) !== '0'; // default on
+}
+function initialCollapsedSections(): string[] {
+  try {
+    const v = JSON.parse(lsGet(LS.collapsedSections) ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 function initialComposeAttach(): boolean {
   return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
@@ -300,6 +320,21 @@ export type ActionGrouping =
   | 'trigger'
   | 'step';
 
+/** A wire selected on the graph canvas: the edge itself, the names its ends
+ *  show, and whether the graph may be edited. */
+export interface SelectedGraphWire {
+  graphId: string;
+  edge: {
+    fromNodeId: string;
+    fromPort: string;
+    toNodeId: string;
+    toPort: string;
+  };
+  fromLabel: string;
+  toLabel: string;
+  writable: boolean;
+}
+
 export interface EditorState {
   projectId: string | null;
   projectName: string;
@@ -313,9 +348,13 @@ export interface EditorState {
    *  state, merged over the documents by mesh/nodes.ts. */
   liveNodes: Record<string, Record<string, number>>;
   selectedNodeId: string | null;
+  /** Multi-selection per list (store/listSelection.ts). For scene nodes and
+   *  compose layers the primary is also `selectedNodeId` /
+   *  `selectedComposeLayerId`; only one of those two kinds has a set at a
+   *  time. Not undoable (user decision 2026-12-17). */
+  selections: Partial<Record<SelectionKind, ListSelection>>;
   sceneSelected: boolean;
   selectedBehaviorId: string | null;
-  assets: AssetFile[];
   vrmBonesByNode: Record<string, string[]>; // nodeId → VRM humanoid bone names
   vrmExpressionsByNode: Record<string, string[]>; // nodeId → VRM expression names
   vrmMorphTargetsByNode: Record<string, string[]>; // nodeId → mesh morph target names
@@ -342,6 +381,9 @@ export interface EditorState {
    *  Set by SignalGraphCanvas after it resolves the descriptor source. */
   activeLogicWritable: boolean;
   selectedSignalNodeId: string | null;
+  /** The wire selected on the graph canvas (shown in the side panel, with
+   *  Remove); null when none. Set by SignalGraphCanvas. */
+  selectedGraphWire: SelectedGraphWire | null;
   boneListExpanded: Record<string, boolean>; // nodeId → bone list open in SceneGraph
   fbxDebugVisible: Record<string, boolean>; // nodeId → FBX debug model shown
   previewEffectsCamera: string | null; // nodeId of the camera with Preview Effects active
@@ -369,7 +411,7 @@ export interface EditorState {
    *  applicable. Null when the editor hasn't seen a copy in this session
    *  (a paste can still succeed via async OS-clipboard read). See
    *  packages/frontend/src/clipboard.ts. */
-  clipboardPayload: import('../clipboard').ClipboardPayload | null;
+  clipboardPayload: import('../clipboard').ClipboardContent | null;
   /** Height of the bottom dock (AssetManager / NodePalette) in pixels.
    *  Persisted in-session only; clamped at the call site. */
   bottomDockHeight: number;
@@ -385,12 +427,20 @@ export interface EditorState {
   /** Compose editor: snap layers to their parent's edges/centre while dragging
    *  or resizing. Persisted to localStorage. */
   composeSnapEnabled: boolean;
+  /** Collapsed sections of the theme-sectioned lists (Assets dock, preset
+   *  library): theme ids, `__project` for the project's own. Persisted. */
+  collapsedSections: string[];
   /** Compose view: when on, dragging a 3D node inside a camera-view layer and
    *  dropping it over a model binds it to the bone under the drop (world→
    *  bone-local); dropping it clear of any model sends it back to top level.
    *  Holding Shift during a drag does the same as a one-shot. Persisted. */
   composeAttachEnabled: boolean;
   selectedComposeLayerId: string | null;
+  /** The theme or look open in the right-hand look editor (from the Looks
+   *  dock); it takes the Properties panel's place until something else is
+   *  selected. */
+  lookEditing: { kind: 'theme' | 'look'; id: string } | null;
+  editLook: (sel: { kind: 'theme' | 'look'; id: string } | null) => void;
 
   // Track clips
   selectedTrackClipId: string | null;
@@ -418,10 +468,21 @@ export interface EditorState {
   /** Merge live transform fields for a node; `null` drops them. */
   setLiveNode: (id: string, fields: Record<string, number> | null) => void;
   selectNode: (id: string | null) => void;
+  /** Click `id` in a list of `kind` (see listSelection.ts); `order` is the
+   *  list's visual order, for Shift ranges. */
+  select: (
+    kind: SelectionKind,
+    id: string,
+    mode: SelectMode,
+    order?: readonly string[]
+  ) => void;
+  /** Set a kind's selection to exactly `ids` (in that order; the last is the
+   *  primary). Empty clears it. */
+  setSelection: (kind: SelectionKind, ids: readonly string[]) => void;
+  clearSelection: (kind: SelectionKind) => void;
+  /** Drop ids that no longer exist (deleted, here or by another peer). */
+  pruneSelection: (kind: SelectionKind, alive: (id: string) => boolean) => void;
   selectBehavior: (id: string | null) => void;
-  setAssets: (assets: AssetFile[]) => void;
-  addAsset: (asset: AssetFile) => void;
-  deleteAsset: (id: string) => void;
   setVrmBonesForNode: (nodeId: string, bones: string[]) => void;
   clearVrmBonesForNode: (nodeId: string) => void;
   setVrmExpressionsForNode: (nodeId: string, expressions: string[]) => void;
@@ -446,6 +507,7 @@ export interface EditorState {
   setActionGrouping: (g: ActionGrouping) => void;
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
+  setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
   setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
   setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
   setPreviewEffectsCamera: (nodeId: string | null) => void;
@@ -487,9 +549,10 @@ export interface EditorState {
   setEditorAudioPreviewEnabled: (on: boolean) => void;
   setOutputAudio: (o: OutputAudio) => void;
   setComposeSnapEnabled: (on: boolean) => void;
+  toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
   setClipboard: (
-    payload: import('../clipboard').ClipboardPayload | null
+    payload: import('../clipboard').ClipboardContent | null
   ) => void;
   selectComposeLayer: (id: string | null) => void;
 
@@ -539,6 +602,53 @@ export interface EditorState {
   setPendingReload: (pending: boolean) => void;
 }
 
+/** A primary setter's effect on the sets: the kind's set becomes just `id`
+ *  (or empty) unless `id` is already in it — then the set stays and `id`
+ *  becomes its primary. */
+function primaryOf(
+  kind: SelectionKind,
+  id: string | null,
+  sels: EditorState['selections']
+): Pick<EditorState, 'selections'> {
+  const cur = sels[kind];
+  const next =
+    id && cur?.ids.includes(id) ? { ...cur, primary: id } : singleSelection(id);
+  const out = { ...sels, [kind]: next };
+  const other = otherElementKind(kind);
+  if (id && other) delete out[other];
+  return { selections: out };
+}
+
+function otherElementKind(kind: SelectionKind): SelectionKind | null {
+  if (kind === 'scene_node') return 'compose_layer';
+  if (kind === 'compose_layer') return 'scene_node';
+  return null;
+}
+
+/** Store a kind's new selection and move its primary field along. */
+function applySelection(kind: SelectionKind, next: ListSelection): void {
+  const s = useEditorStore.getState();
+  if (kind === 'scene_node') {
+    s.selectNode(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, scene_node: next },
+    }));
+  } else if (kind === 'compose_layer') {
+    s.selectComposeLayer(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, compose_layer: next },
+    }));
+  } else if (kind === 'track_clip') {
+    s.selectTrackClip(next.primary);
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, track_clip: next },
+    }));
+  } else
+    useEditorStore.setState((st) => ({
+      selections: { ...st.selections, [kind]: next },
+    }));
+}
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   projectId: null,
   projectName: '',
@@ -546,9 +656,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   projectedNodes: [],
   liveNodes: {},
   selectedNodeId: null,
+  selections: {},
   sceneSelected: false,
   selectedBehaviorId: null,
-  assets: [],
   vrmBonesByNode: {},
   vrmExpressionsByNode: {},
   live2dParamsByNode: {},
@@ -564,6 +674,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionDrawerMode: 'actions',
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
+  selectedGraphWire: null,
   boneListExpanded: {},
   fbxDebugVisible: {},
 
@@ -580,9 +691,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   editorAudioPreviewEnabled: false,
   outputAudio: { media: true, cues: true, sinkId: null },
   composeSnapEnabled: initialComposeSnap(),
+  collapsedSections: initialCollapsedSections(),
   composeAttachEnabled: initialComposeAttach(),
   clipboardPayload: null,
   selectedComposeLayerId: null,
+  lookEditing: null,
+  editLook: (sel) => set({ lookEditing: sel }),
 
   selectedTrackClipId: null,
   nodeTransformOverrides: {},
@@ -611,17 +725,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
   selectNode: (id) =>
     set((s) => ({
+      ...primaryOf('scene_node', id, s.selections),
       selectedNodeId: id,
       // Only clear the scene selection when actually selecting a node, not when clearing.
       sceneSelected: id != null ? false : s.sceneSelected,
+      lookEditing: id != null ? null : s.lookEditing,
       selectedBehaviorId: null,
       selectedEffect: null,
     })),
   selectBehavior: (id) => set({ selectedBehaviorId: id, selectedEffect: null }),
-  setAssets: (assets) => set({ assets }),
-  addAsset: (asset) => set((s) => ({ assets: [...s.assets, asset] })),
-  deleteAsset: (id) =>
-    set((s) => ({ assets: s.assets.filter((a) => a.id !== id) })),
 
   setVrmBonesForNode: (nodeId, bones) =>
     set((s) => ({ vrmBonesByNode: { ...s.vrmBonesByNode, [nodeId]: bones } })),
@@ -688,6 +800,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((s) => ({
       activeLogicId: id,
       selectedSignalNodeId: null,
+      selectedGraphWire: null,
       activeLogicWritable: false,
       leftTab: id != null ? 'graphs' : s.leftTab,
     }));
@@ -696,6 +809,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionDrawerMode: (mode) => set({ actionDrawerMode: mode }),
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
+  setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
   setBoneListExpanded: (nodeId, expanded) =>
     set((s) => ({
       boneListExpanded: { ...s.boneListExpanded, [nodeId]: expanded },
@@ -770,11 +884,42 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     lsSet(LS.composeSnap, on ? '1' : '0');
     set({ composeSnapEnabled: on });
   },
+  toggleSectionCollapsed: (key) => {
+    const cur = get().collapsedSections;
+    const next = cur.includes(key)
+      ? cur.filter((k) => k !== key)
+      : [...cur, key];
+    lsSet(LS.collapsedSections, JSON.stringify(next));
+    set({ collapsedSections: next });
+  },
   setComposeAttachEnabled: (on) => {
     lsSet(LS.composeAttach, on ? '1' : '0');
     set({ composeAttachEnabled: on });
   },
-  selectComposeLayer: (id) => set({ selectedComposeLayerId: id }),
+  select: (kind, id, mode, order) =>
+    applySelection(
+      kind,
+      nextSelection(get().selections[kind], id, mode, order)
+    ),
+  setSelection: (kind, ids) =>
+    applySelection(kind, {
+      ids: [...ids],
+      anchor: ids[ids.length - 1] ?? null,
+      primary: ids[ids.length - 1] ?? null,
+    }),
+  clearSelection: (kind) => applySelection(kind, EMPTY_SELECTION),
+  pruneSelection: (kind, alive) => {
+    const cur = get().selections[kind];
+    if (!cur) return;
+    const next = prune(cur, alive);
+    if (next !== cur) applySelection(kind, next);
+  },
+  selectComposeLayer: (id) =>
+    set((s) => ({
+      ...primaryOf('compose_layer', id, s.selections),
+      selectedComposeLayerId: id,
+      lookEditing: id != null ? null : s.lookEditing,
+    })),
 
   dispatchUiAction: (action) => {
     if (!action || typeof action !== 'object') return;
@@ -783,6 +928,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     switch (a.type) {
       case 'select_entity': {
         const id = typeof a.id === 'string' ? a.id : null;
+        // Several scene nodes or compose layers at once (multi-select
+        // step 8): the last id is the primary.
+        const ids = Array.isArray(a.ids)
+          ? a.ids.filter((x): x is string => typeof x === 'string')
+          : [];
+        if (
+          ids.length > 1 &&
+          (a.entityKind === 'scene_node' || a.entityKind === 'compose_layer')
+        ) {
+          s.setLeftTab(a.entityKind === 'scene_node' ? 'scene' : 'compose');
+          s.setSelection(a.entityKind, ids);
+          break;
+        }
         if (a.entityKind === 'scene_node') {
           s.setLeftTab('scene');
           s.selectNode(id);
@@ -863,7 +1021,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
   },
 
-  selectTrackClip: (id) => set({ selectedTrackClipId: id }),
+  selectTrackClip: (id) =>
+    set((s) => ({
+      ...primaryOf('track_clip', id, s.selections),
+      selectedTrackClipId: id,
+    })),
   setNodeTransformOverride: (nodeId, override) =>
     set((s) => {
       const next = { ...s.nodeTransformOverrides };

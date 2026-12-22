@@ -235,6 +235,9 @@ jobs:
           # bundle.cjs, so it ships beside the bundle in node_modules/ with only
           # this platform's prebuild.
           node packages/backend/scripts/stageKeyHook.mjs release/vspark ${{ matrix.platform }}
+          # Picture colours (colour sets): sharp is a native addon too, with
+          # this platform's binding and libvips beside it in node_modules/.
+          node packages/backend/scripts/stageSharp.mjs release/vspark ${{ matrix.platform }}
           cd release
           if [[ "${{ matrix.platform }}" == "win-x64" ]]; then
             powershell -Command "Compress-Archive -Path vspark -DestinationPath vspark-${{ matrix.platform }}.zip"

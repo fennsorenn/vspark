@@ -12,6 +12,7 @@ import {
   type NodeKindDef,
 } from './createKinds';
 import { sceneNodesNow } from '../../mesh/nodes';
+import { assetNow } from '../../mesh/assets';
 
 /** True if the drag carries OS files (an image dropped from the desktop). */
 export function isFileDrag(e: React.DragEvent): boolean {
@@ -38,7 +39,6 @@ export async function handleSceneFileDrop(
   for (const file of files) {
     try {
       const asset = await api.uploadAsset(projectId, file);
-      store.addAsset(asset);
       const node = await createBillboardFromImageAsset(asset, sceneId, null);
       lastId = node.id;
     } catch (err) {
@@ -58,6 +58,16 @@ export async function handleSceneFileDrop(
 export const DND_CREATE_NODE = 'application/x-vspark-create-node';
 export const DND_CREATE_LAYER = 'application/x-vspark-create-layer';
 export const DND_ASSET = 'application/x-vspark-asset';
+/** With `DND_ASSET` when files are dragged from the Assets dock: JSON of every
+ *  dragged file's id (the selection). Targets that take one file read
+ *  `DND_ASSET` (the card under the pointer). */
+export const DND_ASSETS = 'application/x-vspark-assets';
+/** A preset dragged in the preset library (theme assets plan): JSON of
+ *  `PresetSource` (mesh/themeAssets.ts). */
+export const DND_PRESET = 'application/x-vspark-preset';
+/** A look chip from the Looks dock (payload: the look id); dropped onto an
+ *  element it becomes the element's look or frame. */
+export const DND_LOOK = 'application/x-vspark-look';
 
 /** The asset tile being dragged, while a drag is in flight. A drop target can
  *  read the payload only on drop, not while hovering — this lets it show what
@@ -132,7 +142,7 @@ export async function handleSceneNodeDrop(
 
   const assetId = e.dataTransfer.getData(DND_ASSET);
   if (assetId) {
-    const asset = store.assets.find((a) => a.id === assetId);
+    const asset = assetNow(assetId);
     if (!asset) return true;
 
     // Phase 6: a shared object is owned by a remote peer that can't resolve our

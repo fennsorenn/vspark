@@ -4,6 +4,7 @@ import { writeFileSync, unlinkSync, mkdirSync, statSync, existsSync } from 'fs';
 import { join, extname, dirname, basename } from 'path';
 import { getDb } from '../db/index.js';
 import { extractVrmMetadata } from '../vrm/metadata.js';
+import { putAsset, removeAsset, setAssetMtime } from '../assets/store.js';
 import {
   checkLive2dBundle,
   isLive2dBundleBlocked,
@@ -131,21 +132,17 @@ router.post('/projects/:projectId/assets', (req, res) => {
     ? extractVrmMetadata(absPath)
     : null;
   const mtime = statSync(absPath).mtimeMs.toString();
-  getDb()
-    .prepare(
-      'INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash, metadata, file_mtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    )
-    .run(
-      id,
-      req.params.projectId,
-      name,
-      storedPath,
-      mimeType ?? 'application/octet-stream',
-      buffer.length,
-      hash,
-      meta ? JSON.stringify(meta) : null,
-      mtime
-    );
+  putAsset({
+    id,
+    projectId: req.params.projectId,
+    originalName: name,
+    storedPath,
+    mimeType: mimeType ?? 'application/octet-stream',
+    size: buffer.length,
+    hash,
+    metadata: meta ?? null,
+  });
+  setAssetMtime(id, mtime);
   res.status(201).json({
     ok: true,
     data: {
@@ -267,19 +264,15 @@ router.post('/projects/:projectId/assets/bundle', (req, res) => {
   const hash = createHash('sha256')
     .update(Buffer.from(manifestEntry.data, 'base64'))
     .digest('hex');
-  getDb()
-    .prepare(
-      'INSERT INTO asset_files (id, project_id, original_name, stored_path, mime_type, size, hash) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    )
-    .run(
-      id,
-      req.params.projectId,
-      basename(manifestRel),
-      storedPath,
-      LIVE2D_MODEL_MIME,
-      totalSize,
-      hash
-    );
+  putAsset({
+    id,
+    projectId: req.params.projectId,
+    originalName: basename(manifestRel),
+    storedPath,
+    mimeType: LIVE2D_MODEL_MIME,
+    size: totalSize,
+    hash,
+  });
   res.status(201).json({
     ok: true,
     data: {
@@ -399,7 +392,7 @@ router.delete('/assets/:id', (req, res) => {
       /* no cached thumbnail */
     }
   }
-  db.prepare('DELETE FROM asset_files WHERE id = ?').run(req.params.id);
+  removeAsset(req.params.id);
   res.json({ ok: true, data: {} });
 });
 

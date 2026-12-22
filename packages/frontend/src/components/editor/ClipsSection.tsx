@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useListSelection } from '../../hooks/useListSelection';
 import { useTranslation } from 'react-i18next';
 import { Play, Clapperboard } from 'lucide-react';
 import { useEditorStore } from '../../store/editorStore';
@@ -6,6 +7,7 @@ import { type TrackClipRecord } from '../../api/client';
 import {
   commitClipCreate,
   commitClipDelete,
+  commitClipsDelete,
   commitEvent,
   commitKeyframe,
   commitLaneCreate,
@@ -31,7 +33,6 @@ export function ClipsSection({
 }) {
   const { t } = useTranslation('clips');
   const trackClips = useTrackClips();
-  const selectedTrackClipId = useEditorStore((s) => s.selectedTrackClipId);
   const selectTrackClip = useEditorStore((s) => s.selectTrackClip);
   const setBottomTab = useEditorStore((s) => s.setBottomTab);
   const playback = useClipPlaybacks();
@@ -49,6 +50,9 @@ export function ClipsSection({
       ? c.ownerNodeId === owner.id
       : c.ownerLayerId === owner.id
   );
+  // Several clips at once (multi-select step 8): Ctrl/⌘- and Shift-click.
+  const clipOrder = useMemo(() => clips.map((c) => c.id), [clips]);
+  const sel = useListSelection('track_clip', clipOrder);
 
   const ownerRef = () => ({
     kind:
@@ -202,7 +206,7 @@ export function ClipsSection({
         </div>
       )}
       {clips.map((clip) => {
-        const isSelected = selectedTrackClipId === clip.id;
+        const isSelected = sel.isSelected(clip.id);
         const playing = playback[clip.id]?.state === 'playing';
         return (
           <div
@@ -218,9 +222,15 @@ export function ClipsSection({
               cursor: 'pointer',
               background: isSelected ? '#1a3a5a' : 'transparent',
             }}
-            onClick={() => openClip(clip.id)}
+            aria-selected={sel.isSelected(clip.id)}
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey)
+                sel.onItemClick(e, clip.id);
+              else openClip(clip.id);
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
+              sel.ensureSelected(clip.id);
               setCtxMenu({ x: e.clientX, y: e.clientY, clip });
             }}
           >
@@ -298,20 +308,37 @@ export function ClipsSection({
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={[
-            {
-              kind: 'item',
-              label: t('section.ctx.copyClip'),
-              onClick: () => void handleCopyClip(ctxMenu.clip),
-            },
-            { kind: 'divider' },
-            {
-              kind: 'item',
-              label: t('section.ctx.deleteClip'),
-              onClick: () => void handleRemove(ctxMenu.clip.id),
-              danger: true,
-            },
-          ]}
+          items={
+            // Several selected: only what acts on all of them.
+            (() => {
+              const many = useEditorStore.getState().selections.track_clip?.ids;
+              return many && many.length > 1 && many.includes(ctxMenu.clip.id)
+                ? [
+                    {
+                      kind: 'item' as const,
+                      label: t('section.ctx.deleteClips', {
+                        count: many.length,
+                      }),
+                      onClick: () => void commitClipsDelete(many),
+                      danger: true,
+                    },
+                  ]
+                : null;
+            })() ?? [
+              {
+                kind: 'item',
+                label: t('section.ctx.copyClip'),
+                onClick: () => void handleCopyClip(ctxMenu.clip),
+              },
+              { kind: 'divider' },
+              {
+                kind: 'item',
+                label: t('section.ctx.deleteClip'),
+                onClick: () => void handleRemove(ctxMenu.clip.id),
+                danger: true,
+              },
+            ]
+          }
         />
       )}
     </div>

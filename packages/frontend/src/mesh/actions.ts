@@ -24,7 +24,13 @@ import {
   type ActionSettings,
 } from '@vspark/shared/actions';
 import { toDescriptorDoc, type GraphDescriptor } from '@vspark/shared/signal';
-import { collectionOf, createDoc, patchDoc, removeDoc } from './docs';
+import {
+  collectionOf,
+  createDoc,
+  patchDoc,
+  previewField,
+  removeDoc,
+} from './docs';
 import { meshBatch } from './peer';
 import { actionLabel, watch } from './writeFeedback';
 import { logicRecordOf } from './hooks';
@@ -225,6 +231,16 @@ export function editRebuildsGraph(
  * previous settings and the previous (possibly hand-edited) graph. The caller
  * confirms first when the graph was modified (see {@link editRebuildsGraph}).
  */
+/** An in-flight setting value (a colour being dragged): a preview of the
+ *  field, cleared by the commit. */
+export function previewActionSetting(
+  a: ActionRecord,
+  path: string,
+  value: unknown
+): void {
+  previewField(RTYPE, a.id, `settings.${path}`, value);
+}
+
 export function commitActionSetting(
   a: ActionRecord,
   path: string,

@@ -75,7 +75,7 @@ of two collections (both declared in `packages/shared/src/models.ts`):
 - Ids encode scope and name (`encodeURIComponent`) so the separators are unambiguous;
   the two prefixes keep the collections' ids apart, because the mesh containment index
   keys ids across every rtype.
-- Neither collection has a containment parent (there is no `project` rtype), so
+- Neither collection has a containment parent (they are not hung off the `project` document), so
   variables reach subscribers by rtype only and no scene/collab grant carries them.
 - `variables.project_id` cascades on project delete in SQLite; as for the other
   project-owned documents, the replica copy lingers until restart.

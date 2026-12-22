@@ -73,6 +73,11 @@ import {
   resetMeshProjectArchive,
 } from './projectArchiveCommands.js';
 import {
+  initMeshThemeFiles,
+  resetMeshThemeFiles,
+} from './themeFileCommands.js';
+import { initMeshLibrary, resetMeshLibrary } from './libraryCommands.js';
+import {
   initMeshHotkeyCommands,
   resetMeshHotkeyCommands,
 } from './hotkeyCommands.js';
@@ -596,6 +601,16 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => ownProject(d.projectId),
   },
   {
+    // A project's files, written by the server only (assets/store.ts: the
+    // asset routes, the uploads-folder scan, preset and archive imports, peer
+    // file transfers). Tabs read them; they upload and delete through the
+    // REST routes, which also handle the files on disk.
+    rtype: 'asset_file',
+    clients: { read: true },
+    table: 'asset_files',
+    persists: (d) => rowExists('projects', d.projectId),
+  },
+  {
     // A project's video output settings (Settings → Video), edited by tabs;
     // the video output manager routes from them (video_output/manager.ts).
     rtype: 'video_settings',
@@ -603,6 +618,20 @@ const BINDINGS: RtypeBinding[] = [
     table: 'video_settings',
     validate: (data) => guardVideoSettings(data as Dto),
     persists: (d) => ownProject(d.projectId),
+  },
+  {
+    // A project's themes and their looks (@vspark/shared/looks), edited by
+    // tabs (the Looks dock). A look needs its theme.
+    rtype: 'theme',
+    clients: TAB_AUTHORED,
+    table: 'themes',
+    persists: (d) => ownProject(d.projectId),
+  },
+  {
+    rtype: 'look',
+    clients: TAB_AUTHORED,
+    table: 'looks',
+    persists: (d) => ownProject(d.projectId) && rowExists('themes', d.themeId),
   },
   {
     // A project of this install: name, description and the active switch
@@ -870,6 +899,8 @@ export function initBackendMesh(): MeshPeer {
   initMeshPluginCatalog(peer);
   initMeshObsCommands(peer);
   initMeshProjectArchive(peer);
+  initMeshThemeFiles(peer);
+  initMeshLibrary(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
   initAudioOutput(peer);
@@ -906,6 +937,8 @@ export function resetBackendMesh(): void {
   resetMeshPluginCatalog();
   resetMeshObsCommands();
   resetMeshProjectArchive();
+  resetMeshThemeFiles();
+  resetMeshLibrary();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetAudioOutput();

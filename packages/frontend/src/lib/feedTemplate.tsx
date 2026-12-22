@@ -1,14 +1,24 @@
 import {
   Component,
+  createContext,
   createElement,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import DOMPurify from 'dompurify';
 import htm from 'htm';
 import { TEXT_SANITIZE_OPTS } from './textSanitize';
+import {
+  imageColorVars,
+  knownImageColors,
+  loadImageColors,
+  type ImageColorSet,
+} from './imageColors';
 
 /**
  * Shared data-channel feed template engine. Used by both surfaces that render a
@@ -21,6 +31,10 @@ import { TEXT_SANITIZE_OPTS } from './textSanitize';
 
 /** htm bound to React.createElement — JSX-ish templates with no build step. */
 export const html = htm.bind(createElement);
+
+/** Whether the time helpers (`Countdown`, `Progress`) keep ticking: a
+ *  still preview (a look card not hovered) draws them once. */
+export const FeedClockContext = createContext(true);
 
 /** Host-provided component for feed templates: renders a per-field HTML blob
  *  (e.g. the chat `html` field with emote <img>s) safely. Templates inject raw
@@ -75,19 +89,22 @@ export function Countdown({
   to,
   format = 'auto',
   className,
+  children,
 }: {
   state?: CountdownState | null;
   to?: number | null;
   format?: string;
   className?: string;
+  /** A function child gets the time left and draws whatever it likes:
+   *  `<${Countdown} state=${timer}>${(c) => html`…`}<//>`. */
+  children?: unknown;
 }) {
   const running = to != null ? true : state?.running === true;
   const endsAt = to ?? state?.endsAt ?? null;
   const frozen = state?.remaining ?? 0;
   // The publisher's clock minus ours, taken when a new state arrives.
   const skew = useMemo(
-    () =>
-      typeof state?.now === 'number' ? state.now - Date.now() / 1000 : 0,
+    () => (typeof state?.now === 'number' ? state.now - Date.now() / 1000 : 0),
     [state?.now]
   );
   const left = () =>
@@ -95,12 +112,32 @@ export function Countdown({
       ? endsAt - (Date.now() / 1000 + skew)
       : frozen;
   const [, setTick] = useState(0);
+  const ticking = useContext(FeedClockContext);
   useEffect(() => {
-    if (!running || typeof endsAt !== 'number') return;
+    if (!ticking || !running || typeof endsAt !== 'number') return;
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
-  }, [running, endsAt]);
+  }, [ticking, running, endsAt]);
+  if (typeof children === 'function') {
+    const seconds = Math.max(0, left());
+    const info: CountdownInfo = {
+      seconds,
+      text: formatCountdown(seconds, format),
+      running: running && typeof endsAt === 'number',
+    };
+    return (children as (c: CountdownInfo) => ReactNode)(info) ?? null;
+  }
   return <span className={className}>{formatCountdown(left(), format)}</span>;
+}
+
+/** What a function child of `Countdown` gets. */
+export interface CountdownInfo {
+  /** Seconds left (not below 0). */
+  seconds: number;
+  /** The time left as a clock, in the helper's `format`. */
+  text: string;
+  /** Counting down right now. */
+  running: boolean;
 }
 
 /** What a playing item looks like when published (e.g. a plugin's now-playing
@@ -116,7 +153,10 @@ export interface ProgressState {
 }
 
 /** The fraction (0–1) of `state` done at `nowMs`. */
-export function progressFraction(state: ProgressState | null | undefined, nowMs: number): number {
+export function progressFraction(
+  state: ProgressState | null | undefined,
+  nowMs: number
+): number {
   const d = state?.durationMs ?? 0;
   if (!state || d <= 0) return 0;
   const pos =
@@ -124,6 +164,40 @@ export function progressFraction(state: ProgressState | null | undefined, nowMs:
       ? nowMs - state.startedAt
       : (state.progressMs ?? 0);
   return Math.max(0, Math.min(1, pos / d));
+}
+
+/** What a function child of `Progress` gets. */
+export interface ProgressInfo {
+  /** Share done, 0–1. */
+  fraction: number;
+  elapsedMs: number;
+  remainingMs: number;
+  durationMs: number;
+  playing: boolean;
+  /** Elapsed and remaining time as clocks (`1:27`). */
+  elapsed: string;
+  remaining: string;
+}
+
+/** The position of `state` at `nowMs`, for a function child of `Progress`. */
+export function progressInfo(
+  state: ProgressState | null | undefined,
+  nowMs: number
+): ProgressInfo {
+  const fraction = progressFraction(state, nowMs);
+  const durationMs = Math.max(0, state?.durationMs ?? 0);
+  const elapsedMs = fraction * durationMs;
+  const remainingMs = durationMs - elapsedMs;
+  return {
+    fraction,
+    elapsedMs,
+    remainingMs,
+    durationMs,
+    playing: state?.isPlaying === true,
+    // Elapsed rounds down and remaining up, so the two always add up to the length.
+    elapsed: formatCountdown(Math.floor(elapsedMs / 1000)),
+    remaining: formatCountdown(remainingMs / 1000),
+  };
 }
 
 /**
@@ -134,25 +208,232 @@ export function progressFraction(state: ProgressState | null | undefined, nowMs:
  * progress; style both from the template's CSS (`.bar > *`).
  *
  *   <${Progress} state=${spotifyNowPlaying} className="bar" />
+ *
+ * With a function child it draws nothing of its own and calls the function
+ * with a `ProgressInfo` four times a second instead (keep only the moving
+ * part inside it):
+ *
+ *   <${Progress} state=${spotifyNowPlaying}>${(p) => html`<b>${p.remaining}</b>`}<//>
  */
 export function Progress({
   state,
   className,
+  children,
 }: {
   state?: ProgressState | null;
   className?: string;
+  /** A function child gets the position and draws whatever it likes:
+   *  `<${Progress} state=${song}>${(p) => html`…`}<//>`. Without one, the
+   *  helper draws the bar. */
+  children?: unknown;
 }) {
   const [, setTick] = useState(0);
   const playing = state?.isPlaying === true;
+  const ticking = useContext(FeedClockContext);
   useEffect(() => {
-    if (!playing) return;
+    if (!ticking || !playing) return;
     const id = setInterval(() => setTick((n) => n + 1), 250);
     return () => clearInterval(id);
-  }, [playing, state?.startedAt]);
+  }, [ticking, playing, state?.startedAt]);
+  if (typeof children === 'function')
+    return (
+      (children as (p: ProgressInfo) => ReactNode)(
+        progressInfo(state, Date.now())
+      ) ?? null
+    );
   const pct = progressFraction(state, Date.now()) * 100;
   return (
     <div className={className}>
       <div style={{ width: `${pct}%`, height: '100%' }} />
+    </div>
+  );
+}
+
+/** Where the element's content reports its state: a template's `State`
+ *  (the look's say) and the widget type's `states` (the default, used only
+ *  while no `State` reports that part — `fallback`). The element shows it
+ *  on its whole box, frame included (elementVisibility). */
+export interface ElementStateSink {
+  /** `owner` says the content is idle or not; `null` withdraws. */
+  setIdle(owner: object, idle: boolean | null, fallback?: boolean): void;
+  /** `owner` watches for changes (true) or stops (false). */
+  watchChanges(owner: object, on: boolean, fallback?: boolean): void;
+  /** `owner` saw a change. */
+  changed(owner: object): void;
+}
+
+export const ElementStateContext = createContext<ElementStateSink | null>(null);
+
+/** What an element's content says right now. */
+export type ElementState = 'idle' | 'changed' | 'normal';
+
+/**
+ * An element's state from its reports: idle while any report says so (the
+ * look's reports, else the type's); "changed" for `holdSeconds` after a
+ * change; idle wins over a change (user decision 2026-12-21).
+ */
+export function useElementState(holdSeconds: number): {
+  state: ElementState;
+  /** A change is being shown (also while idle hides it), for `data-changed`. */
+  recent: boolean;
+  sink: ElementStateSink;
+} {
+  const [, bump] = useState(0);
+  const reg = useRef({
+    idle: new Map<object, { idle: boolean; fallback: boolean }>(),
+    watchers: new Map<object, boolean>(),
+    until: 0,
+  }).current;
+  const hold = useRef(holdSeconds);
+  hold.current = holdSeconds;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
+  const sink = useMemo<ElementStateSink>(
+    () => ({
+      setIdle(owner, idle, fallback = false) {
+        if (idle === null) reg.idle.delete(owner);
+        else reg.idle.set(owner, { idle, fallback });
+        bump((n) => n + 1);
+      },
+      watchChanges(owner, on, fallback = false) {
+        if (on) reg.watchers.set(owner, fallback);
+        else reg.watchers.delete(owner);
+      },
+      changed(owner) {
+        const fallback = reg.watchers.get(owner);
+        if (fallback === undefined) return;
+        // The type's changes count only while no look watches for its own.
+        if (fallback && [...reg.watchers.values()].some((f) => !f)) return;
+        const ms = Math.max(0, hold.current) * 1000;
+        reg.until = Date.now() + ms;
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => bump((n) => n + 1), ms + 20);
+        bump((n) => n + 1);
+      },
+    }),
+    [reg]
+  );
+  const reports = [...reg.idle.values()];
+  const own = reports.filter((r) => !r.fallback);
+  const idle = (own.length ? own : reports).some((r) => r.idle);
+  const recent = Date.now() < reg.until;
+  return {
+    state: idle ? 'idle' : recent ? 'changed' : 'normal',
+    recent,
+    sink,
+  };
+}
+
+/** Compares a change key by value (a fresh object each render is no
+ *  change). */
+const keyOf = (v: unknown): string => {
+  try {
+    return JSON.stringify(v ?? null);
+  } catch {
+    return String(v);
+  }
+};
+
+/**
+ * Tells the element what state its content is in, drawing nothing:
+ *
+ *   <${State} idle=${!spotifyNowPlaying.isPlaying} changed=${spotifyNowPlaying.title} />
+ *
+ * `idle`: the content is idle. `changed`: a value whose change is a change
+ * (the first value is not). The element fades to its Visibility levels and
+ * carries `data-idle` / `data-changed`, frame included (user decision
+ * 2026-12-21: the content says what state it is in, the element decides how
+ * that looks). Either one replaces what the widget type would say.
+ */
+export function State(props: { idle?: unknown; changed?: unknown }) {
+  const sink = useContext(ElementStateContext);
+  const owner = useRef({}).current;
+  const hasIdle = 'idle' in props;
+  const hasChanged = 'changed' in props;
+  const idle = !!props.idle;
+  const key = keyOf(props.changed);
+  const prev = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    sink?.setIdle(owner, hasIdle ? idle : null);
+  }, [sink, owner, hasIdle, idle]);
+  useLayoutEffect(() => {
+    sink?.watchChanges(owner, hasChanged);
+    if (!hasChanged) prev.current = null;
+  }, [sink, owner, hasChanged]);
+  useLayoutEffect(() => {
+    if (!hasChanged) return;
+    if (prev.current !== null && prev.current !== key) sink?.changed(owner);
+    prev.current = key;
+  }, [sink, owner, hasChanged, key]);
+  useLayoutEffect(
+    () => () => {
+      sink?.setIdle(owner, null);
+      sink?.watchChanges(owner, false);
+    },
+    [sink, owner]
+  );
+  return null;
+}
+
+/**
+ * The colours of an image — an album cover, an avatar — for a look:
+ *
+ *   <${ImageColors} src=${spotifyNowPlaying.coverUrl} className="np">…<//>
+ *
+ * draws a `div` (with `className`) that carries `--img-background`,
+ * `--img-accent`, `--img-text` and `--img-accent-text` once the colours are
+ * known, and `data-dark` on a dark image; the look's CSS uses them with its own
+ * fallback: `background: var(--img-background, var(--sp-bg))`. Given a
+ * function child instead it calls it with the colours (`null` until known) and
+ * draws nothing of its own. While a new image is read the previous colours
+ * stay, so a CSS `transition` blends one song into the next. User decision
+ * 2026-12-21: a general look helper, not a field of one widget.
+ */
+export function ImageColors({
+  src,
+  className,
+  style,
+  children,
+}: {
+  src?: string | null;
+  className?: string;
+  style?: Record<string, unknown>;
+  children?: ReactNode | ((c: ImageColorSet | null) => ReactNode);
+}) {
+  const [colors, setColors] = useState<ImageColorSet | null>(() =>
+    src ? (knownImageColors(src) ?? null) : null
+  );
+  useEffect(() => {
+    if (!src) {
+      setColors(null);
+      return;
+    }
+    const hit = knownImageColors(src);
+    if (hit !== undefined) {
+      setColors(hit);
+      return;
+    }
+    let live = true;
+    void loadImageColors(src).then((c) => {
+      if (live) setColors(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  if (typeof children === 'function') return <>{children(colors) ?? null}</>;
+  return (
+    <div
+      className={className}
+      style={{ ...style, ...imageColorVars(colors) }}
+      data-dark={colors?.dark ? '' : undefined}
+    >
+      {children}
     </div>
   );
 }
@@ -162,7 +443,9 @@ export type FeedRender = (
   Emote: unknown,
   channels: Record<string, unknown>,
   Countdown: unknown,
-  Progress: unknown
+  Progress: unknown,
+  State: unknown,
+  ImageColors: unknown
 ) => ReactNode;
 
 export interface CompiledTemplate {
@@ -179,8 +462,8 @@ const _templateCache = new Map<string, CompiledTemplate>();
  * interpolated into an htm tagged-template literal and evaluated as JS via
  * `new Function` — htm has no build step. The published fields visible to this
  * consumer are exposed as BARE NAMES via `with(channels)` (so a field labeled
- * `chat` is referenced as `${chat.map(...)}`); the `Emote`, `Countdown` and `Progress`
- * helpers are also in scope. Field names must be valid JS identifiers to be referenced bare.
+ * `chat` is referenced as `${chat.map(...)}`); the `Emote`, `Countdown`, `Progress`
+ * `State` and `ImageColors` helpers are also in scope. Field names must be valid JS identifiers to be referenced bare.
  *
  * NOTE: templates execute as code. This is acceptable under vspark's local /
  * single-user model — no worse than the `browser` compose layer, which already
@@ -201,6 +484,8 @@ export function compileTemplate(src: string): CompiledTemplate {
       'channels',
       'Countdown',
       'Progress',
+      'State',
+      'ImageColors',
       `with (channels) { return html\`${src}\`; }`
     ) as FeedRender;
     result = { render: fn, error: null };
@@ -227,7 +512,11 @@ export function FeedContent({
   channels: Record<string, unknown>;
 }) {
   try {
-    return <>{render(html, Emote, channels, Countdown, Progress)}</>;
+    return (
+      <>
+        {render(html, Emote, channels, Countdown, Progress, State, ImageColors)}
+      </>
+    );
   } catch {
     return null;
   }

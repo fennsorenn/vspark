@@ -22,8 +22,8 @@ du aus der Logik des Widgets entfernt hast, steht dort _nicht verfügbar_.
 
 ## Demodaten {#demo}
 
-Widgets, die Events anzeigen (Chat, Ziele, Timer, letzte Ereignisse,
-Top-Unterstützer, Werbepausen und Plugin-Overlays, die es unterstützen), haben
+Widgets, die Events anzeigen (Chat, Ziele, Timer, letzte Ereignisse, letztes
+Ereignis, Top-Unterstützer, Werbepausen und Plugin-Overlays, die es unterstützen), haben
 oben in ihren Einstellungen einen Schalter **Demodaten**. Schalte ihn ein, um
 das Widget mit Beispielinhalt zu füllen – Nachrichten, ein halb erreichtes Ziel,
 ein laufender Timer –, damit du ein Design wählen und Farben und Größen
@@ -36,24 +36,42 @@ du vergisst, sie auszuschalten.
 
 ## Design {#template}
 
-Manche Overlays haben eine Einstellung **Design**: eine Auswahl fertiger
-Darstellungen für denselben Inhalt (zum Beispiel eine Karte mit Cover oder eine
-schmale einzeilige Leiste). Wähle eins aus, und das Overlay wechselt sofort.
-Deine Farben, Schrift und Größen bleiben, wie du sie eingestellt hast.
+Manche Overlays haben ein **Design**: eine Auswahl fertiger Darstellungen für
+denselben Inhalt (zum Beispiel eine Karte mit Cover oder eine schmale
+einzeilige Leiste). Wähle eins aus, und das Overlay wechselt sofort; Werte, die
+du eingestellt hast und die das neue Design auch hat (Farben, Schrift),
+bleiben.
 
 Die Chat-Overlays, das Ziel, der Countdown, der Subathon-Timer, die letzten
-Ereignisse, die Top-Unterstützer und die Werbepause haben alle eins – zum Beispiel
+Ereignisse, das letzte Ereignis, die Top-Unterstützer (auch Platz 1) und die
+Werbepause haben alle eins – zum Beispiel
 den Chat als Sprechblasen, Karten oder reinen Text, ein Ziel als Balken oder
-Ring, die Top-Unterstützer als Liste, Siegertreppchen oder Laufband.
+Ring, die Top-Unterstützer als Liste, Siegertreppchen oder Laufband. Designs
+funktionieren wie unter **Designs & Themes** in der Hilfe beschrieben: Die
+Designs deiner Themes stehen oben in der Liste, das Symbol neben jedem Wert
+(Schrift, Farben, Größen, …) zeigt, ob er vom Theme, vom Design oder von diesem
+Overlay kommt, und ein Theme kann festlegen, mit welchem Design neue Overlays
+einer Art starten.
 
-**Code bearbeiten** öffnet Template und CSS des Overlays. Ändere, was du
-möchtest. Die Änderungen gelten, sobald du aus dem Feld klickst. Passt der Code
-zu keinem der Designs mehr, zeigt die Einstellung **Eigenes**. Wählst du wieder
-ein Design, ersetzt es deinen Code (Rückgängig holt ihn zurück).
+Neben seinen eigenen Werten hat jedes eingebaute Design zwei eingeklappte
+Gruppen: **Text** (Zeichenabstand, Zeilenhöhe, Stärke, Großbuchstaben) und
+**Hintergrund** – eine Fläche hinter dem ganzen Overlay mit Innenabstand,
+Ecken, Rand und Schatten. Unberührt ändern sie nichts.
 
-Die Aussehen-Einstellungen (Schrift, Farben, …) ändern die CSS-Variablen (die
-Zeilen mit `--…:`). Behalte diese Zeilen in deinem eigenen Code, wenn die
-Einstellungen weiter wirken sollen.
+**Code bearbeiten** macht das Design des Overlays zu eigenem Code
+(**Eigenes**), ausgehend von Template und CSS des Designs. Die Änderungen
+gelten, sobald du aus dem Feld klickst. Seine Werte (Schrift, Farben, …)
+bleiben einstellbar: Es sind CSS-Variablen, die am Overlay gesetzt werden –
+nutze sie als `var(--w-accent)`. Wählst du wieder ein Design, ersetzt es deinen
+Code (Rückgängig holt ihn zurück). **Als Design speichern** behält deine
+Fassung als eigenes Design.
+
+Plugin-Overlays, die vor den Designs platziert wurden, behalten die ältere
+Einstellung **Template** (ein neu platziertes bekommt ein Design).
+
+Größen (Schriftgröße, Zeilenecken, Abstände, Zeilenabstand innen) brauchen eine
+CSS-Einheit wie `px`, `em` oder `%`. Eine reine Zahl bekommt `px` angehängt,
+sobald du das Feld verlässt.
 
 ## Alert {#alert}
 
@@ -212,6 +230,30 @@ eingerichtet wurde, werden nicht geladen.
 Eine Bestenliste, wer am meisten gegeben hat – **Sortiert nach** Bits,
 Trinkgeld, verschenkten Abos, Abos oder Raid-Zuschauern – für **Dieser Stream**
 oder **Über Streams hinweg**.
+
+### Letztes Ereignis {#latest}
+
+Ein Zuschauer: der letzte Follower, Abonnent, Schenker, Cheer, das letzte
+Trinkgeld oder der letzte Raid. Wähle das **Ereignis** – für mehrere Arten setzt
+du das Widget mehrmals ein. Der **Titel** (etwa „Letzter Follower“) wechselt mit
+dem Ereignis, bis du einen eigenen schreibst. Beträge erscheinen bei
+verschenkten Abos, Bits, Trinkgeld und Raids.
+
+**Behalten** steht anfangs auf **Über Streams hinweg**: Der Letzte aus deinem
+vorigen Stream bleibt stehen, bis jemand Neues kommt. Mit **Dieser Stream** wird
+es beim Streamstart geleert. Die Designs sind **Karte**, **Eine Zeile** und
+**Großer Name** ohne Hintergrund; unter **Aussehen** stellst du neben Schrift
+und Farben **Hintergrund**, **Ecken** und **Innenabstand** des Kastens ein.
+
+Für mehrere Ereignisse in einer Liste nimm stattdessen **Letzte Ereignisse**.
+
+### Top-Unterstützer (Platz 1) {#topone}
+
+Platz 1 der **Top-Unterstützer** mit seiner Summe – **Sortiert nach** Bits,
+Trinkgeld, verschenkten Abos, Abos oder Raid-Zuschauern, für **Dieser Stream**
+oder **Über Streams hinweg**. Der **Titel** („Top-Cheerer“, „Top-Schenker“, …)
+folgt der Sortierung, bis du ihn änderst. Die Designs sind dieselben wie beim
+**Letzten Ereignis**.
 
 ### Werbepause {#adbreak}
 
