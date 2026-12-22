@@ -94,7 +94,7 @@
       `composites.ts`, and both sets ship to users.
     - **Drift:** the old presets inline the chat template and CSS while the composites
       use looks, the scrolling-chat trees differ, and the names have diverged.
-    - **Needs a decision from the user:** whether the old presets stay. About 480 lines.
+    - **Decided** (user, 2026-12-22): the old presets go. About 480 lines.
 12. **The behaviour manager lifecycle is copied** (already known, §F). New drift:
     [checked]
     - 6 of 10 managers store the raw config, including `_nodeState`, on a live config
@@ -155,4 +155,4 @@
 1. Items with live drift and visible effects: 1, 3, 2, 12, 13, 16.
 2. Cheap items that stop the next drift: 4, 5, 18, 19.
 3. Larger items: 14, 15, 6–8.
-4. Item 11 after the user's decision. Item 9 as its own styling pass.
+4. Item 11 (decided: remove). Item 9 as its own styling pass.

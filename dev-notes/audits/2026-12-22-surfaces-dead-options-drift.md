@@ -29,12 +29,88 @@
 - A Live marker was added under the fields that graphs can override.
 - `persist` on Set Object / Set Layer Property now saves the value into the entity.
 
-## Proposed for the fix run (suggestion, not decided)
+## Fix list, by priority (proposal, not decided)
 
-The clear bugs: 1, 2, 3, 11, 12, 18, 22, 26 and C1.
+This list covers this audit and the two later ones. Item references:
 
-Items 13–17 and 19–21 each need a decision from the user: make the option work, or
-remove the control.
+- **S#n** — this file.
+- **P#n** — [2026-12-22-sidestepped-systems.md](2026-12-22-sidestepped-systems.md).
+- **D#n** — [2026-12-22-duplication.md](2026-12-22-duplication.md).
+
+Within a tier, the first items come first. Every fix gets a test.
+
+**Decided** (user, 2026-12-22): the old built-in chat and alert presets go (D#11).
+The composites replace them.
+
+### Tier 1 — broken today, and users see it
+
+1. **P#1** — deleting a mounted collab scene skips the collab unmount. It may delete the
+   author's scene.
+2. **P#2** — spawned copies never reach a tab.
+3. **D#12** — six behaviour managers pass `_nodeState` to their nodes after a config edit.
+4. **S#11** — directional and spot lights ignore their rotation.
+5. **S#1** — shared objects placed in a scene are empty on every output.
+6. **S#2** — output cameras ignore clips, graphs and parents. Fix this together with
+   D#5, so that `ViewerPage` mounts `CameraCanvas`.
+7. **S#3** — editor placeholders render on stream.
+8. **P#3** — the two clipboard formats.
+9. **D#1** — 3D text is not registered: no gizmo, no attachment, no picking. Fix this
+   with the shared node shell, so the next kind can't miss it.
+10. **P#4** — registries that hold one entry per node break with several canvases.
+    Closing a camera view empties the avatar's bone, expression and material lists.
+11. **C1** — a compose scene's colour choice is never applied.
+12. **S#22** — a hand-added clip lane starts at 0.
+13. **P#5** — compose clicking, outlining and send-to-3D ignore clip and graph moves.
+14. **P#6** — 3D feed countdowns and progress bars freeze.
+15. Small and clear:
+    - **S#12** blend mode does nothing;
+    - **S#18** "queue" loop mode behaves like "last";
+    - **S#26** persist doesn't check the value range;
+    - **D#13** spawned layers get `projectId: ''`;
+    - **D#16** the assistant is warned about valid transform fields.
+
+### Tier 2 — root causes behind several items
+
+16. **P#22** — one way to deliver outside events into logic graphs. This also fixes S#20.
+17. **D#5** — one reader each for transform, light and camera components. This also
+    covers the open environment-intensity, background-image and hidden-camera gaps.
+18. **D#11** — remove the old presets (decided above).
+19. **P#23** — mount collab scenes through the mesh.
+20. **S#4–S#10** — the remaining output-parity gaps.
+21. **P#29** — finish moving tracking into nodes. **P#30** — logic node state is stored
+    differently from behaviour node state.
+
+### Tier 3 — UI conventions
+
+22. **P#8** — native alerts and confirms, some untranslated.
+23. **P#9** — the Live2D panel follows none of the UI conventions.
+24. **P#10** — inputs that commit on every keystroke or tick. **P#11** — behaviour panels
+    should use `useMeshField`.
+25. **P#12** — the scene tree's own context menus. **P#14** — a move deletes nodes two
+    ways.
+26. **D#2** — merge the receiver panels. This also fixes VMC's missing `vs-` handles.
+27. **D#3** list keys, **D#6** window dragging, **D#7** graph rows, **D#8** modal frame.
+
+### Tier 4 — each needs the user's decision (make it work, or remove the control)
+
+28. **S#13** VMC host, **S#14** MediaPipe face/pose/hands checkboxes, **S#15** DOF AF
+    delay/overshoot, **S#16** particle size-Y/emissive, **S#17** Live2D blink/breath,
+    **S#19** effect order and duplicates, **S#21** plugin icons and tags.
+29. **P#13** — one form of asset reference (id vs URL). This is being discussed with the
+    user.
+
+### Tier 5 — consolidation with no live bug
+
+30. **P#15–P#21**, **P#24–P#28**.
+31. **D#4**, **D#9** (a styling pass of its own), **D#10**, **D#14**, **D#15**,
+    **D#17–D#20**.
+32. **S#23–S#25** — billboard/facing, font-size units, rotation units.
+
+### Docs
+
+Out-of-date docs, listed in P "Stale docs found": `clipboard.md`, `spawn.md`,
+`sync.md`, the `SceneGraph.tsx:690` comment, and the repo `CLAUDE.md` line about
+`useWsSync`.
 
 ## Outputs show something different from the editor
 
