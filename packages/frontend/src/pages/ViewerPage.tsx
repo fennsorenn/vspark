@@ -6,6 +6,9 @@ import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
+import { useSharedSubscriptions } from '../hooks/useSharedSubscriptions';
+import { useConnectionsSeed } from '../hooks/useConnectionsSeed';
+import { startMeshProjection } from '../sync/meshProjection';
 import { CameraCanvas } from '../components/editor/CameraCanvas';
 import {
   ComposeLayerStack,
@@ -37,6 +40,15 @@ export function ViewerPage() {
 function ViewerContent() {
   useWsSync();
   useTrackClipEvaluator();
+  // Placed shared objects (remote_object): subscribe to their owners and
+  // project the shared subtree from the replica, as the editor does. This
+  // page writes no documents; subscribing only asks our server to receive
+  // the owner's object.
+  useConnectionsSeed();
+  useSharedSubscriptions();
+  useEffect(() => {
+    startMeshProjection();
+  }, []);
   // Live behavior/effect updates ride the tab's mesh replica now (§11) —
   // the viewer needs its own peer just like the editor.
   const { projectId, nodeId, composeSceneId } = useParams<{

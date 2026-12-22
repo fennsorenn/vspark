@@ -67,20 +67,18 @@ const node = (over: Partial<StageObject>): StageObject =>
 
 const setRuntime = (id: string, path: string, value: number) => {
   const docId = `scene_node:${id}:${path}`;
-  testPeer()
-    .collection('runtime_override')
-    .set(
-      docId,
-      '',
-      {
-        id: docId,
-        targetKind: 'scene_node',
-        targetId: id,
-        paramPath: path,
-        value,
-      },
-      { channel: 'runtime' }
-    );
+  testPeer().collection('runtime_override').set(
+    docId,
+    '',
+    {
+      id: docId,
+      targetKind: 'scene_node',
+      targetId: id,
+      paramPath: path,
+      value,
+    },
+    { channel: 'runtime' }
+  );
 };
 
 afterEach(() => {
@@ -255,7 +253,11 @@ describe('CameraCanvas', () => {
 
 describe('ViewerPage single-camera route', () => {
   it('renders through the shared camera view', async () => {
+    // The page's live links (WS, shared-object projection) aren't under test.
     vi.doMock('../src/hooks/useWsSync', () => ({ useWsSync: () => {} }));
+    vi.doMock('../src/sync/meshProjection', () => ({
+      startMeshProjection: () => {},
+    }));
     const { ViewerPage } = await import('../src/pages/ViewerPage');
     seedEditor({
       scenes: [{ id: 's1', name: 'S' }],
