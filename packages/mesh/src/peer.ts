@@ -2138,9 +2138,28 @@ export class MeshPeer implements PeerCore {
     // The documents as the ops checked so far leave them (undefined: removed).
     const staged = new Map<string, unknown>();
     const provisional: string[] = [];
+    // Place a create by the parent it declares, so subtree grants match it
+    // (and the ops after it that sit under it).
+    const place = (it: (typeof items)[number]): void => {
+      const { col, env } = it;
+      if (it.provisional || env.op !== 'upsert' || col.replica.has(env.id))
+        return;
+      try {
+        const parentRef = col.cfg.parent?.(env.data as never);
+        if (parentRef) {
+          this.indexUpsert(env.rtype, env.id, parentRef.id);
+          provisional.push(env.id);
+          it.provisional = true;
+        }
+      } catch {
+        /* malformed doc — admission/validation refuses it */
+      }
+    };
     // Restated before the provisional places go: a create that a forwarder
-    // already applied reaches it as a removal only while it is placed.
+    // already applied reaches it as a removal only while it is placed — so
+    // the creates after the op that failed are placed too.
     const refuse = (reason: string): void => {
+      for (const it of items) place(it);
       for (const it of items) this.refuseOp(senderId, it.col, it.env, reason);
       for (const id of provisional) this.indexRemove(id);
     };
@@ -2152,20 +2171,7 @@ export class MeshPeer implements PeerCore {
       const exists = staged.has(key)
         ? staged.get(key) !== undefined
         : col.replica.has(env.id);
-      // Place a create by the parent it declares, so subtree grants match it
-      // (and the ops after it that sit under it).
-      if (env.op === 'upsert' && !col.replica.has(env.id)) {
-        try {
-          const parentRef = col.cfg.parent?.(env.data as never);
-          if (parentRef) {
-            this.indexUpsert(env.rtype, env.id, parentRef.id);
-            provisional.push(env.id);
-            it.provisional = true;
-          }
-        } catch {
-          /* malformed doc — admission/validation refuses it below */
-        }
-      }
+      place(it);
       const admitted = this.admitOp(senderId, env, col, exists);
       if (!admitted) return refuse('denied');
       env = admitted;

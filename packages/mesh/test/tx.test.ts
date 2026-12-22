@@ -78,19 +78,21 @@ async function star(opts: { aWithoutTx?: boolean; hook?: boolean } = {}) {
   const sa = link('S', 'S#a');
   const sb = link('S', 'S#b');
   const atS: MeshMessage[] = [];
+  const atA: MeshMessage[] = [];
   const atB: MeshMessage[] = [];
+  // An older tab neither announces tx nor hears that its server takes it.
+  const noCaps = opts.aWithoutTx
+    ? (m: MeshMessage) => m.t === 'caps'
+    : undefined;
   const hookSaw: { ops: TxOp[]; held: boolean[] }[] = [];
   const s: MeshPeer = createMeshPeer({
     identity: { peerId: 'S' },
-    transports: [recording(sa.a, atS), recording(sb.a, atS)],
+    transports: [recording(sa.a, atS, noCaps), recording(sb.a, atS)],
     ackTimeoutMs: 500,
   });
   const a = createMeshPeer({
     identity: { peerId: 'S#a' },
-    // An older tab never hears that its server takes tx.
-    transports: [
-      opts.aWithoutTx ? recording(sa.b, [], (m) => m.t === 'caps') : sa.b,
-    ],
+    transports: [recording(sa.b, atA, noCaps)],
     ackTimeoutMs: 500,
   });
   const b = createMeshPeer({
@@ -121,7 +123,7 @@ async function star(opts: { aWithoutTx?: boolean; hook?: boolean } = {}) {
   await flush();
   atS.length = 0;
   atB.length = 0;
-  return { s, a, b, sDocs, aDocs, bDocs, atS, atB, hookSaw, flush, pairs };
+  return { s, a, b, sDocs, aDocs, bDocs, atS, atA, atB, hookSaw, flush, pairs };
 }
 
 async function settle(
@@ -295,15 +297,16 @@ describe('tx: a batch travels as one message', () => {
     expect(out.map((o) => o.status)).toEqual(['acked', 'acked']);
     expect(kinds(t.atS)).toEqual(['op', 'op']);
     expect(t.bDocs.children('r').map((d) => d.id)).toEqual(['c']);
-    // And S sends `a` single ops.
-    const atA: OpEnvelope[] = [];
-    t.aDocs.observe('**', (c) => atA.push({ id: c.id } as OpEnvelope));
+    // And S sends `a` single ops, `b` one tx.
+    t.atA.length = 0;
+    t.atB.length = 0;
     t.s.batch(() => {
       t.sDocs.create({ id: 'x', name: 'x' });
       t.sDocs.create({ id: 'y', name: 'y' });
     });
     await t.flush();
-    expect(atA.map((e) => e.id)).toEqual(['x', 'y']);
+    expect(kinds(t.atA)).toEqual(['op', 'op']);
+    expect(kinds(t.atB)).toEqual(['tx']);
     expect(t.aDocs.get('y')).toBeTruthy();
   });
 
@@ -518,6 +521,22 @@ describe('tx: three hops (a space shared one way)', () => {
       expect(docs.get('n1')).toBeUndefined();
       expect(docs.get('n2')).toBeUndefined();
       expect(docs.get('old')?.name).toBe('old');
+    }
+  });
+
+  it('a refused op before a create: that create is taken back too', async () => {
+    const x = await shared();
+    const out = await settle(
+      x.t.batch(() => [
+        x.tDocs.create({ id: 'n2', p: 'space', name: 'bad' }),
+        x.tDocs.create({ id: 'n1', p: 'space', name: 'one' }),
+      ]),
+      x.flush
+    );
+    expect(out.map((o) => o.status)).toEqual(['rejected', 'rejected']);
+    for (const docs of [x.s1Docs, x.s2Docs, x.tDocs]) {
+      expect(docs.get('n1')).toBeUndefined();
+      expect(docs.get('n2')).toBeUndefined();
     }
   });
 });
