@@ -157,6 +157,33 @@ auslöst. Ein Auslöser kann sich nicht erneut selbst auslösen, solange er noch
 verarbeitet wird — Schleifen brechen also von selbst ab. Das Feld **name** schlägt
 die Auslösernamen vor, die im Projekt schon verwendet werden.
 
+## Kopien erzeugen {#spawn-clip}
+
+**Spawn Clip** zeigt eine Kopie des Elements, dem ein Track-Clip gehört — ein
+Szenenknoten oder eine Ebene — und spielt den Clip auf der Kopie ab; das
+Original bleibt, wie es ist. Löst du den Knoten mehrmals aus, entstehen mehrere
+Kopien, jede mit ihrem eigenen Durchlauf des Clips. Gedacht ist das für kurze,
+einmalige Momente: Eine Chatnachricht fliegt über den Bildschirm und
+verschwindet.
+
+Eine Kopie verschwindet, wenn:
+
+- der Clip sein Ende erreicht;
+- das **timeout** abläuft, falls du eines einstellst (in Sekunden; leer oder 0
+  heißt kein Zeitlimit). Mit Zeitlimit verschwindet die Kopie bei dem, was
+  zuerst kommt: dem Ende des Clips oder dem Zeitlimit;
+- du den Clip stoppst (die Stopp-Taste in der Zeitleiste oder ein Stopp von
+  außen, z. B. über die API);
+- das Projekt ausgeschaltet wird;
+- das Original, seine Szene oder der Clip gelöscht wird.
+
+Den Clip zu pausieren entfernt keine Kopien, ebenso wenig, wenn der Clip auf
+dem Original selbst sein Ende erreicht.
+
+Ein Clip in Schleife erreicht nie sein Ende, seine Kopie bleibt also, bis du
+den Clip stoppst oder das Projekt ausschaltest. Läuft der Clip in Schleife,
+stell ein Zeitlimit ein.
+
 ## Lichter in Theme-Farben {#colour-lights}
 
 **Colour Set Colour** liefert eine Farbe aus dem Standard-Farbset deines
