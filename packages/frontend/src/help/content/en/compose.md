@@ -44,6 +44,9 @@ A layer is one flat element in your Compose Scene. Among the kinds:
 Select a layer in the tree to edit its settings in the Properties panel on
 the right. To rename it, click its name at the top of the settings.
 
+A hidden layer can't be clicked in the preview, and neither can a layer inside a
+hidden group or a hidden included scene — select it in the tree instead.
+
 To add a picture, video or sound, drag it from the asset drawer at the bottom
 (or from your desktop) onto the layer tree or the preview. Dropped **onto** a
 layer of the same kind — an image onto an image layer — it **replaces** that
