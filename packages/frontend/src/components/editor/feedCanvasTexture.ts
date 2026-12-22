@@ -59,6 +59,48 @@ export interface FeedCanvasSource extends CanvasSource {
 }
 
 /**
+ * The look's styling and data attributes on the host (the scope root). Only
+ * values that differ are written or removed, so pushing equal content leaves
+ * the host unchanged and its MutationObserver (watchFeedHost) sees nothing.
+ * `written` holds the style values as last written: the browser serialises
+ * some (a hex colour reads back as rgb()), so they are compared as given.
+ */
+function applyHostLook(
+  host: HTMLElement,
+  written: Map<string, string>,
+  content: Pick<
+    FeedContent,
+    'color' | 'fontSize' | 'padding' | 'style' | 'data'
+  >
+): void {
+  const { color, fontSize, padding, style, data } = content;
+  const setStyle = (prop: string, value: string) => {
+    if (written.get(prop) === value) return;
+    written.set(prop, value);
+    host.style.setProperty(prop, value);
+  };
+  setStyle('color', color ?? '#ffffff');
+  setStyle('font-size', `${fontSize ?? 28}px`);
+  setStyle('padding', `${padding ?? 16}px`);
+  // The look's values as custom properties on the host.
+  for (const prop of Array.from(host.style))
+    if (prop.startsWith('--') && !(prop in style)) {
+      written.delete(prop);
+      host.style.removeProperty(prop);
+    }
+  for (const [k, v] of Object.entries(style)) setStyle(k, String(v));
+  for (const a of Array.from(host.attributes))
+    if (
+      a.name.startsWith('data-') &&
+      a.name !== 'data-feed-scope' &&
+      !(a.name in data)
+    )
+      host.removeAttribute(a.name);
+  for (const [k, v] of Object.entries(data))
+    if (host.getAttribute(k) !== v) host.setAttribute(k, v);
+}
+
+/**
  * A feed's hidden host, rasteriser and canvas. The host re-captures whenever
  * its DOM changes — new content, but also the time helpers (Countdown /
  * Progress tick every 250 ms) and State holds, which change it on their own.
@@ -84,6 +126,8 @@ export function createFeedCanvasSource(opts: {
   const root = createRoot(host);
   const listeners = new Set<() => void>();
   let disposed = false;
+  /** The host's look style values as last written (applyHostLook). */
+  const writtenStyle = new Map<string, string>();
   /** Bumped by each setContent, so an older async draw drops out. */
   let generation = 0;
 
@@ -119,20 +163,7 @@ export function createFeedCanvasSource(opts: {
     setContent(content) {
       if (disposed) return;
       const gen = ++generation;
-      const { color, fontSize, padding, style, data } = content;
-      host.style.color = color ?? '#ffffff';
-      host.style.fontSize = `${fontSize ?? 28}px`;
-      host.style.padding = `${padding ?? 16}px`;
-      // The look's values as custom properties on the host (the scope root).
-      for (const prop of Array.from(host.style))
-        if (prop.startsWith('--') && !(prop in style))
-          host.style.removeProperty(prop);
-      for (const [k, v] of Object.entries(style))
-        host.style.setProperty(k, String(v));
-      for (const a of Array.from(host.attributes))
-        if (a.name.startsWith('data-') && a.name !== 'data-feed-scope')
-          host.removeAttribute(a.name);
-      for (const [k, v] of Object.entries(data)) host.setAttribute(k, v);
+      applyHostLook(host, writtenStyle, content);
 
       // Async because the CSS asset inlining is (cached, so cheap on
       // re-renders).
@@ -211,8 +242,9 @@ export function useFeedCanvasTexture(
   }, [key, width, height, scopeId]);
 
   // Render the content into the shared host whenever it changes. Every holder
-  // pushes its own (equal) content; React leaves the DOM alone when nothing
-  // differs, so only a real change schedules a capture.
+  // pushes its own (equal) content; the host's look is written only where it
+  // differs and React leaves the DOM alone when nothing differs, so only a real
+  // change schedules a capture.
   const source = held?.source ?? null;
   const {
     compiled,

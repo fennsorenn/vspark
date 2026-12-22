@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type { CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 
@@ -315,6 +316,49 @@ describe('shared feed capture', () => {
     tickCanvasSource(srcA, 20_000);
     await settle();
     expect(toCanvas).toHaveBeenCalledTimes(2);
+
+    a.unmount();
+    b.unmount();
+  });
+
+  it('a canvas joining with equal content (look attributes included) schedules no capture', async () => {
+    const look = () => ({
+      ...content('same'),
+      color: '#ff0000',
+      style: { '--accent': 'red' } as CSSProperties,
+      data: { 'data-variant': 'bold' },
+    });
+    const a = renderHook(() => useFeedCanvasTexture(look()));
+    await waitFor(() =>
+      expect(hosts()[0]?.querySelector('.msg')?.textContent).toBe('same')
+    );
+    const host = hosts()[0]!;
+    expect(host.getAttribute('data-variant')).toBe('bold');
+    expect(host.style.getPropertyValue('--accent')).toBe('red');
+    await settle();
+    const src = a.result.current.source!;
+    tickCanvasSource(src, 10_000);
+    await settle();
+    expect(toCanvas).toHaveBeenCalledTimes(1);
+
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((r) => records.push(...r));
+    observer.observe(host, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    // A second canvas opens and pushes the same content; the first re-renders.
+    const b = renderHook(() => useFeedCanvasTexture(look()));
+    a.rerender();
+    await waitFor(() => expect(b.result.current.source).toBe(src));
+    await settle();
+    observer.disconnect();
+    expect(records).toHaveLength(0);
+    tickCanvasSource(src, 20_000);
+    await settle();
+    expect(toCanvas).toHaveBeenCalledTimes(1);
 
     a.unmount();
     b.unmount();

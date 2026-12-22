@@ -257,8 +257,10 @@ demo data and the editor placeholder, camera views and output pages
 one. Each holder (one per R3F canvas, so one per WebGL context) makes its own
 `CanvasTexture` of the shared canvas and sets `needsUpdate` when the source
 signals a redraw (`subscribe`). Every holder pushes its content
-(`setContent`); the latest wins, and equal content leaves the DOM unchanged, so
-it schedules no capture. `tickCanvasSource` skips ticks while the page's frame
+(`setContent`); the latest wins. The host's look (colour, size, padding, custom
+properties, `data-*` attributes) is written only where it differs from what is
+there, and React leaves the template's DOM alone when nothing differs, so equal
+content leaves the DOM unchanged and schedules no capture. `tickCanvasSource` skips ticks while the page's frame
 rate is capped (`frameCapped()`, set by the off-air route in
 `video/offAir.ts`); a change made meanwhile stays pending and is captured on
 the first tick back on air. The user plans to replace the 3D feed with a
