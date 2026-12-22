@@ -466,11 +466,12 @@ the drivers edge is typed rather than `Any`. Both nodes are ordinary static node
   expressions, or particles — only bones, via a rig entry. Adding a `set_data`
   publish (or a drivers→data-channel node) would be the fix; see
   [data-channels.md](data-channels.md).
-- **Interceptor priority is fixed at 8.** Since `aece7b85` the `on_pose_broadcast`
+- **Interceptor priority defaults to 8.** Since `aece7b85` the `on_pose_broadcast`
   node reads its priority from its own config when it binds (`config.priority`),
-  not the manager from `nodeDef.defaultConfig`. Whether `_getNodeConfig`'s
-  `config.nodeConfig[nodeId]` override now reaches it was not checked. Ordering against other interceptors
-  (manual calibration at 5, breathing) is not user-configurable.
+  not the manager from `nodeDef.defaultConfig`. That config is `_getNodeConfig`'s
+  merge, so a `config.nodeConfig[nodeId].priority` override does reach it, read
+  once at graph start. No UI sets it, so ordering against other interceptors
+  (manual calibration at 5, breathing) is not user-configurable in practice.
 - **Driver extraction is hardcoded.** Which bone chains are read (`TORSO_CHAIN`,
   `HEAD_CHAIN`) and the arm-elevation axis live in `pose_style_drivers.ts`. The
   set of nine drivers is fixed; adding one is a code change.
