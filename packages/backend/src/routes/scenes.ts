@@ -4,7 +4,6 @@ import { getDb } from '../db/index.js';
 import { loadClip } from './track-clips.js';
 import { keyAfter } from '@vspark/shared/fracIndex';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
-import { multiplayerManager } from '../multiplayer/manager.js';
 import { lightTransformToward } from '../presets/builtin_presets/helpers.js';
 
 const router: ReturnType<typeof Router> = Router();
@@ -426,12 +425,6 @@ router.delete('/scenes/:sceneId', (req, res) => {
     });
   }
 
-  // If this scene is collaboratively shared/mounted, disconnect the collab
-  // links FIRST (revoke the mesh grants + drop the subscriptions) so the
-  // node deletions below stay local — deleting a mounted scene must remove
-  // only the local copy, leaving every peer's copy intact.
-  multiplayerManager.unmountCollabScene(sceneId);
-
   // Every node in the scene (the scene node itself + its descendants) shares
   // root_scene_node_id = sceneId. Collect them so we can clean up the rows that
   // reference them (components, effects, camera_view compose layers).
@@ -450,7 +443,9 @@ router.delete('/scenes/:sceneId', (req, res) => {
     // first, each document with its own tombstone; camera_view layers that
     // show one of the scene's cameras go with it (scene_node binding,
     // onRemoving). FK enforcement is off, so a parent row's delete can't
-    // cascade a dependent out from under its own remove.
+    // cascade a dependent out from under its own remove. A collab scene's
+    // links are handled by the scene_node binding too, as for a tab's
+    // delete (beforeTx / onRemoved in mesh/index.ts).
     getMeshPeer()?.removeTree(sceneId);
 
     // Safety net for a bare context with no mesh store: drop the rows the

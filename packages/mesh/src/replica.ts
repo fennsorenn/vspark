@@ -49,6 +49,11 @@ export interface AppliedChange<T> {
   ancestors?: string[];
   /** this op is a request: answer it with `Collection.reply(change, data)`. */
   request?: { mid: string; from: string };
+  /** remove only: the document left this replica locally, not by a
+   *  removal — no stamp, no tombstone, nothing relayed toward whoever decides
+   *  it; it may still exist there. Either an eviction (`MeshPeer.evict`), or
+   *  a snapshot that no longer carries it (see `MeshPeer.dropAbsent`). */
+  evicted?: boolean;
 }
 
 interface ParkedPatch {
@@ -243,6 +248,15 @@ export class Replica<T extends object> {
     return { op: 'remove', id, v, ...metaFields(meta) };
   }
 
+  /** Forget `id`'s stamps (root, fields) but keep its value, so the next
+   *  upsert of any stamp replaces it. Used when the source this peer got a
+   *  runtime document from answers for it with a copy stamped older than
+   *  ours (MeshPeer.yieldStaleRuntime). */
+  forgetStamps(id: string): void {
+    this.rootStamps.delete(id);
+    this.pathStamps.delete(id);
+  }
+
   // --- ephemeral writes --------------------------------------------------------
 
   ephemeral(
@@ -343,6 +357,21 @@ export class Replica<T extends object> {
    *  a tombstone existed. */
   clearTombstone(id: string): boolean {
     return this.tombs.delete(id);
+  }
+
+  /** Forget `id` entirely — document, stamps, overlays, parked patches and
+   *  tombstone — as if this replica had never held it. Returns whether
+   *  anything was there. See `MeshPeer.evict` and `MeshPeer.dropAbsent`. */
+  evict(id: string): boolean {
+    const had = this.docs.has(id) || this.tombs.has(id);
+    this.docs.delete(id);
+    this.composed.delete(id);
+    this.rootStamps.delete(id);
+    this.pathStamps.delete(id);
+    this.overlays.delete(id);
+    this.parked.delete(id);
+    this.tombs.delete(id);
+    return had;
   }
 
   applyTombstone(id: string, v: HLC, meta: ApplyMeta): AppliedChange<T> | null {

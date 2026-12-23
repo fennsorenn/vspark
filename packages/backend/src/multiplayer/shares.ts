@@ -34,20 +34,31 @@ export interface ShareGrant {
 // shareKind concept while delegating to the generalized grant store. See
 // dev-notes/plans/permissioned-sync-mesh.md.
 
+function isSceneRoot(id: string): boolean {
+  return !!getDb()
+    .prepare("SELECT 1 FROM scene_nodes WHERE id = ? AND kind = 'scene'")
+    .get(id);
+}
+
 /** A scene/object share = a read grant on the scene_node entity + its subtree.
  *  `canWrite` additionally grants update/create/delete (the Phase 6 write tier) —
- *  a single "can edit" toggle covers all three structural rights. */
+ *  a single "can edit" toggle covers all three structural rights. On a scene
+ *  root (a collab offer) it grants update only. */
 export function addShare(
   _shareKind: ShareKind,
   objectId: string,
   granteePeerId: string,
   canWrite = false
 ): void {
+  // A share of a scene root is a collab offer: editing it never includes
+  // deleting the scene itself (create/delete inside the scene come from the
+  // collab link's grant, mesh/collab.ts collabSceneGrants).
+  const structural = canWrite && !isSceneRoot(objectId);
   const rights = {
     read: true,
     update: canWrite,
-    create: canWrite,
-    delete: canWrite,
+    create: structural,
+    delete: structural,
   };
   addGrant({
     grantee: granteePeerId,

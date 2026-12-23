@@ -161,7 +161,9 @@ participants (`serverId#tab`) go over `BrowserPeerMesh`, servers over
 read-only ephemeral projection: the receiver holds a container node and the
 owner's subtree renders under it, dropped and restocked on (re)subscribe
 (`sync/sharedProjection.ts`). A collab scene is a real, persisted, **co-edited**
-scene in each peer's project, backed by an RUCD grant from the author (one way
+scene in each peer's project, backed by a grant from the author (full rights
+inside the scene, read + update on its root — see
+[Deleting a collab scene](#deleting-a-collab-scene); one way
 since 2026-10-04: the author decides every write, see mesh.md
 [Authority](mesh.md#authority)). Migration 031 drew
 that line and it is still the line — see principle 3 in [mesh.md](mesh.md),
@@ -377,6 +379,91 @@ piece before the write tier is feature-complete.
 Gizmo move on a subscriber persists at the owner and survives an owner reload;
 coordinates are node-local; delete persists; read-only shares keep the subtree
 hidden and reject writes; denied/malformed writes NAK without crashing the owner.
+
+## Deleting a collab scene
+
+**Decided** (user, 2026-12-22; audit P#1, see
+`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md`, "Round 2
+decisions"): deleting a scene this server mounted only removes it from the
+local project. The author's grant stays, and the collaborator can add the
+scene again for as long as the author doesn't withdraw the grant. The collab
+grant gives full rights inside the scene and only read + update on the scene
+root. A delete of a mounted root, seen whole as one `tx`, becomes a local
+removal: the subscription stops, the local copy goes without delete records,
+the link records go, and the offer stays under "Shared with you". Undo of that
+removal adds the scene back from the author while the author is online. The
+author's own delete stays a real delete and reaches the mounted side.
+
+How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
+`packages/backend/src/mesh/collab.ts` `collabSceneGrants`,
+`unlinkCollabScene`; `packages/frontend/src/mesh/writes.ts`
+`commitSceneDelete`; tests in
+`packages/backend/test/mesh.collabSceneDelete.test.ts`,
+`packages/mesh/test/evict.test.ts`,
+`packages/frontend/test/mountedSceneDelete.test.ts`):
+
+- **Grants.** `collabSceneGrants` issues two mesh grants per link: read +
+  update on the scene root and its subtree, create + delete with
+  `descendantsOnly` (see [mesh.md](mesh.md#grants)). The stored scene share
+  (`grants` table, `addShare`) carries update but no create/delete on a scene
+  root; migration 072 narrowed the rows stored before. The share still
+  advertises `canWrite`.
+- **Every path is a mesh removal**: a tab's delete (`commitSceneDelete` →
+  `removeTree`, one `tx` — see
+  [mesh.md](mesh.md#writes-that-travel-together-tx)), the REST
+  `DELETE /api/scenes/:id` (a plain `removeTree`), an undo.
+- **A scene we mounted, deleted here.** The `scene_node` `beforeTx` hook sees
+  the removal of the root (origin: this server or one of its tabs), calls
+  `unlinkCollabScene` — our subscription to the author goes, the
+  `collab_scenes` rows go, and with them the mount stamp — and then
+  `tx.evict(root)`. The mesh acks the set's writes to the scene without
+  applying or forwarding them and evicts the scene
+  ([mesh.md](mesh.md#evicting-a-subtree-meshpeerevict)): the SQLite rows and
+  replica documents go, no tombstones are written, and our tabs drop their
+  copies (and the tombstones their own optimistic removes left). Nothing
+  reaches the author; the author's grant and offer stay, so the scene is
+  listed under "Shared with you" and **Mount** adds it again (the usual
+  mount path, `purgeMeshTombstones` included), with the author's current
+  state. The scene's camera views in our compose layers are removed (real
+  removes; they are ours). Our subscription is ended at once, also while it
+  still waits for an author who is offline (`subscribe(…, { signal })`, see
+  [mesh.md](mesh.md#subscriptions-and-grant-delivery)), so the author's
+  snapshot on reconnect does not bring the scene back.
+- **Undo on the tab.** `commitSceneDelete` sees the mounted link
+  (`connectionsStore.collabScenes`, role `mounted`) and removes the tree with
+  `undo: false`, recording an undo step instead: undo calls the existing
+  mount route (`mountCollabScene`) when the author is connected and still
+  offers the scene (`connectionsStore.offers`), then waits up to
+  `REMOUNT_TIMEOUT_MS` (30 s) for the scene root to arrive. Otherwise it
+  shows a toast that names the author: not connected
+  (`sceneGraph` `scenes.undoRemoveOffline`), no longer offered
+  (`scenes.undoRemoveNotShared`), or the mount failed or did not arrive in
+  time (`scenes.undoRemoveFailed`; the author sends no refusal, it ignores a
+  mount it won't serve) — en + de. Redo removes the scene again if it is
+  back. The confirm dialog says the author keeps the scene
+  (`scenes.confirmRemoveMounted`). The camera views of the scene (our own
+  compose layers, removed by our server with the scene) are captured on the
+  tab before the removal and created again (`undo: false`) once the
+  re-mount has brought their cameras back; a view whose camera doesn't
+  arrive within 5 s, or a re-mount that times out, leaves them gone. When the store's link list is stale and the tab doesn't know the
+  scene is mounted, the server still evicts it, but the tab's undo entry is
+  the ordinary document undo, whose re-creates go to the author as edits of
+  the documents that still exist there (inferred risk, not tested).
+- **An older peer** that sends single removes (no `tx`, or no
+  `descendantsOnly`): the author refuses the remove of the scene root
+  (`denied`, no delete right there) and accepts removes inside the scene.
+- **A scene we mounted, deleted by its author.** The removal is applied and
+  passed on to our tabs, then `onRemoved` calls `unlinkCollabScene`, deferred
+  to a microtask so the removal has gone out before the link is ended.
+- **A scene we author, deleted here** (tab, REST or undo): the removal is
+  applied and passed on as usual — the peers that mount it lose their copies
+  — and the link stays: the `collab_scenes` rows and our grants to those
+  peers are kept, so an undo of the delete re-creates the scene at those
+  peers too. (Inferred, not decided: the rows of a deleted authored scene
+  stay until the scene is unshared.) A mounting peer that is a vspark
+  server ends its own link (and its subscription) when the removal reaches
+  it (previous bullet), so — inferred from the code, not tested — the undo's
+  re-creates no longer reach it there.
 
 ## Status
 

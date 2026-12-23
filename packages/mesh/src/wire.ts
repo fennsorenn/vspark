@@ -209,7 +209,41 @@ export interface BlobErrMsg {
   reason: 'not_found' | 'denied' | 'too_large' | 'unsupported';
 }
 
+/** Several committed writes that belong together — what one
+ *  `MeshPeer.batch` issued (a subtree delete, a paste, a multi-select edit) —
+ *  as ONE message. A receiver checks every op before it applies any: it
+ *  accepts the whole set or refuses the whole set, and applies an accepted
+ *  set in order with observers notified once it is all in, so nobody sees
+ *  half of it. Each op keeps its own `ack`, so writers await their writes as
+ *  before. Only stamped, retained-channel ops travel in a tx; only to a peer
+ *  that announced the `tx` capability (see {@link CapsMsg}). */
+export interface TxMsg {
+  t: 'tx';
+  ops: OpEnvelope[];
+}
+
+/** Server → its own participants: drop these documents from your replica,
+ *  without a removal — no tombstone, nothing written back (see
+ *  `MeshPeer.evict`). Accepted only from the receiver's own server, and sent
+ *  only to a participant that announced the `evict` capability. */
+export interface EvictMsg {
+  t: 'evict';
+  docs: { rtype: string; id: string }[];
+}
+
+/** What the sender's mesh understands beyond the base protocol, sent first
+ *  on every new link. A peer that sends none (an older one) gets only the
+ *  base messages; an older peer ignores this message. Known: `'tx'`,
+ *  `'evict'`. */
+export interface CapsMsg {
+  t: 'caps';
+  caps: string[];
+}
+
 export type MeshMessage =
+  | TxMsg
+  | EvictMsg
+  | CapsMsg
   | BlobGetMsg
   | BlobMoreMsg
   | BlobCancelMsg

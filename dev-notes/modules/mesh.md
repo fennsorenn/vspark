@@ -115,6 +115,11 @@ restocked on (re)subscribe.
 > The scene is still persisted and co-edited in both projects; while the author
 > is offline it is read-only for the mounting peer, and working on it without
 > the author is what a local copy is for (planned).
+>
+> **Decided by the user, 2026-12-22 (audit P#1):** the grant keeps full rights
+> inside the scene and gives only read + update on the scene root; deleting a
+> mounted scene removes it from the mounting peer's project only (see
+> [multiplayer.md](multiplayer.md#deleting-a-collab-scene)).
 
 This principle no longer carries principle 2, which is the job it was originally
 written for. The field rewriting existed to force a foreign tree into the local
@@ -390,7 +395,9 @@ document it holds, children first, inside one `batch` (one undo action). Only
 document collections take part (retained channel with `ack: 'authority'`);
 runtime-channel state is left to its author. Ids the peer no longer holds are
 skipped, which is what lets the backend persistence tap call it on a doc that
-was just removed to sweep its dependents. See
+was just removed to sweep its dependents. The removes travel as one `tx`, and
+the `beforeTx` hooks see the whole removal before any of it is applied (see
+[Writes that travel together](#writes-that-travel-together-tx)). See
 [Structural writes](#structural-writes--a-subtree-delete-must-remove-descendants-explicitly).
 
 ### Hydration (durable peers, boot)
@@ -439,10 +446,13 @@ so backend and frontend can't disagree on a parent or a channel list.
 only this peer contributes. A local `validate` runs after the declared one, on
 its result.
 
-`CollectionConfig` adds one peer-local field to a `ModelDecl`: `authority`, an
-explicit override of who decides writes. Normally it is left out and derived
-(see [Authority](#authority)). What other participants may do is not
-collection config at all: it is grants (see [Grants](#grants)).
+`CollectionConfig` adds two peer-local fields to a `ModelDecl`: `authority`, an
+explicit override of who decides writes (normally left out and derived, see
+[Authority](#authority)), and `beforeTx`, a hook that sees each set of
+committed writes before any of it is applied (see
+[Writes that travel together](#writes-that-travel-together-tx)). What other
+participants may do is not collection config at all: it is grants (see
+[Grants](#grants)).
 
 Peer-wide config (`MeshPeerConfig` in `peer.ts`) includes
 `clockHandshakeTimeoutMs` (see [Clock fields](#clock-fields)) and `now`, the
@@ -487,7 +497,10 @@ it for free, collaboration-safe by construction.
   agent loopback peer, once it exists, has its own stack).
 - **Grouping (`peer.batch`).** `batch(fn)` groups every committed write `fn`
   *issues* into one `UndoGroup`, undone and redone as a unit; a write outside a
-  batch is its own group of one, and nested batches join the outer one. Two
+  batch is its own group of one, and nested batches join the outer one. The
+  batch's writes also travel as one `tx` per recipient, and an undo or redo of
+  the group goes back the same way (see
+  [Writes that travel together](#writes-that-travel-together-tx)). Two
   properties matter and are easy to break:
   - **Membership is bound at ISSUE time, not at log time.** With a remote
     authority the entry is only pushed on ack, by which point the batch has long
@@ -583,7 +596,7 @@ so every peer shares them without declaring anything:
 |---|---|---|---|---|---|
 | `committed` | reliable | yes | yes | `authority` | document state: persisted by durable peers, acked, undoable |
 | `preview` | lossy | no | no | — | high-frequency latest-wins data (gestures, sensor streams) |
-| `runtime` | reliable | yes | yes | — | retained state that lives only while its author runs (server status, runtime overrides, data fields) — see [Runtime state](#runtime-state-the-runtime-channel) |
+| `runtime` | reliable | yes | yes | — | retained state that lives only while its author runs (server status, runtime overrides, data fields) — see [Runtime state](#runtime-state-the-runtime-channel); a resubscribe drops what the snapshot lacks, see [Resubscribe drops runtime documents](#resubscribe-drops-runtime-documents) |
 | `control` | reliable | no | no | — | commands: delivered once, never retained (media commands, collab runtime events) |
 
 `ChannelRegistry.define` still accepts app channels; nothing in the app defines
@@ -649,6 +662,12 @@ behalf. It never subscribes to another tab of its own server: those meet through
 the server. The set of sources follows grants and links as they change
 (`reconcileInterest`), and the caller keeps one handle throughout, across
 reconnects. `subscribe()` resolves when the first source has sent its snapshot.
+`subscribe(sub, { signal })` ends the interest when the `AbortSignal` aborts,
+also while it still waits for its first source (the handle only exists once
+the promise resolves): a snapshot that arrives later is not applied, and the
+promise resolves with the ended handle. The collab link uses it for a mounted
+scene removed while its author is offline
+(`packages/mesh/test/subscribeSignal.test.ts`).
 
 A peer learns its sources from **grant delivery**: when a link comes up, and on
 every change, each peer sends the other a `grants` message (`GrantsMsg` in
@@ -761,6 +780,133 @@ On subscription with an unmet grant, the subscriber receives:
 
 Applying a remote op checks the origin's write grants ([Grants](#grants)), translates declared clock fields, and runs the collection's `validate` before touching the replica. The snapshot and every later op are projected through the subscriber's read grants on the way out.
 
+On a document collection (a retained channel with `ack: 'authority'`, i.e.
+`committed`) a snapshot from another server (a collab author) only upserts and
+tombstones: a document we hold that the snapshot lacks is kept. Runtime
+collections, and every snapshot a tab gets from its own server, are different,
+see the next two sections.
+
+### Resubscribe drops runtime documents
+
+**Decided** (user, 2026-12-22, audit round 2, P#2 "stale copies after a server
+restart", option A): when a tab resubscribes, it drops runtime documents that
+the snapshot no longer has. **Marked for observation:** the user expects it may
+have side effects on other projects. Report anything that looks like runtime
+state vanishing after a reconnect against this section.
+
+Why: runtime state (`runtime` channel: retained, stamped, no ack) lives only
+while its author runs and is never persisted, so an author's restart leaves no
+tombstones. Before this, a tab that stayed open across a backend restart (an OBS
+browser source) kept every runtime document it held — spawned copies were drawn
+forever, runtime overrides and data fields kept their old values — because the
+resubscribe snapshot only upserted and tombstoned.
+
+How (`MeshPeer.dropAbsent`, called at the end of `handleSubOk`, for
+every `sub_ok`, first subscribe or renewal): for each collection whose retained
+channel is retained without `ack` (the same discriminator `removeTree` uses for
+"runtime state, left to its author"), a document this peer holds is dropped
+when all of these hold:
+
+- it is absent from this snapshot;
+- it lies in this subscription leg's scope (`subscriptionMatches` on our
+  containment index, as the snapshot's tombstones are scope-filtered);
+- the sender is a source for it (`isSourceFor`: it granted us read on it, or is
+  a participant of that grantor) — a peer only answers for what it serves;
+- it is not ours (`authoredHere`: on a server, its root stamp is this server's
+  or one of its participants', whoever decides writes to it — so a collab
+  mounting server keeps the runtime state its graphs wrote under the author's
+  write grant when the author restarts; never true on a tab, whose server holds
+  what it wrote);
+- it is not our own presence document (`heldPresence`; we publish it again);
+- nothing changed it after the subscription went out: its newest stamp is not
+  newer than the leg's `sentAt` (our clock when the `sub` was sent), so a write
+  of ours in flight survives a snapshot taken before the source saw it;
+- no other active leg, to a different peer that is also a source for it, covers
+  it (that peer may still hold it);
+- no write of ours to it still waits for its ack (`writeAwaitingAck`; a
+  safeguard: in practice the `sentAt` check above already keeps such a write).
+
+The same conditions (`heldFromSender`) decide a runtime document the snapshot
+**does** carry when our copy is stamped newer than the snapshot's (root and
+field stamps): our copy is from before the sender restarted with a clock behind
+it, so `yieldStaleRuntime` forgets our stamps (`Replica.forgetStamps`, the value
+stays) and the snapshot's copy applies. Observers see an `upsert`, not a removal.
+Before this, LWW kept the stale copy of fixed-id runtime documents
+(`audio_route`, `video_route`, `server_status`, `plugin`, runtime overrides,
+data fields) when the restarted server republished them before the snapshot.
+Committed collections still reconcile by plain LWW.
+
+All drops are decided before any is applied, so a child whose scope hangs off a
+dropped parent is still matched. A drop takes the same path as an eviction
+(`evictDocs`, see [Evicting a subtree](#evicting-a-subtree-meshpeerevict)): the document, its stamps, overlays,
+parked patches and any tombstone go, and it leaves the containment index. It
+writes **no tombstone** (the restarted author may republish with a clock behind
+the old stamps, and any upsert brings it back) and sends nothing upstream.
+Observers see a `remove` with `evicted: true`, `origin` = the sender, no `v`.
+Runtime drops run no persistence taps (runtime state has no stored copy). A
+server passes what it drops on to its own tabs as an `evict` message, so they
+don't keep the copies either. Tests: `packages/mesh/test/resubscribeDrop.test.ts`,
+`packages/mesh/test/snapshotComplete.test.ts`,
+`packages/frontend/test/spawns.restart.test.tsx`.
+
+### A snapshot from your own server is complete
+
+**Decided for now** (user, 2026-12-23, audit round 3, "tabs that miss a
+removal", option A), **flagged for the mesh design review** (see
+`dev-notes/plans/mesh-structure-review.md` on `feature/mesh-review`): a
+snapshot a tab gets from its own server (`upstream`) is complete for that
+subscription's scope, on every collection, not only runtime ones. What the tab
+holds there that the snapshot carries neither as a document nor as a
+tombstone is dropped locally, under the same conditions as above
+(`heldFromSender`, `writeAwaitingAck`). Persistence taps run for these drops (a
+tab has none in vspark). A server's snapshots from other servers keep plain
+LWW for document collections.
+
+Why: a tab can only learn that something is gone from a tombstone, and two
+cases have none. An eviction (a collaborator removing a mounted scene from
+their project) deliberately writes no tombstone, because one would travel to
+the author and delete the scene there; a tab that was disconnected at that
+moment kept the scene after reconnecting. And a server that drops runtime
+documents when their author restarts has no tombstone to pass on (now it sends
+`evict`, above). The two local-removal flags of round 3 (`evicted`, `dropped`)
+are one now: `evicted`.
+
+Known limits (descriptive):
+
+- **Not re-sent to the restarted author.** What a mounting server (or share
+  receiver with write rights) wrote in the author's scope is kept on that
+  server, but nothing sends it to the restarted author again, so the author and
+  its tabs lack it until the server writes it again. This predates the drop.
+- **Overlapping sources keep.** When two active sources both grant read on a
+  document (e.g. two servers granting `live` `'*'`), the peer can't tell which
+  one holds it, so the other's active leg keeps it. In vspark's topology a tab's
+  server and a direct-link tab of another server overlap only on that other
+  server's shared scenes, which that tab does serve.
+
+Inventory of the runtime collections (`packages/shared/src/models.ts`; plugins
+add none: `packages/plugin-sdk` declares no collections or channels, and
+`plugins/` holds only the registry). "Right" is this lane's assessment
+(inferred, 2026-12-23), not a user decision; nothing found was designed to rely
+on surviving a restart of the server that wrote it — runtime state a mounting
+server wrote in a collab author's scope does rely on surviving the *author's*
+restart, which the root-stamp check keeps (second row) — but the rows marked **watch** have a visible effect
+worth checking:
+
+| rtype | written by | after the server restarts, an open tab… | right? |
+|---|---|---|---|
+| `spawn` | server graphs (`spawn_clip`) | stops drawing the old copies | yes, the target case |
+| *`spawn`, `runtime_override`, `data_field`, `server_status` written by a collab mounting server or a share receiver inside the author's scope* | the mounting / receiving server's graphs (on a mounted scene's nodes) | when the **author** restarts, the mounting server keeps them (`authoredHere`); its tabs keep them; the author and its tabs lack them until rewritten | yes — **watch**: before the root-stamp check the mounting server dropped them, and `SpawnManager._endWhere` then ended still-running spawns; the author side not getting them back is the "Not re-sent" limit above |
+| `runtime_override` | server graphs | shows the saved values until graphs override again | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source |
+| `data_field` | server graphs | loses the published fields until republished | yes — **watch**: feed templates/widgets show their empty state until the graph fires again |
+| `server_status` | server producers | loses statuses until producers publish again (capabilities come at boot) | yes; statuses of things that no longer run go away |
+| `runtime_variable` | server graphs, tab controls (Start / Pause, goal) | loses short-lived variables the server lost; a tab write after the resubscribe went out is kept | yes — **watch**: timers/counts read their defaults |
+| `viewer_presence` | each page (presence) | drops other pages' presence until they republish; keeps its own | yes; also clears pages closed during the restart |
+| `audio_route` | server | loses the route until the new server publishes one | yes — **watch**: with no route every page plays everything (`audio/output.ts` `outputFor`), so audio may double briefly if the route comes later than the snapshot |
+| `video_route` | server | loses the route until republished | yes; no route means no off-air cap (full rate) |
+| `plugin` | server (per loaded plugin) | loses plugin docs until the server loads its plugins again | yes; the editor loader is idempotent per version, so kinds aren't re-registered. **watch**: plugin help/locales/status may blink |
+| `plugin_catalog` | server | loses the Plugins tab rows until republished | yes |
+| `plugin_status` | plugins (server) | loses field statuses (download progress) | yes |
+
 ### Validation: one check, on the composed document
 
 `validate(doc, { origin, prev })` always receives the **whole document a
@@ -847,7 +993,9 @@ Implements principle 9's whitelist (`packages/mesh/src/grants.ts`, wired in
 
 **Shape.** A `Grant` (from `@vspark/shared/sync`) gives one `grantee` rights
 (`read` / `update` / `create` / `delete`) on `entityRtype × entityId` (optionally
-`includeDescendants` through the containment index) `× pathPrefix`. A
+`includeDescendants` through the containment index, and with
+`descendantsOnly` only what is below the entity, not the entity itself —
+`grantSelects` in `@vspark/shared/sync`) `× pathPrefix`. A
 participant's access is the union of every grant that names it, its server
 (`participantServer`) or `'*'` (`granteeCandidates`). There are no deny rules,
 and nothing is reachable without a grant. API: `peer.grants.grant(g) → gid`,
@@ -871,9 +1019,17 @@ concern by [grant delivery](#subscriptions-and-grant-delivery).
   `runtime_variable`, `spawn`) get `{ read: true }` where they are created.
   `node_stream` gets none — it is server-to-server only. There is no
   blanket grant and no collection flag standing in for one.
-- Collab scenes (`mesh/collab.ts`): the author grants the mounting peer RUCD on
-  the scene subtree, one way. Object shares (`mesh/shares.ts`): the owner
-  mirrors each share grant.
+- Collab scenes (`mesh/collab.ts` `collabSceneGrants`): the author grants the
+  mounting peer, one way, read + update on the scene root and everything in
+  it, and create + delete on everything inside it (`descendantsOnly`), so not
+  on the root. **Decided** (user, 2026-12-22, audit P#1). Object shares
+  (`mesh/shares.ts`): the owner mirrors each share grant; a share of a scene
+  root stores update without create/delete (`addShare`; migration 072
+  narrowed the stored ones).
+- A peer that predates `descendantsOnly` reads such a grant as covering the
+  entity too, so an older collaborator may still send a remove of the scene
+  root; the author evaluates its own grants and refuses it (`denied`).
+  Removes inside the scene are accepted.
 
 **Reads are projected at one egress point.** Every message a peer sends goes
 through `MeshPeer.transmit` → `egress`, which cuts it down to what the recipient
@@ -1147,6 +1303,134 @@ The root form is only correct when the whole document really is the unit being
 previewed (a pure-stream collection like `node_stream`, where each frame replaces
 the last).
 
+## Writes that travel together (`tx`)
+
+**Decided** (user, 2026-12-22; audit P#1, option 3 — see
+`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md`): multi-document
+writes made inside one `peer.batch()` travel as ONE wire message, a `tx` is
+checked and applied all or nothing, the server hands collection hooks the
+whole set before applying or relaying anything, and peers that don't support
+it get the single ops as before.
+
+How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
+`packages/mesh/test/tx.test.ts`):
+
+- **Wire.** `TxMsg { t: 'tx', ops: OpEnvelope[] }`. Each op keeps its own
+  `ack`, so every write still has its own `WriteHandle` and outcome; app code
+  calls `batch` / `removeTree` as before.
+- **Capabilities.** On every new link a peer first sends
+  `CapsMsg { t: 'caps', caps: ['tx'] }`. A peer is sent a `tx` only after it
+  announced `tx`; an older peer sends no `caps` and ignores the message, and
+  gets single ops.
+- **Sending (`txScope`).** `batch` (and undo / redo replay) opens a scope.
+  Writes still apply locally as they are issued; the stamped ops they send
+  are held per recipient (`deliver`) and go out when the scope closes — as
+  one `tx` when a recipient gets several, as single ops otherwise. Unstamped
+  ops (`preview`, `control`) go out at once. Only what `fn` issues
+  synchronously is held: a write after an `await` inside the batch goes on
+  its own. Egress projects each op of a `tx` as it would project it alone and
+  drops the ops the recipient may not see.
+- **Receiving (`handleTx` → `applyTx`).** Only a set of stamped,
+  retained-channel, unaddressed ops is taken as a `tx`; anything else in one
+  is handled op by op. Then:
+  1. *Check.* For every op in order: admission (grants, `admitOp`), clock
+     fields, and `validate` on the document the **earlier ops of the set**
+     leave behind (a field edit of a document the same set creates is checked
+     on the composed document). Creates are placed in the containment index
+     by the parent they declare, so later ops under them match subtree
+     grants.
+     A check that looks up **another** document (a server guard asking
+     whether a behavior's node exists) reads `ctx.tx.get(rtype, id)` first:
+     `{ doc }` when an earlier op of the set wrote that document (`doc`
+     undefined: removed), undefined when the set leaves it alone. Nothing of
+     the set is stored while it is checked, so a lookup in the store alone
+     would refuse a set that creates a node and its behaviors together, the
+     way undo of a subtree delete does. The backend guards
+     (`backend/src/mesh/docGuards.ts`) ask the set first, then SQLite;
+     `ctx.tx` is unset outside a tx. The instance-cycle walk in
+     `assertSceneInstanceValid` still reads SQLite only.
+  2. *Hooks.* The `beforeTx` hooks of the collections the set touches each
+     see the whole set (`TxOp[]`: rtype, op, id, path, data, origin).
+  3. *Apply.* In order, as `handleOp` would after its checks: who decides
+     each op is worked out only now (a hook may have changed it), the
+     deciding peer acks / corrects, a forwarder passes the op on and carries
+     the ack back. What is passed on goes out as a `tx` again.
+  Observers are notified only once the whole set is in (`notifyLater`;
+  persistence taps still run op by op, in order). A refusal in step 1 or 2 —
+  a denied op, a `validate` throw, a hook throw — refuses every op: each is
+  nacked with that reason, and where a forwarder may already hold the set,
+  the deciding peer restates what stands for each document.
+- **Hooks for single writes.** `beforeTx` also runs for a committed op that
+  arrives alone (a set of one), for each local committed write (a set of
+  one), and for a local `removeTree`, which shows its whole removal once
+  before removing anything. Hydration (`put`) skips it.
+- **Evicting instead of writing.** A hook gets a second argument, `tx`
+  (`TxVerdict` in `collection.ts`): `tx.evict(rootId)` makes the set's
+  writes to documents in that subtree (as the index places them before the
+  set) not happen — not applied, relayed or forwarded to whoever decides
+  them; each writer gets `acked` — and the subtree is evicted (next
+  section). The set's other writes go through as usual. Used by the
+  `scene_node` binding for a mounted collab scene's delete. Tests:
+  `packages/mesh/test/evict.test.ts`.
+
+## Evicting a subtree (`MeshPeer.evict`)
+
+`peer.evict(rootId)` drops a subtree from this peer's replica without
+removing it anywhere: every document at or under `rootId` (cross-type,
+children first) loses its document, stamps, overlays, parked patches and
+tombstone, and its containment-index entry. Nothing is sent toward whoever
+decides those documents, so they live on there, and a later subscription or
+mount brings them back with no tombstone here to out-stamp them.
+
+- Observers get a `remove` change with `evicted: true` and no stamp. The
+  persistence taps get it too: the backend tap deletes the row, clears any
+  persisted tombstone, and writes none (`mesh/index.ts` `bindCollection`).
+- The peer's own participants (its tabs) that announced the `evict`
+  capability (`caps: ['tx', 'evict']`) get `EvictMsg { t: 'evict', docs:
+  {rtype, id}[] }` and evict the same documents — including any tombstone a
+  tab's own optimistic remove left. A peer accepts it only from its own
+  server.
+- Undo history is left alone; a caller that evicts something the user
+  deleted records its own undo step (see
+  [multiplayer.md](multiplayer.md#deleting-a-collab-scene)).
+- Current behaviour (inferred, not decided): a write from the deciding peer
+  that was already on its way when the subscription ended can still land
+  after the eviction and re-create that one document locally.
+- `EvictMsg` reaches only the tabs linked at that moment. A tab that is
+  disconnected during the eviction drops the documents when it resubscribes:
+  a snapshot from its own server is complete (see
+  [A snapshot from your own server is complete](#a-snapshot-from-your-own-server-is-complete)).
+
+Current behaviour worth knowing (descriptive, not decided):
+
+- A persistence-tap failure on the deciding peer refuses that op only; the
+  ops before and after it stand. The all-or-nothing check covers grants,
+  `validate` and the hooks.
+- A correction is the deciding peer's own, newer write. A correction in the
+  middle of a set wins over the later ops of the set on the same document —
+  as it does when the ops arrive one by one.
+- A `tx` refused by a subscriber (not the deciding peer) is dropped whole
+  there.
+- All or nothing holds per deciding peer. The check runs against the
+  receiving peer's own state; in step 3 each op goes to whoever decides it.
+  When the ops of one set are decided by different peers (a document this
+  peer decides plus one granted from another server), each deciding peer
+  accepts or refuses its own part: the part decided here can be acked and
+  committed while the part passed on is refused there. Whether to refuse
+  mixed sets, or to hold the local part until the remote part is decided, is
+  open (inferred gap, not decided).
+- On a refusal a forwarder may already have applied the creates of the set.
+  The deciding peer places every create of a refused set in the containment
+  index (not only those checked before the failing op), so the restated
+  removal reaches every subtree subscriber.
+- `beforeTx` runs before the write is decided, and nothing undoes what a
+  hook did when the write is refused after it ran (a persistence-tap
+  failure; on a local write, `authority-offline` or `denied`; a refusal by
+  the deciding peer the write was forwarded to). A hook with side effects
+  that can't be reversed relies on the write going through. The `scene_node`
+  collab unlink evicts the scene in the same hook, so those writes are acked
+  here and never reach a peer that could refuse them.
+
 ## Structural writes — a subtree delete must remove descendants explicitly
 
 Deleting a document that has children is **not** one write. `commitDocDelete`
@@ -1164,7 +1448,8 @@ The server side follows the same rule: the backend persistence tap calls
 `peer.removeTree(c.id)` on every committed remove before deleting the row, so a
 delete from REST, a tab, an undo or a collab peer sweeps dependents through
 their collections (each with a tombstone). The node and scene DELETE routes
-call `removeTree` too.
+call `removeTree` too. A tab's subtree delete reaches its server as one `tx`
+(see [Writes that travel together](#writes-that-travel-together-tx)).
 
 Leaving the children to the server's SQL foreign-key cascade **looks** correct —
 the rows do disappear — but only the root gets a `col.remove`, so only the root
@@ -1245,6 +1530,17 @@ nodes.onCommitted(({ op, id, doc, v }) => {
   }
 });
 ```
+
+**`beforeTx` (per binding).** A binding may declare `beforeTx`, passed to the
+collection as its hook (see
+[Writes that travel together](#writes-that-travel-together-tx)). The
+`scene_node` binding uses it for collab scenes: a removal of a scene root this
+server mounted, made here or by one of its tabs, ends the collab link
+(`unlinkCollabScene` in `mesh/collab.ts`) and evicts the scene
+(`tx.evict`) instead of removing it. Its `onRemoved` ends the link of a scene this server mounted whose
+root was removed by its author, deferred past the send; a scene this server
+authors keeps its links when deleted, so an undo reaches its peers again. See
+[multiplayer.md](multiplayer.md#deleting-a-collab-scene).
 
 All collections are wired identically (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`, `animation_clip`, `scheduled_animation`). A generic `(rtype, id, hlc)` tombstone table replaces the legacy `collab_tombstones`; tombstones are GC'd by age (offline peer may resurrect a deletion — accepted policy).
 

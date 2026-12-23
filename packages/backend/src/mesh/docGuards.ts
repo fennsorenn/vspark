@@ -12,6 +12,7 @@
  * Throws {@link SceneNodeInvalid} so the REST route can map it to a 400 while
  * the mesh path turns it into a rejected ack.
  */
+import type { TxView } from '@vspark/mesh';
 import { getDb } from '../db/index.js';
 
 export class SceneNodeInvalid extends Error {
@@ -43,7 +44,29 @@ function assertClientRoot(d: Record<string, unknown>, what: string): void {
   if (!held) throw new Error(`${what} must belong to a project on this server`);
 }
 
-export function sceneProjectId(sceneId: string): string | undefined {
+/** A document as an earlier op of the tx being checked leaves it: `{ doc }`
+ *  (undefined doc: removed), or undefined when the set doesn't touch it. Guards
+ *  ask here before SQLite: nothing of a tx is stored while it is checked. */
+function inTx(
+  tx: TxView | undefined,
+  rtype: string,
+  id: string
+): { doc: Record<string, unknown> | undefined } | undefined {
+  return tx?.get(rtype, id) as
+    | { doc: Record<string, unknown> | undefined }
+    | undefined;
+}
+
+export function sceneProjectId(
+  sceneId: string,
+  tx?: TxView
+): string | undefined {
+  const staged = inTx(tx, 'scene_node', sceneId);
+  if (staged)
+    return staged.doc?.kind === 'scene' &&
+      typeof staged.doc.projectId === 'string'
+      ? staged.doc.projectId
+      : undefined;
   const row = getDb()
     .prepare(
       "SELECT project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
@@ -63,7 +86,8 @@ export function sceneProjectId(sceneId: string): string | undefined {
 export function assertSceneInstanceValid(
   rootSceneNodeId: string,
   projectId: string,
-  properties: unknown
+  properties: unknown,
+  tx?: TxView
 ): void {
   const sourceSceneId = (properties as Record<string, unknown> | undefined)
     ?.sourceSceneId as string | undefined;
@@ -73,12 +97,8 @@ export function assertSceneInstanceValid(
     );
 
   const db = getDb();
-  const source = db
-    .prepare(
-      "SELECT id, project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
-    )
-    .get(sourceSceneId) as { id: string; project_id: string } | undefined;
-  if (!source || source.project_id !== projectId)
+  const sourceProject = sceneProjectId(sourceSceneId, tx);
+  if (!sourceProject || sourceProject !== projectId)
     throw new SceneNodeInvalid(
       'sourceSceneId must reference a scene in the same project'
     );
@@ -117,7 +137,8 @@ export function assertSceneInstanceValid(
  * hold are left alone — those are collab projections, handled by the caller.
  */
 export function guardClientSceneNode(
-  d: Record<string, unknown>
+  d: Record<string, unknown>,
+  tx?: TxView
 ): Record<string, unknown> {
   const rootId =
     typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
@@ -127,11 +148,11 @@ export function guardClientSceneNode(
     assertClientRoot(d, 'a scene');
     return d;
   }
-  const projectId = sceneProjectId(rootId);
+  const projectId = sceneProjectId(rootId, tx);
   if (!projectId) return d; // not ours — a collab projection
 
   if (d.kind === 'scene_instance')
-    assertSceneInstanceValid(rootId, projectId, d.properties);
+    assertSceneInstanceValid(rootId, projectId, d.properties, tx);
 
   return d.projectId === projectId ? d : { ...d, projectId };
 }
@@ -147,7 +168,8 @@ export function guardClientSceneNode(
  * left alone — those are collab projections.
  */
 export function guardClientComposeLayer(
-  d: Record<string, unknown>
+  d: Record<string, unknown>,
+  tx?: TxView
 ): Record<string, unknown> {
   const rootId =
     typeof d.rootComposeSceneId === 'string' ? d.rootComposeSceneId : undefined;
@@ -158,13 +180,16 @@ export function guardClientComposeLayer(
     assertClientRoot(d, 'a compose scene');
     return d;
   }
-  const row = getDb()
-    .prepare('SELECT project_id FROM compose_layers WHERE id = ?')
-    .get(rootId) as { project_id: string } | undefined;
-  if (!row) return d; // not ours — a collab projection
-  return d.projectId === row.project_id
-    ? d
-    : { ...d, projectId: row.project_id };
+  const staged = inTx(tx, 'compose_layer', rootId);
+  const rootProject = staged
+    ? (staged.doc?.projectId as string | undefined)
+    : (
+        getDb()
+          .prepare('SELECT project_id FROM compose_layers WHERE id = ?')
+          .get(rootId) as { project_id: string } | undefined
+      )?.project_id;
+  if (!rootProject) return d; // not ours — a collab projection
+  return d.projectId === rootProject ? d : { ...d, projectId: rootProject };
 }
 
 /**
@@ -181,10 +206,16 @@ export function guardClientComposeLayer(
  */
 export function guardClientNodeChild(
   d: Record<string, unknown>,
-  what: string
+  what: string,
+  tx?: TxView
 ): Record<string, unknown> {
   const nodeId = typeof d.nodeId === 'string' ? d.nodeId : undefined;
   if (!nodeId) throw new Error(`${what}: nodeId is required`);
+  const staged = inTx(tx, 'scene_node', nodeId);
+  if (staged) {
+    if (!staged.doc) throw new Error(`${what}: node ${nodeId} not found`);
+    return d;
+  }
   const row = getDb()
     .prepare('SELECT 1 FROM scene_nodes WHERE id = ?')
     .get(nodeId);

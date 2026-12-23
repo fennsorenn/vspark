@@ -32,6 +32,8 @@ import {
   type Collection,
   type HLC,
   type MeshPeer,
+  type CollectionConfig,
+  type TxView,
 } from '@vspark/mesh';
 import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -115,7 +117,8 @@ import {
 import { validateFeedConfig } from '@vspark/shared/feedValidation';
 import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
-import { isClientParticipant } from '@vspark/shared/sync';
+import { isClientParticipant, participantServer } from '@vspark/shared/sync';
+import { isMountedHere, resetMeshCollab, unlinkCollabScene } from './collab.js';
 import { MODELS } from '@vspark/shared/models';
 import {
   AUDIO_MODES,
@@ -140,7 +143,10 @@ interface RtypeBinding {
    *  the write is nacked and rolled back on its author. Return a different
    *  document to correct it. `origin` is the participant the write came from
    *  (our own id for local writes). */
-  validate?: (data: unknown, ctx: { origin: string; prev?: Dto }) => Dto;
+  validate?: (
+    data: unknown,
+    ctx: { origin: string; prev?: Dto; tx?: TxView }
+  ) => Dto;
   /** Whether a committed doc belongs to THIS server's data (persist it) or is
    *  a remote projection riding a placed-object subscription (replica-only:
    *  fans out to our tabs, never touches SQLite). §9 step D. */
@@ -155,6 +161,12 @@ interface RtypeBinding {
   onSaved?: (dto: Dto, prev?: Dto) => void;
   onRemoving?: (id: string) => void;
   onRemoved?: (id: string) => void;
+  /** Sees each set of committed writes before any of it is applied or
+   *  passed on — a tab's batch arrives as one set (mesh `tx`), a local
+   *  `removeTree` is one set, any other write a set of one. See
+   *  `CollectionConfig.beforeTx` in @vspark/mesh. Throw to refuse the set;
+   *  `tx.evict(rootId)` evicts a subtree instead of writing to it. */
+  beforeTx?: CollectionConfig<Dto>['beforeTx'];
   /** Hand `onSaved` the document as it was persisted before this write (read
    *  back from SQLite ahead of the save; undefined on a create). For side
    *  effects that depend on what changed rather than on the new state alone. */
@@ -204,6 +216,10 @@ const rowExists = (table: string, id: unknown): boolean =>
     .prepare(`SELECT 1 FROM ${table} WHERE id = ?`)
     .get(id as string);
 
+/** Did a write originate here: on this server, or on one of its tabs? */
+const isOurs = (origin: string): boolean =>
+  participantServer(origin) === getIdentity().peerId;
+
 /** A project of OURS — not one we merely hold for a peer (migration 039). */
 const ownProject = (id: unknown): boolean =>
   !!getDb()
@@ -214,9 +230,41 @@ const BINDINGS: RtypeBinding[] = [
   {
     rtype: 'scene_node',
     clients: TAB_AUTHORED,
+    // Deleting a scene we mounted removes it from this project only
+    // (**Decided**, user 2026-12-22, audit P#1): its collab link ends, and
+    // the set's removes inside the scene become an eviction — our rows and
+    // replica documents go, with no tombstones and nothing sent to the
+    // author. The author's grant and offer stay, so it can be mounted again.
+    // A tab's delete arrives as one set (children first, the root last), so
+    // the root is seen while nothing has moved yet. A removal from anyone
+    // else (the author) is the author's to make, and ends the link
+    // afterwards (onRemoved).
+    beforeTx: (ops, tx) => {
+      for (const o of ops)
+        if (
+          o.rtype === 'scene_node' &&
+          o.op === 'remove' &&
+          isOurs(o.origin) &&
+          isMountedHere(o.id)
+        ) {
+          unlinkCollabScene(_peer, o.id);
+          tx.evict(o.id);
+        }
+    },
     onRemoving: (id) => {
       clearOverridesOf('scene_node')(id);
       removeCameraViewsOf(id);
+    },
+    // A scene we mounted whose root is gone (its author deleted it: our own
+    // delete ended the link already, in beforeTx) ends its link here. After
+    // what is being sent has gone out: ending the link drops the
+    // subscription that carried the removal. A scene we AUTHOR keeps its
+    // links when deleted, so an undo of the delete reaches its peers again.
+    onRemoved: (id) => {
+      if (!isMountedHere(id)) return;
+      queueMicrotask(() => {
+        if (!rowExists('scene_nodes', id)) unlinkCollabScene(_peer, id);
+      });
     },
     // A scene root's properties are its runtime settings: the running bus
     // re-reads them whoever wrote them.
@@ -238,7 +286,7 @@ const BINDINGS: RtypeBinding[] = [
     // local path in the interim (so a converged _shared URL isn't clobbered),
     // and a node with no prior path takes the owner path verbatim until the
     // follow-up corrects it.
-    validate: (data, { origin: originId, prev }) => {
+    validate: (data, { origin: originId, prev, tx }) => {
       let d = { ...(data as Dto) };
       // Composite parts stay in their container, whoever writes (see
       // composites/guard.ts).
@@ -251,7 +299,7 @@ const BINDINGS: RtypeBinding[] = [
       // rolls its optimistic copy back. Collab peers are servers, not
       // clients, and their docs are re-scoped below rather than validated
       // against our data.
-      if (isClientParticipant(originId)) d = guardClientSceneNode(d);
+      if (isClientParticipant(originId)) d = guardClientSceneNode(d, tx);
       const rootId =
         typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
       if (!rootId) return d;
@@ -311,9 +359,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author behaviors directly now, so the route's owner check runs here
     // — and it matters more than for effects, because a committed behavior doc
     // makes the onCommitted tap instantiate its signal graph.
-    validate: (data, { origin }) =>
+    validate: (data, { origin, tx }) =>
       isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'behavior')
+        ? guardClientNodeChild(data as Dto, 'behavior', tx)
         : (data as Dto),
     table: 'behaviors',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -324,9 +372,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author effects directly now, so the route's owner check has to run
     // here too — see guardClientNodeChild. Collab peers are servers, not
     // clients, and their docs are gated by `persists` instead.
-    validate: (data, { origin }) =>
+    validate: (data, { origin, tx }) =>
       isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'camera_effect')
+        ? guardClientNodeChild(data as Dto, 'camera_effect', tx)
         : (data as Dto),
     table: 'camera_effects',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -341,9 +389,9 @@ const BINDINGS: RtypeBinding[] = [
     // re-derived here instead. Collab peers are servers, not clients. A feed
     // layer's template/css must compile whoever wrote it: refusing it nacks
     // the write instead of storing markup that renders nothing.
-    validate: (data, { origin, prev }) => {
+    validate: (data, { origin, prev, tx }) => {
       const d = isClientParticipant(origin)
-        ? guardClientComposeLayer({ ...(data as Dto) })
+        ? guardClientComposeLayer({ ...(data as Dto) }, tx)
         : (data as Dto);
       guardPartMove('compose_layer', d, prev, (id) =>
         COLLECTIONS.get('compose_layer')?.get(id)
@@ -944,6 +992,7 @@ export function resetBackendMesh(): void {
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
   resetMeshSpawns();
+  resetMeshCollab();
   resetAudioOutput();
   resetVideoOutput();
 }
@@ -977,7 +1026,10 @@ function bindCollection(
   b: RtypeBinding
 ): Collection<Dto> {
   const r = getResource(b.rtype);
-  const col = peer.collection<Dto>(b.rtype, { validate: b.validate });
+  const col = peer.collection<Dto>(b.rtype, {
+    validate: b.validate,
+    beforeTx: b.beforeTx,
+  });
   // A grant to our own id covers our tabs and no one else: what they may do.
   grantTabs(peer, b.rtype, b.clients);
   COLLECTIONS.set(b.rtype, col);
@@ -994,7 +1046,18 @@ function bindCollection(
     const key = `${b.rtype}:${c.id}`;
     applyingFromMesh.add(key);
     try {
-      if (c.op === 'remove') {
+      if (c.op === 'remove' && c.evicted) {
+        // Evicted (MeshPeer.evict): the peer drops the whole subtree itself,
+        // children first; the document lives on where it is decided, so no
+        // tombstone — and none left over from before.
+        b.onRemoving?.(c.id);
+        clearStatusOf(c.id);
+        if (b.persists && !rowExists(b.table, c.id)) return;
+        r.remove?.(c.id);
+        clearTombstone(b.rtype, c.id);
+        sync.document.remove(b.rtype, c.id);
+        b.onRemoved?.(c.id);
+      } else if (c.op === 'remove') {
         b.onRemoving?.(c.id);
         // Dependents first, while their rows still exist: a node's behaviors,
         // effects, clips and graphs go through their collections (each with a

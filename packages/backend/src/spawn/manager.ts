@@ -10,9 +10,12 @@
  * source while it lives.
  *
  * A spawn ends — its document is removed — at `endsAt` (the clip lifecycle's
- * sweep), on `stop`, or when its source, the source's scene or its clip is
- * deleted. The runtime channel is never persisted, so a restart clears every
- * spawn this server holds (tabs that stay open keep theirs — see spawn.md).
+ * sweep; the earlier of the clip's end and the spawn's timeout), when its
+ * clip's transport is stopped or its project switched off (`onClipStopped`),
+ * on `stop`, or when its source, the source's scene or its clip is deleted.
+ * The runtime channel is never persisted, so a restart clears every spawn this
+ * server holds; a tab that stays open drops them when it resubscribes (see
+ * spawn.md).
  *
  * See dev-notes/modules/spawn.md.
  */
@@ -20,13 +23,14 @@ import { randomUUID } from 'crypto';
 import {
   SPAWN_ID_PREFIX,
   spawnEnded,
+  spawnEndsAt,
   type SpawnDoc,
   type SpawnKind,
 } from '@vspark/shared/spawn';
 import { getMeshCollection } from '../mesh/index.js';
 import { RUNTIME_CHANNEL } from '../mesh/runtime.js';
 import { spawnCollection } from '../mesh/spawns.js';
-import { onSweep } from '../track_clips/lifecycle.js';
+import { onClipStopped, onSweep } from '../track_clips/lifecycle.js';
 import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
 import { nodeWorldTransform } from './worldTransform.js';
 
@@ -53,6 +57,10 @@ export class SpawnManager {
   init(): void {
     this.dispose();
     this._unsubs.push(onSweep((now) => this.sweep(now)));
+    // Stopping the clip (or switching its project off) ends its spawns.
+    this._unsubs.push(
+      onClipStopped((clipId) => this._endWhere((s) => s.clip === clipId))
+    );
     // Deleting a source (or its scene) ends its spawns, whoever deleted it;
     // so does deleting the clip that runs on the copy (it can never finish).
     for (const rtype of ['scene_node', 'compose_layer', 'track_clip']) {
@@ -74,9 +82,14 @@ export class SpawnManager {
     this._unsubs = [];
   }
 
-  /** Spawn a copy of the given clip's owner, playing the clip on it.
-   *  Returns the SpawnRef payload (or null on lookup failure). */
-  spawn(clipId: string): SpawnRef | null {
+  /** Spawn a copy of the given clip's owner, playing the clip on it. With a
+   *  timeout (seconds; missing or 0 = none) the spawn ends at the earlier of
+   *  the clip's end and the timeout. Returns the SpawnRef payload (or null on
+   *  lookup failure). */
+  spawn(
+    clipId: string,
+    opts: { timeout?: number | null } = {}
+  ): SpawnRef | null {
     const col = spawnCollection();
     if (!col) return null;
     const clip = getMeshCollection('track_clip')?.get(clipId);
@@ -106,6 +119,7 @@ export class SpawnManager {
     const id = `${SPAWN_ID_PREFIX}${randomUUID()}`;
     const duration = typeof clip.duration === 'number' ? clip.duration : 0;
     const startedAt = Date.now();
+    const loop = clip.loop === true;
     const doc: SpawnDoc = {
       id,
       kind,
@@ -114,8 +128,9 @@ export class SpawnManager {
       sceneId: placed.sceneId,
       overrides: placed.overrides,
       startedAt,
-      // A looping clip runs until the spawn is stopped or its source goes.
-      endsAt: clip.loop === true ? null : startedAt + duration * 1000,
+      // A looping clip without a timeout runs until it is stopped (spawn.md).
+      endsAt: spawnEndsAt(startedAt, { duration, loop }, opts.timeout),
+      loop,
     };
     // `set_*_param` writes against the copy during the same event chain find
     // its scene without a database row.

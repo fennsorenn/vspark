@@ -43,7 +43,8 @@
   "collab": {
     "label": "Gemeinsame Szenen",
     "mount": "Einbinden",
-    "mountHint": "Diese Szene als bearbeitbare, live synchronisierte Kopie zu deinem aktuellen Projekt hinzufügen"
+    "mountHint": "Diese Szene als bearbeitbare, live synchronisierte Kopie zu deinem aktuellen Projekt hinzufügen",
+    "helpTip": "Mit dir geteilte Szenen: Einbinden und was das Löschen bewirkt"
   },
   "sharedByYou": {
     "label": "Von dir geteilt",

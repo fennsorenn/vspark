@@ -39,11 +39,13 @@ import {
   type LocalWrite,
   type PeerCore,
   type RequestOutcome,
+  type TxOp,
+  type TxView,
   type WriteHandle,
   type WriteOutcome,
 } from './collection.js';
 import { deepEqual, flattenToLeaves, getPath, setPath } from './paths.js';
-import type { DocState } from './replica.js';
+import type { AppliedChange, DocState } from './replica.js';
 import type { MeshTransport, PeerDirectory, PeerLink } from './transport.js';
 import type {
   AckMsg,
@@ -202,6 +204,10 @@ interface OutSub {
   interest: Interest;
   status: 'pending' | 'waiting' | 'active';
   timer?: ReturnType<typeof setTimeout>;
+  /** Our clock when the subscription went out: anything held here with a
+   *  newer stamp changed after it, so the snapshot cannot know about it
+   *  (see dropAbsent). */
+  sentAt: HLC;
 }
 
 interface InSub {
@@ -343,6 +349,18 @@ export class MeshPeer implements PeerCore {
   private readonly undoObservers: ((s: UndoStatus) => void)[] = [];
   private readonly blobService: BlobService;
 
+  /** What each linked peer told us it understands (see CapsMsg). */
+  private readonly peerCaps = new Map<string, Set<string>>();
+  /** While a tx scope is open (see `txScope`): the stamped ops to send, per
+   *  recipient, in issue order. */
+  private txOut: Map<string, OpEnvelope[]> | null = null;
+  /** While a tx is being applied: observer notifications, held until all of
+   *  it is in (see `notifyLater`). */
+  private heldNotes: (() => void)[] | null = null;
+  /** Writes whose set the `beforeTx` hooks already saw (`removeTree` shows
+   *  its whole set first), by `rtype\0id`. */
+  private hooked: Set<string> | null = null;
+
   constructor(cfg: MeshPeerConfig) {
     this.cfg = cfg;
     this.id = cfg.identity.peerId;
@@ -479,8 +497,16 @@ export class MeshPeer implements PeerCore {
   /** Declare interest in what `sub` selects. The mesh serves it from every
    *  peer that granted us read on it — over the most direct link there is —
    *  and keeps doing so as grants and links change. Resolves once the first
-   *  source has sent its snapshot; a subscription no grant covers yet waits. */
-  subscribe(sub: SubscriptionRequest): Promise<MeshSubscription> {
+   *  source has sent its snapshot; a subscription no grant covers yet waits.
+   *
+   *  `opts.signal` ends the interest when aborted, at once, also while it
+   *  still waits for its first source (the handle only exists after that):
+   *  a snapshot that arrives later is not applied. The promise then resolves
+   *  with the ended handle. */
+  subscribe(
+    sub: SubscriptionRequest,
+    opts?: { signal?: AbortSignal }
+  ): Promise<MeshSubscription> {
     const id = uuid();
     return new Promise<MeshSubscription>((resolve) => {
       const interest: Interest = {
@@ -500,6 +526,16 @@ export class MeshPeer implements PeerCore {
           },
         },
       };
+      const signal = opts?.signal;
+      if (signal) {
+        const end = () => {
+          interest.handle.unsubscribe();
+          interest.resolve = undefined;
+          resolve(interest.handle);
+        };
+        if (signal.aborted) return end();
+        signal.addEventListener('abort', end, { once: true });
+      }
       this.interests.set(id, interest);
       this.reconcileInterest(interest);
     });
@@ -518,6 +554,7 @@ export class MeshPeer implements PeerCore {
         sub: interest.sub,
         interest,
         status: 'pending',
+        sentAt: this.clock.tick(),
       };
       leg.timer = setTimeout(
         () => this.dropLeg(leg, true),
@@ -674,13 +711,177 @@ export class MeshPeer implements PeerCore {
    *  simply never join the group. */
   batch<T>(fn: () => T): T {
     if (this.currentGroup) return fn(); // nested: join the open action
-    const group: UndoGroup = { entries: [], placed: false };
-    this.currentGroup = group;
+    // The writes also travel together: one `tx` per recipient (see txScope).
+    return this.txScope(() => {
+      const group: UndoGroup = { entries: [], placed: false };
+      this.currentGroup = group;
+      try {
+        return fn();
+      } finally {
+        this.currentGroup = null;
+      }
+    });
+  }
+
+  /** Run `fn`, holding back every stamped op it sends; when it returns, each
+   *  recipient gets its ops in order — as ONE `tx` when there are several and
+   *  it announced the capability, as single ops otherwise. Nested scopes join
+   *  the outer one. Writes still apply locally as they are issued, and
+   *  unstamped ops (previews, commands) still go out at once. Only what `fn`
+   *  issues synchronously is held: a write after an `await` goes on its own. */
+  private txScope<T>(fn: () => T): T {
+    if (this.txOut) return fn();
+    const out = new Map<string, OpEnvelope[]>();
+    this.txOut = out;
     try {
       return fn();
     } finally {
-      this.currentGroup = null;
+      this.txOut = null;
+      for (const [peer, ops] of out)
+        if (ops.length > 1 && this.peerCaps.get(peer)?.has('tx'))
+          this.transmit(peer, { t: 'tx', ops });
+        else for (const op of ops) this.transmit(peer, op);
     }
+  }
+
+  /** PeerCore: run an observer notification now, or once the tx being
+   *  applied is all in. */
+  notifyLater(fn: () => void): void {
+    if (this.heldNotes) this.heldNotes.push(fn);
+    else fn();
+  }
+
+  /** Show a set of committed writes to the `beforeTx` hooks of the
+   *  collections it touches (each hook sees the whole set). Throws what a
+   *  hook throws. Returns the subtree roots the hooks asked to evict
+   *  (see {@link TxVerdict}). */
+  private runTxHooks(ops: TxOp[]): string[] {
+    const rtypes = new Set(ops.map((o) => o.rtype));
+    const ran = new Set<NonNullable<CollectionConfig<object>['beforeTx']>>();
+    const evict: string[] = [];
+    const tx = {
+      evict: (rootId: string) => {
+        if (!evict.includes(rootId)) evict.push(rootId);
+      },
+    };
+    for (const rtype of rtypes) {
+      const hook = this.collections.get(rtype)?.cfg.beforeTx;
+      if (!hook || ran.has(hook)) continue;
+      ran.add(hook);
+      hook(ops, tx);
+    }
+    return evict;
+  }
+
+  /** `roots` and everything under them, as the index places it now. */
+  private subtreesOf(roots: readonly string[]): Set<string> {
+    const ids = new Set<string>();
+    for (const root of roots)
+      for (const id of this.postOrder(root)) ids.add(id);
+    return ids;
+  }
+
+  /** `rootId` and everything under it in the (cross-type) containment tree,
+   *  children before parents. */
+  private postOrder(rootId: string): string[] {
+    const order: string[] = [];
+    const seen = new Set<string>();
+    const walk = (id: string): void => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      for (const c of this.index.childrenOf(id)) walk(c);
+      order.push(id);
+    };
+    walk(rootId);
+    return order;
+  }
+
+  /** Drop `rootId` and everything under it from THIS peer's replica without
+   *  removing it anywhere: the documents, their stamps and any tombstones
+   *  for them go, as if this peer had never held them. Nothing is sent
+   *  toward whoever decides them, so they live on there, and a later
+   *  subscription or mount brings them back with nothing here to out-stamp
+   *  them.
+   *
+   *  Observers see a `remove` change marked `evicted` (no stamp); the
+   *  persistence taps get it too, so a durable peer drops its stored copy —
+   *  and writes no tombstone. This peer's own participants (its tabs) that
+   *  announced the `evict` capability are told to evict the same documents.
+   *  Undo history is left alone. Returns the evicted ids, children first.
+   *
+   *  A `beforeTx` hook asks for this instead of a set's writes with
+   *  `tx.evict(rootId)` (see TxVerdict in collection.ts). */
+  evict(rootId: string): string[] {
+    const docs: { rtype: string; id: string }[] = [];
+    for (const id of this.postOrder(rootId)) {
+      const rtype = this.index.rtypeOf(id);
+      if (rtype) docs.push({ rtype, id });
+    }
+    this.evictDocs(docs);
+    return docs.map((d) => d.id);
+  }
+
+  /** Take documents out of this replica locally (see {@link evict}): no
+   *  stamp, no tombstone, nothing sent toward whoever decides them. Observers
+   *  see a `remove` marked `evicted`. Persistence taps run unless `taps` is
+   *  false (runtime state has no stored copy, and its taps never saw a
+   *  removal when it left before). This peer's own participants that
+   *  announced `evict` are told to do the same. */
+  private evictDocs(
+    docs: readonly { rtype: string; id: string }[],
+    opts: { taps?: boolean; origin?: string } = {}
+  ): void {
+    for (const { rtype, id } of docs) {
+      const col = this.collections.get(rtype);
+      const chain = col ? col.ancestorChain(id) : [id];
+      const had = col?.replica.evict(id) ?? false;
+      this.index.remove(id);
+      this.tombChains.delete(id);
+      this.presenceOwners.delete(`${rtype}\0${id}`);
+      if (!col || !had) continue;
+      const change: AppliedChange<Record<string, unknown>> = {
+        op: 'remove',
+        id,
+        origin: opts.origin ?? this.id,
+        channel: col.retainedChannel ?? '',
+        ancestors: chain.slice(1),
+        evicted: true,
+      };
+      this.notifyLater(() => col.notify(change, chain));
+      if (opts.taps === false) continue;
+      try {
+        col.runTaps(change);
+      } catch (e) {
+        console.error(`[mesh] tap failed evicting ${rtype}:${id}:`, e);
+      }
+    }
+    if (!docs.length) return;
+    for (const p of this.links.keys())
+      if (
+        p !== this.id &&
+        participantServer(p) === this.id &&
+        this.peerCaps.get(p)?.has('evict')
+      )
+        this.transmit(p, { t: 'evict', docs: [...docs] });
+  }
+
+  /** Our server told us to evict documents (see EvictMsg). */
+  private handleEvict(
+    senderId: string,
+    docs: { rtype: string; id: string }[]
+  ): void {
+    if (senderId !== this.upstream || !Array.isArray(docs)) return;
+    this.evictDocs(
+      docs.filter(
+        (d) => d && typeof d.rtype === 'string' && typeof d.id === 'string'
+      )
+    );
+  }
+
+  private hasTxHooks(): boolean {
+    for (const col of this.collections.values())
+      if (col.cfg.beforeTx) return true;
+    return false;
   }
 
   /** Remove `rootId` and every document under it in the (cross-type)
@@ -696,27 +897,66 @@ export class MeshPeer implements PeerCore {
    *  acks); runtime state is cleaned up by whoever authored it. A root this
    *  peer no longer holds is skipped, so this also sweeps the dependents of a
    *  document that was just removed. */
-  removeTree(rootId: string): WriteHandle[] {
-    const order: string[] = [];
-    const seen = new Set<string>();
-    const walk = (id: string): void => {
-      if (seen.has(id)) return;
-      seen.add(id);
-      for (const c of this.index.childrenOf(id)) walk(c);
-      order.push(id);
-    };
-    walk(rootId);
-    return this.batch(() => {
-      const handles: WriteHandle[] = [];
-      for (const id of order) {
-        const rtype = this.index.rtypeOf(id);
-        const col = rtype ? this.collections.get(rtype) : undefined;
-        if (!col?.retainedChannel || !col.replica.has(id)) continue;
-        if (!this.channels.get(col.retainedChannel)?.ack) continue;
-        handles.push(col.remove(id));
+  removeTree(rootId: string, opts?: { undo?: boolean }): WriteHandle[] {
+    const order = this.postOrder(rootId);
+    let removals: { col: AnyCollection; id: string }[] = [];
+    for (const id of order) {
+      const rtype = this.index.rtypeOf(id);
+      const col = rtype ? this.collections.get(rtype) : undefined;
+      if (!col?.retainedChannel || !col.replica.has(id)) continue;
+      if (!this.channels.get(col.retainedChannel)?.ack) continue;
+      removals.push({ col, id });
+    }
+    if (!removals.length) return [];
+    // The hooks see the whole removal before any of it happens.
+    const outer = this.hooked;
+    const hooked = new Set(outer ?? []);
+    const evicted: WriteHandle[] = [];
+    if (this.hasTxHooks()) {
+      const fresh = removals.filter(
+        ({ col, id }) => !hooked.has(`${col.rtype}\0${id}`)
+      );
+      let evict: string[] = [];
+      if (fresh.length)
+        try {
+          evict = this.runTxHooks(
+            fresh.map(({ col, id }) => ({
+              rtype: col.rtype,
+              op: 'remove',
+              id,
+              origin: this.id,
+            }))
+          );
+        } catch (e) {
+          return removals.map(() =>
+            done({ status: 'rejected', reason: errMsg(e) })
+          );
+        }
+      // Evicted instead of removed: those removals are not made.
+      if (evict.length) {
+        const gone = this.subtreesOf(evict);
+        for (const r of removals)
+          if (gone.has(r.id)) evicted.push(done({ status: 'acked' }));
+        removals = removals.filter((r) => !gone.has(r.id));
+        for (const root of evict) this.evict(root);
       }
-      return handles;
-    });
+    }
+    for (const { col, id } of removals) hooked.add(`${col.rtype}\0${id}`);
+    this.hooked = hooked;
+    try {
+      return this.batch(() => {
+        const handles: WriteHandle[] = [...evicted];
+        // An earlier removal's side effects may have taken one already.
+        for (const { col, id } of removals)
+          if (col.replica.has(id))
+            handles.push(
+              col.remove(id, opts?.undo === false ? { undo: false } : undefined)
+            );
+        return handles;
+      });
+    } finally {
+      this.hooked = outer;
+    }
   }
 
   /** Log a step that isn't a document write (see {@link UndoStep}) into the
@@ -828,7 +1068,8 @@ export class MeshPeer implements PeerCore {
   private replay(mode: 'undo' | 'redo', fn: () => void): void {
     this.replayMode = mode;
     try {
-      fn();
+      // An action travels back as it went out: one tx.
+      this.txScope(fn);
     } finally {
       this.replayMode = 'none';
     }
@@ -1117,10 +1358,10 @@ export class MeshPeer implements PeerCore {
     op: DocOp,
     id: string,
     path: string | undefined,
-    data: unknown
+    data: unknown,
+    cur: unknown = col.replica.raw(id)
   ): unknown {
     if (op === 'upsert') return data;
-    const cur = col.replica.raw(id);
     if (cur === undefined) return undefined;
     if (path) return setPath(cur, path, data);
     let doc: unknown = cur;
@@ -1139,12 +1380,22 @@ export class MeshPeer implements PeerCore {
     id: string,
     path: string | undefined,
     data: unknown,
-    origin: string
+    origin: string,
+    /** The document to compose onto, when it isn't the replica's (a tx
+     *  checks each op against what the ops before it leave behind). */
+    base?: { doc: unknown; tx?: TxView }
   ): { data: unknown; corrected: boolean } | undefined {
     if (!col.cfg.validate) return undefined;
-    const candidate = this.composeCandidate(col, op, id, path, data);
+    const cur = base ? base.doc : col.replica.raw(id);
+    const candidate = this.composeCandidate(col, op, id, path, data, cur);
     if (candidate === undefined) return undefined;
-    const validated = col.validateDoc(candidate, origin, id);
+    const validated = col.validateDoc(
+      candidate,
+      origin,
+      id,
+      cur as Record<string, unknown> | undefined,
+      base?.tx
+    );
     if (deepEqual(validated, candidate))
       return { data: op === 'upsert' ? validated : data, corrected: false };
     return { data: validated, corrected: true };
@@ -1351,6 +1602,36 @@ export class MeshPeer implements PeerCore {
         }
       } catch (e) {
         return done({ status: 'rejected', reason: errMsg(e) });
+      }
+    }
+
+    // A committed write is a set of one for the hooks — unless it is part of
+    // a set they already saw (removeTree).
+    if (
+      !w.hydrateV &&
+      w.channel === col.retainedChannel &&
+      !this.hooked?.has(`${col.rtype}\0${w.id}`) &&
+      this.hasTxHooks()
+    ) {
+      let evict: string[];
+      try {
+        evict = this.runTxHooks([
+          {
+            rtype: col.rtype,
+            op: w.op,
+            id: w.id,
+            path: w.path,
+            data,
+            origin: this.id,
+          },
+        ]);
+      } catch (e) {
+        return done({ status: 'rejected', reason: errMsg(e) });
+      }
+      if (evict.length) {
+        const gone = this.subtreesOf(evict);
+        for (const root of evict) this.evict(root);
+        if (gone.has(w.id)) return done({ status: 'acked' });
       }
     }
 
@@ -1561,6 +1842,8 @@ export class MeshPeer implements PeerCore {
    *  callers subscribe once and keep their handle. */
   private onPeerConnected(peerId: string, link: PeerLink): void {
     this.links.set(peerId, link);
+    // First on the link, so the other side knows what it may send us.
+    this.transmit(peerId, { t: 'caps', caps: ['tx', 'evict'] });
     this.startClockSync(peerId);
     this.deliverGrants(peerId);
     this.rosterSent.delete(peerId);
@@ -1587,6 +1870,7 @@ export class MeshPeer implements PeerCore {
 
   private onPeerDisconnected(peerId: string): void {
     this.links.delete(peerId);
+    this.peerCaps.delete(peerId);
     this.inSubs.delete(peerId);
     this.pendingIn.delete(peerId);
     this.directLinks.delete(peerId);
@@ -1635,9 +1919,17 @@ export class MeshPeer implements PeerCore {
         }
         return;
       }
+      case 'caps':
+        this.peerCaps.set(senderId, new Set(msg.caps));
+        return;
       case 'op':
         this.blobService.noteIngress(senderId, msg);
         return this.handleOp(senderId, msg);
+      case 'tx':
+        this.blobService.noteIngress(senderId, msg);
+        return this.handleTx(senderId, msg.ops);
+      case 'evict':
+        return this.handleEvict(senderId, msg.docs);
       case 'sub':
         return this.handleSub(senderId, msg);
       case 'sub_ok':
@@ -1779,8 +2071,6 @@ export class MeshPeer implements PeerCore {
     }
 
     this.clock.observe(env.v);
-    const authority = this.authorityFor(col, env.id);
-    const decides = authority === 'self';
 
     // Validate the document the write would leave behind; a corrected write
     // becomes an upsert of the corrected document (the authority issues it as
@@ -1803,23 +2093,35 @@ export class MeshPeer implements PeerCore {
         }
       } catch (e) {
         dropProvisional();
-        if (env.ack)
-          this.sendTo(senderId, {
-            t: 'ack',
-            opId: env.ack,
-            status: 'rejected',
-            reason: errMsg(e),
-            value: col.get(env.id),
-            v: col.replica.rootStamp(env.id),
-            rtype: env.rtype,
-            id: env.id,
-          });
-        if (decides && (senderId !== env.origin || !env.ack))
-          this.issueCanonical(col, env.id);
+        this.refuseOp(senderId, col, env, errMsg(e));
         return;
       }
     }
 
+    // A committed write that arrives alone is a set of one for the hooks.
+    // They run before we work out who decides it: a hook may change that.
+    if (env.ch === col.retainedChannel && this.hasTxHooks()) {
+      let evict: string[];
+      try {
+        evict = this.runTxHooks([txOpOf(env, data)]);
+      } catch (e) {
+        dropProvisional();
+        this.refuseOp(senderId, col, env, errMsg(e));
+        return;
+      }
+      if (evict.length) {
+        const gone = this.subtreesOf(evict);
+        if (gone.has(env.id)) {
+          this.ackEvicted(senderId, env);
+          for (const root of evict) this.evict(root);
+          return;
+        }
+        for (const root of evict) this.evict(root);
+      }
+    }
+
+    const authority = this.authorityFor(col, env.id);
+    const decides = authority === 'self';
     const guarded = !!env.ack && decides && ch.ack === 'authority';
     // Not ours to decide: pass the write on toward whoever does (relay adds
     // them as a target) and carry their ack back to the writer.
@@ -1912,6 +2214,305 @@ export class MeshPeer implements PeerCore {
     this.relay(col, { ...env, data }, senderId, preRecipients, preChain);
   }
 
+  /** Refuse one incoming committed op: nack its writer with what stands, and
+   *  — when we decide it and a forwarder may already hold it — restate that
+   *  to everyone. */
+  private refuseOp(
+    senderId: string,
+    col: AnyCollection,
+    env: OpEnvelope,
+    reason: string
+  ): void {
+    if (env.ack)
+      this.sendTo(senderId, {
+        t: 'ack',
+        opId: env.ack,
+        status: 'rejected',
+        reason,
+        value: col.get(env.id),
+        v: col.replica.rootStamp(env.id),
+        rtype: env.rtype,
+        id: env.id,
+      });
+    if (
+      this.authorityFor(col, env.id) === 'self' &&
+      (senderId !== env.origin || !env.ack)
+    )
+      this.issueCanonical(col, env.id);
+  }
+
+  // --- incoming tx -----------------------------------------------------------------------
+  //
+  // Several committed writes that one batch issued (see TxMsg). Checked as a
+  // whole before any of it is applied: grants and `validate` for every op —
+  // each against the documents the earlier ops of the set leave behind —
+  // then the `beforeTx` hooks. One refusal refuses the set. Then applied in
+  // order; observers are notified once all of it is in, and what we pass on
+  // goes out as a tx again.
+
+  private handleTx(senderId: string, ops: OpEnvelope[]): void {
+    // Only stamped, retained writes travel together. Anything else in a set
+    // (an older or newer sender) is handled one by one.
+    const together = ops.every((e) => {
+      const col = this.collections.get(e.rtype);
+      return (
+        e.t === 'op' &&
+        e.v !== undefined &&
+        col !== undefined &&
+        e.ch === col.retainedChannel &&
+        this.channels.get(e.ch)?.stamped === true &&
+        e.to === undefined &&
+        e.mid === undefined &&
+        e.re === undefined
+      );
+    });
+    if (!together) {
+      for (const e of ops) if (e.t === 'op') this.handleOp(senderId, e);
+      return;
+    }
+    const notes: (() => void)[] = [];
+    this.heldNotes = notes;
+    try {
+      this.txScope(() => {
+        try {
+          this.applyTx(senderId, ops);
+        } finally {
+          this.heldNotes = null;
+        }
+      });
+    } finally {
+      this.heldNotes = null;
+      for (const note of notes) note();
+    }
+  }
+
+  private applyTx(senderId: string, ops: OpEnvelope[]): void {
+    const items = ops
+      .filter((e) => e.origin !== this.id) // loop suppression
+      .map((env) => ({
+        col: this.collections.get(env.rtype)!,
+        ch: this.channels.get(env.ch)!,
+        env,
+        data: env.data,
+        corrected: false,
+        provisional: false,
+      }));
+    if (!items.length) return;
+    // The documents as the ops checked so far leave them (undefined: removed).
+    const staged = new Map<string, unknown>();
+    // Checks that look up another document see the set's earlier ops too.
+    const txView: TxView = {
+      get: (rtype, id) => {
+        const k = `${rtype}\0${id}`;
+        return staged.has(k) ? { doc: staged.get(k) } : undefined;
+      },
+    };
+    const provisional: string[] = [];
+    // Place a create by the parent it declares, so subtree grants match it
+    // (and the ops after it that sit under it).
+    const place = (it: (typeof items)[number]): void => {
+      const { col, env } = it;
+      if (it.provisional || env.op !== 'upsert' || col.replica.has(env.id))
+        return;
+      try {
+        const parentRef = col.cfg.parent?.(env.data as never);
+        if (parentRef) {
+          this.indexUpsert(env.rtype, env.id, parentRef.id);
+          provisional.push(env.id);
+          it.provisional = true;
+        }
+      } catch {
+        /* malformed doc — admission/validation refuses it */
+      }
+    };
+    // Restated before the provisional places go: a create that a forwarder
+    // already applied reaches it as a removal only while it is placed — so
+    // the creates after the op that failed are placed too.
+    const refuse = (reason: string): void => {
+      for (const it of items) place(it);
+      for (const it of items) this.refuseOp(senderId, it.col, it.env, reason);
+      for (const id of provisional) this.indexRemove(id);
+    };
+
+    for (const it of items) {
+      const { col } = it;
+      let env = it.env;
+      const key = `${env.rtype}\0${env.id}`;
+      const exists = staged.has(key)
+        ? staged.get(key) !== undefined
+        : col.replica.has(env.id);
+      place(it);
+      const admitted = this.admitOp(senderId, env, col, exists);
+      if (!admitted) return refuse('denied');
+      env = admitted;
+      if (col.cfg.clockFields && env.data !== undefined)
+        env = {
+          ...env,
+          data: this.localizeClocks(col, env.path, env.data, senderId),
+        };
+      const cur = staged.has(key) ? staged.get(key) : col.replica.raw(env.id);
+      let data = env.data;
+      if (env.op !== 'remove') {
+        try {
+          const checked = this.checkWrite(
+            col,
+            env.op,
+            env.id,
+            env.path,
+            env.data,
+            env.origin,
+            { doc: cur, tx: txView }
+          );
+          if (checked) {
+            data = checked.data;
+            it.corrected = checked.corrected;
+            if (checked.corrected)
+              env = { ...env, op: 'upsert', path: undefined, data };
+          }
+        } catch (e) {
+          return refuse(errMsg(e));
+        }
+      }
+      it.env = env;
+      it.data = data;
+      if (env.op === 'remove') staged.set(key, undefined);
+      else {
+        const next = this.composeCandidate(
+          col,
+          env.op,
+          env.id,
+          env.path,
+          data,
+          cur
+        );
+        if (next !== undefined) staged.set(key, next);
+      }
+    }
+
+    let evict: string[] = [];
+    if (this.hasTxHooks())
+      try {
+        evict = this.runTxHooks(items.map((it) => txOpOf(it.env, it.data)));
+      } catch (e) {
+        return refuse(errMsg(e));
+      }
+
+    // Writes to what a hook evicts are not made: acked, and the subtrees
+    // evicted once the rest of the set is in.
+    const gone = evict.length ? this.subtreesOf(evict) : undefined;
+    for (const it of items)
+      if (gone?.has(it.env.id)) this.ackEvicted(senderId, it.env);
+      else this.applyChecked(senderId, it);
+    for (const root of evict) this.evict(root);
+  }
+
+  /** Ack a write that an eviction took the place of (see TxVerdict). */
+  private ackEvicted(senderId: string, env: OpEnvelope): void {
+    if (env.ack)
+      this.sendTo(senderId, {
+        t: 'ack',
+        opId: env.ack,
+        status: 'acked',
+        rtype: env.rtype,
+        id: env.id,
+      });
+  }
+
+  /** Apply one op of an accepted tx: what `handleOp` does after its checks. */
+  private applyChecked(
+    senderId: string,
+    it: {
+      col: AnyCollection;
+      ch: ChannelProps;
+      env: OpEnvelope;
+      data: unknown;
+      corrected: boolean;
+      provisional: boolean;
+    }
+  ): void {
+    const { col, ch, env, data, corrected } = it;
+    const dropProvisional = () => {
+      if (it.provisional) this.indexRemove(env.id);
+    };
+    // Observed op by op, as they apply: a correction's fresh stamp then sits
+    // between the op it corrects and the ones after it, as it would had the
+    // ops come one by one.
+    this.clock.observe(env.v!);
+    const authority = this.authorityFor(col, env.id);
+    const decides = authority === 'self';
+    const guarded = !!env.ack && decides && ch.ack === 'authority';
+    if (
+      env.ack &&
+      !decides &&
+      ch.ack === 'authority' &&
+      authority !== senderId &&
+      this.links.has(authority)
+    )
+      this.forwardAck(env.ack, senderId);
+    const preRecipients =
+      env.op === 'remove'
+        ? this.recipients(col, env.id, env.path, env.ch)
+        : undefined;
+    const preChain =
+      env.op === 'remove' ? col.ancestorChain(env.id) : undefined;
+    const pre = guarded ? col.replica.captureState(env.id) : undefined;
+    const v = guarded && corrected ? this.clock.tick() : env.v;
+    const meta = {
+      origin: guarded && corrected ? this.id : env.origin,
+      channel: env.ch,
+    };
+    const change = col.applyOp(env.op, env.id, env.path, data, v, meta);
+
+    if (guarded) {
+      if (change) {
+        try {
+          col.runTaps(change);
+        } catch (e) {
+          // Persistence failed for this op only; the others stand.
+          const restored = col.replica.restoreState(env.id, pre!, meta);
+          this.notifyLater(() => col.notify(restored));
+          this.sendTo(senderId, {
+            t: 'ack',
+            opId: env.ack!,
+            status: 'rejected',
+            reason: errMsg(e),
+            value: col.get(env.id),
+            v: col.replica.rootStamp(env.id),
+            rtype: env.rtype,
+            id: env.id,
+          });
+          if (senderId !== env.origin) this.issueCanonical(col, env.id);
+          return;
+        }
+      }
+      this.sendTo(senderId, {
+        t: 'ack',
+        opId: env.ack!,
+        status: corrected ? 'corrected' : 'acked',
+        value: corrected ? data : undefined,
+        v: corrected ? v : undefined,
+        rtype: env.rtype,
+        id: env.id,
+      });
+      if (change) {
+        this.notePresenceOwner(col, env);
+        const fwd: OpEnvelope = corrected
+          ? { ...env, data, v, origin: this.id, ack: undefined }
+          : { ...env, ack: undefined };
+        this.relay(col, fwd, senderId, preRecipients, preChain);
+      } else dropProvisional();
+      return;
+    }
+    if (!change) return dropProvisional();
+    if (decides) this.notePresenceOwner(col, env);
+    try {
+      col.runTaps(change);
+    } catch (e) {
+      console.error(`[mesh] tap failed for ${env.rtype}:${env.id}:`, e);
+    }
+    this.relay(col, { ...env, data }, senderId, preRecipients, preChain);
+  }
+
   /** Admission for an incoming op. Accepted if the sender is a source of the
    *  data (it granted us read on it), or the ORIGIN holds the grants for it. Returns the op to apply — possibly
    *  narrowed — or null when it is refused.
@@ -1924,7 +2525,8 @@ export class MeshPeer implements PeerCore {
   private admitOp(
     senderId: string,
     env: OpEnvelope,
-    col: AnyCollection
+    col: AnyCollection,
+    exists = col.replica.has(env.id)
   ): OpEnvelope | null {
     // Data from where we may read it: the grantor of our read grant (or one
     // of its own participants) is the source of what it sends.
@@ -1939,7 +2541,7 @@ export class MeshPeer implements PeerCore {
       );
     if (env.op === 'remove') return can('delete') ? env : null;
     if (env.op === 'upsert') {
-      if (!col.replica.has(env.id)) return can('create') ? env : null;
+      if (!exists) return can('create') ? env : null;
       if (can('update')) return env;
       const writable = flattenToLeaves(env.data).filter(
         ([p]) => p !== '' && can('update', p)
@@ -2050,6 +2652,7 @@ export class MeshPeer implements PeerCore {
         continue; // snapshot doc fails validation — skip it
       }
       const v = d.v ?? { t: 0, c: 0, n: senderId };
+      this.yieldStaleRuntime(entry, senderId, col, d);
       const meta = { origin: senderId, channel: col.retainedChannel };
       const applied = (
         change: ReturnType<AnyCollection['applyOp']>,
@@ -2132,9 +2735,156 @@ export class MeshPeer implements PeerCore {
       }
     }
 
+    this.dropAbsent(entry, senderId, msg);
+
     const interest = entry.interest;
     interest.resolve?.(interest.handle);
     interest.resolve = undefined;
+  }
+
+  /** A snapshot is the source's whole state in the subscription's scope.
+   *  Its docs and tombstones are reconciled by LWW. What we hold in that scope
+   *  that it carries neither as a document nor as a tombstone is dropped
+   *  locally (`evictDocs`: no tombstone, nothing relayed upstream; a later
+   *  upsert of any stamp brings it back) in two cases:
+   *
+   *  - **Runtime state** (a retained channel without authority acks — the
+   *    `runtime` channel), from any source. It lives only while its author
+   *    runs and leaves no tombstones when that author restarts. **Decided**
+   *    (user, 2026-12-22), marked for observation.
+   *  - **Anything, when the snapshot comes from our own server** (we are its
+   *    participant, a tab). A server answers for everything its tab reads
+   *    from it, so a document it no longer serves is gone for the tab — an
+   *    eviction the tab missed while it was away, say. **Decided for now**
+   *    (user, 2026-12-23), flagged for the mesh design review.
+   *
+   *  A server's other sources (a collab author) keep today's rule for
+   *  document collections: a document missing from their snapshot was never
+   *  removed, or its tombstone says so.
+   *
+   *  Kept: everything `heldFromSender` says the sender doesn't answer for —
+   *  documents outside the subscription's scope, those the sender is not a
+   *  source for, those this server or its participants wrote, those another
+   *  active subscription leg serves from a different peer, our own presence
+   *  (we publish it again), anything changed after the subscription went out,
+   *  and anything with a write of ours still waiting for its ack. A runtime
+   *  document the snapshot does carry replaces ours even when ours is stamped
+   *  newer (`yieldStaleRuntime`). See dev-notes/modules/mesh.md "Resubscribe
+   *  drops runtime documents". A server passes what it drops on to its own
+   *  tabs (`evict`). */
+  private dropAbsent(entry: OutSub, senderId: string, msg: SubOkMsg): void {
+    const present = new Set(msg.docs.map((d) => `${d.rtype}\0${d.id}`));
+    const complete = senderId === this.upstream;
+    const runtimeDrops: { rtype: string; id: string }[] = [];
+    const docDrops: { rtype: string; id: string }[] = [];
+    for (const [rtype, col] of this.collections) {
+      const channel = col.retainedChannel;
+      if (!channel) continue;
+      const runtime = this.isRuntimeIn(entry, col);
+      if (!runtime && !(complete && this.channelOk(entry.sub, channel, col)))
+        continue;
+      for (const id of col.replica.ids()) {
+        if (present.has(`${rtype}\0${id}`)) continue;
+        if (!this.heldFromSender(entry, senderId, col, id)) continue;
+        if (this.writeAwaitingAck(col, id)) continue;
+        (runtime ? runtimeDrops : docDrops).push({ rtype, id });
+      }
+    }
+    // Decided before any is dropped: a child's scope can hang off a parent
+    // dropped with it.
+    if (runtimeDrops.length)
+      this.evictDocs(runtimeDrops, { taps: false, origin: senderId });
+    if (docDrops.length) this.evictDocs(docDrops, { origin: senderId });
+  }
+
+  /** Does a write of ours to (col, id) still wait for its ack? */
+  private writeAwaitingAck(col: AnyCollection, id: string): boolean {
+    for (const p of this.pendingAcks.values())
+      if (p.col === col && p.id === id) return true;
+    return false;
+  }
+
+  /** Is `col` runtime state (its retained channel is retained without
+   *  authority acks) that `entry`'s subscription carries? */
+  private isRuntimeIn(entry: OutSub, col: AnyCollection): boolean {
+    const channel = col.retainedChannel;
+    if (!channel) return false;
+    const props = this.channels.get(channel);
+    if (!props?.retained || props.ack) return false;
+    return this.channelOk(entry.sub, channel, col);
+  }
+
+  /** Is our copy of runtime document (col, id) one this peer holds only
+   *  because `senderId` served it — so `senderId`'s snapshot answers for it?
+   *  The caller has checked `isRuntimeIn`. False for documents outside the
+   *  leg's scope, those the sender is no source for, our own (`authoredHere`)
+   *  and our own presence, anything changed after the subscription went out
+   *  (a write of ours in flight), and documents another active leg serves. */
+  private heldFromSender(
+    entry: OutSub,
+    senderId: string,
+    col: AnyCollection,
+    id: string
+  ): boolean {
+    const rtype = col.rtype;
+    const key = makeKey(rtype, id);
+    if (!subscriptionMatches(entry.sub, key, this.index.isDescendant))
+      return false;
+    if (!this.isSourceFor(senderId, rtype, id)) return false;
+    if (this.authoredHere(col, id)) return false;
+    if (this.heldPresence.has(`${rtype}\0${id}`)) return false;
+    const newest = col.replica.newestStamp(id);
+    if (newest && compareHLC(newest, entry.sentAt) > 0) return false;
+    return !this.servedElsewhere(entry, rtype, id);
+  }
+
+  /** Did this server, or one of its own participants, write (col, id)? Its
+   *  root stamp says who created (or last replaced) it. Runtime state lives
+   *  as long as its writer runs, so whatever the source we read from says,
+   *  and whoever decides writes to it — a collab author that granted us a
+   *  write on its scene decides the runtime state our graphs write there —
+   *  our own copy stands. Never true on a participant (a tab): its server
+   *  holds what it wrote, and a tab write in flight is kept by `sentAt`. */
+  private authoredHere(col: AnyCollection, id: string): boolean {
+    if (this.upstream) return false;
+    const n = col.replica.rootStamp(id)?.n;
+    return (
+      n !== undefined && (n === this.id || participantServer(n) === this.id)
+    );
+  }
+
+  /** Before a snapshot document is applied: if it is runtime state we hold
+   *  only from `senderId` and our copy carries a newer stamp than the
+   *  snapshot's, our copy is from before the sender restarted (with a clock
+   *  now behind it) — the snapshot is the sender's whole state, so forget our
+   *  stamps and let it apply. */
+  private yieldStaleRuntime(
+    entry: OutSub,
+    senderId: string,
+    col: AnyCollection,
+    d: SubOkMsg['docs'][number]
+  ): void {
+    if (!col.replica.has(d.id) || !this.isRuntimeIn(entry, col)) return;
+    let snap: HLC = d.v ?? { t: 0, c: 0, n: senderId };
+    for (const pv of Object.values(d.paths ?? {}))
+      if (compareHLC(pv, snap) > 0) snap = pv;
+    const held = col.replica.newestStamp(d.id);
+    if (!held || compareHLC(held, snap) <= 0) return;
+    if (!this.heldFromSender(entry, senderId, col, d.id)) return;
+    col.replica.forgetStamps(d.id);
+  }
+
+  /** Does an active leg to a peer other than `entry`'s cover (rtype, id),
+   *  from a peer that is a source for it? That peer may still hold it. */
+  private servedElsewhere(entry: OutSub, rtype: string, id: string): boolean {
+    const key = makeKey(rtype, id);
+    for (const leg of this.outSubs.values()) {
+      if (leg === entry || leg.peer === entry.peer) continue;
+      if (leg.status !== 'active') continue;
+      if (!subscriptionMatches(leg.sub, key, this.index.isDescendant)) continue;
+      if (this.isSourceFor(leg.peer, rtype, id)) return true;
+    }
+    return false;
   }
 
   // --- acks --------------------------------------------------------------------------------
@@ -2365,7 +3115,15 @@ export class MeshPeer implements PeerCore {
 
   private deliver(env: OpEnvelope, targets: Set<string>): void {
     const lossy = this.channels.get(env.ch)?.transport === 'lossy';
-    for (const t of targets) if (t !== this.id) this.transmit(t, env, lossy);
+    for (const t of targets) {
+      if (t === this.id) continue;
+      // Inside a tx scope, stamped ops wait to go out together.
+      if (this.txOut && env.v && !lossy) {
+        const list = this.txOut.get(t);
+        if (list) list.push(env);
+        else this.txOut.set(t, [env]);
+      } else this.transmit(t, env, lossy);
+    }
   }
 
   // --- egress ---------------------------------------------------------------------------------
@@ -2392,6 +3150,19 @@ export class MeshPeer implements PeerCore {
         // what the recipient may read.
         if (this.grantorOfWrite(peerId, msg.rtype, msg.id)) return msg;
         return projectOp(msg, this.scopeFor(peerId, msg.rtype, msg.id));
+      case 'tx': {
+        // Each op as it would travel alone; what is left of the set goes.
+        const ops: OpEnvelope[] = [];
+        let same = true;
+        for (const op of msg.ops) {
+          const out = this.egress(peerId, op) as OpEnvelope | null;
+          if (out !== op) same = false;
+          if (out) ops.push(out);
+        }
+        if (ops.length === 0) return null;
+        if (ops.length === 1) return ops[0];
+        return same ? msg : { ...msg, ops };
+      }
       case 'sub_ok': {
         const docs: SnapshotDoc[] = [];
         for (const d of msg.docs) {
@@ -2679,6 +3450,18 @@ function makeUndoEntry(
         ? 'removed'
         : 'modified';
   return { rtype, id, op, before, after };
+}
+
+/** What the `beforeTx` hooks see of an op. */
+function txOpOf(env: OpEnvelope, data: unknown): TxOp {
+  return {
+    rtype: env.rtype,
+    op: env.op,
+    id: env.id,
+    path: env.path,
+    data: env.op === 'remove' ? undefined : data,
+    origin: env.origin,
+  };
 }
 
 function errMsg(e: unknown): string {

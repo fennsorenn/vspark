@@ -56,6 +56,18 @@ export interface ValidateContext<T> {
   origin: string;
   /** The committed document before this write, if this peer held one. */
   prev: T | undefined;
+  /** Set while a tx is checked: what the earlier ops of the same set leave
+   *  behind, for any document. `{ doc }` when an earlier op wrote it (`doc`
+   *  undefined: removed); undefined when no earlier op touched it. A check
+   *  that looks up another document (say, the node a behavior belongs to)
+   *  asks here first, because nothing of the set is applied while it is
+   *  checked. */
+  tx?: TxView;
+}
+
+/** What the earlier ops of a tx leave behind (see {@link ValidateContext.tx}). */
+export interface TxView {
+  get(rtype: string, id: string): { doc: unknown } | undefined;
 }
 
 /** What every peer knows about a document type: declared once, shared by all
@@ -87,11 +99,45 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
   presence?: boolean;
 }
 
+/** One committed write of a set shown to {@link CollectionConfig.beforeTx}. */
+export interface TxOp {
+  rtype: string;
+  op: DocOp;
+  id: string;
+  path?: string;
+  data?: unknown;
+  /** The participant the write originated on (this peer's own id for its
+   *  own writes). */
+  origin: string;
+}
+
+/** What a {@link CollectionConfig.beforeTx} hook can do with a set besides
+ *  letting it through or throwing. */
+export interface TxVerdict {
+  /** Take the subtree under `rootId` (the root included) out of this peer's
+   *  replica instead: the set's writes to documents in it are NOT applied,
+   *  passed on or forwarded to whoever decides them — each writer gets an
+   *  `acked` — and the subtree is evicted ({@link MeshPeer.evict}): gone here
+   *  and at this peer's own participants, still there for everyone else. The
+   *  set's other writes go through as usual. */
+  evict(rootId: string): void;
+}
+
 export interface CollectionConfig<T extends object> extends ModelDecl<T> {
   /** Who decides (acks) writes to this collection, when it isn't what the
    *  mesh derives: a participant's own server, or whoever granted this peer
    *  a write on the document, or this peer. */
   authority?: 'self' | string;
+  /** Sees every set of committed writes this peer is about to apply or pass
+   *  on — all collections' ops of the set, in order — once they have passed
+   *  the grant and `validate` checks and before any of them is applied,
+   *  relayed or forwarded. A set is what arrived as one `tx` (one batch on
+   *  its author), what one local `removeTree` removes, or a single write.
+   *  Runs before the peer works out who decides each write, so a hook may
+   *  change that (e.g. end a link). Throw to refuse the whole set; call
+   *  `tx.evict` to evict a subtree instead of writing to it (see
+   *  {@link TxVerdict}). */
+  beforeTx?: (ops: readonly TxOp[], tx: TxVerdict) => void;
 }
 
 export type Selector = string | { subtree: string } | '**';
@@ -122,7 +168,7 @@ export interface PeerCore {
   readonly clock: HlcClock;
   readonly channels: ChannelRegistry;
   localWrite<T extends object>(col: Collection<T>, w: LocalWrite): WriteHandle;
-  removeTree(rootId: string): WriteHandle[];
+  removeTree(rootId: string, opts?: { undo?: boolean }): WriteHandle[];
   request<T extends object>(
     col: Collection<T>,
     w: LocalWrite,
@@ -141,6 +187,9 @@ export interface PeerCore {
   /** A document was removed; `chain` is its id + ancestors as they were, so a
    *  tombstone can still be scope-checked once its containment entry is gone. */
   noteRemoved(id: string, chain: string[]): void;
+  /** Run an observer notification now, or — while a tx is being applied —
+   *  once the whole tx is in, so observers never see half of it. */
+  notifyLater(fn: () => void): void;
 }
 
 interface Observer<T> {
@@ -234,8 +283,8 @@ export class Collection<T extends object> {
   /** Remove `id` and everything under it in the cross-type containment tree
    *  (child docs and the documents hanging off them), children first, as one
    *  undo action. See {@link MeshPeer.removeTree}. */
-  removeTree(id: string): WriteHandle[] {
-    return this.peer.removeTree(id);
+  removeTree(id: string, opts?: { undo?: boolean }): WriteHandle[] {
+    return this.peer.removeTree(id, opts);
   }
 
   /** Send `data` to one participant on an unstamped channel (default
@@ -413,7 +462,8 @@ export class Collection<T extends object> {
           this.cfg.parent?.(doc)?.id ?? null
         );
     }
-    this.notify(change, preChain);
+    const applied = change;
+    this.peer.notifyLater(() => this.notify(applied, preChain));
     return change;
   }
 
@@ -432,9 +482,15 @@ export class Collection<T extends object> {
 
   /** @internal Validate the composed document a write would leave behind;
    *  returns it, possibly corrected. Throws to reject. */
-  validateDoc(doc: unknown, origin: string, id: string): T {
+  validateDoc(
+    doc: unknown,
+    origin: string,
+    id: string,
+    prev: T | undefined = this.replica.raw(id),
+    tx?: TxView
+  ): T {
     return this.cfg.validate
-      ? this.cfg.validate(doc, { origin, prev: this.replica.raw(id) })
+      ? this.cfg.validate(doc, tx ? { origin, prev, tx } : { origin, prev })
       : (doc as T);
   }
 
