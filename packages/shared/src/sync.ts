@@ -284,8 +284,10 @@ export interface Grant {
 }
 
 /** Resolves containment for the descendants axis (injected by the host: the
- *  scene-node tree, compose tree, …). Returns true if `childId` is at or below
- *  `ancestorId` within `rtype`. */
+ *  mesh's containment index). Returns true if `childId` is below
+ *  `ancestorId`. Containment spans types (a behavior sits below its scene
+ *  node, a scene root below its project); `rtype` is the child's type, which
+ *  the mesh's walk does not use. */
 export type IsDescendant = (
   rtype: string,
   childId: string,

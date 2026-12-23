@@ -508,9 +508,9 @@ const BINDINGS: RtypeBinding[] = [
       else logicLifecycle.onRemoved(id);
     },
     table: 'logic',
-    // A project-owned graph has no parent (no `project` rtype), so project
-    // graphs cannot be subtree-scoped (shared or collab-scoped) until one
-    // exists. The descriptor IS the program, so an unrunnable one is refused
+    // A project-owned graph hangs off its project in the tree; nothing grants
+    // on a project subtree yet, so that placement does not widen any
+    // grant's coverage today. The descriptor IS the program, so an unrunnable one is refused
     // rather than persisted and left to fail at reconcile. This is the mesh
     // equivalent of the 400 the PUT route used to return, and the only place
     // the check lives, since REST and tabs both write through here. The canvas
@@ -703,7 +703,9 @@ const BINDINGS: RtypeBinding[] = [
 ];
 
 /** A project as any writer may put it: a name, a description, the switch.
- *  A peer-owned project (a mounted scene's holder) is not writable here. */
+ *  A peer-owned project (a mounted scene's holder) is not writable here.
+ *  `home` (its parent in the tree) is always this server's own peer id,
+ *  whatever the writer sent: every project document is this server's. */
 export function guardProject(d: Dto): Dto {
   const id = d.id;
   if (typeof id !== 'string' || !id) throw new Error('A project needs an id.');
@@ -720,6 +722,7 @@ export function guardProject(d: Dto): Dto {
       typeof d.description === 'string' ? d.description.slice(0, 2000) : '',
     active: d.active !== false,
     ...(typeof d.createdAt === 'string' ? { createdAt: d.createdAt } : {}),
+    home: getIdentity().peerId,
   };
 }
 

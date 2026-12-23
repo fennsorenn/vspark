@@ -68,6 +68,66 @@ describe('unstored documents in a subtree', () => {
     aCmd.set('outside', '', { id: 'outside' }, { channel: 'control' });
     for (let i = 0; i < 5; i++) await lb.flush();
     expect(seen).toEqual(['inside']);
+    // Placed only while routed: a command is not kept, so neither is its
+    // index entry.
+    expect(a.parentIdOf('inside')).toBeNull();
+    expect(b.parentIdOf('inside')).toBeNull();
+  });
+
+  it('leaves the entry of another type’s document with the same id alone', async () => {
+    const models = {
+      node: {
+        parent: (d: Doc) =>
+          d.parentId ? { rtype: 'node', id: d.parentId } : null,
+      },
+      frame: {
+        channels: ['preview'],
+        parent: (d: Doc) =>
+          d.parentId ? { rtype: 'node', id: d.parentId } : null,
+      },
+    };
+    const a = createMeshPeer({ identity: { peerId: 'A' }, models });
+    const b = createMeshPeer({ identity: { peerId: 'B' }, models });
+    const lb = createLoopbackPair('A', 'B');
+    a.addTransport(lb.a);
+    b.addTransport(lb.b);
+    const nodes = a.collection<Doc>('node');
+    nodes.create({ id: 'root' });
+    nodes.create({ id: 'child', parentId: 'root' });
+    nodes.create({ id: 'other' });
+    b.collection<Doc>('node');
+    const seen: string[] = [];
+    b.collection<Doc>('frame').observe('**', (c) => seen.push(c.id));
+    a.grants.grant({
+      grantee: 'B',
+      entityRtype: '*',
+      entityId: '*',
+      includeDescendants: false,
+      pathPrefix: '',
+      rights: { read: true },
+    });
+    const sub = b.subscribe({
+      entityRtype: '*',
+      entityId: '*',
+      includeDescendants: false,
+      pathPrefix: '',
+    });
+    for (let i = 0; i < 5; i++) await lb.flush();
+    await sub;
+    expect(b.parentIdOf('child')).toBe('root');
+    // A frame keyed by the node's id, carrying another parent.
+    a.collection<Doc>('frame').set(
+      'child',
+      '',
+      { id: 'child', parentId: 'other' },
+      { channel: 'preview' }
+    );
+    for (let i = 0; i < 5; i++) await lb.flush();
+    expect(seen).toEqual(['child']);
+    for (const p of [a, b]) {
+      expect(p.parentIdOf('child')).toBe('root');
+      expect(p.isDescendant('child', 'root')).toBe(true);
+    }
   });
 
   it('an addressed control write under the subtree reaches only its addressee', async () => {
@@ -135,5 +195,6 @@ describe('unstored documents in a subtree', () => {
     );
     await flush();
     expect(seen).toEqual({ B: ['for-b'], C: [] });
+    expect(a.parentIdOf('for-b')).toBeNull();
   });
 });

@@ -38,6 +38,7 @@ import {
   dataFieldCollection,
   dataFieldKey,
   RUNTIME_CHANNEL,
+  runtimeHome,
   type DataFieldDoc,
 } from '../mesh/runtime.js';
 import { getMeshCollection } from '../mesh/index.js';
@@ -73,6 +74,7 @@ export class DataChannelManager {
   /** Write one field document. */
   private _put(scope: string, field: string, value: unknown): void {
     const id = dataFieldKey(scope, field);
+    const home = scope === '' ? runtimeHome() : null;
     dataFieldCollection()?.set(
       id,
       '',
@@ -80,6 +82,8 @@ export class DataChannelManager {
         id,
         scope,
         scopeKind: this._scopeKind(scope),
+        // A global field hangs off this server's home.
+        ...(home ? { home } : {}),
         field,
         value,
       } as DataFieldDoc,

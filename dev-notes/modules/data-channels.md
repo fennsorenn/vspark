@@ -90,8 +90,10 @@ remove per field.
 Each document carries `scopeKind` so both peers derive the same containment
 parent without a database lookup: a scoped field hangs off its entity (and so
 rides existing subtree grants to collab peers and object-share subscribers), a
-GLOBAL field (scope `''`) belongs to no entity and reaches subscribers by rtype
-alone. The `_share_datachannel` envelope and the collab `runtime_control` tap
+GLOBAL field (scope `''`) carries `home` (the publishing server's peer id) and
+hangs off that server's home document (see
+[mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); no grant is rooted at a
+home yet, so in practice it reaches subscribers by rtype. The `_share_datachannel` envelope and the collab `runtime_control` tap
 are deleted.
 
 **Scoping model:** the original Phase-3 bus addressed by a single flat channel

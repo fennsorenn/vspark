@@ -66,6 +66,13 @@ export interface ViewerPresenceDoc {
 export const viewerPresenceId = (participantId: string): string =>
   `vp:${participantId}`;
 
+/** The address of the page a presence id names (its home's id), or null
+ *  when `id` is not a presence id. */
+export const viewerPresenceHome = (id: string): string | null =>
+  id.startsWith('vp:') && id.length > 'vp:'.length
+    ? id.slice('vp:'.length)
+    : null;
+
 /** A project's audio settings (Settings → Audio). */
 export interface AudioSettingsDoc {
   /** `as:<projectId>` */

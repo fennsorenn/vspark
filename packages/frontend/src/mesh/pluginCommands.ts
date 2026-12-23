@@ -23,7 +23,7 @@ export async function sendPluginCommand(cmd: PluginCommand, timeoutMs = 180_000)
   const id = `cmd-${Date.now().toString(36)}-${(seq++).toString(36)}`;
   const out = await collectionOf<{ id: string }>('plugin_command').request(
     id,
-    { id, ...cmd },
+    { id, home: handles.serverPeerId, ...cmd },
     { to: handles.serverPeerId, timeoutMs }
   );
   if (out.status === 'replied') {
@@ -46,7 +46,7 @@ export async function runPluginCommand(
   const id = `run-${Date.now().toString(36)}-${(seq++).toString(36)}`;
   const out = await collectionOf<{ id: string }>('plugin_command').request(
     id,
-    { id, action: 'run', ...cmd },
+    { id, home: handles.serverPeerId, action: 'run', ...cmd },
     { to: handles.serverPeerId, timeoutMs }
   );
   if (out.status !== 'replied')

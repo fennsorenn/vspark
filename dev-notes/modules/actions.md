@@ -127,7 +127,8 @@ No migration was added for the remodel: the stored rows are converted at boot
 ### Mesh model `action`
 
 DTO `{ id, projectId, kind, name, enabled, settings, templateFingerprint,
-createdAt }`. No parent (not hung off the `project` document, same as project Logic).
+createdAt }`. Hangs off its `project` document (`inProject()`), and its graph
+(`logic`, `ownerKind: 'action'`) off the action.
 In `TAB_MODELS`; tabs have full rights (`TAB_AUTHORED`). The backend
 `validate` (`guardAction`) refuses, **for tab writes only**, an unknown kind
 and a project that is not this server's; it refuses a missing name for every
@@ -806,10 +807,11 @@ loaders register them (the editor skips converters) — see
   88.85%) — a pre-existing gap, not fixed. `actions.model.edges.test.ts` (table-driven edge cases) recovered
   part of it.
 - Presets and project export do not include Actions.
-- Deleting a project (`DELETE /api/projects/:id`, a raw SQL delete) removes
-  its `actions` rows through the FK cascade, but not the action graphs'
-  `logic` rows (same as project Logic), and the action documents stay in the
-  running server's mesh replica until restart.
+- Deleting a project (`DELETE /api/projects/:id`) removes its action documents
+  and their graphs through the mesh (the project's `removeTree`, a tombstone
+  each, which also deletes their rows) since mesh phase 1; before that the
+  `logic` rows were left behind and the documents stayed in the replica until
+  restart.
 
 - The behaviors list route `GET /api/scene-nodes/:id/behaviors` returns
   `enabled` as 0/1, not a boolean (noticed while adding the Turn behavior

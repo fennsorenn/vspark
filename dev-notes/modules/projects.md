@@ -99,9 +99,11 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 
 ## Open follow-ups
 
-- Out of scope in the plan: making `project` the parent document of scenes and
-  project graphs, so removing a project also removes its documents from the mesh
-  replica (today they linger until a restart). The first document type parented
-  to `project` is `asset_file` (a project's files, see
-  [asset-management.md](asset-management.md)), so a project's file documents do
-  go with it.
+- Done in mesh phase 1 ([mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)):
+  scenes, compose scenes, project graphs, actions, variables and the other
+  project-wide documents hang off `project`, so deleting a project removes them
+  through the mesh (a tombstone each) instead of leaving them in the replica until
+  a restart. The first type parented to `project` was `asset_file` (see
+  [asset-management.md](asset-management.md)). Whether a project delete should
+  reach collaborators this way is an open question to the user (plan
+  [mesh-home-tree.md](../plans/mesh-home-tree.md), open questions from phase 1).

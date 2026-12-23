@@ -2,7 +2,9 @@
  * The Plugins window over the mesh: `plugin_catalog` documents (runtime
  * channel, written by this server, read by our tabs) and `plugin_command`
  * requests (control channel) that our tabs send and this server answers.
- * Nothing here is granted to remote peers.
+ * Catalog and plugin status documents carry `home` (this server's peer id),
+ * stamped here on publish: they hang off this server's home. Nothing here is
+ * granted to remote peers.
  */
 import type { Collection, MeshPeer } from '@vspark/mesh';
 import type {
@@ -21,6 +23,7 @@ export const PLUGIN_STATUS_RTYPE = 'plugin_status';
 let _catalog: Collection<PluginCatalogDoc> | null = null;
 let _commands: Collection<{ id: string } & Record<string, unknown>> | null = null;
 let _statuses: Collection<PluginStatusDoc> | null = null;
+let _home = '';
 let _handler: ((cmd: PluginCommand) => Promise<PluginCommandReply>) | null = null;
 
 export function initMeshPluginCatalog(peer: MeshPeer): void {
@@ -28,6 +31,7 @@ export function initMeshPluginCatalog(peer: MeshPeer): void {
   _catalog = peer.collection<PluginCatalogDoc>(PLUGIN_CATALOG_RTYPE);
   _commands = peer.collection(PLUGIN_COMMAND_RTYPE);
   _statuses = peer.collection<PluginStatusDoc>(PLUGIN_STATUS_RTYPE);
+  _home = peer.id;
   for (const rtype of [PLUGIN_CATALOG_RTYPE, PLUGIN_STATUS_RTYPE])
     peer.grants.grant({
       grantee: peer.id,
@@ -59,12 +63,16 @@ export function resetMeshPluginCatalog(): void {
   _catalog = null;
   _commands = null;
   _statuses = null;
+  _home = '';
 }
 
 /** Publish (or with `undefined` remove) one plugin status document. */
-export function setPluginStatusDoc(id: string, doc: PluginStatusDoc | undefined): void {
+export function setPluginStatusDoc(
+  id: string,
+  doc: Omit<PluginStatusDoc, 'home'> | undefined
+): void {
   if (!_statuses) return;
-  if (doc) _statuses.set(id, '', doc, { channel: 'runtime' });
+  if (doc) _statuses.set(id, '', { ...doc, home: _home }, { channel: 'runtime' });
   else if (_statuses.get(id)) _statuses.remove(id, { channel: 'runtime' });
 }
 
@@ -76,11 +84,14 @@ export function setPluginCommandHandler(
 }
 
 /** Bring the catalog documents and the host status in line. */
-export function publishCatalog(docs: PluginCatalogDoc[], status: PluginHostStatus): void {
+export function publishCatalog(
+  docs: Omit<PluginCatalogDoc, 'home'>[],
+  status: PluginHostStatus
+): void {
   if (_catalog) {
     const want = new Set(docs.map((d) => d.id));
     for (const d of _catalog.all()) if (!want.has(d.id)) _catalog.remove(d.id, { channel: 'runtime' });
-    for (const d of docs) _catalog.set(d.id, '', d, { channel: 'runtime' });
+    for (const d of docs) _catalog.set(d.id, '', { ...d, home: _home }, { channel: 'runtime' });
   }
   publishStatus('plugins', 'main', status as unknown as Record<string, unknown>);
 }

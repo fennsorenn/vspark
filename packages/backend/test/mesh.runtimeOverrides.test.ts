@@ -178,13 +178,18 @@ describe('runtime_override collection', () => {
   it('keys a data field per (scope, field) and parents it to the scope', () => {
     // Same shape as an override: one document per published value, hung off
     // the entity it is scoped to. A GLOBAL field (scope '') belongs to no
-    // entity and gets no parent — it reaches subscribers by rtype alone.
+    // entity: it hangs off the writing server's home, and reaches
+    // subscribers by the rtype grant.
     const dc = new DataChannelManager();
     dc.set('', { headline: 'hello' });
 
     const global = dataFieldCollection()!.get(':headline');
     expect(global?.value).toBe('hello');
-    expect(dataFieldParent(global!)).toBeNull();
+    expect(global?.home).toBe(server.id);
+    expect(dataFieldParent(global!)).toEqual({ rtype: 'home', id: server.id });
+    // A global field without `home` (a writer that sets none) has no parent.
+    const { home: _home, ...bare } = global!;
+    expect(dataFieldParent(bare)).toBeNull();
   });
 
   it('splits a data-field key on the FIRST colon only', () => {

@@ -1,0 +1,194 @@
+/**
+ * The built-in `home` document type: every peer holds its own home, named by
+ * its address (dev-notes/plans/mesh-home-tree.md, phase 1).
+ */
+import { describe, expect, it } from 'vitest';
+import { HOME_RTYPE, type HomeDoc } from '../src/home.js';
+import { createLoopbackPair } from '../src/loopback.js';
+import { createMeshPeer } from '../src/peer.js';
+import type { MeshTransport } from '../src/transport.js';
+import type { MeshMessage } from '../src/wire.js';
+
+/** Passes what the wrapped side SENDS through `map` (log or rewrite it). */
+function tapping(
+  t: MeshTransport,
+  map: (m: MeshMessage) => MeshMessage
+): MeshTransport {
+  return {
+    start: (h) =>
+      t.start({
+        ...h,
+        peerConnected: (peer, link) =>
+          h.peerConnected(peer, { ...link, send: (m) => link.send(map(m)) }),
+      }),
+    stop: () => t.stop(),
+  };
+}
+
+describe('home documents', () => {
+  it('a server and one of its tabs each hold their own home, with the right kind', () => {
+    const server = createMeshPeer({ identity: { peerId: 'S' } });
+    const tab = createMeshPeer({ identity: { peerId: 'S#t1' } });
+    expect(server.homeId).toBe('S');
+    expect(server.home()).toEqual({ id: 'S', kind: 'server' });
+    expect(tab.homeId).toBe('S#t1');
+    expect(tab.home()).toEqual({ id: 'S#t1', kind: 'client' });
+    // Its own home only.
+    expect(
+      tab
+        .collection<HomeDoc>(HOME_RTYPE)
+        .all()
+        .map((h) => h.id)
+    ).toEqual(['S#t1']);
+    // A root of the tree.
+    expect(server.parentIdOf('S')).toBeNull();
+  });
+
+  it('carries the identity’s display name', () => {
+    const p = createMeshPeer({
+      identity: { peerId: 'S', displayName: 'Studio' },
+    });
+    expect(p.home()).toEqual({
+      id: 'S',
+      kind: 'server',
+      displayName: 'Studio',
+    });
+  });
+
+  it('an app cannot declare its own home type', () => {
+    expect(() =>
+      createMeshPeer({ identity: { peerId: 'S' }, models: { home: {} } })
+    ).toThrow(/built-in/);
+  });
+
+  it('a document of an app type can hang off the home', () => {
+    const p = createMeshPeer({
+      identity: { peerId: 'S' },
+      models: {
+        thing: { parent: () => ({ rtype: HOME_RTYPE, id: 'S' }) },
+      },
+    });
+    p.collection<{ id: string }>('thing').create({ id: 'x' });
+    expect(p.parentIdOf('x')).toBe('S');
+    expect(p.isDescendant('x', p.homeId)).toBe(true);
+  });
+
+  it('a dependent swept after its parent is removed still names the home in its ancestry', () => {
+    const p = createMeshPeer({
+      identity: { peerId: 'S' },
+      models: {
+        thing: { parent: () => ({ rtype: HOME_RTYPE, id: 'S' }) },
+        part: {
+          parent: (d: { thing: string }) => ({ rtype: 'thing', id: d.thing }),
+        },
+      },
+    });
+    const things = p.collection<{ id: string }>('thing');
+    const parts = p.collection<{ id: string; thing: string }>('part');
+    things.create({ id: 'x' });
+    parts.create({ id: 'y', thing: 'x' });
+    const seen: string[][] = [];
+    parts.onCommitted((c) => {
+      if (c.op === 'remove') seen.push(c.ancestors ?? []);
+    });
+    // The parent goes first; its dependents are swept afterwards (as the
+    // backend's persistence tap does).
+    things.remove('x');
+    p.removeTree('x');
+    expect(parts.get('y')).toBeUndefined();
+    expect(seen).toEqual([['x', 'S']]);
+  });
+
+  it('a peer writes only its own home', () => {
+    const p = createMeshPeer({ identity: { peerId: 'S' } });
+    const homes = p.collection<HomeDoc>(HOME_RTYPE);
+    expect(() =>
+      homes.put({ id: 'other', kind: 'server' }, { v: p.clock.tick() })
+    ).not.toThrow();
+    expect(homes.get('other')).toBeUndefined();
+    homes.update('S', { kind: 'nope' as HomeDoc['kind'] });
+    expect(p.home().kind).toBe('server');
+  });
+
+  it('an incoming home op for another peer’s address is refused', async () => {
+    const lb = createLoopbackPair('A', 'B');
+    let forge = false;
+    const a = createMeshPeer({ identity: { peerId: 'A' }, transports: [lb.a] });
+    const b = createMeshPeer({
+      identity: { peerId: 'B' },
+      transports: [
+        tapping(lb.b, (m) =>
+          forge && m.t === 'op' && m.rtype === HOME_RTYPE
+            ? {
+                ...m,
+                op: 'upsert',
+                path: undefined,
+                id: 'X',
+                data: { id: 'X', kind: 'server' },
+              }
+            : m
+        ),
+      ],
+    });
+    const sel = {
+      entityRtype: HOME_RTYPE,
+      entityId: '*',
+      includeDescendants: false,
+      pathPrefix: '',
+    };
+    b.grants.grant({ grantee: 'A', ...sel, rights: { read: true } });
+    const flush = async () => {
+      for (let i = 0; i < 8; i++) await lb.flush();
+    };
+    await flush();
+    const sub = a.subscribe(sel);
+    await flush();
+    await sub;
+    const aHomes = a.collection<HomeDoc>(HOME_RTYPE);
+    expect(aHomes.get('B')).toEqual({ id: 'B', kind: 'server' });
+    const bHomes = b.collection<HomeDoc>(HOME_RTYPE);
+    // An honest update arrives...
+    bHomes.update('B', { displayName: 'Bee' });
+    await flush();
+    expect(aHomes.get('B')?.displayName).toBe('Bee');
+    // ...a forged one, naming another address, does not.
+    forge = true;
+    bHomes.update('B', { displayName: 'Again' });
+    await flush();
+    expect(aHomes.get('X')).toBeUndefined();
+  });
+
+  it('creating and linking two peers sends no home document', async () => {
+    const lb = createLoopbackPair('A', 'A#t');
+    const sent: string[] = [];
+    const log = (m: MeshMessage) => {
+      sent.push(JSON.stringify(m));
+      return m;
+    };
+    const a = createMeshPeer({
+      identity: { peerId: 'A' },
+      models: { doc: {} },
+      transports: [tapping(lb.a, log)],
+    });
+    const b = createMeshPeer({
+      identity: { peerId: 'A#t' },
+      models: { doc: {} },
+      transports: [tapping(lb.b, log)],
+    });
+    a.collection('doc');
+    b.collection('doc');
+    const all = {
+      entityRtype: '*',
+      entityId: '*',
+      includeDescendants: false,
+      pathPrefix: '',
+    };
+    a.grants.grant({ grantee: 'A#t', ...all, rights: { read: true } });
+    for (let i = 0; i < 8; i++) await lb.flush();
+    const sub = b.subscribe({ ...all, entityRtype: 'doc' });
+    for (let i = 0; i < 8; i++) await lb.flush();
+    await sub;
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.filter((m) => m.includes(`"${HOME_RTYPE}"`))).toEqual([]);
+  });
+});

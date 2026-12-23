@@ -89,7 +89,8 @@ export interface MediaCommand {
  *  `ctx.media.play`). `action: 'stop'` stops the earlier cue named by `cueId`
  *  in every tab still playing it. */
 export interface SoundCue {
-  /** The project's id: one live slot per project. */
+  /** `soundCueId(projectId)`: one live slot per project. A collaborator's
+   *  copy is `<sceneId>:sound` (see `sceneId`). */
   id: string;
   projectId: string;
   /** Default `play`. */
@@ -109,6 +110,11 @@ export interface SoundCue {
    *  the project it mounted the scene into. Tabs never see it. */
   sceneId?: string;
 }
+
+/** The id of a project's sound cue slot. Not the project's own id: the cue
+ *  hangs off the project, and the mesh's containment index keys documents by
+ *  id across every type. */
+export const soundCueId = (projectId: string): string => `sc:${projectId}`;
 
 /** A reference to bytes held on the mesh (`@vspark/mesh` blobs): documents
  *  carry this value, and a peer fetches the bytes by hash. */
@@ -829,12 +835,17 @@ export type ProjectArchiveCommand =
       data: boolean;
       assets: boolean;
       secrets: boolean;
+      /** The receiving server's peer id (see the import variant). */
+      home?: string;
     }
   | {
       action: 'import';
       file: BlobRefValue;
       /** Where an asset pack's files go (ignored for a project file). */
       targetProjectId?: string;
+      /** The receiving server's peer id: the request hangs off its home
+       *  when it names no project. */
+      home?: string;
     };
 
 /** Why a `project_archive` request failed (`home:archive.error.*`). */
@@ -1055,6 +1066,8 @@ export interface PluginProviderInfo {
  *  fields that name it. Id = `<pluginId>:<statusId>`. */
 export interface PluginStatusDoc {
   id: string;
+  /** The publishing server's peer id: the document hangs off its home. */
+  home: string;
   pluginId: string;
   statusId: string;
   state: 'missing' | 'busy' | 'ready' | 'error';
@@ -1078,6 +1091,8 @@ export interface PluginCommandReply {
  *  or both. Id = plugin id. */
 export interface PluginCatalogDoc {
   id: string;
+  /** The publishing server's peer id: the document hangs off its home. */
+  home: string;
   pluginId: string;
   name: Record<string, string>;
   description: Record<string, string>;
@@ -1183,6 +1198,11 @@ export type PluginCommand =
       locale?: string;
     }
   | { action: 'restart' };
+
+/** A `plugin_command` document as a tab sends it: the command, its request
+ *  id, and `home`, the receiving server's peer id (the request hangs off that
+ *  server's home). */
+export type PluginCommandRequest = PluginCommand & { id: string; home?: string };
 
 /**
  * A request on the `theme_file` collection (control channel): pack a theme

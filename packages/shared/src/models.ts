@@ -14,13 +14,15 @@
  * Plan: dev-notes/plans/mesh-store-surface.md, step 1.
  */
 
+import { viewerPresenceHome } from './audioOutput.js';
+
 /** Version of the declarations below, stated by every peer on link setup
  *  (`MeshPeerConfig.modelsVersion`): two peers with different versions don't
  *  talk. **Bump it** whenever a change here — a type added or removed, a
  *  parent, a channel, a document shape another peer relies on — would be
  *  misread by a peer running the previous version. Peers upgrade together
  *  (dev-notes/plans/mesh-home-tree.md, design point 3). */
-export const MODELS_VERSION = 1;
+export const MODELS_VERSION = 2;
 
 type Dto = Record<string, unknown>;
 type ParentRef = { rtype: string; id: string } | null;
@@ -44,6 +46,36 @@ export interface DocModel {
 const RUNTIME = 'runtime';
 const CONTROL = 'control';
 
+/** The mesh's built-in `HOME_RTYPE` (@vspark/mesh home.ts): each peer's home
+ *  document, named by its peer address, is the root of its tree. Written out
+ *  here because shared code does not import the mesh. */
+const HOME = 'home';
+
+const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
+
+/** Hangs off the home whose peer id is in `field`. */
+const homeOf =
+  (field: string) =>
+  (d: Dto): ParentRef =>
+    nonEmpty(d[field]) ? { rtype: HOME, id: d[field] } : null;
+
+/** Hangs off the project whose id is in `field`. */
+const inProject =
+  (field = 'projectId') =>
+  (d: Dto): ParentRef =>
+    nonEmpty(d[field]) ? { rtype: 'project', id: d[field] } : null;
+
+/** The first parent one of `fs` finds. */
+const either =
+  (...fs: ((d: Dto) => ParentRef)[]) =>
+  (d: Dto): ParentRef => {
+    for (const f of fs) {
+      const p = f(d);
+      if (p) return p;
+    }
+    return null;
+  };
+
 const childOfNode = (d: Dto): ParentRef =>
   typeof d.nodeId === 'string' ? { rtype: 'scene_node', id: d.nodeId } : null;
 
@@ -59,18 +91,21 @@ const scopedTo =
 
 export const MODELS = {
   // Top-level nodes have parentId null and hang off the scene root through
-  // rootSceneNodeId; the scene root itself is its own root, so it has none.
+  // rootSceneNodeId; the scene root (rootSceneNodeId is its own id) hangs off
+  // its project. A mounted scene root names its author's project, which the
+  // mounting peer does not hold: a dangling parent, which the index allows.
   scene_node: {
     parent: (d) =>
       typeof d.parentId === 'string'
         ? { rtype: 'scene_node', id: d.parentId }
         : typeof d.rootSceneNodeId === 'string' && d.rootSceneNodeId !== d.id
           ? { rtype: 'scene_node', id: d.rootSceneNodeId }
-          : null,
+          : inProject()(d),
   },
   behavior: { parent: childOfNode },
   camera_effect: { parent: childOfNode },
-  // Same fallback shape as scene_node, through rootComposeSceneId.
+  // Same fallback shape as scene_node, through rootComposeSceneId; a compose
+  // scene (the root) hangs off its project.
   compose_layer: {
     parent: (d) =>
       typeof d.parentId === 'string'
@@ -78,7 +113,7 @@ export const MODELS = {
         : typeof d.rootComposeSceneId === 'string' &&
             d.rootComposeSceneId !== d.id
           ? { rtype: 'compose_layer', id: d.rootComposeSceneId }
-          : null,
+          : inProject()(d),
   },
   // A clip belongs to its owning node or compose layer, so a scene-subtree
   // grant covers it cross-type.
@@ -118,25 +153,25 @@ export const MODELS = {
     clockFields: ['startEpoch'],
   },
   // Owned polymorphically by a project, a scene node, a compose layer, an
-  // action or a behavior. A project-owned graph has no parent: there is no
-  // `project` rtype. An action's or a behavior's graph hangs off its owner, so
-  // removing the owner (removeTree) removes its graph in the same undo step.
+  // action or a behavior, and hangs off its owner (ownerKind is the owner's
+  // rtype), so removing the owner (removeTree) removes its graph in the same
+  // undo step.
   logic: {
     parent: (d) =>
       typeof d.ownerId !== 'string'
         ? null
-        : d.ownerKind === 'scene_node' ||
+        : d.ownerKind === 'project' ||
+            d.ownerKind === 'scene_node' ||
             d.ownerKind === 'compose_layer' ||
             d.ownerKind === 'action' ||
             d.ownerKind === 'behavior'
           ? { rtype: d.ownerKind, id: d.ownerId }
           : null,
   },
-  // A project-level workflow (dev-notes/modules/actions.md). Like project
-  // logic it has no parent document.
-  action: {},
-  // Runtime state hangs off the entity it targets or is scoped to; a global
-  // data field (scope '') belongs to no entity.
+  // A project-level workflow (dev-notes/modules/actions.md); hangs off its
+  // project, and its graph off it.
+  action: { parent: inProject() },
+  // Runtime state hangs off the entity it targets or is scoped to.
   runtime_override: {
     channels: [RUNTIME],
     parent: scopedTo('targetKind', 'targetId'),
@@ -151,7 +186,12 @@ export const MODELS = {
     parent: scopedTo('kind', 'sceneId'),
     clockFields: ['startedAt', 'endsAt'],
   },
-  data_field: { channels: [RUNTIME], parent: scopedTo('scopeKind', 'scope') },
+  // A data field scoped to an entity hangs off it; a global one (scope '')
+  // hangs off the home of the server that publishes it (`home`).
+  data_field: {
+    channels: [RUNTIME],
+    parent: either(scopedTo('scopeKind', 'scope'), homeOf('home')),
+  },
   // A video/audio entity's shared playback state (@vspark/shared/
   // mediaPlayback), hanging off the entity; the backend writes it, every
   // player follows it. startEpoch is on the writer's clock.
@@ -162,107 +202,132 @@ export const MODELS = {
   // Project audio output (@vspark/shared/audioOutput): each open viewer or
   // audio page says what it is (a presence document, gone with the page), the
   // project's audio settings pick a mode, and the server publishes the route
-  // that says which page plays.
-  viewer_presence: { channels: [RUNTIME], presence: true },
-  audio_settings: {},
+  // that says which page plays. A presence hangs off the home of the page
+  // that wrote it, which its id names (`vp:<page's address>`); settings and
+  // route hang off the project.
+  viewer_presence: {
+    channels: [RUNTIME],
+    presence: true,
+    parent: (d) => {
+      const home = typeof d.id === 'string' ? viewerPresenceHome(d.id) : null;
+      return home ? { rtype: HOME, id: home } : null;
+    },
+  },
+  audio_settings: { parent: inProject() },
   // A file of a project (uploads, files found in its uploads folder, preset
   // and archive imports): name, path, type, size, hash, model metadata.
   // Written by the server only; it hangs off its project, so removing the
   // project removes its files' documents.
-  asset_file: {
-    parent: (d) =>
-      typeof d.projectId === 'string' && d.projectId !== ''
-        ? { rtype: 'project', id: d.projectId }
-        : null,
-  },
+  asset_file: { parent: inProject() },
   // A project of this install: name, description and the active switch
-  // (an inactive project runs nothing on the server).
-  project: {},
-  audio_route: { channels: [RUNTIME] },
+  // (an inactive project runs nothing on the server). It hangs off the home
+  // of the server that holds it (`home`, that server's peer id).
+  project: { parent: homeOf('home') },
+  audio_route: { channels: [RUNTIME], parent: inProject() },
   // Project video output (@vspark/shared/videoOutput): the project's video
-  // settings, and the server's route saying which pages render slowly.
-  video_settings: {},
+  // settings, and the server's route saying which pages render slowly. Both
+  // hang off the project.
+  video_settings: { parent: inProject() },
   // Looks and themes (@vspark/shared/looks): a project's themes, each holding
   // its looks; removing a theme removes its looks, removing the project its
   // themes. Edited by tabs.
-  theme: {
-    parent: (d) =>
-      typeof d.projectId === 'string' && d.projectId !== ''
-        ? { rtype: 'project', id: d.projectId }
-        : null,
-  },
+  theme: { parent: inProject() },
   look: {
     parent: (d) =>
       typeof d.themeId === 'string' && d.themeId !== ''
         ? { rtype: 'theme', id: d.themeId }
         : null,
   },
-  video_route: { channels: [RUNTIME] },
-  // A one-shot sound for a whole project (not hung off the `project`
-  // document). A copy for the peers that mount one of the project's
-  // shared scenes hangs off that scene, so the scene's collab grant carries it.
+  video_route: { channels: [RUNTIME], parent: inProject() },
+  // A one-shot sound for a whole project, hanging off the project (id
+  // `soundCueId(projectId)`, so it does not share the project's id). A copy
+  // for the peers that mount one of the project's shared scenes hangs off
+  // that scene, so the scene's collab grant carries it.
   sound_cue: {
     channels: [CONTROL],
-    parent: (d) =>
-      typeof d.sceneId === 'string' && d.sceneId !== ''
-        ? { rtype: 'scene_node', id: d.sceneId }
-        : null,
+    parent: either(
+      (d) =>
+        nonEmpty(d.sceneId) ? { rtype: 'scene_node', id: d.sceneId } : null,
+      inProject()
+    ),
   },
-  // A status about a document hangs off it.
+  // A status about a document hangs off it; a status about the server itself
+  // (no `of`) hangs off that server's home (`home`).
   server_status: {
     channels: [RUNTIME],
-    parent: (d) => {
+    parent: either((d) => {
       const of = d.of as { rtype?: unknown; id?: unknown } | null | undefined;
       return of && typeof of.rtype === 'string' && typeof of.id === 'string'
         ? { rtype: of.rtype, id: of.id }
         : null;
-    },
+    }, homeOf('home')),
   },
   // Graph variables (signal-graph `variable` / `set_variable` /
   // `increment_variable`), one document per (project, scope, name). A variable
   // lives in exactly one of the two collections: `variable` holds the
   // persistent ones (committed, persisted in the `variables` table), and
   // `runtime_variable` the short-lived ones (retained, gone on restart). Two
-  // collections because a collection allows only one retained channel. Neither
-  // has a parent: variables are project-wide.
-  variable: {},
-  runtime_variable: { channels: [RUNTIME] },
+  // collections because a collection allows only one retained channel. Both
+  // hang off the project: variables are project-wide.
+  variable: { parent: inProject() },
+  runtime_variable: { channels: [RUNTIME], parent: inProject() },
   // Calibration profiles of the Emotion Detection behavior: the user's face as
   // one tracker sees it (@vspark/shared/emotionDetection). Project-wide, like
-  // variables, so no parent; the behavior refers to a profile by id.
-  emotion_profile: {},
+  // variables, so they hang off the project; the behavior refers to a profile
+  // by id.
+  emotion_profile: { parent: inProject() },
   // Plugins a server has loaded (one document per server × plugin, id
   // `${serverPeerId}:${pluginId}`), written only by that server. Its own tabs
   // read all of it (status, locales, help, contributions); peers it shares
   // content with read only `name` (decided: user, 2026-11-27), so they can say
-  // which plugin a node or object they cannot run needs.
-  plugin: { channels: [RUNTIME] },
+  // which plugin a node or object they cannot run needs. It hangs off the
+  // home of the server that loaded it (`server`).
+  plugin: { channels: [RUNTIME], parent: homeOf('server') },
   // A plugin provider's account in a project (no tokens — those never leave
-  // the server) and the provider's app credentials per project. Project-wide,
-  // no parent.
-  plugin_account: {},
-  plugin_app: {},
+  // the server) and the provider's app credentials per project. Both hang off
+  // the project.
+  plugin_account: { parent: inProject() },
+  plugin_app: { parent: inProject() },
   // The Plugins window: what registries offer and what is installed
   // (server-written), and the editor's commands to the server (install,
-  // enable, …) as requests on the control channel.
-  plugin_catalog: { channels: [RUNTIME] },
-  plugin_command: { channels: [CONTROL] },
+  // enable, …) as requests on the control channel. Both concern the server,
+  // not a project, so they hang off its home (`home`: the server's peer id;
+  // a tab sets it on its commands to its own server).
+  plugin_catalog: { channels: [RUNTIME], parent: homeOf('home') },
+  plugin_command: { channels: [CONTROL], parent: homeOf('home') },
   // Statuses plugins publish for their form fields (a voice's download
-  // progress), server-written, shown as circles beside the fields.
-  plugin_status: { channels: [RUNTIME] },
+  // progress), server-written, shown as circles beside the fields; they hang
+  // off the server's home (`home`).
+  plugin_status: { channels: [RUNTIME], parent: homeOf('home') },
   // The editor's requests to its server to act on the project's OBS
-  // connection (add a compose scene to OBS), on the control channel.
-  obs_command: { channels: [CONTROL] },
-  // The editor's Retry for the global keyboard hook, on the control channel.
-  hotkey_command: { channels: [CONTROL] },
-  // Project export / import requests (the file travels as a mesh blob).
-  project_archive: { channels: [CONTROL] },
-  // Theme file export / import requests (themes plan phase 6).
-  theme_file: { channels: [CONTROL] },
+  // connection (add a compose scene to OBS), on the control channel; under
+  // the project.
+  obs_command: { channels: [CONTROL], parent: inProject() },
+  // The editor's Retry for the global keyboard hook, on the control channel;
+  // the hook is the server's, so the request hangs off the server's home.
+  hotkey_command: { channels: [CONTROL], parent: homeOf('home') },
+  // Project export / import requests (the file travels as a mesh blob). An
+  // export or an asset pack import hangs off its project; importing a project
+  // file names no project yet, so it hangs off the server's home (`home`).
+  project_archive: {
+    channels: [CONTROL],
+    parent: either(
+      inProject('projectId'),
+      inProject('targetProjectId'),
+      homeOf('home')
+    ),
+  },
+  // Theme file export / import requests (themes plan phase 6), under the
+  // project.
+  theme_file: { channels: [CONTROL], parent: inProject() },
   // File and preset library requests: copy a file, a preset from a payload
-  // (theme assets plan).
-  library_command: { channels: [CONTROL] },
-  // Server-to-server only: pose/blendshape/drag frames on collab nodes.
+  // (theme assets plan), under the project.
+  library_command: { channels: [CONTROL], parent: inProject() },
+  // Server-to-server only: pose/blendshape/drag frames on collab nodes. A
+  // frame is about a node rather than a document in the tree: it is keyed by
+  // its subject scene node's id and routed through that node's index entry
+  // (backend mesh/streams.ts), so it has no parent of its own; one would
+  // collide with the node's entry.
   node_stream: { channels: ['preview'] },
 } satisfies Record<string, DocModel>;
 

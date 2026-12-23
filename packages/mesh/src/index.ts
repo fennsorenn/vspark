@@ -18,6 +18,8 @@ export type {
   UndoStatus,
 } from './peer.js';
 export { Collection } from './collection.js';
+export { HOME_MODEL, HOME_RTYPE } from './home.js';
+export type { HomeDoc } from './home.js';
 export type {
   CollectionConfig,
   RequestOutcome,

@@ -70,6 +70,7 @@ describe('plugin field controls', () => {
     const col = pluginStatusCollection()!;
     expect(col.get('demo:voice:a')).toEqual<PluginStatusDoc>({
       id: 'demo:voice:a',
+      home: 'test-peer',
       pluginId: 'demo',
       statusId: 'voice:a',
       state: 'busy',

@@ -151,8 +151,8 @@ export interface PongMsg {
 }
 
 /** Link state: the participants the sender currently reaches over a direct
- *  link (principle 8). Sent to its home on every change, so the home stops
- *  relaying lossy traffic the sender already receives first-hand. */
+ *  link (principle 8). Sent to its server on every change, so the server
+ *  stops relaying lossy traffic the sender already receives first-hand. */
 export interface LinksMsg {
   t: 'links';
   peers: string[];
@@ -244,7 +244,7 @@ export interface VersionMsg {
 
 /** Version of the wire protocol. Bump it with any change to the messages or
  *  their meaning that an older peer would misread. */
-export const MESH_PROTOCOL = 1;
+export const MESH_PROTOCOL = 2;
 
 export type MeshMessage =
   | TxMsg

@@ -58,7 +58,7 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     expect(cues).toHaveLength(1);
     const hash = createHash('sha256').update(wav).digest('hex');
     expect(cues[0]).toEqual({
-      id: 'p1',
+      id: 'sc:p1',
       projectId: 'p1',
       cueId,
       volume: 1,
@@ -73,7 +73,7 @@ describe('MediaControlManager.playAudio / stopCue', () => {
     const m = new MediaControlManager();
     m.stopCue('p1', 'c9');
     expect(cues).toEqual([
-      { id: 'p1', projectId: 'p1', action: 'stop', cueId: 'c9' },
+      { id: 'sc:p1', projectId: 'p1', action: 'stop', cueId: 'c9' },
     ]);
   });
 

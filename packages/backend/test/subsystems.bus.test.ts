@@ -406,7 +406,7 @@ describe('MediaControlManager.playSound', () => {
     manager.playSound('p1', 'a1');
     expect(cues).toHaveLength(2);
     expect(cues[0]).toMatchObject({
-      id: 'p1',
+      id: 'sc:p1',
       projectId: 'p1',
       assetId: 'a1',
       volume: 1,

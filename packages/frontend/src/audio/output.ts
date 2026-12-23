@@ -113,6 +113,8 @@ export function useAudioOutput(
   const obsActive = useObsActive(source);
   const devices = useOutputDevices(source);
   const presence = useCollection<ViewerPresenceDoc>('viewer_presence');
+  // The id is `vp:<peer id>`, which places the presence under this page's
+  // own home in the mesh tree (viewerPresenceHome in @vspark/shared).
   const myId = viewerPresenceId(peer.id);
 
   useEffect(() => {

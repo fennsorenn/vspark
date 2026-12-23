@@ -30,10 +30,11 @@ import {
   soundCueCollection,
   type SoundCueDoc,
 } from '../mesh/runtime.js';
-import type {
-  BlobRefValue,
-  MediaCommand,
-  MediaTargetKind,
+import {
+  soundCueId,
+  type BlobRefValue,
+  type MediaCommand,
+  type MediaTargetKind,
 } from '@vspark/shared';
 import { getDb } from '../db/index.js';
 import { soundSharedLinks } from '../multiplayer/collabScene.js';
@@ -93,9 +94,9 @@ export class MediaControlManager {
       cueId: randomUUID(),
     };
     col.set(
-      projectId,
+      soundCueId(projectId),
       '',
-      { id: projectId, ...cue, assetId },
+      { id: soundCueId(projectId), ...cue, assetId },
       { channel: CONTROL_CHANNEL }
     );
     // Collaborators don't have our asset: their copy carries its bytes.
@@ -143,10 +144,10 @@ export class MediaControlManager {
     if (!audio) return null;
     const cueId = randomUUID();
     col.set(
-      projectId,
+      soundCueId(projectId),
       '',
       {
-        id: projectId,
+        id: soundCueId(projectId),
         projectId,
         audio,
         ...(typeof volume === 'number' && Number.isFinite(volume)
@@ -174,9 +175,9 @@ export class MediaControlManager {
   stopCue(projectId: string, cueId: string): void {
     if (!projectId || !cueId) return;
     soundCueCollection()?.set(
-      projectId,
+      soundCueId(projectId),
       '',
-      { id: projectId, projectId, action: 'stop', cueId },
+      { id: soundCueId(projectId), projectId, action: 'stop', cueId },
       { channel: CONTROL_CHANNEL }
     );
     this.toCollaborators(

@@ -48,6 +48,7 @@ import type { Collection, MeshBlobs, MeshPeer } from '@vspark/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';
 import { MODELS } from '@vspark/shared/models';
 import type { SoundCue } from '@vspark/shared/types';
+import { soundCueId } from '@vspark/shared';
 
 /** Built-in mesh channel: retained state that must reach late joiners, without
  *  an ack (and so without an undo entry). */
@@ -118,6 +119,9 @@ export interface DataFieldDoc {
    *  without a database lookup. `null` for the global scope, which belongs to
    *  no entity. */
   scopeKind: 'scene_node' | 'compose_layer' | null;
+  /** The writing server's peer id, on global-scope fields (scope ''): they
+   *  hang off that server's home document. Absent on scoped fields. */
+  home?: string;
   field: string;
   value: unknown;
   [k: string]: unknown;
@@ -136,8 +140,9 @@ export function parseDataFieldKey(
 }
 
 /** Containment: a scoped field hangs off the entity it is scoped to, so a
- *  share/collab subtree grant carries it. Global fields belong to no entity and
- *  reach subscribers by rtype alone. Declared in `@vspark/shared/models`. */
+ *  share/collab subtree grant carries it. A global field belongs to no entity
+ *  and hangs off the writing server's home (its `home` field); it reaches
+ *  subscribers by the rtype grant. Declared in `@vspark/shared/models`. */
 export const dataFieldParent = MODELS.data_field.parent;
 
 // --- sound cues ----------------------------------------------------------------
@@ -147,8 +152,9 @@ export const dataFieldParent = MODELS.data_field.parent;
 export const CONTROL_CHANNEL = 'control';
 
 /** One-shot sounds for a whole project, on the unretained `control`
- *  channel. Keyed by project (one live slot per project, so
- *  cues stay in order); a fresh `cueId` makes a repeat still a change. */
+ *  channel. Keyed by project (`soundCueId(projectId)`: one live slot per
+ *  project, so cues stay in order); a fresh `cueId` makes a repeat still a
+ *  change. */
 export const SOUND_CUE_RTYPE = 'sound_cue';
 export type SoundCueDoc = SoundCue & { [k: string]: unknown };
 
@@ -156,6 +162,7 @@ let _overrides: Collection<RuntimeOverrideDoc> | null = null;
 let _dataFields: Collection<DataFieldDoc> | null = null;
 let _sounds: Collection<SoundCueDoc> | null = null;
 let _blobs: MeshBlobs | null = null;
+let _home: string | null = null;
 
 /** Register the runtime channel + collections. Idempotent. */
 export function initMeshRuntime(peer: MeshPeer): void {
@@ -166,6 +173,7 @@ export function initMeshRuntime(peer: MeshPeer): void {
   _dataFields = peer.collection<DataFieldDoc>(DATA_FIELD_RTYPE);
   _sounds = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
   _blobs = peer.blobs;
+  _home = peer.id;
   for (const rtype of [
     RUNTIME_OVERRIDE_RTYPE,
     DATA_FIELD_RTYPE,
@@ -195,6 +203,12 @@ export function dataFieldCollection(): Collection<DataFieldDoc> | null {
   return _dataFields;
 }
 
+/** The id of this server's home document (its peer id), for runtime
+ *  documents that hang off it; null before the mesh is up. */
+export function runtimeHome(): string | null {
+  return _home;
+}
+
 /** The sound-cue collection, or null before the mesh is up. */
 export function soundCueCollection(): Collection<SoundCueDoc> | null {
   return _sounds;
@@ -218,10 +232,11 @@ export function relayCollaboratorCues(
     const projectId = mountedProject(doc.sceneId, c.origin);
     if (!projectId) return;
     const { sceneId: _scene, ...cue } = doc;
+    const id = soundCueId(projectId);
     col.set(
-      projectId,
+      id,
       '',
-      { ...cue, id: projectId, projectId },
+      { ...cue, id, projectId },
       { channel: CONTROL_CHANNEL }
     );
   });
@@ -238,6 +253,7 @@ export function meshBlobs(): MeshBlobs | null {
 export function resetMeshRuntime(): void {
   _overrides = null;
   _dataFields = null;
+  _home = null;
   _sounds = null;
   _blobs = null;
 }

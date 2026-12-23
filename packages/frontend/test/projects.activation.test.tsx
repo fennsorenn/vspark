@@ -34,6 +34,8 @@ describe('project writes', () => {
       name: 'Main',
       description: 'desc',
       active: true,
+      // The project names its server's home (testHandles' serverPeerId).
+      home: 'test-server',
     });
     setProjectActive(p.id, false);
     expect(projects().get(p.id)?.active).toBe(false);

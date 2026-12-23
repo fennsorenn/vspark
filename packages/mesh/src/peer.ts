@@ -32,6 +32,7 @@ import {
 } from './grants.js';
 import { ChannelRegistry, type ChannelProps } from './channels.js';
 import { HlcClock } from './clock.js';
+import { HOME_MODEL, HOME_RTYPE, type HomeDoc } from './home.js';
 import {
   Collection,
   type CollectionConfig,
@@ -337,7 +338,7 @@ export class MeshPeer implements PeerCore {
     string,
     { qe: number; max: number; ids: Set<number> }
   >();
-  /** Per participant whose home we are: who it reaches directly. */
+  /** Per participant whose server we are: who it reaches directly. */
   private readonly directLinks = new Map<string, Set<string>>();
   /** Rosters delivered to us, by sender (see RosterMsg). */
   private readonly rosters = new Map<string, string[]>();
@@ -421,8 +422,34 @@ export class MeshPeer implements PeerCore {
     for (const [name, props] of Object.entries(cfg.channels ?? {}))
       this.channels.define(name, props);
     this.grantStore.observe(() => this.grantsChanged());
+    // This peer's own home: the root of its tree. Put like a hydrate, before
+    // any transport starts, so nothing is sent.
+    if (
+      cfg.models &&
+      Object.prototype.hasOwnProperty.call(cfg.models, HOME_RTYPE)
+    )
+      throw new Error(`'${HOME_RTYPE}' is a built-in mesh type`);
+    const displayName = cfg.identity.displayName;
+    this.collection<HomeDoc>(HOME_RTYPE).put(
+      {
+        id: this.id,
+        kind: participantServer(this.id) === this.id ? 'server' : 'client',
+        ...(displayName ? { displayName } : {}),
+      },
+      { v: this.clock.tick() }
+    );
     this.transports = [];
     for (const t of cfg.transports ?? []) this.addTransport(t);
+  }
+
+  /** The id of this peer's home document: its own address. */
+  get homeId(): string {
+    return this.id;
+  }
+
+  /** This peer's home document (see home.ts). */
+  home(): HomeDoc {
+    return this.collection<HomeDoc>(HOME_RTYPE).get(this.id)!;
   }
 
   /** Attach (and start) an additional transport — for links that only come up
@@ -483,7 +510,10 @@ export class MeshPeer implements PeerCore {
       return open as unknown as Collection<T>;
     }
     local ??= {};
-    const model = this.cfg.models?.[rtype] as ModelDecl<T> | undefined;
+    // `home` is the mesh's own type (see home.ts), never an app model.
+    const model = (
+      rtype === HOME_RTYPE ? HOME_MODEL : this.cfg.models?.[rtype]
+    ) as ModelDecl<T> | undefined;
     const cfg: CollectionConfig<T> = { ...model, ...local };
     if (model?.validate && local.validate) {
       const shared = model.validate;
@@ -1285,6 +1315,12 @@ export class MeshPeer implements PeerCore {
     this.tombChains.set(id, chain);
   }
 
+  /** @internal The chain (`id` first) a removed document had when it was
+   *  removed; empty if none is recorded. */
+  removedChainOf(id: string): readonly string[] {
+    return this.tombChains.get(id) ?? [];
+  }
+
   /** Containment check that also places tombstoned ids where they were. */
   private readonly isDescendantOrWas = (
     rtype: string,
@@ -1359,6 +1395,36 @@ export class MeshPeer implements PeerCore {
 
   indexRemove(id: string): void {
     this.index.remove(id);
+  }
+
+  /** @internal Place a document the replica does not hold (an unstored one,
+   *  or a create not applied yet) by the parent it carries. The index is
+   *  keyed by bare id across every type, so an entry of another type with the
+   *  same id is left alone and nothing is placed. Returns whether this call
+   *  created the entry: only then may the caller take it out again. */
+  placeByParent(rtype: string, id: string, parentId: string): boolean {
+    const had = this.index.rtypeOf(id);
+    if (had !== undefined && had !== rtype) return false;
+    this.indexUpsert(rtype, id, parentId);
+    return had === undefined;
+  }
+
+  /** Take out the entry an unstored document's write placed, once the op has
+   *  been routed: a collection with no retained channel (commands, stream
+   *  frames) keeps none of its documents, so the entry would outlive it.
+   *  `placed`: the index had no entry for `id` before this write. */
+  private dropUnstoredPlace(
+    col: AnyCollection,
+    id: string,
+    placed: boolean
+  ): void {
+    if (
+      placed &&
+      !col.retainedChannel &&
+      !col.replica.has(id) &&
+      this.index.rtypeOf(id) === col.rtype
+    )
+      this.index.remove(id);
   }
 
   /** The committed document a write would leave behind, or undefined when
@@ -1581,15 +1647,20 @@ export class MeshPeer implements PeerCore {
         // Not applied here, so not placed by applyOp: place an unstored
         // document by the parent it carries, or egress could not project it
         // to a recipient whose grant covers only that subtree.
+        let placed = false;
         if (!w.path && w.data && !col.replica.has(w.id)) {
           const parent = col.cfg.parent?.(w.data as never)?.id;
-          if (parent) this.indexUpsert(col.rtype, w.id, parent);
+          if (parent) placed = this.placeByParent(col.rtype, w.id, parent);
         }
         this.transmit(hop, env, ch.transport === 'lossy');
+        this.dropUnstoredPlace(col, w.id, placed);
         return done({ status: 'unguarded' });
       }
+      // applyOp places an unstored document; the entry goes once routed.
+      const fresh = !this.index.has(w.id);
       const change = col.applyOp(w.op, w.id, w.path, w.data, undefined, meta);
       if (change) this.fanout(col, env, undefined, undefined);
+      this.dropUnstoredPlace(col, w.id, fresh);
       return done({ status: 'unguarded' });
     }
 
@@ -1674,10 +1745,8 @@ export class MeshPeer implements PeerCore {
       let placed = false;
       if (w.op === 'upsert' && !col.replica.has(w.id)) {
         const parentRef = col.cfg.parent?.(w.data as never);
-        if (parentRef) {
-          this.indexUpsert(col.rtype, w.id, parentRef.id);
-          placed = true;
-        }
+        if (parentRef)
+          placed = this.placeByParent(col.rtype, w.id, parentRef.id);
       }
       if (!this.grantorOfWrite(authority, col.rtype, w.id)) {
         if (placed) this.indexRemove(w.id);
@@ -1922,19 +1991,18 @@ export class MeshPeer implements PeerCore {
     this.notifyStatus();
   }
 
-  /** Tell our home which participants we reach directly (see LinksMsg). */
-  /** Tell our home which participants we get data from directly: a link
-   *  with an ACTIVE subscription over it. A link alone isn't enough — if the
-   *  subscription was refused, nothing flows over it, and our home must keep
-   *  relaying. */
+  /** Tell our server which participants we get data from directly (see
+   *  LinksMsg): a link with an ACTIVE subscription over it. A link alone
+   *  isn't enough — if the subscription was refused, nothing flows over it,
+   *  and our server must keep relaying. */
   private announceLinks(): void {
-    const home = this.upstream;
-    if (!home || !this.links.has(home)) return;
+    const server = this.upstream;
+    if (!server || !this.links.has(server)) return;
     const peers = new Set<string>();
     for (const s of this.outSubs.values())
-      if (s.peer !== home && s.status === 'active' && this.links.has(s.peer))
+      if (s.peer !== server && s.status === 'active' && this.links.has(s.peer))
         peers.add(s.peer);
-    this.transmit(home, { t: 'links', peers: [...peers] });
+    this.transmit(server, { t: 'links', peers: [...peers] });
   }
 
   private onPeerDisconnected(peerId: string): void {
@@ -2059,14 +2127,15 @@ export class MeshPeer implements PeerCore {
     // grants/subscriptions can't match them. Provisionally index the node from
     // the op's parent reference; rolled back if admission/validation/LWW
     // rejects the op (apply re-indexes it properly on success).
+    // An entry of another type with the same id is left alone (see
+    // placeByParent); `provisional` is set only when this op created one.
+    const fresh = !this.index.has(env.id);
     let provisional = false;
     if (env.op === 'upsert' && !col.replica.has(env.id)) {
       try {
         const parentRef = col.cfg.parent?.(env.data as never);
-        if (parentRef) {
-          this.indexUpsert(env.rtype, env.id, parentRef.id);
-          provisional = true;
-        }
+        if (parentRef)
+          provisional = this.placeByParent(env.rtype, env.id, parentRef.id);
       } catch {
         /* malformed doc — admission/validation rejects it below */
       }
@@ -2114,11 +2183,13 @@ export class MeshPeer implements PeerCore {
           senderId,
           this.replyEnvelope(env, undefined, 'unreachable')
         );
+      this.dropUnstoredPlace(col, env.id, provisional);
       return;
     }
     // A reply to one of our requests: resolves it, never touches the replica.
     if (env.re !== undefined) {
       this.handleReply(env);
+      this.dropUnstoredPlace(col, env.id, provisional);
       return;
     }
 
@@ -2141,8 +2212,10 @@ export class MeshPeer implements PeerCore {
         }
       );
       // Delivered to us specifically: nobody else is meant to see it.
-      if (env.to === this.id) return;
-      if (change) this.relay(col, env, senderId, undefined, undefined);
+      if (change && env.to !== this.id)
+        this.relay(col, env, senderId, undefined, undefined);
+      // applyOp may have placed it too, if nothing had.
+      this.dropUnstoredPlace(col, env.id, fresh);
       return;
     }
 
@@ -2392,8 +2465,7 @@ export class MeshPeer implements PeerCore {
         return;
       try {
         const parentRef = col.cfg.parent?.(env.data as never);
-        if (parentRef) {
-          this.indexUpsert(env.rtype, env.id, parentRef.id);
+        if (parentRef && this.placeByParent(env.rtype, env.id, parentRef.id)) {
           provisional.push(env.id);
           it.provisional = true;
         }
@@ -3324,7 +3396,7 @@ export class MeshPeer implements PeerCore {
   //
   // The routing seam: `nextHop` is where a destination participant becomes a
   // link. Today that is the participant itself, else its server, else our
-  // home; direct links (principle 8) slot in here without changing callers.
+  // upstream server; direct links (principle 8) slot in here without changing callers.
 
   private nextHop(to: string, exclude?: string): string | undefined {
     for (const c of [to, participantServer(to), this.upstream])

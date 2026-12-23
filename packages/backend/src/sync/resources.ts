@@ -21,6 +21,7 @@
  * Design: dev-notes/plans/unified-sync-layer.md
  */
 import { getDb } from '../db/index.js';
+import { getIdentity } from '../multiplayer/identity.js';
 import { defineResource } from './registry.js';
 import { rowToLayer, type LayerRow } from '../routes/compose-layers.js';
 import { loadClip } from '../routes/track-clips.js';
@@ -1506,6 +1507,9 @@ defineResource({
       description: r.description ?? '',
       active: r.active !== 0,
       createdAt: r.created_at,
+      // Every project document is this server's own, so its home is this
+      // server's peer id — derived, not stored (no column).
+      home: getIdentity().peerId,
     };
   },
   save: (dto) => {

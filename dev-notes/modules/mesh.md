@@ -18,7 +18,7 @@ is the index into that chain:
 | [plans/mesh-native-undo.md](../plans/mesh-native-undo.md) | Undo/redo as a peer primitive. |
 | [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer. |
 | [plans/mesh-store-surface.md](../plans/mesh-store-surface.md) | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a `mesh-transports` WebRTC transport (step 4, done). |
-| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Planned redesign, not built** (design-only, awaiting the user's approval): the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Nothing in this document describes it as current behaviour. |
+| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)) and phase 1 ([Homes and the tree](#homes-and-the-tree)) are built; phases 2–6 are planned, and nothing else in this document describes them as current behaviour. |
 
 **Comments claiming a legacy path is deliberate are debt, not design.** Several
 in this area ("kept on purpose", "low value", "smoothing-aware broadcast") turned
@@ -343,6 +343,82 @@ subscribers. While the deciding peer is unreachable the write is rejected
 (`authority-offline`): a shared space is read-only on the other side then.
 Tests: `packages/mesh/test/sharedSpace.test.ts`.
 
+## Homes and the tree
+
+Phase 1 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (design
+points 1, 4, 5). **Decided** (user, 2026-12-23): every peer has a home document
+matching its peer address, and every document is a child of its home or a
+descendant of it — directly, or through the project its content belongs to.
+
+**The built-in `home` type** (`packages/mesh/src/home.ts`: `HOME_RTYPE`,
+`HomeDoc`, `HOME_MODEL`, exported from `@vspark/mesh`):
+
+- **Id** = the peer's address (`MeshPeer.id`); that is the "peer id"
+  standard field, so there is no separate `peerId` field (*inferred*).
+- **`kind`**: `'server'` for a peer with no upstream, `'client'` for a
+  participant of a server (id `<server>#<tab>`). Vocabulary chosen to match
+  `makeClientParticipantId` (*inferred*).
+- **`displayName`**: from `MeshPeerConfig.identity.displayName` when given.
+  Neither the backend nor the tab passes one today, so homes have no display
+  name yet (open question in the plan).
+- **Channel** `runtime`: retained and stamped, not acked, never persisted.
+  Parent: none — a home is a tree root.
+- **`validate`**: a home op is accepted only from the peer it names
+  (`id === origin`) and with a known `kind`.
+- The `MeshPeer` constructor opens the collection itself (`collection()`
+  uses `HOME_MODEL` for `rtype === 'home'`) and puts the peer's own home,
+  stamped with `clock.tick()`, before any transport starts. An app that
+  declares `home` in its models gets a constructor error. Accessors:
+  `peer.homeId` (= `peer.id`) and `peer.home()`.
+- **Lifetime in phase 1:** a home exists only in its own peer's replica.
+  No subscription or grant names the `home` type, so homes don't travel
+  (*inferred*; phases 3–4 make them travel and give a tab's short-lived home
+  its presence role). Tests: `packages/mesh/test/home.test.ts`.
+- "Home" in `peer.ts` / `wire.ts` means only this document; the code that
+  used the word for a participant's upstream server (`directLinks`,
+  `announceLinks`, `nextHop`, `LinksMsg`) now says server or upstream.
+
+**Child types.** An app hangs a type off a home by declaring
+`parent: (d) => ({ rtype: 'home', id: <peer id> })`, and can add its own child
+types the same way. The mesh reads only the parent's `id` (the rtype is
+informational). Shared code doesn't import the mesh, so `models.ts` spells the
+rtype out (`const HOME = 'home'`) with the helpers `homeOf(field)`,
+`inProject(field = 'projectId')` and `either(...)`.
+
+**Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
+2; test `packages/shared/test/models.parents.test.ts`):
+
+| under | types |
+|---|---|
+| its home | `project` (`home`), `plugin` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
+| its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import) |
+| an entity | as before: nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks |
+| nothing | `home` (the root), and `node_stream`: a frame keyed by its subject node's id and routed through that node's entry, so a parent of its own would collide with the node (open question in the plan) |
+
+Design point 4 (**decided**, user): routes and project commands under the
+project; `plugin_command` and `hotkey_command` under the server home —
+commands sit in the tree of the peer that receives them. The other rows follow
+the review notes' table, also accepted by the user. A `parent` returns null
+otherwise only for a malformed document (its field missing).
+
+**How a project names its home** (*inferred*, no migration): the value is
+derived, not stored. Only this server's own projects are documents (peer-owned
+rows, migration 040, are not), so the project resource's `load`
+(`backend/src/sync/resources.ts`) sets `home` to this server's peer id, and
+`guardProject` (`backend/src/mesh/index.ts`) sets it on every write, whatever
+the writer sent. A tab creating a project sends its server's peer id; on the
+tab that parent is a home it doesn't hold, a dangling parent the index allows.
+A mounted scene root names its author's project, which the mounting peer
+doesn't hold — dangling too, until phase 5 places it under a cache root.
+
+**Grants are unaffected.** Coverage walks down only (`grantSelects`,
+`grantOverlapsSubscription`, `isDescendantOrWas`), every subtree grant is
+rooted at a scene root or scene node, and every other grant is type-wide. The
+new parents sit above scene roots or put root-level types under a project or
+home, so no grant, subscription or `authorityFor` answer changed. Tombstone
+ancestor chains (migration 042) now end in `…, sceneRoot, projectId, homeId`;
+chains persisted before phase 1 lack the last two (left for phase 2).
+
 ## Collection API
 
 ### Reads (synchronous, local replica)
@@ -366,6 +442,29 @@ the stored document's place. The writer places an *addressed* unstored write
 (`to`) the same way before transmitting it (`MeshPeer` local write path), since
 it isn't applied locally and egress projection needs its place to let it
 through. Test: `packages/mesh/test/ephemeralPlacement.test.ts`.
+
+Since phase 1 of the home-tree plan (`placeByParent` and `dropUnstoredPlace`
+in `peer.ts`; `MESH_PROTOCOL` 2):
+
+- **No overwrite.** The index is keyed by bare id across every type. An
+  unstored document is placed only if the index has no entry for its id, or
+  the entry already belongs to its own rtype; an entry of another type with
+  the same id (e.g. the scene node a `node_stream` frame is about) is left
+  alone. The same check guards the provisional placement of an incoming op
+  and the placement of a `tx`'s creates, and a refused create's rollback
+  removes only an entry that create made.
+- **No lasting entry.** In a collection with no retained channel (the command
+  types, `node_stream`, `sound_cue`), the entry placed for an unstored
+  document exists only while the op is routed: it is removed after `fanout`
+  (local write), after `transmit` (local addressed write), or once an incoming
+  op has been forwarded, answered as a reply, or applied and relayed — and
+  only if that write created it. Before this, every command request left one
+  permanent index entry under its parent. Unstored previews over stored
+  documents keep the stored document's place, as before.
+- A reply to a request carries no parent of its own and is sent after the
+  request's entry has gone. Every grant on a command type today is type-wide,
+  so this has no effect yet; a grant scoped to a subtree would not carry such
+  a reply (noted for phase 2).
 
 ### Writes (apply local → fan out → ack lifecycle)
 
@@ -711,7 +810,8 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 `packages/mesh/test/compat.test.ts`):
 
 - **Wire.** `VersionMsg { t: 'version', protocol: number, models: string }`.
-  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `1`);
+  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `2`:
+  phase 1 of the home-tree plan bumped it);
   `models` is `MeshPeerConfig.modelsVersion` (string or number, compared as a
   string, default `'0'`). The app passes `MODELS_VERSION` from
   `@vspark/shared/models` (backend `backend/src/mesh/index.ts`, tab
@@ -999,7 +1099,10 @@ connected. Implemented in `peer.ts`; tests in
 
 User: `viewer_presence` (runtime channel) — each viewer and audio page
 publishes one, and the backend routes the project's audio from them; a tab may
-publish only its own (`guardPresence`). See [audio-output.md](audio-output.md).
+publish only its own (`guardPresence`). Each hangs off the home of the page
+that wrote it, which its id names (`vp:<address>`; see
+[Homes and the tree](#homes-and-the-tree)); the presence machinery above is
+unchanged until phase 4 of the home-tree plan. See [audio-output.md](audio-output.md).
 
 ## Grants
 
@@ -1477,6 +1580,21 @@ other peer's replica with no tombstone to explain it. The same rule covers the
 children, then remove the doc, all in one batch so the reparents don't unwind
 separately.
 
+**Deleting a project goes through the mesh** since phase 1 of the home-tree
+plan. A project's content now hangs off the project document, so the tap's
+`removeTree(projectId)` walks its whole subtree — scene roots with their
+subtrees, compose scenes, actions and their graphs, project logic, variables,
+emotion profiles, plugin accounts and apps, settings — besides the files,
+themes and looks it reached before. Each is removed through its own
+collection (taps, hooks, a tombstone each, the `scene_node` `beforeTx` collab
+logic), so tabs and collaborators drop them; a collaborator mounting one of
+the project's shared scenes sees it removed, as when the author deletes that
+scene. Runtime documents (`runtime_variable`, routes) are skipped, as for any
+`removeTree`. Before, SQLite's `ON DELETE CASCADE` removed those rows with no
+mesh removes, and their documents stayed alive in every replica until reload.
+The whole subtree is one transaction; its cost on large projects is not
+measured yet.
+
 Ordering matters in both directions: depth-first preorder puts a parent ahead of
 its descendants, so *reversing* it gives the bottom-up removal order, and undo —
 which replays a group in reverse — restores parents first.
@@ -1725,12 +1843,23 @@ Two failures worth knowing in advance, because neither announces itself:
 5. **Declaration** in `@vspark/shared/models` (`packages/shared/src/models.ts`):
    `parent`, `channels` if not the default pair, `clockFields`. Backend and
    frontend both read it, so the two containment indexes can't diverge.
+   Declare a `parent` for every type: the entity it describes, else its
+   project (`inProject()`), else the home of the peer it belongs to
+   (`homeOf(field)`) — see [Homes and the tree](#homes-and-the-tree). Since
+   phase 1 of the home-tree plan no declared type is left without one except
+   `node_stream`; a parentless type sits outside every tree, and later phases
+   decide and grant per tree.
 6. **`TAB_MODELS`** in the same file, if tabs should open and subscribe to the
    type.
 7. **Bump `MODELS_VERSION`** in the same file. A peer on the previous version
    doesn't know the new type (it drops its ops unacked), so peers on different
    versions refuse to link instead — see
-   [Compatibility check](#compatibility-check-version-message).
+   [Compatibility check](#compatibility-check-version-message). The same goes
+   for a changed parent, channel or document shape another peer relies on.
+   `MESH_PROTOCOL` (`packages/mesh/src/wire.ts`) is the mesh package's own
+   version: bump it for a change in the mesh itself (a wire message, a
+   built-in type such as `home`, how ops are indexed or routed), not for an
+   app type.
 8. **Read hooks** — a hook in
    `packages/frontend/src/mesh/hooks.ts`, or a module of its own like
    `compose.ts` / `nodes.ts` / `runtime.ts`, built on `@vspark/mesh-react`.
@@ -1861,11 +1990,11 @@ existing scene-subtree grants route them cross-type:
 | rtype | key | notes |
 |---|---|---|
 | `runtime_override` | `${targetKind}:${targetId}:${paramPath}` | one document per overridden path, so two graphs overriding different params of one node cannot clobber each other; a clear is a `remove` |
-| `data_field` | `${scope}:${field}` | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and has no parent |
+| `data_field` | `${scope}:${field}` | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id) |
 | `server_status` | `${kind}:${key}` | server-authored status (`mesh/status.ts`), see below |
-| `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. No parent — variables are project-wide. See [variables.md](variables.md) |
-| `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read all; peers we share content with read `name` only. See [plugins.md](plugins.md) |
-| `plugin_catalog` | plugin id | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server |
+| `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md) |
+| `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read all; peers we share content with read `name` only. Hangs off the server's home (`server`). See [plugins.md](plugins.md) |
+| `plugin_catalog` | plugin id | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server. Both hang off the server's home (`home`) |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
 the server writes them.
@@ -1893,7 +2022,11 @@ them straight from the replica: `useServerStatus` / `useServerStatuses` in
 into store slices by `applyStatus` in the deleted `sync/meshStoreFeeder.ts`.)*
 
 **One-shot sound cues are the counter-example.** They are events, so they stay on
-the unretained `control` channel (`sound_cue`). Retaining them would replay every
+the unretained `control` channel (`sound_cue`). A project-wide cue hangs off its
+project under the id `sc:<projectId>` (`soundCueId` in `@vspark/shared/types`;
+before phase 1 of the home-tree plan its id was the project id, which would now
+collide with the project's index entry); a collaborator copy keeps
+`${sceneId}:sound` and hangs off that scene. Retaining them would replay every
 past cue to each new tab — the opposite of what a late joiner wants. *(Media
 commands used to be this example as `media_control` events; playback is now a
 retained `media_playback` document, see [media.md](media.md#shared-media-playback),

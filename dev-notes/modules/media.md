@@ -169,7 +169,7 @@ an existing video node / layer, temporarily.
 ### Play a sound without an entity — the `sound_cue` model
 
 - **Shared:** `SoundCue = { id, projectId, sceneId?, action?, assetId?, audio?, volume?, cueId }`
-  (`packages/shared/src/types.ts`). `id` is the project id (or `<sceneId>:sound`
+  (`packages/shared/src/types.ts`). `id` is `sc:<projectId>` (`soundCueId`; or `<sceneId>:sound`
   for a [collaborator copy](#sound-cues-for-collaborators), which never reaches
   a tab); `volume` is 0..1
   (default 1); `cueId` is fresh per cue so the same sound twice is still a
@@ -178,14 +178,14 @@ an existing video node / layer, temporarily.
   [Generated audio](#generated-audio-plugin-generated-sound)).
   `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
   `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
-  `control` (unretained), listed in `TAB_MODELS`. A project cue has no parent —
-  it is not hung off the `project` document; a cue with `sceneId` is parented to
-  that scene (`scene_node`).
+  `control` (unretained), listed in `TAB_MODELS`. A project cue hangs off the `project`
+  document (`inProject()`); a cue with `sceneId` is parented to that scene
+  (`scene_node`).
 - **Backend:** `mesh/runtime.ts` registers the `sound_cue` collection with the
   same tab read grant as the other runtime collections, exposed as
   `soundCueCollection()` (null before the mesh is up).
   `MediaControlManager.playSound(projectId, assetId, volume?)` publishes one
-  document per project (key = project id, so cues stay in order) with a fresh
+  document per project (key = `soundCueId(projectId)`, i.e. `sc:<projectId>`, so cues stay in order) with a fresh
   `cueId`; volume is clamped to 0..1, and an empty project or asset is a no-op.
   Being on the unretained `control` channel, a tab that connects later does not
   replay an old cue, and nothing reaches SQLite.

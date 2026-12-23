@@ -29,6 +29,8 @@ interface DataFieldDoc {
   scope: string;
   field: string;
   value: unknown;
+  /** The server's home, for a global (unscoped) field. */
+  home?: string;
 }
 
 export interface StatusDoc {

@@ -130,9 +130,9 @@ describe('sound cues for collaborators', () => {
     const audio = await a.blobs.put(bytes, 'audio/wav');
     const aCues = a.collection<Doc>('sound_cue');
     aCues.set(
-      'PA',
+      'sc:PA',
       '',
-      { id: 'PA', projectId: 'PA', audio, cueId: 'c1' },
+      { id: 'sc:PA', projectId: 'PA', audio, cueId: 'c1' },
       { channel: 'control' }
     );
     // On for B only: a copy addressed to B.
@@ -147,7 +147,7 @@ describe('sound cues for collaborators', () => {
     for (let i = 0; i < 4; i++) await flush();
 
     // B's tab gets an ordinary cue of the project B mounted the scene into.
-    expect(seenB.map((d) => d.id)).toEqual(['PB']);
+    expect(seenB.map((d) => d.id)).toEqual(['sc:PB']);
     expect(seenB[0]).toMatchObject({ projectId: 'PB', cueId: 'c1' });
     expect(seenB[0]).not.toHaveProperty('sceneId');
     expect(seenB[0].audio).toEqual(audio);

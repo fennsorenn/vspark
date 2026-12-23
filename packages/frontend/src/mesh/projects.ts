@@ -9,6 +9,7 @@
 import { useCollection, useMeshAll, useMeshDoc } from '@vspark/mesh-react';
 import { randomUUID } from '@vspark/shared/sync';
 import { collectionOf } from './docs';
+import { getMeshHandles } from './peer';
 import { actionLabel, reportRejected, watch } from './writeFeedback';
 
 export interface ProjectDoc {
@@ -18,6 +19,9 @@ export interface ProjectDoc {
   /** Off: the data stays and can be edited, but nothing in it runs. */
   active: boolean;
   createdAt?: string;
+  /** The home (peer id) of the server the project lives on: its parent in
+   *  the mesh tree. The server sets it on create whatever the tab sends. */
+  home?: string;
 }
 
 const OPTS = { undo: false } as const;
@@ -44,11 +48,13 @@ export async function createProject(
   name: string,
   description = ''
 ): Promise<ProjectDoc> {
+  const home = getMeshHandles()?.serverPeerId;
   const doc: ProjectDoc = {
     id: randomUUID(),
     name,
     description,
     active: true,
+    ...(home ? { home } : {}),
   };
   const outcome = await col().set(doc.id, '', doc, OPTS).ack;
   if (outcome.status === 'rejected') {

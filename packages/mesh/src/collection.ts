@@ -73,7 +73,13 @@ export interface TxView {
 /** What every peer knows about a document type: declared once, shared by all
  *  peers that open the collection (see {@link MeshPeerConfig.models}). */
 export interface ModelDecl<T extends object = Record<string, unknown>> {
-  /** Containment feed for tree reads + descendant-scoped grants. */
+  /** Containment feed for tree reads + descendant-scoped grants: the
+   *  document this one sits in. The mesh reads only the parent's `id` (the
+   *  index is keyed by id across every type); `rtype` is informational.
+   *  `null` makes the document a root of its own. The built-in `home` type
+   *  (home.ts) is the root of each peer's tree: an app hangs its root-level
+   *  types, and child types of a home, off it with
+   *  `{ rtype: 'home', id: <peer id> }`. */
   parent?: (doc: T) => { rtype: string; id: string } | null;
   /** Checks — and may correct — the document a committed write would leave
    *  behind. It always receives the whole composed document, whatever shape
@@ -183,10 +189,12 @@ export interface PeerCore {
   /** `v`, raised to the mount stamp when this doc sits in a mounted scope. */
   effectiveStamp(id: string, v: HLC, parentHint?: string | null): HLC;
   indexUpsert(rtype: string, id: string, parentId: string | null): void;
+  placeByParent(rtype: string, id: string, parentId: string): boolean;
   indexRemove(id: string): void;
   /** A document was removed; `chain` is its id + ancestors as they were, so a
    *  tombstone can still be scope-checked once its containment entry is gone. */
   noteRemoved(id: string, chain: string[]): void;
+  removedChainOf(id: string): readonly string[];
   /** Run an observer notification now, or — while a tx is being applied —
    *  once the whole tx is in, so observers never see half of it. */
   notifyLater(fn: () => void): void;
@@ -405,11 +413,14 @@ export class Collection<T extends object> {
   ): AppliedChange<T> | null {
     if (v === undefined) {
       // An unstored document (a command, a stream frame) is placed by the
-      // parent it carries, so subtree subscriptions and grants match it. A
-      // preview over a stored document keeps the stored document's place.
+      // parent it carries, so subtree subscriptions and grants match it —
+      // unless another type's document holds the id (see placeByParent). A
+      // preview over a stored document keeps the stored document's place. In
+      // a collection with no retained channel the peer takes the entry out
+      // again once the op has been routed.
       if (!path && data && !this.replica.has(id)) {
         const parent = this.cfg.parent?.(data as T)?.id;
-        if (parent) this.peer.indexUpsert(this.rtype, id, parent);
+        if (parent) this.peer.placeByParent(this.rtype, id, parent);
       }
       const change = this.replica.ephemeral(id, path ?? '', data, meta);
       // A collection with no retained channel carries commands or stream
@@ -531,7 +542,20 @@ export class Collection<T extends object> {
     while (cur && !seen.has(cur)) {
       chain.push(cur);
       seen.add(cur);
-      cur = this.peer.parentIdOf(cur);
+      const up = this.peer.parentIdOf(cur);
+      if (up !== null) {
+        cur = up;
+        continue;
+      }
+      // An ancestor removed a moment ago (a removal that sweeps its
+      // dependents after the root: the persistence tap's `removeTree`) has
+      // left the index; its recorded chain carries the rest of the way up.
+      for (const a of this.peer.removedChainOf(cur).slice(1)) {
+        if (seen.has(a)) break;
+        chain.push(a);
+        seen.add(a);
+      }
+      break;
     }
     return chain;
   }

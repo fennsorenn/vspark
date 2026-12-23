@@ -1,6 +1,6 @@
 # Plan: The mesh as home trees and caches
 
-> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`).
+> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1).
 
 > Branch: one `feature/mesh-home-<phase>` branch per phase, stacked on
 > `feature/mesh-review` (which sits on `bugfix/audit-r3`, not merged into dev yet).
@@ -87,7 +87,7 @@ The analysis and every decision behind this are in
      delivery — a grant delivered from another home is an offer — and removes it when the
      grant is withdrawn. Sharing needs no app wiring beyond issuing the grant. Replaces the
      legacy advertise/offer flow (W7) for this purpose.
-   - Replaces: ancestor stubs (not needed), peer-owned project rows (migration 039), the
+   - Replaces: ancestor stubs (not needed), peer-owned project rows (migration 040), the
      subscription bookkeeping in `backend/src/mesh/collab.ts` / `shares.ts`, the mount list
      over REST.
 3. **Upgrade together; compatibility is a mesh concept** (**decided**, user). On link
@@ -152,8 +152,58 @@ unused. Order matters: each phase relies on the ones before it.
 - Migrations for the documents that gain a parent field, where the parent isn't already
   derivable (e.g. `projectId` already present on most project-wide types).
 - Removes: the "no parent" cases in `models.ts`; the stale `logic` comment.
+- **Built** (`feature/mesh-home-parents`; `MESH_PROTOCOL` 2, `MODELS_VERSION` 2); one
+  Removes item open: `node_stream` (see open questions).
+  What was built is in [`modules/mesh.md` § Homes and the tree](../modules/mesh.md#homes-and-the-tree):
+  - Built-in `home` type in `packages/mesh/src/home.ts` (id = peer address, `kind`
+    `'server' | 'client'`, optional `displayName`, runtime channel). In this phase a
+    home exists only in its own peer's replica; nothing subscribes to or grants it
+    (*inferred*).
+  - Every model has a `parent`; null is left only for `home` itself, `node_stream`
+    (see open questions) and malformed documents.
+  - No migration (*inferred*): every persisted type that gained a parent already has
+    `project_id`; the new `home` fields are on runtime and control documents. A
+    project's `home` is derived (resource `load` and `guardProject` set this server's
+    peer id), not stored.
+  - Mesh hygiene (*inferred*): unstored documents no longer leave lasting
+    containment-index entries and never overwrite another type's entry with the
+    same id.
+  - The project-wide `sound_cue` id is now `sc:<projectId>` (`soundCueId`).
+  - Behaviour change: deleting a project now removes its contents through the mesh
+    (`removeTree` over the project subtree, a tombstone each), where SQLite's cascade
+    used to remove them without mesh removes.
+- Open questions from phase 1:
+  - `node_stream` has no parent. Its frames are keyed by the subject scene node's id
+    and routed through that node's index entry, so any parent would collide with the
+    node. Giving frames ids of their own is the user's call.
+  - The home's `displayName` has no source: neither the backend nor the tab passes
+    `identity.displayName` to its `MeshPeer`.
+  - Deleting a project through the mesh (above) is kept as built; reverting it would be
+    an exclusion in the backend persistence tap. The user hasn't confirmed it yet.
+    Kept because the tap already sweeps a removed document's dependents through
+    their collections for the stated reason that a database cascade leaves their
+    documents alive in every replica, and the documented old behaviour (contents
+    lingering in the replica until restart) was listed as an open follow-up in
+    `modules/projects.md` (*inferred* reasoning). Cost not measured: one
+    transaction and one tombstone per document of the project.
 
 ### 2. Grants as (root, types, rights)
+
+- Notes carried over from phase 1:
+  - Tombstone ancestor chains (migration 042) written since phase 1 end in
+    `…, sceneRoot, projectId, homeId` — also for the dependents a project delete sweeps
+    after the project itself left the index (`Collection.ancestorChain` continues
+    through a removed ancestor's recorded chain); chains persisted before phase 1 lack the
+    project and home ancestors. Harmless while no grant is rooted at a project or a
+    home; once grants can be, those old tombstones won't match them.
+  - `parseKey` (`shared/src/sync.ts`) assumes ids contain no `:`: it takes the rtype
+    up to the first `:` and the id up to the next one. A plugin document's id is
+    `${serverPeerId}:${pluginId}`, so `parseKey('plugin:<serverPeerId>:<pluginId>')`
+    yields id `<serverPeerId>` and sub-path `<pluginId>`. That matters once grants are
+    rooted at home ids (peer ids) and keys are matched against them.
+  - A command reply carries no parent and is sent after its request's index entry is
+    removed; today every command grant is type-wide, so a subtree-scoped grant on a
+    command type would not carry replies.
 
 - New `Grant` shape in `@vspark/shared/sync`; `GrantStore`, `grantSelects`, egress and
   admission in `packages/mesh/src/grants.ts` / `peer.ts` follow.
