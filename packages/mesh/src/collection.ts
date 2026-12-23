@@ -113,12 +113,6 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
    *  (using the measured offset to the peer that sent it), so every peer reads
    *  them against its own `Date.now()`. */
   clockFields?: string[];
-  /** Presence documents: each one belongs to the participant that wrote it
-   *  and lasts only while that participant is connected. The peer that
-   *  decides them removes a participant's documents when its link drops (or the
-   *  link to the server it belongs to); the writer keeps its own and
-   *  publishes them again once it is back. Not for persisted data. */
-  presence?: boolean;
 }
 
 /** One committed write of a set shown to {@link CollectionConfig.beforeTx}. */
@@ -136,13 +130,18 @@ export interface TxOp {
 /** What a {@link CollectionConfig.beforeTx} hook can do with a set besides
  *  letting it through or throwing. */
 export interface TxVerdict {
-  /** Take the subtree under `rootId` (the root included) out of this peer's
-   *  replica instead: the set's writes to documents in it are NOT applied,
-   *  passed on or forwarded to whoever decides them — each writer gets an
-   *  `acked` — and the subtree is evicted ({@link MeshPeer.evict}): gone here
-   *  and at this peer's own participants, still there for everyone else. The
-   *  set's other writes go through as usual. */
-  evict(rootId: string): void;
+  /** The set's writes to documents at or below `rootId` (the root included)
+   *  are acked to their writers and are NOT applied, passed on or forwarded
+   *  to whoever decides them. The set's other writes go through as usual. A
+   *  set refused as a whole swallows nothing.
+   *
+   *  Nothing is dropped by this: what a peer holds follows its
+   *  subscriptions, so a hook that wants the subtree gone here ends the
+   *  subscription that caches it (the unsubscribe forgets it here and tells
+   *  this peer's subscribers). Interim, for the delete of a mounted scene by
+   *  a tab: dev-notes/plans/mesh-home-tree.md phase 5 (mounts become
+   *  documents) is expected to remove it. */
+  swallow(rootId: string): void;
 }
 
 export interface CollectionConfig<T extends object> extends ModelDecl<T> {
@@ -151,10 +150,8 @@ export interface CollectionConfig<T extends object> extends ModelDecl<T> {
    *  the grant and `validate` checks and before any of them is applied,
    *  relayed or forwarded. A set is what arrived as one `tx` (one batch on
    *  its author), what one local `removeTree` removes, or a single write.
-   *  Runs before the peer works out who decides each write, so a hook may
-   *  change that (e.g. end a link). Throw to refuse the whole set; call
-   *  `tx.evict` to evict a subtree instead of writing to it (see
-   *  {@link TxVerdict}). */
+   *  Throw to refuse the whole set; call `tx.swallow` to ack the writes to a
+   *  subtree without making them (see {@link TxVerdict}). */
   beforeTx?: (ops: readonly TxOp[], tx: TxVerdict) => void;
 }
 
@@ -202,8 +199,12 @@ export interface PeerCore {
   subtreeIds(rootId: string): string[];
   parentIdOf(id: string): string | null;
   isDescendant(childId: string, ancestorId: string): boolean;
-  /** `v`, raised to the mount stamp when this doc sits in a mounted scope. */
-  effectiveStamp(id: string, v: HLC, parentHint?: string | null): HLC;
+  /** Is this peer the home of document (rtype, id) — its tree ends at this
+   *  peer's home, or at no home this peer can find? */
+  isOwnHome(rtype: string, id: string): boolean;
+  /** A stamped change to (rtype, id) was applied here (see
+   *  `MeshPeer` OutSub.touched). */
+  noteTouched(rtype: string, id: string): void;
   indexUpsert(
     rtype: string,
     id: string,
@@ -384,10 +385,10 @@ export class Collection<T extends object> {
     if (ancestors?.length) this.peer.noteRemoved(id, [id, ...ancestors]);
   }
 
-  /** Forget a deletion marker (LOCAL only — nothing fans out). The epoch-reset
-   *  counterpart of putTombstone: a deletion that must no longer compete in
-   *  LWW (e.g. the receiver's pre-re-mount deletions of a collab scene) is
-   *  dropped so subsequent puts/snapshots apply. Returns whether one existed. */
+  /** Forget a deletion marker (LOCAL only — nothing fans out, no tap runs).
+   *  The counterpart of putTombstone, for a host that drops a stored
+   *  tombstone itself (e.g. on a `tombstoneCleared` change). Returns whether
+   *  one existed. */
   clearTombstone(id: string): boolean {
     return this.replica.clearTombstone(id);
   }
@@ -409,7 +410,16 @@ export class Collection<T extends object> {
    *  decides a write, a local (e.g. REST-initiated) write persists exactly
    *  like a remote one. There, a throw refuses the whole set the write
    *  belongs to (MeshPeerConfig.commitSet rolls the host's store back); on
-   *  any other peer it is logged. */
+   *  any other peer it is logged.
+   *
+   *  Besides writes, a tap sees what this peer stops holding:
+   *  - `op: 'remove', dropped: true` — a document forgotten locally (no
+   *    stamp, no tombstone; see `AppliedChange.dropped`), children before
+   *    their parents. Delete the stored copy and store no tombstone.
+   *  - `op: 'remove', tombstoneCleared: true` — only a tombstone was
+   *    forgotten (no document was held). Delete the stored tombstone.
+   *  - `op: 'remove', cached: true` — a real removal of a document of
+   *    another home: store no tombstone for it. */
   onCommitted(cb: (change: AppliedChange<T>) => void): () => void {
     this.taps.push(cb);
     return () => {
@@ -455,28 +465,16 @@ export class Collection<T extends object> {
       this.notify(change);
       return change;
     }
-    // A mount is not a reconnect: inside a mounted scope a document reconciles
-    // against max(its own stamp, the mount stamp), so this peer's older
-    // tombstones cannot out-stamp the tree it just deliberately mounted. Local
-    // metadata only — what we relay onward still carries the origin's stamp.
-    // See MeshPeer.mount.
-    v = this.peer.effectiveStamp(
-      id,
-      v,
-      // The parent the incoming doc declares: the index cannot place a document
-      // whose subtree this peer deleted, and that is the case the mount exists
-      // for.
-      op === 'upsert' && data
-        ? (this.cfg.parent?.(data as T)?.id ?? null)
-        : null
-    );
     let change: AppliedChange<T> | null;
     let preChain: string[] | undefined;
     if (op === 'remove') {
       preChain = this.ancestorChain(id);
+      // Whose it is, asked while its place is still known.
+      const cached = !this.peer.isOwnHome(this.rtype, id);
       change = this.replica.remove(id, v, meta);
       if (change) {
         change.ancestors = preChain.slice(1);
+        if (cached) change.cached = true;
         this.peer.noteRemoved(id, preChain);
         this.peer.indexRemove(id);
       }
@@ -494,21 +492,50 @@ export class Collection<T extends object> {
       if (doc !== undefined)
         this.peer.indexUpsert(this.rtype, id, this.cfg.parent?.(doc) ?? null);
     }
+    this.peer.noteTouched(this.rtype, id);
     const applied = change;
     this.peer.notifyLater(() => this.notify(applied, preChain));
     return change;
   }
 
-  /** @internal Forget a held document locally, without a tombstone (see
-   *  `Replica.drop`). Observers see a `remove` with `dropped: true`; taps
-   *  don't run and the peer relays nothing. */
-  dropLocal(id: string, meta: ApplyMeta): AppliedChange<T> | null {
+  /** @internal Forget `id` locally, without a tombstone (see
+   *  `Replica.forget`): the document (if held) and its tombstone go.
+   *  Observers see a `remove` with `dropped: true`; the persistence taps see
+   *  it too, or a `tombstoneCleared` change when only a tombstone was here.
+   *  A tap that throws is logged. The peer relays nothing from here. */
+  forgetLocal(id: string, meta: ApplyMeta): AppliedChange<T> | null {
     const preChain = this.ancestorChain(id);
-    const change = this.replica.drop(id, meta);
-    if (!change) return null;
+    const hadTomb = this.replica.isTombstoned(id);
+    // Marked while its place is still known.
+    if (hadTomb || this.replica.has(id)) this.peer.noteTouched(this.rtype, id);
+    const change = this.replica.forget(id, meta);
+    if (!change) {
+      if (hadTomb)
+        this.safeTaps({
+          op: 'remove',
+          id,
+          origin: meta.origin,
+          channel: meta.channel,
+          tombstoneCleared: true,
+        });
+      return null;
+    }
+    change.ancestors = preChain.slice(1);
     this.peer.indexRemove(id);
     this.peer.notifyLater(() => this.notify(change, preChain));
+    this.safeTaps(change);
     return change;
+  }
+
+  private safeTaps(change: AppliedChange<T>): void {
+    try {
+      this.runTaps(change);
+    } catch (e) {
+      console.error(
+        `[mesh] tap failed forgetting ${this.rtype}:${change.id}:`,
+        e
+      );
+    }
   }
 
   /** @internal Run persistence taps; a throw propagates to the caller (the

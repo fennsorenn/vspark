@@ -14,7 +14,6 @@ import { getIdentity, signBytes } from './identity.js';
 import {
   getMeshPeer,
   mirrorIntoMesh,
-  purgeMeshTombstones,
   setTabIceServers,
 } from '../mesh/index.js';
 import { syncCollabLinks, teardownCollabScene } from '../mesh/collab.js';
@@ -53,7 +52,6 @@ import {
   clipCollabScene,
   persistCollabAssets,
   indexAllCollabScenes,
-  restoreMountStamps,
   listAllCollabScenes,
   type CollabLink,
   COLLAB_SUBSCRIBE_RTYPE,
@@ -139,10 +137,6 @@ class MultiplayerManager {
     // Rebuild the collab node→scene index from the persisted links so live
     // forwarding (edits + pose/preview streams) works after a restart.
     indexAllCollabScenes();
-    // And the mount stamps: the links persist, the peer's mount table does not.
-    // A receiver that restarts must not go back to reconciling a mounted scene
-    // as though it had always had it — see MeshPeer.mount.
-    restoreMountStamps();
     if (broadcast) this.broadcast = broadcast;
 
     this.client = new RendezvousClient(
@@ -664,27 +658,6 @@ class MultiplayerManager {
         this.blob!.ensure(from, a)
       );
     mountSharedScene(d.snapshot, projectId, from);
-    // Epoch reset BEFORE granting/subscribing: mounting accepts the author's
-    // snapshot as the baseline, so any tombstones we hold for these ids (we
-    // may have deleted a detached copy of this scene after an earlier
-    // unshare) are voided — otherwise they out-stamp the author's docs and
-    // the author's snapshot would lose to them.
-    purgeMeshTombstones(
-      'scene_node',
-      (d.snapshot.nodes ?? []).map((n) => (n as { id: string }).id)
-    );
-    purgeMeshTombstones(
-      'track_clip',
-      (d.snapshot.clips ?? []).map((c) => (c as { id: string }).id)
-    );
-    purgeMeshTombstones(
-      'camera_effect',
-      (d.snapshot.cameraEffects ?? []).map((e) => (e as { id: string }).id)
-    );
-    purgeMeshTombstones(
-      'behavior',
-      (d.snapshot.behaviors ?? []).map((b) => (b as { id: string }).id)
-    );
     // Mesh: mirror the mounted (localized) rows into the replica with their
     // row-derived stamps — old stamps, so the mirror can't out-stamp the
     // author's live state — then subscribe (live ops + reconciles ride the

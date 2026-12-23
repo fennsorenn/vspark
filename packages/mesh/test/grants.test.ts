@@ -306,14 +306,17 @@ describe('peer: per-document reads', () => {
     expect(nb.get('kid')?.label).toBe('Kid');
   });
 
-  it('revoking a grant stops delivery immediately', async () => {
+  it('revoking a grant stops delivery immediately, and the reader forgets what it covered', async () => {
     const { a, b, na, nb, flush } = pair();
     const id = a.grants.grant(atRoot({ read: true }));
     await b.subscribe(subNodes);
+    expect(nb.get('root')?.label).toBe('Root');
     a.grants.revoke(id);
     na.set('root', 'label', 'After revoke');
     await flush();
-    expect(nb.get('root')?.label).toBe('Root');
+    // The grant was B's reason to hold it (a cache): gone, no tombstone.
+    expect(nb.get('root')).toBeUndefined();
+    expect(nb.replica.isTombstoned('root')).toBe(false);
   });
 });
 
@@ -401,6 +404,47 @@ describe('peer: tombstone scoping', () => {
       return out;
     };
     await b.subscribe({ types: ['node'], root: { rtype: 'node', id: 'mine' } });
+    // Both lie in A's own home, where A's snapshot is complete: a
+    // document's absence says it is gone, so no tombstone goes out — and
+    // none outside B's grant leaks either.
+    expect(seen).toEqual([]);
+  });
+
+  it("outside a complete scope, a snapshot's tombstones are filtered by the subscriber's grants", async () => {
+    // A holds documents of another home (H) it caches with no current
+    // subscription to H: its snapshot is not complete there, so its
+    // tombstones go out — only those inside B's grant.
+    const lb = createLoopbackPair('A', 'B');
+    const a = createMeshPeer({ identity: { peerId: 'A' }, transports: [lb.a] });
+    const b = createMeshPeer({ identity: { peerId: 'B' }, transports: [lb.b] });
+    type N = { id: string; parentId?: string | null };
+    const atH = (n: N) =>
+      n.parentId ? { rtype: 'node', id: n.parentId } : home('H');
+    const na = a.collection<N>('node', { parent: atH });
+    b.collection<N>('node', { parent: atH });
+    const v = (t: number) => ({ t, c: 0, n: 'H' });
+    na.put({ id: 'mine', parentId: null }, { v: v(1) });
+    na.put({ id: 'theirs', parentId: null }, { v: v(1) });
+    na.putTombstone('mine-child', v(2), ['mine', home('H').id]);
+    na.putTombstone('theirs-child', v(2), ['theirs', home('H').id]);
+    a.grants.grant(subtree('mine'));
+
+    let seen: string[] | undefined;
+    const original = (
+      a as unknown as { egress: (p: string, m: unknown) => unknown }
+    ).egress.bind(a);
+    (a as unknown as { egress: (p: string, m: unknown) => unknown }).egress = (
+      p,
+      m
+    ) => {
+      const out = original(p, m) as {
+        t?: string;
+        tombstones?: { id: string }[];
+      } | null;
+      if (out?.t === 'sub_ok') seen = (out.tombstones ?? []).map((t) => t.id);
+      return out;
+    };
+    await b.subscribe({ types: ['node'] });
     expect(seen).toEqual(['mine-child']);
   });
 
@@ -415,9 +459,28 @@ describe('peer: tombstone scoping', () => {
     nb.put({ id: 'orphan', parentId: 'root' }, { v: { t: 1, c: 0, n: 'A' } });
     na.putTombstone('orphan', { t: 99, c: 0, n: 'A' }); // no ancestry
     a.grants.grant(subtree('root'));
+    let seen: string[] | undefined;
+    const original = (
+      a as unknown as { egress: (p: string, m: unknown) => unknown }
+    ).egress.bind(a);
+    (a as unknown as { egress: (p: string, m: unknown) => unknown }).egress = (
+      p,
+      m
+    ) => {
+      const out = original(p, m) as {
+        t?: string;
+        tombstones?: { id: string }[];
+      } | null;
+      if (out?.t === 'sub_ok') seen = (out.tombstones ?? []).map((t) => t.id);
+      return out;
+    };
     await b.subscribe({ types: ['node'], root: { rtype: 'node', id: 'root' } });
-    // Withheld: A can't prove the tombstone is inside B's subtree grant.
-    expect(nb.get('orphan')).toBeDefined();
+    expect(seen).toEqual([]);
+    // The tombstone is withheld (A can't prove it is inside B's subtree
+    // grant), but A's snapshot is complete for A's home, where B places the
+    // orphan: B forgets its copy, and holds no tombstone for it.
+    expect(nb.get('orphan')).toBeUndefined();
+    expect(nb.replica.isTombstoned('orphan')).toBe(false);
   });
 });
 

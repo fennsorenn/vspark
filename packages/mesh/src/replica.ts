@@ -49,14 +49,25 @@ export interface AppliedChange<T> {
   ancestors?: string[];
   /** this op is a request: answer it with `Collection.reply(change, data)`. */
   request?: { mid: string; from: string };
-  /** remove only: the document left this replica by an eviction
-   *  (`MeshPeer.evict`), not a removal — no stamp, no tombstone; it still
-   *  exists wherever it is decided. */
-  evicted?: boolean;
-  /** remove only: the document was dropped locally, not removed — no
-   *  tombstone, no stamp, nothing relayed, taps don't run (see
-   *  `Replica.drop`). */
+  /** remove only: the document was forgotten locally, not removed — no
+   *  stamp, no tombstone; it still exists wherever its home holds it. This
+   *  peer stopped holding it because nothing covers it any more: an
+   *  unsubscribe, a lost grant, a complete snapshot that lacked it, a drop
+   *  from the peer it came from, or the link to its short-lived home
+   *  dropping (see `Replica.forget`). Persistence taps see it too, so a
+   *  durable peer deletes its stored copy and writes no tombstone. */
   dropped?: boolean;
+  /** remove only, taps only (observers never see it): this peer did not
+   *  hold the document, only its tombstone, and forgot that tombstone (a
+   *  complete snapshot for its scope, or a drop). A durable peer deletes
+   *  the stored tombstone. No `doc`, no `v`. */
+  tombstoneCleared?: boolean;
+  /** remove only: the document belongs to another peer's home (its tree
+   *  ends at a home that is not this peer's), so this peer held a cached
+   *  copy. The in-memory tombstone keeps LWW right against ops still in
+   *  flight, but it is not lasting: a durable peer stores no tombstone for
+   *  it. */
+  cached?: boolean;
 }
 
 interface ParkedPatch {
@@ -251,26 +262,28 @@ export class Replica<T extends object> {
     return { op: 'remove', id, v, ...metaFields(meta) };
   }
 
-  /** Forget `id` here without a tombstone: the document is gone from this
-   *  replica, nothing records that it was removed, and any later upsert (of
-   *  whatever stamp) brings it back. Used when the source this peer got the
-   *  document from no longer holds it (MeshPeer.dropAbsentRuntime). Null when
-   *  the document isn't here. */
-  drop(id: string, meta: ApplyMeta): AppliedChange<T> | null {
-    if (!this.docs.has(id)) return null;
+  /** Forget `id` entirely — document, stamps, overlays, parked patches and
+   *  tombstone — as if this replica had never held it: nothing records that
+   *  it was removed, and any later upsert (of whatever stamp) brings it
+   *  back. Returns a `remove` change marked `dropped` when a document was
+   *  here; null when there was none (a tombstone alone is cleared too). */
+  forget(id: string, meta: ApplyMeta): AppliedChange<T> | null {
+    const had = this.docs.has(id);
     this.docs.delete(id);
     this.composed.delete(id);
     this.rootStamps.delete(id);
     this.pathStamps.delete(id);
     this.overlays.delete(id);
     this.parked.delete(id);
+    this.tombs.delete(id);
+    if (!had) return null;
     return { op: 'remove', id, ...metaFields(meta), dropped: true };
   }
 
   /** Forget `id`'s stamps (root, fields) but keep its value, so the next
-   *  upsert of any stamp replaces it. Used when the source this peer got a
-   *  runtime document from answers for it with a copy stamped older than
-   *  ours (MeshPeer.yieldStaleRuntime). */
+   *  upsert of any stamp replaces it. Used when a snapshot that is complete
+   *  for the document's scope carries a copy stamped older than ours (the
+   *  sender's clock restarted behind): its copy is the state there. */
   forgetStamps(id: string): void {
     this.rootStamps.delete(id);
     this.pathStamps.delete(id);
@@ -370,27 +383,11 @@ export class Replica<T extends object> {
   }
 
   /** Forget a deletion marker (same class of operation as tombstone GC/prune).
-   *  Used when a deletion must stop competing in LWW — e.g. a re-mounted
-   *  collab scene treats the author's snapshot as a fresh epoch, voiding any
-   *  deletions the receiver made to its detached local copy. Returns whether
-   *  a tombstone existed. */
+   *  Used when a deletion stops competing in LWW — e.g. a snapshot complete
+   *  for its scope answers for the document. Returns whether a tombstone
+   *  existed. */
   clearTombstone(id: string): boolean {
     return this.tombs.delete(id);
-  }
-
-  /** Forget `id` entirely — document, stamps, overlays, parked patches and
-   *  tombstone — as if this replica had never held it. Returns whether
-   *  anything was there. See `MeshPeer.evict`. */
-  evict(id: string): boolean {
-    const had = this.docs.has(id) || this.tombs.has(id);
-    this.docs.delete(id);
-    this.composed.delete(id);
-    this.rootStamps.delete(id);
-    this.pathStamps.delete(id);
-    this.overlays.delete(id);
-    this.parked.delete(id);
-    this.tombs.delete(id);
-    return had;
   }
 
   applyTombstone(id: string, v: HLC, meta: ApplyMeta): AppliedChange<T> | null {

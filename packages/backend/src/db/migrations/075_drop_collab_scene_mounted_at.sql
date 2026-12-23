@@ -1,0 +1,13 @@
+-- 075_drop_collab_scene_mounted_at: mount stamps are gone.
+--
+-- Migration 039 recorded when a scene was mounted, so the mesh could
+-- reconcile a mounted scope against max(write stamp, mount stamp) and this
+-- peer's older delete records could not swallow the tree it had just mounted.
+-- Since phase 4 of dev-notes/plans/mesh-home-tree.md a cache keeps no lasting
+-- delete records for another home's documents, and a complete snapshot from
+-- the author clears the in-memory ones in its scope, so re-mounting brings
+-- back the author's current scene without a stamp
+-- (test/mesh.collabSceneDelete.test.ts, "after a restart, mounting again").
+-- The column is not part of an index or constraint, so it drops in place
+-- (SQLite 3.35+).
+ALTER TABLE collab_scenes DROP COLUMN mounted_at;

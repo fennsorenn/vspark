@@ -12,10 +12,11 @@
  * incoming subscription (fan-out stops).
  *
  * Receiver side: placing a shared object arms a one-way mesh subscription
- * on the owner. Nothing is persisted from it — the persistence tap skips
- * docs that don't resolve to local rows (see ./index.ts) — so the docs live
- * only in the replica and fan out to this server's tabs, which project them.
- * The mesh keeps the subscription across reconnects.
+ * on the owner. Nothing is persisted from it: the docs are a cache of the
+ * owner's home, which `persists` (./index.ts) leaves out, so they live only
+ * in the replica and fan out to this server's tabs, which project them. The
+ * mesh keeps the subscription across reconnects; unsubscribing, or losing
+ * the owner's grant, drops the docs here and at our tabs.
  *
  * Streams (pose/preview), asset transfer, Phase-6 writes, and the
  * advertise/unshared offer flow stay on the legacy `_share_*` protocol.
@@ -111,7 +112,8 @@ export function subscribeSharedObject(owner: string, objectId: string): void {
   );
 }
 
-/** Receiver: drop a placed subscription (container removed / unshared). */
+/** Receiver: drop a placed subscription (container removed / unshared).
+ *  The mesh drops the docs it carried that nothing else covers. */
 export function unsubscribeSharedObject(owner: string, objectId: string): void {
   const k = key(owner, objectId);
   const sub = placed.get(k);

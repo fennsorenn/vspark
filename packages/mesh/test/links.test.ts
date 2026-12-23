@@ -312,7 +312,8 @@ describe('direct links and grants', () => {
     await t.flush();
     expect(arrived(t.atB, 'S1#a', 'S1#a')).toBe(0);
     expect(arrived(t.atB, 'S2', 'S1#a')).toBe(0);
-    expect(t.bDocs.get('d1')?.x).not.toBe(7);
+    // No grant covers it here any more: B forgets its copy.
+    expect(t.bDocs.get('d1')).toBeUndefined();
   });
 });
 
@@ -330,6 +331,9 @@ describe('subscriptions survive reconnects', () => {
     sd.create({ id: 'd1', x: 1 });
     await t.subscribe(sub('doc'));
     expect(td.get('d1')?.x).toBe(1);
+    // Nothing in flight when the link drops (the loopback would deliver it
+    // over the new link, before the version messages).
+    await lb.flush();
 
     lb.disconnect();
     sd.set('d1', 'x', 2); // missed while offline

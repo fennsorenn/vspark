@@ -432,7 +432,7 @@ How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
 `unlinkCollabScene`; `packages/frontend/src/mesh/writes.ts`
 `commitSceneDelete`; tests in
 `packages/backend/test/mesh.collabSceneDelete.test.ts`,
-`packages/mesh/test/evict.test.ts`,
+`packages/mesh/test/cacheRule.test.ts`,
 `packages/frontend/test/mountedSceneDelete.test.ts`):
 
 - **Grants.** `collabSceneGrant` issues one mesh grant per link, rooted at
@@ -452,21 +452,26 @@ How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
   `DELETE /api/scenes/:id` (a plain `removeTree`), an undo.
 - **A scene we mounted, deleted here.** The `scene_node` `beforeTx` hook sees
   the removal of the root (origin: this server or one of its tabs), calls
-  `unlinkCollabScene` — our subscription to the author goes, the
-  `collab_scenes` rows go, and with them the mount stamp — and then
-  `tx.evict(root)`. The mesh acks the set's writes to the scene without
-  applying or forwarding them and evicts the scene
-  ([mesh.md](mesh.md#evicting-a-subtree-meshpeerevict)): the SQLite rows and
-  replica documents go, no tombstones are written, and our tabs drop their
-  copies (and the tombstones their own optimistic removes left). Nothing
-  reaches the author; the author's grant and offer stay, so the scene is
-  listed under "Shared with you" and **Mount** adds it again (the usual
-  mount path, `purgeMeshTombstones` included), with the author's current
-  state. The scene's camera views in our compose layers are removed (real
-  removes; they are ours). Our subscription is ended at once, also while it
-  still waits for an author who is offline (`subscribe(…, { signal })`, see
+  `tx.swallow(root)` and queues `unlinkCollabScene` for a microtask. The
+  mesh acks the set's writes to the scene without applying or forwarding
+  them. The unlink then removes the `collab_scenes` rows and ends our
+  subscription to the author, and ending the subscription drops the cached
+  scene (the cache rule, see
+  [mesh.md](mesh.md#caches-follow-their-subscriptions)): the SQLite rows and
+  replica documents go, no tombstones are written, and the drop reaches our
+  tabs (`DropMsg`), which forget their copies (and the tombstones their own
+  optimistic removes left). Nothing reaches the author; the author's grant
+  and offer stay, so the scene is listed under "Shared with you" and
+  **Mount** adds it again through the usual mount path, with the author's
+  current state: the author's snapshot is complete for the scene, so it
+  clears any delete record of ours there (no mount stamp). The scene's
+  camera views in our compose layers are removed (real removes; they are
+  ours). Our subscription is ended at once, also while it still waits for
+  an author who is offline (`subscribe(…, { signal })`, see
   [mesh.md](mesh.md#subscriptions-and-grant-delivery)), so the author's
-  snapshot on reconnect does not bring the scene back.
+  snapshot on reconnect does not bring the scene back. `tx.swallow` is
+  interim; phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)
+  (mount documents) is expected to remove it with the hook.
 - **Undo on the tab.** `commitSceneDelete` sees the mounted link
   (`connectionsStore.collabScenes`, role `mounted`) and removes the tree with
   `undo: false`, recording an undo step instead: undo calls the existing
@@ -484,7 +489,7 @@ How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
   tab before the removal and created again (`undo: false`) once the
   re-mount has brought their cameras back; a view whose camera doesn't
   arrive within 5 s, or a re-mount that times out, leaves them gone. When the store's link list is stale and the tab doesn't know the
-  scene is mounted, the server still evicts it, but the tab's undo entry is
+  scene is mounted, the server still swallows the delete and drops the scene, but the tab's undo entry is
   the ordinary document undo, whose re-creates go to the author as edits of
   the documents that still exist there (inferred risk, not tested).
 - **A peer that sends single removes** (no `tx`): the author refuses the remove of the scene root

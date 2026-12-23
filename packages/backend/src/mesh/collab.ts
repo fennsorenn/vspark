@@ -8,9 +8,10 @@
  * and delete ({@link collabSceneGrant}). The rights rule keeps the root out of
  * delete, so the peer may edit the scene root and do anything inside the
  * scene, but not delete the scene; the mounting peer subscribes to the scene.
- * Deleting a mounted scene is a local removal on the mounted side (see
- * `scene_node` beforeTx in ./index.ts), so the author is never asked to
- * delete the root, and refuses it when an older peer asks anyway. The author decides every write to it: the
+ * Deleting a mounted scene removes it on the mounted side only (see
+ * `scene_node` beforeTx in ./index.ts): the link ends and the cached scene
+ * is dropped. The author is never asked to delete the root, and refuses it
+ * when an older peer asks anyway. The author decides every write to it: the
  * mounting peer's writes travel to the author — whoever granted them — and
  * are acked, corrected or refused there; while the author is offline the
  * mounted scene is read-only. Working on it without the author is what a
@@ -87,8 +88,9 @@ function subscribeCollabScene(
   subs.set(key, stop);
 }
 
-/** Mounting peer: let our tabs delete the root of a scene we mounted, which
- *  `beforeTx` (./index.ts) turns into a local eviction. The author's grant
+/** Mounting peer: let our tabs delete the root of a scene we mounted. The
+ *  delete is swallowed by `beforeTx` (./index.ts), which ends the link, and
+ *  the cached scene is dropped with the subscription. The author's grant
  *  reaches our tabs through the mesh's `via:` grant, which (like the
  *  author's) never covers the scene root, and our tab grants are rooted at
  *  our home, which the mounted scene does not hang under: its documents name
@@ -181,17 +183,20 @@ export function initMeshCollab(peer: MeshPeer): void {
 
 /** End every collab link of one scene here: revoke our grants and drop our
  *  subscriptions for it (so what we do to it next no longer reaches those
- *  peers), and remove its collab_scenes rows (and with them the mount
- *  stamp). Idempotent. Run when a scene we mounted is deleted here (scene_node
- *  `beforeTx`, mesh/index.ts — the delete becomes a local eviction) and after
- *  its author deleted it (scene_node `onRemoved`). The author's grant and
- *  offer are the author's: they stay, so the scene can be mounted again. */
+ *  peers), and remove its collab_scenes rows. Idempotent: a scene with no
+ *  links left has nothing to end. Run when a scene we mounted is deleted
+ *  here (scene_node `beforeTx`, mesh/index.ts: the delete is swallowed, and
+ *  dropping our subscription drops the cached scene here and at our tabs),
+ *  and once this server no longer holds the root of a scene it mounted (its
+ *  author deleted it, or it was dropped; scene_node `onRemoved`). The rows
+ *  go before the subscription, so the drop that follows sees a scene that is
+ *  no longer mounted. The author's grant and offer are the author's: they
+ *  stay, so the scene can be mounted again. */
 export function unlinkCollabScene(
   peer: MeshPeer | null,
   sceneId: string
 ): void {
   for (const link of collabPeersForScene(sceneId)) {
-    if (peer) teardownCollabScene(peer, link.peerId, sceneId);
     // The AUTHOR also holds a share grant for the peer (addShare on
     // share-collab) whose mesh mirror independently admits the peer's
     // subscription — revoke it too, or what we do next still fans out to the
@@ -199,6 +204,7 @@ export function unlinkCollabScene(
     // Also clears the scene from "Shared by you".
     removeShare(sceneId, link.peerId);
     removeCollabScene(sceneId, link.peerId);
+    if (peer) teardownCollabScene(peer, link.peerId, sceneId);
   }
 }
 

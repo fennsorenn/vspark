@@ -5,9 +5,11 @@
  * A tab's scene delete arrives at its server as ONE tx (children first, the
  * root last). The scene_node binding's `beforeTx` hook sees the whole set
  * before any of it is applied or passed on, so for a scene this server
- * MOUNTED it ends the collab link and evicts the scene: rows and replica
- * documents go, with no tombstones and nothing sent to the author, whose
- * scene, grant and offer stay — the scene can be mounted again. A removal
+ * MOUNTED it swallows the set (acked, not applied, nothing sent to the
+ * author) and ends the collab link; ending it unsubscribes, and the cached
+ * scene is dropped: rows and replica documents go, with no tombstones here
+ * or at the tab. The author's scene, grant and offer stay, so the scene can
+ * be mounted again, with no mount stamp or tombstone purge. A removal
  * that comes from the author ends the link here once it has been applied. A
  * scene this server AUTHORS keeps its links when deleted, so an undo reaches
  * its peers again; its peers may delete inside it but never the scene root.
@@ -33,8 +35,9 @@ import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,
   getMeshPeer,
+  initBackendMesh,
   mirrorIntoMesh,
-  purgeMeshTombstones,
+  resetBackendMesh,
 } from '../src/mesh/index.js';
 import { collabSceneGrant, syncCollabLinks } from '../src/mesh/collab.js';
 import { addShare, listSharesForPeer } from '../src/multiplayer/shares.js';
@@ -162,10 +165,6 @@ describe('deleting a collab scene through the mesh', () => {
    *  handleCollabSnapshot, without the asset transfer). */
   const mount = (docs: Dto[] = sceneDocs()) => {
     mountSharedScene(snapshot(docs), localProject, AUTHOR);
-    purgeMeshTombstones(
-      'scene_node',
-      docs.map((d) => d.id)
-    );
     for (const d of docs) mirrorIntoMesh('scene_node', d.id);
     syncCollabLinks(getMeshPeer()!);
   };
@@ -229,9 +228,8 @@ describe('deleting a collab scene through the mesh', () => {
     expect(kinds(x.atServer)).toEqual(['tx']);
     expect(linkedAtFirstRemove).toEqual([0, 0]);
     expect(links(SCENE)).toEqual([]);
-    expect(x.server.mountStampFor(SCENE)).toBeUndefined();
     expect(rowIds(SCENE)).toEqual([]);
-    // Evicted, not removed: no tombstones here or at the tab.
+    // Dropped, not removed: no tombstones here or at the tab.
     const nodes = getMeshCollection('scene_node')!;
     expect(nodes.get(SCENE)).toBeUndefined();
     expect(nodes.replica.isTombstoned(SCENE)).toBe(false);
@@ -316,6 +314,115 @@ describe('deleting a collab scene through the mesh', () => {
     x.authorNodes.update('inner', { name: 'Live again' });
     await x.flush();
     expect(x.tabNodes.get('inner')?.name).toBe('Live again');
+  });
+
+  it("after a restart, mounting again brings the author's current scene back (no mount stamp, no tombstone purge)", async () => {
+    const x = await mountedFromAuthor();
+    await Promise.all(x.tab.peer.removeTree(SCENE).map((h) => h.ack));
+    await x.flush();
+    expect(rowIds(SCENE)).toEqual([]);
+    expect(tombstoneRows()).toEqual([]);
+    // The author edits while we are unmounted, then the links go down.
+    x.authorNodes.update('inner', { name: 'Edited while unmounted' });
+    await x.flush();
+    x.author.lb.disconnect();
+    x.tab.lb.disconnect();
+    // Restart: the peer re-hydrates from SQLite, as at boot.
+    resetBackendMesh();
+    initBackendMesh();
+    syncCollabLinks(getMeshPeer()!);
+    const server = getMeshPeer()!;
+    expect(server.collection('scene_node').get('inner')).toBeUndefined();
+
+    // The same author comes back over a new link, and we mount again: the
+    // mount path only (no purge of delete records, no mount stamp).
+    const lb = createLoopbackPair(server.id, AUTHOR);
+    server.addTransport(lb.a);
+    x.author.peer.addTransport(lb.b);
+    mount(x.authorNodes.all().filter((d) => d.rootSceneNodeId === SCENE));
+    const tab = attach(makeClientParticipantId(server.id, 'tab2'));
+    const tabNodes = tab.peer.collection<Dto>('scene_node');
+    subscribeAll(tab.peer);
+    for (let i = 0; i < 5; i++) {
+      await lb.flush();
+      await tab.flush();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(links(SCENE)).toEqual([{ peer_id: AUTHOR, role: 'mounted' }]);
+    expect(rowIds(SCENE).sort()).toEqual(['inner', SCENE].sort());
+    expect(getMeshCollection('scene_node')!.get('inner')?.name).toBe(
+      'Edited while unmounted'
+    );
+    expect(tabNodes.get('inner')?.name).toBe('Edited while unmounted');
+    expect(tombstoneRows()).toEqual([]);
+    // And live: the author's next edit reaches us and our tab.
+    x.authorNodes.update('inner', { name: 'Live after restart' });
+    for (let i = 0; i < 5; i++) {
+      await lb.flush();
+      await tab.flush();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(tabNodes.get('inner')?.name).toBe('Live after restart');
+  });
+
+  it("a delete record this server holds inside a mounted scene, newer than the author's documents, does not keep them out when mounting again", async () => {
+    // What mount stamps were for: a receiver delete stamped after the
+    // author's last edit would beat the author's documents. Seeded as rows
+    // in mesh_tombstones (as a server kept them before migration 074), so a
+    // restart brings them back into memory; the author's snapshot is
+    // complete for the scene and answers for those documents.
+    const x = await mountedFromAuthor();
+    await Promise.all(x.tab.peer.removeTree(SCENE).map((h) => h.ack));
+    await x.flush();
+    x.author.lb.disconnect();
+    x.tab.lb.disconnect();
+    const server0 = getMeshPeer()!;
+    const later = Date.now() + 60_000;
+    const seed = (id: string, ancestors: string[]) =>
+      getDb()
+        .prepare(
+          `INSERT INTO mesh_tombstones (rtype, id, v_t, v_c, v_n, ancestors)
+           VALUES ('scene_node', ?, ?, 0, ?, ?)`
+        )
+        .run(id, later, server0.id, JSON.stringify(ancestors));
+    seed(SCENE, [AUTHOR_PROJECT]);
+    seed('inner', [SCENE]);
+    resetBackendMesh();
+    initBackendMesh();
+    syncCollabLinks(getMeshPeer()!);
+    const server = getMeshPeer()!;
+    const nodes = getMeshCollection('scene_node')!;
+    expect(nodes.replica.isTombstoned('inner')).toBe(true);
+    expect(nodes.replica.isTombstoned(SCENE)).toBe(true);
+
+    // Mount again from a snapshot older than the author's current scene:
+    // the rows the mount writes lose to the delete records, so what comes
+    // back can only come from the author's mesh snapshot.
+    const stale = x.authorNodes
+      .all()
+      .filter((d) => d.rootSceneNodeId === SCENE)
+      .map((d) => ({ ...d }));
+    x.authorNodes.update('inner', { name: 'Current at the author' });
+    const lb = createLoopbackPair(server.id, AUTHOR);
+    server.addTransport(lb.a);
+    x.author.peer.addTransport(lb.b);
+    mount(stale);
+    const tab = attach(makeClientParticipantId(server.id, 'tab3'));
+    const tabNodes = tab.peer.collection<Dto>('scene_node');
+    subscribeAll(tab.peer);
+    for (let i = 0; i < 5; i++) {
+      await lb.flush();
+      await tab.flush();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(links(SCENE)).toEqual([{ peer_id: AUTHOR, role: 'mounted' }]);
+    expect(nodes.replica.isTombstoned('inner')).toBe(false);
+    expect(nodes.replica.isTombstoned(SCENE)).toBe(false);
+    expect(nodes.get(SCENE)).toBeTruthy();
+    expect(nodes.get('inner')?.name).toBe('Current at the author');
+    expect(rowIds(SCENE).sort()).toEqual(['inner', SCENE].sort());
+    expect(tabNodes.get('inner')?.name).toBe('Current at the author');
+    expect(tombstoneRows()).toEqual([]);
   });
 
   it('the author deleting the scene: it goes here too, and the mounted link is dropped', async () => {

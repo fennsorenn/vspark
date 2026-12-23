@@ -22,7 +22,6 @@ import {
   getMeshCollection,
   getMeshPeer,
   mirrorIntoMesh,
-  purgeMeshTombstones,
   resetBackendMesh,
 } from '../src/mesh/index.js';
 import {
@@ -441,7 +440,6 @@ describe('a tab write to a scene mounted from its author', () => {
       mountedProject,
       AUTHOR
     );
-    purgeMeshTombstones('scene_node', [SCENE]);
     mirrorIntoMesh('scene_node', SCENE);
     syncCollabLinks(server);
     for (const r of ['project', 'scene_node']) {

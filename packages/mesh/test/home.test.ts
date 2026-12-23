@@ -159,45 +159,73 @@ describe('home documents', () => {
     expect(aHomes.get('X')).toBeUndefined();
   });
 
-  it('creating and linking two peers sends no home document', async () => {
-    const lb = createLoopbackPair('A', 'A#t');
-    const sent: MeshMessage[] = [];
-    const log = (m: MeshMessage) => {
-      sent.push(m);
+  it("a tab's home document reaches its server, and no other tab", async () => {
+    const lt = createLoopbackPair('A', 'A#t');
+    const lu = createLoopbackPair('A', 'A#u');
+    // What each peer receives, by receiver.
+    const got: Record<string, MeshMessage[]> = { A: [], 'A#t': [], 'A#u': [] };
+    const logTo = (to: string) => (m: MeshMessage) => {
+      got[to].push(m);
       return m;
     };
     // A home document travels as an op or a snapshot doc of the home type
     // (a grant names a home as its root; that is no home document).
-    const homeDocs = (m: MeshMessage): boolean =>
-      (m.t === 'op' && m.rtype === HOME_RTYPE) ||
-      (m.t === 'tx' && m.ops.some(homeDocs)) ||
-      (m.t === 'sub_ok' &&
-        (m.docs.some((d) => d.rtype === HOME_RTYPE) ||
-          m.tombstones.some((d) => d.rtype === HOME_RTYPE)));
+    const homeDocs = (m: MeshMessage): string[] =>
+      m.t === 'op' && m.rtype === HOME_RTYPE
+        ? [m.id]
+        : m.t === 'tx'
+          ? m.ops.flatMap(homeDocs)
+          : m.t === 'sub_ok'
+            ? m.docs.filter((d) => d.rtype === HOME_RTYPE).map((d) => d.id)
+            : [];
     const a = createMeshPeer({
       identity: { peerId: 'A' },
       models: { doc: {} },
-      transports: [tapping(lb.a, log)],
+      transports: [tapping(lt.a, logTo('A#t')), tapping(lu.a, logTo('A#u'))],
+      clockHandshakeTimeoutMs: 50,
     });
-    const b = createMeshPeer({
+    const t = createMeshPeer({
       identity: { peerId: 'A#t' },
       models: { doc: {} },
-      transports: [tapping(lb.b, log)],
+      transports: [tapping(lt.b, logTo('A'))],
+      clockHandshakeTimeoutMs: 50,
     });
-    a.collection('doc');
-    b.collection('doc');
+    const u = createMeshPeer({
+      identity: { peerId: 'A#u' },
+      models: { doc: {} },
+      transports: [tapping(lu.b, logTo('A'))],
+      clockHandshakeTimeoutMs: 50,
+    });
+    for (const p of [a, t, u]) p.collection('doc');
     const all = { types: ['doc'] };
     a.grants.grant({
-      grantee: 'A#t',
+      grantee: 'A',
       root: { rtype: HOME_RTYPE, id: 'A' },
       ...all,
       rights: { read: true },
     });
-    for (let i = 0; i < 8; i++) await lb.flush();
-    const sub = b.subscribe(all);
-    for (let i = 0; i < 8; i++) await lb.flush();
-    await sub;
-    expect(sent.length).toBeGreaterThan(0);
-    expect(sent.filter(homeDocs)).toEqual([]);
+    const flush = async () => {
+      for (let i = 0; i < 4; i++) {
+        await lt.flush();
+        await lu.flush();
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    };
+    await flush();
+    await Promise.all([t.subscribe(all), u.subscribe(all)]);
+    await flush();
+    // The server caches each linked tab's home (the tab's home grant).
+    expect(got.A.flatMap(homeDocs).sort()).toEqual(['A#t', 'A#u']);
+    expect(
+      a
+        .collection<HomeDoc>(HOME_RTYPE)
+        .all()
+        .map((h) => h.id)
+        .sort()
+    ).toEqual(['A', 'A#t', 'A#u']);
+    // No tab gets a home document: not the server's, not a sibling's.
+    expect(got['A#t'].flatMap(homeDocs)).toEqual([]);
+    expect(got['A#u'].flatMap(homeDocs)).toEqual([]);
+    for (const p of [a, t, u]) p.close();
   });
 });

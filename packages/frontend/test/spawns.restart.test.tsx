@@ -1,9 +1,11 @@
 /**
  * A tab that stays open across a server restart (an OBS browser source) loses
  * the spawned copies the old server process drew: the runtime channel isn't
- * persisted, and the tab's resubscribe drops what the new snapshot lacks
- * (MeshPeer.dropAbsentRuntime; dev-notes/modules/mesh.md "Resubscribe drops
- * runtime documents"). The scene's own nodes stay.
+ * persisted, and the snapshot the tab gets from the new process (its home, so
+ * complete for its scope) is applied as the whole truth — what it lacks is
+ * dropped, and a copy the tab holds stamped newer than the server's (the
+ * restarted process's clock can be behind) is replaced by the server's
+ * (dev-notes/modules/mesh.md). The scene's own nodes stay.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
@@ -38,13 +40,15 @@ const transform = (x: number) => ({
 
 /** What a booting server holds: its tabs' grants and the persisted scene. */
 function bootServer(
-  transport: Parameters<typeof createMeshPeer>[0]['transports'][number]
+  transport: Parameters<typeof createMeshPeer>[0]['transports'][number],
+  now?: () => number
 ): MeshPeer {
   const srv = createMeshPeer({
     identity: { peerId: 'srv' },
     transports: [transport],
     models: MODELS,
     clockHandshakeTimeoutMs: 50,
+    now,
   });
   for (const rtype of TAB_MODELS) srv.collection(rtype);
   // Its tabs may do everything under its home (a grant to the server covers
@@ -159,5 +163,59 @@ describe('spawned copies across a server restart', () => {
     expect(ids).not.toContain('__spawn:a');
     expect(ids).toContain('card');
     expect(tab.collection('spawn').get('__spawn:a')).toBeUndefined();
+  });
+
+  it('a runtime override the tab holds stamped newer gives way to the restarted server’s copy', async () => {
+    const before = createLoopbackPair('srv', 'srv#tab');
+    const after = createLoopbackPair('srv', 'srv#tab');
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        await before.flush();
+        await after.flush();
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    };
+    const override = (value: number) => ({
+      id: 'ro:card:hidden',
+      targetKind: 'scene_node',
+      targetId: 'card',
+      paramPath: 'hidden',
+      value,
+    });
+
+    let srv = bootServer(before.a);
+    const tab = createMeshPeer({
+      identity: { peerId: 'srv#tab' },
+      transports: [before.b, after.b],
+      models: MODELS,
+      clockHandshakeTimeoutMs: 50,
+    });
+    peers.push(tab);
+    for (const rtype of TAB_MODELS) {
+      tab.collection(rtype);
+      void tab.subscribe({ types: [rtype] });
+    }
+    await settle();
+    srv
+      .collection('runtime_override')
+      .set('ro:card:hidden', '', override(1), { channel: 'runtime' });
+    await settle();
+    expect(
+      tab.collection('runtime_override').get('ro:card:hidden')
+    ).toMatchObject({ value: 1 });
+
+    // The new process's clock is a minute behind: its copy is stamped older
+    // than the one the tab holds.
+    before.disconnect();
+    srv.close();
+    srv = bootServer(after.a, () => Date.now() - 60_000);
+    peers.push(srv);
+    srv
+      .collection('runtime_override')
+      .set('ro:card:hidden', '', override(2), { channel: 'runtime' });
+    await settle();
+    expect(
+      tab.collection('runtime_override').get('ro:card:hidden')
+    ).toMatchObject({ value: 2 });
   });
 });

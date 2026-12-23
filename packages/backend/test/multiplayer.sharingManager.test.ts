@@ -284,3 +284,119 @@ describe('SharingManager relayWrite', () => {
     expect((writeEnvs[0].env.data as { env: SyncEnvelope }).env).toBe(inner);
   });
 });
+
+// ---------------------------------------------------------------------------
+// handleEnvelope UNSHARED for a mounted collab scene: the mounted content is
+// dropped (phase 4 of plans/mesh-home-tree.md — a cache goes with its
+// subscription; it does not stay behind as a local copy).
+// ---------------------------------------------------------------------------
+
+describe('SharingManager handleEnvelope UNSHARED of a mounted scene', () => {
+  it('ends the link and drops the mounted scene, rows and all', async () => {
+    const { makeTestApp } = await import('./helpers/testApp.js');
+    const { app } = await makeTestApp({ mesh: true });
+    const request = (await import('supertest')).default;
+    const { createLoopbackPair, createMeshPeer } = await import('@vspark/mesh');
+    const { MODELS, MODELS_VERSION } = await import('@vspark/shared/models');
+    const { getMeshPeer, getMeshCollection, mirrorIntoMesh } = await import(
+      '../src/mesh/index.js'
+    );
+    const { collabSceneGrant, syncCollabLinks } = await import(
+      '../src/mesh/collab.js'
+    );
+    const { mountSharedScene, collabPeersForScene } = await import(
+      '../src/multiplayer/collabScene.js'
+    );
+    const { getDb } = await import('../src/db/index.js');
+    const localProject = (
+      await request(app).post('/api/projects').send({ name: 'Mine' })
+    ).body.data.id as string;
+
+    const SCENE = 'shared-scene';
+    const server = getMeshPeer()!;
+    const lb = createLoopbackPair(server.id, 'AUTHOR');
+    server.addTransport(lb.a);
+    const author = createMeshPeer({
+      modelsVersion: MODELS_VERSION,
+      identity: { peerId: 'AUTHOR' },
+      models: MODELS,
+      transports: [lb.b],
+    });
+    const flush = async () => {
+      for (let i = 0; i < 10; i++) {
+        await lb.flush();
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    };
+    const docs = [SCENE, 'inner'].map((id) => ({
+      id,
+      projectId: 'author-project',
+      rootSceneNodeId: SCENE,
+      parentId: null,
+      name: id,
+      kind: id === SCENE ? 'scene' : 'group',
+      components: {},
+      properties: {},
+    }));
+    author
+      .collection<Record<string, unknown> & { id: string }>('project')
+      .create({ id: 'author-project', name: 'Theirs', home: 'AUTHOR' });
+    const authorNodes = author.collection<
+      Record<string, unknown> & { id: string }
+    >('scene_node');
+    for (const d of docs) authorNodes.create(d);
+    author.grants.grant(collabSceneGrant(server.id, SCENE));
+    await flush();
+    mountSharedScene(
+      {
+        objectId: SCENE,
+        rootName: 'Shared',
+        nodes: docs,
+        behaviors: [],
+        cameraEffects: [],
+        assets: [],
+      } as never,
+      localProject,
+      'AUTHOR'
+    );
+    for (const d of docs) mirrorIntoMesh('scene_node', d.id);
+    syncCollabLinks(server);
+    await flush();
+    const rows = () =>
+      (
+        getDb()
+          .prepare('SELECT id FROM scene_nodes WHERE root_scene_node_id = ?')
+          .all(SCENE) as { id: string }[]
+      ).map((r) => r.id);
+    expect(rows().sort()).toEqual(['inner', SCENE].sort());
+
+    const { transport } = makeTransport();
+    const broadcasts: Broadcast[] = [];
+    const sm = new SharingManager(
+      transport,
+      (k, p) => broadcasts.push({ kind: k, payload: p }),
+      new BlobManager(transport),
+      new MeshRouter(() => [], () => false)
+    );
+    sm.handleEnvelope('AUTHOR', {
+      rtype: '_share_unshared',
+      op: 'event',
+      key: SCENE,
+      data: { objectId: SCENE },
+    });
+    await flush();
+
+    expect(collabPeersForScene(SCENE)).toEqual([]);
+    expect(rows()).toEqual([]);
+    expect(getMeshCollection('scene_node')!.get(SCENE)).toBeUndefined();
+    expect(getMeshCollection('scene_node')!.replica.isTombstoned(SCENE)).toBe(
+      false
+    );
+    expect(
+      getDb().prepare('SELECT id FROM mesh_tombstones').all()
+    ).toEqual([]);
+    // The author's scene is untouched.
+    expect(authorNodes.get('inner')).toBeTruthy();
+    expect(broadcasts.some((b) => b.kind === 'mp_shared_unshared')).toBe(true);
+  });
+});

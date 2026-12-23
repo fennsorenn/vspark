@@ -2,7 +2,8 @@
  * Project video output: which open pages render slowly.
  *
  * From the pages' `viewer_presence` documents (published for the audio
- * output, audio_output/manager.ts), the project's `video_settings` and what
+ * output, audio_output/manager.ts; held here in this server's cache of each
+ * linked page's home, which goes when the page's link drops), the project's `video_settings` and what
  * OBS has on air, this works out the route (`routeVideo`,
  * @vspark/shared/videoOutput) and publishes it as the project's `video_route`
  * document. A compose-scene page listed there caps its frame rate.

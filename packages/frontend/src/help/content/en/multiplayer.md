@@ -117,8 +117,8 @@ add it again — you get their current version. **Undo** of the delete
 does the same, as long as the author is connected and still shares it with
 you, and also brings back your camera view layers of that scene in Compose. If the
 undo can't add it back, a message tells you why. Only the author can stop
-sharing it. When the author deletes the scene, it disappears from your project
-too.
+sharing it. When the author stops sharing it, or deletes the scene, it
+disappears from your project too: no local copy stays behind.
 
 ## Editing a shared object {#editing}
 

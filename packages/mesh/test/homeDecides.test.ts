@@ -263,10 +263,10 @@ describe('deciderFor: the home of the tree', () => {
     // B's own documents.
     expect(x.b.deciderFor(x.B.nodes, 'NB')).toBe('self');
     expect(x.t.deciderFor(x.T.nodes, 'NB')).toBe('B');
-    // A tab's own home: decided by its server (interim, until phase 4).
+    // A tab's own home: the tab decides it.
     expect(x.t.homeOf('vp', 'vp:B#t')).toBe('B#t');
-    expect(x.b.deciderFor(x.B.vps, 'vp:B#t')).toBe('self');
-    expect(x.t.deciderFor(x.T.vps, 'vp:B#t')).toBe('B');
+    expect(x.t.deciderFor(x.T.vps, 'vp:B#t')).toBe('self');
+    expect(x.b.deciderFor(x.B.vps, 'vp:B#t')).toBe('B#t');
     // No id: a tab's server, a server itself.
     expect(x.t.deciderFor(x.T.nodes)).toBe('B');
     expect(x.b.deciderFor(x.B.nodes)).toBe('self');

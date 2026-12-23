@@ -1,8 +1,10 @@
 /**
  * Project audio output: decides which open page plays a project's sound.
  *
- * Viewers and audio pages publish a `viewer_presence` document each (a mesh
- * presence model: the mesh removes it when the page's link drops). From those,
+ * Viewers and audio pages publish a `viewer_presence` document each. It hangs
+ * off the page's own home, which the page decides; this server holds it in
+ * its cache of the page's home while the page is linked, and the cache goes
+ * (a `dropped` remove, no delete record) when the link drops. From those,
  * the project's `audio_settings` and what OBS has on air, this manager works
  * out the route (`routeAudio`, @vspark/shared/audioOutput) and publishes it as
  * the project's `audio_route` document; every page plays only what the route
@@ -46,7 +48,9 @@ let onAirOf: (projectId: string) => OnAirScenes = onAirScenes;
 let audioWindowsOf: ((projectIds: string[]) => void) | null = null;
 let lastWindows = '';
 
-/** A tab may only publish its own presence: `vp:<its participant id>`. */
+/** A tab may only publish its own presence: `vp:<its participant id>`.
+ *  The tab decides it; this runs again when it reaches this server's cache
+ *  of the tab's home (`origin` is the tab). */
 export function guardPresence(
   doc: unknown,
   ctx: { origin: string }
@@ -69,11 +73,9 @@ export function initAudioOutput(peer: MeshPeer): void {
   });
   _routes = peer.collection<RouteDoc>(AUDIO_ROUTE_RTYPE);
   for (const [rtype, rights] of [
-    // Pages publish their own presence (guardPresence); the editor lists them.
-    [
-      VIEWER_PRESENCE_RTYPE,
-      { read: true, create: true, update: true, delete: true },
-    ],
+    // Pages decide their own presence (under their own home) and grant this
+    // server read on it; the editor lists every page's presence through this.
+    [VIEWER_PRESENCE_RTYPE, { read: true }],
     [AUDIO_ROUTE_RTYPE, { read: true }],
   ] as const)
     peer.grants.grant({
@@ -83,6 +85,8 @@ export function initAudioOutput(peer: MeshPeer): void {
       types: [rtype],
       rights,
     });
+  // Observers also see a page's presence dropped with its link (a remove
+  // with `dropped: true`), so the route follows pages closing.
   unsubs.push(_presence.observe('**', () => scheduleRoute()));
   unsubs.push(onOnAirChange(() => scheduleRoute()));
   // An inactive project has no audio window (nothing of it runs).

@@ -128,8 +128,9 @@ seine aktuelle Fassung. **Rückgängig** macht nach dem Löschen dasselbe,
 solange der Autor verbunden ist und sie noch mit dir teilt, und holt auch
 deine Kameraansicht-Ebenen dieser Szene in der Komposition zurück. Kann Rückgängig sie
 nicht wieder hinzufügen, sagt dir eine Meldung, warum. Nur der Autor kann das
-Teilen beenden. Löscht
-der Autor die Szene, verschwindet sie auch aus deinem Projekt.
+Teilen beenden. Beendet der Autor das Teilen oder löscht er die Szene,
+verschwindet sie auch aus deinem Projekt: Eine lokale Kopie bleibt nicht
+zurück.
 
 ## Ein geteiltes Objekt bearbeiten {#editing}
 

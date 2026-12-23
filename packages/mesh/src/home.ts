@@ -9,15 +9,21 @@
  *
  * The home decides: a committed write to a document is decided by the home
  * its tree ends at (`MeshPeer.homeOf` / `deciderFor`), whether this peer holds
- * that home document or only its id as a parent. A participant's home (a
- * tab's, short-lived) is decided by its server for now.
+ * that home document or only its id as a parent. That includes a
+ * participant's home (a tab's, short-lived): the tab decides its own tree.
  *
  * A grant may be rooted at a home (`root: { rtype: 'home', id: peerId }`):
  * it then covers the documents of its types anywhere in that peer's tree. A
  * participant's home counts as below its server's home for that coverage
- * (MeshPeer sets the containment index's `outerParent`). The home document
- * itself still exists only in its own peer's replica: subscribing to home
- * documents is not built (dev-notes/plans/mesh-home-tree.md).
+ * (MeshPeer sets the containment index's `outerParent`).
+ *
+ * Home documents travel like any other. A participant grants its server
+ * read on its home tree (the mesh issues that grant itself), and the server
+ * caches it while the participant is linked: what a tab decides in its
+ * home — its presence — reaches the server and, through the server's
+ * grants, the server's other subscribers. The cache of a short-lived home
+ * goes when the link to it drops (dev-notes/plans/mesh-home-tree.md, design
+ * points 1 and 5).
  */
 import type { ModelDecl } from './collection.js';
 

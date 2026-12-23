@@ -250,17 +250,20 @@ export class SharingManager {
         break;
       case UNSHARED: {
         const objectId = data.objectId as string;
-        // Drop our placed mesh subscription too — the owner's revoke already
-        // evicted it on their side; this clears our local handle.
+        // Drop our placed mesh subscription too. The owner's revoke already
+        // stopped serving it, and the unsubscribe drops the projected docs
+        // that nothing else covers.
         unsubscribeSharedObject(from, objectId);
-        // A mounted collab scene: the author ended the collaboration. Drop our
-        // link row + our grant/subscription for it, so the scene stays behind
-        // as a regular, local, unmounted scene (content kept, sync stopped)
-        // and syncCollabLinks won't re-arm it on the next reconnect.
+        // A mounted collab scene: the author ended the collaboration. Our
+        // link row goes, so syncCollabLinks won't re-arm it on the next
+        // reconnect, and so does our subscription, which drops the mounted
+        // scene here and at our tabs (rows deleted, no delete records). The
+        // scene does not stay behind as a local copy (phase 4 of
+        // plans/mesh-home-tree.md: a cache goes with its subscription).
         if (collabPeersForScene(objectId).some((l) => l.peerId === from)) {
+          removeCollabScene(objectId, from);
           const mp = getMeshPeer();
           if (mp) teardownCollabScene(mp, from, objectId);
-          removeCollabScene(objectId, from);
         }
         this.broadcast('mp_shared_unshared', {
           peerId: from,

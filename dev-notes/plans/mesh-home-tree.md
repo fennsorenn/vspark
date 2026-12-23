@@ -1,6 +1,6 @@
 # Plan: The mesh as home trees and caches
 
-> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1); phase 2 (grants as root, types, rights) built on `feature/mesh-home-grants` (commit `2e69e824`); phase 3 (the home decides) being built on `feature/mesh-home-decides`, not committed yet, with four open questions (see phase 3).
+> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1); phase 2 (grants as root, types, rights) built on `feature/mesh-home-grants` (commit `2e69e824`); phase 3 (the home decides) built on `feature/mesh-home-decides` (commit `b68e1568`), with four open questions (see phase 3); phase 4 (caches follow their subscriptions) being built on `feature/mesh-home-caches`, not committed yet, with open questions (see phase 4).
 
 > Branch: one `feature/mesh-home-<phase>` branch per phase, stacked on
 > `feature/mesh-review` (which sits on `bugfix/audit-r3`, not merged into dev yet).
@@ -232,7 +232,7 @@ unused. Order matters: each phase relies on the ones before it.
   per deciding peer"), `isOurs` / `ownProject` style checks that stand in for "whose is
   this".
 
-- Status (2026-12-23, `feature/mesh-home-decides`, not committed yet). Built:
+- Status (2026-12-23, `feature/mesh-home-decides`, commit `b68e1568`). Built:
   - `MeshPeer.homeOf` / `deciderFor` replace `authorityFor` and the `authority`
     override.
   - Writes travel toward their decider hop by hop (`hopToward`).
@@ -247,13 +247,16 @@ unused. Order matters: each phase relies on the ones before it.
   - `MESH_PROTOCOL` is 4.
 
   Interim, *inferred* parts:
-  - A tab's home is decided by its server.
+  - A tab's home is decided by its server. (Ended in phase 4: the tab
+    decides its own home.)
   - A cached subtree's home is the issuer of the grant it arrived under.
 
   Both are described in `modules/mesh.md` (Authority).
 - Open questions from phase 3, for the user:
   - Q1: a tab's home is decided by its server for now (presence relies on
     it until phase 4). Should the tab decide its own home now?
+    (Phase 4 made the tab decide its own home, since presence is now a home
+    document.)
   - Q2: actions whose batch may span two homes are now refused whole. These
     are theme from elements in a mounted scene, look removal with element
     writes, and multi-edit across a mounted and an own scene. Should they
@@ -268,7 +271,7 @@ unused. Order matters: each phase relies on the ones before it.
   - `isOurs` in the `scene_node` `beforeTx` hook (`backend/src/mesh/index.ts`):
     phase 5 (mount documents).
   - `ownProject` in the `persists` predicates: phase 4 (`persists` becomes
-    "home here, or a persisted cache").
+    "home here, or a persisted cache"). Taken up in phase 4.
   - The `collab_scenes` reads in the `scene_node` `validate` / `beforeSave`:
     phase 5 (links become documents).
   - File-path localizing in the `scene_node` `validate`: until documents
@@ -290,6 +293,101 @@ unused. Order matters: each phase relies on the ones before it.
   `yieldStaleRuntime` and their conditions, mount stamps (`mount` / `unmount`,
   `collab_scenes.mounted_at`) if the test confirms, the presence machinery
   (`presenceOwners`, `dropPresenceOf`, `republishPresence`).
+
+- Status (2026-12-23, `feature/mesh-home-caches`, not committed yet). Built in
+  `packages/mesh` and `packages/shared`; the backend and frontend follow-ups
+  are being made alongside. Described in
+  `modules/mesh.md` (Caches follow their subscriptions, Presence documents,
+  Hooks and swallowing).
+  - Snapshots say where they are complete: `SubOkMsg.complete`
+    (`SnapshotScope { home, root }`). A peer vouches for its own home (a
+    server with its tabs' homes); a server also vouches for each cached
+    subtree whose leg to that subtree's home is active; a tab vouches for
+    nothing else. Tombstones are sent only outside complete scopes.
+  - The receiver clears its tombstones in a complete scope, lets the
+    snapshot's copy replace a held copy stamped newer, and forgets what the
+    snapshot lacks. Kept: its own home, its pending writes (`pendingAcks`,
+    `forwardedAcks`), what changed since the leg went out (`OutSub.touched`),
+    and `authoredHere` (runtime only).
+  - One local drop, `forgetDocs` (`Collection.forgetLocal` →
+    `Replica.forget`): no tombstone, taps see `dropped: true`. `DropMsg`
+    tells subscribers. Drops on unsubscribe, on grant withdrawal or
+    narrowing (live link only), and for a tab's home when its link drops.
+  - Removes of other homes' documents carry `AppliedChange.cached`; durable
+    peers store no tombstone for them.
+  - Presence is a cache of the tab's home: the tab decides it (`deciderFor`
+    no longer hops to the server), grants its server read on its home tree
+    (`home:<id>`), and the server caches it per linked tab (`tabHomes`).
+    `ModelDecl.presence` and the presence machinery are gone.
+  - Mount stamps are gone, mesh and backend side: `cacheRule.test.ts`
+    ("mount stamps are not needed") and the backend tests in
+    `mesh.collabSceneDelete.test.ts` (mounting again after a restart, and
+    mounting again over a delete record of this server's that is newer than
+    the author's documents) pass without them. That last test also found a
+    placement bug, fixed: a write that lost to a tombstone took away the
+    tombstone's recorded place (`placeByParent` no longer clears it).
+  - Removed: `MeshPeer.evict`, `EvictMsg`, `TxVerdict.evict`,
+    `dropAbsentRuntime` / `yieldStaleRuntime` and their conditions, the
+    presence machinery, `mount` / `unmount`, and on the backend
+    `applyMountStamp`, `restoreMountStamps`, `purgeMeshTombstones` and
+    `collab_scenes.mounted_at` (migration 075; migration 074 drops the
+    lasting delete records kept for mounted scenes). `MESH_PROTOCOL` is 5,
+    `MODELS_VERSION` 4.
+
+  Interim pieces, still in the code after phase 4:
+  - `TxVerdict.swallow(rootId)` (*inferred*): acks a set's writes in a
+    subtree without applying or forwarding them, and drops nothing. The
+    `scene_node` `beforeTx` hook uses it for a tab's delete of a mounted
+    scene, then unlinks (which unsubscribes, which drops the cache). Phase 5
+    (mount documents) is expected to remove it with the hook.
+  - `authoredHere` (runtime channel only): a server keeps runtime documents
+    it or its tabs wrote inside another home's scope against that home's
+    snapshot — never under the home of one of its own tabs (the tab's
+    snapshot decides the tab's presence). Phase 6 (runtime patches in
+    the writer's tree) removes it.
+
+  *Inferred* choices made while building (refinable):
+  - `DropMsg` is a generalized `EvictMsg`: any source sends it to the
+    subscribers it served, and no hook triggers it (see Q1).
+  - A whole-home scope is accepted only from that home itself.
+  - The home used for keep/drop decisions (`homeKey`) prefers a grant from
+    someone other than our own server (`cachedHomeKey`), and is recorded
+    when a document is removed (`tombHomes`).
+  - When a server replaces its newer-stamped copy from a complete snapshot,
+    it first sends its subscribers a `DropMsg` for it, so their newer copies
+    don't block the relayed one.
+  - Unsubscribe forgets exactly what the subscription selected, without
+    expanding to subtrees; only the tab-home link drop expands to the whole
+    tree.
+  - A link drop is not a grant loss: delivered grants and the caches they
+    cover stay until the next delivery or snapshot (so a persisted cache
+    survives its author's restart). The short-lived home is the exception.
+  - On a tab's link drop, peers other than its server keep its home
+    documents while another active subscription still serves them, and wait
+    for the server's `DropMsg`.
+  - The tab's home grant is hidden from its server's other tabs, server
+    subscriptions add no legs to tabs because of it, and the tab-home
+    interest is not listed in `status().subscriptions`.
+  - The tombstone-reset signal for durable peers is a tap-only change
+    `{ op: 'remove', tombstoneCleared: true }` (observers never see it).
+  - `isOwnHome` answers true when no home is found at all, so a set that
+    applies a child before its parent still persists it.
+
+- Open questions from phase 4, for the user:
+  - Q1: the plan removes `EvictMsg` without saying what tells a cache's own
+    subscribers that the cache was dropped. Phase 4 adds `DropMsg` for that
+    (without it the editor tab never learns that a sibling page closed,
+    since it has no link to that page). Is a wire-level drop message the
+    shape you want?
+  - Q2: under rule 3, unsharing a mounted scene unsubscribes the receiver,
+    so the mounted content is dropped rather than kept as a detached local
+    scene (the previous behaviour). Phase 7 says not to build "Create local
+    copy". Is dropping on unshare what you want?
+  - Noted, not tested (*inferred* from the code): a tab that is disconnected
+    while its server forgets a cache, and reconnects while that cache's
+    author is offline (or after the server stopped caching it), gets no
+    complete scope for those documents and keeps its copy until a later
+    snapshot or drop covers it.
 
 ### 5. Cache roots and mounts are documents
 

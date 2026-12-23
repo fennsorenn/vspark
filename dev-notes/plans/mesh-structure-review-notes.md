@@ -105,6 +105,10 @@ several-user bug answered one of those questions in its own place:
   (it serves only what it wrote).
 - Unsubscribing or losing a grant drops what nothing else covers.
 - A cache may be persisted (a mounted scene) and is still a cache.
+- **Decided** (user, 2026-12-23, during phase 4): when the author withdraws a scene share,
+  or the receiver unlinks it, the receiver's cached copy goes with it, like any cache.
+  The detached local scene kept until then is dropped; placed objects behave the same.
+  A "create local copy" action stays parked with the offline work (phase 7).
 - This absorbs `evict` / `EvictMsg`, the resubscribe drop and decision A. Mount stamps are
   probably unnecessary, since caches keep no lasting delete records — *to verify with a
   test.*

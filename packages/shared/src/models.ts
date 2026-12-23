@@ -23,7 +23,7 @@ import { viewerPresenceHome } from './audioOutput.js';
  *  parent, a channel, a document shape another peer relies on — would be
  *  misread by a peer running the previous version. Peers upgrade together
  *  (dev-notes/plans/mesh-home-tree.md, design point 3). */
-export const MODELS_VERSION = 3;
+export const MODELS_VERSION = 4;
 
 type Dto = Record<string, unknown>;
 type ParentRef = { rtype: string; id: string } | null;
@@ -39,9 +39,6 @@ export interface DocModel {
   clockFields?: string[];
   /** Checks every peer can run on the composed document (no database). */
   validate?: (doc: unknown, ctx: { origin: string; prev: unknown }) => Dto;
-  /** Presence: each document lasts while the page that wrote it is
-   *  connected (the mesh removes it when the page's link drops). */
-  presence?: boolean;
 }
 
 const RUNTIME = 'runtime';
@@ -201,14 +198,15 @@ export const MODELS = {
     clockFields: ['startEpoch'],
   },
   // Project audio output (@vspark/shared/audioOutput): each open viewer or
-  // audio page says what it is (a presence document, gone with the page), the
-  // project's audio settings pick a mode, and the server publishes the route
-  // that says which page plays. A presence hangs off the home of the page
-  // that wrote it, which its id names (`vp:<page's address>`); settings and
-  // route hang off the project.
+  // audio page says what it is (a presence document), the project's audio
+  // settings pick a mode, and the server publishes the route that says which
+  // page plays. A presence hangs off the home of the page that wrote it,
+  // which its id names (`vp:<page's address>`): the page decides it, and its
+  // server holds a cache of the page's home. That cache goes when the link to
+  // the page drops (a short-lived home), so the presence goes with the page.
+  // Settings and route hang off the project.
   viewer_presence: {
     channels: [RUNTIME],
-    presence: true,
     parent: (d) => {
       const home = typeof d.id === 'string' ? viewerPresenceHome(d.id) : null;
       return home ? { rtype: HOME, id: home } : null;

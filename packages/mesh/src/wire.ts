@@ -3,7 +3,7 @@
  * carry them opaquely. Reuses the HLC + subscription shapes from
  * @vspark/shared/sync.
  */
-import type { Grant, HLC, Subscription } from '@vspark/shared/sync';
+import type { Grant, HLC, NodeRef, Subscription } from '@vspark/shared/sync';
 
 export type DocOp = 'upsert' | 'patch' | 'remove';
 
@@ -71,11 +71,32 @@ export interface SnapshotTombstone {
   v: HLC;
 }
 
+/** Part of a snapshot the sender answers for completely: every document it
+ *  holds there (that the subscription selects) is in `docs`, so what the
+ *  receiver holds there and the snapshot lacks is gone at the sender.
+ *  `root: null` means the whole tree of `home`; on a server that includes
+ *  the homes of its participants (tabs), which it caches while they are
+ *  linked. With a `root`, the scope is the subtree under it, a cache the
+ *  sender holds of another home, listed only while the sender's own
+ *  subscription to that home is active. */
+export interface SnapshotScope {
+  /** A peer address. */
+  home: string;
+  /** The root of the sender's cached subtree, or null for all of `home`. */
+  root: NodeRef | null;
+}
+
 export interface SubOkMsg {
   t: 'sub_ok';
   subId: string;
   docs: SnapshotDoc[];
+  /** Tombstones of documents outside every `complete` scope: inside one,
+   *  the document's absence from `docs` says enough. */
   tombstones: SnapshotTombstone[];
+  /** Where the snapshot is complete (see SnapshotScope). A peer that is not
+   *  a document's home, nor a server caching it under a current
+   *  subscription, never vouches for it: a tab lists only its own home. */
+  complete: SnapshotScope[];
   /** authority clock at snapshot time. */
   watermark: HLC;
 }
@@ -226,11 +247,14 @@ export interface TxMsg {
   ops: OpEnvelope[];
 }
 
-/** Server → its own participants: drop these documents from your replica,
- *  without a removal — no tombstone, nothing written back (see
- *  `MeshPeer.evict`). Accepted only from the receiver's own server. */
-export interface EvictMsg {
-  t: 'evict';
+/** "Forget these, they are not deleted": the sender stopped holding these
+ *  documents (it dropped a cache: an unsubscribe, a lost grant, a complete
+ *  snapshot that lacked them, a short-lived home whose link dropped). Sent
+ *  to every subscriber that was served them; the receiver forgets them too,
+ *  unless it holds them for another reason, without a tombstone. Accepted
+ *  only from a peer the receiver subscribes to. */
+export interface DropMsg {
+  t: 'drop';
   docs: { rtype: string; id: string }[];
 }
 
@@ -249,11 +273,11 @@ export interface VersionMsg {
 
 /** Version of the wire protocol. Bump it with any change to the messages or
  *  their meaning that an older peer would misread. */
-export const MESH_PROTOCOL = 4;
+export const MESH_PROTOCOL = 5;
 
 export type MeshMessage =
   | TxMsg
-  | EvictMsg
+  | DropMsg
   | VersionMsg
   | BlobGetMsg
   | BlobMoreMsg

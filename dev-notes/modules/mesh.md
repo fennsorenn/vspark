@@ -1,6 +1,6 @@
 # Mesh — Replicated Store (@vspark/mesh, @vspark/mesh-react, @vspark/mesh-transports)
 
-**Status:** Core package implemented (143 vitest tests across `packages/mesh/test/`); three packages (mesh / mesh-react / mesh-transports: WS pair + tab↔tab `WebRtcTransport`) shipped; tabs of different servers link directly, discovered through core rosters ([Direct links (tabs)](#direct-links-tabs)); backend hydration + persistence complete; the replica is the frontend's document store — components read it through per-type hooks on `@vspark/mesh-react`, the store feeder is deleted ([Frontend wiring](#frontend-wiring)); writes mesh-authored for every document rtype (see the per-rtype table under [Undo / redo](#undo--redo-per-peer)); whitelist grants with one egress filter ([Grants](#grants)); every tab authenticates before joining ([Tab authentication](#tab-authentication)). See [Remaining](#remaining) for the rest.
+**Status:** Core package implemented (239 vitest tests across `packages/mesh/test/`); three packages (mesh / mesh-react / mesh-transports: WS pair + tab↔tab `WebRtcTransport`) shipped; tabs of different servers link directly, discovered through core rosters ([Direct links (tabs)](#direct-links-tabs)); backend hydration + persistence complete; the replica is the frontend's document store — components read it through per-type hooks on `@vspark/mesh-react`, the store feeder is deleted ([Frontend wiring](#frontend-wiring)); writes mesh-authored for every document rtype (see the per-rtype table under [Undo / redo](#undo--redo-per-peer)); whitelist grants with one egress filter ([Grants](#grants)); every tab authenticates before joining ([Tab authentication](#tab-authentication)). See [Remaining](#remaining) for the rest.
 
 A **schema-agnostic in-memory replicated store** with symmetric read/write API on both frontend and backend, HLC last-write-wins convergence, grant-gated access control, and authority-driven ack lifecycle. No durability in the package itself; durable peers hydrate from persistent store and persist incoming mutations via observe taps. Designed to replace both the legacy sync layer and the entity-aware collab-scene sharing model.
 
@@ -18,7 +18,7 @@ is the index into that chain:
 | [plans/mesh-native-undo.md](../plans/mesh-native-undo.md) | Undo/redo as a peer primitive. |
 | [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer. |
 | [plans/mesh-store-surface.md](../plans/mesh-store-surface.md) | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a `mesh-transports` WebRTC transport (step 4, done). |
-| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)) and phase 1 ([Homes and the tree](#homes-and-the-tree)) are built; phases 2–6 are planned, and nothing else in this document describes them as current behaviour. |
+| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)), phase 1 ([Homes and the tree](#homes-and-the-tree)), phase 2 ([Grants](#grants)), phase 3 ([Authority](#authority)) and phase 4 ([Caches follow their subscriptions](#caches-follow-their-subscriptions)) are built; phases 5–6 are planned, and nothing else in this document describes them as current behaviour. |
 
 **Comments claiming a legacy path is deliberate are debt, not design.** Several
 in this area ("kept on purpose", "low value", "smoothing-aware broadcast") turned
@@ -83,8 +83,15 @@ Consequences worth knowing:
 - Peer-owned projects are excluded from the project list. They are places to
   keep documents, not places to author.
 - `persists` for `scene_node` can no longer be "does a projects row exist" —
-  peer rows exist now. It is "our own project, or a collab scene we keep", so a
-  placed-object projection still stays replica-only.
+  peer rows exist now. Since phase 4 of
+  [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) every `persists`
+  predicate reads "this peer is the document's home, or the document is in a
+  persisted cache" (`MeshPeer.isOwnHome`, wrapped as `homeHere` in
+  `backend/src/mesh/index.ts`; it replaced `ownProject`). The one persisted
+  cache is a collab scene this server mounted (`isCollabScene`), so a
+  placed-object projection still stays replica-only. `isOwnHome` also answers
+  true for a document whose home this peer can't find at all (*inferred*: a
+  set that applies a child before its parent still persists the child).
 
 ### 3. Mounting is rendering, not merging
 
@@ -130,6 +137,13 @@ edited on the way in — not for the trees to be joined at a node.
 
 ### 4. A mount is not a reconnect
 
+> **Phase 4 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (user,
+> 2026-12-23) replaced the mechanism below.** The concern stays: a receiver's
+> old delete records must not out-stamp the author's live scene. The mount
+> stamp that answered it is removed (mesh level), because caches no longer
+> keep lasting delete records; see the end of this section. The text up to
+> there records the stamp design as it was.
+
 Two distinct operations, and they must not be inferred from each other:
 
 - **Reconnect** — peers with shared history, comparable clocks. Reconcile
@@ -160,22 +174,37 @@ The mount must still be an **explicit act** rather than inferred from "we hold
 no state for this": a dropped socket and a fresh mount look alike at the
 transport level.
 
-**Implemented** (`MeshPeer.mount(rootId, v?)` / `unmount(rootId)`, and
-`collab_scenes.mounted_at`, migration 039). `Collection.applyOp` raises an
-incoming op's stamp to the mount stamp when the document is in a mounted scope,
-so it lands on the way IN only — what the peer relays onward still carries the
-origin's stamp, which is what keeps the document itself unstamped by us.
+**The mesh-level mount stamp is gone (phase 4 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md)).** The plan (user,
+2026-12-23) asked for a test of whether stamps were still needed once caches
+keep no lasting delete records, and for their removal only if it showed they
+were not. `packages/mesh/test/cacheRule.test.ts` ("mount stamps are not
+needed") passed: a tab deletes the mounted scene, its server swallows the
+delete and unsubscribes, the cache and the tab's tombstones go, the author
+then edits under stamps *older* than the delete, and a plain `subscribe`
+brings back the author's current tree on the server and the tab with no
+tombstone anywhere. So `MeshPeer.mount` / `unmount`, `mountStampFor`,
+`effectiveStamp`, `PeerCore.effectiveStamp`, the stamp raise in
+`Collection.applyOp` and `mount.test.ts` are deleted.
 
-Two details worth knowing before touching it:
+What carries this principle now is the cache rule (see [Caches follow their
+subscriptions](#caches-follow-their-subscriptions)): a mounting peer's copy of
+the author's scene is a cache; its delete records for it are never lasting;
+and a snapshot from the author is complete for the scene, so it clears the
+receiver's tombstones there and replaces what the receiver holds. The mount
+is still an explicit act: it is the subscription, not something inferred from
+a reconnect. A reconnect to the author renews the same subscription and is
+reconciled the same way.
 
-- The scope is resolved from the containment index **and from the parent the
-  incoming document declares**. The index alone is not enough, and not as an
-  edge case: the receiver deleted this subtree, so the index forgetting it is
-  exactly what happened. A document that arrives has to be placed by what it
-  says about itself.
-- Re-mounting moves the stamp forward, deliberately. Deleting a mounted scene
-  and mounting it again is two acts, and the second one is a request for the
-  tree to come back.
+*History:* the stamp was `MeshPeer.mount(rootId, v?)` / `unmount(rootId)`,
+persisted in `collab_scenes.mounted_at` (migration 039). `Collection.applyOp`
+raised an incoming op's stamp to the mount stamp inside a mounted scope, on
+the way in only, with the scope resolved from the index and from the parent
+the incoming document declared. The backend side (`applyMountStamp`,
+`restoreMountStamps`, `purgeMeshTombstones`) was removed with it in phase 4,
+and migration 075 drops the `mounted_at` column; the backend tests in
+`backend/test/mesh.collabSceneDelete.test.ts` mount again after a restart,
+and over a delete record newer than the author's documents, without them.
 
 ### 5. The REST API stays — it writes THROUGH the mesh
 
@@ -341,11 +370,12 @@ configured per peer: the answer follows from where the document sits.
   document the index lacks, or on a cycle. It does not take the hop from a
   participant to its server that grant coverage takes (`outerParent`, see
   [Grants](#grants)).
-- **A tab's home** (short-lived, `<server>#<tab>`) is decided by the tab's
-  server. *Inferred, interim; open question Q1 of phase 3.* `viewer_presence`
-  hangs off the page's home, and the presence machinery (see [Presence
-  documents](#presence-documents)) relies on the server deciding it. That holds
-  until phase 4 moves presence onto home documents.
+- **A tab's home** (short-lived, `<server>#<tab>`) is decided by the tab
+  itself, like any other home (since phase 4; `deciderFor` no longer hops
+  from a participant to its server). Its server holds a cache of it while the
+  tab is linked (see [Presence documents](#presence-documents)). *History:*
+  in phase 3 the tab's server decided it, an interim rule (open question Q1
+  of phase 3) that the old presence machinery relied on.
 - **A subtree cached from another home**, such as a mounted collab scene. Its
   root names the author's project, which this peer doesn't hold, so the walk
   ends at a dangling parent. *Inferred, interim until phase 5 builds cache
@@ -370,7 +400,7 @@ S, T is B's tab, TA is A's tab; tests in `packages/mesh/test/homeDecides.test.ts
 | TA | node → S → P → `home A` (not held, parent rtype `home`) | A |
 | B, T | node → S → P (not held): no home | A, the issuer of the grant on S |
 | B / T, a node of B's own | … → project → home B | B |
-| B / T, `vp:B#t` | → home `B#t` (a tab's home) | B (interim rule) |
+| B / T, `vp:B#t` | → home `B#t` (a tab's home) | the tab `B#t` (on T: itself) |
 
 **Routing is separate from deciding.** The decider is often not a link: a tab
 never links to another server. A write travels hop by hop toward its decider
@@ -425,12 +455,17 @@ descendant of it — directly, or through the project its content belongs to.
   stamped with `clock.tick()`, before any transport starts. An app that
   declares `home` in its models gets a constructor error. Accessors:
   `peer.homeId` (= `peer.id`) and `peer.home()`.
-- **Lifetime:** a home exists only in its own peer's replica. No
-  subscription or grant names the `home` type, so homes don't travel
-  (*inferred*, phase 1). Phase 3 didn't change that: who decides recognises a
-  home it doesn't hold by the parent rtype a document names (see
-  [Authority](#authority)). Phase 4 is to give a tab's short-lived home its
-  presence role. Tests: `packages/mesh/test/home.test.ts`.
+- **Lifetime and travel.** A server's home stays in its own replica: no
+  grant the app issues names the `home` type. A tab's home (short-lived)
+  travels to its server since phase 4: the tab grants its server read on its
+  home tree itself (`issueHomeGrant`, grant id `home:<tab id>`, types `home`
+  plus every retained type the tab has opened, issued again as it opens
+  more), and the server caches that tree while the tab is linked (see
+  [Presence documents](#presence-documents)). `HOME_MODEL.validate`
+  (`id === origin`) still holds on the cache, since a relayed op keeps its
+  origin. The tab's home document reaches its server and not the server's
+  other tabs. Before phase 4 no home travelled (*inferred*, phase 1). Tests:
+  `packages/mesh/test/home.test.ts`, `packages/mesh/test/homePresence.test.ts`.
 - "Home" in `peer.ts` / `wire.ts` means only this document; the code that
   used the word for a participant's upstream server (`directLinks`,
   `announceLinks`, `nextHop`, `LinksMsg`) now says server or upstream.
@@ -444,7 +479,7 @@ rtype out (`const HOME = 'home'`) with the helpers `homeOf(field)`,
 `inProject(field = 'projectId')` and `either(...)`.
 
 **Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
-3; test `packages/shared/test/models.parents.test.ts`):
+4 since phase 4 dropped the `presence` flag; test `packages/shared/test/models.parents.test.ts`):
 
 | under | types |
 |---|---|
@@ -599,8 +634,8 @@ collection.canWrite(id?): boolean  // false while no link leads toward whoever d
 Document types are declared once and handed to every peer:
 `createMeshPeer({ models, channels })`. A `ModelDecl`
 (`packages/mesh/src/collection.ts`) holds what every peer knows about a type:
-`parent`, `validate`, `channels`, `clockFields`, `presence` (see
-[Presence documents](#presence-documents)). vspark's declarations live in
+`parent`, `validate`, `channels`, `clockFields`. (The `presence` flag went in
+phase 4, see [Presence documents](#presence-documents).) vspark's declarations live in
 `@vspark/shared/models` (`MODELS`, plus `TAB_MODELS`, the types a tab opens),
 so backend and frontend can't disagree on a parent or a channel list.
 `peer.collection(rtype, local)` opens a declared type, and `local` adds what
@@ -756,7 +791,7 @@ so every peer shares them without declaring anything:
 |---|---|---|---|---|---|
 | `committed` | reliable | yes | yes | `authority` | document state: persisted by durable peers, acked, undoable |
 | `preview` | lossy | no | no | — | high-frequency latest-wins data (gestures, sensor streams) |
-| `runtime` | reliable | yes | yes | — | retained state that lives only while its author runs (server status, runtime overrides, data fields) — see [Runtime state](#runtime-state-the-runtime-channel); a resubscribe drops what the snapshot lacks, see [Resubscribe drops runtime documents](#resubscribe-drops-runtime-documents) |
+| `runtime` | reliable | yes | yes | — | retained state that lives only while its author runs (server status, runtime overrides, data fields) — see [Runtime state](#runtime-state-the-runtime-channel). Kept like any cached document: a complete snapshot drops what it lacks, see [Caches follow their subscriptions](#caches-follow-their-subscriptions) |
 | `control` | reliable | no | no | — | commands: delivered once, never retained (media commands, collab runtime events) |
 
 `ChannelRegistry.define` still accepts app channels; nothing in the app defines
@@ -859,7 +894,10 @@ theirs while they are away. The next delivery replaces them.
 A subscription that reaches a source before the source's grant covers it is
 **held**, not refused: the source answers `sub_wait` and admits it (`sub_ok` with
 the snapshot) when a grant appears. That replaced the retry loops collab, shares
-and the tab used to need. Revoking a grant drops what it no longer covers.
+and the tab used to need. Revoking a grant drops what it no longer covers: the
+source ends the subscription leg, and the subscriber forgets the documents
+no received grant covers any more (see [Caches follow their
+subscriptions](#caches-follow-their-subscriptions)).
 
 ### Link state
 
@@ -884,8 +922,9 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 `packages/mesh/test/compat.test.ts`):
 
 - **Wire.** `VersionMsg { t: 'version', protocol: number, models: string }`.
-  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `4`:
-  phases 1, 2 and 3 of the home-tree plan bumped it);
+  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `5`:
+  phases 1, 2, 3 and 4 of the home-tree plan bumped it; phase 4 replaced
+  `EvictMsg` with `DropMsg` and added `SubOkMsg.complete`);
   `models` is `MeshPeerConfig.modelsVersion` (string or number, compared as a
   string, default `'0'`). The app passes `MODELS_VERSION` from
   `@vspark/shared/models` (backend `backend/src/mesh/index.ts`, tab
@@ -995,102 +1034,197 @@ On subscription with an unmet grant, the subscriber receives:
 
 Applying a remote op checks the origin's write grants ([Grants](#grants)), translates declared clock fields, and runs the collection's `validate` before touching the replica. The snapshot and every later op pass the subscriber's read grants on the way out, document by document.
 
-On a document collection (a retained channel with `ack: 'authority'`, i.e.
-`committed`) a snapshot only upserts and tombstones: a document we hold that the
-snapshot lacks is kept. Runtime collections are different, see the next section.
+What the receiver does with what the snapshot lacks, and with its own
+tombstones there, depends on whether the sender answers for that part
+completely: see the next section.
 
-### Resubscribe drops runtime documents
+### Caches follow their subscriptions
 
-**Decided** (user, 2026-12-22, audit round 2, P#2 "stale copies after a server
-restart", option A): when a tab resubscribes, it drops runtime documents that
-the snapshot no longer has. **Marked for observation:** the user expects it may
-have side effects on other projects. Report anything that looks like runtime
-state vanishing after a reconnect against this section.
+<a id="resubscribe-drops-runtime-documents"></a>
+**Decided** (user, 2026-12-23; phase 4 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md), from the review notes'
+"everywhere else the replica is a cache"):
 
-Why: runtime state (`runtime` channel: retained, stamped, no ack) lives only
-while its author runs and is never persisted, so an author's restart leaves no
-tombstones. Before this, a tab that stayed open across a backend restart (an OBS
-browser source) kept every runtime document it held — spawned copies were drawn
-forever, runtime overrides and data fields kept their old values — because the
-resubscribe snapshot only upserted and tombstoned.
+1. A peer holds a document if it is the document's home or a subscription
+   covers it.
+2. A snapshot from the home, or from a cache whose subscription to the home
+   is current, is complete for its scope. What it lacks is dropped locally,
+   with no delete record, except this peer's own pending writes. A snapshot
+   over a direct link (tab to tab) is never complete. (*Inferred* in the
+   build: except for the sending tab's own home, which that tab is the home
+   of.)
+3. Unsubscribing, or losing a grant, drops what nothing else covers.
+4. A cache keeps no lasting delete records for documents of other homes.
+5. `persists` is "this peer is the home, or the document is in a persisted
+   cache" (see principle 2 above).
+6. A cache of a short-lived home (a tab's) goes when the link to that tab
+   drops (see [Presence documents](#presence-documents)).
 
-How (`MeshPeer.dropAbsentRuntime`, called at the end of `handleSubOk`, for
-every `sub_ok`, first subscribe or renewal): for each collection whose retained
-channel is retained without `ack` (the same discriminator `removeTree` uses for
-"runtime state, left to its author"), a document this peer holds is dropped
-when all of these hold:
+*History:* this replaced "Resubscribe drops runtime documents" (**Decided**,
+user, 2026-12-22, audit round 2, P#2 "stale copies after a server restart",
+option A, marked for observation), where a tab dropped *runtime* documents a
+resubscribe snapshot lacked under seven conditions (`dropAbsentRuntime`,
+`yieldStaleRuntime`, `heldFromSender`, `isRuntimeIn`, `servedElsewhere`,
+`OutSub.sentAt`), and committed documents were only ever upserted and
+tombstoned. Round 4 item 7 decision A ("a snapshot from your own server is
+complete") is also superseded by rule 2. The rule now covers every retained
+channel, committed included. The goal of the 2026-12-22 decision still
+holds and is now met by rule 2: after a server restart an open tab keeps no
+stale runtime state, because the restarted server is the home of that state
+and its snapshot is complete (`frontend/test/spawns.restart.test.tsx`).
 
-- it is absent from this snapshot;
-- it lies in this subscription leg's scope (`subscriptionMatches` on our
-  containment index, as the snapshot's tombstones are scope-filtered);
-- the sender is a source for it (`isSourceFor`: it granted us read on it, or is
-  a participant of that grantor) — a peer only answers for what it serves;
-- it is not ours (`authoredHere`: on a server, its root stamp is this server's
-  or one of its participants', whoever decides writes to it — so a collab
-  mounting server keeps the runtime state its graphs wrote under the author's
-  write grant when the author restarts; never true on a tab, whose server holds
-  what it wrote);
-- it is not our own presence document (`heldPresence`; we publish it again);
-- nothing changed it after the subscription went out: its newest stamp is not
-  newer than the leg's `sentAt` (our clock when the `sub` was sent), so a write
-  of ours in flight survives a snapshot taken before the source saw it;
-- no other active leg, to a different peer that is also a source for it, covers
-  it (that peer may still hold it).
+How it is built (`packages/mesh/src/peer.ts`, the "caches" block, and
+`wire.ts`; tests `packages/mesh/test/cacheRule.test.ts`,
+`homePresence.test.ts`):
 
-The same conditions (`heldFromSender`) decide a runtime document the snapshot
-**does** carry when our copy is stamped newer than the snapshot's (root and
-field stamps): our copy is from before the sender restarted with a clock behind
-it, so `yieldStaleRuntime` forgets our stamps (`Replica.forgetStamps`, the value
-stays) and the snapshot's copy applies. Observers see an `upsert`, not a removal.
-Before this, LWW kept the stale copy of fixed-id runtime documents
-(`audio_route`, `video_route`, `server_status`, `plugin`, runtime overrides,
-data fields) when the restarted server republished them before the snapshot.
-Committed collections still reconcile by plain LWW.
+**Wire.** `SubOkMsg.complete: SnapshotScope[]`, with `SnapshotScope { home,
+root }`: the parts of the snapshot the sender answers for completely, where
+every document it holds is in `docs`. `root: null` means the whole tree of
+`home`. `SubOkMsg.tombstones` lists only documents outside every complete
+scope: inside one, a document's absence says enough. `DropMsg { t: 'drop',
+docs: {rtype, id}[] }` tells a subscriber that the sender stopped holding
+those documents (they are not deleted). It replaced `EvictMsg`.
 
-All drops are decided before any is applied, so a child whose scope hangs off a
-dropped parent is still matched. A drop (`Collection.dropLocal` →
-`Replica.drop`) forgets the document, its stamps, overlays and parked patches
-and removes it from the containment index. It writes **no tombstone** (the
-restarted author may republish with a clock behind the old stamps, and any
-upsert brings it back), runs no persistence taps and relays nothing. Observers
-see a `remove` with `dropped: true`, `origin` = the sender, no `v`. Persisted
-(`committed`) collections are untouched. Tests:
-`packages/mesh/test/resubscribeDrop.test.ts`,
-`packages/frontend/test/spawns.restart.test.tsx`.
+**Sender side** (`completeScopes`). Every peer lists its own home
+(`{ home: this.id, root: null }`). On a server that scope also covers its
+participants' homes, which it caches while they are linked. A server also
+lists `{ home: H, root: R }` for each subscription of its own rooted at `R`
+whose leg to `R`'s home `H` is active (a mounted scene, a placed object).
+While that leg is not active (the author is offline), the server vouches for
+nothing there, and its tabs keep what they hold. A tab lists only its own
+home: it relays nothing, so it never vouches for the caches it holds.
+
+**Receiver side** (`handleSubOk`). `acceptedScopes` takes a whole-home scope
+only from that home itself, and a rooted scope from whoever sends it. A held
+document is *inside* a scope when it sits at or below the scope's root (also
+by its tombstone ancestry), or, for a whole-home scope, when its home
+(`homeKey`) is that home or a participant of it. Then, in order:
+
+1. Tombstones this peer holds inside a complete scope (and the leg's
+   subscription) are forgotten (`forgetDocs`): the snapshot answers for those
+   documents. This is the reset that mount stamps and `purgeMeshTombstones`
+   used to do.
+2. The snapshot's documents apply as before (clocks localized, `validate`
+   with `decides: false`, upsert, then field patches). New: where a held
+   copy inside a complete scope is stamped newer than the snapshot's (the
+   sender restarted with its clock behind), its stamps are forgotten
+   (`Replica.forgetStamps`) so the snapshot's copy applies; a server first
+   sends its own subscribers a `DropMsg` for that document, so their newer
+   copies don't block the relayed one. This is what `yieldStaleRuntime` did,
+   for every channel.
+3. Tombstones outside the complete scopes apply as before.
+4. Held documents inside a complete scope that the snapshot lacks are
+   forgotten.
+
+A document is **kept** whatever the snapshot says when:
+
+- this peer is its home (`isKept`, via `homeKey`);
+- a write of ours to it awaits its decider's ack: our own (`pendingAcks`) or
+  one this server forwarded for a tab (`forwardedAcks`, which now carries the
+  key);
+- it changed here after the leg's `sub` went out (`OutSub.touched`, which
+  replaced `sentAt`): every change applied here (local write, op, drop) is
+  noted on each leg that is not active yet (`noteTouched`), and the set
+  clears when the leg becomes active. This covers relayed ops in flight and
+  an op that arrived over a direct link before the server's older snapshot;
+- *interim, until phase 6* (runtime documents in their writer's tree): a
+  runtime document this server or one of its participants wrote
+  (`authoredHere`, root stamp's node). This keeps what a collab mounting
+  server's graphs wrote inside the author's scene when the author restarts.
+  It is the one remaining exception from the old drop. Never true on a tab,
+  and never under the home of one of the server's own tabs: there the tab
+  decides, and the server's cache of its home takes the tab's snapshot as it
+  is (a presence the tab removed while the server's interest in its home was
+  getting a new leg goes).
+
+A write that places a document provisionally (`placeByParent`: a create not
+applied yet, an unstored command) leaves a removed document's recorded place
+(`tombChains`, `tombHomes`) alone; applying the write clears it. Otherwise a
+write that loses to a tombstone (a hydrate `put` older than the delete
+record) would take the tombstone out of its scope, and a complete snapshot
+could no longer reset it.
+
+**Finding the home for these decisions** (`homeKey`). It is `homeOf`, else
+`cachedHomeKey`: like `cachedHomeOf` (see [Authority](#authority)), but it
+prefers a grant issued by someone other than this peer's own server, so a tab
+does not take its server for the home of a mounted scene. For a removed
+document, the home recorded at the removal (`tombHomes`) or found from its
+tombstone ancestry.
+
+**One local drop** (`forgetDocs`, private). Each document (or bare
+tombstone) is forgotten, children before parents: `Collection.forgetLocal` →
+`Replica.forget` removes the document, its stamps, overlays, parked patches
+and its tombstone, and the index and tombstone-chain entries go. It writes no
+tombstone and sends nothing toward the home. Observers get a `remove` with
+`dropped: true`, `origin` = the peer that caused it, no `v`. Unlike the old
+`dropLocal`, the persistence taps run too, so a durable peer deletes its
+stored copy. When only a tombstone was held, observers see nothing and the
+taps get `{ op: 'remove', tombstoneCleared: true }` (documented on
+`Collection.onCommitted`). Before forgetting, a server sends each subscriber
+that its subscription served and that may read the document a `DropMsg`
+(`announceDrops`); a tab sends none. Undo history is left alone.
+
+**Receiving a drop** (`handleDrop`). Accepted only from a peer this peer has a
+subscription leg to. Each listed document that a leg to that peer selects is
+forgotten, and relayed on by the same path, unless this peer keeps it (own
+home, pending write) or an active leg to the document's home itself still
+serves it. A document already gone still has its tombstone cleared: that is
+how a tab loses the tombstones of its own optimistic delete of a mounted
+scene (see [Hooks and swallowing](#hooks-and-swallowing)).
+
+**Unsubscribe** (`forgetUncovered`). When an interest ends, what it selected
+is forgotten unless this peer keeps it or another interest selects it and a
+received read grant covers it. It forgets exactly what the subscription
+selected; it doesn't expand to subtrees (*inferred*).
+
+**Grant loss** (`handleGrants` → `forgetUnreadable`). On a grant delivery over
+a live link, the documents that were readable through that peer's old grants
+and that no received read grant covers any more are forgotten (keeping own
+home and pending writes). Narrowing counts: what the narrower grant no longer
+covers goes. *Inferred:* a link drop is not a grant loss: the delivered
+grants and the caches they cover stay until the next delivery or snapshot, so
+a persisted cache survives its author's restart. The short-lived home is the
+exception (rule 6).
+
+**Delete records only for this peer's home** (rule 4). A remove change of a
+document whose home is another peer carries `AppliedChange.cached: true`. Its
+in-memory tombstone stays, so LWW is right against ops still in flight, but it
+is not lasting: a restart forgets it, a complete snapshot for its scope
+clears it, and so does a drop. The backend persistence tap stores a tombstone
+only for a change without `cached` (see [tombstone
+ancestry](#tombstone-ancestry)).
 
 Known limits (descriptive):
 
-- **Not relayed.** A server that drops a collab author's runtime documents after
-  the author restarts doesn't tell its own tabs: they keep those documents until
-  they resubscribe themselves. Open — needs a decision on a wire-level drop.
 - **Not re-sent to the restarted author.** What a mounting server (or share
   receiver with write rights) wrote in the author's scope is kept on that
-  server, but nothing sends it to the restarted author again, so the author and
-  its tabs lack it until the server writes it again. This predates the drop.
-- **Overlapping sources keep.** When two active sources both grant read on a
-  document (e.g. two servers granting read on `live` under a common root), the peer can't tell which
-  one holds it, so the other's active leg keeps it. In vspark's topology a tab's
-  server and a direct-link tab of another server overlap only on that other
-  server's shared scenes, which that tab does serve.
+  server (`authoredHere`), but nothing sends it to the restarted author
+  again, so the author and its tabs lack it until the server writes it
+  again. Phase 6 of the plan addresses it.
+- *History:* the old "not relayed" limit (a server that dropped a collab
+  author's runtime documents didn't tell its tabs) is gone: drops are relayed
+  as `DropMsg`. The old "overlapping sources keep" limit is replaced by the
+  home check in `handleDrop` and by direct legs never vouching for another
+  home.
 
 Inventory of the runtime collections (`packages/shared/src/models.ts`; plugins
 add none: `packages/plugin-sdk` declares no collections or channels, and
-`plugins/` holds only the registry). "Right" is this lane's assessment
-(inferred, 2026-12-23), not a user decision; nothing found was designed to rely
-on surviving a restart of the server that wrote it — runtime state a mounting
-server wrote in a collab author's scope does rely on surviving the *author's*
-restart, which the root-stamp check keeps (second row) — but the rows marked **watch** have a visible effect
-worth checking:
+`plugins/` holds only the registry), as assessed for the 2026-12-22 rule
+(inferred, 2026-12-23), not a user decision. Under the phase 4 rule the
+behaviour after a server restart is the same for each row: the restarted
+server is the home of this state, its snapshot is complete, and what it no
+longer holds goes. Rows marked **watch** have a visible effect worth
+checking:
 
 | rtype | written by | after the server restarts, an open tab… | right? |
 |---|---|---|---|
 | `spawn` | server graphs (`spawn_clip`) | stops drawing the old copies | yes, the target case |
-| *`spawn`, `runtime_override`, `data_field`, `server_status` written by a collab mounting server or a share receiver inside the author's scope* | the mounting / receiving server's graphs (on a mounted scene's nodes) | when the **author** restarts, the mounting server keeps them (`authoredHere`); its tabs keep them; the author and its tabs lack them until rewritten | yes — **watch**: before the root-stamp check the mounting server dropped them, and `SpawnManager._endWhere` then ended still-running spawns; the author side not getting them back is the "Not re-sent" limit above |
+| *`spawn`, `runtime_override`, `data_field`, `server_status` written by a collab mounting server or a share receiver inside the author's scope* | the mounting / receiving server's graphs (on a mounted scene's nodes) | when the **author** restarts, the mounting server keeps them (`authoredHere`); its tabs keep them; the author and its tabs lack them until rewritten | yes — **watch**: without the root-stamp check the mounting server would drop them, and `SpawnManager._endWhere` would end still-running spawns; the author side not getting them back is the "Not re-sent" limit above |
 | `runtime_override` | server graphs | shows the saved values until graphs override again | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source |
 | `data_field` | server graphs | loses the published fields until republished | yes — **watch**: feed templates/widgets show their empty state until the graph fires again |
 | `server_status` | server producers | loses statuses until producers publish again (capabilities come at boot) | yes; statuses of things that no longer run go away |
 | `runtime_variable` | server graphs, tab controls (Start / Pause, goal) | loses short-lived variables the server lost; a tab write after the resubscribe went out is kept | yes — **watch**: timers/counts read their defaults |
-| `viewer_presence` | each page (presence) | drops other pages' presence until they republish; keeps its own | yes; also clears pages closed during the restart |
+| `viewer_presence` | each page, in its own home | keeps its own (its home); other pages' presence comes back from their snapshots as they re-link to the new server | yes; pages closed during the restart don't come back |
 | `audio_route` | server | loses the route until the new server publishes one | yes — **watch**: with no route every page plays everything (`audio/output.ts` `outputFor`), so audio may double briefly if the route comes later than the snapshot |
 | `video_route` | server | loses the route until republished | yes; no route means no off-air cap (full rate) |
 | `plugin` | server (per loaded plugin) | loses plugin docs until the server loads its plugins again | yes; the editor loader is idempotent per version, so kinds aren't re-registered. **watch**: plugin help/locales/status may blink |
@@ -1152,36 +1286,54 @@ the author's id, which has no measured offset when the op was relayed.
 
 ### Presence documents
 
-A model declared `presence: true` (`ModelDecl.presence`, `collection.ts`)
-holds per-participant documents that last only while their writer is
-connected. Implemented in `peer.ts`; tests in
-`packages/mesh/test/presence.test.ts`.
+**Decided** (user, design point 5 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md)): presence is a
+document in the tree of the page's own home. Since phase 4 there is no
+presence mechanism of its own: per-participant state that lasts only while
+its writer is connected is a cache of a short-lived home (rule 6 of [Caches
+follow their subscriptions](#caches-follow-their-subscriptions)). Tests:
+`packages/mesh/test/homePresence.test.ts`.
 
-- **Authority side.** The peer that decides a presence document (for
-  `viewer_presence`, which hangs off a tab's home: the tab's server, by the
-  interim rule in [Authority](#authority)) records each
-  presence document's writer (the op's `origin`, from retained-channel ops
-  only; previews don't count) in `presenceOwners`. When the link to that
-  writer drops, or the link to the server the writer belongs to
-  (`participantServer(owner)`), it removes those documents
-  (`dropPresenceOf`).
-- **Writer side.** The writer keeps its own presence documents
-  (`heldPresence`), including whole documents written while it had no link to
-  the authority. Once the authority link has its grants and a finished clock
-  handshake, it publishes them again, once per link (`republishPresence`).
-  Before doing so it moves its HLC up to the authority's measured time, so a
-  removal the authority made while the writer was away cannot win LWW over
-  the republished document.
-- Works on any retained channel (`committed` or `runtime`). Presence writes
-  never enter undo.
-- Not meant for persisted data (the declaration's comment says so).
+- **The tab decides it.** A document under a tab's home (`<server>#<tab>`) is
+  decided by the tab (see [Authority](#authority)), which applies it locally.
+- **The server caches it.** Each tab grants its server read on its home tree
+  (`issueHomeGrant`, see [Homes and the tree](#homes-and-the-tree)). For each
+  linked tab with such a grant the server keeps an internal interest rooted
+  at that tab's home (`tabHomes`, `syncTabHome`), in the grant's types that
+  the server has open. That interest has no handle and is not listed in
+  `status().subscriptions` (*inferred*). The tab's writes fan out to it, and
+  the server relays them to its own subscribers under its grants, so a
+  sibling tab sees them through the server. *Inferred:* the tab's home grant
+  is not passed on to the server's other tabs, and the server's own
+  subscriptions add no legs to tabs because of it; it serves only the
+  tab-home interest.
+- **The cache goes with the link.** When a link to a participant drops
+  (`onPeerDisconnected` → `forgetShortLivedHome`), its server ends the
+  tab-home interest and forgets that tab's whole home tree, with no tombstone,
+  and tells its subscribers in a `DropMsg`. Any other peer holding it (a
+  direct-link tab) forgets what no active subscription to someone else still
+  serves, and waits for that peer's `DropMsg` for the rest (*inferred*).
+- **Server restart.** The new server subscribes to each tab's home when the
+  tab links again, and the tab's snapshot (complete for its own home) brings
+  the presence back. Nothing republishes, and no clock move is needed, since
+  the server holds no lasting tombstone for it.
 
-User: `viewer_presence` (runtime channel) — each viewer and audio page
-publishes one, and the backend routes the project's audio from them; a tab may
-publish only its own (`guardPresence`). Each hangs off the home of the page
-that wrote it, which its id names (`vp:<address>`; see
-[Homes and the tree](#homes-and-the-tree)); the presence machinery above is
-unchanged until phase 4 of the home-tree plan. See [audio-output.md](audio-output.md).
+*History:* until phase 4 a model declared `presence: true`
+(`ModelDecl.presence`), the deciding server recorded each presence
+document's writer (`presenceOwners`) and removed its documents with a real,
+tombstoned remove when the link dropped (`dropPresenceOf`), and the writer
+kept its own (`heldPresence`) and published them again after each
+reconnect, first moving its clock up to the server's (`republishPresence`).
+All of it, and `packages/mesh/test/presence.test.ts`, is deleted.
+
+User: `viewer_presence` (runtime channel, `MODELS_VERSION` 4 dropped its
+`presence` flag) — each viewer and audio page publishes one under its own
+home (its id `vp:<address>` names it, `viewerPresenceHome`), and the backend
+routes the project's audio from them. A page may publish only its own
+(`guardPresence`, which now runs on the server's cache: `decides: false`,
+origin = the tab). The server's grant to its tabs on `viewer_presence` is
+read only: tabs don't write it through the server. See
+[audio-output.md](audio-output.md).
 
 ## Grants
 
@@ -1231,8 +1383,7 @@ server's home covers documents hanging off its tabs' homes (`viewer_presence`).
 *Inferred* (spec for phase 2, open question): a pure function of the
 address, so every peer applies it the same way. The walk that finds who
 decides a write (`homeOf`) doesn't take this hop: it ends at the tab's home.
-A tab's home is decided by its server through a separate rule, interim until
-phase 4 (see [Authority](#authority)).
+Since phase 4 the tab decides its own home (see [Authority](#authority)).
 
 **Per document.** There are no field-level grants (**Decided**, user, phase 2:
 cut). Every message a peer sends goes through `MeshPeer.transmit` → `egress`,
@@ -1321,6 +1472,13 @@ chain (written before migration 042), or with a chain written before phase 1
 (no project or home ids), matches only grants rooted at or below an id the chain
 holds; with no type-wide grants left, a tombstone without a chain reaches
 nobody (*inferred*, no backfill).
+
+Since phase 4 only documents of this peer's own home get a lasting
+tombstone: a remove of a cached document (another home's) is marked
+`AppliedChange.cached` and the backend tap stores no `mesh_tombstones` row
+for it (see [Caches follow their
+subscriptions](#caches-follow-their-subscriptions)). Ancestry therefore
+matters for the tombstones a peer sends of its own home's documents.
 
 Blob access is not a stored grant: it is derived from the documents that
 reference the blob, at egress — see [Blobs](#blobs).
@@ -1676,8 +1834,8 @@ takes the same path as a set of one (`handleOp` → `applySet`). Then:
    - If a tap of a guarded op (or `commitSet` itself) throws, every applied
      op is restored in reverse order and the whole set is refused with that
      reason.
-   - On success every op is acked (`acked` / `corrected`), presence writers
-     are noted, and the set is relayed.
+   - On success every op is acked (`acked` / `corrected`) and the set is
+     relayed.
 
 A refusal at any step (a denied op, a `validate`, hook or tap throw,
 `cross-home`, `authority-offline`) nacks every op of the set with one
@@ -1744,21 +1902,32 @@ parts:
   which runs in the persistence tap right before the row is saved. Its owner
   is the collab peer of the mount, not the write's origin.
 
-### Hooks and eviction
+### Hooks and swallowing
 
 - **Hooks for single writes.** `beforeTx` also runs for a committed op that
   arrives alone (a set of one), for each local committed write (a set of
   one), and for a local `removeTree`, which shows its whole removal once
   before removing anything. Hydration (`put`) skips it. The `scene_node`
   binding's hook stays until phase 5 (mount documents).
-- **Evicting instead of writing.** A hook gets a second argument, `tx`
-  (`TxVerdict` in `collection.ts`). `tx.evict(rootId)` stops the set's
-  writes to documents in that subtree, as the index places them before the
-  set. Those writes are not applied, relayed or forwarded to whoever decides
-  them, and each writer gets `acked`. The subtree is then evicted (next
-  section), and the set's other writes go through as usual. Used by the
-  `scene_node` binding for a mounted collab scene's delete. Tests:
-  `packages/mesh/test/evict.test.ts`.
+- **Swallowing instead of writing.** A hook gets a second argument, `tx`
+  (`TxVerdict` in `collection.ts`). `tx.swallow(rootId)` stops the set's
+  writes to documents at or below `rootId` (the root included), as the index
+  places them before the set. Those writes are acked to their writers and
+  are not applied, relayed or forwarded to whoever decides them; the set's
+  other writes go through as usual. A set refused as a whole swallows
+  nothing. This holds on all three paths: a local `removeTree`, a single
+  local write, and an incoming set (`ackSwallowed`). Nothing is dropped by
+  the verdict itself: what a peer holds follows its subscriptions, so a hook
+  that wants the subtree gone ends the subscription that caches it, and the
+  unsubscribe forgets it here and tells this peer's subscribers (see [Caches
+  follow their subscriptions](#caches-follow-their-subscriptions)).
+  *Interim, inferred in phase 4:* it is the narrowest piece of the old
+  `tx.evict` that the mounted-scene delete still needs (ack the tab's
+  removes, keep them from the author); phase 5 (mounts become documents) is
+  expected to remove it. Tests: `packages/mesh/test/cacheRule.test.ts`
+  (`TxVerdict.swallow`).
+- *History:* until phase 4 this was `tx.evict(rootId)`, which also evicted
+  the subtree (`MeshPeer.evict`, see the next section).
 
 ### Current behaviour worth knowing (descriptive, not decided)
 
@@ -1776,9 +1945,9 @@ parts:
   this peer decides; on a local write's `authority-offline`, `denied` or
   `cross-home`; or on a refusal by the home the write was passed on to. A
   hook with side effects that can't be reversed relies on the write going
-  through. The `scene_node` collab unlink evicts the scene in the same hook,
-  so those writes are acked here and never reach a peer that could refuse
-  them.
+  through. The `scene_node` collab unlink swallows the scene's writes in the
+  same hook (`tx.swallow`), so those writes are acked here and never reach a
+  peer that could refuse them.
 - A set refused for `cross-home` can come from app actions that touch two
   homes in one batch. Examples are theme from elements in a mounted scene,
   removing a look together with element writes, and a multi-edit across a
@@ -1786,33 +1955,28 @@ parts:
   Whether it should split into one batch per home is open (question Q2 of
   phase 3).
 
-## Evicting a subtree (`MeshPeer.evict`)
+<a id="evicting-a-subtree-meshpeerevict"></a>
+## Dropping a subtree (formerly `MeshPeer.evict`)
 
-`peer.evict(rootId)` drops a subtree from this peer's replica without
-removing it anywhere: every document at or under `rootId` (cross-type,
-children first) loses its document, stamps, overlays, parked patches and
-tombstone, and its containment-index entry. Nothing is sent toward whoever
-decides those documents, so they live on there, and a later subscription or
-mount brings them back with no tombstone here to out-stamp them.
+`MeshPeer.evict`, `evictDocs`, `handleEvict`, `Replica.evict`,
+`AppliedChange.evicted` and `EvictMsg` were removed in phase 4 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md). A peer stops holding a
+subtree when nothing covers it any more: an unsubscribe, a lost grant, a
+complete snapshot that lacks it, a `DropMsg` from its source, or the link to
+its short-lived home dropping. All of these go through one private
+primitive, `forgetDocs`, described under [Caches follow their
+subscriptions](#caches-follow-their-subscriptions). Observers and taps see a
+`remove` with `dropped: true` where they used to see `evicted: true`.
 
-- Observers get a `remove` change with `evicted: true` and no stamp. The
-  persistence taps get it too: the backend tap deletes the row, clears any
-  persisted tombstone, and writes none (`mesh/index.ts` `bindCollection`).
-- The peer's own participants (its tabs) get `EvictMsg { t: 'evict', docs:
-  {rtype, id}[] }` and evict the same documents — including any tombstone a
-  tab's own optimistic remove left. A peer accepts it only from its own
-  server.
-- Undo history is left alone; a caller that evicts something the user
-  deleted records its own undo step (see
-  [multiplayer.md](multiplayer.md#deleting-a-collab-scene)).
-- Current behaviour (inferred, not decided): a write from the deciding peer
-  that was already on its way when the subscription ended can still land
-  after the eviction and re-create that one document locally.
-- Current behaviour (inferred, not decided): `EvictMsg` reaches only the
-  tabs linked at that moment. A tab that is disconnected during the eviction
-  keeps the documents after it reconnects — the server holds neither them
-  nor a tombstone, and a snapshot does not remove what it doesn't list — and
-  its later writes to them are acked but applied nowhere. Open.
+The old eviction had two known limits: a write from the home already on its
+way when the subscription ended could re-create one document after the
+eviction, and `EvictMsg` reached only the tabs linked at that moment. Phase 4
+relays drops to every linked subscriber and runs the same rule on every
+snapshot, but neither case has a test of its own under the cache rule.
+*Inferred* from the code: a tab that is disconnected while its server forgets
+a cache, and that reconnects while that cache's author is offline (or after
+the server stopped caching it), gets no complete scope for those documents
+from its server and keeps its copy until a later snapshot or drop covers it.
 
 ## Structural writes — a subtree delete must remove descendants explicitly
 
@@ -1933,14 +2097,20 @@ nodes.onCommitted(({ op, id, doc, v }) => {
 collection as its hook (see
 [Writes that travel together](#writes-that-travel-together-tx)). The
 `scene_node` binding uses it for collab scenes: a removal of a scene root this
-server mounted, made here or by one of its tabs, ends the collab link
-(`unlinkCollabScene` in `mesh/collab.ts`) and evicts the scene
-(`tx.evict`) instead of removing it. Its `onRemoved` ends the link of a scene this server mounted whose
+server mounted, made here or by one of its tabs, is swallowed (`tx.swallow`:
+acked, not applied, nothing reaches the author), and the hook schedules
+`unlinkCollabScene` (`mesh/collab.ts`) in a microtask, after the set settles.
+The unlink ends this server's subscription to the author, and the
+unsubscribe forgets the scene here (the persistence tap deletes the rows,
+writing no tombstones) and sends this server's tabs a `DropMsg`, which also
+clears the tombstones their optimistic removes left. A re-mount subscribes
+again and the author's complete snapshot brings the current scene back (phase
+4; before it the hook called `tx.evict`). Its `onRemoved` ends the link of a scene this server mounted whose
 root was removed by its author, deferred past the send; a scene this server
 authors keeps its links when deleted, so an undo reaches its peers again. See
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene).
 
-All collections are wired identically (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`, `animation_clip`, `scheduled_animation`). A generic `(rtype, id, hlc)` tombstone table replaces the legacy `collab_tombstones`; tombstones are GC'd by age (offline peer may resurrect a deletion — accepted policy).
+All collections are wired identically (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`, `animation_clip`, `scheduled_animation`). A generic `(rtype, id, hlc)` tombstone table replaces the legacy `collab_tombstones`; tombstones are GC'd by age (offline peer may resurrect a deletion — accepted policy). Since phase 4 only documents of this server's own home get a row there; removes of cached documents (`AppliedChange.cached`, e.g. inside a mounted scene) store none, and a dropped document's stored tombstone is deleted (see [Caches follow their subscriptions](#caches-follow-their-subscriptions)).
 
 ## Frontend wiring
 

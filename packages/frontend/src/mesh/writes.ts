@@ -266,9 +266,10 @@ function cameraViewsOf(sceneId: string) {
 
 /** Remove a scene this server mounted from this project only. **Decided**
  *  (user, 2026-12-22, audit P#1): the author keeps the scene and its offer,
- *  so it can be added again under "Shared with you". Our server turns the
- *  removal into a local eviction (backend `scene_node` beforeTx); nothing of
- *  it is a document edit we could undo, so the undo step mounts the scene
+ *  so it can be added again under "Shared with you". Our server swallows the
+ *  removal and unlinks the scene (backend `scene_node` beforeTx); dropping
+ *  its cache of the scene clears it from this tab too. Nothing of it is a
+ *  document edit we could undo, so the undo step mounts the scene
  *  again from its author — who has to be online for that.
  *
  *  The scene's camera views are our own documents: our server removes them

@@ -58,10 +58,11 @@ export type {
   RosterMsg,
   SignalMsg,
   SubscribeMsg,
+  SnapshotScope,
   SubOkMsg,
   SubscriptionRequest,
   TxMsg,
-  EvictMsg,
+  DropMsg,
 } from './wire.js';
 export {
   BlobError,

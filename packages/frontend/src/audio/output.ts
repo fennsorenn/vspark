@@ -1,11 +1,14 @@
 /**
  * The project audio output, page side (@vspark/shared/audioOutput).
  *
- * A viewer or audio page says what it is with a presence document (gone with
- * the page) and plays only what the project's audio route gives it: media
- * audio, project sounds, and — in an output window — the chosen output
- * device. The editor never publishes presence; it plays only as a local
+ * A viewer or audio page says what it is with a presence document and plays
+ * only what the project's audio route gives it: media audio, project sounds,
+ * and — in an output window — the chosen output device. The editor never publishes presence; it plays only as a local
  * monitor with audio preview on.
+ *
+ * The presence document lives under the page's own home, so the page decides
+ * it; its server holds a cache of that home, which goes when the link to the
+ * page drops — so the presence is gone with the page.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useCollection, useMesh, useMeshSelector } from '@vspark/mesh-react';

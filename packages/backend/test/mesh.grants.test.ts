@@ -162,8 +162,12 @@ describe('tombstones keep their ancestry across a restart', () => {
     expect(await deleteThenRestartAndSubscribe(app, false)).toBe('deleted');
   });
 
-  it('a row without ancestry (written before migration 042) is withheld', async () => {
-    expect(await deleteThenRestartAndSubscribe(app, true)).toBe('kept');
+  // Without ancestry the tombstone can't be placed under the grant's root.
+  // Since phase 4 that does not decide the outcome here: the subscription is
+  // served by the node's home, whose snapshot is complete for its home and
+  // carries no tombstones there, so the subscriber drops the node it lacks.
+  it("a row without ancestry (written before migration 042): the home's complete snapshot drops the node all the same", async () => {
+    expect(await deleteThenRestartAndSubscribe(app, true)).toBe('deleted');
   });
 });
 

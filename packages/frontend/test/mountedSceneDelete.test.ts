@@ -1,7 +1,8 @@
 /**
  * Deleting a scene this server mounted from its author (audit P#1, decided
- * 2026-12-22): it is removed from this project only — the server turns the
- * removal into a local eviction — so its undo is not a document undo: it
+ * 2026-12-22): it is removed from this project only — the server swallows
+ * the removal, unlinks the scene and drops its cache — so its undo is not a
+ * document undo: it
  * mounts the scene again from the author and then puts back our camera
  * views of it, or says why it can't: the author is offline, no longer
  * offers it, or the re-mount does not arrive.
@@ -176,12 +177,14 @@ describe('deleting a mounted collab scene', () => {
     seedEditor({ projectId: 'p1', composeLayers: [VIEW] });
     mountedHere(true);
     await commitSceneDelete('s1');
-    // Our server removes the views with the evicted scene.
+    // Our server removes the views with the dropped scene.
     layers().remove('view1', { undo: false });
     expect(layers().get('view1')).toBeUndefined();
 
-    // The author's snapshot arrives once the mount is asked for (our server
-    // purges the old tombstones on a mount; a newer stamp stands in here).
+    // The author's snapshot arrives once the mount is asked for. (With a
+    // server, the cache drop clears the tab's tombstones of the scene; this
+    // standalone test peer is its own home and keeps them, so a newer stamp
+    // stands in here.)
     expect(nodes().replica.isTombstoned('cam')).toBe(true);
     mountCollabScene.mockImplementationOnce(() => {
       setTimeout(() => {

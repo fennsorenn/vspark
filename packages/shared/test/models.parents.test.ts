@@ -160,8 +160,8 @@ const parentOf = (name: ModelName, doc: Record<string, unknown>): Ref => {
 };
 
 describe('document parents (models.ts)', () => {
-  it('is version 2', () => {
-    expect(MODELS_VERSION).toBe(3);
+  it('is version 4', () => {
+    expect(MODELS_VERSION).toBe(4);
   });
 
   it('covers every type but node_stream', () => {
