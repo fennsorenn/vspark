@@ -18,7 +18,7 @@ is the index into that chain:
 | [plans/mesh-native-undo.md](../plans/mesh-native-undo.md) | Undo/redo as a peer primitive. |
 | [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer. |
 | [plans/mesh-store-surface.md](../plans/mesh-store-surface.md) | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a `mesh-transports` WebRTC transport (step 4, done). |
-| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)), phase 1 ([Homes and the tree](#homes-and-the-tree)), phase 2 ([Grants](#grants)), phase 3 ([Authority](#authority)), phase 4 ([Caches follow their subscriptions](#caches-follow-their-subscriptions)) and phase 5 ([Shares and mounts](#shares-and-mounts); built on `feature/mesh-home-mounts`, not committed yet) are built; phase 6 is planned, and nothing else in this document describes it as current behaviour. |
+| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)), phase 1 ([Homes and the tree](#homes-and-the-tree)), phase 2 ([Grants](#grants)), phase 3 ([Authority](#authority)), phase 4 ([Caches follow their subscriptions](#caches-follow-their-subscriptions)), phase 5 ([Shares and mounts](#shares-and-mounts)) and phase 6 ([Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree); built on `feature/mesh-home-runtime`, not committed yet) are built. |
 
 **Comments claiming a legacy path is deliberate are debt, not design.** Several
 in this area ("kept on purpose", "low value", "smoothing-aware broadcast") turned
@@ -493,12 +493,13 @@ rtype out (`const HOME = 'home'`) with the helpers `homeOf(field)`,
 `inProject(field = 'projectId')` and `either(...)`.
 
 **Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
-5 since phase 5 added `mountOf` to `scene_node`; 4 when phase 4 dropped the
-`presence` flag; test `packages/shared/test/models.parents.test.ts`):
+6 since phase 6 put writer-tree patches (`spawn` and scoped `data_field`
+with `home`) under the writer's home; 5 when phase 5 added `mountOf` to
+`scene_node`; 4 when phase 4 dropped the `presence` flag; test `packages/shared/test/models.parents.test.ts`):
 
 | under | types |
 |---|---|
-| its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
+| its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); writer-tree patches: a `spawn` or a scoped `data_field` that carries `home` (`home` is checked first, see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
 | its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import) |
 | an entity | as before: nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks |
 | its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
@@ -1247,16 +1248,18 @@ A document is **kept** whatever the snapshot says when:
   replaced `sentAt`): every change applied here (local write, op, drop) is
   noted on each leg that is not active yet (`noteTouched`), and the set
   clears when the leg becomes active. This covers relayed ops in flight and
-  an op that arrived over a direct link before the server's older snapshot;
-- *interim, until phase 6* (runtime documents in their writer's tree): a
-  runtime document this server or one of its participants wrote
-  (`authoredHere`, root stamp's node). This keeps what a collab mounting
-  server's graphs wrote inside the author's scene when the author restarts.
-  It is the one remaining exception from the old drop. Never true on a tab,
-  and never under the home of one of the server's own tabs: there the tab
-  decides, and the server's cache of its home takes the tab's snapshot as it
-  is (a presence the tab removed while the server's interest in its home was
-  getting a new leg goes).
+  an op that arrived over a direct link before the server's older snapshot.
+
+There is no runtime exception (since phase 6; before, `authoredHere` kept
+runtime documents a server or its tabs had written inside another home's
+scope). A home's complete snapshot governs everything under that home,
+runtime documents included. Runtime state a server writes about another
+home's documents is in its own tree (see [Runtime patches in the writer's
+tree](#runtime-patches-in-the-writers-tree)), so the first rule keeps it.
+Under the home of one of the server's own tabs the tab decides, and the
+server's cache of its home takes the tab's snapshot as it is (a presence the
+tab removed while the server's interest in its home was getting a new leg
+goes).
 
 A write that places a document provisionally (`placeByParent`: a create not
 applied yet, an unstored command) leaves a removed document's recorded place
@@ -1324,11 +1327,11 @@ ancestry](#tombstone-ancestry)).
 
 Known limits (descriptive):
 
-- **Not re-sent to the restarted author.** What a mounting server (or share
-  receiver with write rights) wrote in the author's scope is kept on that
-  server (`authoredHere`), but nothing sends it to the restarted author
-  again, so the author and its tabs lack it until the server writes it
-  again. Phase 6 of the plan addresses it.
+- *History:* the old "not re-sent to the restarted author" limit (runtime
+  documents a mounting server had written in the author's scope were kept
+  on the mounting server by `authoredHere`, but never sent to the restarted
+  author) is gone with phase 6: the author never holds the writer's patches,
+  so nothing needs re-sending.
 - *History:* the old "not relayed" limit (a server that dropped a collab
   author's runtime documents didn't tell its tabs) is gone: drops are relayed
   as `DropMsg`. The old "overlapping sources keep" limit is replaced by the
@@ -1347,7 +1350,7 @@ checking:
 | rtype | written by | after the server restarts, an open tab… | right? |
 |---|---|---|---|
 | `spawn` | server graphs (`spawn_clip`) | stops drawing the old copies | yes, the target case |
-| *`spawn`, `runtime_override`, `data_field`, `server_status` written by a collab mounting server or a share receiver inside the author's scope* | the mounting / receiving server's graphs (on a mounted scene's nodes) | when the **author** restarts, the mounting server keeps them (`authoredHere`); its tabs keep them; the author and its tabs lack them until rewritten | yes — **watch**: without the root-stamp check the mounting server would drop them, and `SpawnManager._endWhere` would end still-running spawns; the author side not getting them back is the "Not re-sent" limit above |
+| *writer-tree patches: a `spawn` of a mounted scene's clip (with the `runtime_override`s and `media_playback` written on its copy, which hang off the spawn) and a `data_field` scoped to a mounted node or layer* | the mounting server's own graphs (project logic, its own scenes, actions) addressing mounted content | when the **author** restarts, nothing changes: the patches are in the mounting server's home, which the author never held; when the **mounting server** restarts, its tabs drop them (its snapshot is complete for its home) | yes — the only runtime state written about another home's documents. A mounting server writes no `server_status` there (behaviors of a mounted scene run at its author: `projects/activeSql.ts` reads SQLite rows, and cached documents live in `mesh_cache`) and no `runtime_override` on a mounted real node (refused, see [runtime-overrides.md](runtime-overrides.md)) |
 | `runtime_override` | server graphs | shows the saved values until graphs override again | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source |
 | `data_field` | server graphs | loses the published fields until republished | yes — **watch**: feed templates/widgets show their empty state until the graph fires again |
 | `server_status` | server producers | loses statuses until producers publish again (capabilities come at boot) | yes; statuses of things that no longer run go away |
@@ -1358,6 +1361,63 @@ checking:
 | `plugin` | server (per loaded plugin) | loses plugin docs until the server loads its plugins again | yes; the editor loader is idempotent per version, so kinds aren't re-registered. **watch**: plugin help/locales/status may blink |
 | `plugin_catalog` | server | loses the Plugins tab rows until republished | yes |
 | `plugin_status` | plugins (server) | loses field statuses (download progress) | yes |
+
+### Runtime patches in the writer's tree
+
+Phase 6 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md). Built on
+`feature/mesh-home-runtime`, not committed yet.
+
+**Decided** (user, 2026-12-23): runtime documents a peer writes about another
+home's documents live in the writer's own tree, as a local patch merged at
+render time (principle 2: diverging views are local copies or local patch
+documents). The writer decides and keeps them; the author restarting does not
+touch them.
+
+How it is built (*inferred*, the spec's choices, refinable):
+
+- **Parent.** A patch hangs off the writer's home document: it carries
+  `home` = the writer's peer id, and its model's parent is
+  `either(homeOf('home'), …)` with `home` checked first (`spawn` and
+  `data_field` in `models.ts`). Not the mount document (one share can be
+  mounted several times, and `spawn_clip` / `set_data` have no project
+  context) and not the share document (its children resolve to the author's
+  home in `homeKey`).
+- **Target by field.** Mounted content keeps the author's ids, so a patch
+  names its target in a field: `sceneId` / `source` for a spawn, `scope` for a
+  data field. Readers merge every patch on a target whatever mount shows it;
+  two mounts of one scene show the same cached content, so they share the
+  patch.
+- **Ids.** A spawn id is a fresh `__spawn:<uuid>` either way. A data-field
+  patch is `~<writer>:<scope>:<field>` (`dataFieldPatchKey`,
+  `backend/src/mesh/runtime.ts`), so it never shares an id with the author's
+  own `<scope>:<field>` document.
+- **Kept** by the home rule (`isKept`, `homeKey === this.id`), with no
+  exception. The writer's tabs read them through the existing `tabs:*` read
+  grants rooted at `home:<server>` (`mesh/runtime.ts`, `mesh/spawns.ts`); no
+  new grant.
+- **Cleanup** is the owning manager's: when the target leaves the writer's
+  replica (the author deletes it, or the cache is dropped because the last
+  mount went, the share was withdrawn or access was lost), the collection's
+  `onCommitted` reports `op: 'remove'` (`dropped: true` for a forget) and the
+  manager ends its patches of that target (`SpawnManager` for `source` /
+  `sceneId` / `clip`; `DataChannelManager` for `scope`). When the writer
+  restarts, its runtime documents are gone, and its peers forget them from
+  its complete snapshot.
+- **Precedence.** On the writer's side a data-field patch overrides the
+  author's document for the same field (`fieldsOfScope`,
+  `frontend/src/mesh/runtime.ts`).
+- **Visibility.** Only the writer and its tabs hold the patches; the author,
+  its tabs and other mounters don't (open question Q1 in the plan).
+
+The mesh itself is unchanged by this (no wire change, `MESH_PROTOCOL` 6): a
+runtime write into another home's tree is still routed (pinned by
+`homeDecides.test.ts`, "runtime writes beside a set"), but it is a cached
+document like any other and the home's snapshot decides it. `MODELS_VERSION`
+6 refuses a link to a peer that would parent cross-home spawns and fields to
+the author. Tests: `packages/mesh/test/cacheRule.test.ts` ("runtime state in
+the writer's own tree survives the author's restart", "runtime state this
+server wrote into the home gives way to its snapshot"),
+`packages/shared/test/models.parents.test.ts`.
 
 ### Validation: one check, on the composed document
 
@@ -2546,7 +2606,7 @@ existing scene-subtree grants route them cross-type:
 | rtype | key | notes |
 |---|---|---|
 | `runtime_override` | `${targetKind}:${targetId}:${paramPath}` | one document per overridden path, so two graphs overriding different params of one node cannot clobber each other; a clear is a `remove` |
-| `data_field` | `${scope}:${field}` | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id) |
+| `data_field` | `${scope}:${field}` | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id). A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` with `home` set, under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
 | `server_status` | `${kind}:${key}` | server-authored status (`mesh/status.ts`), see below |
 | `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md) |
 | `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home (`server`). See [plugins.md](plugins.md) |

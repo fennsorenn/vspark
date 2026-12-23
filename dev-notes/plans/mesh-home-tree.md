@@ -308,7 +308,7 @@ unused. Order matters: each phase relies on the ones before it.
     snapshot's copy replace a held copy stamped newer, and forgets what the
     snapshot lacks. Kept: its own home, its pending writes (`pendingAcks`,
     `forwardedAcks`), what changed since the leg went out (`OutSub.touched`),
-    and `authoredHere` (runtime only).
+    and `authoredHere` (runtime only; removed in phase 6).
   - One local drop, `forgetDocs` (`Collection.forgetLocal` →
     `Replica.forget`): no tombstone, taps see `dropped: true`. `DropMsg`
     tells subscribers. Drops on unsubscribe, on grant withdrawal or
@@ -340,11 +340,12 @@ unused. Order matters: each phase relies on the ones before it.
     `scene_node` `beforeTx` hook uses it for a tab's delete of a mounted
     scene, then unlinks (which unsubscribes, which drops the cache). Phase 5
     (mount documents) is expected to remove it with the hook.
-  - `authoredHere` (runtime channel only): a server keeps runtime documents
+  - `authoredHere` (runtime channel only): a server kept runtime documents
     it or its tabs wrote inside another home's scope against that home's
     snapshot — never under the home of one of its own tabs (the tab's
-    snapshot decides the tab's presence). Phase 6 (runtime patches in
-    the writer's tree) removes it.
+    snapshot decides the tab's presence). Removed in phase 6 (runtime
+    patches in the writer's tree), together with the "not re-sent to the
+    restarted author" limit.
 
   *Inferred* choices made while building (refinable):
   - `DropMsg` is a generalized `EvictMsg`: any source sends it to the
@@ -494,6 +495,74 @@ unused. Order matters: each phase relies on the ones before it.
   mount document or cache root, and are merged at render time.
 - Removes: the `authoredHere` exception and the "not re-sent to the restarted author"
   limit.
+
+Built on `feature/mesh-home-runtime` (not committed yet). Docs: mesh.md
+[Runtime patches in the writer's tree](../modules/mesh.md#runtime-patches-in-the-writers-tree),
+[spawn.md](../modules/spawn.md#collab), [data-channels.md](../modules/data-channels.md),
+[runtime-overrides.md](../modules/runtime-overrides.md).
+
+- **Decided** (user, 2026-12-23): runtime documents a peer writes about another
+  home's documents live in the writer's own tree and are merged at render time as a
+  local patch (principle 2). The mounting server decides and keeps them; the author
+  restarting never drops them.
+- What was written cross-home before (inventory, verified in code): only `spawn` of a
+  mounted clip (with the `runtime_override`s and `media_playback` on its copy, which
+  hang off the spawn) and `data_field` scoped to a mounted node or layer. Behaviors and
+  logic of a mounted scene run at its author (they read SQLite rows, and cached
+  documents live in `mesh_cache`), so no `server_status` is written cross-home.
+  Overrides on mounted real nodes are refused (`_resolveSceneId` reads SQLite).
+  `sound_cue` was already rewritten into the receiver's projects. Tabs write no
+  runtime documents about another home.
+- Mesh: `authoredHere` and `isRuntime` deleted; `handleSubOk` keeps by `isKept` and
+  `touched` only, so a home's complete snapshot governs everything under it. No wire
+  change, `MESH_PROTOCOL` stays 6. A runtime write into another home's tree is still
+  routed by the mesh (`homeDecides.test.ts`), but is now a cached document like any
+  other.
+- Shared: `spawn.parent` and `data_field.parent` are `either(homeOf('home'), …)`,
+  `home` checked first; `SpawnDoc.home`; `MODELS_VERSION` 6.
+- Backend: `SpawnManager.spawn` sets `home` when the scene is not its own home;
+  `DataChannelManager` writes `~<writer>:<scope>:<field>` patches with `home` for
+  mounted scopes, removes them when the target leaves the replica (`init()` taps
+  `scene_node` / `compose_layer` removes), and `clear` / `clearAll` touch only its
+  own documents. Frontend: `useDataFields` merges a patch over the author's field
+  (`fieldsOfScope`).
+- Tests: `cacheRule.test.ts` (the interim keep test now expects the home's snapshot
+  to drop it; a new test pins that a patch in the writer's own tree survives the
+  author's restart — it would also pass on the old code, since the writer's own home
+  was always kept), `models.parents.test.ts`, backend
+  `mesh.runtimePatches.test.ts`, frontend `dataFields.patch.test.ts`.
+
+*Inferred* choices made while building (refinable):
+- A patch hangs off the writer's **home**, not its mount document or share document:
+  a share's children resolve to the author's home, one share can be mounted several
+  times, and `spawn_clip` / `set_data` have no project context. Readers merge every
+  patch on a target whatever mount shows it.
+- A patch names its target by field (`sceneId` / `source` for a spawn, `scope` for a
+  data field); data-field patch id `~<writer>:<scope>:<field>`.
+- Cleanup is the owning manager's, from the `onCommitted` remove (including
+  `dropped` forgets) of the target; the writer's restart ends them through the
+  ordinary home rule.
+- No migration: runtime documents are not persisted; an old cross-home runtime
+  document restored from `mesh_cache` is dropped by the author's next complete
+  snapshot.
+
+Open questions from phase 6, for the user:
+- Q1 (important): before phase 6 the author (its server, tabs, OBS sources) and other
+  mounters saw a collaborator's spawns and scoped data fields, because they sat in the
+  author's tree. Now only the writer and its tabs see them, unless the author caches
+  the writer's patch tree (a reverse share: the writer grants the author read on its
+  patches and the author subscribes without a mount, which `reconcileShare` does not
+  do today). No test or e2e pins the old visibility. Chosen for now: writer side
+  only, no reverse share. Should the author see them?
+- Q2: patch parent = the writer's home, merged on every mount of the target (chosen),
+  or the mount document (per-mount patches; needs a project context in
+  `spawn_clip` / `set_data` and cleanup when a mount is deleted)?
+- Q3: should graphs be able to override params of a mounted real node (refused
+  today)? It would be a writer-tree `runtime_override` with id
+  `~<writer>:<kind>:<target>:<path>` plus merged readers. Not built.
+- Q4: `media_playback` / `clip_playback` on mounted content stay committed shared
+  transport, decided and persisted by the author (chosen), rather than per-writer
+  patches. Fine?
 
 ### 7. Offline queue (placeholder, not in this plan)
 

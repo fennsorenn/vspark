@@ -119,9 +119,16 @@ export interface DataFieldDoc {
    *  without a database lookup. `null` for the global scope, which belongs to
    *  no entity. */
   scopeKind: 'scene_node' | 'compose_layer' | null;
-  /** The writing server's peer id, on global-scope fields (scope ''): they
-   *  hang off that server's home document. Absent on scoped fields. */
+  /** The writing server's peer id. Set on global-scope fields (scope ''),
+   *  and on writer-tree patches: a field this server publishes into a scope
+   *  of another home's entity (a mounted scene's node or layer), keyed by
+   *  {@link dataFieldPatchKey}. Both hang off that server's home document.
+   *  Absent on fields scoped to our own entities. */
   home?: string;
+  /** Set on a patch written by `seed` (a declared field's placeholder,
+   *  before the first publish). Readers rank it below the author's field;
+   *  the first real publish rewrites the patch without it. */
+  seeded?: true;
   field: string;
   value: unknown;
   [k: string]: unknown;
@@ -129,6 +136,15 @@ export interface DataFieldDoc {
 
 export const dataFieldKey = (scope: string, field: string): string =>
   `${scope}:${field}`;
+
+/** A writer-tree patch of a field scoped to another home's entity
+ *  (mesh-home-tree.md phase 6): one per (writer, scope, field), so it never
+ *  shares an id with the author's own field document. Inferred scheme. */
+export const dataFieldPatchKey = (
+  writer: string,
+  scope: string,
+  field: string
+): string => `~${writer}:${scope}:${field}`;
 
 /** Split a data-field key. The scope may be empty (global). */
 export function parseDataFieldKey(
@@ -141,7 +157,8 @@ export function parseDataFieldKey(
 
 /** Containment: a scoped field hangs off the entity it is scoped to, so a
  *  share/collab subtree grant carries it. A global field belongs to no entity
- *  and hangs off the writing server's home (its `home` field); it reaches
+ *  and hangs off the writing server's home (its `home` field); so does a
+ *  writer-tree patch (a field scoped to another home's entity). Both reach
  *  our tabs through the grant rooted at that home. Declared in `@vspark/shared/models`. */
 export const dataFieldParent = MODELS.data_field.parent;
 
@@ -231,12 +248,7 @@ export function relayCollaboratorCues(
     const { sceneId, ...cue } = doc;
     for (const projectId of mountProjects(sceneId, c.origin)) {
       const id = soundCueId(projectId);
-      col.set(
-        id,
-        '',
-        { ...cue, id, projectId },
-        { channel: CONTROL_CHANNEL }
-      );
+      col.set(id, '', { ...cue, id, projectId }, { channel: CONTROL_CHANNEL });
     }
   });
 }

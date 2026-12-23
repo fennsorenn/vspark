@@ -7,8 +7,10 @@
  *   home is current (SnapshotScope), is complete for its scope: what the
  *   receiver holds there and the snapshot lacks is forgotten, no delete
  *   record, and so are the receiver's tombstones. Kept: the receiver's own
- *   home, its pending writes, what changed since the subscription went out,
- *   and runtime state this server wrote (interim, until phase 6).
+ *   home, its pending writes, and what changed since the subscription went
+ *   out. Runtime state a server writes about another home's documents lives
+ *   in its own home (phase 6), so the home's snapshot has no runtime
+ *   exception.
  * - A direct link (tab to tab) vouches only for the sending tab's home.
  * - Unsubscribing or losing a grant forgets what nothing else covers.
  * - What a server forgets it tells its subscribers (DropMsg).
@@ -41,6 +43,8 @@ interface Doc {
   x?: number;
   p?: string;
   home?: string;
+  /** Names another document by id (a writer-tree patch's target). */
+  ref?: string;
 }
 
 const parent = (d: Doc) =>
@@ -293,16 +297,41 @@ describe('a complete snapshot (from the home)', () => {
     }
   });
 
-  it('keeps runtime state this server wrote into the home (interim, until phase 6)', async () => {
+  it('runtime state this server wrote into the home gives way to its snapshot', async () => {
     const x = await topology();
     try {
       x.live(x.b).create({ id: 'ours', x: 1 });
       x.live(x.a).create({ id: 'theirs', x: 1 });
       await x.flush();
       expect(x.live(x.a).get('ours')).toMatchObject({ x: 1 });
-      await x.restartA();
-      expect(x.live(x.b).get('ours')).toMatchObject({ x: 1 });
+      await x.restartA(); // A's runtime state is gone, B's write in A's home too
+      expect(x.live(x.b).get('ours')).toBeUndefined();
       expect(x.live(x.b).get('theirs')).toBeUndefined();
+    } finally {
+      x.close();
+    }
+  });
+
+  it("runtime state in the writer's own tree survives the author's restart", async () => {
+    const x = await topology({ withT: true });
+    try {
+      x.note(x.a).create({ id: 'target', x: 1 });
+      await x.flush();
+      // B's patch about A's document: in B's home, naming the target by id.
+      x.live(x.b).create({ id: '~B:target', home: 'B', ref: 'target', x: 2 });
+      await x.flush();
+      expect(x.live(x.t).get('~B:target')).toMatchObject({ ref: 'target' });
+      expect(x.live(x.a).get('~B:target')).toBeUndefined();
+
+      await x.restartA((a) =>
+        a.collection<Doc>('note').create({ id: 'target', x: 1 })
+      );
+      for (const p of [x.b, x.t])
+        expect(x.live(p).get('~B:target')).toMatchObject({
+          x: 2,
+          ref: 'target',
+        });
+      expect(x.note(x.b).get('target')).toMatchObject({ x: 1 });
     } finally {
       x.close();
     }

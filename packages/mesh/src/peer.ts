@@ -3623,9 +3623,7 @@ export class MeshPeer implements PeerCore {
     const inside = (col: AnyCollection, id: string): boolean =>
       scopes.length > 0 && this.inScopes(col.rtype, id, scopes);
     const kept = (col: AnyCollection, id: string): boolean =>
-      this.isKept(col, id, pending) ||
-      touched.has(`${col.rtype}\0${id}`) ||
-      (this.isRuntime(col) && this.authoredHere(col, id));
+      this.isKept(col, id, pending) || touched.has(`${col.rtype}\0${id}`);
 
     // 1. Our tombstones inside a complete scope: the snapshot answers for
     //    those documents, so their delete records go (a cache keeps none
@@ -3793,9 +3791,10 @@ export class MeshPeer implements PeerCore {
   // Kept whatever a snapshot or a drop says (isKept): this peer's own home,
   // its pending writes (an ack awaited, here or for a writer we forwarded
   // for). A snapshot also keeps what changed here since its subscription
-  // went out (OutSub.touched), and runtime documents this server or its
-  // participants wrote (authoredHere) — *interim*: until runtime state sits
-  // in its writer's tree (dev-notes/plans/mesh-home-tree.md, phase 6).
+  // went out (OutSub.touched). Runtime documents a server writes about
+  // another home's documents live in its own tree (mesh-home-tree.md,
+  // phase 6), so a home's complete snapshot governs everything under that
+  // home, runtime documents included.
 
   /** The parts of the snapshot this peer has it answer for: a home's whole
    *  tree only from that home itself, a cached subtree from whoever caches
@@ -3878,14 +3877,6 @@ export class MeshPeer implements PeerCore {
   ): boolean {
     if (pending.has(`${col.rtype}\0${id}`)) return true;
     return this.homeKey(col.rtype, id) === this.id;
-  }
-
-  /** Runtime state: a retained channel without authority acks. */
-  private isRuntime(col: AnyCollection): boolean {
-    const props = col.retainedChannel
-      ? this.channels.get(col.retainedChannel)
-      : undefined;
-    return !!props?.retained && !props.ack;
   }
 
   /** Is our copy of snapshot document `d` stamped newer than the snapshot's? */
@@ -4057,32 +4048,6 @@ export class MeshPeer implements PeerCore {
                 )
             ),
     });
-  }
-
-  /** Did this server, or one of its own participants, write (col, id)? Its
-   *  root stamp says who created (or last replaced) it. Runtime state lives
-   *  as long as its writer runs, so whatever the source we read from says,
-   *  and whoever decides writes to it — a collab author that granted us a
-   *  write on its scene decides the runtime state our graphs write there —
-   *  our own copy stands against a snapshot (*interim*, see the caches
-   *  section). Never true on a participant (a tab): its server holds what it
-   *  wrote, and a tab write in flight is kept by OutSub.touched. */
-  private authoredHere(col: AnyCollection, id: string): boolean {
-    if (this.upstream) return false;
-    // Under one of our own tabs' homes the tab decides, and its snapshot is
-    // its state (a presence it removed while our interest in its home was
-    // getting a new leg goes): nothing of ours to keep there.
-    const home = this.homeKey(col.rtype, id);
-    if (
-      home !== undefined &&
-      isClientParticipant(home) &&
-      participantServer(home) === this.id
-    )
-      return false;
-    const n = col.replica.rootStamp(id)?.n;
-    return (
-      n !== undefined && (n === this.id || participantServer(n) === this.id)
-    );
   }
 
   // --- acks --------------------------------------------------------------------------------

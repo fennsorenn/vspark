@@ -27,8 +27,8 @@ import {
   type SpawnDoc,
   type SpawnKind,
 } from '@vspark/shared/spawn';
-import { getMeshCollection } from '../mesh/index.js';
-import { RUNTIME_CHANNEL } from '../mesh/runtime.js';
+import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
+import { RUNTIME_CHANNEL, runtimeHome } from '../mesh/runtime.js';
 import { spawnCollection } from '../mesh/spawns.js';
 import { onClipStopped, onSweep } from '../track_clips/lifecycle.js';
 import { runtimeOverrideManager } from '../runtime_overrides/manager.js';
@@ -120,6 +120,13 @@ export class SpawnManager {
     const duration = typeof clip.duration === 'number' ? clip.duration : 0;
     const startedAt = Date.now();
     const loop = clip.loop === true;
+    // A copy of another home's content (a mounted scene's clip) is a
+    // writer-tree patch: it hangs off this server's home rather than the
+    // source's scene, so this server decides and keeps it (mesh-home-tree.md
+    // phase 6). Without a mesh peer it is treated as our own, as before.
+    const peer = getMeshPeer();
+    const home =
+      peer && !peer.isOwnHome(kind, placed.sceneId) ? runtimeHome() : null;
     const doc: SpawnDoc = {
       id,
       kind,
@@ -131,6 +138,7 @@ export class SpawnManager {
       // A looping clip without a timeout runs until it is stopped (spawn.md).
       endsAt: spawnEndsAt(startedAt, { duration, loop }, opts.timeout),
       loop,
+      ...(home ? { home } : {}),
     };
     // `set_*_param` writes against the copy during the same event chain find
     // its scene without a database row.

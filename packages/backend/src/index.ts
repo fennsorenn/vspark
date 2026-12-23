@@ -367,6 +367,9 @@ async function start() {
   // needs no wiring: each published field is a retained mesh document, so one
   // write reaches local tabs, collab peers and object-share subscribers.
   // See dev-notes/modules/data-channels.md.
+  // `init` taps removals of nodes and layers: a field it published into a
+  // mounted scene's entity (a writer-tree patch) ends with that entity.
+  dataChannelManager.init();
 
   // Spawn manager — spawned copies as runtime `spawn` documents. Ends them at
   // their end time (the clip lifecycle's sweep) and when their source goes.

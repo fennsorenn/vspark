@@ -84,7 +84,11 @@ const CASES: Record<
     [{ id: 'o', targetKind: 'scene_node', targetId: 'n1' }, node('n1')],
     [{ id: 'o', targetKind: 'compose_layer', targetId: 'l1' }, layer('l1')],
   ],
-  spawn: [[{ id: 'sp', kind: 'scene_node', sceneId: 'r' }, node('r')]],
+  spawn: [
+    [{ id: 'sp', kind: 'scene_node', sceneId: 'r' }, node('r')],
+    // Of another home's content: a patch in the writer's tree.
+    [{ id: 'sp', kind: 'scene_node', sceneId: 'r', home: 'S' }, home('S')],
+  ],
   data_field: [
     [
       { id: 'n1:f', scope: 'n1', scopeKind: 'scene_node', field: 'f' },
@@ -92,6 +96,17 @@ const CASES: Record<
     ],
     [
       { id: ':f', scope: '', scopeKind: null, field: 'f', home: 'S' },
+      home('S'),
+    ],
+    // Scoped to another home's entity: a patch in the writer's tree.
+    [
+      {
+        id: '~S:n1:f',
+        scope: 'n1',
+        scopeKind: 'scene_node',
+        field: 'f',
+        home: 'S',
+      },
       home('S'),
     ],
   ],
@@ -165,8 +180,8 @@ const parentOf = (name: ModelName, doc: Record<string, unknown>): Ref => {
 };
 
 describe('document parents (models.ts)', () => {
-  it('is version 5', () => {
-    expect(MODELS_VERSION).toBe(5);
+  it('is version 6', () => {
+    expect(MODELS_VERSION).toBe(6);
   });
 
   it('covers every type but node_stream', () => {

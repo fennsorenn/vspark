@@ -24,13 +24,45 @@ export interface OverrideDoc {
   value: number | string | boolean;
 }
 
-interface DataFieldDoc {
+export interface DataFieldDoc {
   id: string;
   scope: string;
   field: string;
   value: unknown;
-  /** The server's home, for a global (unscoped) field. */
+  /** The writing server's home. On a global (unscoped) field it is that
+   *  field's parent; on a scoped field it marks a writer-tree patch: a
+   *  server's field about another home's entity, kept in its own tree and
+   *  laid over the author's field of the same name. */
   home?: string;
+  /** A patch written as a declared field's placeholder before its first
+   *  publish: it ranks below the author's field of the same name. */
+  seeded?: true;
+}
+
+/** A writer-tree patch: a scoped field a server wrote into its own home about
+ *  another home's entity (global fields carry `home` too, but are not
+ *  patches). */
+const isPatch = (d: DataFieldDoc): boolean =>
+  d.home !== undefined && d.scope !== '';
+
+/** The fields published to `scope`, by field name; undefined when none. A
+ *  writer-tree patch wins over the author's document for the same field,
+ *  except a seeded (placeholder) patch, which the author's document beats. */
+export function fieldsOfScope(
+  docs: readonly DataFieldDoc[],
+  scope: string
+): Record<string, unknown> | undefined {
+  const mine = docs.filter((d) => d.scope === scope);
+  if (!mine.length) return undefined;
+  // Seeded patches, then non-patches, then patches: the later entry wins in
+  // fromEntries.
+  const seeded = (d: DataFieldDoc): boolean => isPatch(d) && !!d.seeded;
+  const ordered = [
+    ...mine.filter(seeded),
+    ...mine.filter((d) => !isPatch(d)),
+    ...mine.filter((d) => isPatch(d) && !d.seeded),
+  ];
+  return Object.fromEntries(ordered.map((d) => [d.field, d.value]));
 }
 
 export interface StatusDoc {
@@ -194,12 +226,7 @@ export function useDataFields(
   // first scope when `scope` changes (a colour source whose layer loads
   // after it mounts).
   const all = useMeshAll(useCollection<DataFieldDoc>('data_field'));
-  return useMemo(() => {
-    const mine = all.filter((d) => d.scope === scope);
-    return mine.length
-      ? Object.fromEntries(mine.map((d) => [d.field, d.value]))
-      : undefined;
-  }, [all, scope]);
+  return useMemo(() => fieldsOfScope(all, scope), [all, scope]);
 }
 
 /** The data-field scope of a whole project: fields published there (e.g. by

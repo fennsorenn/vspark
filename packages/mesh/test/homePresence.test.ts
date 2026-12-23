@@ -208,8 +208,7 @@ describe('presence on the home document', () => {
     // linked (the server opens another retained type the home grant names:
     // unsubscribe, then subscribe again). T removes its presence between
     // the two: no op reaches the server, so only T's complete snapshot can
-    // say it is gone — the server's "authored here" keep for runtime state
-    // does not hold against the document's own home.
+    // say it is gone: the document's own home's snapshot decides.
     const models: Record<string, ModelDecl<any>> = {
       ...MODELS,
       vq: { channels: ['runtime'], parent: (d: Vp) => home(d.id.slice(3)) },

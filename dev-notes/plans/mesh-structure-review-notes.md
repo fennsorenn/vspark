@@ -153,6 +153,11 @@ several-user bug answered one of those questions in its own place:
 - **Decided** (user, 2026-12-23, accepting this session's suggestion): runtime state a peer
   writes about another home's documents lives in the writer's own tree, as a local patch
   merged at render time (principle 2). Removes the `authoredHere` exception.
+- **Decided for now, flagged for review** (user, 2026-12-23, during phase 6): a
+  collaborator's runtime patches (spawns, data fields on a mounted scene) are seen by the
+  writer and its tabs only; the author no longer sees them in its editor, OBS sources or
+  viewers. The alternative — the writer sharing its patch tree back to the author (a
+  reverse share, merged at render time) — is to be reviewed.
 
 ### Writes and checks
 

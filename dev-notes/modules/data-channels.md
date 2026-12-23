@@ -92,9 +92,49 @@ parent without a database lookup: a scoped field hangs off its entity (and so
 rides existing subtree grants to collab peers and object-share subscribers), a
 GLOBAL field (scope `''`) carries `home` (the publishing server's peer id) and
 hangs off that server's home document (see
-[mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); no grant is rooted at a
-home yet, so in practice it reaches subscribers by rtype. The `_share_datachannel` envelope and the collab `runtime_control` tap
+[mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); this server's tabs read it
+through the `tabs:data_field` grant rooted at that home (`mesh/runtime.ts`). The `_share_datachannel` envelope and the collab `runtime_control` tap
 are deleted.
+
+**Fields scoped to another home's entity** (phase 6 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md); **Decided**, user,
+2026-12-23: runtime state a server writes about another home's documents lives
+in the writer's own tree). When a mounting server's graphs `set_data` on a
+mounted node or layer, `DataChannelManager` writes a writer-tree patch instead
+of the plain document (the scheme below is *inferred*, refinable):
+
+- **Id** `~<writer>:<scope>:<field>` (`dataFieldPatchKey` in
+  `backend/src/mesh/runtime.ts`), so it never shares an id with the author's
+  own `<scope>:<field>` document (before phase 6 the two clobbered each other
+  by LWW).
+- **Parent** the writer's home: the patch carries `home` (the writer's peer
+  id) as well as `scope` and `scopeKind`, and the model checks `home` first
+  (`either(homeOf('home'), scopedTo('scopeKind', 'scope'))`). The writer
+  decides and keeps it; its tabs read it through the `tabs:data_field` grant
+  rooted at its home.
+- **Cross-home test** (`_crossHome`): a non-empty scope whose kind is known
+  and that `peer.isOwnHome` says is not ours. Project scopes are never
+  cross-home.
+- **Precedence** on the writer's side: `useDataFields(scope)` merges a patch
+  over the author's document for the same field (`fieldsOfScope` in
+  `frontend/src/mesh/runtime.ts`). `seed` skips a field when either the patch
+  or the author's document exists. A patch `seed` does write is marked
+  `seeded: true` (a placeholder); `fieldsOfScope` ranks it below the author's
+  document, so a value the author publishes later still shows. The first
+  `set` rewrites the patch without the mark, and from then on it wins.
+- **Scope kind cache**: `_scopeKind` caches only hits. A scope not yet in the
+  replica (a scene mounted after `set_data` bound) is looked up again on the
+  next write, so it is not written under the author's id once it arrives.
+- **Clear** removes only this server's patches of a mounted scope; `clearAll`
+  removes only documents of this server's home, never cached ones.
+- **Cleanup**: when the target entity leaves the writer's replica (the author
+  deletes it, or the cache is dropped), the `scene_node` / `compose_layer`
+  `onCommitted` remove tap removes this server's patches of that scope and
+  forgets its cached scope kind. When the writer restarts, its patches are
+  gone everywhere (its complete snapshot).
+- **Visibility**: the author, its tabs and other mounters don't hold the
+  patch and don't show it (open question Q1 in the plan).
+
 
 **Scoping model:** the original Phase-3 bus addressed by a single flat channel
 name. It was reshaped (still pre-merge) so a `set_data` node exposes multiple

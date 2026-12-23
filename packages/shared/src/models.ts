@@ -23,7 +23,7 @@ import { viewerPresenceHome } from './audioOutput.js';
  *  parent, a channel, a document shape another peer relies on — would be
  *  misread by a peer running the previous version. Peers upgrade together
  *  (dev-notes/plans/mesh-home-tree.md, design point 3). */
-export const MODELS_VERSION = 5;
+export const MODELS_VERSION = 6;
 
 type Dto = Record<string, unknown>;
 type ParentRef = { rtype: string; id: string } | null;
@@ -214,20 +214,27 @@ export const MODELS = {
     parent: scopedTo('targetKind', 'targetId'),
   },
   // A spawned copy (@vspark/shared/spawn): written by the server whose graph
-  // spawned it, gone when it ends and on that server's restart. It hangs off
-  // its source's scene (a scene root node or a compose scene), so a collab
-  // grant on the scene carries it; a runtime override on the copy hangs off
-  // the spawn by its id. startedAt / endsAt are on the writer's clock.
+  // spawned it, gone when it ends and on that server's restart. A spawn of
+  // the writer's own content hangs off its source's scene (a scene root node
+  // or a compose scene), so a collab grant on the scene carries it. A spawn of
+  // another home's content (a mounted scene's clip) carries `home` = its
+  // writer and hangs off the writer's home: a writer-tree patch
+  // (dev-notes/plans/mesh-home-tree.md, phase 6). A runtime override on the
+  // copy hangs off the spawn by its id. startedAt / endsAt are on the
+  // writer's clock.
   spawn: {
     channels: [RUNTIME],
-    parent: scopedTo('kind', 'sceneId'),
+    parent: either(homeOf('home'), scopedTo('kind', 'sceneId')),
     clockFields: ['startedAt', 'endsAt'],
   },
-  // A data field scoped to an entity hangs off it; a global one (scope '')
-  // hangs off the home of the server that publishes it (`home`).
+  // A data field scoped to an entity of the writer's own home hangs off it;
+  // a global one (scope '') hangs off the home of the server that publishes
+  // it (`home`). A field scoped to another home's entity (a mounted scene's
+  // node or layer) carries both the scope and `home` = its writer, and hangs
+  // off the writer's home: a writer-tree patch (mesh-home-tree.md, phase 6).
   data_field: {
     channels: [RUNTIME],
-    parent: either(scopedTo('scopeKind', 'scope'), homeOf('home')),
+    parent: either(homeOf('home'), scopedTo('scopeKind', 'scope')),
   },
   // A video/audio entity's shared playback state (@vspark/shared/
   // mediaPlayback), hanging off the entity; the backend writes it, every

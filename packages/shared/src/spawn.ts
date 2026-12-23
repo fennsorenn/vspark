@@ -38,8 +38,14 @@ export interface SpawnDoc {
   /** The track clip (owned by `source`) that runs on the copy. */
   clip: string;
   /** The source's scene (a scene root node, or a compose scene layer): the
-   *  spawn's containment parent, so a collab grant on the scene carries it. */
+   *  spawn's containment parent unless `home` is set, so a collab grant on
+   *  the scene carries it. */
   sceneId: string;
+  /** Set when the source is another home's (a mounted scene's) content: the
+   *  writing server's peer id. The spawn then hangs off the writer's home,
+   *  not the source's scene (a writer-tree patch, mesh-home-tree.md phase 6).
+   *  `sceneId` still names the source's scene. */
+  home?: string;
   /** Fields laid over the source document: plain objects merge key by key,
    *  everything else replaces. */
   overrides: Record<string, unknown>;
