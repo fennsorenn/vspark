@@ -23,6 +23,8 @@ export type {
   Selector,
   TxOp,
   TxVerdict,
+  TxView,
+  ValidateContext,
   WriteHandle,
   WriteOpts,
   WriteOutcome,

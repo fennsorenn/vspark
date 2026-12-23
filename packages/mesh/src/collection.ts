@@ -56,6 +56,18 @@ export interface ValidateContext<T> {
   origin: string;
   /** The committed document before this write, if this peer held one. */
   prev: T | undefined;
+  /** Set while a tx is checked: what the earlier ops of the same set leave
+   *  behind, for any document. `{ doc }` when an earlier op wrote it (`doc`
+   *  undefined: removed); undefined when no earlier op touched it. A check
+   *  that looks up another document (say, the node a behavior belongs to)
+   *  asks here first, because nothing of the set is applied while it is
+   *  checked. */
+  tx?: TxView;
+}
+
+/** What the earlier ops of a tx leave behind (see {@link ValidateContext.tx}). */
+export interface TxView {
+  get(rtype: string, id: string): { doc: unknown } | undefined;
 }
 
 /** What every peer knows about a document type: declared once, shared by all
@@ -486,10 +498,11 @@ export class Collection<T extends object> {
     doc: unknown,
     origin: string,
     id: string,
-    prev: T | undefined = this.replica.raw(id)
+    prev: T | undefined = this.replica.raw(id),
+    tx?: TxView
   ): T {
     return this.cfg.validate
-      ? this.cfg.validate(doc, { origin, prev })
+      ? this.cfg.validate(doc, tx ? { origin, prev, tx } : { origin, prev })
       : (doc as T);
   }
 

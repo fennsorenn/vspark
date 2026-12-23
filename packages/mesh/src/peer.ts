@@ -40,6 +40,7 @@ import {
   type PeerCore,
   type RequestOutcome,
   type TxOp,
+  type TxView,
   type WriteHandle,
   type WriteOutcome,
 } from './collection.js';
@@ -1371,7 +1372,7 @@ export class MeshPeer implements PeerCore {
     origin: string,
     /** The document to compose onto, when it isn't the replica's (a tx
      *  checks each op against what the ops before it leave behind). */
-    base?: { doc: unknown }
+    base?: { doc: unknown; tx?: TxView }
   ): { data: unknown; corrected: boolean } | undefined {
     if (!col.cfg.validate) return undefined;
     const cur = base ? base.doc : col.replica.raw(id);
@@ -1381,7 +1382,8 @@ export class MeshPeer implements PeerCore {
       candidate,
       origin,
       id,
-      cur as Record<string, unknown> | undefined
+      cur as Record<string, unknown> | undefined,
+      base?.tx
     );
     if (deepEqual(validated, candidate))
       return { data: op === 'upsert' ? validated : data, corrected: false };
@@ -2287,6 +2289,13 @@ export class MeshPeer implements PeerCore {
     if (!items.length) return;
     // The documents as the ops checked so far leave them (undefined: removed).
     const staged = new Map<string, unknown>();
+    // Checks that look up another document see the set's earlier ops too.
+    const txView: TxView = {
+      get: (rtype, id) => {
+        const k = `${rtype}\0${id}`;
+        return staged.has(k) ? { doc: staged.get(k) } : undefined;
+      },
+    };
     const provisional: string[] = [];
     // Place a create by the parent it declares, so subtree grants match it
     // (and the ops after it that sit under it).
@@ -2341,7 +2350,7 @@ export class MeshPeer implements PeerCore {
             env.path,
             env.data,
             env.origin,
-            { doc: cur }
+            { doc: cur, tx: txView }
           );
           if (checked) {
             data = checked.data;

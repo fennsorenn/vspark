@@ -33,6 +33,7 @@ import {
   type HLC,
   type MeshPeer,
   type CollectionConfig,
+  type TxView,
 } from '@vspark/mesh';
 import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -142,7 +143,10 @@ interface RtypeBinding {
    *  the write is nacked and rolled back on its author. Return a different
    *  document to correct it. `origin` is the participant the write came from
    *  (our own id for local writes). */
-  validate?: (data: unknown, ctx: { origin: string; prev?: Dto }) => Dto;
+  validate?: (
+    data: unknown,
+    ctx: { origin: string; prev?: Dto; tx?: TxView }
+  ) => Dto;
   /** Whether a committed doc belongs to THIS server's data (persist it) or is
    *  a remote projection riding a placed-object subscription (replica-only:
    *  fans out to our tabs, never touches SQLite). §9 step D. */
@@ -282,7 +286,7 @@ const BINDINGS: RtypeBinding[] = [
     // local path in the interim (so a converged _shared URL isn't clobbered),
     // and a node with no prior path takes the owner path verbatim until the
     // follow-up corrects it.
-    validate: (data, { origin: originId, prev }) => {
+    validate: (data, { origin: originId, prev, tx }) => {
       let d = { ...(data as Dto) };
       // Composite parts stay in their container, whoever writes (see
       // composites/guard.ts).
@@ -295,7 +299,7 @@ const BINDINGS: RtypeBinding[] = [
       // rolls its optimistic copy back. Collab peers are servers, not
       // clients, and their docs are re-scoped below rather than validated
       // against our data.
-      if (isClientParticipant(originId)) d = guardClientSceneNode(d);
+      if (isClientParticipant(originId)) d = guardClientSceneNode(d, tx);
       const rootId =
         typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
       if (!rootId) return d;
@@ -355,9 +359,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author behaviors directly now, so the route's owner check runs here
     // — and it matters more than for effects, because a committed behavior doc
     // makes the onCommitted tap instantiate its signal graph.
-    validate: (data, { origin }) =>
+    validate: (data, { origin, tx }) =>
       isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'behavior')
+        ? guardClientNodeChild(data as Dto, 'behavior', tx)
         : (data as Dto),
     table: 'behaviors',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -368,9 +372,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author effects directly now, so the route's owner check has to run
     // here too — see guardClientNodeChild. Collab peers are servers, not
     // clients, and their docs are gated by `persists` instead.
-    validate: (data, { origin }) =>
+    validate: (data, { origin, tx }) =>
       isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'camera_effect')
+        ? guardClientNodeChild(data as Dto, 'camera_effect', tx)
         : (data as Dto),
     table: 'camera_effects',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -385,9 +389,9 @@ const BINDINGS: RtypeBinding[] = [
     // re-derived here instead. Collab peers are servers, not clients. A feed
     // layer's template/css must compile whoever wrote it: refusing it nacks
     // the write instead of storing markup that renders nothing.
-    validate: (data, { origin, prev }) => {
+    validate: (data, { origin, prev, tx }) => {
       const d = isClientParticipant(origin)
-        ? guardClientComposeLayer({ ...(data as Dto) })
+        ? guardClientComposeLayer({ ...(data as Dto) }, tx)
         : (data as Dto);
       guardPartMove('compose_layer', d, prev, (id) =>
         COLLECTIONS.get('compose_layer')?.get(id)

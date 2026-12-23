@@ -334,6 +334,94 @@ describe('tx: a batch travels as one message', () => {
   });
 });
 
+describe('tx: checks see the earlier ops of the set (ValidateContext.tx)', () => {
+  /** S refuses a child whose parent it doesn't hold, the way a server check
+   *  looks up another document; within a tx it asks the set first. */
+  async function guarded() {
+    const lb = createLoopbackPair('S', 'S#a');
+    const s = createMeshPeer({
+      identity: { peerId: 'S' },
+      transports: [lb.a],
+      ackTimeoutMs: 500,
+    });
+    const a = createMeshPeer({
+      identity: { peerId: 'S#a' },
+      transports: [lb.b],
+      ackTimeoutMs: 500,
+    });
+    const seen: ({ doc: unknown } | undefined)[] = [];
+    const sDocs: { get(id: string): Doc | undefined } = s.collection<Doc>(
+      'doc',
+      {
+        parent,
+        validate: (doc, ctx) => {
+          const d = doc as Doc;
+          if (!d.p) return d;
+          const staged = ctx.tx?.get('doc', d.p);
+          seen.push(staged);
+          const parentThere = staged
+            ? staged.doc !== undefined
+            : !!sDocs.get(d.p);
+          if (!parentThere) throw new Error(`parent ${d.p} not found`);
+          return d;
+        },
+      }
+    );
+    const aDocs = a.collection<Doc>('doc', { parent });
+    s.grants.grant(everything('S'));
+    const flush = async () => {
+      for (let i = 0; i < 8; i++) await lb.flush();
+    };
+    await flush();
+    void a.subscribe(subAll);
+    await flush();
+    return { s, a, sDocs, aDocs, seen, flush };
+  }
+
+  it('a child whose parent an earlier op creates is accepted', async () => {
+    const t = await guarded();
+    const out = await settle(
+      t.a.batch(() => [
+        t.aDocs.create({ id: 'r', name: 'root' }),
+        t.aDocs.create({ id: 'c', p: 'r', name: 'child' }),
+      ]),
+      t.flush
+    );
+    expect(out.map((o) => o.status)).toEqual(['acked', 'acked']);
+    expect(t.seen[0]).toEqual({ doc: { id: 'r', name: 'root' } });
+    expect(t.sDocs.get('c')).toBeDefined();
+  });
+
+  it('a child whose parent an earlier op removes is refused, with the set', async () => {
+    const t = await guarded();
+    await settle([t.aDocs.create({ id: 'r', name: 'root' })], t.flush);
+    const out = await settle(
+      t.a.batch(() => [
+        t.aDocs.remove('r'),
+        t.aDocs.create({ id: 'c', p: 'r', name: 'child' }),
+      ]),
+      t.flush
+    );
+    expect(out.every((o) => o.status === 'rejected')).toBe(true);
+    expect(t.seen[0]).toEqual({ doc: undefined });
+    expect(t.sDocs.get('r')).toBeDefined();
+  });
+
+  it('outside a tx, or for a document the set leaves alone, there is no view', async () => {
+    const t = await guarded();
+    await settle([t.aDocs.create({ id: 'r', name: 'root' })], t.flush);
+    await settle([t.aDocs.create({ id: 'c', p: 'r', name: 'child' })], t.flush);
+    await settle(
+      t.a.batch(() => [
+        t.aDocs.create({ id: 'x', name: 'other' }),
+        t.aDocs.create({ id: 'd', p: 'r', name: 'second' }),
+      ]),
+      t.flush
+    );
+    expect(t.seen).toEqual([undefined, undefined]);
+  });
+});
+
 describe('tx: beforeTx hooks see the whole set first', () => {
   it('on an incoming tx, before any op is applied', async () => {
     const t = await star({ hook: true });

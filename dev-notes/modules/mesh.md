@@ -1314,6 +1314,16 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
      on the composed document). Creates are placed in the containment index
      by the parent they declare, so later ops under them match subtree
      grants.
+     A check that looks up **another** document (a server guard asking
+     whether a behavior's node exists) reads `ctx.tx.get(rtype, id)` first:
+     `{ doc }` when an earlier op of the set wrote that document (`doc`
+     undefined: removed), undefined when the set leaves it alone. Nothing of
+     the set is stored while it is checked, so a lookup in the store alone
+     would refuse a set that creates a node and its behaviors together, the
+     way undo of a subtree delete does. The backend guards
+     (`backend/src/mesh/docGuards.ts`) ask the set first, then SQLite;
+     `ctx.tx` is unset outside a tx. The instance-cycle walk in
+     `assertSceneInstanceValid` still reads SQLite only.
   2. *Hooks.* The `beforeTx` hooks of the collections the set touches each
      see the whole set (`TxOp[]`: rtype, op, id, path, data, origin).
   3. *Apply.* In order, as `handleOp` would after its checks: who decides
