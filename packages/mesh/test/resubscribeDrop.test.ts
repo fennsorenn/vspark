@@ -1,6 +1,6 @@
 /**
  * A resubscribe drops runtime documents the source no longer holds
- * (MeshPeer.dropAbsentRuntime). Runtime state lives only while its author
+ * (MeshPeer.dropAbsent). Runtime state lives only while its author
  * runs and leaves no tombstones when the author restarts, so after a restart
  * the snapshot is the only statement that it is gone. Documents (a channel
  * with authority acks) keep today's behaviour: a document missing from a
@@ -189,7 +189,7 @@ describe('resubscribe drops runtime documents', () => {
         op: 'remove',
         id: 'r1',
         origin: 'A',
-        dropped: true,
+        evicted: true,
       });
       // No tombstone: the author publishing it again brings it back, even
       // with a clock far behind the stamps it had before.

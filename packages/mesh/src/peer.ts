@@ -206,7 +206,7 @@ interface OutSub {
   timer?: ReturnType<typeof setTimeout>;
   /** Our clock when the subscription went out: anything held here with a
    *  newer stamp changed after it, so the snapshot cannot know about it
-   *  (see dropAbsentRuntime). */
+   *  (see dropAbsent). */
   sentAt: HLC;
 }
 
@@ -821,23 +821,34 @@ export class MeshPeer implements PeerCore {
     return docs.map((d) => d.id);
   }
 
-  private evictDocs(docs: readonly { rtype: string; id: string }[]): void {
+  /** Take documents out of this replica locally (see {@link evict}): no
+   *  stamp, no tombstone, nothing sent toward whoever decides them. Observers
+   *  see a `remove` marked `evicted`. Persistence taps run unless `taps` is
+   *  false (runtime state has no stored copy, and its taps never saw a
+   *  removal when it left before). This peer's own participants that
+   *  announced `evict` are told to do the same. */
+  private evictDocs(
+    docs: readonly { rtype: string; id: string }[],
+    opts: { taps?: boolean; origin?: string } = {}
+  ): void {
     for (const { rtype, id } of docs) {
       const col = this.collections.get(rtype);
       const chain = col ? col.ancestorChain(id) : [id];
       const had = col?.replica.evict(id) ?? false;
       this.index.remove(id);
       this.tombChains.delete(id);
+      this.presenceOwners.delete(`${rtype}\0${id}`);
       if (!col || !had) continue;
       const change: AppliedChange<Record<string, unknown>> = {
         op: 'remove',
         id,
-        origin: this.id,
+        origin: opts.origin ?? this.id,
         channel: col.retainedChannel ?? '',
         ancestors: chain.slice(1),
         evicted: true,
       };
       this.notifyLater(() => col.notify(change, chain));
+      if (opts.taps === false) continue;
       try {
         col.runTaps(change);
       } catch (e) {
@@ -2724,7 +2735,7 @@ export class MeshPeer implements PeerCore {
       }
     }
 
-    this.dropAbsentRuntime(entry, senderId, msg);
+    this.dropAbsent(entry, senderId, msg);
 
     const interest = entry.interest;
     interest.resolve?.(interest.handle);
@@ -2732,46 +2743,65 @@ export class MeshPeer implements PeerCore {
   }
 
   /** A snapshot is the source's whole state in the subscription's scope.
-   *  On a document collection (`ack: 'authority'`) its docs and tombstones
-   *  are reconciled by LWW and nothing else happens: a document missing from
-   *  it was never removed, or its tombstone says so. Runtime state (a
-   *  retained channel without authority acks — the `runtime` channel) lives
-   *  only while its author runs and leaves no tombstones when that author
-   *  restarts, so a document we hold that the snapshot lacks is gone at the
-   *  source: drop it here, locally, without a tombstone (a later upsert of
-   *  any stamp brings it back) and without relaying anything.
+   *  Its docs and tombstones are reconciled by LWW. What we hold in that scope
+   *  that it carries neither as a document nor as a tombstone is dropped
+   *  locally (`evictDocs`: no tombstone, nothing relayed upstream; a later
+   *  upsert of any stamp brings it back) in two cases:
+   *
+   *  - **Runtime state** (a retained channel without authority acks — the
+   *    `runtime` channel), from any source. It lives only while its author
+   *    runs and leaves no tombstones when that author restarts. **Decided**
+   *    (user, 2026-12-22), marked for observation.
+   *  - **Anything, when the snapshot comes from our own server** (we are its
+   *    participant, a tab). A server answers for everything its tab reads
+   *    from it, so a document it no longer serves is gone for the tab — an
+   *    eviction the tab missed while it was away, say. **Decided for now**
+   *    (user, 2026-12-23), flagged for the mesh design review.
+   *
+   *  A server's other sources (a collab author) keep today's rule for
+   *  document collections: a document missing from their snapshot was never
+   *  removed, or its tombstone says so.
    *
    *  Kept: everything `heldFromSender` says the sender doesn't answer for —
    *  documents outside the subscription's scope, those the sender is not a
    *  source for, those this server or its participants wrote, those another
    *  active subscription leg serves from a different peer, our own presence
-   *  (we publish it again), and anything changed after the subscription
-   *  went out (a write of ours in flight). A runtime document the snapshot
-   *  does carry replaces ours even when ours is stamped newer
-   *  (`yieldStaleRuntime`). **Decided** (user, 2026-12-22), marked for
-   *  observation — see dev-notes/modules/mesh.md "Resubscribe drops runtime
-   *  documents". */
-  private dropAbsentRuntime(
-    entry: OutSub,
-    senderId: string,
-    msg: SubOkMsg
-  ): void {
+   *  (we publish it again), anything changed after the subscription went out,
+   *  and anything with a write of ours still waiting for its ack. A runtime
+   *  document the snapshot does carry replaces ours even when ours is stamped
+   *  newer (`yieldStaleRuntime`). See dev-notes/modules/mesh.md "Resubscribe
+   *  drops runtime documents". A server passes what it drops on to its own
+   *  tabs (`evict`). */
+  private dropAbsent(entry: OutSub, senderId: string, msg: SubOkMsg): void {
     const present = new Set(msg.docs.map((d) => `${d.rtype}\0${d.id}`));
-    const drops: { col: AnyCollection; id: string }[] = [];
+    const complete = senderId === this.upstream;
+    const runtimeDrops: { rtype: string; id: string }[] = [];
+    const docDrops: { rtype: string; id: string }[] = [];
     for (const [rtype, col] of this.collections) {
-      if (!this.isRuntimeIn(entry, col)) continue;
+      const channel = col.retainedChannel;
+      if (!channel) continue;
+      const runtime = this.isRuntimeIn(entry, col);
+      if (!runtime && !(complete && this.channelOk(entry.sub, channel, col)))
+        continue;
       for (const id of col.replica.ids()) {
         if (present.has(`${rtype}\0${id}`)) continue;
         if (!this.heldFromSender(entry, senderId, col, id)) continue;
-        drops.push({ col, id });
+        if (this.writeAwaitingAck(col, id)) continue;
+        (runtime ? runtimeDrops : docDrops).push({ rtype, id });
       }
     }
     // Decided before any is dropped: a child's scope can hang off a parent
     // dropped with it.
-    for (const { col, id } of drops) {
-      this.presenceOwners.delete(`${col.rtype}\0${id}`);
-      col.dropLocal(id, { origin: senderId, channel: col.retainedChannel! });
-    }
+    if (runtimeDrops.length)
+      this.evictDocs(runtimeDrops, { taps: false, origin: senderId });
+    if (docDrops.length) this.evictDocs(docDrops, { origin: senderId });
+  }
+
+  /** Does a write of ours to (col, id) still wait for its ack? */
+  private writeAwaitingAck(col: AnyCollection, id: string): boolean {
+    for (const p of this.pendingAcks.values())
+      if (p.col === col && p.id === id) return true;
+    return false;
   }
 
   /** Is `col` runtime state (its retained channel is retained without

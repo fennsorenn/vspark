@@ -781,8 +781,10 @@ On subscription with an unmet grant, the subscriber receives:
 Applying a remote op checks the origin's write grants ([Grants](#grants)), translates declared clock fields, and runs the collection's `validate` before touching the replica. The snapshot and every later op are projected through the subscriber's read grants on the way out.
 
 On a document collection (a retained channel with `ack: 'authority'`, i.e.
-`committed`) a snapshot only upserts and tombstones: a document we hold that the
-snapshot lacks is kept. Runtime collections are different, see the next section.
+`committed`) a snapshot from another server (a collab author) only upserts and
+tombstones: a document we hold that the snapshot lacks is kept. Runtime
+collections, and every snapshot a tab gets from its own server, are different,
+see the next two sections.
 
 ### Resubscribe drops runtime documents
 
@@ -799,7 +801,7 @@ browser source) kept every runtime document it held — spawned copies were draw
 forever, runtime overrides and data fields kept their old values — because the
 resubscribe snapshot only upserted and tombstoned.
 
-How (`MeshPeer.dropAbsentRuntime`, called at the end of `handleSubOk`, for
+How (`MeshPeer.dropAbsent`, called at the end of `handleSubOk`, for
 every `sub_ok`, first subscribe or renewal): for each collection whose retained
 channel is retained without `ack` (the same discriminator `removeTree` uses for
 "runtime state, left to its author"), a document this peer holds is dropped
@@ -820,7 +822,9 @@ when all of these hold:
   newer than the leg's `sentAt` (our clock when the `sub` was sent), so a write
   of ours in flight survives a snapshot taken before the source saw it;
 - no other active leg, to a different peer that is also a source for it, covers
-  it (that peer may still hold it).
+  it (that peer may still hold it);
+- no write of ours to it still waits for its ack (`writeAwaitingAck`; a
+  safeguard: in practice the `sentAt` check above already keeps such a write).
 
 The same conditions (`heldFromSender`) decide a runtime document the snapshot
 **does** carry when our copy is stamped newer than the snapshot's (root and
@@ -833,21 +837,42 @@ data fields) when the restarted server republished them before the snapshot.
 Committed collections still reconcile by plain LWW.
 
 All drops are decided before any is applied, so a child whose scope hangs off a
-dropped parent is still matched. A drop (`Collection.dropLocal` →
-`Replica.drop`) forgets the document, its stamps, overlays and parked patches
-and removes it from the containment index. It writes **no tombstone** (the
-restarted author may republish with a clock behind the old stamps, and any
-upsert brings it back), runs no persistence taps and relays nothing. Observers
-see a `remove` with `dropped: true`, `origin` = the sender, no `v`. Persisted
-(`committed`) collections are untouched. Tests:
-`packages/mesh/test/resubscribeDrop.test.ts`,
+dropped parent is still matched. A drop takes the same path as an eviction
+(`evictDocs`, see [Evicting a subtree](#evicting-a-subtree-meshpeerevict)): the document, its stamps, overlays,
+parked patches and any tombstone go, and it leaves the containment index. It
+writes **no tombstone** (the restarted author may republish with a clock behind
+the old stamps, and any upsert brings it back) and sends nothing upstream.
+Observers see a `remove` with `evicted: true`, `origin` = the sender, no `v`.
+Runtime drops run no persistence taps (runtime state has no stored copy). A
+server passes what it drops on to its own tabs as an `evict` message, so they
+don't keep the copies either. Tests: `packages/mesh/test/resubscribeDrop.test.ts`,
+`packages/mesh/test/snapshotComplete.test.ts`,
 `packages/frontend/test/spawns.restart.test.tsx`.
+
+### A snapshot from your own server is complete
+
+**Decided for now** (user, 2026-12-23, audit round 3, "tabs that miss a
+removal", option A), **flagged for the mesh design review** (see
+`dev-notes/plans/mesh-structure-review.md` on `feature/mesh-review`): a
+snapshot a tab gets from its own server (`upstream`) is complete for that
+subscription's scope, on every collection, not only runtime ones. What the tab
+holds there that the snapshot carries neither as a document nor as a
+tombstone is dropped locally, under the same conditions as above
+(`heldFromSender`, `writeAwaitingAck`). Persistence taps run for these drops (a
+tab has none in vspark). A server's snapshots from other servers keep plain
+LWW for document collections.
+
+Why: a tab can only learn that something is gone from a tombstone, and two
+cases have none. An eviction (a collaborator removing a mounted scene from
+their project) deliberately writes no tombstone, because one would travel to
+the author and delete the scene there; a tab that was disconnected at that
+moment kept the scene after reconnecting. And a server that drops runtime
+documents when their author restarts has no tombstone to pass on (now it sends
+`evict`, above). The two local-removal flags of round 3 (`evicted`, `dropped`)
+are one now: `evicted`.
 
 Known limits (descriptive):
 
-- **Not relayed.** A server that drops a collab author's runtime documents after
-  the author restarts doesn't tell its own tabs: they keep those documents until
-  they resubscribe themselves. Open — needs a decision on a wire-level drop.
 - **Not re-sent to the restarted author.** What a mounting server (or share
   receiver with write rights) wrote in the author's scope is kept on that
   server, but nothing sends it to the restarted author again, so the author and
@@ -1371,11 +1396,10 @@ mount brings them back with no tombstone here to out-stamp them.
 - Current behaviour (inferred, not decided): a write from the deciding peer
   that was already on its way when the subscription ended can still land
   after the eviction and re-create that one document locally.
-- Current behaviour (inferred, not decided): `EvictMsg` reaches only the
-  tabs linked at that moment. A tab that is disconnected during the eviction
-  keeps the documents after it reconnects — the server holds neither them
-  nor a tombstone, and a snapshot does not remove what it doesn't list — and
-  its later writes to them are acked but applied nowhere. Open.
+- `EvictMsg` reaches only the tabs linked at that moment. A tab that is
+  disconnected during the eviction drops the documents when it resubscribes:
+  a snapshot from its own server is complete (see
+  [A snapshot from your own server is complete](#a-snapshot-from-your-own-server-is-complete)).
 
 Current behaviour worth knowing (descriptive, not decided):
 
