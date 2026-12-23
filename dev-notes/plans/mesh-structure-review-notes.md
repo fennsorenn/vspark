@@ -186,7 +186,9 @@ several-user bug answered one of those questions in its own place:
 ## Effect on other work
 
 - Round 4 (`bugfix/audit-r4`) item 7, decision A ("a snapshot from your own server is
-  complete"): superseded by the cache rule above. Not yet communicated to that session.
+  complete"): superseded by the cache rule above. **Decided** (user, 2026-12-23): the
+  redesign is built independently; round 4 is left alone and not told.
+- Implementation plan: [`mesh-home-tree.md`](./mesh-home-tree.md), built on this branch.
 
 ## Stale docs found
 
