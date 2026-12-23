@@ -22,17 +22,28 @@ const router: ReturnType<typeof Router> = Router();
 router.get('/scenes/:sceneId/nodes', (req, res) => {
   // A mount shows the scene it points at; a scene shared with us is cached in
   // the mesh replica (and mesh_cache), not in scene_nodes, so its nodes are
-  // read from the replica (same row shape).
+  // read from the replica (same row shape) — committed documents only, as a
+  // row would hold them: a live preview is not persisted state.
   const peer = getMeshPeer();
   const rootId = peer
     ? contentRootOf(peer, req.params.sceneId)
     : req.params.sceneId;
   const db = getDb();
-  if (peer && !db.prepare('SELECT 1 FROM scene_nodes WHERE id = ?').get(rootId)) {
+  if (
+    peer &&
+    !db.prepare('SELECT 1 FROM scene_nodes WHERE id = ?').get(rootId)
+  ) {
+    const store = peer.store();
     const data = peer
       .collection<Record<string, unknown>>('scene_node')
       .all()
-      .filter((d) => d.rootSceneNodeId === rootId && d.kind !== 'scene')
+      .map((d) =>
+        store.get<Record<string, unknown>>('scene_node', d.id as string)
+      )
+      .filter(
+        (d): d is Record<string, unknown> =>
+          !!d && d.rootSceneNodeId === rootId && d.kind !== 'scene'
+      )
       .map(nodeRowOf);
     return res.json({ ok: true, data });
   }
