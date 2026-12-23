@@ -79,11 +79,13 @@ The analysis and every decision behind this are in
      continues to the receiving peer's own home, so its tabs reach the cache under their
      ordinary grant; the remote grant still limits what the receiving peer can do
      (*inferred*, to confirm while building).
-   - **Open:** one cache root per peer (`share:<peerId>`, shares as children) or one per
-     share (peer id as a field). Per peer would also carry peer-level state (online)
-     once; per share makes "leave" a plain delete.
-   - **Open:** whether a cache stays subscribed while it is offered but mounted nowhere
-     (P#1 kept the offer under "Shared with you" after a removal).
+   - **Decided** (user, 2026-12-23): the share exists on its own and carries the grant;
+     it requests the documents lazily, only while at least one mount points at it. With
+     no mount left, it stays listed under "Shared with you" and its cache goes. This
+     implies one cache root per share (peer id as a field) — *inferred* from the answer.
+   - *Inferred, open:* whether the mesh creates the share document from grant delivery
+     (a delivered grant from another home *is* an offer) or the app creates it; the
+     legacy advertise/offer flow (W7) does this today.
    - Replaces: ancestor stubs (not needed), peer-owned project rows (migration 039), the
      subscription bookkeeping in `backend/src/mesh/collab.ts` / `shares.ts`, the mount list
      over REST.
@@ -175,14 +177,14 @@ unused. Order matters: each phase relies on the ones before it.
 
 ### 5. Cache roots and mounts are documents
 
-- A cache root per share (design point 2) declares the subscription: putting it
-  subscribes, removing it leaves. "Shared with you" lists them.
+- A share document per share (design point 2) carries the grant; "Shared with you" lists
+  them. It subscribes while at least one mount points at it, and drops its cache when
+  the last mount goes.
 - A mount document (kind `scene` for collab scenes; the existing `remote_object` container
   for placed objects) points at a cached subtree. Opening it opens the remote subtree as
   the scene's content.
-- Deleting a mount is an ordinary delete of our own document, and undo recreates it.
-  Whether the cache then stays subscribed is the open point in design point 2; leaving
-  the share (deleting its cache root) ends the subscription.
+- Deleting a mount is an ordinary delete of our own document, and undo recreates it
+  (which subscribes again). The share stays offered until the author withdraws the grant.
 - Migrate `collab_scenes` rows into cache roots and mount documents; the lists are read
   from the mesh.
 - Scene lists, scene instances, camera views and the project filter in
