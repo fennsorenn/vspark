@@ -197,6 +197,7 @@ Recorded in full in [`mesh-home-tree.md`](./mesh-home-tree.md) § Design points.
   resolving it was only needed for the walk-to-root, which the cache root ends.
 - **Decided** (user): the share exists on its own and carries the grant; it requests the
   documents lazily, only while mounted somewhere (one cache root per share, inferred).
+- **Decided** (user): the mesh creates the share document from grant delivery.
 - **Decided** (user): peers upgrade together; compatibility (protocol + models version)
   is checked as a mesh concept on link setup, replacing `caps`.
 - **Decided** (user): placement of routes and commands as in the plan; commands sit in the

@@ -83,9 +83,10 @@ The analysis and every decision behind this are in
      it requests the documents lazily, only while at least one mount points at it. With
      no mount left, it stays listed under "Shared with you" and its cache goes. This
      implies one cache root per share (peer id as a field) — *inferred* from the answer.
-   - *Inferred, open:* whether the mesh creates the share document from grant delivery
-     (a delivered grant from another home *is* an offer) or the app creates it; the
-     legacy advertise/offer flow (W7) does this today.
+   - **Decided** (user, 2026-12-23): the mesh creates the share document from grant
+     delivery — a grant delivered from another home is an offer — and removes it when the
+     grant is withdrawn. Sharing needs no app wiring beyond issuing the grant. Replaces the
+     legacy advertise/offer flow (W7) for this purpose.
    - Replaces: ancestor stubs (not needed), peer-owned project rows (migration 039), the
      subscription bookkeeping in `backend/src/mesh/collab.ts` / `shares.ts`, the mount list
      over REST.
@@ -177,7 +178,8 @@ unused. Order matters: each phase relies on the ones before it.
 
 ### 5. Cache roots and mounts are documents
 
-- A share document per share (design point 2) carries the grant; "Shared with you" lists
+- A share document per share (design point 2), created by the mesh from grant delivery,
+  carries the grant; "Shared with you" lists
   them. It subscribes while at least one mount points at it, and drops its cache when
   the last mount goes.
 - A mount document (kind `scene` for collab scenes; the existing `remote_object` container
