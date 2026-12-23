@@ -159,7 +159,7 @@ O1. Dropping runtime documents on resubscribe (P#2 decision 4A). Watch for runti
 
 ---
 
-# Round 3 (`bugfix/audit-r3`, not merged into dev yet)
+# Round 3 (`bugfix/audit-r3`, merged into dev with round 4 as e90848d6)
 
 Contains the `tx` message (round 2's held lane) and: local collab delete, spawn stop and
 timeout, resubscribe drop, hidden-layer hit testing, stale docs.
@@ -224,7 +224,7 @@ D1. **Mesh structure, in depth.** The user fears the mesh is losing the point of
 
 ---
 
-# Round 4 (`bugfix/audit-r4`, on top of round 3; neither merged into dev yet)
+# Round 4 (`bugfix/audit-r4`, merged into dev as e90848d6)
 
 Full e2e: 170/171, the only failure the known off-air frame-rate flake (4.67 fps, limit 3).
 

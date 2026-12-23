@@ -326,3 +326,14 @@ bbda4ff4); full e2e 171/171. Not merged into dev yet.
   re-sends its tabs a snapshot. `evicted` and `dropped` become one mechanism.
   - **Flagged by the user:** they plan an in-depth review of the mesh structure, because
     they fear the mesh is losing the point of being easy to use.
+
+### Rounds 3 and 4 merged (2026-12-23)
+
+`bugfix/audit-r4` (round 3 plus round 4) merged into dev as e90848d6. Round 4 built the
+three round-3 decisions:
+- the Spawn Clip warning (7c819aec);
+- the hidden-layer chrome (fba59266);
+- snapshot completeness (fc7f1c01).
+
+The user chose to keep snapshot completeness although the mesh review session suggested
+holding it; the review may replace it.
