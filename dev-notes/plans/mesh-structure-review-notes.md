@@ -198,6 +198,11 @@ Recorded in full in [`mesh-home-tree.md`](./mesh-home-tree.md) § Design points.
 - **Decided** (user): the share exists on its own and carries the grant; it requests the
   documents lazily, only while mounted somewhere (one cache root per share, inferred).
 - **Decided** (user): the mesh creates the share document from grant delivery.
+- **Decided** (user): grants form delegation chains (issuer + the grant they narrow),
+  checked by the home, trusted by connection now; signatures deferred. Per-grant signing
+  was deferred before too (`permissioned-sync-mesh.md` §2). No re-sharing. Hardening a
+  tab's authentication to its own server is noted as the first place to invest, out of
+  scope.
 - **Decided** (user): peers upgrade together; compatibility (protocol + models version)
   is checked as a mesh concept on link setup, replacing `caps`.
 - **Decided** (user): placement of routes and commands as in the plan; commands sit in the

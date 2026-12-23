@@ -107,6 +107,28 @@ The analysis and every decision behind this are in
    `presence: true` flag, `presenceOwners`, `dropPresenceOf`, `republishPresence`.
    *Idea, not checked:* rosters as cached home documents of the participants of servers
    we share with.
+7. **Grants form delegation chains, trusted by connection** (**decided**, user,
+   2026-12-23). A grant carries its issuer and the id of the grant it narrows. Example: A
+   grants server B (root S, types, rights); B grants its tab T a narrower grant (root S or
+   below, a subset of types and rights) naming A's grant. A tab's write may reach A
+   directly (principle 8), so A checks the chain: its own grant still stands, and each
+   link is narrower than the one it names. A grant to a server covers its participants,
+   as today.
+   - Now: B delivers its narrowing grants to A over their authenticated link. A knows a
+     direct link is T because the link's identity comes from signaling relayed by B
+     (`mesh-transports/src/webrtc.ts`, the SDP carrying T's DTLS fingerprint); B is
+     trusted for its own tabs, which it can act as anyway.
+   - Deferred: signed grants (B signs, A verifies with B's Ed25519 key), short-lived tab
+     tokens renewed by B, tab keys. Recorded uses: shared roots (no issuer's connection
+     vouches), checking a grant whose issuer was never reachable, untrusted relays (ruled
+     out by principle 8). Shape stays the same when signatures arrive.
+   - Out of scope, noted (*inferred*, not checked): the weakest link is a tab's
+     authentication to its own server — a bearer token in `localStorage`
+     (`vspark.mesh.token`) sent in the `/mesh` hello, sniffable over plain `ws`. A
+     non-extractable WebCrypto key per tab would harden it more than signed grants.
+   - No re-sharing: coverage through a share document reaches the receiving server's own
+     tabs only, never other servers (principle 8).
+
 6. **Shared roots** (**decided**, user: leave room, build later). A root with no home, for
    short-lived state nobody owns (e.g. a game match that exists while any player holds
    it). Who decides may be *everyone*: any member may refuse a change; how that reconciles
@@ -139,6 +161,8 @@ unused. Order matters: each phase relies on the ones before it.
 - Rights semantics per the decided root rule.
 - Egress projection becomes per document, not per path.
 - Split the plugin document so peers read a `name`-only child type.
+- Grants carry issuer and the grant they narrow (design point 7); servers deliver the
+  grants they issue their tabs under a share to the share's home, which checks chains.
 - Rewrite every grant call site; migrate stored share grants.
 - Removes: `entityId '*'`, `includeDescendants`, `descendantsOnly`, `pathPrefix`,
   `readScope` / `projectValue` path projection, merge-patch-of-writable-leaves in
