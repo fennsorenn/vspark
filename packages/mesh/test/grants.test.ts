@@ -204,8 +204,8 @@ function pair() {
   });
   const parent = (n: Node) =>
     n.parentId ? { rtype: 'node', id: n.parentId } : home('A');
-  const na = a.collection<Node>('node', { parent, authority: 'self' });
-  const nb = b.collection<Node>('node', { parent, authority: 'A' });
+  const na = a.collection<Node>('node', { parent });
+  const nb = b.collection<Node>('node', { parent });
   na.create({ id: 'root', label: 'Root', secret: 'r' });
   na.create({ id: 'kid', parentId: 'root', label: 'Kid', secret: 'k' });
   na.create({ id: 'other', label: 'Other', secret: 'pw' });
@@ -262,8 +262,10 @@ describe('peer: the root rule', () => {
     // Like node_stream: a document of another type keyed by its node's id,
     // with no parent of its own; the index entry is the node's.
     const { a, b, flush } = pair();
-    const ma = a.collection<Node>('mark', { authority: 'self' });
-    const mb = b.collection<Node>('mark', { authority: 'A' });
+    // No parent of its own: the walk starts at the node's index entry, so
+    // the mark is decided by the node's home, A.
+    const ma = a.collection<Node>('mark', {});
+    const mb = b.collection<Node>('mark', {});
     ma.create({ id: 'root', label: 'm' });
     a.grants.grant(atRoot(RUCD, ['node', 'mark']));
     await b.subscribe({ types: ['node', 'mark'] });
@@ -346,8 +348,11 @@ describe('peer: the nack leak', () => {
     const { a, b, nb } = pair();
     a.grants.grant(atRoot({ read: true }));
     await b.subscribe(subNodes);
-    // `other` is outside B's grant: the refusal carries no value.
-    const res = await nb.set('other', 'label', 'x').ack;
+    // `other` is outside B's grant: the refusal carries no value. B holds no
+    // copy, so it writes the whole document — placed under A's home, which
+    // makes the write A's to decide (a path write to a document B doesn't
+    // hold has no tree, and is applied nowhere).
+    const res = await nb.set('other', '', { id: 'other', label: 'x' }).ack;
     expect(res.status).toBe('rejected');
     expect(JSON.stringify(res)).not.toContain('"pw"');
     expect((res as { current?: Node }).current).toBeUndefined();
@@ -430,9 +435,7 @@ describe("peer: a participant's home sits under its server's home", () => {
     type P = { id: string; tab: string };
     const parent = (d: P) => home(d.tab);
     s.collection<P>('presence', { parent });
-    const cols = tabs.map((t) =>
-      t.collection<P>('presence', { parent, authority: 'S' })
-    );
+    const cols = tabs.map((t) => t.collection<P>('presence', { parent }));
     s.grants.grant({
       grantee: 'S',
       root: home('S'),

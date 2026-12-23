@@ -2,8 +2,8 @@
  * Turning a mesh write's outcome into something the user can see.
  *
  * Every committed write is optimistic: the value lands in the replica (and so in
- * the store, and so on screen) before the authority has agreed to it. When the
- * authority refuses — a backend guard throws, a descriptor is unrunnable, a
+ * the store, and so on screen) before the deciding home has agreed to it. When
+ * it refuses — a backend guard throws, a descriptor is unrunnable, a
  * grant was revoked — the peer restores the pre-write state and the UI snaps
  * back. Without a notice, that is indistinguishable from a bug in the editor.
  *
@@ -36,13 +36,31 @@ export function actionLabel(rtype: string): string {
   });
 }
 
-/** Report a refusal. `reason` is the authority's own words (a guard's throw
- *  message), which is usually the only specific thing we can tell the user. */
+/** Refusal reasons the mesh itself gives (not a guard), each a code rather
+ *  than words, so they are translated here. Any other reason is shown as is. */
+const MESH_REASONS: Record<string, string> = {
+  // A set of writes reached documents decided by two different homes; the
+  // mesh refuses the whole set when it is written, so none of it was made.
+  'cross-home': 'write.reason.crossHome',
+  // The writer's way to the deciding home is down, so nobody could decide.
+  'authority-offline': 'write.reason.authorityOffline',
+};
+
+/** The text to show for a refusal reason: a translation for the mesh's own
+ *  codes, the reason itself otherwise. */
+export function reasonText(reason: string): string {
+  const key = MESH_REASONS[reason];
+  return key ? tr(key) : reason;
+}
+
+/** Report a refusal. `reason` is usually the authority's own words (a guard's
+ *  throw message), which is often the only specific thing we can tell the
+ *  user; a mesh reason code is translated first (see `reasonText`). */
 export function reportRejected(subject: string, reason?: string): void {
   pushToast(
     'error',
     reason
-      ? tr('write.rejectedWithReason', { subject, reason })
+      ? tr('write.rejectedWithReason', { subject, reason: reasonText(reason) })
       : tr('write.rejected', { subject })
   );
 }

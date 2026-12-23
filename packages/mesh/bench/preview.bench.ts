@@ -147,7 +147,6 @@ async function benchMesh(
       'node_stream',
       {
         channels: ['preview'],
-        authority: 'S',
       }
     );
     col.observe('**', () => received++);

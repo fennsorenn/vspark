@@ -18,14 +18,15 @@ interface Node {
   [k: string]: unknown;
 }
 
-/** Self-authority peer, no transport — committed local writes resolve inline. */
+/** A peer that decides its own writes (no home in the chain, no upstream),
+ *  no transport — committed local writes resolve inline. */
 function solo(undo?: { depth?: number; policy?: 'guarded' | 'naive' }) {
   const p = createMeshPeer({ identity: { peerId: 'S' }, undo });
-  const nodes = p.collection<Node>('node', { authority: 'self' });
+  const nodes = p.collection<Node>('node');
   return { p, nodes };
 }
 
-describe('mesh undo/redo — core matrix (self authority)', () => {
+describe('mesh undo/redo — core matrix (decided locally)', () => {
   it('create → undo removes; redo re-creates', () => {
     const { p, nodes } = solo();
     nodes.create({ id: 'n1', name: 'a' });
@@ -212,13 +213,9 @@ function pair(opts?: {
   });
   const na = a.collection<Node>('node', {
     parent: homeParent('A'),
-    authority: 'self',
     validate: opts?.validateA,
   });
-  const nb = b.collection<Node>('node', {
-    parent: homeParent('A'),
-    authority: 'A',
-  });
+  const nb = b.collection<Node>('node', { parent: homeParent('A') });
   a.grants.grant({
     grantee: 'B',
     root: home('A'),
@@ -387,7 +384,6 @@ describe('mesh undo/redo — batch()', () => {
   it('leaves no action behind when every write in the batch is rejected', async () => {
     const { p, nodes } = solo();
     const guarded = p.collection<Node>('guarded', {
-      authority: 'self',
       validate: () => {
         throw new Error('nope');
       },
@@ -540,8 +536,8 @@ describe('removeTree', () => {
       d.nodeId ? { rtype: 'node', id: d.nodeId } : null;
     const sn = s.collection<D>('node', { parent: nodeParent });
     const sb = s.collection<D>('beh', { parent: behParent });
-    const tn = t.collection<D>('node', { parent: nodeParent, authority: 'S' });
-    const tb = t.collection<D>('beh', { parent: behParent, authority: 'S' });
+    const tn = t.collection<D>('node', { parent: nodeParent });
+    const tb = t.collection<D>('beh', { parent: behParent });
     const all = (rtype: string) => ({ types: [rtype] });
     s.grants.grant({
       grantee: 'T',

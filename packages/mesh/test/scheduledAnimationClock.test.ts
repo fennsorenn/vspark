@@ -44,11 +44,9 @@ async function pair(skewB: number) {
   });
   const ca = a.collection<Entry>('scheduled_animation', {
     parent: homeParent('A'),
-    authority: 'self',
   });
   const cb = b.collection<Entry>('scheduled_animation', {
     parent: homeParent('A'),
-    authority: 'A',
   });
   a.grants.grant({
     grantee: 'B',

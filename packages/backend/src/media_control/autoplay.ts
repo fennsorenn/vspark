@@ -25,9 +25,8 @@ import {
   type MediaPlaybackDoc,
 } from '@vspark/shared/mediaPlayback';
 import type { MediaTargetKind } from '@vspark/shared';
-import { getDb } from '../db/index.js';
 import { isProjectActive } from '../projects/activation.js';
-import { getMeshCollection } from '../mesh/index.js';
+import { getMeshCollection, isHomeProject } from '../mesh/index.js';
 import { onAirScenes, onOnAirChange } from '../obs/onAir.js';
 import { overrideCollection, overrideKey } from '../mesh/runtime.js';
 import { mediaPlaybackOf, putMediaPlayback } from './manager.js';
@@ -123,15 +122,6 @@ const KINDS: { rtype: MediaTargetKind; table: string }[] = [
 const states = new Map<string, AnchorState>();
 const stops: (() => void)[] = [];
 
-function ownProject(id: unknown): boolean {
-  return (
-    typeof id === 'string' &&
-    !!getDb()
-      .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
-      .get(id)
-  );
-}
-
 function visibleOverride(kind: MediaTargetKind, id: string): unknown {
   return overrideCollection()?.get(overrideKey(kind, id, 'visible'))?.value;
 }
@@ -160,7 +150,6 @@ export function evaluateAutoplay(now = Date.now()): void {
   const seen = new Set<string>();
   // Passes run on every burst of edits (a drag): ask the database once per
   // project per pass.
-  const owned = new Map<unknown, boolean>();
   const active = new Map<unknown, boolean>();
   const isActive = (projectId: unknown) => {
     let v = active.get(projectId);
@@ -169,11 +158,6 @@ export function evaluateAutoplay(now = Date.now()): void {
         projectId,
         (v = typeof projectId === 'string' && isProjectActive(projectId))
       );
-    return v;
-  };
-  const isOwn = (projectId: unknown) => {
-    let v = owned.get(projectId);
-    if (v === undefined) owned.set(projectId, (v = ownProject(projectId)));
     return v;
   };
   // With an OBS connection a compose layer is shown only while OBS has its
@@ -193,7 +177,7 @@ export function evaluateAutoplay(now = Date.now()): void {
       const spec = mediaSpecOf(rtype, doc);
       if (!spec) continue;
       const id = String(doc.id);
-      if (!isOwn(doc.projectId)) continue;
+      if (!isHomeProject(doc.projectId)) continue;
       seen.add(id);
       // An inactive project counts as not shown: its media stops, and starts
       // again when it is switched on (projects/activation.ts).

@@ -323,25 +323,80 @@ All subscribe to the replica via `useSyncExternalStore` and auto-unsubscribe on 
 
 ### Authority
 
-Who decides — acks, corrects or refuses — a committed write to a document, in
-order (`MeshPeer.authorityFor`):
-1. the collection's `authority`, if configured (an override; nothing in vspark
-   sets it);
-2. for a participant (a tab), its own server;
-3. whoever granted this peer a write on the document — a space shared with us is
-   the sharer's to decide;
-4. otherwise this peer.
+Who decides a committed write to a document (acks, corrects or refuses it) is
+the **home of the document's tree** (`MeshPeer.deciderFor`; **Decided**, user,
+phase 3 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)). This
+replaced `authorityFor`'s four steps: the collection's `authority` override,
+then a tab's own server, then whoever granted this peer the write, then this
+peer. The `authority` field of `CollectionConfig` is gone with them. Nothing is
+configured per peer: the answer follows from where the document sits.
 
-Nothing is configured per peer: the authority follows from identity and
-grants. A server that holds a write for a document someone else decides applies
-it, passes it on to them, and carries their ack back to the writer
-(`forwardAck`). A refused write that came through such a forwarder is restated
-by the deciding peer — the current document, or its removal, under a fresh
-stamp — to every subscriber (`issueCanonical`), so the forwarder and its tabs
-converge too. A correction reaches the forwarder with the ack and goes on to its
-subscribers. While the deciding peer is unreachable the write is rejected
-(`authority-offline`): a shared space is read-only on the other side then.
-Tests: `packages/mesh/test/sharedSpace.test.ts`.
+- **Finding the home** (`MeshPeer.homeOf(rtype, id)`). The peer walks the
+  containment index up from the document. The walk ends at a `home` document,
+  or at a parent this peer doesn't hold but whose declared rtype is `home`. For
+  that second case the peer keeps the rtype each document names for its parent
+  (`parentTypes`, next to the index). An example: a tab's projects name its
+  server's home, which the tab doesn't hold. The walk finds no home at a root
+  that isn't a home, at a parent the peer doesn't hold that isn't a home, at a
+  document the index lacks, or on a cycle. It does not take the hop from a
+  participant to its server that grant coverage takes (`outerParent`, see
+  [Grants](#grants)).
+- **A tab's home** (short-lived, `<server>#<tab>`) is decided by the tab's
+  server. *Inferred, interim; open question Q1 of phase 3.* `viewer_presence`
+  hangs off the page's home, and the presence machinery (see [Presence
+  documents](#presence-documents)) relies on the server deciding it. That holds
+  until phase 4 moves presence onto home documents.
+- **A subtree cached from another home**, such as a mounted collab scene. Its
+  root names the author's project, which this peer doesn't hold, so the walk
+  ends at a dangling parent. *Inferred, interim until phase 5 builds cache
+  roots:* its home is the issuer of the grant it arrived under
+  (`cachedHomeOf`). That is the first `yours` grant from another peer that
+  covers the document (read coverage) and narrows no other grant. Grants that
+  narrow another one (delegations, such as a server's `via:` grants to its
+  tabs) are skipped, so a tab doesn't take its server for the home.
+  When grants from two issuers cover the document, the first wins and a warning
+  is logged once (open question Q4). Whether this peer may make the write at
+  all is still the grant check (`grantorOfWrite`): a write to a read-only cache
+  is `denied`.
+- **No home found** (many test collections hang off nothing), and
+  `canWrite()` without an id: a participant's server, else this peer.
+
+In the two-server collab case (A authors scene S in its project P, B mounts
+S, T is B's tab, TA is A's tab; tests in `packages/mesh/test/homeDecides.test.ts`):
+
+| peer | walk from a node of S | decider |
+|---|---|---|
+| A | node → S → P → home A (held) | A itself |
+| TA | node → S → P → `home A` (not held, parent rtype `home`) | A |
+| B, T | node → S → P (not held): no home | A, the issuer of the grant on S |
+| B / T, a node of B's own | … → project → home B | B |
+| B / T, `vp:B#t` | → home `B#t` (a tab's home) | B (interim rule) |
+
+**Routing is separate from deciding.** The decider is often not a link: a tab
+never links to another server. A write travels hop by hop toward its decider
+(`hopToward` → `nextHop`: the decider if linked, else its server, else this
+peer's upstream), and each hop applies it optimistically. A server on the way
+passes it on and carries the decider's ack back to the writer (`forwardAck`).
+When a refused write came through such a forwarder, the deciding peer restates
+the current document, or its removal, under a fresh stamp to every subscriber
+(`issueCanonical`), so the forwarder and its tabs converge too. A correction
+reaches the forwarder with the ack and goes on to its subscribers.
+
+While no hop reaches the decider:
+
+- A local guarded write is rejected where it is made (`authority-offline`).
+  `Collection.canWrite(id?)` reports this ahead of time (`peer.reachable`), so
+  a shared space is read-only on the other side.
+- A server whose tab made the write refuses it as soon as it arrives
+  (`authority-offline`), with nothing applied. *Inferred; open question Q3 of
+  phase 3.* Before phase 3 such a server applied the write and the writer timed
+  out.
+- Any other peer that receives the write applies it without acking it, as
+  before. It got the write as a subscriber, so it never nacks a write the home
+  may still accept.
+
+Tests: `packages/mesh/test/homeDecides.test.ts`,
+`packages/mesh/test/sharedSpace.test.ts` (the cached-subtree fallback).
 
 ## Homes and the tree
 
@@ -370,18 +425,21 @@ descendant of it — directly, or through the project its content belongs to.
   stamped with `clock.tick()`, before any transport starts. An app that
   declares `home` in its models gets a constructor error. Accessors:
   `peer.homeId` (= `peer.id`) and `peer.home()`.
-- **Lifetime in phase 1:** a home exists only in its own peer's replica.
-  No subscription or grant names the `home` type, so homes don't travel
-  (*inferred*; phases 3–4 make them travel and give a tab's short-lived home
-  its presence role). Tests: `packages/mesh/test/home.test.ts`.
+- **Lifetime:** a home exists only in its own peer's replica. No
+  subscription or grant names the `home` type, so homes don't travel
+  (*inferred*, phase 1). Phase 3 didn't change that: who decides recognises a
+  home it doesn't hold by the parent rtype a document names (see
+  [Authority](#authority)). Phase 4 is to give a tab's short-lived home its
+  presence role. Tests: `packages/mesh/test/home.test.ts`.
 - "Home" in `peer.ts` / `wire.ts` means only this document; the code that
   used the word for a participant's upstream server (`directLinks`,
   `announceLinks`, `nextHop`, `LinksMsg`) now says server or upstream.
 
 **Child types.** An app hangs a type off a home by declaring
 `parent: (d) => ({ rtype: 'home', id: <peer id> })`, and can add its own child
-types the same way. The mesh reads only the parent's `id` (the rtype is
-informational). Shared code doesn't import the mesh, so `models.ts` spells the
+types the same way. The mesh reads the parent's `id` for containment and,
+since phase 3, its rtype to recognise a home it doesn't hold (see
+[Authority](#authority)). Shared code doesn't import the mesh, so `models.ts` spells the
 rtype out (`const HOME = 'home'`) with the helpers `homeOf(field)`,
 `inProject(field = 'projectId')` and `either(...)`.
 
@@ -416,7 +474,8 @@ shape, see [Grants](#grants)). In phase 1 coverage walked down only, every
 subtree grant was rooted at a scene root or scene node, and every other grant
 was type-wide, so the new parents (above scene roots, or putting root-level
 types under a project or home) changed no grant, subscription or
-`authorityFor` answer. Tombstone ancestor chains (migration 042) now end in
+`authorityFor` answer (phase 3 replaced `authorityFor` with `deciderFor`, see
+[Authority](#authority)). Tombstone ancestor chains (migration 042) now end in
 `…, sceneRoot, projectId, homeId`; chains persisted before phase 1 lack the
 last two and are not backfilled (see [tombstone
 ancestry](#tombstone-ancestry)).
@@ -486,9 +545,9 @@ throws (`Collection.writeChannel` → `requireUnstamped`; covered in
 `control.test.ts`), because shared state is never per-recipient.
 
 All writes are subject to:
-- Authority reachability gating (if authority is known down, guarded writes reject synchronously, and UIs consult `canWrite()`).
+- Reachability gating: if no link leads toward the peer that decides the write (see [Authority](#authority)), a guarded write is rejected synchronously (`authority-offline`); UIs consult `canWrite()`.
 - Write-grant checks on receive, per document: a write needs the right on the whole document (see [Grants](#grants)).
-- Ack lifecycle: authority applies, persists, and acks; timeout triggers recency-gated revert.
+- Ack lifecycle: the deciding peer applies, persists, and acks; timeout triggers recency-gated revert. A `batch` is decided whole (see [Writes that travel together](#writes-that-travel-together-tx)).
 
 **`removeTree(id)`** (`MeshPeer.removeTree`, also on `Collection`) walks the
 peer's containment index from `id` — across rtypes, so a node's behaviors,
@@ -532,7 +591,7 @@ collection.onCommitted(callback): Unsubscribe
 ### Status & authority
 
 ```ts
-collection.canWrite(): boolean  // false while ack authority is known down
+collection.canWrite(id?): boolean  // false while no link leads toward whoever decides (see Authority)
 ```
 
 ### Config
@@ -548,11 +607,11 @@ so backend and frontend can't disagree on a parent or a channel list.
 only this peer contributes. A local `validate` runs after the declared one, on
 its result.
 
-`CollectionConfig` adds two peer-local fields to a `ModelDecl`: `authority`, an
-explicit override of who decides writes (normally left out and derived, see
-[Authority](#authority)), and `beforeTx`, a hook that sees each set of
-committed writes before any of it is applied (see
-[Writes that travel together](#writes-that-travel-together-tx)). What other
+`CollectionConfig` adds one peer-local field to a `ModelDecl`: `beforeTx`, a
+hook that sees each set of committed writes before any of it is applied (see
+[Writes that travel together](#writes-that-travel-together-tx)). Who decides
+writes is not config: it is the home of the document's tree (see
+[Authority](#authority); the `authority` override went in phase 3). What other
 participants may do is not collection config at all: it is grants (see
 [Grants](#grants)).
 
@@ -685,8 +744,7 @@ A collection's channels come from its declaration (or the local config):
 ```ts
 const mesh = createMeshPeer({ identity, models: MODELS, transports });
 const nodes = mesh.collection<Node>('scene_node', {
-  authority?: 'self' | PeerId,  // override; normally derived, see Authority
-  validate?: (doc: unknown, ctx: { origin, prev }) => Node,  // runs after the declared one
+  validate?: (doc: unknown, ctx: ValidateContext<Node>) => Node,  // runs after the declared one
 });
 // ModelDecl: { parent?, validate?, channels? (default ['committed', 'preview']), clockFields? }
 ```
@@ -791,7 +849,8 @@ every change, each peer sends the other a `grants` message (`GrantsMsg` in
   peers that write to it directly.
 
 Only `yours` grants count as what others let this peer do (`receivedGrants`:
-sources, write grantors, `authorityFor`, rosters). A chain grant is accepted
+sources, write grantors, the home of a cached subtree (`cachedHomeOf`, see
+[Authority](#authority)), rosters). A chain grant is accepted
 only from its issuer or from the peer's own server, which forwards it.
 
 Delivered grants outlive a dropped link: a space someone shared with us stays
@@ -825,8 +884,8 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 `packages/mesh/test/compat.test.ts`):
 
 - **Wire.** `VersionMsg { t: 'version', protocol: number, models: string }`.
-  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `3`:
-  phases 1 and 2 of the home-tree plan bumped it);
+  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `4`:
+  phases 1, 2 and 3 of the home-tree plan bumped it);
   `models` is `MeshPeerConfig.modelsVersion` (string or number, compared as a
   string, default `'0'`). The app passes `MODELS_VERSION` from
   `@vspark/shared/models` (backend `backend/src/mesh/index.ts`, tab
@@ -1040,12 +1099,15 @@ worth checking:
 
 ### Validation: one check, on the composed document
 
-`validate(doc, { origin, prev })` always receives the **whole document a
+`validate(doc, ctx)` always receives the **whole document a
 committed write would leave behind**, whatever shape the write had: a create, a
 whole-document upsert, a merge-patch or a single-path `set`. The peer composes
 the patch onto its current copy first (`MeshPeer.composeCandidate`), so a check
 can't be bypassed by editing one field. It runs on every peer, for local writes
 (fail fast), incoming ops and snapshot documents. Previews aren't checked.
+The context (`ValidateContext`: `origin`, `prev`, `decides`, `store`,
+`afterCommit`) is described under [Writes that travel
+together](#validate-in-a-set-store-decides-aftercommit).
 
 - Throwing rejects. On the authority this nacks the author, who rolls back.
 - Returning a different document corrects. A corrected write is applied as an
@@ -1095,7 +1157,9 @@ holds per-participant documents that last only while their writer is
 connected. Implemented in `peer.ts`; tests in
 `packages/mesh/test/presence.test.ts`.
 
-- **Authority side.** The peer that decides the collection records each
+- **Authority side.** The peer that decides a presence document (for
+  `viewer_presence`, which hangs off a tab's home: the tab's server, by the
+  interim rule in [Authority](#authority)) records each
   presence document's writer (the op's `origin`, from retained-channel ops
   only; previews don't count) in `presenceOwners`. When the link to that
   writer drops, or the link to the server the writer belongs to
@@ -1164,9 +1228,11 @@ containment walk that reaches a participant address (`<server>#<tab>`) the
 index does not hold, or holds as a root, goes on at the server's address
 (`ContainmentIndex.outerParent`, set by `MeshPeer`). So a grant rooted at a
 server's home covers documents hanging off its tabs' homes (`viewer_presence`).
-Who decides a write is not affected. *Inferred* (spec for phase 2, open
-question): a pure function of the address, so every peer applies it the same
-way.
+*Inferred* (spec for phase 2, open question): a pure function of the
+address, so every peer applies it the same way. The walk that finds who
+decides a write (`homeOf`) doesn't take this hop: it ends at the tab's home.
+A tab's home is decided by its server through a separate rule, interim until
+phase 4 (see [Authority](#authority)).
 
 **Per document.** There are no field-level grants (**Decided**, user, phase 2:
 cut). Every message a peer sends goes through `MeshPeer.transmit` → `egress`,
@@ -1496,65 +1562,229 @@ didn't support `tx` got single ops; that fallback went with the `caps`
 negotiation when the version check replaced it — see
 [Compatibility check](#compatibility-check-version-message).)*
 
+**Decided** (user, phase 3 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md), accepted as
+direction): a batch goes to its home as one message and is decided whole by
+it; a batch across two homes is refused when it is written. Before phase 3,
+all or nothing held only per deciding peer: a set whose writes two peers
+decided could be accepted by one and refused by the other, and a
+persistence-tap failure refused only its own op. Both are gone.
+
 How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
-`packages/mesh/test/tx.test.ts`):
+`packages/mesh/test/tx.test.ts` and `homeDecides.test.ts`):
 
 - **Wire.** `TxMsg { t: 'tx', ops: OpEnvelope[] }`. Each op keeps its own
   `ack`, so every write still has its own `WriteHandle` and outcome; app code
-  calls `batch` / `removeTree` as before.
+  calls `batch` / `removeTree` as before. Since `MESH_PROTOCOL` 4 a tx's
+  guarded writes have one home, which decides the set whole and gives every
+  op the same verdict.
 - **No capability gate.** Every linked peer is sent `tx` messages; a link is
   only used once both sides run the same protocol and models version (see
   [Compatibility check](#compatibility-check-version-message)).
-- **Sending (`txScope`).** `batch` (and undo / redo replay) opens a scope.
-  Writes still apply locally as they are issued; the stamped ops they send
-  are held per recipient (`deliver`) and go out when the scope closes — as
-  one `tx` when a recipient gets several, as single ops otherwise. Unstamped
-  ops (`preview`, `control`) go out at once. Only what `fn` issues
-  synchronously is held: a write after an `await` inside the batch goes on
-  its own. Egress filters each op of a `tx` as it would filter it alone and
-  drops the ops the recipient may not see.
-- **Receiving (`handleTx` → `applyTx`).** Only a set of stamped,
-  retained-channel, unaddressed ops is taken as a `tx`; anything else in one
-  is handled op by op. Then:
-  1. *Check.* For every op in order: admission (grants, `admitOp`), clock
-     fields, and `validate` on the document the **earlier ops of the set**
-     leave behind (a field edit of a document the same set creates is checked
-     on the composed document). Creates are placed in the containment index
-     by the parent they declare, so later ops under them match subtree
-     grants.
-     A check that looks up **another** document (a server guard asking
-     whether a behavior's node exists) reads `ctx.tx.get(rtype, id)` first:
-     `{ doc }` when an earlier op of the set wrote that document (`doc`
-     undefined: removed), undefined when the set leaves it alone. Nothing of
-     the set is stored while it is checked, so a lookup in the store alone
-     would refuse a set that creates a node and its behaviors together, the
-     way undo of a subtree delete does. The backend guards
-     (`backend/src/mesh/docGuards.ts`) ask the set first, then SQLite;
-     `ctx.tx` is unset outside a tx. The instance-cycle walk in
-     `assertSceneInstanceValid` still reads SQLite only.
-  2. *Hooks.* The `beforeTx` hooks of the collections the set touches each
-     see the whole set (`TxOp[]`: rtype, op, id, path, data, origin).
-  3. *Apply.* In order, as `handleOp` would after its checks: who decides
-     each op is worked out only now (a hook may have changed it), the
-     deciding peer acks / corrects, a forwarder passes the op on and carries
-     the ack back. What is passed on goes out as a `tx` again.
-  Observers are notified only once the whole set is in (`notifyLater`;
-  persistence taps still run op by op, in order). A refusal in step 1 or 2 —
-  a denied op, a `validate` throw, a hook throw — refuses every op: each is
-  nacked with that reason, and where a forwarder may already hold the set,
-  the deciding peer restates what stands for each document.
+- **What a set is** (`OpenSet` in `peer.ts`). A set is what one `batch`
+  issues (also `removeTree`, an undo or a redo), one incoming `tx`, or a
+  single committed write, which is a set of one. Only guarded writes take
+  part in the decision: a retained channel with `ack: 'authority'`, and not
+  hydration. *Inferred:* runtime-channel writes, hydration and unstamped ops
+  (previews, commands) in a batch are routed op by op and go out as they are
+  issued. A refusal of the set neither refuses them nor rolls them back.
+  Their `afterCommit` callbacks run at once.
+
+### Sending a set (`batch`, `txScope`)
+
+- **Holding the ops.** `batch` opens a set inside a tx scope (nested batches
+  join the outer one). Writes still apply locally as they are issued. The
+  stamped ops they send are held per recipient (`deliver`) and go out when
+  the scope closes: as one `tx` when a recipient gets several, as single ops
+  otherwise. Unstamped ops go out at once. Only what `fn` issues
+  synchronously is held: a write after an `await` inside the batch is a set
+  of its own. Egress filters each op of a `tx` as it would filter it alone
+  and drops the ops the recipient may not see.
+- **One home.** The set's first guarded write fixes its decider
+  (`deciderFor`, see [Authority](#authority)). A later write whose decider
+  differs refuses the set at once (`cross-home`):
+  - every write of the set applied so far is rolled back here, newest first
+    (`restoreState`, observers notified);
+  - its pending acks are dropped;
+  - what it queued in `txOut` is taken back out, so nothing stamped of it is
+    sent;
+  - every handle of it settles `rejected` with that reason.
+
+  Later writes in the same set are rejected at once and not applied.
+  Unstamped ops of the set that were already sent can't be recalled.
+- **Any refusal refuses the set.** *Inferred* (the spec named only
+  `cross-home` and tap failures): the same roll-back follows any refusal of
+  one of the set's guarded writes on this peer. That covers a `validate`
+  throw, a `beforeTx` hook throw, `denied`, `authority-offline`, and a tap
+  throw where this peer decides.
+- **Where this peer decides** (a server's own documents, a REST write):
+  1. `MeshPeerConfig.commitSet(apply)` wraps the whole set, and the taps
+     (persistence) run as each write applies.
+  2. A tap that throws refuses the set. The throw out of `apply` rolls back
+     the host's store transaction, and `batch` catches it.
+  3. When the set closes, the handles settle together (`acked` /
+     `corrected`) and the undo entries are logged.
+  4. Then the `afterCommit` callbacks run.
+- **Where another home decides** (a tab's writes, a mounted scene):
+  1. The writes are applied optimistically, with one pending ack per op.
+  2. The set goes out toward the home as one `tx`.
+  3. The home acks or refuses every op of it with one verdict.
+- **`fn` throws.** What it issued before the throw is committed as a set,
+  then the error is rethrown.
+- **Writes issued while a set commits.**
+  - Writes a tap issues while a set this peer decides is committing join that
+    set. An example is the backend persistence tap's `removeTree` of a
+    removed document's dependents. They are rolled back with the set and
+    settle with it.
+  - On a peer that doesn't decide the set, a tap's writes are sets of their
+    own (*inferred*).
+  - Writes from an `afterCommit` callback are a set of their own: the set
+    that queued the callback is already in.
+
+### Receiving a set (`handleTx` → `applySet` → `applyTx`)
+
+Only a set of stamped, retained-channel, unaddressed ops is taken as a `tx`;
+anything else in one is handled op by op. A stamped op that arrives alone
+takes the same path as a set of one (`handleOp` → `applySet`). Then:
+
+1. *Who decides.* This is worked out before anything is applied, because a
+   remove's place in the index is gone afterwards. Creates are placed in the
+   containment index by the parent they declare, so who decides them and the
+   subtree grants can see where they sit. The guarded ops must share one
+   decider, else the whole set is refused (`cross-home`). *Inferred:* the
+   guarded ops here are the ones that carry an ack.
+2. *Check.* For every op in order, the peer runs:
+   - admission (grants, `admitOp`);
+   - clock fields;
+   - `validate` on the document the **earlier ops of the set** leave behind.
+     A field edit of a document the same set creates is checked on the
+     composed document. `ctx.store` shows the set's earlier ops, and
+     `ctx.decides` is true only where this peer decides (see
+     [Validate in a set](#validate-in-a-set-store-decides-aftercommit)).
+3. *Hooks.* The `beforeTx` hooks of the collections the set touches each see
+   the whole set (`TxOp[]`: rtype, op, id, path, data, origin).
+4. *Not ours to decide.* The set is passed on toward its decider
+   (`hopToward`).
+   - If this peer is the writer's own server and no link leads toward the
+     decider, it refuses the whole set (`authority-offline`) with nothing
+     applied. *Inferred; open question Q3* (see [Authority](#authority)).
+   - Otherwise every op is applied optimistically and its taps run. A tap
+     failure is logged: a peer that doesn't decide can't nack. The acks are
+     forwarded, and what is passed on goes out as a `tx` again.
+5. *Ours to decide.* The set commits inside `commitSet`: each op is applied
+   and its taps run.
+   - If a tap of a guarded op (or `commitSet` itself) throws, every applied
+     op is restored in reverse order and the whole set is refused with that
+     reason.
+   - On success every op is acked (`acked` / `corrected`), presence writers
+     are noted, and the set is relayed.
+
+A refusal at any step (a denied op, a `validate`, hook or tap throw,
+`cross-home`, `authority-offline`) nacks every op of the set with one
+reason. Where a forwarder may already hold the set, the deciding peer
+restates what stands for each document (`issueCanonical`). Observers are
+notified once the whole set is in (`notifyLater`). The `afterCommit`
+callbacks run after the set has gone out and observers have been notified.
+
+### Validate in a set: store, decides, afterCommit
+
+`ValidateContext` (`collection.ts`) is `{ origin, prev, decides, store,
+afterCommit }`. It replaces `ctx.tx` / `TxView`, which phase 3 removed.
+
+- **`store`** (`StoreView { get(rtype, id), descendants(rootId, rtype?) }`)
+  is the store as the write finds it. A check that looks up another document
+  reads it here, for example whether a behavior's node exists.
+  - On a local write it is the replica. The earlier writes of a local set
+    are already applied there.
+  - In an incoming set, `get` returns the set's staged documents over the
+    replica (undefined for a document the set removes). `descendants` reads
+    the containment index, which includes the set's creates (placed
+    provisionally) and leaves out its removes.
+  - `get` returns the committed document, not the one with previews composed
+    over it (*inferred*).
+  - `MeshPeer.store()` gives code outside `validate` the same view of the
+    replica.
+
+  Nothing of an incoming set is stored while it is checked. So a check that
+  read only the replica would refuse a set that creates a node and its
+  behaviors together, the way the undo of a subtree delete does.
+- **`decides`** is true where this peer decides the write. Checks that only
+  the home makes test it (the backend's checks on tab writes). Corrections
+  every peer applies don't (localizing a file path). Snapshot documents are
+  validated with `decides: false` (*inferred*).
+- **`afterCommit(fn)`** runs `fn` once the write has committed on this peer
+  (for a set: once all of it is in). It is dropped when the write or its set
+  is refused, or when the write loses last-write-wins.
+  - It also runs on a peer that doesn't decide the write, where "commit"
+    means the local apply and its taps.
+  - A hydration write runs it right after the apply.
+  - `MeshPeer.afterCommit(fn)` does the same for code outside `validate`,
+    such as a persistence tap: it queues `fn` on the set being committed, or
+    runs it at once outside a set.
+
+**Decided** (user, phase 3): `validate` only checks and corrects, and side
+effects go after commit. One rewrite remains: localizing a file path. A path
+names a file on the sender's disk, so each server keeps its own. That goes
+when documents reference blobs by hash (P#13).
+
+The backend side (`backend/src/mesh/index.ts`, `docGuards.ts`) has three
+parts:
+
+- **Store transaction.** `commitSet` runs a decided set inside an SQLite
+  savepoint, so a tap failure on its second op takes the first op's row back
+  too.
+- **Guards read the store.** The guards on tab writes read `ctx.store`, not
+  SQLite. That includes the instance-cycle walk in `assertSceneInstanceValid`
+  (`store.descendants`).
+- **Side effects after commit.** The collab asset follow-up and
+  `queueAnimationAssetFollowUp` are queued through `afterCommit`. The tap's
+  `onSaved` / `onRemoved` and the legacy echo are queued through
+  `peer.afterCommit`. `ensurePeerProject`, the FK row a mounted scene's
+  project needs, moved out of `validate` into the binding's `beforeSave`,
+  which runs in the persistence tap right before the row is saved. Its owner
+  is the collab peer of the mount, not the write's origin.
+
+### Hooks and eviction
+
 - **Hooks for single writes.** `beforeTx` also runs for a committed op that
   arrives alone (a set of one), for each local committed write (a set of
   one), and for a local `removeTree`, which shows its whole removal once
-  before removing anything. Hydration (`put`) skips it.
+  before removing anything. Hydration (`put`) skips it. The `scene_node`
+  binding's hook stays until phase 5 (mount documents).
 - **Evicting instead of writing.** A hook gets a second argument, `tx`
-  (`TxVerdict` in `collection.ts`): `tx.evict(rootId)` makes the set's
-  writes to documents in that subtree (as the index places them before the
-  set) not happen — not applied, relayed or forwarded to whoever decides
-  them; each writer gets `acked` — and the subtree is evicted (next
-  section). The set's other writes go through as usual. Used by the
+  (`TxVerdict` in `collection.ts`). `tx.evict(rootId)` stops the set's
+  writes to documents in that subtree, as the index places them before the
+  set. Those writes are not applied, relayed or forwarded to whoever decides
+  them, and each writer gets `acked`. The subtree is then evicted (next
+  section), and the set's other writes go through as usual. Used by the
   `scene_node` binding for a mounted collab scene's delete. Tests:
   `packages/mesh/test/evict.test.ts`.
+
+### Current behaviour worth knowing (descriptive, not decided)
+
+- A correction is the deciding peer's own, newer write. A correction in the
+  middle of a set wins over the later ops of the set on the same document —
+  as it does when the ops arrive one by one.
+- A `tx` refused by a peer that doesn't decide it (a check fails there) is
+  dropped whole there.
+- On a refusal a forwarder may already have applied the creates of the set.
+  The deciding peer places every create of a refused set in the containment
+  index (not only those checked before the failing op), so the restated
+  removal reaches every subtree subscriber.
+- `beforeTx` runs before the write is decided. Nothing undoes what a hook did
+  when the write is refused after it ran. That happens on a tap failure where
+  this peer decides; on a local write's `authority-offline`, `denied` or
+  `cross-home`; or on a refusal by the home the write was passed on to. A
+  hook with side effects that can't be reversed relies on the write going
+  through. The `scene_node` collab unlink evicts the scene in the same hook,
+  so those writes are acked here and never reach a peer that could refuse
+  them.
+- A set refused for `cross-home` can come from app actions that touch two
+  homes in one batch. Examples are theme from elements in a mounted scene,
+  removing a look together with element writes, and a multi-edit across a
+  mounted scene and an own scene. Such an action is refused whole now.
+  Whether it should split into one batch per home is open (question Q2 of
+  phase 3).
 
 ## Evicting a subtree (`MeshPeer.evict`)
 
@@ -1583,36 +1813,6 @@ mount brings them back with no tombstone here to out-stamp them.
   keeps the documents after it reconnects — the server holds neither them
   nor a tombstone, and a snapshot does not remove what it doesn't list — and
   its later writes to them are acked but applied nowhere. Open.
-
-Current behaviour worth knowing (descriptive, not decided):
-
-- A persistence-tap failure on the deciding peer refuses that op only; the
-  ops before and after it stand. The all-or-nothing check covers grants,
-  `validate` and the hooks.
-- A correction is the deciding peer's own, newer write. A correction in the
-  middle of a set wins over the later ops of the set on the same document —
-  as it does when the ops arrive one by one.
-- A `tx` refused by a subscriber (not the deciding peer) is dropped whole
-  there.
-- All or nothing holds per deciding peer. The check runs against the
-  receiving peer's own state; in step 3 each op goes to whoever decides it.
-  When the ops of one set are decided by different peers (a document this
-  peer decides plus one granted from another server), each deciding peer
-  accepts or refuses its own part: the part decided here can be acked and
-  committed while the part passed on is refused there. Whether to refuse
-  mixed sets, or to hold the local part until the remote part is decided, is
-  open (inferred gap, not decided).
-- On a refusal a forwarder may already have applied the creates of the set.
-  The deciding peer places every create of a refused set in the containment
-  index (not only those checked before the failing op), so the restated
-  removal reaches every subtree subscriber.
-- `beforeTx` runs before the write is decided, and nothing undoes what a
-  hook did when the write is refused after it ran (a persistence-tap
-  failure; on a local write, `authority-offline` or `denied`; a refusal by
-  the deciding peer the write was forwarded to). A hook with side effects
-  that can't be reversed relies on the write going through. The `scene_node`
-  collab unlink evicts the scene in the same hook, so those writes are acked
-  here and never reach a peer that could refuse them.
 
 ## Structural writes — a subtree delete must remove descendants explicitly
 
@@ -2001,7 +2201,7 @@ three catch every wiring break above; behaviour tests do not.
 
 - **Mid-session mesh asset transfer — DONE, verified 4/4** (commits c756b77 + two fixes). Closes the model-swap/first-assign gap for both the COLLAB and PLACE paths.
   - `packages/backend/src/mesh/assets.ts` (new) — `initMeshAssets()` wired from `packages/backend/src/index.ts` after `initMeshStreams`. Inert without multiplayer (blob access and `/ws` broadcast injected via `setAssetTransfer` by the multiplayer manager). Two paths:
-    - **COLLAB path**: triggered from the `scene_node` collection's `validate` transform in `packages/backend/src/mesh/index.ts`. When a foreign collab doc arrives with a `filePath` the local server can't resolve, `assets.ts` queues a follow-up; after the blob is cached, the node is written back through the mesh store (so the COLLAB persistence tap records the `/uploads/_shared/<hash><ext>` URL) and an `asset_files` row is recorded (`recordCollabAsset`).
+    - **COLLAB path**: triggered from the `scene_node` collection's `validate` transform in `packages/backend/src/mesh/index.ts` (since phase 3 of the home-tree plan queued through `ctx.afterCommit`, see [Validate in a set](#validate-in-a-set-store-decides-aftercommit)). When a foreign collab doc arrives with a `filePath` the local server can't resolve, `assets.ts` queues a follow-up; after the blob is cached, the node is written back through the mesh store (so the COLLAB persistence tap records the `/uploads/_shared/<hash><ext>` URL) and an `asset_files` row is recorded (`recordCollabAsset`).
     - **PLACE path**: a scene_node observer (`initMeshAssets`) watches foreign (placed-projection) docs inside placed subtrees; after caching it broadcasts `mp_shared_assets {peerId, assetUrls:{ownerPath: localUrl}}` on `/ws`, and the frontend projection feeder (`sync/meshProjection.ts` `registerAssetUrls`) re-projects.
   - **`_blob_meta` / `_blob_meta_ok`** protocol addition in `packages/backend/src/multiplayer/blobTransfer.ts`: a receiver→owner "resolve this owner file PATH to asset metadata (hash/ext/mime/size)" round-trip (`BlobManager.metaForPath`). The blob itself then rides the existing chunked `_blob_*` transfer into `uploads/_shared/<hash><ext>`.
   - **Content-hash guard** (`alreadyHaveContent`): the author recognises a peer's `_shared/<hash>` write-back as content it already holds (matched by hash under any path), so it doesn't re-fetch or re-point its own local path. Net: paths stay per-server, content converges, no ping-pong.
@@ -2190,6 +2390,7 @@ lost to its own copy of the document.
 - `packages/mesh-react/src/` — hooks.
 - `packages/mesh-transports/src/` — WsServerTransport, WsBackendTransport, WebRtcTransport (`webrtc.ts`).
 - `packages/backend/src/mesh/index.ts` — backend bindings, hydration, persistence.
+- `packages/backend/src/mesh/docGuards.ts` — the checks the backend makes on tab writes it decides (`ctx.decides`), reading the mesh store (`ctx.store`).
 - `packages/mesh/src/grants.ts` — `GrantStore`, `grantOverlapsSubscription`, `applyChains`.
 - `packages/mesh/src/channels.ts` — the four built-in channels.
 - `packages/backend/src/mesh/streams.ts` — the `node_stream` collection (server-to-server only); collab live-ops bridging helpers. (The `runtime_control` collection was removed with the spawn relay, 2026-12-22; see [spawn.md](spawn.md).)

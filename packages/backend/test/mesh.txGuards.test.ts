@@ -1,12 +1,12 @@
 /**
  * Server checks on a tab's tx see the set's earlier ops.
  *
- * A tx is checked whole before any of it is applied, so a guard that looks up
+ * A tx is checked whole before any of it is applied, so a guard that looked up
  * another document in SQLite (the node a behavior belongs to, the scene a node
  * sits in) would not find one created earlier in the same set — and refuse the
  * whole set. Undoing a subtree delete re-creates the node and its behaviors in
- * one tx, so it was refused every time. Guards ask the tx first
- * (ValidateContext.tx), then SQLite.
+ * one tx, so it was refused every time. Guards read the store view
+ * (ValidateContext.store), which includes the set's earlier ops.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';

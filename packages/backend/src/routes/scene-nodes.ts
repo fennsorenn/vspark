@@ -84,7 +84,8 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
       assertSceneInstanceValid(
         rootSceneNodeId,
         sceneRow.project_id,
-        properties
+        properties,
+        getMeshPeer()!.store()
       );
     } catch (e) {
       return res.status(400).json({

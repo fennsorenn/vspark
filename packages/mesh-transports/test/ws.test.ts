@@ -1,6 +1,7 @@
 /**
- * End-to-end over real sockets: a backend mesh peer (authority + fake-DB tap)
- * serving a browser-tab peer through WsServerTransport ↔ WsBackendTransport.
+ * End-to-end over real sockets: a backend mesh peer (with a fake-DB tap; it
+ * decides the nodes, which hang off its home) serving a browser-tab peer
+ * through WsServerTransport ↔ WsBackendTransport.
  */
 import { createServer, type Server } from 'http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -64,7 +65,7 @@ beforeAll(async () => {
     identity: { peerId: SERVER_ID },
     transports: [transport],
   });
-  serverNodes = backend.collection<Node>('node', { parent, authority: 'self' });
+  serverNodes = backend.collection<Node>('node', { parent });
   serverNodes.onCommitted((c) => {
     if (c.op === 'remove') db.delete(c.id);
     else db.set(c.id, c.doc as Node);
@@ -90,7 +91,7 @@ beforeAll(async () => {
       }),
     ],
   });
-  tabNodes = tab.collection<Node>('node', { parent, authority: SERVER_ID });
+  tabNodes = tab.collection<Node>('node', { parent });
   await waitFor(() => tab.status().peers.some((p) => p.id === SERVER_ID));
 });
 

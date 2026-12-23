@@ -1,6 +1,6 @@
 # Plan: The mesh as home trees and caches
 
-> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1).
+> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1); phase 2 (grants as root, types, rights) built on `feature/mesh-home-grants` (commit `2e69e824`); phase 3 (the home decides) being built on `feature/mesh-home-decides`, not committed yet, with four open questions (see phase 3).
 
 > Branch: one `feature/mesh-home-<phase>` branch per phase, stacked on
 > `feature/mesh-review` (which sits on `bugfix/audit-r3`, not merged into dev yet).
@@ -231,6 +231,48 @@ unused. Order matters: each phase relies on the ones before it.
 - Removes: `ValidateContext.tx`, the `caps`-negotiated partial atomicity ("all or nothing
   per deciding peer"), `isOurs` / `ownProject` style checks that stand in for "whose is
   this".
+
+- Status (2026-12-23, `feature/mesh-home-decides`, not committed yet). Built:
+  - `MeshPeer.homeOf` / `deciderFor` replace `authorityFor` and the `authority`
+    override.
+  - Writes travel toward their decider hop by hop (`hopToward`).
+  - Sets are decided whole, persistence included (`MeshPeerConfig.commitSet`,
+    an SQLite savepoint on the backend), and a batch across homes is refused
+    when written (`cross-home`).
+  - `ValidateContext` is `{ origin, prev, decides, store, afterCommit }`, and
+    `ctx.tx` / `TxView` are gone.
+  - The backend guards read the mesh store.
+  - `ensurePeerProject` moved to `beforeSave`, and the asset follow-ups to
+    `afterCommit`.
+  - `MESH_PROTOCOL` is 4.
+
+  Interim, *inferred* parts:
+  - A tab's home is decided by its server.
+  - A cached subtree's home is the issuer of the grant it arrived under.
+
+  Both are described in `modules/mesh.md` (Authority).
+- Open questions from phase 3, for the user:
+  - Q1: a tab's home is decided by its server for now (presence relies on
+    it until phase 4). Should the tab decide its own home now?
+  - Q2: actions whose batch may span two homes are now refused whole. These
+    are theme from elements in a mounted scene, look removal with element
+    writes, and multi-edit across a mounted and an own scene. Should they
+    split into one batch per home?
+  - Q3: a server that is its tab's way to the home and can't reach it
+    refuses the write at once. Before, it applied the write and the writer
+    timed out.
+  - Q4: two grants from different homes cover one cached document. The
+    first wins, with a warning. Should the write be refused instead?
+- Left for later phases (still in the code after phase 3, so phase 3's
+  "removes" is not complete by this plan's rule):
+  - `isOurs` in the `scene_node` `beforeTx` hook (`backend/src/mesh/index.ts`):
+    phase 5 (mount documents).
+  - `ownProject` in the `persists` predicates: phase 4 (`persists` becomes
+    "home here, or a persisted cache").
+  - The `collab_scenes` reads in the `scene_node` `validate` / `beforeSave`:
+    phase 5 (links become documents).
+  - File-path localizing in the `scene_node` `validate`: until documents
+    reference blobs by hash (P#13).
 
 ### 4. Caches follow their subscriptions
 

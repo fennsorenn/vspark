@@ -6,7 +6,8 @@
  * can no longer differ between the two sides. That mismatch used to make the
  * peers' containment indexes diverge silently. What only one side contributes
  * stays with that side: the backend adds persistence, its own checks and its
- * grants; a tab adds its server as the ack authority.
+ * grants. Who decides a write is the home of the document's tree (mesh
+ * `deciderFor`), the same on both sides.
  *
  * The shapes here are structural: the mesh's `ModelDecl` accepts them, and
  * shared code does not depend on the mesh package.

@@ -33,7 +33,7 @@ import {
   type HLC,
   type MeshPeer,
   type CollectionConfig,
-  type TxView,
+  type ValidateContext,
 } from '@vspark/mesh';
 import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -142,11 +142,16 @@ interface RtypeBinding {
    *  tab's field edit, a REST patch, a collab peer's upsert). Throw to refuse:
    *  the write is nacked and rolled back on its author. Return a different
    *  document to correct it. `origin` is the participant the write came from
-   *  (our own id for local writes). */
-  validate?: (
-    data: unknown,
-    ctx: { origin: string; prev?: Dto; tx?: TxView }
-  ) => Dto;
+   *  (our own id for local writes); `decides` says whether this server
+   *  decides the write (the document's tree is ours), and `store` is where
+   *  lookups of other documents go. Side effects go through `afterCommit`,
+   *  so a refused write leaves none behind. */
+  validate?: (data: unknown, ctx: ValidateContext<Dto>) => Dto;
+  /** Runs in the persistence tap right before the row is saved (a throw
+   *  nacks the write, like a failing save). For what the save itself needs
+   *  in SQLite (a row a foreign key points at), not for side effects: inside
+   *  a set it is rolled back with the set. */
+  beforeSave?: (dto: Dto) => void;
   /** Whether a committed doc belongs to THIS server's data (persist it) or is
    *  a remote projection riding a placed-object subscription (replica-only:
    *  fans out to our tabs, never touches SQLite). §9 step D. */
@@ -155,9 +160,11 @@ interface RtypeBinding {
    *  whitelist: tabs get exactly these rights and nothing else. */
   clients: TabRights;
   /** Side effects of a committed document, whoever authored it (a REST
-   *  route, a tab, an undo, a collab peer) — they run in the persistence tap,
-   *  never in a route, or a write that bypasses the route would skip them.
-   *  `onRemoving` runs before the row is deleted, the others after. */
+   *  route, a tab, an undo, a collab peer) — they come from the persistence
+   *  tap, never from a route, or a write that bypasses the route would skip
+   *  them. `onRemoving` runs in the tap before the row is deleted; `onSaved`
+   *  and `onRemoved` run once the set the write is in has committed
+   *  (`MeshPeer.afterCommit`), so a refused set triggers neither. */
   onSaved?: (dto: Dto, prev?: Dto) => void;
   onRemoving?: (id: string) => void;
   onRemoved?: (id: string) => void;
@@ -216,11 +223,14 @@ const rowExists = (table: string, id: unknown): boolean =>
     .prepare(`SELECT 1 FROM ${table} WHERE id = ?`)
     .get(id as string);
 
-/** Did a write originate here: on this server, or on one of its tabs? */
+/** Did a write originate here: on this server, or on one of its tabs?
+ *  Stays with the scene_node `beforeTx` until phase 5 (mount documents). */
 const isOurs = (origin: string): boolean =>
   participantServer(origin) === getIdentity().peerId;
 
-/** A project of OURS — not one we merely hold for a peer (migration 039). */
+/** A project of OURS — not one we merely hold for a peer (migration 039).
+ *  Used by `persists`, which phase 4 (caches) replaces; who decides a write
+ *  is the home of its tree (see `isHomeProject`). */
 const ownProject = (id: unknown): boolean =>
   !!getDb()
     .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
@@ -285,47 +295,60 @@ const BINDINGS: RtypeBinding[] = [
     // the row at our /uploads/_shared URL once it lands; we keep our existing
     // local path in the interim (so a converged _shared URL isn't clobbered),
     // and a node with no prior path takes the owner path verbatim until the
-    // follow-up corrects it.
-    validate: (data, { origin: originId, prev, tx }) => {
+    // follow-up corrects it. This is the one remaining rewrite in validate; it
+    // goes when documents reference blobs by hash (audit P#13).
+    validate: (data, { origin, prev, decides, store, afterCommit }) => {
       let d = { ...(data as Dto) };
       // Composite parts stay in their container, whoever writes (see
       // composites/guard.ts).
-      guardPartMove('scene_node', d, prev, (id) =>
-        COLLECTIONS.get('scene_node')?.get(id)
-      );
+      guardPartMove('scene_node', d, prev, (id) => store.get('scene_node', id));
       // Writes from a browser tab bypass the REST route, so its
       // server-authoritative checks run here instead, on the document the
       // write would leave behind — a throw nacks the write and the client
-      // rolls its optimistic copy back. Collab peers are servers, not
-      // clients, and their docs are re-scoped below rather than validated
-      // against our data.
-      if (isClientParticipant(originId)) d = guardClientSceneNode(d, tx);
+      // rolls its optimistic copy back. Only where this server decides the
+      // write: a tab's write to a scene mounted from a peer is decided (and
+      // checked) by its author.
+      if (decides && isClientParticipant(origin))
+        d = guardClientSceneNode(d, store);
       const rootId =
         typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
       if (!rootId) return d;
+      // The collab link is a SQLite row until phase 5 makes links documents.
       const link = getDb()
         .prepare(
           'SELECT project_id FROM collab_scenes WHERE scene_id = ? LIMIT 1'
         )
         .get(rootId) as { project_id: string } | undefined;
       if (!link || d.projectId === link.project_id) return d;
-      // A collab doc from the author's project: hold a row for that project so
-      // the FK holds, and leave the document alone.
-      if (typeof d.projectId === 'string')
-        ensurePeerProject(d.projectId, originId);
+      // A collab doc from the author's project: the document stays as the
+      // author wrote it (its project row is held in beforeSave).
       const incoming = typeof d.filePath === 'string' ? d.filePath : null;
       if (incoming) {
         // queueCollabAssetFollowUp skips when we already hold the content
         // (managed asset at this path, or a _shared/<hash> we already have),
-        // so this is safe to call unconditionally.
-        queueCollabAssetFollowUp(d.id as string, incoming, rootId);
-        const cur = getDb()
-          .prepare('SELECT file_path FROM scene_nodes WHERE id = ?')
-          .get(d.id as string) as { file_path: string | null } | undefined;
-        if (cur?.file_path && cur.file_path !== incoming)
-          d.filePath = cur.file_path;
+        // so this is safe to queue unconditionally.
+        const id = d.id as string;
+        afterCommit(() => queueCollabAssetFollowUp(id, incoming, rootId));
+        const kept = typeof prev?.filePath === 'string' ? prev.filePath : null;
+        if (kept && kept !== incoming) d.filePath = kept;
       }
       return d;
+    },
+    // A node of a scene we mounted names its author's project, which this
+    // server holds a row for (migration 039) so the foreign key holds. Its
+    // owner is the peer we mounted the scene from.
+    beforeSave: (d) => {
+      if (typeof d.rootSceneNodeId !== 'string') return;
+      if (typeof d.projectId !== 'string') return;
+      const link = getDb()
+        .prepare(
+          "SELECT project_id, peer_id FROM collab_scenes WHERE scene_id = ? AND role = 'mounted' LIMIT 1"
+        )
+        .get(d.rootSceneNodeId) as
+        | { project_id: string; peer_id: string }
+        | undefined;
+      if (link && d.projectId !== link.project_id)
+        ensurePeerProject(d.projectId, link.peer_id);
     },
     // What we persist is our own data, plus the collab scenes we deliberately
     // keep (authored or mounted — a mount is stored so it survives the author
@@ -359,9 +382,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author behaviors directly now, so the route's owner check runs here
     // — and it matters more than for effects, because a committed behavior doc
     // makes the onCommitted tap instantiate its signal graph.
-    validate: (data, { origin, tx }) =>
-      isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'behavior', tx)
+    validate: (data, { origin, decides, store }) =>
+      decides && isClientParticipant(origin)
+        ? guardClientNodeChild(data as Dto, 'behavior', store)
         : (data as Dto),
     table: 'behaviors',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -372,9 +395,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author effects directly now, so the route's owner check has to run
     // here too — see guardClientNodeChild. Collab peers are servers, not
     // clients, and their docs are gated by `persists` instead.
-    validate: (data, { origin, tx }) =>
-      isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'camera_effect', tx)
+    validate: (data, { origin, decides, store }) =>
+      decides && isClientParticipant(origin)
+        ? guardClientNodeChild(data as Dto, 'camera_effect', store)
         : (data as Dto),
     table: 'camera_effects',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -389,12 +412,13 @@ const BINDINGS: RtypeBinding[] = [
     // re-derived here instead. Collab peers are servers, not clients. A feed
     // layer's template/css must compile whoever wrote it: refusing it nacks
     // the write instead of storing markup that renders nothing.
-    validate: (data, { origin, prev, tx }) => {
-      const d = isClientParticipant(origin)
-        ? guardClientComposeLayer({ ...(data as Dto) }, tx)
-        : (data as Dto);
+    validate: (data, { origin, prev, decides, store }) => {
+      const d =
+        decides && isClientParticipant(origin)
+          ? guardClientComposeLayer({ ...(data as Dto) }, store)
+          : (data as Dto);
       guardPartMove('compose_layer', d, prev, (id) =>
-        COLLECTIONS.get('compose_layer')?.get(id)
+        store.get('compose_layer', id)
       );
       const err = validateFeedConfig(d.config);
       if (err) throw new Error(err);
@@ -430,14 +454,16 @@ const BINDINGS: RtypeBinding[] = [
     //    is either a peer's name for content we already hold (their /_shared
     //    URL) or content we lack — in which case the asset follow-up fetches
     //    it and re-points the row once the blob lands.
-    validate: (data) => {
+    validate: (data, { prev, store, afterCommit }) => {
       const d = { ...(data as Dto) };
       const incoming =
         typeof d.sourceFilePath === 'string' ? d.sourceFilePath : null;
       if (!incoming) return d;
       // Our own managed path (an exact asset_files stored_path — covers legit
       // local edits AND a receiver's /_shared cache entry, which the
-      // follow-up registers) → accept as-is, nothing to fetch.
+      // follow-up registers) → accept as-is, nothing to fetch. Asset files
+      // are rows, not mesh documents, until they are referenced by hash
+      // (audit P#13), so this one reads SQLite.
       if (
         getDb()
           .prepare('SELECT 1 FROM asset_files WHERE stored_path = ? LIMIT 1')
@@ -450,24 +476,17 @@ const BINDINGS: RtypeBinding[] = [
       // verbatim until the follow-up re-points it). The follow-up dedupes
       // per (id, path) and skips content we already hold, so repeated
       // arrivals of the same path are no-ops.
-      const node = getDb()
-        .prepare('SELECT root_scene_node_id FROM scene_nodes WHERE id = ?')
-        .get(d.sourceNodeId as string) as
-        | { root_scene_node_id: string }
-        | undefined;
-      if (node)
-        queueAnimationAssetFollowUp(
-          d.id as string,
-          incoming,
-          node.root_scene_node_id
-        );
-      // An existing row keeps ITS local path (the incoming value is a peer's
+      const node = store.get('scene_node', String(d.sourceNodeId));
+      const rootId = node?.rootSceneNodeId;
+      if (typeof rootId === 'string') {
+        const id = d.id as string;
+        afterCommit(() => queueAnimationAssetFollowUp(id, incoming, rootId));
+      }
+      // An existing clip keeps ITS local path (the incoming value is a peer's
       // name for the content — ours arrives/exists via the follow-up).
-      const cur = getDb()
-        .prepare('SELECT source_file_path FROM animation_clips WHERE id = ?')
-        .get(d.id as string) as { source_file_path: string } | undefined;
-      if (cur && cur.source_file_path !== incoming)
-        d.sourceFilePath = cur.source_file_path;
+      const kept = prev?.sourceFilePath;
+      if (typeof kept === 'string' && kept !== incoming)
+        d.sourceFilePath = kept;
       return d;
     },
   },
@@ -553,8 +572,8 @@ const BINDINGS: RtypeBinding[] = [
     table: 'actions',
     // Settings are normalized for every writer (a correction when they were
     // not), an unknown kind or a foreign project is refused.
-    validate: (data, { origin }) =>
-      guardAction(data as Dto, isClientParticipant(origin)),
+    validate: (data, { origin, decides, store }) =>
+      guardAction(data as Dto, decides && isClientParticipant(origin), store),
     // Value edits reach the running graph live; a shape edit rebuilds an
     // unmodified graph; an enable toggle starts or stops it. Deciding which
     // needs the document as it was, hence withPrev. The graph itself is a
@@ -594,11 +613,11 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'plugin_account',
     clients: { read: true, update: true, delete: true },
     table: 'plugin_accounts',
-    validate: (data, { origin, prev }) =>
+    validate: (data, { origin, prev, decides }) =>
       guardPluginAccount(
         data as Dto,
         prev as Dto | undefined,
-        isClientParticipant(origin)
+        decides && isClientParticipant(origin)
       ),
     onSaved: (d) => pluginAccountLifecycle.onSaved(d),
     onRemoving: (id) => pluginAccountLifecycle.onRemoving(id),
@@ -609,13 +628,13 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'plugin_app',
     clients: TAB_AUTHORED,
     table: 'plugin_apps',
-    validate: (data, { origin, prev }) => {
+    validate: (data, { origin, prev, decides }) => {
       const d = data as Dto;
       return guardPluginApp(
         d,
         appFieldsOf(String(d.provider ?? '')),
         prev as Dto | undefined,
-        isClientParticipant(origin)
+        decides && isClientParticipant(origin)
       );
     },
     persists: (d) => ownProject(d.projectId),
@@ -932,6 +951,28 @@ function blobCacheBytes(): number {
   return Number.isFinite(v) && v > 0 ? v : DEFAULT_BLOB_CACHE_BYTES;
 }
 
+/** The rows of one set this server decides are written as a unit: a
+ *  savepoint around its taps, rolled back when one of them throws (the mesh
+ *  then refuses the whole set). Savepoints, not BEGIN: sets nest (a tap's
+ *  own writes, e.g. the removeTree of a remove's dependents, join the set it
+ *  runs in), and a route may already hold a transaction. */
+let setDepth = 0;
+function commitSet(apply: () => void): void {
+  const sp = `mesh_set_${setDepth++}`;
+  const db = getDb();
+  db.exec(`SAVEPOINT ${sp}`);
+  try {
+    apply();
+    db.exec(`RELEASE ${sp}`);
+  } catch (e) {
+    db.exec(`ROLLBACK TO ${sp}`);
+    db.exec(`RELEASE ${sp}`);
+    throw e;
+  } finally {
+    setDepth--;
+  }
+}
+
 export function initBackendMesh(): MeshPeer {
   if (_peer) return _peer;
   const { peerId } = getIdentity();
@@ -955,6 +996,7 @@ export function initBackendMesh(): MeshPeer {
     // export / import moves files of any size up to the 4 GiB default cap).
     blobStore: new DiskBlobStore(blobCacheDir(), blobCacheBytes()),
     hasher: nodeSha256,
+    commitSet,
   });
 
   for (const b of BINDINGS) bindCollection(peer, peerId, b);
@@ -996,6 +1038,14 @@ export function initBackendMesh(): MeshPeer {
 
 export function getMeshPeer(): MeshPeer | null {
   return _peer;
+}
+
+/** A project whose home is this server: the mesh holds only those (a
+ *  peer-owned project row, migration 039, is not a document). */
+export function isHomeProject(id: unknown): boolean {
+  return (
+    typeof id === 'string' && COLLECTIONS.get('project')?.get(id) !== undefined
+  );
 }
 
 /** A bound document collection (for REST routes writing through the store). */
@@ -1072,6 +1122,19 @@ function bindCollection(
   // they live in the replica only, fanned out to tabs over the mesh.
   col.onCommitted((c) => {
     const key = `${b.rtype}:${c.id}`;
+    // Side effects (the legacy echo, onSaved / onRemoved) wait until the set
+    // the write is in has committed: a set refused after this tap ran rolls
+    // its rows back, and leaves none of them behind. The echo guard is held
+    // again while they run.
+    const echoAfterCommit = (fn: () => void) =>
+      peer.afterCommit(() => {
+        applyingFromMesh.add(key);
+        try {
+          fn();
+        } finally {
+          applyingFromMesh.delete(key);
+        }
+      });
     applyingFromMesh.add(key);
     try {
       if (c.op === 'remove' && c.evicted) {
@@ -1083,8 +1146,10 @@ function bindCollection(
         if (b.persists && !rowExists(b.table, c.id)) return;
         r.remove?.(c.id);
         clearTombstone(b.rtype, c.id);
-        sync.document.remove(b.rtype, c.id);
-        b.onRemoved?.(c.id);
+        echoAfterCommit(() => {
+          sync.document.remove(b.rtype, c.id);
+          b.onRemoved?.(c.id);
+        });
       } else if (c.op === 'remove') {
         b.onRemoving?.(c.id);
         // Dependents first, while their rows still exist: a node's behaviors,
@@ -1098,17 +1163,23 @@ function bindCollection(
         if (b.persists && !rowExists(b.table, c.id)) return; // never persisted
         r.remove?.(c.id);
         if (c.v) saveTombstone(b.rtype, c.id, c.v, c.ancestors);
-        sync.document.remove(b.rtype, c.id);
-        b.onRemoved?.(c.id);
+        echoAfterCommit(() => {
+          sync.document.remove(b.rtype, c.id);
+          b.onRemoved?.(c.id);
+        });
       } else if (c.doc) {
         if (b.persists && !b.persists(c.doc)) return;
         const prev = b.withPrev ? r.load?.(c.id) : undefined;
         // Before persisting: a throw here nacks the write and restores the
         // pre-write state on the author.
+        b.beforeSave?.(c.doc);
         r.save?.(c.doc);
         clearTombstone(b.rtype, c.id);
-        sync.document.upsert(b.rtype, c.id);
-        b.onSaved?.(c.doc, prev);
+        const doc = c.doc;
+        echoAfterCommit(() => {
+          sync.document.upsert(b.rtype, c.id);
+          b.onSaved?.(doc, prev);
+        });
       }
     } finally {
       applyingFromMesh.delete(key);

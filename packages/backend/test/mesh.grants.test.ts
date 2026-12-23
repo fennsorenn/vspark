@@ -6,7 +6,11 @@
  * A loopback peer attached to the backend mesh stands in for a tab
  * (`${serverPeerId}#tab`) or a remote collab peer.
  */
-import { MODELS, MODELS_VERSION, SCENE_TREE_TYPES } from '@vspark/shared/models';
+import {
+  MODELS,
+  MODELS_VERSION,
+  SCENE_TREE_TYPES,
+} from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -46,7 +50,9 @@ function attach(peerId: string): {
     transports: [lb.b],
     ackTimeoutMs: 200,
   });
-  peer.collection('project', { authority: server.id });
+  // Holding the projects, which hang off the server's home, places what is
+  // below them in the server's tree: the server decides their writes.
+  peer.collection('project');
   void peer.subscribe({ types: ['project'] });
   return { peer, flush: lb.flush };
 }
@@ -87,7 +93,6 @@ describe('tab rights are what each collection declares', () => {
       'runtime_override',
     ]) {
       peer.collection(rtype, {
-        authority: server.id,
         channels: channelsOf(rtype),
       });
       await expect(peer.subscribe(everything(rtype))).resolves.toBeDefined();
@@ -116,9 +121,7 @@ describe('tab rights are what each collection declares', () => {
   it('a tab cannot write a collection it may only read', async () => {
     const server = getMeshPeer()!;
     const { peer } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const clips = peer.collection<Dto>('animation_clip', {
-      authority: server.id,
-    });
+    const clips = peer.collection<Dto>('animation_clip', {});
     await peer.subscribe(everything('animation_clip'));
     const res = await clips.create({ id: 'clip-x', name: 'forged' }).ack;
     expect(res.status).toBe('rejected');
@@ -138,7 +141,7 @@ describe('tab rights are what each collection declares', () => {
     ).body.data;
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = peer.collection<Dto>('scene_node', { authority: server.id });
+    const nodes = peer.collection<Dto>('scene_node');
     await peer.subscribe(everything('scene_node'));
     await flush();
     const res = await nodes.set(scene.id, 'name', 'Renamed by tab').ack;
@@ -270,9 +273,8 @@ describe('removing a node through the mesh', () => {
 
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = peer.collection<Dto>('scene_node', { authority: server.id });
+    const nodes = peer.collection<Dto>('scene_node');
     const behaviors = peer.collection<Dto>('behavior', {
-      authority: server.id,
       parent: (d) =>
         typeof d.nodeId === 'string'
           ? { rtype: 'scene_node', id: d.nodeId }
@@ -322,9 +324,7 @@ describe('compose layer guard', () => {
 
     const server = getMeshPeer()!;
     const { peer } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const layers = peer.collection<Dto>('compose_layer', {
-      authority: server.id,
-    });
+    const layers = peer.collection<Dto>('compose_layer', {});
     await peer.subscribe(everything('compose_layer'));
 
     const bad = await layers.set(layer.id, 'config.template', '<div>${(</div>')
@@ -378,13 +378,12 @@ describe('server status documents', () => {
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
     const status = peer.collection<Dto>('server_status', {
       channels: ['runtime'],
-      authority: server.id,
     });
     // A status about a behavior hangs off it: the tab places it under the
     // server's home through the behavior, its node and the scene, as a real
     // tab (which opens all of them) does.
-    peer.collection<Dto>('scene_node', { authority: server.id });
-    peer.collection<Dto>('behavior', { authority: server.id });
+    peer.collection<Dto>('scene_node');
+    peer.collection<Dto>('behavior');
     await peer.subscribe(everything('scene_node'));
     await peer.subscribe(everything('behavior'));
     await peer.subscribe(everything('server_status'));

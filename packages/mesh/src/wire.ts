@@ -212,11 +212,15 @@ export interface BlobErrMsg {
 
 /** Several committed writes that belong together — what one
  *  `MeshPeer.batch` issued (a subtree delete, a paste, a multi-select edit) —
- *  as ONE message. A receiver checks every op before it applies any: it
- *  accepts the whole set or refuses the whole set, and applies an accepted
- *  set in order with observers notified once it is all in, so nobody sees
- *  half of it. Each op keeps its own `ack`, so writers await their writes as
- *  before. Only stamped, retained-channel ops travel in a tx. */
+ *  as ONE message. Its guarded writes have one home, which decides the set
+ *  whole (protocol 4): it checks every op before it applies any, commits an
+ *  accepted set as a unit (persistence included) and acks every op with the
+ *  same verdict; a set whose writes belong to two homes is refused. Every
+ *  receiver applies an accepted set in order with observers notified once it
+ *  is all in, so nobody sees half of it. A peer on the way passes the set on
+ *  toward its home, or refuses it when it is the writer's way there and
+ *  can't reach it. Each op keeps its own `ack`, so writers await their
+ *  writes as before. Only stamped, retained-channel ops travel in a tx. */
 export interface TxMsg {
   t: 'tx';
   ops: OpEnvelope[];
@@ -245,7 +249,7 @@ export interface VersionMsg {
 
 /** Version of the wire protocol. Bump it with any change to the messages or
  *  their meaning that an older peer would misread. */
-export const MESH_PROTOCOL = 3;
+export const MESH_PROTOCOL = 4;
 
 export type MeshMessage =
   | TxMsg

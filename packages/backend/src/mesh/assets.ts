@@ -8,12 +8,13 @@
  * (`_blob_meta`), fetches the blob over the existing `_blob_*` protocol into
  * the shared cache, and then localizes:
  *
- *  - COLLAB (persisted): triggered from the scene_node validate transform
- *    (which preserves the old local path — the only place the incoming
- *    foreign path is still visible). After caching, the node is written
- *    THROUGH the store with the local `/uploads/_shared/…` URL, and an
- *    asset_files row is recorded. Peers receiving that write re-localize via
- *    their own validate, so paths stay per-server while content converges.
+ *  - COLLAB (persisted): queued from the scene_node validate (through
+ *    `afterCommit`, so a refused write queues nothing), which also keeps the
+ *    old local path — validate is the only place the incoming foreign path
+ *    is still visible. After caching, the node is written THROUGH the store
+ *    with the local `/uploads/_shared/…` URL, and an asset_files row is
+ *    recorded. A peer receiving that write keeps its own local path in its
+ *    own validate, so paths stay per-server while content converges.
  *
  *  - PLACE (replica-only): triggered from a scene_node observer for foreign
  *    docs inside a placed subtree. After caching, the ownerPath → localUrl
@@ -35,7 +36,7 @@ import { placedOwnerOf } from './shares.js';
 
 type Dto = Record<string, unknown>;
 
-interface AssetTransfer {
+export interface AssetTransfer {
   metaForPath(peerId: string, filePath: string): Promise<AssetMeta | null>;
   ensure(peerId: string, meta: AssetMeta): Promise<string>;
   broadcast(kind: string, payload: Record<string, unknown>): void;
@@ -180,8 +181,9 @@ export function initMeshAssets(peer: MeshPeer, col: Collection<Dto>): void {
     const doc = c.doc;
     const filePath = doc?.filePath;
     if (!doc || typeof filePath !== 'string' || !filePath) return;
-    // Local docs (incl. mounted collab — re-scoped projectId) are handled by
-    // the validate-side follow-up; only replica-only projections land here.
+    // Persisted docs (ours, and mounted collab scenes, whose author's project
+    // we hold a row for) are handled by the validate-side follow-up; only
+    // replica-only projections land here.
     if (
       getDb()
         .prepare('SELECT 1 FROM projects WHERE id = ? LIMIT 1')

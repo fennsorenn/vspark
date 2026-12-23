@@ -1,7 +1,7 @@
 /**
  * Presence documents (ModelDecl.presence): a participant's documents last
- * while it is connected. The authority removes them when the writer's link
- * drops; the writer publishes them again when it is back.
+ * while it is connected. The peer that decides them removes them when the
+ * writer's link drops; the writer publishes them again when it is back.
  */
 import { describe, expect, it } from 'vitest';
 import { createLoopbackPair } from '../src/loopback.js';
@@ -30,9 +30,13 @@ const settle = async (flush: () => Promise<void>, ms = 50) => {
   await flush();
 };
 
-/** A decides; B writes (its clock `skewB` ms off A's). */
+/** Server A decides; its tab B writes (its clock `skewB` ms off A's).
+ *  Presence hangs off the writer's own home, a tab home, which its server
+ *  decides (the interim rule until phase 4 moves presence onto homes);
+ *  ordinary notes hang off A's home. */
+const B = 'A#b';
 async function pair(skewB = 0) {
-  const lb = createLoopbackPair('A', 'B');
+  const lb = createLoopbackPair('A', B);
   const a = createMeshPeer({
     identity: { peerId: 'A' },
     transports: [lb.a],
@@ -40,39 +44,22 @@ async function pair(skewB = 0) {
     clockHandshakeTimeoutMs: 200,
   });
   const b = createMeshPeer({
-    identity: { peerId: 'B' },
+    identity: { peerId: B },
     transports: [lb.b],
     models: MODELS,
     clockHandshakeTimeoutMs: 200,
     ...(skewB ? { now: () => Date.now() + skewB } : {}),
   });
-  const ha = a.collection<Here>('here', {
-    parent: homeParent('A'),
-    authority: 'self',
-  });
-  const na = a.collection<Here>('note', {
-    parent: homeParent('A'),
-    authority: 'self',
-  });
-  const hb = b.collection<Here>('here', {
-    parent: homeParent('A'),
-    authority: 'A',
-  });
-  const nb = b.collection<Here>('note', {
-    parent: homeParent('A'),
-    authority: 'A',
-  });
-  const la = a.collection<Here>('live', {
-    parent: homeParent('A'),
-    authority: 'self',
-  });
-  const lb2 = b.collection<Here>('live', {
-    parent: homeParent('A'),
-    authority: 'A',
-  });
+  const ha = a.collection<Here>('here', { parent: homeParent(B) });
+  const na = a.collection<Here>('note', { parent: homeParent('A') });
+  const hb = b.collection<Here>('here', { parent: homeParent(B) });
+  const nb = b.collection<Here>('note', { parent: homeParent('A') });
+  const la = a.collection<Here>('live', { parent: homeParent(B) });
+  const lb2 = b.collection<Here>('live', { parent: homeParent(B) });
+  // A tab's home sits under its server's home, so one grant covers both.
   for (const rtype of ['here', 'note', 'live'])
     a.grants.grant({
-      grantee: 'B',
+      grantee: B,
       root: home('A'),
       ...ALL(rtype),
       rights: RUCD,
@@ -83,7 +70,7 @@ async function pair(skewB = 0) {
 }
 
 describe('presence documents', () => {
-  it('the authority removes a writer’s presence when its link drops', async () => {
+  it('the deciding server removes a writer’s presence when its link drops', async () => {
     const t = await pair();
     try {
       await t.hb.create({ id: 'h1', scene: 'S' }).ack;

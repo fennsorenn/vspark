@@ -26,7 +26,7 @@ interface Node {
   [k: string]: unknown;
 }
 
-function pair() {
+async function pair() {
   const lb = createLoopbackPair('OWNER', 'RECV');
   const owner = createMeshPeer({
     identity: { peerId: 'OWNER' },
@@ -42,11 +42,17 @@ function pair() {
   // both sides grant the other everything in it.
   const parent = (n: Node) =>
     n.parentId ? { rtype: 'node', id: n.parentId } : home('OWNER');
-  const co = owner.collection<Node>('node', { parent, authority: 'self' });
-  const cr = recv.collection<Node>('node', { parent, authority: 'self' });
+  // The owner's home is the home of the tree, so the owner decides every
+  // write in it — the receiver's included. Its writes apply optimistically
+  // here and go to the owner; these tests read the receiver's replica.
+  const co = owner.collection<Node>('node', { parent });
+  const cr = recv.collection<Node>('node', { parent });
   const tree = { root: home('OWNER'), types: ['node'], rights: RUCD };
   owner.grants.grant({ grantee: 'RECV', ...tree });
   recv.grants.grant({ grantee: 'OWNER', ...tree });
+  // Link up (and the grant delivered) before the receiver writes: a write
+  // whose home can't be reached is refused, not applied.
+  await lb.flush();
   return { owner, recv, co, cr, flush: lb.flush };
 }
 
@@ -84,7 +90,7 @@ function fromAuthor(
 
 describe('mount', () => {
   it('lets a mounted document beat a tombstone the receiver already had', async () => {
-    const { recv, cr } = pair();
+    const { recv, cr } = await pair();
     deletedHere(cr, ['scene']);
     // Baseline: without a mount, the author's older document loses — this is
     // the destructive case, and it is the behaviour everywhere else.
@@ -97,7 +103,7 @@ describe('mount', () => {
   });
 
   it('covers the whole subtree, not just the root', async () => {
-    const { recv, cr } = pair();
+    const { recv, cr } = await pair();
     // Containment first: the child must be indexed under the root for the
     // scope walk to reach it.
     cr.set('scene', '', { id: 'scene', name: 'Shared' });
@@ -111,7 +117,7 @@ describe('mount', () => {
   });
 
   it('leaves documents outside the mounted scope alone', async () => {
-    const { recv, cr } = pair();
+    const { recv, cr } = await pair();
     cr.set('mine', '', { id: 'mine', name: 'local' });
     cr.remove('mine');
 
@@ -123,7 +129,7 @@ describe('mount', () => {
   });
 
   it('expires by itself once the author writes again', async () => {
-    const { recv, cr } = pair();
+    const { recv, cr } = await pair();
     recv.mount('scene');
     cr.set('scene', '', { id: 'scene', name: 'At mount' });
 
@@ -139,7 +145,7 @@ describe('mount', () => {
   });
 
   it('does not stamp the documents, so nothing leaks back to the author', async () => {
-    const { owner, recv, co, cr, flush } = pair();
+    const { owner, recv, co, cr, flush } = await pair();
     co.set('scene', '', { id: 'scene', name: 'Owned' });
     await flush();
 
@@ -161,7 +167,7 @@ describe('mount', () => {
   });
 
   it('unmount returns the scope to ordinary LWW', async () => {
-    const { recv, cr } = pair();
+    const { recv, cr } = await pair();
     cr.set('scene', '', { id: 'scene', name: 'Shared' });
     cr.remove('scene');
 
@@ -172,10 +178,10 @@ describe('mount', () => {
   });
 
   it('re-mounting moves the stamp forward — a second mount is a second act', async () => {
-    const { recv, cr } = pair();
+    const { recv, cr } = await pair();
     recv.mount('scene');
     fromAuthor(cr, { id: 'scene', name: 'First' });
-    cr.remove('scene'); // deleted HERE, after the mount — a local decision
+    cr.remove('scene'); // deleted HERE, after the mount — this peer's own write
 
     // The first mount's stamp is now older than that delete, so the author's
     // document stays gone…

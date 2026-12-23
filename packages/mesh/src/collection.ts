@@ -54,28 +54,44 @@ export interface ValidateContext<T> {
   /** The participant the write originated on (this peer's own id for local
    *  writes). */
   origin: string;
-  /** The committed document before this write, if this peer held one. */
+  /** The committed document before this write, if this peer held one (inside
+   *  a set: as the set's earlier ops leave it). */
   prev: T | undefined;
-  /** Set while a tx is checked: what the earlier ops of the same set leave
-   *  behind, for any document. `{ doc }` when an earlier op wrote it (`doc`
-   *  undefined: removed); undefined when no earlier op touched it. A check
-   *  that looks up another document (say, the node a behavior belongs to)
-   *  asks here first, because nothing of the set is applied while it is
-   *  checked. */
-  tx?: TxView;
+  /** Does this peer decide the write (it is, or stands for, the home of the
+   *  document's tree; see `MeshPeer.deciderFor`)? Checks that only the home
+   *  makes test it; corrections every peer applies (e.g. localizing a path)
+   *  don't. */
+  decides: boolean;
+  /** The store as this write finds it: the committed replica plus, inside a
+   *  set, what the set's earlier ops leave behind. A check that looks up
+   *  another document (say, the node a behavior belongs to) reads it here. */
+  store: StoreView;
+  /** Run `fn` after this write commits on this peer (for a set: once all of
+   *  it is in); dropped if it is refused. Validate only checks and corrects:
+   *  its side effects go here. */
+  afterCommit(fn: () => void): void;
 }
 
-/** What the earlier ops of a tx leave behind (see {@link ValidateContext.tx}). */
-export interface TxView {
-  get(rtype: string, id: string): { doc: unknown } | undefined;
+/** A read-only view of the committed documents (see
+ *  {@link ValidateContext.store} and `MeshPeer.store`). Previews are left
+ *  out. */
+export interface StoreView {
+  /** The committed document, or undefined if absent or removed. */
+  get<D = Record<string, unknown>>(rtype: string, id: string): D | undefined;
+  /** Ids of the documents below `rootId` in the containment tree (the root
+   *  excluded), of `rtype` when given. Inside a set: its creates included,
+   *  its removes left out. */
+  descendants(rootId: string, rtype?: string): string[];
 }
 
 /** What every peer knows about a document type: declared once, shared by all
  *  peers that open the collection (see {@link MeshPeerConfig.models}). */
 export interface ModelDecl<T extends object = Record<string, unknown>> {
   /** Containment feed for tree reads + descendant-scoped grants: the
-   *  document this one sits in. The mesh reads only the parent's `id` (the
-   *  index is keyed by id across every type); `rtype` is informational.
+   *  document this one sits in. The mesh reads the parent's `id` for
+   *  containment (the index is keyed by id across every type) and its
+   *  `rtype` to recognise a home: who decides a write is the home of the
+   *  document's tree (`MeshPeer.deciderFor`).
    *  `null` makes the document a root of its own. The built-in `home` type
    *  (home.ts) is the root of each peer's tree: an app hangs its root-level
    *  types, and child types of a home, off it with
@@ -85,8 +101,8 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
    *  behind. It always receives the whole composed document, whatever shape
    *  the write had (create, whole document, or one path), on every peer: for
    *  local writes, incoming ops and snapshots alike. Throw to reject. Returning
-   *  a different document is a correction; on the collection's authority it is
-   *  issued to the author and every subscriber as the canonical value.
+   *  a different document is a correction; on the peer that decides the write
+   *  it is issued to the author and every subscriber as the canonical value.
    *  Previews are not checked. */
   validate?: (doc: unknown, ctx: ValidateContext<T>) => T;
   /** Allowed channels (default ['committed', 'preview']). At most one may be
@@ -98,8 +114,8 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
    *  them against its own `Date.now()`. */
   clockFields?: string[];
   /** Presence documents: each one belongs to the participant that wrote it
-   *  and lasts only while that participant is connected. The collection's
-   *  authority removes a participant's documents when its link drops (or the
+   *  and lasts only while that participant is connected. The peer that
+   *  decides them removes a participant's documents when its link drops (or the
    *  link to the server it belongs to); the writer keeps its own and
    *  publishes them again once it is back. Not for persisted data. */
   presence?: boolean;
@@ -130,10 +146,6 @@ export interface TxVerdict {
 }
 
 export interface CollectionConfig<T extends object> extends ModelDecl<T> {
-  /** Who decides (acks) writes to this collection, when it isn't what the
-   *  mesh derives: a participant's own server, or whoever granted this peer
-   *  a write on the document, or this peer. */
-  authority?: 'self' | string;
   /** Sees every set of committed writes this peer is about to apply or pass
    *  on — all collections' ops of the set, in order — once they have passed
    *  the grant and `validate` checks and before any of them is applied,
@@ -181,15 +193,27 @@ export interface PeerCore {
     timeoutMs: number
   ): Promise<RequestOutcome>;
   connected(peerId: string): boolean;
-  authorityFor(col: Collection<any>, id?: string): string;
+  /** Who decides a committed write to (col, id): 'self' or a peer address. */
+  deciderFor(col: Collection<any>, id?: string): string;
+  /** Can a write to `decider` leave this peer right now (it is 'self', or
+   *  there is a link toward it)? */
+  reachable(decider: string): boolean;
   childrenIds(id: string, rtype: string): string[];
   subtreeIds(rootId: string): string[];
   parentIdOf(id: string): string | null;
   isDescendant(childId: string, ancestorId: string): boolean;
   /** `v`, raised to the mount stamp when this doc sits in a mounted scope. */
   effectiveStamp(id: string, v: HLC, parentHint?: string | null): HLC;
-  indexUpsert(rtype: string, id: string, parentId: string | null): void;
-  placeByParent(rtype: string, id: string, parentId: string): boolean;
+  indexUpsert(
+    rtype: string,
+    id: string,
+    parent: { rtype: string; id: string } | null
+  ): void;
+  placeByParent(
+    rtype: string,
+    id: string,
+    parent: { rtype: string; id: string }
+  ): boolean;
   indexRemove(id: string): void;
   /** A document was removed; `chain` is its id + ancestors as they were, so a
    *  tombstone can still be scope-checked once its containment entry is gone. */
@@ -381,9 +405,11 @@ export class Collection<T extends object> {
 
   /** Retained-channel applies that represent NEW committed state — the
    *  persistence tap. Skips hydration puts (data came FROM the store) and
-   *  local reverts. Runs for local AND remote origins: on the authority a
-   *  local (e.g. REST-initiated) write must persist exactly like a remote one.
-   *  A throw here nacks the guarded write that caused it. */
+   *  local reverts. Runs for local AND remote origins: on the peer that
+   *  decides a write, a local (e.g. REST-initiated) write persists exactly
+   *  like a remote one. There, a throw refuses the whole set the write
+   *  belongs to (MeshPeerConfig.commitSet rolls the host's store back); on
+   *  any other peer it is logged. */
   onCommitted(cb: (change: AppliedChange<T>) => void): () => void {
     this.taps.push(cb);
     return () => {
@@ -392,11 +418,10 @@ export class Collection<T extends object> {
     };
   }
 
-  /** Can a committed write be decided right now: is its authority this
-   *  peer, or linked? */
+  /** Can a committed write be decided right now: does this peer decide it,
+   *  or is there a link toward the peer that does? */
   canWrite(id?: string): boolean {
-    const a = this.peer.authorityFor(this, id);
-    return a === 'self' || this.peer.connected(a);
+    return this.peer.reachable(this.peer.deciderFor(this, id));
   }
 
   // --- internal (peer-facing) ---------------------------------------------------
@@ -419,7 +444,7 @@ export class Collection<T extends object> {
       // a collection with no retained channel the peer takes the entry out
       // again once the op has been routed.
       if (!path && data && !this.replica.has(id)) {
-        const parent = this.cfg.parent?.(data as T)?.id;
+        const parent = this.cfg.parent?.(data as T);
         if (parent) this.peer.placeByParent(this.rtype, id, parent);
       }
       const change = this.replica.ephemeral(id, path ?? '', data, meta);
@@ -467,11 +492,7 @@ export class Collection<T extends object> {
     if (op !== 'remove') {
       const doc = this.replica.raw(id);
       if (doc !== undefined)
-        this.peer.indexUpsert(
-          this.rtype,
-          id,
-          this.cfg.parent?.(doc)?.id ?? null
-        );
+        this.peer.indexUpsert(this.rtype, id, this.cfg.parent?.(doc) ?? null);
     }
     const applied = change;
     this.peer.notifyLater(() => this.notify(applied, preChain));
@@ -508,12 +529,11 @@ export class Collection<T extends object> {
   validateDoc(
     doc: unknown,
     origin: string,
-    id: string,
-    prev: T | undefined = this.replica.raw(id),
-    tx?: TxView
+    prev: T | undefined,
+    extras: Pick<ValidateContext<T>, 'decides' | 'store' | 'afterCommit'>
   ): T {
     return this.cfg.validate
-      ? this.cfg.validate(doc, tx ? { origin, prev, tx } : { origin, prev })
+      ? this.cfg.validate(doc, { origin, prev, ...extras })
       : (doc as T);
   }
 

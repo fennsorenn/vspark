@@ -3,8 +3,8 @@
  * the grant store, incoming subscriptions (routing), outgoing subscriptions
  * (interest), pending guarded writes (acks), and the transport links.
  *
- * Identical on every peer; authority/durability are roles expressed through
- * collection config + app-side hydration/persistence taps, not different APIs.
+ * Identical on every peer. Who decides a write is the home of the document's
+ * tree (`deciderFor`); durability is app-side hydration/persistence taps.
  * See dev-notes/plans/mesh-sync-refactor.md §8.
  */
 import {
@@ -36,8 +36,9 @@ import {
   type LocalWrite,
   type PeerCore,
   type RequestOutcome,
+  type StoreView,
   type TxOp,
-  type TxView,
+  type ValidateContext,
   type WriteHandle,
   type WriteOutcome,
 } from './collection.js';
@@ -73,7 +74,7 @@ export interface MeshPeerConfig {
   identity: { peerId: string; displayName?: string };
   /** Document types, declared once and shared by every peer (typically from
    *  app-wide shared code). `collection(rtype)` opens a declared type; what a
-   *  peer passes there is added on top (its authority, its own checks). */
+   *  peer passes there is added on top (its own checks, hooks). */
   models?: Record<string, ModelDecl<any>>;
   /** Channels beyond the built-in four, declared once like the models. */
   channels?: Record<string, ChannelProps>;
@@ -105,6 +106,12 @@ export interface MeshPeerConfig {
   /** Incremental SHA-256 for streamed blobs (default: @noble/hashes; a Node
    *  host may pass node:crypto). */
   hasher?: () => Hasher;
+  /** Runs the taps of one set this peer decides as a unit: call `apply`
+   *  inside a store transaction; if `apply` throws, roll the transaction
+   *  back and rethrow. Default: `apply()`. Sets nest (the writes a tap
+   *  issues join the set it runs in), so a host uses savepoints, not
+   *  BEGIN. */
+  commitSet?: (apply: () => void) => void;
 }
 
 export type UndoPolicy = 'guarded' | 'naive';
@@ -145,12 +152,57 @@ export interface UndoStatus {
  *  whose writes are all rejected never lands there.
  *
  *  Membership is fixed when the write is issued, not when it is logged: with a
- *  remote authority the entry is only pushed on ack, so acks that arrive late
+ *  remote decider the entry is only pushed on ack, so acks that arrive late
  *  or out of order still land in the right group. */
 interface UndoGroup {
   entries: (UndoEntry | UndoStep)[];
   placed: boolean;
 }
+
+/** One applied write of an open set, kept to roll the set back. */
+interface SetEntry {
+  col: AnyCollection;
+  id: string;
+  pre: DocState<Record<string, unknown>>;
+  channel: string;
+  /** Pending ack of a write a remote home decides (a local set). */
+  opId?: string;
+  /** The index had no entry for `id` before this write: a rollback that
+   *  leaves no document takes the entry out again. */
+  unplace?: boolean;
+}
+
+/** A set of committed writes decided whole by one home: what one `batch`
+ *  issues (also `removeTree`, an undo or redo), one incoming `tx`, or a
+ *  single write; the writes a tap issues while a set this peer decides
+ *  commits join that set (see `batch`). */
+interface OpenSet {
+  /** Who decides the set: that of its first guarded write. */
+  decider?: string;
+  /** Why the set was refused, once it was. */
+  failed?: string;
+  /** Applied writes, in order. */
+  entries: SetEntry[];
+  /** Local writes this peer decides: their outcomes, given out when the
+   *  set closes. */
+  settles: {
+    resolve: (o: WriteOutcome) => void;
+    outcome: WriteOutcome;
+    undo?: UndoEntry;
+    undoGroup?: UndoGroup | null;
+  }[];
+  /** `afterCommit` callbacks: run once the set is in, dropped if refused. */
+  after: (() => void)[];
+  /** How much of `txOut` was there when the set opened (see txMark). */
+  mark: Map<string, number> | null;
+  /** The envelopes of the set's own writes: what a refusal takes back out
+   *  of `txOut` (the runtime and hydrate writes queued beside them stay). */
+  envs: Set<OpEnvelope>;
+}
+
+/** Thrown out of `MeshPeerConfig.commitSet`'s `apply` to roll a refused
+ *  set back. */
+class SetRefused extends Error {}
 
 /** A linked peer we don't talk to: its mesh protocol or models version
  *  differs from ours (see VersionMsg). */
@@ -342,7 +394,7 @@ export class MeshPeer implements PeerCore {
    *  wrote each (see ModelDecl.presence). */
   private readonly presenceOwners = new Map<string, string>();
   /** Our own presence documents, by `rtype\0id`: what we publish again when
-   *  the link to their authority comes back. */
+   *  the link to the peer that decides them comes back. */
   private readonly heldPresence = new Map<
     string,
     { col: AnyCollection; id: string; doc: unknown }
@@ -408,6 +460,16 @@ export class MeshPeer implements PeerCore {
   /** Writes whose set the `beforeTx` hooks already saw (`removeTree` shows
    *  its whole set first), by `rtype\0id`. */
   private hooked: Set<string> | null = null;
+  /** id → the rtype its declared parent names: how a walk up the index
+   *  recognises a home it doesn't hold (see homeOf). */
+  private readonly parentTypes = new Map<string, string>();
+  /** The set being written or committed on this peer (see OpenSet). */
+  private currentSet: OpenSet | null = null;
+  /** While an incoming set this peer doesn't decide is applied: the
+   *  `afterCommit` callbacks to run once it is in. */
+  private afterQueue: (() => void)[] | null = null;
+  /** Documents whose cached home was ambiguous, already warned about. */
+  private readonly warnedHomes = new Set<string>();
 
   constructor(cfg: MeshPeerConfig) {
     this.cfg = cfg;
@@ -789,18 +851,30 @@ export class MeshPeer implements PeerCore {
   // protocol. Preview/ephemeral writes are never logged (the commit is the
   // action boundary), so gizmo-drag coalescing is a non-issue.
 
-  /** Run `fn`, grouping every committed write it issues into ONE undo action.
+  /** Run `fn`, grouping every committed write it issues into ONE set: one
+   *  undo action, one message per recipient, decided whole by one home.
    *
    *  For edits that are conceptually single but structurally several — deleting
    *  a node and its descendants, or reparenting a node's children before
    *  removing it — so the user undoes the action, not its individual writes.
-   *  Nested batches join the outer one. Writes are still issued (and acked)
-   *  independently; only the undo grouping is affected, and rejected writes
-   *  simply never join the group. */
+   *  Nested batches join the outer one.
+   *
+   *  The home of the set's documents decides it whole (see `deciderFor`):
+   *  every write of it is accepted, or none is, and the handles settle
+   *  together. A write that would take the set to a second home refuses all
+   *  of it at once (`cross-home`): what was applied of it is rolled back here
+   *  and none of it is sent. So does any other refusal of one of its writes
+   *  on this peer (a check, a hook, a missing grant, an unreachable home, a
+   *  tap that throws where this peer decides). Unstamped writes (previews,
+   *  commands) and runtime writes are not part of the decision: they go out
+   *  as they are issued and a refusal doesn't recall them.
+   *
+   *  If `fn` throws, what it issued before the throw is committed as a set,
+   *  then the error is rethrown. Only what `fn` issues synchronously is in
+   *  the set: a write after an `await` is a set of its own. */
   batch<T>(fn: () => T): T {
-    if (this.currentGroup) return fn(); // nested: join the open action
-    // The writes also travel together: one `tx` per recipient (see txScope).
-    return this.txScope(() => {
+    const run = (): T => {
+      if (this.currentGroup) return fn(); // nested: join the open action
       const group: UndoGroup = { entries: [], placed: false };
       this.currentGroup = group;
       try {
@@ -808,7 +882,130 @@ export class MeshPeer implements PeerCore {
       } finally {
         this.currentGroup = null;
       }
+    };
+    return this.currentSet ? run() : this.runLocalSet(run);
+  }
+
+  /** Run `fn` with a local set open (see `batch`), inside a tx scope and
+   *  `MeshPeerConfig.commitSet`: close it — or roll it back — when `fn`
+   *  returns, then run its `afterCommit` callbacks. */
+  private runLocalSet<T>(fn: () => T): T {
+    let after: (() => void)[] = [];
+    try {
+      return this.txScope(() => {
+        const set: OpenSet = {
+          entries: [],
+          settles: [],
+          after: [],
+          mark: this.txMark(),
+          envs: new Set(),
+        };
+        const outer = this.currentSet;
+        this.currentSet = set;
+        let result: T | undefined;
+        let threw = false;
+        let error: unknown;
+        try {
+          this.commitSet(() => {
+            try {
+              result = fn();
+            } catch (e) {
+              threw = true;
+              error = e;
+            }
+            if (set.failed) throw new SetRefused(set.failed);
+          });
+        } catch (e) {
+          if (!(e instanceof SetRefused)) this.failSet(set, errMsg(e));
+        } finally {
+          this.currentSet = outer;
+        }
+        if (!set.failed) after = this.closeSet(set);
+        if (threw) throw error;
+        return result as T;
+      });
+    } finally {
+      for (const f of after) this.runAfter(f);
+    }
+  }
+
+  private commitSet(apply: () => void): void {
+    if (this.cfg.commitSet) this.cfg.commitSet(apply);
+    else apply();
+  }
+
+  /** A set is in: give out the outcomes of its local writes this peer
+   *  decided (logging their undo entries). Returns its `afterCommit`
+   *  callbacks. */
+  private closeSet(set: OpenSet): (() => void)[] {
+    for (const s of set.settles) {
+      if (s.undo) this.pushUndo(s.undo, s.undoGroup);
+      s.resolve(s.outcome);
+    }
+    set.settles = [];
+    return set.after;
+  }
+
+  /** Refuse an open set: roll back every write of it applied here (newest
+   *  first), drop its pending acks, take what it queued in `txOut` back out,
+   *  and settle its local writes `rejected` with `reason`. Later writes of
+   *  the set are refused as they come. */
+  private failSet(set: OpenSet, reason: string): void {
+    if (set.failed !== undefined) return;
+    set.failed = reason;
+    const pending: PendingAck[] = [];
+    for (let i = set.entries.length - 1; i >= 0; i--) {
+      const e = set.entries[i];
+      if (e.opId !== undefined) {
+        const p = this.pendingAcks.get(e.opId);
+        if (p) {
+          clearTimeout(p.timer);
+          this.pendingAcks.delete(e.opId);
+          pending.push(p);
+        }
+      }
+      this.restoreEntry(e);
+    }
+    for (const p of pending.reverse())
+      p.resolve({ status: 'rejected', reason, current: p.col.get(p.id) });
+    for (const s of set.settles) s.resolve({ status: 'rejected', reason });
+    set.entries = [];
+    set.settles = [];
+    set.after = [];
+    this.txTruncate(set.mark, set.envs);
+    set.envs.clear();
+  }
+
+  /** Put a document back as it was before a write of a refused set. */
+  private restoreEntry(e: SetEntry): void {
+    const restored = e.col.replica.restoreState(e.id, e.pre, {
+      origin: this.id,
+      channel: e.channel,
     });
+    const doc = e.col.replica.raw(e.id);
+    if (doc !== undefined)
+      this.indexUpsert(e.col.rtype, e.id, e.col.cfg.parent?.(doc) ?? null);
+    else if (e.unplace && this.index.rtypeOf(e.id) === e.col.rtype)
+      this.indexRemove(e.id);
+    this.notifyLater(() => e.col.notify(restored));
+  }
+
+  /** Run `fn` once the set being committed on this peer is in (all of its
+   *  taps succeeded); dropped if the set is refused. Outside a set, runs at
+   *  once. For side effects of a write that must not happen for a write
+   *  that doesn't stand (see ValidateContext.afterCommit). */
+  afterCommit(fn: () => void): void {
+    const q = this.currentSet?.after ?? this.afterQueue;
+    if (q) q.push(fn);
+    else this.runAfter(fn);
+  }
+
+  private runAfter(fn: () => void): void {
+    try {
+      fn();
+    } catch (e) {
+      console.error('[mesh] afterCommit callback failed:', e);
+    }
   }
 
   /** Run `fn`, holding back every stamped op it sends; when it returns, each
@@ -828,6 +1025,28 @@ export class MeshPeer implements PeerCore {
       for (const [peer, ops] of out)
         if (ops.length > 1) this.transmit(peer, { t: 'tx', ops });
         else for (const op of ops) this.transmit(peer, op);
+    }
+  }
+
+  /** How much is queued in the open tx scope, per recipient. */
+  private txMark(): Map<string, number> | null {
+    if (!this.txOut) return null;
+    return new Map([...this.txOut].map(([peer, ops]) => [peer, ops.length]));
+  }
+
+  /** Take back out of the open tx scope the envelopes in `envs` that were
+   *  queued after `mark`; what else was queued since stays. */
+  private txTruncate(
+    mark: Map<string, number> | null,
+    envs: Set<OpEnvelope>
+  ): void {
+    if (!this.txOut || !envs.size) return;
+    for (const [peer, ops] of [...this.txOut]) {
+      const keep = mark?.get(peer) ?? 0;
+      const rest = ops.slice(keep).filter((env) => !envs.has(env));
+      ops.length = keep;
+      ops.push(...rest);
+      if (!ops.length) this.txOut.delete(peer);
     }
   }
 
@@ -913,7 +1132,7 @@ export class MeshPeer implements PeerCore {
       const col = this.collections.get(rtype);
       const chain = col ? col.ancestorChain(id) : [id];
       const had = col?.replica.evict(id) ?? false;
-      this.index.remove(id);
+      this.indexRemove(id);
       this.tombChains.delete(id);
       if (!col || !had) continue;
       const change: AppliedChange<Record<string, unknown>> = {
@@ -1000,6 +1219,8 @@ export class MeshPeer implements PeerCore {
             }))
           );
         } catch (e) {
+          // Part of an open set: the refusal refuses all of it.
+          if (this.currentSet) this.failSet(this.currentSet, errMsg(e));
           return removals.map(() =>
             done({ status: 'rejected', reason: errMsg(e) })
           );
@@ -1140,8 +1361,8 @@ export class MeshPeer implements PeerCore {
   private replay(mode: 'undo' | 'redo', fn: () => void): void {
     this.replayMode = mode;
     try {
-      // An action travels back as it went out: one tx.
-      this.txScope(fn);
+      // An action travels back as it went out: one set.
+      this.runLocalSet(fn);
     } finally {
       this.replayMode = 'none';
     }
@@ -1337,8 +1558,14 @@ export class MeshPeer implements PeerCore {
   isDescendant = (childId: string, ancestorId: string): boolean =>
     this.index.isDescendant('', childId, ancestorId);
 
-  indexUpsert(rtype: string, id: string, parentId: string | null): void {
-    this.index.upsert(rtype, id, { p: parentId });
+  indexUpsert(
+    rtype: string,
+    id: string,
+    parent: { rtype: string; id: string } | null
+  ): void {
+    this.index.upsert(rtype, id, { p: parent?.id ?? null });
+    if (parent) this.parentTypes.set(id, parent.rtype);
+    else this.parentTypes.delete(id);
     this.tombChains.delete(id);
   }
 
@@ -1447,6 +1674,7 @@ export class MeshPeer implements PeerCore {
 
   indexRemove(id: string): void {
     this.index.remove(id);
+    this.parentTypes.delete(id);
   }
 
   /** @internal Place a document the replica does not hold (an unstored one,
@@ -1454,10 +1682,14 @@ export class MeshPeer implements PeerCore {
    *  keyed by bare id across every type, so an entry of another type with the
    *  same id is left alone and nothing is placed. Returns whether this call
    *  created the entry: only then may the caller take it out again. */
-  placeByParent(rtype: string, id: string, parentId: string): boolean {
+  placeByParent(
+    rtype: string,
+    id: string,
+    parent: { rtype: string; id: string }
+  ): boolean {
     const had = this.index.rtypeOf(id);
     if (had !== undefined && had !== rtype) return false;
-    this.indexUpsert(rtype, id, parentId);
+    this.indexUpsert(rtype, id, parent);
     return had === undefined;
   }
 
@@ -1476,7 +1708,7 @@ export class MeshPeer implements PeerCore {
       !col.replica.has(id) &&
       this.index.rtypeOf(id) === col.rtype
     )
-      this.index.remove(id);
+      this.indexRemove(id);
   }
 
   /** The committed document a write would leave behind, or undefined when
@@ -1510,20 +1742,26 @@ export class MeshPeer implements PeerCore {
     path: string | undefined,
     data: unknown,
     origin: string,
-    /** The document to compose onto, when it isn't the replica's (a tx
-     *  checks each op against what the ops before it leave behind). */
-    base?: { doc: unknown; tx?: TxView }
+    /** The document to compose onto (a set checks each op against what the
+     *  ops before it leave behind) and the rest of the validate context. */
+    base: { doc: unknown } & Pick<
+      ValidateContext<Record<string, unknown>>,
+      'decides' | 'store' | 'afterCommit'
+    >
   ): { data: unknown; corrected: boolean } | undefined {
     if (!col.cfg.validate) return undefined;
-    const cur = base ? base.doc : col.replica.raw(id);
+    const cur = base.doc;
     const candidate = this.composeCandidate(col, op, id, path, data, cur);
     if (candidate === undefined) return undefined;
     const validated = col.validateDoc(
       candidate,
       origin,
-      id,
       cur as Record<string, unknown> | undefined,
-      base?.tx
+      {
+        decides: base.decides,
+        store: base.store,
+        afterCommit: base.afterCommit,
+      }
     );
     if (deepEqual(validated, candidate))
       return { data: op === 'upsert' ? validated : data, corrected: false };
@@ -1662,23 +1900,105 @@ export class MeshPeer implements PeerCore {
     );
   }
 
-  /** Who decides a write to `id`: the collection's configured authority; for
-   *  an endpoint, its server; otherwise whoever granted us a write on it (a
-   *  space shared with us); otherwise this peer. */
-  authorityFor(col: Collection<any>, id?: string): string {
-    const configured = col.cfg.authority;
-    if (configured !== undefined) return configured;
-    const up = this.upstream;
-    if (up) return up;
-    if (id !== undefined)
-      for (const g of this.receivedGrants())
-        if (
-          g.issuer !== this.id &&
-          writesEntity(g, col.rtype, id, this.isDescendantOrWas)
-        )
-          return g.issuer;
-    return 'self';
+  /** The home of the tree document (rtype, id) sits in: the id of the
+   *  `home` document its ancestor chain ends at. Undefined when the chain
+   *  ends elsewhere: at a parent this peer does not hold that isn't a home (a
+   *  subtree cached from another home — its root names the author-side
+   *  parent), at a root that isn't a home (room for shared roots), or at a
+   *  document the index doesn't hold. A participant's home is not walked on
+   *  to its server here (that hop counts for grant coverage only). */
+  homeOf(rtype: string, id: string): string | undefined {
+    let cur = id;
+    let curType: string | undefined = rtype;
+    const seen = new Set<string>();
+    for (;;) {
+      if (curType === HOME_RTYPE) return cur;
+      if (seen.has(cur)) return undefined;
+      seen.add(cur);
+      if (!this.index.has(cur)) return undefined;
+      const p = this.index.parentOf(cur);
+      if (p === null || p === undefined) return undefined;
+      if (this.parentTypes.get(cur) === HOME_RTYPE) return p;
+      if (!this.index.has(p)) return undefined;
+      cur = p;
+      curType = this.index.rtypeOf(p);
+    }
   }
+
+  /** Who decides a committed write to (col, id): 'self' or a peer address.
+   *  It is the home of the document's tree (`homeOf`).
+   *
+   *  - A short-lived home (a participant's, e.g. a tab's) is decided by its
+   *    server. *Interim, inferred*: `viewer_presence` hangs off the page's
+   *    home, and the presence machinery (`presenceOwners`, `dropPresenceOf`,
+   *    `republishPresence`) relies on the server deciding it, until presence
+   *    moves onto home documents (dev-notes/plans/mesh-home-tree.md, phase 4).
+   *  - A subtree cached from another home names a parent this peer doesn't
+   *    hold. *Inferred, until cache roots exist (phase 5)*: its home is the
+   *    issuer of the grant it arrived under (see cachedHomeOf).
+   *  - With no home found, and with no `id` (what `canWrite()` asks): a
+   *    participant's server, else this peer. */
+  deciderFor(col: Collection<any>, id?: string): string {
+    const fallback = this.upstream ?? 'self';
+    if (id === undefined) return fallback;
+    let h = this.homeOf(col.rtype, id) ?? this.cachedHomeOf(col.rtype, id);
+    if (h === undefined) return fallback;
+    if (isClientParticipant(h)) h = participantServer(h);
+    return h === this.id ? 'self' : h;
+  }
+
+  /** The home a cached subtree came from: the issuer of the first grant
+   *  delivered to us ('yours', from another peer) that covers the document
+   *  and narrows no other grant — the grant the subtree arrived under, not a
+   *  server's delegation of it to its tabs. Read coverage counts: whether we
+   *  may write is `grantorOfWrite`'s question. */
+  private cachedHomeOf(rtype: string, id: string): string | undefined {
+    let found: string | undefined;
+    for (const g of this.receivedGrants()) {
+      if (g.issuer === this.id || g.narrows !== undefined) continue;
+      if (!this.covers(g, rtype, id)) continue;
+      if (found === undefined) found = g.issuer;
+      else if (found !== g.issuer) {
+        const key = `${rtype}\0${id}`;
+        if (!this.warnedHomes.has(key)) {
+          this.warnedHomes.add(key);
+          console.warn(
+            `[mesh] ${rtype}:${id} is covered by grants from ${found} and ${g.issuer}; ${found} decides it`
+          );
+        }
+        break;
+      }
+    }
+    return found;
+  }
+
+  /** The link a write to `decider` goes out on, or undefined when it can't
+   *  be reached (or this peer decides it). Writes travel hop by hop toward
+   *  their decider: a tab reaches another server's home through its own. */
+  private hopToward(decider: string, exclude?: string): string | undefined {
+    return decider === 'self' ? undefined : this.nextHop(decider, exclude);
+  }
+
+  /** PeerCore: can a write to `decider` leave this peer right now? */
+  reachable(decider: string): boolean {
+    return decider === 'self' || this.hopToward(decider) !== undefined;
+  }
+
+  /** The committed documents this peer holds, as `validate` sees them
+   *  outside a set (see StoreView). */
+  store(): StoreView {
+    return this.replicaView;
+  }
+
+  private readonly replicaView: StoreView = {
+    get: <D>(rtype: string, id: string) =>
+      this.collections.get(rtype)?.replica.raw(id) as D | undefined,
+    descendants: (rootId: string, rtype?: string) =>
+      this.index
+        .subtree(rootId)
+        .slice(1)
+        .filter((d) => rtype === undefined || this.index.rtypeOf(d) === rtype),
+  };
 
   /** What we deliver to `peer`: the grants we issued that cover it ('yours');
    *  to a server, the grants we issued that narrow one it issued us
@@ -1845,7 +2165,7 @@ export class MeshPeer implements PeerCore {
         // to a recipient whose grant covers only that subtree.
         let placed = false;
         if (!w.path && w.data && !col.replica.has(w.id)) {
-          const parent = col.cfg.parent?.(w.data as never)?.id;
+          const parent = col.cfg.parent?.(w.data as never);
           if (parent) placed = this.placeByParent(col.rtype, w.id, parent);
         }
         this.transmit(hop, env, ch.transport === 'lossy');
@@ -1855,13 +2175,66 @@ export class MeshPeer implements PeerCore {
       // applyOp places an unstored document; the entry goes once routed.
       const fresh = !this.index.has(w.id);
       const change = col.applyOp(w.op, w.id, w.path, w.data, undefined, meta);
-      if (change) this.fanout(col, env, undefined, undefined);
+      if (change) this.fanout(col, env, undefined, this.deciderFor(col, w.id));
       this.dropUnstoredPlace(col, w.id, fresh);
       return done({ status: 'unguarded' });
     }
 
+    // A guarded write is always part of a set: its own, if none is open.
+    const guarded = ch.ack === 'authority' && !w.hydrateV;
+    if (guarded && !this.currentSet)
+      return this.runLocalSet(() => this.writeStamped(col, ch, w, meta));
+    return this.writeStamped(col, ch, w, meta);
+  }
+
+  /** A stamped local write (see localWrite); a guarded one inside the open
+   *  set. */
+  private writeStamped(
+    col: AnyCollection,
+    ch: ChannelProps,
+    w: LocalWrite,
+    meta: { origin: string; channel: string; hydrate: boolean }
+  ): WriteHandle {
+    const guarded = ch.ack === 'authority' && !w.hydrateV;
+    const set = guarded ? this.currentSet : null;
+    if (set?.failed !== undefined)
+      return done({ status: 'rejected', reason: set.failed });
+
+    // A create isn't in the containment index yet: place it by the parent it
+    // declares, so who decides it and the grant check can see where it sits
+    // (applying indexes it for real).
+    const fresh = !this.index.has(w.id);
+    let placed = false;
+    if (w.op === 'upsert' && w.data && !col.replica.has(w.id)) {
+      try {
+        const parentRef = col.cfg.parent?.(w.data as never);
+        if (parentRef) placed = this.placeByParent(col.rtype, w.id, parentRef);
+      } catch {
+        /* malformed doc — validation rejects it below */
+      }
+    }
+    const unplace = () => {
+      if (placed) this.indexRemove(w.id);
+    };
+    const decider = this.deciderFor(col, w.id);
+    // A refused write of a set refuses the set (see batch).
+    const reject = (reason: string, current?: unknown): WriteHandle => {
+      unplace();
+      if (set) this.failSet(set, reason);
+      return done(
+        current === undefined
+          ? { status: 'rejected', reason }
+          : { status: 'rejected', reason, current }
+      );
+    };
+    if (set) {
+      if (set.decider === undefined) set.decider = decider;
+      else if (set.decider !== decider) return reject('cross-home');
+    }
+
     // Validate local writes too (fail fast; corrections apply locally). A
     // corrected write becomes a whole-document upsert of the corrected doc.
+    const after: (() => void)[] = [];
     let data = w.data;
     let corrected = false;
     if (w.op !== 'remove' && w.channel === col.retainedChannel) {
@@ -1872,14 +2245,20 @@ export class MeshPeer implements PeerCore {
           w.id,
           w.path,
           w.data,
-          this.id
+          this.id,
+          {
+            doc: col.replica.raw(w.id),
+            decides: decider === 'self',
+            store: this.replicaView,
+            afterCommit: (fn) => after.push(fn),
+          }
         );
         if (checked) {
           ({ data, corrected } = checked);
           if (corrected) w = { ...w, op: 'upsert', path: undefined, data };
         }
       } catch (e) {
-        return done({ status: 'rejected', reason: errMsg(e) });
+        return reject(errMsg(e));
       }
     }
 
@@ -1904,23 +2283,24 @@ export class MeshPeer implements PeerCore {
           },
         ]);
       } catch (e) {
-        return done({ status: 'rejected', reason: errMsg(e) });
+        return reject(errMsg(e));
       }
       if (evict.length) {
         const gone = this.subtreesOf(evict);
         for (const root of evict) this.evict(root);
-        if (gone.has(w.id)) return done({ status: 'acked' });
+        if (gone.has(w.id)) {
+          unplace();
+          return done({ status: 'acked' });
+        }
       }
     }
 
-    const authority = this.authorityFor(col, w.id);
-    const guarded = ch.ack === 'authority' && !w.hydrateV;
     const holds =
       col.cfg.presence === true &&
       !w.hydrateV &&
-      authority !== 'self' &&
+      decider !== 'self' &&
       w.channel === col.retainedChannel;
-    // Our presence is published again when its authority is back, so a
+    // Our presence is published again when its decider is back, so a
     // whole document written while offline still goes out then.
     if (holds) {
       const key = `${col.rtype}\0${w.id}`;
@@ -1932,26 +2312,11 @@ export class MeshPeer implements PeerCore {
           doc: structuredClone(data),
         });
     }
-    if (guarded && authority !== 'self') {
-      if (!this.links.has(authority))
-        return done({ status: 'rejected', reason: 'authority-offline' });
-      // Nobody let us make this write: it would never leave this peer. A
-      // create isn't in the containment index yet, so place it by the parent
-      // it declares for the check (applying indexes it for real).
-      let placed = false;
-      if (w.op === 'upsert' && !col.replica.has(w.id)) {
-        const parentRef = col.cfg.parent?.(w.data as never);
-        if (parentRef)
-          placed = this.placeByParent(col.rtype, w.id, parentRef.id);
-      }
-      if (!this.grantorOfWrite(authority, col.rtype, w.id)) {
-        if (placed) this.indexRemove(w.id);
-        return done({
-          status: 'rejected',
-          reason: 'denied',
-          current: col.get(w.id),
-        });
-      }
+    if (guarded && decider !== 'self') {
+      if (!this.hopToward(decider)) return reject('authority-offline');
+      // Nobody let us make this write: it would never leave this peer.
+      if (!this.grantorOfWrite(decider, col.rtype, w.id))
+        return reject('denied', col.get(w.id));
     }
 
     const pre = guarded ? col.replica.captureState(w.id) : undefined;
@@ -1977,10 +2342,13 @@ export class MeshPeer implements PeerCore {
       w.op === 'remove'
         ? this.recipients(col, w.id, w.path, w.channel)
         : undefined;
-    const preChain = w.op === 'remove' ? col.ancestorChain(w.id) : undefined;
 
     const change = col.applyOp(w.op, w.id, w.path, data, v, meta);
-    if (!change) return done({ status: 'unguarded' }); // LWW no-op (stale hydrate)
+    if (!change) {
+      // LWW no-op (stale hydrate)
+      unplace();
+      return done({ status: 'unguarded' });
+    }
     if (holds && w.op !== 'remove')
       this.heldPresence.set(`${col.rtype}\0${w.id}`, {
         col,
@@ -1991,45 +2359,58 @@ export class MeshPeer implements PeerCore {
     const undoEntry = loggable
       ? makeUndoEntry(col.rtype, w.id, before, col.replica.raw(w.id))
       : undefined;
-    // Bound now, not at push time: with a remote authority the entry is logged
+    // Bound now, not at push time: with a remote decider the entry is logged
     // on ack, by which point the batch has long since closed.
     const undoGroup = undoEntry ? this.currentGroup : null;
 
-    const opId = guarded && authority !== 'self' ? uuid() : undefined;
+    const opId = guarded && decider !== 'self' ? uuid() : undefined;
     const env = this.envelope(col, { ...w, data }, v, opId);
-    this.fanout(col, env, preRecipients, preChain);
+    set?.envs.add(env);
+    this.fanout(col, env, preRecipients, decider);
 
-    if (!guarded) return done({ status: 'unguarded' });
+    if (!set) {
+      // Hydrate or runtime: in as applied, not part of a set's decision.
+      for (const f of after) this.runAfter(f);
+      return done({ status: 'unguarded' });
+    }
+    set.after.push(...after);
+    const entry: SetEntry = {
+      col,
+      id: w.id,
+      pre: pre!,
+      channel: w.channel,
+      opId,
+      unplace: fresh,
+    };
+    set.entries.push(entry);
 
-    if (authority === 'self') {
-      // We are the authority: tap = persistence; a throw rejects + rolls back.
+    if (decider === 'self') {
+      // We decide: tap = persistence; a throw refuses the set.
       try {
         col.runTaps(change);
       } catch (e) {
-        const restored = col.replica.restoreState(w.id, pre!, {
-          origin: this.id,
-          channel: w.channel,
-        });
-        col.notify(restored);
+        this.failSet(set, errMsg(e));
         return done({
           status: 'rejected',
           reason: errMsg(e),
           current: col.get(w.id),
         });
       }
-      // Persisted locally — safe to log (or, if corrected, log the corrected
-      // value the authority actually stored).
-      if (undoEntry) {
-        if (corrected) undoEntry.after = data;
-        this.pushUndo(undoEntry, undoGroup);
-      }
-      return done(
-        corrected ? { status: 'corrected', value: data } : { status: 'acked' }
+      if (set.failed !== undefined)
+        return done({ status: 'rejected', reason: set.failed });
+      // Logged (as the corrected value, if corrected) once the set is in.
+      if (undoEntry && corrected) undoEntry.after = data;
+      const outcome: WriteOutcome = corrected
+        ? { status: 'corrected', value: data }
+        : { status: 'acked' };
+      const ack = new Promise<WriteOutcome>((resolve) =>
+        set.settles.push({ resolve, outcome, undo: undoEntry, undoGroup })
       );
+      return { ack };
     }
 
-    // Remote authority: register the pending guarded write. The undo entry
-    // rides the pending record — pushed only once the authority confirms.
+    // Remote decider: register the pending guarded write. The undo entry
+    // rides the pending record — pushed only once the decider confirms.
     const ack = new Promise<WriteOutcome>((resolve) => {
       const timer = setTimeout(
         () => this.expirePending(opId!),
@@ -2091,7 +2472,7 @@ export class MeshPeer implements PeerCore {
     this.presenceSent.add(peer);
     let bumped = false;
     for (const { col, id, doc } of [...this.heldPresence.values()]) {
-      if (this.authorityFor(col, id) !== peer || !col.retainedChannel) continue;
+      if (this.deciderFor(col, id) !== peer || !col.retainedChannel) continue;
       if (!bumped) {
         this.clock.observe({
           t: Math.round(this.toPeerTime(peer, this.now())),
@@ -2336,10 +2717,13 @@ export class MeshPeer implements PeerCore {
       return;
     }
 
+    // A stamped write that arrives alone is a set of one.
+    if (ch.stamped && env.v && env.to === undefined && env.mid === undefined)
+      return this.applySet(senderId, [env]);
+
     // Creates of unknown ids aren't in the containment index yet, so subtree
     // grants/subscriptions can't match them. Provisionally index the node from
-    // the op's parent reference; rolled back if admission/validation/LWW
-    // rejects the op (apply re-indexes it properly on success).
+    // the op's parent reference; rolled back if admission rejects the op.
     // An entry of another type with the same id is left alone (see
     // placeByParent); `provisional` is set only when this op created one.
     const fresh = !this.index.has(env.id);
@@ -2348,36 +2732,18 @@ export class MeshPeer implements PeerCore {
       try {
         const parentRef = col.cfg.parent?.(env.data as never);
         if (parentRef)
-          provisional = this.placeByParent(env.rtype, env.id, parentRef.id);
+          provisional = this.placeByParent(env.rtype, env.id, parentRef);
       } catch {
-        /* malformed doc — admission/validation rejects it below */
+        /* malformed doc — admission rejects it below */
       }
     }
-    const dropProvisional = () => {
-      if (provisional) this.indexRemove(env.id);
-    };
 
     if (!this.admitOp(senderId, env, col)) {
-      dropProvisional();
-      // A forwarder may already have applied it: the deciding peer restates
-      // what stands.
-      if (env.v && this.authorityFor(col, env.id) === 'self')
-        this.issueCanonical(col, env.id);
-      if (env.ack)
-        this.sendTo(senderId, {
-          t: 'ack',
-          opId: env.ack,
-          status: 'rejected',
-          reason: 'denied',
-          value: col.get(env.id),
-          v: col.replica.rootStamp(env.id),
-          rtype: env.rtype,
-          id: env.id,
-        });
+      if (provisional) this.indexRemove(env.id);
       return;
     }
-    // Declared clock fields arrive on the sender's clock; from here on (apply,
-    // relay, forward) they are on ours.
+    // Declared clock fields arrive on the sender's clock; from here on
+    // (apply, relay) they are on ours.
     if (col.cfg.clockFields && env.data !== undefined)
       env = {
         ...env,
@@ -2399,172 +2765,17 @@ export class MeshPeer implements PeerCore {
 
     // Ephemeral: overlay + relay, nothing else. A request is surfaced to
     // observers with what they need to answer it.
-    if (!ch.stamped || !env.v) {
-      const change = col.applyOp(
-        env.op,
-        env.id,
-        env.path,
-        env.data,
-        undefined,
-        {
-          origin: env.origin,
-          channel: env.ch,
-          request:
-            env.mid !== undefined
-              ? { mid: env.mid, from: env.origin }
-              : undefined,
-        }
-      );
-      // Delivered to us specifically: nobody else is meant to see it.
-      if (change && env.to !== this.id)
-        this.relay(col, env, senderId, undefined, undefined);
-      // applyOp may have placed it too, if nothing had.
-      this.dropUnstoredPlace(col, env.id, fresh);
-      return;
-    }
-
-    this.clock.observe(env.v);
-
-    // Validate the document the write would leave behind; a corrected write
-    // becomes an upsert of the corrected document (the authority issues it as
-    // its own write below).
-    let data = env.data;
-    let corrected = false;
-    if (env.op !== 'remove' && env.ch === col.retainedChannel) {
-      try {
-        const checked = this.checkWrite(
-          col,
-          env.op,
-          env.id,
-          env.path,
-          env.data,
-          env.origin
-        );
-        if (checked) {
-          ({ data, corrected } = checked);
-          if (corrected) env = { ...env, op: 'upsert', path: undefined, data };
-        }
-      } catch (e) {
-        dropProvisional();
-        this.refuseOp(senderId, col, env, errMsg(e));
-        return;
-      }
-    }
-
-    // A committed write that arrives alone is a set of one for the hooks.
-    // They run before we work out who decides it: a hook may change that.
-    if (env.ch === col.retainedChannel && this.hasTxHooks()) {
-      let evict: string[];
-      try {
-        evict = this.runTxHooks([txOpOf(env, data)]);
-      } catch (e) {
-        dropProvisional();
-        this.refuseOp(senderId, col, env, errMsg(e));
-        return;
-      }
-      if (evict.length) {
-        const gone = this.subtreesOf(evict);
-        if (gone.has(env.id)) {
-          this.ackEvicted(senderId, env);
-          for (const root of evict) this.evict(root);
-          return;
-        }
-        for (const root of evict) this.evict(root);
-      }
-    }
-
-    const authority = this.authorityFor(col, env.id);
-    const decides = authority === 'self';
-    const guarded = !!env.ack && decides && ch.ack === 'authority';
-    // Not ours to decide: pass the write on toward whoever does (relay adds
-    // them as a target) and carry their ack back to the writer.
-    if (
-      env.ack &&
-      !decides &&
-      ch.ack === 'authority' &&
-      authority !== senderId &&
-      this.links.has(authority)
-    )
-      this.forwardAck(env.ack, senderId);
-
-    const preRecipients =
-      env.op === 'remove'
-        ? this.recipients(col, env.id, env.path, env.ch)
-        : undefined;
-    const preChain =
-      env.op === 'remove' ? col.ancestorChain(env.id) : undefined;
-    const pre = guarded ? col.replica.captureState(env.id) : undefined;
-
-    // A correction is the authority's own write: fresh stamp, fresh origin.
-    const v = guarded && corrected ? this.clock.tick() : env.v;
-    const meta = {
-      origin: guarded && corrected ? this.id : env.origin,
+    const change = col.applyOp(env.op, env.id, env.path, env.data, undefined, {
+      origin: env.origin,
       channel: env.ch,
-    };
-    const change = col.applyOp(env.op, env.id, env.path, data, v, meta);
-
-    if (guarded) {
-      if (change) {
-        try {
-          col.runTaps(change);
-        } catch (e) {
-          const restored = col.replica.restoreState(env.id, pre!, meta);
-          col.notify(restored);
-          this.sendTo(senderId, {
-            t: 'ack',
-            opId: env.ack!,
-            status: 'rejected',
-            reason: errMsg(e),
-            value: col.get(env.id),
-            v: col.replica.rootStamp(env.id),
-            rtype: env.rtype,
-            id: env.id,
-          });
-          if (senderId !== env.origin) this.issueCanonical(col, env.id);
-          return;
-        }
-      }
-      this.sendTo(senderId, {
-        t: 'ack',
-        opId: env.ack!,
-        status: corrected ? 'corrected' : 'acked',
-        value: corrected ? data : undefined,
-        v: corrected ? v : undefined,
-        rtype: env.rtype,
-        id: env.id,
-      });
-      if (change) this.notePresenceOwner(col, env);
-      if (change) {
-        const fwd: OpEnvelope = corrected
-          ? { ...env, data, v, origin: this.id, ack: undefined }
-          : { ...env, ack: undefined };
-        this.relay(col, fwd, senderId, preRecipients, preChain);
-      } else dropProvisional();
-      return;
-    }
-
-    if (!change) {
-      dropProvisional();
-      return;
-    }
-    if (decides) this.notePresenceOwner(col, env);
-    // Non-authority peers persist remote committed state through taps too
-    // (the symmetric-mount case); failures here can't nack, so they log.
-    try {
-      col.runTaps(change);
-    } catch (e) {
-      console.error(`[mesh] tap failed for ${env.rtype}:${env.id}:`, e);
-    }
-    // Relay the VALIDATED data, not the raw env: validate() localizes
-    // per-server fields (e.g. a collab doc's projectId is re-scoped to OUR
-    // link's project), and that localized doc is what our own subscribers —
-    // notably this server's browser tabs, which trust our re-scoping and gate
-    // on projectId — must receive. Downstream collab peers re-validate, so
-    // they localize again regardless. Forwarding the raw env instead leaks
-    // the sender's projectId and the tab's feeder silently drops the doc
-    // (objects only appear on reload). data === env.data except for validated
-    // upserts, so this is a no-op for patch/remove.
-    this.relay(col, { ...env, data }, senderId, preRecipients, preChain);
+      request:
+        env.mid !== undefined ? { mid: env.mid, from: env.origin } : undefined,
+    });
+    // Delivered to us specifically: nobody else is meant to see it.
+    if (change && env.to !== this.id)
+      this.relay(col, env, senderId, undefined, undefined);
+    // applyOp may have placed it too, if nothing had.
+    this.dropUnstoredPlace(col, env.id, fresh);
   }
 
   /** Refuse one incoming committed op: nack its writer with what stands, and
@@ -2588,20 +2799,23 @@ export class MeshPeer implements PeerCore {
         id: env.id,
       });
     if (
-      this.authorityFor(col, env.id) === 'self' &&
+      this.deciderFor(col, env.id) === 'self' &&
       (senderId !== env.origin || !env.ack)
     )
       this.issueCanonical(col, env.id);
   }
 
-  // --- incoming tx -----------------------------------------------------------------------
+  // --- incoming sets ---------------------------------------------------------------------
   //
-  // Several committed writes that one batch issued (see TxMsg). Checked as a
-  // whole before any of it is applied: grants and `validate` for every op —
-  // each against the documents the earlier ops of the set leave behind —
-  // then the `beforeTx` hooks. One refusal refuses the set. Then applied in
-  // order; observers are notified once all of it is in, and what we pass on
-  // goes out as a tx again.
+  // Several committed writes that one batch issued (see TxMsg), or one write
+  // that arrived alone. A set has one home, which decides it whole. Checked
+  // as a whole before any of it is applied: who decides (one home for its
+  // guarded writes), grants and `validate` for every op — each against the
+  // documents the earlier ops of the set leave behind — then the `beforeTx`
+  // hooks. One refusal refuses the set. Then applied in order; observers are
+  // notified once all of it is in, and what we pass on goes out as a tx
+  // again. Where this peer decides, the set commits as a unit
+  // (`MeshPeerConfig.commitSet`): a tap that throws refuses all of it.
 
   private handleTx(senderId: string, ops: OpEnvelope[]): void {
     // Only stamped, retained writes travel together. Anything else in a set
@@ -2623,53 +2837,96 @@ export class MeshPeer implements PeerCore {
       for (const e of ops) if (e.t === 'op') this.handleOp(senderId, e);
       return;
     }
+    this.applySet(senderId, ops);
+  }
+
+  /** Apply an incoming set with observer notifications held until all of it
+   *  is in and what we pass on bundled per recipient; then its `afterCommit`
+   *  callbacks. */
+  private applySet(senderId: string, ops: OpEnvelope[]): void {
     const notes: (() => void)[] = [];
+    const outerNotes = this.heldNotes;
     this.heldNotes = notes;
+    let after: (() => void)[] = [];
     try {
       this.txScope(() => {
         try {
-          this.applyTx(senderId, ops);
+          after = this.applyTx(senderId, ops);
         } finally {
-          this.heldNotes = null;
+          this.heldNotes = outerNotes;
         }
       });
     } finally {
-      this.heldNotes = null;
-      for (const note of notes) note();
+      this.heldNotes = outerNotes;
+      for (const note of notes) this.notifyLater(note);
+      for (const f of after) this.runAfter(f);
     }
   }
 
-  private applyTx(senderId: string, ops: OpEnvelope[]): void {
+  /** Check and apply one incoming set (see above). Returns the `afterCommit`
+   *  callbacks to run once it is out. */
+  private applyTx(senderId: string, ops: OpEnvelope[]): (() => void)[] {
     const items = ops
       .filter((e) => e.origin !== this.id) // loop suppression
-      .map((env) => ({
-        col: this.collections.get(env.rtype)!,
-        ch: this.channels.get(env.ch)!,
-        env,
-        data: env.data,
-        corrected: false,
-        provisional: false,
-      }));
-    if (!items.length) return;
+      .flatMap((env) => {
+        const col = this.collections.get(env.rtype);
+        const ch = this.channels.get(env.ch);
+        if (!col || !ch) return [];
+        return [
+          {
+            col,
+            ch,
+            env,
+            data: env.data,
+            corrected: false,
+            provisional: false,
+            /** A write in flight to be decided (it carries an ack). */
+            guarded: !!env.ack && ch.ack === 'authority',
+            decider: 'self',
+            preRecipients: undefined as string[] | undefined,
+            change: null as AppliedChange<Record<string, unknown>> | null,
+            v: env.v,
+            /** Its validate's afterCommit callbacks. */
+            after: [] as (() => void)[],
+          },
+        ];
+      });
+    if (!items.length) return [];
+    type Item = (typeof items)[number];
     // The documents as the ops checked so far leave them (undefined: removed).
     const staged = new Map<string, unknown>();
-    // Checks that look up another document see the set's earlier ops too.
-    const txView: TxView = {
-      get: (rtype, id) => {
+    // What checks that look up another document see: the set's earlier ops
+    // over the committed replica.
+    const store: StoreView = {
+      get: <D>(rtype: string, id: string) => {
         const k = `${rtype}\0${id}`;
-        return staged.has(k) ? { doc: staged.get(k) } : undefined;
+        return (
+          staged.has(k)
+            ? staged.get(k)
+            : this.collections.get(rtype)?.replica.raw(id)
+        ) as D | undefined;
       },
+      descendants: (rootId: string, rtype?: string) =>
+        this.index
+          .subtree(rootId)
+          .slice(1)
+          .filter((d) => {
+            const t = this.index.rtypeOf(d);
+            if (rtype !== undefined && t !== rtype) return false;
+            const k = `${t}\0${d}`;
+            return !(staged.has(k) && staged.get(k) === undefined);
+          }),
     };
     const provisional: string[] = [];
     // Place a create by the parent it declares, so subtree grants match it
     // (and the ops after it that sit under it).
-    const place = (it: (typeof items)[number]): void => {
+    const place = (it: Item): void => {
       const { col, env } = it;
       if (it.provisional || env.op !== 'upsert' || col.replica.has(env.id))
         return;
       try {
         const parentRef = col.cfg.parent?.(env.data as never);
-        if (parentRef && this.placeByParent(env.rtype, env.id, parentRef.id)) {
+        if (parentRef && this.placeByParent(env.rtype, env.id, parentRef)) {
           provisional.push(env.id);
           it.provisional = true;
         }
@@ -2680,11 +2937,24 @@ export class MeshPeer implements PeerCore {
     // Restated before the provisional places go: a create that a forwarder
     // already applied reaches it as a removal only while it is placed — so
     // the creates after the op that failed are placed too.
-    const refuse = (reason: string): void => {
+    const refuse = (reason: string): (() => void)[] => {
       for (const it of items) place(it);
       for (const it of items) this.refuseOp(senderId, it.col, it.env, reason);
       for (const id of provisional) this.indexRemove(id);
+      return [];
     };
+
+    // Who decides, worked out before anything is applied (a remove's place
+    // is gone afterwards): one home for every guarded write of the set.
+    let decider: string | undefined;
+    for (const it of items) {
+      place(it);
+      it.decider = this.deciderFor(it.col, it.env.id);
+      if (!it.guarded) continue;
+      if (decider === undefined) decider = it.decider;
+      else if (decider !== it.decider) return refuse('cross-home');
+    }
+    const decides = decider === 'self';
 
     for (const it of items) {
       const { col } = it;
@@ -2693,7 +2963,6 @@ export class MeshPeer implements PeerCore {
       const exists = staged.has(key)
         ? staged.get(key) !== undefined
         : col.replica.has(env.id);
-      place(it);
       if (!this.admitOp(senderId, env, col, exists)) return refuse('denied');
       if (col.cfg.clockFields && env.data !== undefined)
         env = {
@@ -2702,7 +2971,7 @@ export class MeshPeer implements PeerCore {
         };
       const cur = staged.has(key) ? staged.get(key) : col.replica.raw(env.id);
       let data = env.data;
-      if (env.op !== 'remove') {
+      if (env.op !== 'remove' && env.ch === col.retainedChannel) {
         try {
           const checked = this.checkWrite(
             col,
@@ -2711,7 +2980,12 @@ export class MeshPeer implements PeerCore {
             env.path,
             env.data,
             env.origin,
-            { doc: cur, tx: txView }
+            {
+              doc: cur,
+              decides: it.decider === 'self',
+              store,
+              afterCommit: (fn) => it.after.push(fn),
+            }
           );
           if (checked) {
             data = checked.data;
@@ -2740,20 +3014,195 @@ export class MeshPeer implements PeerCore {
     }
 
     let evict: string[] = [];
-    if (this.hasTxHooks())
+    const hookOps = items.filter((it) => it.env.ch === it.col.retainedChannel);
+    if (hookOps.length && this.hasTxHooks())
       try {
-        evict = this.runTxHooks(items.map((it) => txOpOf(it.env, it.data)));
+        evict = this.runTxHooks(hookOps.map((it) => txOpOf(it.env, it.data)));
       } catch (e) {
         return refuse(errMsg(e));
       }
 
     // Writes to what a hook evicts are not made: acked, and the subtrees
-    // evicted once the rest of the set is in.
+    // evicted, once the rest of the set is in. A refused set acks none of
+    // them and evicts nothing: refuse() nacks every op of it.
     const gone = evict.length ? this.subtreesOf(evict) : undefined;
+    const live: Item[] = [];
+    const evicted: Item[] = [];
     for (const it of items)
-      if (gone?.has(it.env.id)) this.ackEvicted(senderId, it.env);
-      else this.applyChecked(senderId, it);
-    for (const root of evict) this.evict(root);
+      if (gone?.has(it.env.id)) evicted.push(it);
+      else live.push(it);
+    const settleEvicted = (): void => {
+      for (const it of evicted) this.ackEvicted(senderId, it.env);
+      for (const root of evict) this.evict(root);
+    };
+    const after = live.flatMap((it) => it.after);
+
+    // Not ours to decide: pass the set on toward whoever does. A server that
+    // is its own participant's way to the home and can't reach it refuses
+    // the set rather than keep a write nobody will decide (inferred: only
+    // the writer's chosen hop refuses, so a peer that got the write as a
+    // subscriber never nacks it).
+    if (decider !== undefined && !decides) {
+      const hop = this.hopToward(decider, senderId);
+      const origin = live.find((it) => it.guarded)?.env.origin;
+      if (
+        !hop &&
+        origin !== undefined &&
+        isClientParticipant(origin) &&
+        participantServer(origin) === this.id
+      ) {
+        return refuse('authority-offline');
+      }
+    }
+
+    if (!decides) {
+      const outerQueue = this.afterQueue;
+      this.afterQueue = after;
+      try {
+        for (const it of live) this.applyOptimistic(senderId, it);
+      } finally {
+        this.afterQueue = outerQueue;
+      }
+      settleEvicted();
+      return after;
+    }
+
+    // We decide: commit the set as a unit.
+    const set: OpenSet = {
+      decider: 'self',
+      entries: [],
+      settles: [],
+      after,
+      mark: this.txMark(),
+      envs: new Set(),
+    };
+    const outerSet = this.currentSet;
+    this.currentSet = set;
+    try {
+      this.commitSet(() => {
+        for (const it of live) {
+          const { col, env, data } = it;
+          // Observed op by op, as they apply: a correction's fresh stamp then
+          // sits between the op it corrects and the ones after it, as it
+          // would had the ops come one by one.
+          this.clock.observe(env.v!);
+          if (env.op === 'remove')
+            it.preRecipients = this.recipients(col, env.id, env.path, env.ch);
+          const own = it.guarded && it.corrected;
+          // A correction is the deciding peer's own write: fresh stamp, origin.
+          it.v = own ? this.clock.tick() : env.v;
+          const pre = col.replica.captureState(env.id);
+          const change = col.applyOp(env.op, env.id, env.path, data, it.v, {
+            origin: own ? this.id : env.origin,
+            channel: env.ch,
+          });
+          it.change = change;
+          if (!change) continue;
+          set.entries.push({ col, id: env.id, pre, channel: env.ch });
+          try {
+            col.runTaps(change);
+          } catch (e) {
+            if (it.guarded) this.failSet(set, errMsg(e));
+            else
+              console.error(`[mesh] tap failed for ${env.rtype}:${env.id}:`, e);
+          }
+          if (set.failed !== undefined) throw new SetRefused(set.failed);
+        }
+        if (set.failed !== undefined) throw new SetRefused(set.failed);
+      });
+    } catch (e) {
+      if (!(e instanceof SetRefused)) this.failSet(set, errMsg(e));
+    } finally {
+      this.currentSet = outerSet;
+    }
+    if (set.failed !== undefined) {
+      refuse(set.failed);
+      return [];
+    }
+
+    for (const it of live) {
+      const { col, env, data, corrected, change } = it;
+      if (it.guarded)
+        this.sendTo(senderId, {
+          t: 'ack',
+          opId: env.ack!,
+          status: corrected ? 'corrected' : 'acked',
+          value: corrected ? data : undefined,
+          v: corrected ? it.v : undefined,
+          rtype: env.rtype,
+          id: env.id,
+        });
+      if (!change) {
+        if (it.provisional) this.indexRemove(env.id);
+        continue;
+      }
+      if (it.guarded || it.decider === 'self') this.notePresenceOwner(col, env);
+      const fwd: OpEnvelope =
+        it.guarded && corrected
+          ? { ...env, data, v: it.v, origin: this.id, ack: undefined }
+          : it.guarded
+            ? { ...env, ack: undefined }
+            : { ...env, data };
+      // An unguarded op of the set (runtime) still goes on toward its own
+      // decider.
+      this.relay(
+        col,
+        fwd,
+        senderId,
+        it.preRecipients,
+        it.guarded ? 'self' : it.decider
+      );
+    }
+    const done = this.closeSet(set);
+    settleEvicted();
+    return done;
+  }
+
+  /** Apply one op of a set this peer doesn't decide: optimistically, its
+   *  ack carried back from the decider, passed on toward it. */
+  private applyOptimistic(
+    senderId: string,
+    it: {
+      col: AnyCollection;
+      env: OpEnvelope;
+      data: unknown;
+      guarded: boolean;
+      decider: string;
+      provisional: boolean;
+    }
+  ): void {
+    const { col, env, data } = it;
+    this.clock.observe(env.v!);
+    const hop =
+      it.decider === 'self' ? undefined : this.hopToward(it.decider, senderId);
+    if (it.guarded && hop) this.forwardAck(env.ack!, senderId);
+    const preRecipients =
+      env.op === 'remove'
+        ? this.recipients(col, env.id, env.path, env.ch)
+        : undefined;
+    const change = col.applyOp(env.op, env.id, env.path, data, env.v, {
+      origin: env.origin,
+      channel: env.ch,
+    });
+    if (!change) {
+      if (it.provisional) this.indexRemove(env.id);
+      return;
+    }
+    if (it.decider === 'self') this.notePresenceOwner(col, env);
+    // Non-deciding peers persist remote committed state through taps too
+    // (the symmetric-mount case); failures here can't nack, so they log.
+    try {
+      col.runTaps(change);
+    } catch (e) {
+      console.error(`[mesh] tap failed for ${env.rtype}:${env.id}:`, e);
+    }
+    // Relay the VALIDATED data, not the raw env: validate() may correct
+    // per-server fields (e.g. a file path localized to this server), and
+    // that corrected doc is what our own subscribers — this server's tabs,
+    // which trust it — must receive. Downstream peers validate again
+    // anyway. data === env.data except for validated upserts, so this is a
+    // no-op for patch/remove.
+    this.relay(col, { ...env, data }, senderId, preRecipients, it.decider);
   }
 
   /** Ack a write that an eviction took the place of (see TxVerdict). */
@@ -2766,101 +3215,6 @@ export class MeshPeer implements PeerCore {
         rtype: env.rtype,
         id: env.id,
       });
-  }
-
-  /** Apply one op of an accepted tx: what `handleOp` does after its checks. */
-  private applyChecked(
-    senderId: string,
-    it: {
-      col: AnyCollection;
-      ch: ChannelProps;
-      env: OpEnvelope;
-      data: unknown;
-      corrected: boolean;
-      provisional: boolean;
-    }
-  ): void {
-    const { col, ch, env, data, corrected } = it;
-    const dropProvisional = () => {
-      if (it.provisional) this.indexRemove(env.id);
-    };
-    // Observed op by op, as they apply: a correction's fresh stamp then sits
-    // between the op it corrects and the ones after it, as it would had the
-    // ops come one by one.
-    this.clock.observe(env.v!);
-    const authority = this.authorityFor(col, env.id);
-    const decides = authority === 'self';
-    const guarded = !!env.ack && decides && ch.ack === 'authority';
-    if (
-      env.ack &&
-      !decides &&
-      ch.ack === 'authority' &&
-      authority !== senderId &&
-      this.links.has(authority)
-    )
-      this.forwardAck(env.ack, senderId);
-    const preRecipients =
-      env.op === 'remove'
-        ? this.recipients(col, env.id, env.path, env.ch)
-        : undefined;
-    const preChain =
-      env.op === 'remove' ? col.ancestorChain(env.id) : undefined;
-    const pre = guarded ? col.replica.captureState(env.id) : undefined;
-    const v = guarded && corrected ? this.clock.tick() : env.v;
-    const meta = {
-      origin: guarded && corrected ? this.id : env.origin,
-      channel: env.ch,
-    };
-    const change = col.applyOp(env.op, env.id, env.path, data, v, meta);
-
-    if (guarded) {
-      if (change) {
-        try {
-          col.runTaps(change);
-        } catch (e) {
-          // Persistence failed for this op only; the others stand.
-          const restored = col.replica.restoreState(env.id, pre!, meta);
-          this.notifyLater(() => col.notify(restored));
-          this.sendTo(senderId, {
-            t: 'ack',
-            opId: env.ack!,
-            status: 'rejected',
-            reason: errMsg(e),
-            value: col.get(env.id),
-            v: col.replica.rootStamp(env.id),
-            rtype: env.rtype,
-            id: env.id,
-          });
-          if (senderId !== env.origin) this.issueCanonical(col, env.id);
-          return;
-        }
-      }
-      this.sendTo(senderId, {
-        t: 'ack',
-        opId: env.ack!,
-        status: corrected ? 'corrected' : 'acked',
-        value: corrected ? data : undefined,
-        v: corrected ? v : undefined,
-        rtype: env.rtype,
-        id: env.id,
-      });
-      if (change) {
-        this.notePresenceOwner(col, env);
-        const fwd: OpEnvelope = corrected
-          ? { ...env, data, v, origin: this.id, ack: undefined }
-          : { ...env, ack: undefined };
-        this.relay(col, fwd, senderId, preRecipients, preChain);
-      } else dropProvisional();
-      return;
-    }
-    if (!change) return dropProvisional();
-    if (decides) this.notePresenceOwner(col, env);
-    try {
-      col.runTaps(change);
-    } catch (e) {
-      console.error(`[mesh] tap failed for ${env.rtype}:${env.id}:`, e);
-    }
-    this.relay(col, { ...env, data }, senderId, preRecipients, preChain);
   }
 
   /** Admission for an incoming op: accepted if the sender is a source of
@@ -2986,11 +3340,20 @@ export class MeshPeer implements PeerCore {
       let data = col.cfg.clockFields
         ? this.localizeClocks(col, undefined, d.doc, senderId)
         : d.doc;
+      // A snapshot is its source's state, not a write this peer decides
+      // (inferred: `decides` is false for snapshot documents).
+      const after: (() => void)[] = [];
       try {
-        data = col.validateDoc(data, senderId, d.id);
+        data = col.validateDoc(data, senderId, col.replica.raw(d.id), {
+          decides: false,
+          store: this.replicaView,
+          afterCommit: (fn) => after.push(fn),
+        });
       } catch {
         continue; // snapshot doc fails validation — skip it
       }
+      const decider = this.deciderFor(col, d.id);
+      let anyApplied = false;
       const v = d.v ?? { t: 0, c: 0, n: senderId };
       this.yieldStaleRuntime(entry, senderId, col, d);
       const meta = { origin: senderId, channel: col.retainedChannel };
@@ -2999,6 +3362,7 @@ export class MeshPeer implements PeerCore {
         env: OpEnvelope
       ): void => {
         if (!change) return;
+        anyApplied = true;
         try {
           col.runTaps(change);
         } catch (e) {
@@ -3007,7 +3371,7 @@ export class MeshPeer implements PeerCore {
             e
           );
         }
-        this.relay(col, env, senderId, undefined, undefined);
+        this.relay(col, env, senderId, undefined, decider);
       };
       applied(
         col.applyOp('upsert', d.id, undefined, data, v, meta),
@@ -3024,6 +3388,7 @@ export class MeshPeer implements PeerCore {
           path,
         });
       }
+      if (anyApplied) for (const f of after) this.runAfter(f);
     }
     for (const t of msg.tombstones) {
       const col = this.collections.get(t.rtype);
@@ -3047,7 +3412,7 @@ export class MeshPeer implements PeerCore {
         undefined,
         col.retainedChannel
       );
-      const preChain = col.ancestorChain(t.id);
+      const decider = this.deciderFor(col, t.id);
       const change = col.applyOp('remove', t.id, undefined, undefined, t.v, {
         origin: senderId,
         channel: col.retainedChannel,
@@ -3066,7 +3431,7 @@ export class MeshPeer implements PeerCore {
           this.snapshotEnv(col, 'remove', t.id, undefined, t.v, senderId),
           senderId,
           preRecipients,
-          preChain
+          decider
         );
       }
     }
@@ -3243,7 +3608,13 @@ export class MeshPeer implements PeerCore {
         });
         if (change) {
           this.safeTaps(col, change);
-          this.relay(col, env, senderId, undefined, undefined);
+          this.relay(
+            col,
+            env,
+            senderId,
+            undefined,
+            this.deciderFor(col, msg.id)
+          );
         }
       }
       this.transmit(fwd.to, value === msg.value ? msg : { ...msg, value });
@@ -3259,7 +3630,7 @@ export class MeshPeer implements PeerCore {
       p.resolve({ status: 'acked' });
       return;
     }
-    // The authority's document is on its clock, like any incoming data.
+    // The decider's document is on its clock, like any incoming data.
     if (msg.value !== undefined && p.col.cfg.clockFields)
       msg = {
         ...msg,
@@ -3280,7 +3651,7 @@ export class MeshPeer implements PeerCore {
         );
         if (change) this.safeTaps(p.col, change);
       }
-      // The authority stored a normalized value — log THAT as the action's
+      // The decider stored a normalized value — log THAT as the action's
       // result so a later guarded undo matches the doc's real state.
       if (p.undo) {
         p.undo.after = p.col.replica.raw(p.id);
@@ -3290,7 +3661,7 @@ export class MeshPeer implements PeerCore {
       return;
     }
     // rejected: roll back our optimistic write (recency-gated), then converge
-    // on the authority's current value carried in the nack.
+    // on the decider's current value carried in the nack.
     this.revertPending(p);
     if (msg.value !== undefined && msg.v) {
       this.clock.observe(msg.v);
@@ -3387,30 +3758,32 @@ export class MeshPeer implements PeerCore {
     return out;
   }
 
-  /** Fan a locally-originated env out: interested subscribers, plus whoever
-   *  decides the write (our server, or the grantor of the space). */
+  /** Fan a locally-originated env out: interested subscribers, plus the
+   *  next hop toward whoever decides the write. `decider` is worked out by
+   *  the caller before the write applied (a remove's place is gone after). */
   private fanout(
     col: AnyCollection,
     env: OpEnvelope,
     preRecipients: string[] | undefined,
-    _preChain: string[] | undefined
+    decider: string
   ): void {
     const targets = new Set(
       preRecipients ?? this.recipients(col, env.id, env.path, env.ch)
     );
-    const authority = this.authorityFor(col, env.id);
-    if (authority !== 'self' && this.links.has(authority))
-      targets.add(authority);
+    const hop = this.hopToward(decider);
+    if (hop) targets.add(hop);
     this.deliver(env, targets);
   }
 
-  /** Forward a remote env onward (authority relays to its other subscribers). */
+  /** Forward a remote env onward: to our other subscribers and, for a
+   *  stamped write, on toward whoever decides it (`decider`, worked out
+   *  before the write applied; undefined: not passed on). */
   private relay(
     col: AnyCollection,
     env: OpEnvelope,
     senderId: string,
     preRecipients: string[] | undefined,
-    _preChain: string[] | undefined
+    decider: string | undefined
   ): void {
     // An endpoint (a tab) forwards nothing: a direct subscriber gets from it
     // only what it authors.
@@ -3418,9 +3791,11 @@ export class MeshPeer implements PeerCore {
     const targets = new Set(
       preRecipients ?? this.recipients(col, env.id, env.path, env.ch)
     );
-    // A write in a space someone granted us goes on to them.
-    const up = this.authorityFor(col, env.id);
-    if (up !== 'self' && this.links.has(up) && env.v) targets.add(up);
+    // A write whose home is elsewhere goes on toward it.
+    if (env.v && decider !== undefined) {
+      const hop = this.hopToward(decider, senderId);
+      if (hop) targets.add(hop);
+    }
     targets.delete(senderId);
     targets.delete(env.origin);
     // Send once per path: a recipient that reaches the origin directly

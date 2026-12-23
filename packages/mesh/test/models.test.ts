@@ -34,7 +34,7 @@ const MODELS: Record<string, ModelDecl<any>> = {
 
 const RUCD = { read: true, update: true, create: true, delete: true };
 
-/** A (authority) and B (writer with a grant), both opening the declared model. */
+/** A (decides: the docs hang off its home) and B (writer with a grant), both opening the declared model. */
 async function pair(opts?: {
   localValidate?: (doc: unknown) => Inst;
   skewB?: number;
@@ -53,12 +53,10 @@ async function pair(opts?: {
   });
   const ia = a.collection<Inst>('inst', {
     parent: homeParent('A'),
-    authority: 'self',
     ...(opts?.localValidate ? { validate: opts.localValidate } : {}),
   });
   const ib = b.collection<Inst>('inst', {
     parent: homeParent('A'),
-    authority: 'A',
   });
   a.grants.grant({
     grantee: 'B',
@@ -124,7 +122,7 @@ describe('one validator, every write shape', () => {
     }
   });
 
-  it('the authority refuses a patch the author could not check, and the author rolls back', async () => {
+  it('the deciding peer refuses a patch the author could not check, and the author rolls back', async () => {
     // Only A knows the rule: B opens the type without the declared validator.
     const lb = createLoopbackPair('A', 'B');
     const a = createMeshPeer({
@@ -135,11 +133,9 @@ describe('one validator, every write shape', () => {
     const b = createMeshPeer({ identity: { peerId: 'B' }, transports: [lb.b] });
     const ia = a.collection<Inst>('inst', {
       parent: homeParent('A'),
-      authority: 'self',
     });
     const ib = b.collection<Inst>('inst', {
       parent: homeParent('A'),
-      authority: 'A',
     });
     a.grants.grant({
       grantee: 'B',
@@ -280,7 +276,6 @@ describe('clock handshake', () => {
     });
     const ia = a.collection<Inst>('inst', {
       parent: homeParent('A'),
-      authority: 'self',
     });
     a.grants.grant({
       grantee: 'B',
@@ -299,7 +294,6 @@ describe('clock handshake', () => {
     });
     const ib = b.collection<Inst>('inst', {
       parent: homeParent('A'),
-      authority: 'A',
     });
     try {
       await b.subscribe({ types: ['inst'] });
@@ -323,7 +317,6 @@ describe('clock handshake', () => {
     });
     const ia = a.collection<Inst>('inst', {
       parent: homeParent('A'),
-      authority: 'self',
     });
     a.grants.grant({
       grantee: 'B',
@@ -340,7 +333,6 @@ describe('clock handshake', () => {
     });
     const ib = b.collection<Inst>('inst', {
       parent: homeParent('A'),
-      authority: 'A',
     });
     try {
       await b.subscribe({ types: ['inst'] });

@@ -30,7 +30,11 @@
     },
     "rejected": "{{subject}} konnte nicht gespeichert werden – vom Server abgelehnt.",
     "rejectedWithReason": "{{subject}} konnte nicht gespeichert werden: {{reason}}",
-    "failed": "{{subject}} konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut."
+    "failed": "{{subject}} konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut.",
+    "reason": {
+      "crossHome": "Diese Änderungen betreffen Dokumente verschiedener Server und wurden deshalb nicht übernommen.",
+      "authorityOffline": "Der Server, der darüber entscheidet, ist nicht erreichbar."
+    }
   },
   "mixed": "gemischt",
   "mixedTitle": "Die ausgewählten Elemente haben hier unterschiedliche Werte.",

@@ -218,7 +218,7 @@ describe('evict', () => {
     expect(x.aDocs.get('space')).toBeTruthy();
   });
 
-  it('only the evicted part of a set is held back; the rest is written', async () => {
+  it('writes to what a hook evicts are held back; a set beside them is written', async () => {
     const x = await linked({
       hook: (ops, tx) => {
         if (ops.some((o) => o.op === 'remove' && o.id === 'space'))
@@ -228,17 +228,49 @@ describe('evict', () => {
     x.sDocs.create({ id: 'local', home: 'S', name: 'local' });
     await x.flush();
     expect(x.tDocs.get('local')).toBeTruthy();
+    // 'local' is S's and 'space' A's: two homes, so two sets (one batch
+    // across both is refused, see homeDecides.test.ts).
     const out = await settle(
-      x.t.batch(() => [
-        x.tDocs.remove('local'),
-        ...x.tDocs.removeTree('space'),
-      ]),
+      [
+        x.t.batch(() => x.tDocs.remove('local')),
+        ...x.t.batch(() => x.tDocs.removeTree('space')),
+      ],
       x.flush
     );
     expect(out.every((o) => o.status === 'acked')).toBe(true);
     expect(x.sDocs.get('local')).toBeUndefined();
     expect(x.sDocs.replica.isTombstoned('local')).toBe(true);
     expect(x.aDocs.get('space')).toBeTruthy();
+  });
+
+  it('a set refused where it is decided acks none of its evicted writes and evicts nothing', async () => {
+    const x = await linked({
+      hook: (ops, tx) => {
+        for (const o of ops)
+          if (o.op === 'remove' && o.id === 'gone') tx.evict(o.id);
+      },
+    });
+    // S's persistence: a doc named 'boom' can't be stored.
+    x.sDocs.onCommitted((c) => {
+      if (c.doc?.name === 'boom') throw new Error('boom');
+    });
+    x.sDocs.create({ id: 'gone', home: 'S', name: 'gone' });
+    x.sDocs.create({ id: 'local', home: 'S', name: 'local' });
+    await x.flush();
+    expect(x.tDocs.get('gone')).toBeTruthy();
+    // Both in S's home: one set, S decides it, and its tap refuses it.
+    const out = await settle(
+      x.t.batch(() => [
+        x.tDocs.remove('gone'),
+        x.tDocs.update('local', { name: 'boom' }),
+      ]),
+      x.flush
+    );
+    expect(out.map((o) => o.status)).toEqual(['rejected', 'rejected']);
+    for (const docs of [x.sDocs, x.tDocs]) {
+      expect(docs.get('gone')?.name).toBe('gone');
+      expect(docs.get('local')?.name).toBe('local');
+    }
   });
 
   it("subscribing again after an eviction brings back the author's current state", async () => {

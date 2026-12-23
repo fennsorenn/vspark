@@ -94,9 +94,8 @@ function star(opts: { now?: () => number; store?: BlobStore } = {}) {
       cue: peer.collection<Doc>('cue', {
         channels: ['control'],
         parent,
-        authority: 'S',
       }),
-      doc: peer.collection<Doc>('doc', { parent, authority: 'S' }),
+      doc: peer.collection<Doc>('doc', { parent }),
     };
     tabs[name] = peer;
     flushes.push(lb.flush);
@@ -351,7 +350,7 @@ describe('streaming blobs', () => {
           sCmd.reply(change, { id: change.id, ok: true });
         });
     });
-    const tCmd = tabs.t1.collection<Doc>('cmd', { ...cmd, authority: 'S' });
+    const tCmd = tabs.t1.collection<Doc>('cmd', cmd);
     // More than one window, not a multiple of the chunk size.
     const bytes = bytesOf(BLOB_CHUNK_BYTES * (BLOB_WINDOW_CHUNKS + 5) + 999, 3);
     const ref = await tabs.t1.blobs.putStream(

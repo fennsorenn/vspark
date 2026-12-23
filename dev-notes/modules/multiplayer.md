@@ -169,6 +169,39 @@ since 2026-10-04: the author decides every write, see mesh.md
 that line and it is still the line — see principle 3 in [mesh.md](mesh.md),
 where the decision not to give collab scenes a container node is recorded.
 
+**Who decides a collab scene's writes** (phase 3 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md)). The author's server
+does, because the scene sits in the author's tree (see mesh.md
+[Authority](mesh.md#authority)).
+
+- **How the mounting side finds the author.** On the mounting server and its
+  tabs the scene root names the author's project, which they don't hold. So
+  who decides is the issuer of the grant the scene arrived under (_inferred,
+  interim until phase 5_ builds cache roots).
+- **The path of a write.** A collaborator tab's write goes from the tab to
+  its server and on to the author's server. Each hop applies it
+  optimistically, and the author acks it.
+- **Author offline.** The collaborator's server refuses the write
+  (`authority-offline`), and its `canWrite` is false for the scene.
+- **Two homes in one batch.** A batch that touches the mounted scene and the
+  collaborator's own project at once is refused when it is written
+  (`cross-home`).
+- **Checks.** The checks on tab writes (`guardClientSceneNode` and the other
+  `docGuards.ts` guards) run only where `ctx.decides` is true. For a mounted
+  scene that is the author's server.
+- **The author's project row.** The mounting server holds a row for the
+  author's project so the foreign keys of the scene's rows hold
+  (`ensurePeerProject`, migration 039). Since phase 3 the `scene_node`
+  binding's `beforeSave` creates it in the persistence tap. Only in a set the
+  mounting server decides (one in no tree it knows a home for) does that run
+  inside the set's savepoint and go with a refusal. A write it passes on to
+  the author (a tab's, or its own) is applied optimistically, outside any
+  savepoint: the row is created then, and stays if the author later refuses
+  the write (it holds no scene data, only the project id the scene names).
+  Its owner is the peer the scene was mounted from
+  (`collab_scenes.peer_id`, role `mounted`). Before, `validate` created it
+  with the write's origin as the owner, which could be a tab address.
+
 Protocol rtypes (`SHARE_RTYPES`): `_share_advertise` / `_subscribe` /
 `_unsubscribe` / `_snapshot` / `_unshared` / `_write` / `_write_nak`, plus
 `_share_stream` on the lossy path. The owner tracks subscribers, sends the
@@ -211,7 +244,7 @@ This is needed when a receiver learns an asset by its owner-local *file path* (f
 
 `packages/backend/src/mesh/assets.ts` (`initMeshAssets`) is the integration point between incoming mesh documents and the blob transfer layer. When a `scene_node` doc arrives over the mesh with a `filePath` the local server cannot resolve, `assets.ts` issues a `_blob_meta` + `_blob_*` sequence to fetch the content, then:
 
-- **COLLAB path**: re-points the node through the mesh store with the cached `/uploads/_shared/<hash><ext>` URL and records an `asset_files` row (called from the `scene_node` `validate` transform in `packages/backend/src/mesh/index.ts`).
+- **COLLAB path**: re-points the node through the mesh store with the cached `/uploads/_shared/<hash><ext>` URL and records an `asset_files` row (queued from the `scene_node` `validate` in `packages/backend/src/mesh/index.ts` through `ctx.afterCommit`, so it runs only once the write is in; the same `validate` keeps this server's own path for the node from `prev`, the one rewrite left until documents reference blobs by hash, P#13).
 - **PLACE path**: broadcasts `mp_shared_assets {peerId, assetUrls:{ownerPath: localUrl}}` over `/ws` so the frontend projection feeder (`sync/meshProjection.ts` `registerAssetUrls`) can re-project with the localized path (wired as a collection observer in `initMeshAssets`).
 
 Blob access and the `/ws` broadcast are injected by the multiplayer manager (`setAssetTransfer`), so `mesh/assets.ts` is inert if multiplayer is not initialized. Wired at boot from `packages/backend/src/index.ts` after `initMeshStreams`. See [mesh.md](mesh.md) for the full invariant description (per-server paths, content-converges, no ping-pong).

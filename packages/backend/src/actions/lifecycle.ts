@@ -24,7 +24,7 @@
  * regenerated; modified ones are left alone and read as "template update
  * available".
  */
-import type { WriteHandle } from '@vspark/mesh';
+import type { StoreView, WriteHandle } from '@vspark/mesh';
 import {
   ACTION_KIND,
   actionGraphId,
@@ -38,7 +38,7 @@ import {
   type ActionGraphStatus,
 } from '@vspark/shared/actions';
 import { toDescriptorDoc, type GraphDescriptorDoc } from '@vspark/shared/signal';
-import { backupDb, getDb } from '../db/index.js';
+import { backupDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { logicManager } from '../logic/manager.js';
 
@@ -122,19 +122,20 @@ function followShape(a: ActionDoc, prevFp: string | null | undefined): void {
 }
 
 /** Mesh `validate` for action documents: settings normalized for every
- *  writer; from a tab, an unknown kind or a project that is not ours is
- *  refused. The server's own writes may carry an unknown kind: hydration
- *  loads actions of a former kind (converted at boot) or of a plugin that is
- *  missing (listed as missing, not run) — rejecting them would hide them. */
-export function guardAction(d: Dto, fromClient: boolean): Dto {
+ *  writer; from a tab (where this server decides the write), an unknown
+ *  kind or a project that is not in the store (the mesh holds only this
+ *  server's own projects) is refused. The server's own writes may carry an
+ *  unknown kind: hydration loads actions of a former kind (converted at boot)
+ *  or of a plugin that is missing (listed as missing, not run) — rejecting
+ *  them would hide them. */
+export function guardAction(
+  d: Dto,
+  fromClient: boolean,
+  store: StoreView
+): Dto {
   const kind = String(d.kind ?? '');
   if (fromClient && !actionKind(kind)) throw new Error(`unknown action kind "${kind}"`);
-  if (
-    fromClient &&
-    !getDb()
-      .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
-      .get(String(d.projectId ?? ''))
-  )
+  if (fromClient && !store.get('project', String(d.projectId ?? '')))
     throw new Error('action project not found');
   if (typeof d.name !== 'string' || d.name.trim() === '')
     throw new Error('action name is required');

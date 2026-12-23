@@ -1,4 +1,4 @@
-import { MODELS_VERSION } from '@vspark/shared/models';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -20,9 +20,13 @@ import {
  * Clients author node creates straight onto the mesh (so the create lands on
  * the authoring tab's undo stack), which bypasses `POST /scenes/:id/nodes`.
  * Both paths therefore run the same guard: the route maps a throw to 400, the
- * mesh `validate` hook turns it into a nack that rolls the client's optimistic
- * write back. These cover the guard itself and the route that shares it.
+ * mesh `validate` hook (on the server, which decides the write) turns it into
+ * a nack that rolls the client's optimistic write back. The guards read the
+ * mesh store. These cover the guard itself and the route that shares it.
  */
+/** What the guards read: the server's mesh store. */
+const store = () => getMeshPeer()!.store();
+
 describe('scene-node guards', () => {
   let app: Express;
   beforeEach(async () => {
@@ -102,13 +106,16 @@ describe('scene-node guards', () => {
   describe('guardClientSceneNode', () => {
     it('re-derives projectId from the scene rather than trusting the writer', async () => {
       const { projectId, sceneIds } = await seed();
-      const guarded = guardClientSceneNode({
-        id: 'new-node',
-        rootSceneNodeId: sceneIds[0],
-        kind: 'group',
-        name: 'N',
-        projectId: 'someone-elses-project',
-      });
+      const guarded = guardClientSceneNode(
+        {
+          id: 'new-node',
+          rootSceneNodeId: sceneIds[0],
+          kind: 'group',
+          name: 'N',
+          projectId: 'someone-elses-project',
+        },
+        store()
+      );
       expect(guarded.projectId).toBe(projectId);
     });
 
@@ -121,7 +128,7 @@ describe('scene-node guards', () => {
         name: 'N',
         projectId,
       };
-      expect(guardClientSceneNode(doc)).toBe(doc);
+      expect(guardClientSceneNode(doc, store())).toBe(doc);
     });
 
     it('refuses a client-authored scene_instance that closes a cycle', async () => {
@@ -132,18 +139,23 @@ describe('scene-node guards', () => {
       ).toBe(201);
 
       expect(() =>
-        guardClientSceneNode({
-          id: 'new-inst',
-          rootSceneNodeId: sceneIds[1],
-          kind: 'scene_instance',
-          name: 'Inst',
-          projectId,
-          properties: { sourceSceneId: sceneIds[0] },
-        })
+        guardClientSceneNode(
+          {
+            id: 'new-inst',
+            rootSceneNodeId: sceneIds[1],
+            kind: 'scene_instance',
+            name: 'Inst',
+            projectId,
+            properties: { sourceSceneId: sceneIds[0] },
+          },
+          store()
+        )
       ).toThrow(SceneNodeInvalid);
     });
 
-    it('leaves a doc whose scene we do not hold alone (collab projection)', () => {
+    it('refuses a doc whose scene this server does not hold', () => {
+      // The guard runs where this server decides the write; a scene it
+      // doesn't hold is in no tree of its own nor one cached from a peer.
       const doc = {
         id: 'foreign',
         rootSceneNodeId: 'a-scene-on-another-server',
@@ -151,7 +163,7 @@ describe('scene-node guards', () => {
         name: 'N',
         projectId: 'their-project',
       };
-      expect(guardClientSceneNode(doc)).toBe(doc);
+      expect(() => guardClientSceneNode(doc, store())).toThrow(/not found/);
     });
 
     it('accepts a client-created scene root in a project of ours', async () => {
@@ -162,29 +174,35 @@ describe('scene-node guards', () => {
         kind: 'scene',
         projectId,
       };
-      expect(guardClientSceneNode(doc)).toBe(doc);
+      expect(guardClientSceneNode(doc, store())).toBe(doc);
     });
 
     it('refuses a scene root planted in a project that is not ours', () => {
       expect(() =>
-        guardClientSceneNode({
-          id: 'scene-x',
-          rootSceneNodeId: 'scene-x',
-          kind: 'scene',
-          projectId: 'not-a-project-here',
-        })
+        guardClientSceneNode(
+          {
+            id: 'scene-x',
+            rootSceneNodeId: 'scene-x',
+            kind: 'scene',
+            projectId: 'not-a-project-here',
+          },
+          store()
+        )
       ).toThrow(/project on this server/);
     });
 
     it('refuses a non-scene that claims to be its own root', async () => {
       const { projectId } = await seed();
       expect(() =>
-        guardClientSceneNode({
-          id: 'n',
-          rootSceneNodeId: 'n',
-          kind: 'group',
-          projectId,
-        })
+        guardClientSceneNode(
+          {
+            id: 'n',
+            rootSceneNodeId: 'n',
+            kind: 'group',
+            projectId,
+          },
+          store()
+        )
       ).toThrow(/only a scene/);
     });
   });
@@ -218,7 +236,7 @@ describe('scene-node guards', () => {
     it('throws SceneNodeInvalid with the route-visible message', async () => {
       const { projectId, sceneIds } = await seed();
       expect(() =>
-        assertSceneInstanceValid(sceneIds[0], projectId, {})
+        assertSceneInstanceValid(sceneIds[0], projectId, {}, store())
       ).toThrow(/sourceSceneId/);
     });
   });
@@ -264,13 +282,15 @@ describe('scene-node guards on single-field edits from a tab', () => {
     server.addTransport(lb.a);
     const tab = createMeshPeer({
       modelsVersion: MODELS_VERSION,
+      models: MODELS,
       identity: { peerId: tabId },
       transports: [lb.b],
       ackTimeoutMs: 500,
     });
+    // The node's tree (its project) is the server's: the tab doesn't hold
+    // the project, so its write goes up to the server, which decides it.
     const nodes = tab.collection<Record<string, unknown> & { id: string }>(
-      'scene_node',
-      { authority: server.id }
+      'scene_node'
     );
     await lb.flush();
     await tab.subscribe({ types: ['scene_node'] });

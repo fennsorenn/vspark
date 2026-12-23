@@ -94,6 +94,38 @@ describe('write feedback', () => {
     expect(await toasts()).toEqual([]);
   });
 
+  it('translates the mesh refusal codes instead of showing the code', async () => {
+    // `cross-home` and `authority-offline` come from the mesh, not a guard:
+    // they are codes, and "cross-home" in a notice tells the user nothing.
+    const { settled, watch } = await import('../src/mesh/writeFeedback');
+    settled(rejected('cross-home'), 'the node');
+    watch(Promise.resolve(rejected('authority-offline')), 'the layer');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect((await toasts()).map((t) => t.message)).toEqual([
+      'write.rejectedWithReason|the node|write.reason.crossHome||',
+      'write.rejectedWithReason|the layer|write.reason.authorityOffline||',
+    ]);
+  });
+
+  it('passes any other reason through unchanged', async () => {
+    const { reasonText } = await import('../src/mesh/writeFeedback');
+    expect(reasonText('denied')).toBe('denied');
+    expect(reasonText('name required')).toBe('name required');
+    expect(reasonText('cross-home')).toBe('write.reason.crossHome||');
+  });
+
+  it('has the mesh reason texts in both locales', async () => {
+    const en = (await import('../src/i18n/locales/en/misc.json')).default;
+    const de = (await import('../src/i18n/locales/de/misc.json')).default;
+    for (const loc of [en, de]) {
+      expect(loc.write.reason.crossHome).toBeTruthy();
+      expect(loc.write.reason.authorityOffline).toBeTruthy();
+    }
+    expect(de.write.reason.crossHome).not.toBe(en.write.reason.crossHome);
+  });
+
   it('names the subject per rtype, and falls back for an unknown one', async () => {
     const { actionLabel } = await import('../src/mesh/writeFeedback');
     // An rtype is an internal word; "scene_node" in a user-facing message

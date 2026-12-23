@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import type { Collection, MeshPeer } from '@vspark/mesh';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
 import { getDb } from '../db/index.js';
+import { isHomeProject } from './index.js';
 import {
   FileAssetError,
   copyAsset,
@@ -50,12 +51,6 @@ export function resetMeshLibrary(): void {
   _commands = null;
 }
 
-const ownProject = (id: unknown) =>
-  typeof id === 'string' &&
-  !!getDb()
-    .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
-    .get(id);
-
 export function runLibraryCommand(
   cmd: LibraryCommand | undefined
 ): LibraryReply {
@@ -67,7 +62,7 @@ export function runLibraryCommand(
 }
 
 function run(cmd: LibraryCommand | undefined): LibraryReply {
-  if (!cmd || !ownProject(cmd.projectId))
+  if (!cmd || !isHomeProject(cmd.projectId))
     return { ok: false, error: 'not_found' };
   if (cmd.action === 'copy_asset') {
     if (typeof cmd.assetId !== 'string')

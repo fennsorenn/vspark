@@ -64,7 +64,6 @@ function star(
     const col = peer.collection<Cmd>('cmd', {
       channels: ['control'],
       parent: homeParent('S'),
-      authority: 'S',
     });
     tabs[name] = { peer, col };
     flushes.push(lb.flush);

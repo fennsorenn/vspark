@@ -138,7 +138,6 @@ describe('runtime_override collection', () => {
     client.channel(RUNTIME_CHANNEL, CHANNEL_PROPS);
     const col = client.collection<RuntimeOverrideDoc>(RUNTIME_OVERRIDE_RTYPE, {
       channels: [RUNTIME_CHANNEL],
-      authority: 'server',
     });
 
     // Rooted at the node the overrides hang off (the server does not hold

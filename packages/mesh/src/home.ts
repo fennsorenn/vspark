@@ -7,6 +7,11 @@
  * `parent: (d) => ({ rtype: HOME_RTYPE, id: … })`, and may add child types of
  * its own the same way.
  *
+ * The home decides: a committed write to a document is decided by the home
+ * its tree ends at (`MeshPeer.homeOf` / `deciderFor`), whether this peer holds
+ * that home document or only its id as a parent. A participant's home (a
+ * tab's, short-lived) is decided by its server for now.
+ *
  * A grant may be rooted at a home (`root: { rtype: 'home', id: peerId }`):
  * it then covers the documents of its types anywhere in that peer's tree. A
  * participant's home counts as below its server's home for that coverage

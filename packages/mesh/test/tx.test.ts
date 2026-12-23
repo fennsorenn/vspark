@@ -4,6 +4,7 @@
  * as ONE tx per recipient. The receiver checks every op before it applies
  * any, shows the whole set to the `beforeTx` hooks, then applies it in order
  * and notifies observers once it is all in. One refused op refuses the set.
+ * More on who decides a set (its home): homeDecides.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
@@ -298,9 +299,10 @@ describe('tx: a batch travels as one message', () => {
   });
 });
 
-describe('tx: checks see the earlier ops of the set (ValidateContext.tx)', () => {
+describe('tx: checks see the earlier ops of the set (ValidateContext.store)', () => {
   /** S refuses a child whose parent it doesn't hold, the way a server check
-   *  looks up another document; within a tx it asks the set first. */
+   *  looks up another document; it reads the parent from `ctx.store`, which
+   *  inside a tx shows the set's earlier ops. */
   async function guarded() {
     const lb = createLoopbackPair('S', 'S#a');
     const s = createMeshPeer({
@@ -313,24 +315,18 @@ describe('tx: checks see the earlier ops of the set (ValidateContext.tx)', () =>
       transports: [lb.b],
       ackTimeoutMs: 500,
     });
-    const seen: ({ doc: unknown } | undefined)[] = [];
-    const sDocs: { get(id: string): Doc | undefined } = s.collection<Doc>(
-      'doc',
-      {
-        parent,
-        validate: (doc, ctx) => {
-          const d = doc as Doc;
-          if (!d.p) return d;
-          const staged = ctx.tx?.get('doc', d.p);
-          seen.push(staged);
-          const parentThere = staged
-            ? staged.doc !== undefined
-            : !!sDocs.get(d.p);
-          if (!parentThere) throw new Error(`parent ${d.p} not found`);
-          return d;
-        },
-      }
-    );
+    const seen: (Doc | undefined)[] = [];
+    const sDocs = s.collection<Doc>('doc', {
+      parent,
+      validate: (doc, ctx) => {
+        const d = doc as Doc;
+        if (!d.p) return d;
+        const there = ctx.store.get<Doc>('doc', d.p);
+        seen.push(there);
+        if (!there) throw new Error(`parent ${d.p} not found`);
+        return d;
+      },
+    });
     const aDocs = a.collection<Doc>('doc', { parent });
     s.grants.grant(everything('S'));
     const flush = async () => {
@@ -352,7 +348,7 @@ describe('tx: checks see the earlier ops of the set (ValidateContext.tx)', () =>
       t.flush
     );
     expect(out.map((o) => o.status)).toEqual(['acked', 'acked']);
-    expect(t.seen[0]).toEqual({ doc: { id: 'r', name: 'root' } });
+    expect(t.seen[0]).toEqual({ id: 'r', name: 'root' });
     expect(t.sDocs.get('c')).toBeDefined();
   });
 
@@ -367,11 +363,11 @@ describe('tx: checks see the earlier ops of the set (ValidateContext.tx)', () =>
       t.flush
     );
     expect(out.every((o) => o.status === 'rejected')).toBe(true);
-    expect(t.seen[0]).toEqual({ doc: undefined });
+    expect(t.seen).toEqual([undefined]);
     expect(t.sDocs.get('r')).toBeDefined();
   });
 
-  it('outside a tx, or for a document the set leaves alone, there is no view', async () => {
+  it('outside a tx the view is the committed replica', async () => {
     const t = await guarded();
     await settle([t.aDocs.create({ id: 'r', name: 'root' })], t.flush);
     await settle([t.aDocs.create({ id: 'c', p: 'r', name: 'child' })], t.flush);
@@ -382,7 +378,16 @@ describe('tx: checks see the earlier ops of the set (ValidateContext.tx)', () =>
       ]),
       t.flush
     );
-    expect(t.seen).toEqual([undefined, undefined]);
+    expect(t.seen).toEqual([
+      { id: 'r', name: 'root' },
+      { id: 'r', name: 'root' },
+    ]);
+    expect(t.s.store().get('doc', 'd')).toEqual({
+      id: 'd',
+      p: 'r',
+      name: 'second',
+    });
+    expect(t.s.store().descendants('r', 'doc').sort()).toEqual(['c', 'd']);
   });
 });
 
@@ -405,7 +410,7 @@ describe('tx: beforeTx hooks see the whole set first', () => {
   });
 
   it('a hook that throws refuses the whole set', async () => {
-    const s2 = createMeshPeer({ identity: { peerId: 'solo' } });
+    const s2 = createMeshPeer({ identity: { peerId: 'S' } });
     const docs = s2.collection<Doc>('doc', {
       parent,
       beforeTx: (ops) => {
@@ -426,7 +431,7 @@ describe('tx: beforeTx hooks see the whole set first', () => {
 
   it('a local removeTree shows its whole set once, before removing anything', async () => {
     const saw: { ops: string[]; held: boolean[] }[] = [];
-    const p = createMeshPeer({ identity: { peerId: 'solo' } });
+    const p = createMeshPeer({ identity: { peerId: 'S' } });
     const docs = p.collection<Doc>('doc', {
       parent,
       beforeTx: (ops) =>
@@ -507,9 +512,14 @@ describe('tx: three hops (a space shared one way)', () => {
       transports: [s2t.b],
       ackTimeoutMs: 500,
     });
-    const s1Docs = s1.collection<Doc>('doc', { parent, validate: rule });
-    const s2Docs = s2.collection<Doc>('doc', { parent });
-    const tDocs = t.collection<Doc>('doc', { parent });
+    // The space hangs off S1's home: S1 decides it, wherever it is written.
+    const s1Parent = (d: Doc) => (d.p ? { rtype: 'doc', id: d.p } : home('S1'));
+    const s1Docs = s1.collection<Doc>('doc', {
+      parent: s1Parent,
+      validate: rule,
+    });
+    const s2Docs = s2.collection<Doc>('doc', { parent: s1Parent });
+    const tDocs = t.collection<Doc>('doc', { parent: s1Parent });
     s1Docs.create({ id: 'space', name: 'space' });
     s1Docs.create({ id: 'old', p: 'space', name: 'old' });
     s1.grants.grant({

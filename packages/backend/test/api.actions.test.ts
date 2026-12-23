@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import { logicManager } from '../src/logic/manager.js';
 import { hotkeyManager } from '../src/hotkeys/manager.js';
@@ -166,8 +166,21 @@ describe('actions', () => {
       enabled: true,
       settings: {},
     };
-    expect(() => guardAction(doc, true)).toThrow(/unknown action kind/);
-    expect(guardAction(doc, false)).toMatchObject({ kind: 'nope' });
+    expect(() => guardAction(doc, true, getMeshPeer()!.store())).toThrow(
+      /unknown action kind/
+    );
+    expect(guardAction(doc, false, getMeshPeer()!.store())).toMatchObject({
+      kind: 'nope',
+    });
+    // A tab's action in a project the store doesn't hold (not this
+    // server's) is refused.
+    expect(() =>
+      guardAction(
+        { ...doc, kind: ACTION_KIND, projectId: 'elsewhere' },
+        true,
+        getMeshPeer()!.store()
+      )
+    ).toThrow(/project not found/);
   });
 
   it('lists a project’s actions and the kinds', async () => {

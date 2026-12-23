@@ -30,7 +30,11 @@
     },
     "rejected": "Couldn’t save {{subject}} — the server refused the change.",
     "rejectedWithReason": "Couldn’t save {{subject}}: {{reason}}",
-    "failed": "Couldn’t save {{subject}}. Check your connection and try again."
+    "failed": "Couldn’t save {{subject}}. Check your connection and try again.",
+    "reason": {
+      "crossHome": "These changes touch documents that belong to different servers, so they were not made.",
+      "authorityOffline": "The server that decides this is not reachable."
+    }
   },
   "mixed": "mixed",
   "mixedTitle": "The selected items have different values here.",
