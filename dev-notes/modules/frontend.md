@@ -532,6 +532,8 @@ colour inputs, with transparency.
 ### `signal/SignalGraphCanvas.tsx`
 Visual graph editor. Renders `SignalNodeCard` components connected by bezier edges. Node palette via `NodePalette`. Supports node drag, edge drawing, and live port value display (via `/api/signal/graphs/:id/node-states` polling).
 
+**Node card warnings** (`signal/nodeWarnings.tsx`): a per-kind registry of warning hooks; `SignalNodeCard` renders warning rows only for kinds that register one. To add one, add a hook for the kind to the `WARNERS` map; it returns `NodeWarning` rows (`key` under `signalGraph` `nodeWarnings.*`, en + de, and a `help` topic/anchor for the row's `HelpButton`). A wired input is judged by the last value the node received on it. First user: Spawn Clip's looping-clip-without-timeout warning — see [spawn.md](spawn.md). Test: `packages/frontend/test/nodeWarnings.test.tsx`.
+
 ## AI Assistant window — `components/editor/AssistantWindow.tsx`
 
 A draggable floating chat window (mirrors `HelpWindow`), mounted in `Editor.tsx` and toggled from the TopBar `🤖 Assistant` button (`vs-topbar-assistant`). It renders the conversation transcript plus a tool-activity trace, and probes `/api/config` on mount to learn whether an assistant LLM endpoint is configured (`available`).

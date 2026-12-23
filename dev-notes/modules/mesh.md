@@ -1306,7 +1306,8 @@ the last).
 ## Writes that travel together (`tx`)
 
 **Decided** (user, 2026-12-22; audit P#1, option 3 — see
-`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md`): multi-document
+`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md` on branch
+`feature/runtime-layer-plan`): multi-document
 writes made inside one `peer.batch()` travel as ONE wire message, a `tx` is
 checked and applied all or nothing, the server hands collection hooks the
 whole set before applying or relaying anything, and peers that don't support
