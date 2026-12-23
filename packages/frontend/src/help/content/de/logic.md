@@ -182,7 +182,9 @@ dem Original selbst sein Ende erreicht.
 
 Ein Clip in Schleife erreicht nie sein Ende, seine Kopie bleibt also, bis du
 den Clip stoppst oder das Projekt ausschaltest. Läuft der Clip in Schleife,
-stell ein Zeitlimit ein.
+stell ein Zeitlimit ein. Die Knotenkarte warnt dich, wenn ihr Clip in
+Schleife läuft und kein Zeitlimit gesetzt ist; ein Zeitlimit, das von einem
+anderen Knoten kommt, zählt als gesetzt.
 
 ## Lichter in Theme-Farben {#colour-lights}
 

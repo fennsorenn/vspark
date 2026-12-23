@@ -160,7 +160,9 @@ Pausing the clip, or the original's own run of the clip reaching its end, does
 not remove copies.
 
 A looping clip never reaches its end, so its copy stays until you stop the clip
-or switch the project off. If the clip loops, set a timeout.
+or switch the project off. If the clip loops, set a timeout. The node card
+warns you when its clip loops and no timeout is set; a timeout wired from
+another node counts as set.
 
 ## Lights in theme colours {#colour-lights}
 
