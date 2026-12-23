@@ -1,6 +1,7 @@
 /**
  * Runtime state as mesh documents — graph-driven param overrides, and the
- * published data fields that feed templates.
+ * published data fields that feed templates — plus one-shot sound cues on the
+ * unretained `control` channel.
  *
  * Both used to travel three transports at once: the local `/ws` broadcast
  * (`runtime_override_set` / `data_channel_set` / `_clear`, plus a `_snapshot`

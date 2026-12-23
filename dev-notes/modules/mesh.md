@@ -699,6 +699,46 @@ the path that survives a direct link dropping silently; the receiver's dedup
 (or LWW, for a stamped op) absorbs the second copy. Tests:
 `packages/mesh/test/links.test.ts`.
 
+### Compatibility check (version message)
+
+**Decided** (user, 2026-12-23; [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)
+design point 3): peers upgrade together, and compatibility is checked as a mesh
+concept. It replaced the `caps` capability negotiation (`tx`, `evict`) and the
+model types kept declared only for older peers (`media_control`,
+`runtime_control`).
+
+How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
+`packages/mesh/test/compat.test.ts`):
+
+- **Wire.** `VersionMsg { t: 'version', protocol: number, models: string }`.
+  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `1`);
+  `models` is `MeshPeerConfig.modelsVersion` (string or number, compared as a
+  string, default `'0'`). The app passes `MODELS_VERSION` from
+  `@vspark/shared/models` (backend `backend/src/mesh/index.ts`, tab
+  `frontend/src/mesh/peer.ts`).
+- **Link setup.** On a new link each side first sends its version message on
+  the raw link. The link enters `links` — and clock sync, grant delivery,
+  rosters, link state and interests start (`openLink`) — only once the other
+  side's message matches both versions. A version message that arrives before
+  the transport reports the link is kept (`earlyVersion`) and checked then.
+- **Refusal.** A mismatch, or any other message arriving before the version
+  message (an older peer that sends none), leaves the link unused
+  (`refuseLink`): a `console.warn` and an entry in
+  `MeshStatus.incompatible: MeshIncompatible[]` (`{ id, reason: 'protocol' |
+  'models', theirs? }`). The entry goes when the link drops; a reconnect runs
+  the check again.
+- **Stale tab.** `frontend/src/mesh/staleTab.tsx` `watchStaleTab(peer,
+  serverPeerId)`, started in `main.tsx` right after `initMeshPeer`: when the
+  tab's own server is in `incompatible`, a full-page "This page is out of date"
+  notice with a Reload button (`vs-stale-tab-reload`) and a help link
+  (`vs-stale-tab-help`, `/docs/multiplayer#versions`) renders in its own React
+  root. Strings `common:staleTab.*`; test `frontend/test/staleTab.test.tsx`.
+- **Bumping `MODELS_VERSION`.** The comment beside it in `models.ts` asks for a
+  bump whenever a change to the declarations (a type, a parent, a channel, a
+  document shape another peer relies on) would be misread by a peer on the
+  previous version. A hash of the declarations was not used because it can't
+  cover parent functions (plan, design point 3).
+
 ### Direct links (tabs)
 
 A tab links over WebRTC to tabs of **other** servers through `WebRtcTransport`
@@ -991,7 +1031,7 @@ concern by [grant delivery](#subscriptions-and-grant-delivery).
   graphs — see [variables.md](variables.md)) and `asset_file` (a project's
   files, written only by the server — see
   [asset-management.md](asset-management.md)). The runtime collections
-  (`runtime_override`, `data_field`, `media_control`, `server_status`,
+  (`runtime_override`, `data_field`, `server_status`,
   `runtime_variable`, `spawn`) get `{ read: true }` where they are created.
   `node_stream` gets none — it is server-to-server only. There is no
   blanket grant and no collection flag standing in for one.
@@ -1285,8 +1325,10 @@ the last).
 `dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md`): multi-document
 writes made inside one `peer.batch()` travel as ONE wire message, a `tx` is
 checked and applied all or nothing, the server hands collection hooks the
-whole set before applying or relaying anything, and peers that don't support
-it get the single ops as before.
+whole set before applying or relaying anything. *(Originally peers that
+didn't support `tx` got single ops; that fallback went with the `caps`
+negotiation when the version check replaced it — see
+[Compatibility check](#compatibility-check-version-message).)*
 
 How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 `packages/mesh/test/tx.test.ts`):
@@ -1294,10 +1336,9 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 - **Wire.** `TxMsg { t: 'tx', ops: OpEnvelope[] }`. Each op keeps its own
   `ack`, so every write still has its own `WriteHandle` and outcome; app code
   calls `batch` / `removeTree` as before.
-- **Capabilities.** On every new link a peer first sends
-  `CapsMsg { t: 'caps', caps: ['tx'] }`. A peer is sent a `tx` only after it
-  announced `tx`; an older peer sends no `caps` and ignores the message, and
-  gets single ops.
+- **No capability gate.** Every linked peer is sent `tx` messages; a link is
+  only used once both sides run the same protocol and models version (see
+  [Compatibility check](#compatibility-check-version-message)).
 - **Sending (`txScope`).** `batch` (and undo / redo replay) opens a scope.
   Writes still apply locally as they are issued; the stamped ops they send
   are held per recipient (`deliver`) and go out when the scope closes — as
@@ -1361,8 +1402,7 @@ mount brings them back with no tombstone here to out-stamp them.
 - Observers get a `remove` change with `evicted: true` and no stamp. The
   persistence taps get it too: the backend tap deletes the row, clears any
   persisted tombstone, and writes none (`mesh/index.ts` `bindCollection`).
-- The peer's own participants (its tabs) that announced the `evict`
-  capability (`caps: ['tx', 'evict']`) get `EvictMsg { t: 'evict', docs:
+- The peer's own participants (its tabs) get `EvictMsg { t: 'evict', docs:
   {rtype, id}[] }` and evict the same documents — including any tombstone a
   tab's own optimistic remove left. A peer accepts it only from its own
   server.
@@ -1687,12 +1727,16 @@ Two failures worth knowing in advance, because neither announces itself:
    frontend both read it, so the two containment indexes can't diverge.
 6. **`TAB_MODELS`** in the same file, if tabs should open and subscribe to the
    type.
-7. **Read hooks** — a hook in
+7. **Bump `MODELS_VERSION`** in the same file. A peer on the previous version
+   doesn't know the new type (it drops its ops unacked), so peers on different
+   versions refuse to link instead — see
+   [Compatibility check](#compatibility-check-version-message).
+8. **Read hooks** — a hook in
    `packages/frontend/src/mesh/hooks.ts`, or a module of its own like
    `compose.ts` / `nodes.ts` / `runtime.ts`, built on `@vspark/mesh-react`.
    No `editorStore` slice: the replica is the store. If received `ephemeral`
    ops need smoothing for this rtype, that goes in `previewSmoother.ts`.
-8. **Writes** — a `mesh/<name>Writes.ts` module over the `mesh/docs.ts`
+9. **Writes** — a `mesh/<name>Writes.ts` module over the `mesh/docs.ts`
    primitives (`setField`, `patchDoc`, `createDoc`, `removeDoc`), rather than
    REST calls, so the write is authored by the tab and lands on its undo stack.
    Bound form controls use `useMeshField` (generic, from mesh-react).
@@ -1848,10 +1892,12 @@ them straight from the replica: `useServerStatus` / `useServerStatuses` in
 `mesh/runtime.ts`, `useTrackingStatuses` in `mesh/hooks.ts`. *(Formerly mapped
 into store slices by `applyStatus` in the deleted `sync/meshStoreFeeder.ts`.)*
 
-**Media commands are the counter-example.** They are events, so they stay on the
-unretained `control` channel (`media_control`, keyed by target). Retaining them
-would replay every past `play`/`seek` to each new tab — the opposite of what a
-late joiner wants.
+**One-shot sound cues are the counter-example.** They are events, so they stay on
+the unretained `control` channel (`sound_cue`). Retaining them would replay every
+past cue to each new tab — the opposite of what a late joiner wants. *(Media
+commands used to be this example as `media_control` events; playback is now a
+retained `media_playback` document, see [media.md](media.md#shared-media-playback),
+and the `media_control` collection is gone.)*
 
 ### Write outcomes are visible
 
@@ -1950,7 +1996,7 @@ lost to its own copy of the document.
 - `packages/mesh/src/grants.ts` — `GrantStore`, `readScope` / `projectValue` / `projectOp`, `grantOverlapsSubscription`.
 - `packages/mesh/src/channels.ts` — the four built-in channels.
 - `packages/backend/src/mesh/streams.ts` — the `node_stream` collection (server-to-server only); collab live-ops bridging helpers. (The `runtime_control` collection was removed with the spawn relay, 2026-12-22; see [spawn.md](spawn.md).)
-- `packages/backend/src/mesh/runtime.ts` — the `runtime_override`, `data_field` and `media_control` collections. Registered from `initBackendMesh` so a mesh peer cannot exist without them.
+- `packages/backend/src/mesh/runtime.ts` — the `runtime_override`, `data_field` and `sound_cue` collections. Registered from `initBackendMesh` so a mesh peer cannot exist without them.
 - `packages/backend/src/mesh/status.ts` — the `server_status` collection and its `publishStatus` / `publishTracking` / `clearStatus` / `clearStatusOf` helpers.
 - `packages/backend/src/mesh/variables.ts` — the `runtime_variable` collection (short-lived graph variables); read/write through `variables/store.ts`.
 - `packages/backend/src/auth/clients.ts`, `auth/routes.ts` — tab credentials, pairing code, enrollment routes.

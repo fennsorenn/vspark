@@ -76,9 +76,10 @@ The arithmetic lives here once, for the backend (writer) and the players
   persisted only for entities stored in `scene_nodes` / `compose_layers`; a
   spawned instance's playback stays in memory. Row mapping in
   `backend/src/sync/resources.ts`.
-- `media_control` stays declared in the shared models, unused, only so an older
-  collab peer's commands are accepted and ignored rather than refused as an
-  unknown type.
+- *(Historical: `media_control` stayed declared in the shared models, unused,
+  for older collab peers; it was removed with the mesh compatibility check —
+  peers on different models versions no longer link, see
+  [mesh.md](mesh.md#compatibility-check-version-message).)*
 
 ### Writers (backend only)
 
@@ -533,7 +534,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `db/migrations/054_media_playback.{sql,ts}`
 - `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — per-link copies addressed to collaborators
 - `mesh/runtime.ts` `meshBlobs()` — the backend peer's blob store
-- `mesh/runtime.ts` — the `control` channel, the `sound_cue` collection, and the retired `media_control` declarations (`MEDIA_CONTROL_RTYPE`, `MediaControlDoc`)
+- `mesh/runtime.ts` — the `control` channel, and the `sound_cue` collection
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
 - `db/migrations/021_track_clip_events.{sql,ts}` (registered in `db/index.ts`)
 - `routes/track-clips.ts` — event load + `PUT /track-clips/:id/events`
@@ -547,7 +548,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
   `MediaCommand` / `MediaControlMessage`, `NodeKind` (`video`/`audio`)
 - `schema.ts` — `sceneNodeKindSchema` (`video`/`audio`/`billboard`)
 - `mediaPlayback.ts` (`@vspark/shared/mediaPlayback`) — `MediaPlaybackDoc` and the playback / drift arithmetic
-- `models.ts` — `media_playback` and `sound_cue` mesh models; `media_control` kept declared for older collab peers
+- `models.ts` — `media_playback` and `sound_cue` mesh models
 - `actions.ts` — `play_sound` / `play_video` in `RESPONSE_TYPES`
 
 **Frontend:**

@@ -1,6 +1,6 @@
 # Plan: The mesh as home trees and caches
 
-> **Status:** design-only — awaiting the user's approval before any code.
+> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`).
 
 > Branch: one `feature/mesh-home-<phase>` branch per phase, stacked on
 > `feature/mesh-review` (which sits on `bugfix/audit-r3`, not merged into dev yet).
