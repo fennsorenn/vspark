@@ -209,3 +209,15 @@ R11. **Hidden layers in compose.**
 
 R12. Docs: CLAUDE.md's frontend load path, the data channels row in ARCHITECTURE.md, and
     the ImageColors anchor were corrected.
+
+## Design review (user, 2026-12-23)
+
+D1. **Mesh structure, in depth.** The user fears the mesh is losing the point of being
+    easy to use ("used like a store"). Material for that review, from the audit rounds:
+    - the `tx` message and `beforeTx` hooks, including hooks that evict;
+    - descendants-only grants and the collab grant split;
+    - eviction (`evict`) and the resubscribe drop (`dropped`), being merged into "a
+      snapshot from your own server is complete" (decision A, provisional);
+    - `ValidateContext.tx` for checks that look up other documents;
+    - all-or-nothing per deciding peer, not overall;
+    - hooks whose side effects aren't undone when a write is refused afterwards.

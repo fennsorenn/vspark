@@ -319,5 +319,10 @@ bbda4ff4); full e2e 171/171. Not merged into dev yet.
   be dragged by it. Clicking or dragging in the viewport skips layers that aren't shown.
   (This reverses round 3's hiding of the overlay. Reading inferred: dragging the canvas
   away from the chrome doesn't move a hidden layer.)
-- **Tabs that miss a removal:** open. The user asks why tombstones don't cover it and
-  wants a mesh-level fix.
+- **Tabs that miss a removal:** **Decided for now:** A, flagged for review. A snapshot
+  from a tab's own server is complete for its scope: what the tab holds there that the
+  snapshot lists neither as a document nor as a tombstone is dropped locally (no
+  tombstone, own unsent writes kept). After a server evicts or drops documents itself, it
+  re-sends its tabs a snapshot. `evicted` and `dropped` become one mechanism.
+  - **Flagged by the user:** they plan an in-depth review of the mesh structure, because
+    they fear the mesh is losing the point of being easy to use.
