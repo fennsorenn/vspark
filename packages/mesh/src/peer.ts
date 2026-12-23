@@ -51,6 +51,7 @@ import type {
   AckMsg,
   DeliveredGrant,
   DocOp,
+  VersionMsg,
   MeshMessage,
   OpEnvelope,
   PongMsg,
@@ -61,6 +62,7 @@ import type {
   SubscribeMsg,
   SubscriptionRequest,
 } from './wire.js';
+import { MESH_PROTOCOL } from './wire.js';
 
 import {
   BlobService,
@@ -79,6 +81,11 @@ export interface MeshPeerConfig {
   /** Channels beyond the built-in four, declared once like the models. */
   channels?: Record<string, ChannelProps>;
   transports?: MeshTransport[];
+  /** Version of the application's models (and channels), declared next to
+   *  them and bumped by hand on any change an older peer would misread. Both
+   *  ends of a link must state the same one, like the mesh protocol; peers
+   *  upgrade together. Default `'0'`. */
+  modelsVersion?: string | number;
   /** Guarded-write ack timeout (ms) before the recency-gated local revert. */
   ackTimeoutMs?: number;
   /** Outgoing-subscription handshake timeout (ms). */
@@ -148,8 +155,22 @@ interface UndoGroup {
   placed: boolean;
 }
 
+/** A linked peer we don't talk to: its mesh protocol or models version
+ *  differs from ours (see VersionMsg). */
+export interface MeshIncompatible {
+  id: string;
+  /** `protocol`: another mesh version (or one from before the version message);
+   *  `models`: same mesh, other application models. */
+  reason: 'protocol' | 'models';
+  /** What it said, when it said anything. */
+  theirs?: { protocol: number; models: string };
+}
+
 export interface MeshStatus {
   peers: { id: string }[];
+  /** Linked peers whose versions differ from ours: nothing is exchanged with
+   *  them until one side upgrades. */
+  incompatible: MeshIncompatible[];
   pendingAcks: number;
   /** Each subscription and the peers serving it right now: its path. */
   subscriptions: { sub: SubscriptionRequest; sources: string[] }[];
@@ -349,8 +370,13 @@ export class MeshPeer implements PeerCore {
   private readonly undoObservers: ((s: UndoStatus) => void)[] = [];
   private readonly blobService: BlobService;
 
-  /** What each linked peer told us it understands (see CapsMsg). */
-  private readonly peerCaps = new Map<string, Set<string>>();
+  /** Links up whose version message we haven't matched yet: ours is sent, theirs not
+   *  yet seen (see VersionMsg). Nothing else is sent or accepted on them. */
+  private readonly opening = new Map<string, PeerLink>();
+  /** A version message that arrived before the transport reported its link. */
+  private readonly earlyVersion = new Map<string, VersionMsg>();
+  /** Links whose versions differ from ours; kept unused. */
+  private readonly incompatible = new Map<string, MeshIncompatible>();
   /** While a tx scope is open (see `txScope`): the stamped ops to send, per
    *  recipient, in issue order. */
   private txOut: Map<string, OpEnvelope[]> | null = null;
@@ -606,6 +632,7 @@ export class MeshPeer implements PeerCore {
   status(): MeshStatus {
     return {
       peers: [...this.links.keys()].map((id) => ({ id })),
+      incompatible: [...this.incompatible.values()],
       pendingAcks: this.pendingAcks.size,
       subscriptions: [...this.interests.values()].map((i) => ({
         sub: i.sub,
@@ -724,8 +751,8 @@ export class MeshPeer implements PeerCore {
   }
 
   /** Run `fn`, holding back every stamped op it sends; when it returns, each
-   *  recipient gets its ops in order — as ONE `tx` when there are several and
-   *  it announced the capability, as single ops otherwise. Nested scopes join
+   *  recipient gets its ops in order — as ONE `tx` when there are several, as a
+   *  single op otherwise. Nested scopes join
    *  the outer one. Writes still apply locally as they are issued, and
    *  unstamped ops (previews, commands) still go out at once. Only what `fn`
    *  issues synchronously is held: a write after an `await` goes on its own. */
@@ -738,8 +765,7 @@ export class MeshPeer implements PeerCore {
     } finally {
       this.txOut = null;
       for (const [peer, ops] of out)
-        if (ops.length > 1 && this.peerCaps.get(peer)?.has('tx'))
-          this.transmit(peer, { t: 'tx', ops });
+        if (ops.length > 1) this.transmit(peer, { t: 'tx', ops });
         else for (const op of ops) this.transmit(peer, op);
     }
   }
@@ -805,8 +831,8 @@ export class MeshPeer implements PeerCore {
    *
    *  Observers see a `remove` change marked `evicted` (no stamp); the
    *  persistence taps get it too, so a durable peer drops its stored copy —
-   *  and writes no tombstone. This peer's own participants (its tabs) that
-   *  announced the `evict` capability are told to evict the same documents.
+   *  and writes no tombstone. This peer's own participants (its tabs) are
+   *  told to evict the same documents.
    *  Undo history is left alone. Returns the evicted ids, children first.
    *
    *  A `beforeTx` hook asks for this instead of a set's writes with
@@ -846,11 +872,7 @@ export class MeshPeer implements PeerCore {
     }
     if (!docs.length) return;
     for (const p of this.links.keys())
-      if (
-        p !== this.id &&
-        participantServer(p) === this.id &&
-        this.peerCaps.get(p)?.has('evict')
-      )
+      if (p !== this.id && participantServer(p) === this.id)
         this.transmit(p, { t: 'evict', docs: [...docs] });
   }
 
@@ -1830,9 +1852,67 @@ export class MeshPeer implements PeerCore {
    *  answers each reconciles whatever changed while the link was down, so
    *  callers subscribe once and keep their handle. */
   private onPeerConnected(peerId: string, link: PeerLink): void {
+    // First on the link, before anything else: which protocol and models we
+    // speak. The link is used once the other side's version message matches.
+    this.incompatible.delete(peerId);
+    this.opening.set(peerId, link);
+    const mine: VersionMsg = {
+      t: 'version',
+      protocol: MESH_PROTOCOL,
+      models: this.modelsVersion,
+    };
+    link.send(mine);
+    const early = this.earlyVersion.get(peerId);
+    if (early) {
+      this.earlyVersion.delete(peerId);
+      this.handleVersion(peerId, early);
+    }
+  }
+
+  private get modelsVersion(): string {
+    return String(this.cfg.modelsVersion ?? '0');
+  }
+
+  /** The other side's version message: open the link if it speaks our versions, else
+   *  keep it unused and report it. */
+  private handleVersion(peerId: string, msg: VersionMsg): void {
+    const link = this.opening.get(peerId);
+    if (!link) {
+      // Before the transport told us about the link (or on one already
+      // open, which a well-behaved peer never does): keep it for then.
+      if (!this.links.has(peerId)) this.earlyVersion.set(peerId, msg);
+      return;
+    }
+    this.opening.delete(peerId);
+    const theirs = { protocol: msg.protocol, models: String(msg.models) };
+    if (
+      theirs.protocol !== MESH_PROTOCOL ||
+      theirs.models !== this.modelsVersion
+    ) {
+      this.refuseLink(peerId, {
+        id: peerId,
+        reason: theirs.protocol !== MESH_PROTOCOL ? 'protocol' : 'models',
+        theirs,
+      });
+      return;
+    }
+    this.openLink(peerId, link);
+  }
+
+  private refuseLink(peerId: string, why: MeshIncompatible): void {
+    this.opening.delete(peerId);
+    this.incompatible.set(peerId, why);
+    console.warn(
+      `[mesh] not talking to ${peerId}: ${why.reason} version differs` +
+        (why.theirs
+          ? ` (theirs ${why.theirs.protocol}/${why.theirs.models}, ours ${MESH_PROTOCOL}/${this.modelsVersion})`
+          : ' (it sent no version message)')
+    );
+    this.notifyStatus();
+  }
+
+  private openLink(peerId: string, link: PeerLink): void {
     this.links.set(peerId, link);
-    // First on the link, so the other side knows what it may send us.
-    this.transmit(peerId, { t: 'caps', caps: ['tx', 'evict'] });
     this.startClockSync(peerId);
     this.deliverGrants(peerId);
     this.rosterSent.delete(peerId);
@@ -1858,8 +1938,11 @@ export class MeshPeer implements PeerCore {
   }
 
   private onPeerDisconnected(peerId: string): void {
+    this.opening.delete(peerId);
+    this.earlyVersion.delete(peerId);
+    if (this.incompatible.delete(peerId)) this.notifyStatus();
+    if (!this.links.has(peerId)) return; // never opened: nothing to undo
     this.links.delete(peerId);
-    this.peerCaps.delete(peerId);
     this.inSubs.delete(peerId);
     this.pendingIn.delete(peerId);
     this.directLinks.delete(peerId);
@@ -1882,6 +1965,13 @@ export class MeshPeer implements PeerCore {
   }
 
   private onMessage(senderId: string, msg: MeshMessage): void {
+    if (msg.t === 'version') return this.handleVersion(senderId, msg);
+    if (!this.links.has(senderId)) {
+      // A peer that talks before its version message speaks an older protocol.
+      if (this.opening.has(senderId))
+        this.refuseLink(senderId, { id: senderId, reason: 'protocol' });
+      return;
+    }
     switch (msg.t) {
       case 'blob_get':
         return this.blobService.handleGet(senderId, msg);
@@ -1908,9 +1998,6 @@ export class MeshPeer implements PeerCore {
         }
         return;
       }
-      case 'caps':
-        this.peerCaps.set(senderId, new Set(msg.caps));
-        return;
       case 'op':
         this.blobService.noteIngress(senderId, msg);
         return this.handleOp(senderId, msg);

@@ -169,3 +169,18 @@ wird, überall rückgängig gemacht – auch hier.
 Die Meldung verschwindet von selbst, oder du schließt sie mit dem **×**. Kommt
 sie für dieselbe Änderung immer wieder, wiederholt sich die Ablehnung und nicht
 die Meldung – prüfe, ob du für diese Freigabe noch Bearbeitungsrechte hast.
+
+## Versionen {#versions}
+
+vspark-Server und die Seiten, die sie ausliefern, tauschen nur dann etwas aus,
+wenn sie dieselbe Version haben. Sonst könnte eine Seite missverstehen, was die
+andere schickt – statt halb zu funktionieren, tauschen sie deshalb gar nichts
+aus.
+
+- **„Diese Seite ist veraltet“** heißt: Die offene Seite und ihr vspark-Server
+  haben unterschiedliche Versionen – meist, weil vspark aktualisiert wurde,
+  während die Seite offen blieb. Lade die Seite neu; dann lädt sie die aktuelle
+  Version des Servers.
+- **Mitwirkende** brauchen ebenfalls dieselbe vspark-Version. Habt ihr
+  unterschiedliche Versionen, bleiben eure Server verbunden, teilen aber nichts,
+  bis eine Seite aktualisiert.

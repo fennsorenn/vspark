@@ -153,3 +153,16 @@ one that counts, so anything they decline is undone everywhere, including here.
 The message disappears on its own, or you can close it with the **×**. If one
 keeps coming back for the same edit, the refusal is repeating rather than the
 notice — check that you still have editing rights on that share.
+
+## Versions {#versions}
+
+vspark servers, and the pages they serve, only talk to each other when they run
+the same version. Anything else could misread what the other side sends, so
+instead of half-working they don't exchange anything at all.
+
+- **"This page is out of date"** means the page you have open and its vspark
+  server differ — usually vspark was updated while the page stayed open. Reload
+  the page; it then loads the server's current version.
+- **Collaborators** need the same vspark version too. If you and the person you
+  share with run different versions, your servers stay connected but share
+  nothing until one of you updates.

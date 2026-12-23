@@ -215,8 +215,7 @@ export interface BlobErrMsg {
  *  accepts the whole set or refuses the whole set, and applies an accepted
  *  set in order with observers notified once it is all in, so nobody sees
  *  half of it. Each op keeps its own `ack`, so writers await their writes as
- *  before. Only stamped, retained-channel ops travel in a tx; only to a peer
- *  that announced the `tx` capability (see {@link CapsMsg}). */
+ *  before. Only stamped, retained-channel ops travel in a tx. */
 export interface TxMsg {
   t: 'tx';
   ops: OpEnvelope[];
@@ -224,26 +223,33 @@ export interface TxMsg {
 
 /** Server → its own participants: drop these documents from your replica,
  *  without a removal — no tombstone, nothing written back (see
- *  `MeshPeer.evict`). Accepted only from the receiver's own server, and sent
- *  only to a participant that announced the `evict` capability. */
+ *  `MeshPeer.evict`). Accepted only from the receiver's own server. */
 export interface EvictMsg {
   t: 'evict';
   docs: { rtype: string; id: string }[];
 }
 
-/** What the sender's mesh understands beyond the base protocol, sent first
- *  on every new link. A peer that sends none (an older one) gets only the
- *  base messages; an older peer ignores this message. Known: `'tx'`,
- *  `'evict'`. */
-export interface CapsMsg {
-  t: 'caps';
-  caps: string[];
+/** The first message on every new link, both ways: which mesh protocol and
+ *  which application models the sender speaks. Nothing else flows over the
+ *  link until both sides have sent theirs and they match; on a mismatch the
+ *  link stays unused and `MeshStatus.incompatible` reports it. Peers upgrade
+ *  together: there is no negotiation of features. */
+export interface VersionMsg {
+  t: 'version';
+  /** {@link MESH_PROTOCOL} of the sender's mesh package. */
+  protocol: number;
+  /** The application's models version (`MeshPeerConfig.modelsVersion`). */
+  models: string;
 }
+
+/** Version of the wire protocol. Bump it with any change to the messages or
+ *  their meaning that an older peer would misread. */
+export const MESH_PROTOCOL = 1;
 
 export type MeshMessage =
   | TxMsg
   | EvictMsg
-  | CapsMsg
+  | VersionMsg
   | BlobGetMsg
   | BlobMoreMsg
   | BlobCancelMsg

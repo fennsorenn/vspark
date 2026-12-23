@@ -139,40 +139,20 @@ export function parseDataFieldKey(
  *  reach subscribers by rtype alone. Declared in `@vspark/shared/models`. */
 export const dataFieldParent = MODELS.data_field.parent;
 
-// --- media commands ----------------------------------------------------------
+// --- sound cues ----------------------------------------------------------------
 
 /** Built-in mesh channel: commands that must not drop but are events, not
  *  state — never replayed to a participant that connects later. */
 export const CONTROL_CHANNEL = 'control';
-export const MEDIA_CONTROL_RTYPE = 'media_control';
 
-/** One media command, addressed to the video/audio entity it drives.
- *
- *  Deliberately NOT on the retained channel the overrides and data fields use:
- *  a command is a one-shot. Retaining it would replay every past play/seek to
- *  each new tab on connect, which is the opposite of what a late joiner wants.
- *  Keyed by target so repeated commands to one entity stay in order, and
- *  parented to it so subtree grants route it. */
-export interface MediaControlDoc {
-  /** The target entity's id — one live command slot per entity. */
-  id: string;
-  targetKind: 'scene_node' | 'compose_layer';
-  targetId: string;
-  command: unknown;
-  [k: string]: unknown;
-}
-
-export const mediaControlParent = MODELS.media_control.parent;
-
-/** One-shot sounds for a whole project, on the same unretained `control`
- *  channel as media commands. Keyed by project (one live slot per project, so
+/** One-shot sounds for a whole project, on the unretained `control`
+ *  channel. Keyed by project (one live slot per project, so
  *  cues stay in order); a fresh `cueId` makes a repeat still a change. */
 export const SOUND_CUE_RTYPE = 'sound_cue';
 export type SoundCueDoc = SoundCue & { [k: string]: unknown };
 
 let _overrides: Collection<RuntimeOverrideDoc> | null = null;
 let _dataFields: Collection<DataFieldDoc> | null = null;
-let _media: Collection<MediaControlDoc> | null = null;
 let _sounds: Collection<SoundCueDoc> | null = null;
 let _blobs: MeshBlobs | null = null;
 
@@ -183,13 +163,11 @@ export function initMeshRuntime(peer: MeshPeer): void {
   // documents; only this server writes them.
   _overrides = peer.collection<RuntimeOverrideDoc>(RUNTIME_OVERRIDE_RTYPE);
   _dataFields = peer.collection<DataFieldDoc>(DATA_FIELD_RTYPE);
-  _media = peer.collection<MediaControlDoc>(MEDIA_CONTROL_RTYPE);
   _sounds = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
   _blobs = peer.blobs;
   for (const rtype of [
     RUNTIME_OVERRIDE_RTYPE,
     DATA_FIELD_RTYPE,
-    MEDIA_CONTROL_RTYPE,
     SOUND_CUE_RTYPE,
   ])
     peer.grants.grant({
@@ -214,11 +192,6 @@ export function overrideCollection(): Collection<RuntimeOverrideDoc> | null {
  *  contract as {@link overrideCollection}. */
 export function dataFieldCollection(): Collection<DataFieldDoc> | null {
   return _dataFields;
-}
-
-/** The media-command collection, or null before the mesh is up. */
-export function mediaControlCollection(): Collection<MediaControlDoc> | null {
-  return _media;
 }
 
 /** The sound-cue collection, or null before the mesh is up. */
@@ -264,7 +237,6 @@ export function meshBlobs(): MeshBlobs | null {
 export function resetMeshRuntime(): void {
   _overrides = null;
   _dataFields = null;
-  _media = null;
   _sounds = null;
   _blobs = null;
 }

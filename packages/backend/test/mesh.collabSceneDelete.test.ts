@@ -23,7 +23,7 @@ import {
   type MeshPeer,
   type MeshTransport,
 } from '@vspark/mesh';
-import { MODELS } from '@vspark/shared/models';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
 import {
@@ -75,6 +75,7 @@ function attach(
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(recording(lb.a, atServer));
   const peer = createMeshPeer({
+    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     models: MODELS,
     transports: [recording(lb.b, atPeer)],

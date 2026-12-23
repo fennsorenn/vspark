@@ -16,7 +16,7 @@ import {
   createMeshPeer,
   type MeshPeer,
 } from '@vspark/mesh';
-import { MODELS } from '@vspark/shared/models';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshPeer } from '../src/mesh/index.js';
@@ -28,6 +28,7 @@ function attachTab() {
   const lb = createLoopbackPair(server.id, id);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
+    modelsVersion: MODELS_VERSION,
     identity: { peerId: id },
     models: MODELS,
     transports: [lb.b],

@@ -14,6 +14,14 @@
  * Plan: dev-notes/plans/mesh-store-surface.md, step 1.
  */
 
+/** Version of the declarations below, stated by every peer on link setup
+ *  (`MeshPeerConfig.modelsVersion`): two peers with different versions don't
+ *  talk. **Bump it** whenever a change here — a type added or removed, a
+ *  parent, a channel, a document shape another peer relies on — would be
+ *  misread by a peer running the previous version. Peers upgrade together
+ *  (dev-notes/plans/mesh-home-tree.md, design point 3). */
+export const MODELS_VERSION = 1;
+
 type Dto = Record<string, unknown>;
 type ParentRef = { rtype: string; id: string } | null;
 
@@ -144,13 +152,6 @@ export const MODELS = {
     clockFields: ['startedAt', 'endsAt'],
   },
   data_field: { channels: [RUNTIME], parent: scopedTo('scopeKind', 'scope') },
-  // Unused since media playback became shared state (`media_playback`
-  // below); kept declared so an older collab peer's commands are still
-  // accepted (and ignored) rather than refused as an unknown type.
-  media_control: {
-    channels: [CONTROL],
-    parent: scopedTo('targetKind', 'targetId'),
-  },
   // A video/audio entity's shared playback state (@vspark/shared/
   // mediaPlayback), hanging off the entity; the backend writes it, every
   // player follows it. startEpoch is on the writer's clock.
@@ -263,10 +264,6 @@ export const MODELS = {
   library_command: { channels: [CONTROL] },
   // Server-to-server only: pose/blendshape/drag frames on collab nodes.
   node_stream: { channels: ['preview'] },
-  // Runtime events per collab scene. Unused since spawned copies became
-  // `spawn` documents (it carried only them); kept declared so an older collab peer's relays are still accepted
-  // (and ignored) rather than refused as an unknown type.
-  runtime_control: { channels: [CONTROL] },
 } satisfies Record<string, DocModel>;
 
 export type ModelName = keyof typeof MODELS;

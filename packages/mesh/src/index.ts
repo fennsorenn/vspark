@@ -9,6 +9,7 @@ export { createMeshPeer, MeshPeer, MeshValue } from './peer.js';
 export type {
   MeshPeerConfig,
   MeshStatus,
+  MeshIncompatible,
   MeshSubscription,
   UndoEntry,
   UndoStep,
@@ -42,14 +43,14 @@ export type {
   PeerLink,
   TransportHandlers,
 } from './transport.js';
-export { encode } from './wire.js';
+export { encode, MESH_PROTOCOL } from './wire.js';
 export type {
   AckMsg,
   BlobCancelMsg,
   BlobErrMsg,
   BlobGetMsg,
   BlobMoreMsg,
-  CapsMsg,
+  VersionMsg,
   DocOp,
   MeshMessage,
   OpEnvelope,

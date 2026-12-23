@@ -12,6 +12,12 @@
     "ok": "OK"
   },
   "connecting": "Verbindung zum vspark-Server wird hergestellt …",
+  "staleTab": {
+    "title": "Diese Seite ist veraltet",
+    "body": "Diese Seite und der vspark-Server, mit dem sie verbunden ist, haben unterschiedliche Versionen – meist, weil vspark aktualisiert wurde, während die Seite offen blieb. Lade die Seite neu, um weiterzumachen.",
+    "reload": "Seite neu laden",
+    "help": "Warum passiert das?"
+  },
   "colorPicker": {
     "choose": "Farbe wählen",
     "none": "Keine Farbe",

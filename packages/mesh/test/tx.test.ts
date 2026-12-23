@@ -4,7 +4,6 @@
  * as ONE tx per recipient. The receiver checks every op before it applies
  * any, shows the whole set to the `beforeTx` hooks, then applies it in order
  * and notifies observers once it is all in. One refused op refuses the set.
- * A peer that never announced the capability gets the single ops.
  */
 import { describe, expect, it } from 'vitest';
 import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
@@ -68,7 +67,7 @@ const kinds = (log: MeshMessage[]) =>
   log.filter((m) => m.t === 'op' || m.t === 'tx').map((m) => m.t);
 
 /** Server S with two tabs. S decides; every peer reads everything. */
-async function star(opts: { aWithoutTx?: boolean; hook?: boolean } = {}) {
+async function star(opts: { hook?: boolean } = {}) {
   const pairs: LoopbackPair[] = [];
   const link = (x: string, y: string) => {
     const lb = createLoopbackPair(x, y);
@@ -80,19 +79,15 @@ async function star(opts: { aWithoutTx?: boolean; hook?: boolean } = {}) {
   const atS: MeshMessage[] = [];
   const atA: MeshMessage[] = [];
   const atB: MeshMessage[] = [];
-  // An older tab neither announces tx nor hears that its server takes it.
-  const noCaps = opts.aWithoutTx
-    ? (m: MeshMessage) => m.t === 'caps'
-    : undefined;
   const hookSaw: { ops: TxOp[]; held: boolean[] }[] = [];
   const s: MeshPeer = createMeshPeer({
     identity: { peerId: 'S' },
-    transports: [recording(sa.a, atS, noCaps), recording(sb.a, atS)],
+    transports: [recording(sa.a, atS), recording(sb.a, atS)],
     ackTimeoutMs: 500,
   });
   const a = createMeshPeer({
     identity: { peerId: 'S#a' },
-    transports: [recording(sa.b, atA, noCaps)],
+    transports: [recording(sa.b, atA)],
     ackTimeoutMs: 500,
   });
   const b = createMeshPeer({
@@ -281,33 +276,6 @@ describe('tx: a batch travels as one message', () => {
     expect(t.a.undo()).toBe(true);
     await t.flush();
     expect(t.sDocs.all()).toEqual([]);
-  });
-
-  it('a peer that never announced tx gets single ops', async () => {
-    const t = await star({ aWithoutTx: true });
-    // S hears from `a` only in single ops; `b` (which has tx) still gets the
-    // relay as one tx.
-    const out = await settle(
-      t.a.batch(() => [
-        t.aDocs.create({ id: 'r', name: 'root' }),
-        t.aDocs.create({ id: 'c', p: 'r', name: 'child' }),
-      ]),
-      t.flush
-    );
-    expect(out.map((o) => o.status)).toEqual(['acked', 'acked']);
-    expect(kinds(t.atS)).toEqual(['op', 'op']);
-    expect(t.bDocs.children('r').map((d) => d.id)).toEqual(['c']);
-    // And S sends `a` single ops, `b` one tx.
-    t.atA.length = 0;
-    t.atB.length = 0;
-    t.s.batch(() => {
-      t.sDocs.create({ id: 'x', name: 'x' });
-      t.sDocs.create({ id: 'y', name: 'y' });
-    });
-    await t.flush();
-    expect(kinds(t.atA)).toEqual(['op', 'op']);
-    expect(kinds(t.atB)).toEqual(['tx']);
-    expect(t.aDocs.get('y')).toBeTruthy();
   });
 
   it('a late subscriber gets everything an accepted tx wrote', async () => {

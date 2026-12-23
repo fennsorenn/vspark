@@ -22,7 +22,7 @@ import {
 import { WsBackendTransport } from '@vspark/mesh-transports/wsClient';
 import { WebRtcTransport } from '@vspark/mesh-transports/webrtc';
 import { makeClientParticipantId, randomUUID } from '@vspark/shared/sync';
-import { MODELS, TAB_MODELS } from '@vspark/shared/models';
+import { MODELS, MODELS_VERSION, TAB_MODELS } from '@vspark/shared/models';
 
 type Dto = Record<string, unknown>;
 
@@ -233,6 +233,7 @@ async function doInit(): Promise<MeshHandles> {
   const peer = createMeshPeer({
     identity: { peerId: participantId },
     models: MODELS,
+    modelsVersion: MODELS_VERSION,
     blobStore,
     transports: [
       new WsBackendTransport({

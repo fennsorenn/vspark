@@ -1,3 +1,4 @@
+import { MODELS_VERSION } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -262,6 +263,7 @@ describe('scene-node guards on single-field edits from a tab', () => {
     const lb = createLoopbackPair(server.id, tabId);
     server.addTransport(lb.a);
     const tab = createMeshPeer({
+      modelsVersion: MODELS_VERSION,
       identity: { peerId: tabId },
       transports: [lb.b],
       ackTimeoutMs: 500,

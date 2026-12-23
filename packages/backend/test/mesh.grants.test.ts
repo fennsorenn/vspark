@@ -6,6 +6,7 @@
  * A loopback peer attached to the backend mesh stands in for a tab
  * (`${serverPeerId}#tab`) or a remote collab peer.
  */
+import { MODELS_VERSION } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -36,6 +37,7 @@ function attach(peerId: string): {
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
+    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     transports: [lb.b],
     ackTimeoutMs: 200,
@@ -81,7 +83,6 @@ describe('tab rights are what each collection declares', () => {
       'compose_layer',
       'animation_clip',
       'runtime_override',
-      'media_control',
     ]) {
       peer.collection(rtype, {
         authority: server.id,
@@ -237,7 +238,6 @@ async function deleteThenRestartAndSubscribe(
 function channelsOf(rtype: string): string[] | undefined {
   if (rtype === 'runtime_override' || rtype === 'data_field')
     return ['runtime'];
-  if (rtype === 'media_control') return ['control'];
   return undefined;
 }
 

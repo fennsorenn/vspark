@@ -326,6 +326,7 @@ describe('streaming blobs', () => {
 
   it('a tab uploads a large blob from a Blob and the server streams it in', async () => {
     const { s, tabs, flush } = star();
+    await flush(); // links up (hello) and grants delivered before the request
     const sCmd = s.collection<Doc>('cmd', { channels: ['control'] });
     s.grants.grant({
       grantee: 'S',

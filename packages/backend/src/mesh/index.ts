@@ -119,7 +119,7 @@ import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
 import { isClientParticipant, participantServer } from '@vspark/shared/sync';
 import { isMountedHere, resetMeshCollab, unlinkCollabScene } from './collab.js';
-import { MODELS } from '@vspark/shared/models';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import {
   AUDIO_MODES,
   audioSettingsId,
@@ -922,6 +922,7 @@ export function initBackendMesh(): MeshPeer {
   const peer = createMeshPeer({
     identity: { peerId },
     models: MODELS,
+    modelsVersion: MODELS_VERSION,
     transports: [_transport],
     // Blobs on disk, hashed with node:crypto (streaming blobs; project
     // export / import moves files of any size up to the 4 GiB default cap).
