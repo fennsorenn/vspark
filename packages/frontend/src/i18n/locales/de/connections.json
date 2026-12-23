@@ -31,7 +31,9 @@
   },
   "connected": {
     "label": "Verbunden",
-    "empty": "Niemand verbunden."
+    "empty": "Niemand verbunden.",
+    "versionMismatch": "Andere vspark-Version – es wird nichts geteilt, bis eine Seite aktualisiert.",
+    "versionMismatchHelp": "Warum die Versionen übereinstimmen müssen"
   },
   "shared": {
     "label": "Mit dir geteilt",

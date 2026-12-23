@@ -69,6 +69,7 @@ import { initMeshStreams } from './mesh/streams.js';
 import { initMeshAssets } from './mesh/assets.js';
 import { pruneExpiredGrants } from './multiplayer/peers.js';
 import { multiplayerManager } from './multiplayer/manager.js';
+import { watchIncompatiblePeers } from './mesh/incompatible.js';
 import { resolveRendezvousUrl } from './multiplayer/config.js';
 import { clientMeshRelay } from './multiplayer/clientMeshRelay.js';
 import { createMcpHttpRouter } from './mcp/http.js';
@@ -170,6 +171,9 @@ async function start() {
     const mp = getMeshPeer();
     if (mp) {
       initMeshStreams(mp, (kind, payload) => wsSync.broadcast(kind, payload));
+      watchIncompatiblePeers(mp, (kind, payload) =>
+        wsSync.broadcast(kind, payload)
+      );
       const sceneNodes = getMeshCollection('scene_node');
       if (sceneNodes) initMeshAssets(mp, sceneNodes);
     }

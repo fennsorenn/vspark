@@ -31,7 +31,9 @@
   },
   "connected": {
     "label": "Connected",
-    "empty": "No one connected."
+    "empty": "No one connected.",
+    "versionMismatch": "Different vspark version — nothing is shared until one of you updates.",
+    "versionMismatchHelp": "Why versions have to match"
   },
   "shared": {
     "label": "Shared with you",

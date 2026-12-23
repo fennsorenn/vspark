@@ -1661,6 +1661,9 @@ export interface ConnectionPeer {
   blocked: boolean;
   sessionGranted: boolean;
   connected: boolean;
+  /** Set when the link is refused for another vspark version (the mesh
+   *  protocol or the models version differs); nothing is shared then. */
+  incompatible?: 'protocol' | 'models' | null;
 }
 
 export const getConnectionIdentity = () =>

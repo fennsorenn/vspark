@@ -241,6 +241,21 @@ function ConnectedMember({
           {t('contacts.disconnect')}
         </button>
       </div>
+      {peer.incompatible && (
+        <div
+          className="vs-connections-version-mismatch"
+          role="status"
+          style={{ ...S.row, marginTop: 4, color: '#fbbf24', fontSize: 11 }}
+        >
+          <span style={{ flex: 1 }}>{t('connected.versionMismatch')}</span>
+          <HelpButton
+            topic="multiplayer"
+            anchor="versions"
+            tip={t('connected.versionMismatchHelp')}
+            size={12}
+          />
+        </div>
+      )}
       <div
         style={{
           ...S.row,

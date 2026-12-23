@@ -9,6 +9,8 @@
 import { Router } from 'express';
 import { getIdentity } from '../multiplayer/identity.js';
 import { multiplayerManager } from '../multiplayer/manager.js';
+import { getMeshPeer } from '../mesh/index.js';
+import { incompatibleReason } from '../mesh/incompatible.js';
 import { setCollabShareSounds } from '../multiplayer/collabScene.js';
 import {
   listKnownPeers,
@@ -56,6 +58,8 @@ router.get('/connections/peers', (_req, res) => {
     ...p,
     sessionGranted: hasActiveGrant(p.peerId),
     connected: multiplayerManager.isConnected(p.peerId),
+    // Connected, but the mesh refused the link: another vspark version.
+    incompatible: incompatibleReason(getMeshPeer(), p.peerId),
   }));
   res.json({ ok: true, data });
 });
