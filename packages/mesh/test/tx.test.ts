@@ -11,6 +11,7 @@ import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { TxOp, WriteOutcome } from '../src/collection.js';
 import type { MeshTransport } from '../src/transport.js';
 import type { MeshMessage, OpEnvelope } from '../src/wire.js';
+import { home } from './grantShapes.js';
 
 interface Doc {
   id: string;
@@ -21,21 +22,16 @@ interface Doc {
 }
 
 const ALL = { read: true, update: true, create: true, delete: true };
+/** Everything under the grantee's own home (a server's grant to its tabs). */
 const everything = (grantee: string) => ({
   grantee,
-  entityRtype: 'doc',
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
+  root: home(grantee),
+  types: ['doc'],
   rights: ALL,
 });
-const subAll = {
-  entityRtype: 'doc',
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-};
-const parent = (d: Doc) => (d.p ? { rtype: 'doc', id: d.p } : null);
+const subAll = { types: ['doc'] };
+/** Top-level documents hang off S's home. */
+const parent = (d: Doc) => (d.p ? { rtype: 'doc', id: d.p } : home('S'));
 
 /** The deciding peer's rule: 'bad' is refused, names are trimmed. */
 const rule = (doc: unknown): Doc => {
@@ -518,10 +514,8 @@ describe('tx: three hops (a space shared one way)', () => {
     s1Docs.create({ id: 'old', p: 'space', name: 'old' });
     s1.grants.grant({
       grantee: 'S2',
-      entityRtype: '*',
-      entityId: 'space',
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'doc', id: 'space' },
+      types: ['doc'],
       rights: ALL,
     });
     s2.grants.grant(everything('S2'));
@@ -529,12 +523,7 @@ describe('tx: three hops (a space shared one way)', () => {
       for (let i = 0; i < 10; i++) for (const p of pairs) await p.flush();
     };
     await flush();
-    void s2.subscribe({
-      entityRtype: '*',
-      entityId: 'space',
-      includeDescendants: true,
-      pathPrefix: '',
-    });
+    void s2.subscribe({ types: ['doc'], root: { rtype: 'doc', id: 'space' } });
     await flush();
     void t.subscribe(subAll);
     await flush();

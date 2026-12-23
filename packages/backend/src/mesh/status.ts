@@ -68,11 +68,10 @@ export function initServerStatus(peer: MeshPeer): void {
   _col = peer.collection<StatusDoc>(SERVER_STATUS_RTYPE);
   _home = peer.id;
   peer.grants.grant({
+    id: 'tabs:' + SERVER_STATUS_RTYPE,
     grantee: peer.id, // our tabs read our status; only we write it
-    entityRtype: SERVER_STATUS_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [SERVER_STATUS_RTYPE],
     rights: { read: true },
   });
 }

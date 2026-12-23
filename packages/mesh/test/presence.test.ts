@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { ModelDecl } from '../src/collection.js';
+import { home, homeParent } from './grantShapes.js';
 
 interface Here {
   id: string;
@@ -21,12 +22,7 @@ const MODELS: Record<string, ModelDecl<any>> = {
 };
 
 const RUCD = { read: true, update: true, create: true, delete: true };
-const ALL = (rtype: string) => ({
-  entityRtype: rtype,
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-});
+const ALL = (rtype: string) => ({ types: [rtype] });
 
 const settle = async (flush: () => Promise<void>, ms = 50) => {
   await flush();
@@ -50,14 +46,37 @@ async function pair(skewB = 0) {
     clockHandshakeTimeoutMs: 200,
     ...(skewB ? { now: () => Date.now() + skewB } : {}),
   });
-  const ha = a.collection<Here>('here', { authority: 'self' });
-  const na = a.collection<Here>('note', { authority: 'self' });
-  const hb = b.collection<Here>('here', { authority: 'A' });
-  const nb = b.collection<Here>('note', { authority: 'A' });
-  const la = a.collection<Here>('live', { authority: 'self' });
-  const lb2 = b.collection<Here>('live', { authority: 'A' });
+  const ha = a.collection<Here>('here', {
+    parent: homeParent('A'),
+    authority: 'self',
+  });
+  const na = a.collection<Here>('note', {
+    parent: homeParent('A'),
+    authority: 'self',
+  });
+  const hb = b.collection<Here>('here', {
+    parent: homeParent('A'),
+    authority: 'A',
+  });
+  const nb = b.collection<Here>('note', {
+    parent: homeParent('A'),
+    authority: 'A',
+  });
+  const la = a.collection<Here>('live', {
+    parent: homeParent('A'),
+    authority: 'self',
+  });
+  const lb2 = b.collection<Here>('live', {
+    parent: homeParent('A'),
+    authority: 'A',
+  });
   for (const rtype of ['here', 'note', 'live'])
-    a.grants.grant({ grantee: 'B', ...ALL(rtype), rights: RUCD });
+    a.grants.grant({
+      grantee: 'B',
+      root: home('A'),
+      ...ALL(rtype),
+      rights: RUCD,
+    });
   await settle(lb.flush, 300);
   const close = () => [a, b].forEach((p: MeshPeer) => p.close());
   return { lb, a, b, ha, na, hb, nb, la, lb2, close };

@@ -130,13 +130,14 @@ describe('home documents', () => {
         ),
       ],
     });
-    const sel = {
-      entityRtype: HOME_RTYPE,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    };
-    b.grants.grant({ grantee: 'A', ...sel, rights: { read: true } });
+    const sel = { types: [HOME_RTYPE] };
+    // Rooted at B's home: read covers the root itself.
+    b.grants.grant({
+      grantee: 'A',
+      root: { rtype: HOME_RTYPE, id: 'B' },
+      ...sel,
+      rights: { read: true },
+    });
     const flush = async () => {
       for (let i = 0; i < 8; i++) await lb.flush();
     };
@@ -160,11 +161,19 @@ describe('home documents', () => {
 
   it('creating and linking two peers sends no home document', async () => {
     const lb = createLoopbackPair('A', 'A#t');
-    const sent: string[] = [];
+    const sent: MeshMessage[] = [];
     const log = (m: MeshMessage) => {
-      sent.push(JSON.stringify(m));
+      sent.push(m);
       return m;
     };
+    // A home document travels as an op or a snapshot doc of the home type
+    // (a grant names a home as its root; that is no home document).
+    const homeDocs = (m: MeshMessage): boolean =>
+      (m.t === 'op' && m.rtype === HOME_RTYPE) ||
+      (m.t === 'tx' && m.ops.some(homeDocs)) ||
+      (m.t === 'sub_ok' &&
+        (m.docs.some((d) => d.rtype === HOME_RTYPE) ||
+          m.tombstones.some((d) => d.rtype === HOME_RTYPE)));
     const a = createMeshPeer({
       identity: { peerId: 'A' },
       models: { doc: {} },
@@ -177,18 +186,18 @@ describe('home documents', () => {
     });
     a.collection('doc');
     b.collection('doc');
-    const all = {
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    };
-    a.grants.grant({ grantee: 'A#t', ...all, rights: { read: true } });
+    const all = { types: ['doc'] };
+    a.grants.grant({
+      grantee: 'A#t',
+      root: { rtype: HOME_RTYPE, id: 'A' },
+      ...all,
+      rights: { read: true },
+    });
     for (let i = 0; i < 8; i++) await lb.flush();
-    const sub = b.subscribe({ ...all, entityRtype: 'doc' });
+    const sub = b.subscribe(all);
     for (let i = 0; i < 8; i++) await lb.flush();
     await sub;
     expect(sent.length).toBeGreaterThan(0);
-    expect(sent.filter((m) => m.includes(`"${HOME_RTYPE}"`))).toEqual([]);
+    expect(sent.filter(homeDocs)).toEqual([]);
   });
 });

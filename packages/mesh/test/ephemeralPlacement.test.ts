@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer } from '../src/peer.js';
+import { home, treeParent } from './grantShapes.js';
 
 interface Doc {
   id: string;
@@ -45,17 +46,13 @@ describe('unstored documents in a subtree', () => {
     b.collection<Doc>('cmd').observe('**', (c) => seen.push(c.id));
     a.grants.grant({
       grantee: 'B',
-      entityRtype: '*',
-      entityId: 'root',
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'node', id: 'root' },
+      types: ['cmd', 'frame', 'node'],
       rights: { read: true },
     });
     const sub = b.subscribe({
-      entityRtype: '*',
-      entityId: 'root',
-      includeDescendants: true,
-      pathPrefix: '',
+      types: ['cmd', 'frame', 'node'],
+      root: { rtype: 'node', id: 'root' },
     });
     for (let i = 0; i < 5; i++) await lb.flush();
     await sub;
@@ -78,7 +75,7 @@ describe('unstored documents in a subtree', () => {
     const models = {
       node: {
         parent: (d: Doc) =>
-          d.parentId ? { rtype: 'node', id: d.parentId } : null,
+          d.parentId ? { rtype: 'node', id: d.parentId } : home('A'),
       },
       frame: {
         channels: ['preview'],
@@ -100,18 +97,11 @@ describe('unstored documents in a subtree', () => {
     b.collection<Doc>('frame').observe('**', (c) => seen.push(c.id));
     a.grants.grant({
       grantee: 'B',
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: home('A'),
+      types: ['cmd', 'frame', 'node'],
       rights: { read: true },
     });
-    const sub = b.subscribe({
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    const sub = b.subscribe({ types: ['cmd', 'frame', 'node'] });
     for (let i = 0; i < 5; i++) await lb.flush();
     await sub;
     expect(b.parentIdOf('child')).toBe('root');
@@ -167,18 +157,14 @@ describe('unstored documents in a subtree', () => {
       peer.collection<Doc>('cmd').observe('**', (c) => seen[id].push(c.id));
       a.grants.grant({
         grantee: id,
-        entityRtype: '*',
-        entityId: 'root',
-        includeDescendants: true,
-        pathPrefix: '',
+        root: { rtype: 'node', id: 'root' },
+        types: ['cmd', 'frame', 'node'],
         rights: { read: true },
       });
       subs.push(
         peer.subscribe({
-          entityRtype: '*',
-          entityId: 'root',
-          includeDescendants: true,
-          pathPrefix: '',
+          types: ['cmd', 'frame', 'node'],
+          root: { rtype: 'node', id: 'root' },
         })
       );
     }
@@ -196,5 +182,44 @@ describe('unstored documents in a subtree', () => {
     await flush();
     expect(seen).toEqual({ B: ['for-b'], C: [] });
     expect(a.parentIdOf('for-b')).toBeNull();
+  });
+
+  it("a control write under a home-rooted grant reaches the server's tab", async () => {
+    const models = {
+      node: { parent: treeParent('S') },
+      cmd: { channels: ['control'], parent: treeParent('S') },
+    };
+    const s = createMeshPeer({ identity: { peerId: 'S' }, models });
+    const t = createMeshPeer({ identity: { peerId: 'S#t' }, models });
+    const lb = createLoopbackPair('S', 'S#t');
+    s.addTransport(lb.a);
+    t.addTransport(lb.b);
+    s.collection<Doc>('node').create({ id: 'n1' });
+    const sCmd = s.collection<Doc>('cmd');
+    t.collection<Doc>('node');
+    const seen: string[] = [];
+    t.collection<Doc>('cmd').observe('**', (c) => seen.push(c.id));
+    // The server's tabs (grantee: the server) may read commands at home.
+    s.grants.grant({
+      grantee: 'S',
+      root: home('S'),
+      types: ['cmd', 'node'],
+      rights: { read: true },
+    });
+    const sub = t.subscribe({ types: ['cmd', 'node'] });
+    for (let i = 0; i < 5; i++) await lb.flush();
+    await sub;
+    sCmd.set('at-home', '', { id: 'at-home' }, { channel: 'control' });
+    sCmd.set(
+      'below',
+      '',
+      { id: 'below', parentId: 'n1' },
+      { channel: 'control' }
+    );
+    for (let i = 0; i < 5; i++) await lb.flush();
+    // Placed until egress ran, so the grant's root covered both.
+    expect(seen).toEqual(['at-home', 'below']);
+    expect(s.parentIdOf('at-home')).toBeNull();
+    expect(s.parentIdOf('below')).toBeNull();
   });
 });

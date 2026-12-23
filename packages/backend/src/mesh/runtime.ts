@@ -93,9 +93,9 @@ export function parseOverrideKey(key: string): {
   };
 }
 
-/** Containment: an override hangs off the entity it overrides, so a subtree
- *  grant on a scene covers every override inside it without naming the rtype.
- *  Declared in `@vspark/shared/models`. */
+/** Containment: an override hangs off the entity it overrides, so a grant
+ *  rooted at a scene whose types list `runtime_override` (SCENE_TREE_TYPES)
+ *  covers every override inside it. Declared in `@vspark/shared/models`. */
 export const overrideParent = MODELS.runtime_override.parent;
 
 // --- data channels -----------------------------------------------------------
@@ -142,7 +142,7 @@ export function parseDataFieldKey(
 /** Containment: a scoped field hangs off the entity it is scoped to, so a
  *  share/collab subtree grant carries it. A global field belongs to no entity
  *  and hangs off the writing server's home (its `home` field); it reaches
- *  subscribers by the rtype grant. Declared in `@vspark/shared/models`. */
+ *  our tabs through the grant rooted at that home. Declared in `@vspark/shared/models`. */
 export const dataFieldParent = MODELS.data_field.parent;
 
 // --- sound cues ----------------------------------------------------------------
@@ -180,11 +180,10 @@ export function initMeshRuntime(peer: MeshPeer): void {
     SOUND_CUE_RTYPE,
   ])
     peer.grants.grant({
+      id: 'tabs:' + rtype,
       grantee: peer.id, // our tabs: they display these, only we write them
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'home', id: peer.id },
+      types: [rtype],
       rights: { read: true },
     });
 }

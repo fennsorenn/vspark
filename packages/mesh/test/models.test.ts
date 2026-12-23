@@ -10,6 +10,7 @@ import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { ModelDecl } from '../src/collection.js';
 import type { MeshTransport } from '../src/transport.js';
+import { home, homeParent } from './grantShapes.js';
 
 interface Inst {
   id: string;
@@ -51,25 +52,22 @@ async function pair(opts?: {
     ...(opts?.skewB ? { now: () => Date.now() + opts.skewB! } : {}),
   });
   const ia = a.collection<Inst>('inst', {
+    parent: homeParent('A'),
     authority: 'self',
     ...(opts?.localValidate ? { validate: opts.localValidate } : {}),
   });
-  const ib = b.collection<Inst>('inst', { authority: 'A' });
+  const ib = b.collection<Inst>('inst', {
+    parent: homeParent('A'),
+    authority: 'A',
+  });
   a.grants.grant({
     grantee: 'B',
-    entityRtype: 'inst',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: home('A'),
+    types: ['inst'],
     rights: RUCD,
   });
   await lb.flush();
-  await b.subscribe({
-    entityRtype: 'inst',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-  });
+  await b.subscribe({ types: ['inst'] });
   const close = () => [a, b].forEach((p: MeshPeer) => p.close());
   return { a, b, ia, ib, flush: lb.flush, close };
 }
@@ -135,23 +133,22 @@ describe('one validator, every write shape', () => {
       models: MODELS,
     });
     const b = createMeshPeer({ identity: { peerId: 'B' }, transports: [lb.b] });
-    const ia = a.collection<Inst>('inst', { authority: 'self' });
-    const ib = b.collection<Inst>('inst', { authority: 'A' });
+    const ia = a.collection<Inst>('inst', {
+      parent: homeParent('A'),
+      authority: 'self',
+    });
+    const ib = b.collection<Inst>('inst', {
+      parent: homeParent('A'),
+      authority: 'A',
+    });
     a.grants.grant({
       grantee: 'B',
-      entityRtype: 'inst',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: home('A'),
+      types: ['inst'],
       rights: RUCD,
     });
     await lb.flush();
-    await b.subscribe({
-      entityRtype: 'inst',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await b.subscribe({ types: ['inst'] });
     try {
       ia.create({ id: 'i1', sceneId: 'S', sourceSceneId: 'T' });
       await lb.flush();
@@ -281,13 +278,14 @@ describe('clock handshake', () => {
       transports: [delayPongs(lb.a, 40)],
       models: MODELS,
     });
-    const ia = a.collection<Inst>('inst', { authority: 'self' });
+    const ia = a.collection<Inst>('inst', {
+      parent: homeParent('A'),
+      authority: 'self',
+    });
     a.grants.grant({
       grantee: 'B',
-      entityRtype: 'inst',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: home('A'),
+      types: ['inst'],
       rights: RUCD,
     });
     const onA = Date.now() + 2000;
@@ -299,14 +297,12 @@ describe('clock handshake', () => {
       models: MODELS,
       now: () => Date.now() + SKEW,
     });
-    const ib = b.collection<Inst>('inst', { authority: 'A' });
+    const ib = b.collection<Inst>('inst', {
+      parent: homeParent('A'),
+      authority: 'A',
+    });
     try {
-      await b.subscribe({
-        entityRtype: 'inst',
-        entityId: '*',
-        includeDescendants: false,
-        pathPrefix: '',
-      });
+      await b.subscribe({ types: ['inst'] });
       await new Promise((r) => setTimeout(r, 400));
       await lb.flush();
       expect(
@@ -325,13 +321,14 @@ describe('clock handshake', () => {
       transports: [delayPongs(lb.a, 60_000)],
       models: MODELS,
     });
-    const ia = a.collection<Inst>('inst', { authority: 'self' });
+    const ia = a.collection<Inst>('inst', {
+      parent: homeParent('A'),
+      authority: 'self',
+    });
     a.grants.grant({
       grantee: 'B',
-      entityRtype: 'inst',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: home('A'),
+      types: ['inst'],
       rights: RUCD,
     });
     ia.create({ id: 'i1', sceneId: 'S', sourceSceneId: 'T' });
@@ -341,14 +338,12 @@ describe('clock handshake', () => {
       models: MODELS,
       clockHandshakeTimeoutMs: 100,
     });
-    const ib = b.collection<Inst>('inst', { authority: 'A' });
+    const ib = b.collection<Inst>('inst', {
+      parent: homeParent('A'),
+      authority: 'A',
+    });
     try {
-      await b.subscribe({
-        entityRtype: 'inst',
-        entityId: '*',
-        includeDescendants: false,
-        pathPrefix: '',
-      });
+      await b.subscribe({ types: ['inst'] });
       await new Promise((r) => setTimeout(r, 300));
       await lb.flush();
       expect(ib.get('i1')?.sceneId).toBe('S');

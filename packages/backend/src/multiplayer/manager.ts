@@ -618,7 +618,7 @@ class MultiplayerManager {
     if (
       !canAccess(
         from,
-        `scene_node:${sceneId}`,
+        { rtype: 'scene_node', id: sceneId },
         'read',
         containmentIndex.isDescendant
       )
@@ -715,7 +715,8 @@ class MultiplayerManager {
   ): void {
     this.sharing?.forwardStream(kind, nodeId, payload);
     // Collab-scene frames ride the mesh preview channel (mesh/streams.ts);
-    // the existing '*'-subtree collab subscriptions route them by node id.
+    // the collab subscriptions (rooted at the scene, SCENE_TREE_TYPES) route
+    // them by node id.
     if (collabSceneForNode(nodeId)) publishNodeStream(nodeId, kind, payload);
   }
 

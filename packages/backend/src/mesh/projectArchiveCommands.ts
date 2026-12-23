@@ -36,11 +36,10 @@ export function initMeshProjectArchive(peer: MeshPeer): void {
   _commands = peer.collection(PROJECT_ARCHIVE_RTYPE);
   // Our tabs may send requests (a request is a write on the control channel).
   peer.grants.grant({
+    id: 'tabs:' + PROJECT_ARCHIVE_RTYPE,
     grantee: peer.id,
-    entityRtype: PROJECT_ARCHIVE_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [PROJECT_ARCHIVE_RTYPE],
     rights: { read: true, create: true, update: true },
   });
   const commands = _commands;

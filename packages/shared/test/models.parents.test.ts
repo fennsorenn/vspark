@@ -126,6 +126,9 @@ const CASES: Record<
   ],
   emotion_profile: [[{ id: 'ep', projectId: 'p1' }, project()]],
   plugin: [[{ id: 'S:pl', pluginId: 'pl', server: 'S' }, home('S')]],
+  plugin_name: [
+    [{ id: 'pn:S:pl', pluginId: 'pl', server: 'S', name: {} }, home('S')],
+  ],
   plugin_account: [[{ id: 'pa', projectId: 'p1' }, project()]],
   plugin_app: [[{ id: 'p1:prov', projectId: 'p1' }, project()]],
   plugin_catalog: [[{ id: 'pl', pluginId: 'pl', home: 'S' }, home('S')]],
@@ -158,7 +161,7 @@ const parentOf = (name: ModelName, doc: Record<string, unknown>): Ref => {
 
 describe('document parents (models.ts)', () => {
   it('is version 2', () => {
-    expect(MODELS_VERSION).toBe(2);
+    expect(MODELS_VERSION).toBe(3);
   });
 
   it('covers every type but node_stream', () => {

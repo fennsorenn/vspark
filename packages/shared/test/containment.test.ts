@@ -78,6 +78,26 @@ describe('ContainmentIndex queries', () => {
     expect(idx.isDescendant('scene_node', 'childB', 'childA')).toBe(false);
     expect(idx.isDescendant('scene_node', 'root', 'grand')).toBe(false);
   });
+
+  it('outerParent continues a walk from an unheld id or a held root', () => {
+    // A participant address `srv#tab` continues at `srv`.
+    const outer = (id: string) =>
+      id.includes('#') ? id.slice(0, id.indexOf('#')) : undefined;
+    const idx = new ContainmentIndex(provider, { outerParent: outer });
+    // Hangs off an id the index does not hold (a tab's home).
+    idx.upsert('scene_node', 'presence', { parentId: 'srv#tab' });
+    expect(idx.isDescendant('scene_node', 'presence', 'srv#tab')).toBe(true);
+    expect(idx.isDescendant('scene_node', 'presence', 'srv')).toBe(true);
+    expect(idx.isDescendant('scene_node', 'presence', 'other')).toBe(false);
+    // A held root that is a participant address continues the same way.
+    idx.upsert('scene_node', 'srv#tab2', {});
+    idx.upsert('scene_node', 'kid', { parentId: 'srv#tab2' });
+    expect(idx.isDescendant('scene_node', 'kid', 'srv')).toBe(true);
+    // Without the hook the walk stops at the unheld id.
+    const plain = new ContainmentIndex(provider);
+    plain.upsert('scene_node', 'presence', { parentId: 'srv#tab' });
+    expect(plain.isDescendant('scene_node', 'presence', 'srv')).toBe(false);
+  });
 });
 
 describe('ContainmentIndex mutations', () => {
@@ -153,8 +173,16 @@ describe('checkStructural', () => {
  */
 describe('parentField with several candidates', () => {
   const schemas: Record<string, ContainmentSchema> = {
-    scene_node: { parentField: 'parentId', parentTypes: ['scene_node'], canBeRoot: true },
-    compose_layer: { parentField: 'parentId', parentTypes: ['compose_layer'], canBeRoot: true },
+    scene_node: {
+      parentField: 'parentId',
+      parentTypes: ['scene_node'],
+      canBeRoot: true,
+    },
+    compose_layer: {
+      parentField: 'parentId',
+      parentTypes: ['compose_layer'],
+      canBeRoot: true,
+    },
     track_clip: {
       parentField: ['ownerNodeId', 'ownerLayerId'],
       parentTypes: ['scene_node', 'compose_layer'],

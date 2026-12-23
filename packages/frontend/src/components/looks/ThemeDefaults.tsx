@@ -27,7 +27,7 @@ import {
   type LookKind,
   type Theme,
 } from '@vspark/shared/looks';
-import type { PluginDoc } from '@vspark/shared/types';
+import type { PluginNameDoc } from '@vspark/shared/types';
 import { setThemeField } from '../../mesh/looks';
 import { pluginForKind } from '../../plugins/loader';
 import { useFromLookLabel, useKindLabel, useLookItems } from './LookPicker';
@@ -204,7 +204,7 @@ export function ThemeDefaults({
 }) {
   const { t, i18n } = useTranslation('looks');
   const kindLabel = useKindLabel();
-  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
+  const pluginDocs = useMeshAll(useCollection<PluginNameDoc>('plugin_name'));
   const select = (
     slotKey: string,
     lookKind: LookKind,

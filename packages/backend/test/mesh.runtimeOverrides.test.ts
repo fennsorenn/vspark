@@ -132,6 +132,7 @@ describe('runtime_override collection', () => {
 
     const client = createMeshPeer({
       identity: { peerId: 'client' },
+      models: MODELS,
       transports: [lb.b],
     });
     client.channel(RUNTIME_CHANNEL, CHANNEL_PROPS);
@@ -140,24 +141,19 @@ describe('runtime_override collection', () => {
       authority: 'server',
     });
 
+    // Rooted at the node the overrides hang off (the server does not hold
+    // the node itself here; the override's parent id is enough).
     wired.grants.grant({
       grantee: 'client',
-      entityRtype: RUNTIME_OVERRIDE_RTYPE,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: 'node-1' },
+      types: [RUNTIME_OVERRIDE_RTYPE],
       rights: { read: true, update: false, create: false, delete: false },
     });
 
     // Set FIRST, subscribe after — the ordering the snapshot has to survive.
     m.set('scene_node', 'node-1', 'opacity', 0.25);
     await lb.flush();
-    await client.subscribe({
-      entityRtype: RUNTIME_OVERRIDE_RTYPE,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await client.subscribe({ types: [RUNTIME_OVERRIDE_RTYPE] });
     await lb.flush();
 
     // This is what the `runtime_override_snapshot` message used to do by hand.

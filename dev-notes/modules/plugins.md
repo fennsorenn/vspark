@@ -312,7 +312,8 @@ viewer-supplied text.
 
 | rtype | Channel | Written by | Read by | Notes |
 |---|---|---|---|---|
-| `plugin` | runtime | server | own tabs (all); peers we share with (`name` only) | id `<serverPeerId>:<pluginId>`; status, contributions (`contributes: PluginContributes` — `nodes`, `triggers`, `steps`, `presets`, `composites`; the Settings → Plugins tab shows the counts), merged locales, help, providers, code base URL (`mesh/plugins.ts`) |
+| `plugin` | runtime | server | own tabs | id `<serverPeerId>:<pluginId>`; hangs off the server's home; status, contributions (`contributes: PluginContributes` — `nodes`, `triggers`, `steps`, `presets`, `composites`; the Settings → Plugins tab shows the counts), merged locales, help, providers, code base URL (`mesh/plugins.ts`) |
+| `plugin_name` | runtime | server | own tabs; peers we share with | `PluginNameDoc` `{ id, server, pluginId, name }`, id `pn:<serverPeerId>:<pluginId>` (`pluginNameId`); the plugin's localized names only, written next to each `plugin` doc and removed with it (`publishPlugins`); hangs off the server's home, not off the `plugin` doc, because a peer that reads the names does not hold the `plugin` doc |
 | `plugin_account` | committed (`plugin_accounts`) | server creates; tabs rename / default / delete | own tabs | no tokens (server-only column) |
 | `plugin_app` | committed (`plugin_apps`) | tabs | own tabs | id `<projectId>:<provider>`; declared app fields only |
 | `plugin_catalog` | runtime | server | own tabs | Settings → Plugins tab rows (`mesh/pluginCatalog.ts`) |
@@ -321,10 +322,15 @@ viewer-supplied text.
 | `server_status` `plugins:main` | runtime | server | own tabs | registries, `restartRequired`, `canRestart` |
 | `server_status` `plugin_account:<id>` | runtime | server | own tabs | account status |
 
-The name-only grant (`pathPrefix: 'name'`) is held while a collab scene or object
-share with that peer exists (`holdPluginNameGrant` / `releasePluginNameGrant`, called
-from `mesh/collab.ts` and `mesh/shares.ts`). A missing-kind node shows the plugin name
-from any `plugin` document whose id matches the kind prefix (`pluginForKind`).
+Grants (`mesh/plugins.ts`), both rooted at this server's home: our tabs get
+`tabs:plugin` (read on `plugin` and `plugin_name`); a peer we share with gets
+`plugin-names:<peer>` (read on `plugin_name` only, so it never sees a `plugin` doc).
+Grants are per document, which is why the names are a type of their own rather than a
+field of `plugin`. The peer's grant is held while a collab scene or object share with
+that peer exists (`holdPluginNameGrant` / `releasePluginNameGrant`, refcounted by
+holder, called from `mesh/collab.ts` and `mesh/shares.ts`). A missing-kind node shows
+the plugin name from the `plugin_name` document whose `pluginId` matches the kind
+prefix (`pluginForKind`).
 
 REST that remains: `GET /api/plugins` (outside callers: MCP, scripts), the OAuth popup
 routes, plugin routers, `/plugin-files`. **The editor uses none of these for data.**

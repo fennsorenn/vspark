@@ -3,7 +3,7 @@ import { commitBehaviorPatch } from '../../../mesh/behaviorWrites';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
-import type { PluginDoc } from '@vspark/shared/types';
+import type { PluginNameDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../../plugins/loader';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
@@ -640,7 +640,7 @@ export function SignalNodeCard({
   const behaviorCol = useCollection<Behavior>('behavior');
   // A missing kind may belong to a plugin we (or a peer we share with) know
   // by name: say which one is needed.
-  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
+  const pluginDocs = useMeshAll(useCollection<PluginNameDoc>('plugin_name'));
   const neededPlugin = missing
     ? pluginForKind(pluginDocs, kind, i18n.resolvedLanguage)
     : undefined;

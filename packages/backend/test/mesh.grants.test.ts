@@ -6,7 +6,7 @@
  * A loopback peer attached to the backend mesh stands in for a tab
  * (`${serverPeerId}#tab`) or a remote collab peer.
  */
-import { MODELS_VERSION } from '@vspark/shared/models';
+import { MODELS, MODELS_VERSION, SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
@@ -28,7 +28,10 @@ import { getDb } from '../src/db/index.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
-/** Attach a peer to the backend mesh over loopback. */
+/** Attach a peer to the backend mesh over loopback. Like a real tab, it
+ *  places documents by the shared models and subscribes to the projects it
+ *  may read: the server's grants to its tabs are rooted at the server's home,
+ *  and a scene reaches that home through its project. */
 function attach(peerId: string): {
   peer: MeshPeer;
   flush: () => Promise<void>;
@@ -37,11 +40,14 @@ function attach(peerId: string): {
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
+    models: MODELS,
     modelsVersion: MODELS_VERSION,
     identity: { peerId },
     transports: [lb.b],
     ackTimeoutMs: 200,
   });
+  peer.collection('project', { authority: server.id });
+  void peer.subscribe({ types: ['project'] });
   return { peer, flush: lb.flush };
 }
 
@@ -58,12 +64,8 @@ async function servedBy(
   return handle?.sources() ?? [];
 }
 
-const everything = (rtype: string) => ({
-  entityRtype: rtype,
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-});
+/** Every document of `rtype` the server lets the subscriber read. */
+const everything = (rtype: string) => ({ types: [rtype] });
 
 describe('tab rights are what each collection declares', () => {
   let app: Express;
@@ -199,10 +201,8 @@ async function deleteThenRestartAndSubscribe(
     const server = getMeshPeer()!;
     server.grants.grant({
       grantee: 'collab-peer',
-      entityRtype: '*',
-      entityId: scene.id,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: scene.id },
+      types: SCENE_TREE_TYPES,
       rights: { read: true },
     });
 
@@ -226,10 +226,8 @@ async function deleteThenRestartAndSubscribe(
       { v: { t: 1, c: 0, n: server.id } }
     );
     await peer.subscribe({
-      entityRtype: 'scene_node',
-      entityId: scene.id,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: scene.id },
+      types: ['scene_node'],
     });
     return nodes.get(node.id) === undefined ? 'deleted' : 'kept';
   }
@@ -382,6 +380,13 @@ describe('server status documents', () => {
       channels: ['runtime'],
       authority: server.id,
     });
+    // A status about a behavior hangs off it: the tab places it under the
+    // server's home through the behavior, its node and the scene, as a real
+    // tab (which opens all of them) does.
+    peer.collection<Dto>('scene_node', { authority: server.id });
+    peer.collection<Dto>('behavior', { authority: server.id });
+    await peer.subscribe(everything('scene_node'));
+    await peer.subscribe(everything('behavior'));
     await peer.subscribe(everything('server_status'));
     expect(status.get(`tracking:${beh.id}`)).toMatchObject({
       connected: true,

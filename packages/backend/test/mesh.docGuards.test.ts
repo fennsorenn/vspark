@@ -273,12 +273,7 @@ describe('scene-node guards on single-field edits from a tab', () => {
       { authority: server.id }
     );
     await lb.flush();
-    await tab.subscribe({
-      entityRtype: 'scene_node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await tab.subscribe({ types: ['scene_node'] });
     await lb.flush();
     expect(nodes.get(inst.id)).toBeDefined();
 

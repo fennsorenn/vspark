@@ -1,12 +1,15 @@
 /**
  * Object shares ("place") over the mesh (§9 step D).
  *
- * Owner side: every legacy share grant (sync/grants store, the persistent
- * source of truth) is mirrored into the mesh peer's grant store as a
- * cross-type subtree grant (entityRtype '*'), so a receiver's one-way
+ * Owner side: every stored share grant (sync/grants store, the persistent
+ * source of truth) is mirrored into the mesh peer's grant store as a grant
+ * rooted at the shared object with `SCENE_TREE_TYPES` (nodes plus the
+ * behaviors, effects, clips ... below them), so a receiver's one-way
  * subscribe is admitted and snapshot-on-subscribe carries the object's
- * document plane. Revoking the legacy grant revokes the mirror, which
- * evicts the receiver's incoming subscription (fan-out stops).
+ * document plane. The mirror's id is `'share:' + row id`, the same across
+ * restarts, so a receiving server's `via:` grant keeps naming a live grant.
+ * Revoking the stored grant revokes the mirror, which evicts the receiver's
+ * incoming subscription (fan-out stops).
  *
  * Receiver side: placing a shared object arms a one-way mesh subscription
  * on the owner. Nothing is persisted from it — the persistence tap skips
@@ -17,9 +20,10 @@
  * Streams (pose/preview), asset transfer, Phase-6 writes, and the
  * advertise/unshared offer flow stay on the legacy `_share_*` protocol.
  */
-import type { Grant, MeshPeer, MeshSubscription } from '@vspark/mesh';
+import type { MeshPeer, MeshSubscription, Rights } from '@vspark/mesh';
+import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
-import { listAllGrants } from '../sync/grants.js';
+import { listAllGrants, storedGrant } from '../sync/grants.js';
 import { getMeshPeer } from './index.js';
 
 const gids = new Map<string, string>(); // `${grantee}\0${objectId}` → mesh gid
@@ -28,26 +32,36 @@ function key(grantee: string, objectId: string): string {
   return `${grantee}\0${objectId}`;
 }
 
-/** Owner: mirror one legacy share grant into the mesh (replaces any prior
- *  mirror for the same grantee+object, so a canWrite toggle re-mirrors). */
+/** The mesh id of the mirror of a stored share grant. */
+export function shareGrantId(rowId: string): string {
+  return `share:${rowId}`;
+}
+
+/** Owner: mirror one stored share grant into the mesh, an upsert by id (a
+ *  canWrite toggle replaces the mirror's rights). `rowId` is the stored row's
+ *  id; it is looked up when not given. */
 export function mirrorShareGrant(
   grantee: string,
   objectId: string,
-  rights: Grant['rights'],
-  peer: MeshPeer | null = getMeshPeer()
+  rights: Rights,
+  peer: MeshPeer | null = getMeshPeer(),
+  rowId?: string
 ): void {
   if (!peer) return;
+  const root = { rtype: 'scene_node', id: objectId };
+  const id = rowId ?? storedGrant(grantee, root)?.id;
+  if (!id) return;
   const k = key(grantee, objectId);
   const prior = gids.get(k);
-  if (prior) peer.grants.revoke(prior);
+  const gid = shareGrantId(id);
+  if (prior && prior !== gid) peer.grants.revoke(prior);
   gids.set(
     k,
     peer.grants.grant({
+      id: gid,
       grantee,
-      entityRtype: '*', // cross-type: nodes + behaviors/effects/clips via containment
-      entityId: objectId,
-      includeDescendants: true,
-      pathPrefix: '',
+      root,
+      types: SCENE_TREE_TYPES,
       rights,
     })
   );
@@ -55,7 +69,7 @@ export function mirrorShareGrant(
   holdPluginNameGrant(peer, grantee, `share:${objectId}`);
 }
 
-/** Owner: drop the mesh mirror of a revoked legacy share grant. */
+/** Owner: drop the mesh mirror of a revoked stored share grant. */
 export function dropShareGrant(grantee: string, objectId: string): void {
   const peer = getMeshPeer();
   const gid = gids.get(key(grantee, objectId));
@@ -65,13 +79,13 @@ export function dropShareGrant(grantee: string, objectId: string): void {
   releasePluginNameGrant(peer, grantee, `share:${objectId}`);
 }
 
-/** Hydrate mirrors for every persisted share grant (boot). Collab-scene
- *  shares are mirrored too — duplicating collab.ts's link grant is harmless
- *  (both admit the same traffic) and keeps revocation uniform. */
+/** Hydrate mirrors for every stored share grant (boot). Collab-scene shares
+ *  are mirrored too — duplicating collab.ts's link grant is harmless (both
+ *  admit the same traffic) and keeps revocation uniform. */
 export function hydrateShareGrants(peer: MeshPeer): void {
   for (const g of listAllGrants()) {
-    if (g.entityRtype !== 'scene_node' || !g.rights.read) continue;
-    mirrorShareGrant(g.grantee, g.entityId, g.rights, peer);
+    if (g.root.rtype !== 'scene_node' || !g.rights.read) continue;
+    mirrorShareGrant(g.grantee, g.root.id, g.rights, peer, g.id);
   }
 }
 
@@ -91,10 +105,8 @@ export function subscribeSharedObject(owner: string, objectId: string): void {
   placed.set(
     k,
     peer.subscribe({
-      entityRtype: '*',
-      entityId: objectId,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: objectId },
+      types: SCENE_TREE_TYPES,
     })
   );
 }

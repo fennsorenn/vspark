@@ -395,16 +395,21 @@ removal adds the scene back from the author while the author is online. The
 author's own delete stays a real delete and reaches the mounted side.
 
 How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
-`packages/backend/src/mesh/collab.ts` `collabSceneGrants`,
+`packages/backend/src/mesh/collab.ts` `collabSceneGrant`,
 `unlinkCollabScene`; `packages/frontend/src/mesh/writes.ts`
 `commitSceneDelete`; tests in
 `packages/backend/test/mesh.collabSceneDelete.test.ts`,
 `packages/mesh/test/evict.test.ts`,
 `packages/frontend/test/mountedSceneDelete.test.ts`):
 
-- **Grants.** `collabSceneGrants` issues two mesh grants per link: read +
-  update on the scene root and its subtree, create + delete with
-  `descendantsOnly` (see [mesh.md](mesh.md#grants)). The stored scene share
+- **Grants.** `collabSceneGrant` issues one mesh grant per link, rooted at
+  the scene over `SCENE_TREE_TYPES` with read, update, create and delete; by
+  the rights rule delete never covers a grant's root, so the collaborator
+  may edit the scene root and do anything inside the scene but not delete
+  the scene (see [mesh.md](mesh.md#grants)). The mounting server also gives
+  its own tabs a delete-only `scene_node` grant rooted at the mounted scene's
+  project (`letTabsRemoveMountedScene`), so a tab may ask to delete the
+  mounted scene, which its server turns into a local removal. The stored scene share
   (`grants` table, `addShare`) carries update but no create/delete on a scene
   root; migration 072 narrowed the rows stored before. The share still
   advertises `canWrite`.
@@ -449,8 +454,7 @@ How it is built (`packages/backend/src/mesh/index.ts`, `scene_node` binding;
   scene is mounted, the server still evicts it, but the tab's undo entry is
   the ordinary document undo, whose re-creates go to the author as edits of
   the documents that still exist there (inferred risk, not tested).
-- **An older peer** that sends single removes (no `tx`, or no
-  `descendantsOnly`): the author refuses the remove of the scene root
+- **A peer that sends single removes** (no `tx`): the author refuses the remove of the scene root
   (`denied`, no delete right there) and accepts removes inside the scene.
 - **A scene we mounted, deleted by its author.** The removal is applied and
   passed on to our tabs, then `onRemoved` calls `unlinkCollabScene`, deferred
@@ -584,9 +588,9 @@ Note the live drag path (`node_transform_preview`) is still root-only by design.
 The `MeshRouter` (grant store + `SubscriptionHub` + per-participant link
 registry) is now the **live** source of truth for object-share subscriptions:
 
-- **Admit-on-subscribe.** `SUBSCRIBE` → `router.subscribe(participant, {scene_node,
-  objectId, includeDescendants})`, admitted iff a read grant covers the
-  entity×subtree (evaluated against the real grant store + the containment index's
+- **Admit-on-subscribe.** `SUBSCRIBE` → `router.subscribe(participant, {root:
+  {scene_node, objectId}, types: SCENE_TREE_TYPES})`, admitted iff a read grant
+  overlaps it (evaluated against the real grant store + the containment index's
   `isDescendant`). Replaces the bespoke `subscribers` Map + `isSharedWith` check.
 - **Evict-on-revoke.** `unshare` → `revokeUnauthorized` → `router.revalidate` per
   participant drops + notifies exactly the subscriptions a grant change unseats

@@ -22,7 +22,7 @@ import { viewerPresenceHome } from './audioOutput.js';
  *  parent, a channel, a document shape another peer relies on — would be
  *  misread by a peer running the previous version. Peers upgrade together
  *  (dev-notes/plans/mesh-home-tree.md, design point 3). */
-export const MODELS_VERSION = 2;
+export const MODELS_VERSION = 3;
 
 type Dto = Record<string, unknown>;
 type ParentRef = { rtype: string; id: string } | null;
@@ -278,11 +278,18 @@ export const MODELS = {
   emotion_profile: { parent: inProject() },
   // Plugins a server has loaded (one document per server × plugin, id
   // `${serverPeerId}:${pluginId}`), written only by that server. Its own tabs
-  // read all of it (status, locales, help, contributions); peers it shares
-  // content with read only `name` (decided: user, 2026-11-27), so they can say
-  // which plugin a node or object they cannot run needs. It hangs off the
+  // read all of it (status, locales, help, contributions). It hangs off the
   // home of the server that loaded it (`server`).
   plugin: { channels: [RUNTIME], parent: homeOf('server') },
+  // A loaded plugin's names only (PluginNameDoc, id `pn:<server>:<pluginId>`),
+  // written by the same server next to its `plugin` document. Peers it shares
+  // content with read only the names (decided: user, 2026-11-27), so they can
+  // say which plugin a node or object they cannot run needs; grants are per
+  // document, so the names are their own type. It hangs off the server's home
+  // directly, not off the plugin document: a peer that holds the name but
+  // not the plugin document can then place it under the home a grant is
+  // rooted at.
+  plugin_name: { channels: [RUNTIME], parent: homeOf('server') },
   // A plugin provider's account in a project (no tokens — those never leave
   // the server) and the provider's app credentials per project. Both hang off
   // the project.
@@ -366,6 +373,7 @@ export const TAB_MODELS: readonly ModelName[] = [
   'runtime_variable',
   'emotion_profile',
   'plugin',
+  'plugin_name',
   'plugin_account',
   'plugin_app',
   'plugin_catalog',
@@ -376,4 +384,27 @@ export const TAB_MODELS: readonly ModelName[] = [
   'project_archive',
   'theme_file',
   'library_command',
+];
+
+/** The document types that can sit in a scene subtree today: what a grant or
+ *  subscription rooted at a scene or a scene object lists. The list is
+ *  written out rather than derived; a new type that can sit below a scene
+ *  node is added here too, or scene grants won't cover it. */
+export const SCENE_TREE_TYPES: readonly ModelName[] = [
+  'scene_node',
+  'behavior',
+  'camera_effect',
+  'compose_layer',
+  'track_clip',
+  'animation_clip',
+  'scheduled_animation',
+  'clip_playback',
+  'logic',
+  'runtime_override',
+  'spawn',
+  'data_field',
+  'media_playback',
+  'sound_cue',
+  'server_status',
+  'node_stream',
 ];

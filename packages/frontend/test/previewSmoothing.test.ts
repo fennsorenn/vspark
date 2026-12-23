@@ -32,22 +32,17 @@ async function twoTabs() {
     transports: [lb.b],
   });
   const theirs = other.collection<Record<string, unknown>>('scene_node');
+  // The node hangs off its scene s1 (rootSceneNodeId), which neither peer
+  // holds: the grant is rooted there.
   here.grants.grant({
     grantee: 'other',
-    entityRtype: 'scene_node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'scene_node', id: 's1' },
+    types: ['scene_node'],
     rights: { read: true, update: true },
   });
   here.collection('scene_node').put(node, { v: { t: 1, c: 0, n: 'seed' } });
   await lb.flush();
-  await other.subscribe({
-    entityRtype: 'scene_node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-  });
+  await other.subscribe({ types: ['scene_node'] });
   await lb.flush();
   const { startPreviewSmoothing } = await import('../src/previewSmoother');
   const stop = startPreviewSmoothing(here);

@@ -16,11 +16,10 @@ export function initMeshSpawns(peer: MeshPeer): void {
   _col = peer.collection<SpawnDoc>(SPAWN_RTYPE);
   peer.grants.grant({
     // Our tabs read them; only this server writes them.
+    id: 'tabs:' + SPAWN_RTYPE,
     grantee: peer.id,
-    entityRtype: SPAWN_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [SPAWN_RTYPE],
     rights: { read: true },
   });
 }

@@ -36,22 +36,17 @@ function makeEnvelope(key: string, overrides?: Partial<SyncEnvelope>): SyncEnvel
   };
 }
 
-function sub(entityId: string, entityRtype = 'scene_node'): Subscription {
-  return {
-    entityRtype,
-    entityId,
-    includeDescendants: false,
-    pathPrefix: '',
-  };
+function sub(rootId: string, types: string[] = ['scene_node']): Subscription {
+  return { root: { rtype: 'scene_node', id: rootId }, types };
 }
 
-function readGrant(grantee: string, entityId: string): Grant {
+function readGrant(grantee: string, rootId: string): Grant {
   return {
+    id: `g-${grantee}-${rootId}`,
+    issuer: 'owner',
     grantee,
-    entityRtype: 'scene_node',
-    entityId,
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'scene_node', id: rootId },
+    types: ['scene_node'],
     rights: { read: true, update: false, create: false, delete: false },
   };
 }
@@ -104,18 +99,21 @@ describe('MeshRouter subscribe — admission', () => {
     expect(router.subscriptionsOf('alice')).toHaveLength(0);
   });
 
-  it('wildcard grantee ("*") admits any participant', () => {
-    const wildcardGrant: Grant = {
-      grantee: '*',
-      entityRtype: 'scene_node',
-      entityId: 'public-node',
-      includeDescendants: false,
-      pathPrefix: '',
-      rights: { read: true, update: false, create: false, delete: false },
-    };
-    const router = makeRouter([wildcardGrant]);
-    router.attach('anybody', () => {});
-    expect(router.subscribe('anybody', sub('public-node'))).toBe(true);
+  it('admits a subscription rooted below the grant root', () => {
+    const router = new MeshRouter(
+      () => [readGrant('alice', 'parent')],
+      (_rtype, child, anc) => child === 'child' && anc === 'parent'
+    );
+    router.attach('alice', () => {});
+    expect(router.subscribe('alice', sub('child'))).toBe(true);
+  });
+
+  it('denied when the subscription asks for types the grant lacks', () => {
+    const router = makeRouter([readGrant('alice', 'node-1')]);
+    router.attach('alice', () => {});
+    expect(
+      router.subscribe('alice', sub('node-1', ['scene_node', 'behavior']))
+    ).toBe(false);
   });
 });
 
@@ -222,7 +220,7 @@ describe('MeshRouter revalidate', () => {
 
     const dropped = router.revalidate('alice');
     expect(dropped.length).toBeGreaterThan(0);
-    expect(dropped[0].entityId).toBe('node-R');
+    expect(dropped[0].root?.id).toBe('node-R');
     expect(router.subscriptionsOf('alice')).toHaveLength(0);
   });
 

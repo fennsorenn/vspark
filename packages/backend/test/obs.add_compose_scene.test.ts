@@ -307,6 +307,16 @@ describe('obs_command over the mesh', () => {
     resetMeshObsCommands();
     const server = createMeshPeer({ identity: { peerId: 'S' }, models: MODELS, transports: [] });
     initMeshObsCommands(server);
+    // The command hangs off its project, and the project off the server's
+    // home, where the server's grant to its tabs is rooted.
+    // (The backend grants its tabs read on projects with the bindings.)
+    server.collection('project').create({ id: cmd.projectId, home: 'S', name: 'P' });
+    server.grants.grant({
+      grantee: 'S',
+      root: { rtype: 'home', id: 'S' },
+      types: ['project'],
+      rights: { read: true },
+    });
     const seen: unknown[] = [];
     setObsCommandHandler(async (c) => {
       seen.push(c);
@@ -316,12 +326,11 @@ describe('obs_command over the mesh', () => {
     server.addTransport(lb.a);
     const tab = createMeshPeer({ identity: { peerId: 'S#t1' }, models: MODELS, transports: [lb.b] });
     const col = tab.collection<{ id: string }>('obs_command');
-    const sub = tab.subscribe({
-      entityRtype: 'obs_command',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    // The tab holds the project too, as a real one does, so it places the
+    // command under the server's home before sending it.
+    tab.collection('project');
+    void tab.subscribe({ types: ['project'] });
+    const sub = tab.subscribe({ types: ['obs_command'] });
     const settle = async () => {
       for (let i = 0; i < 6; i++) {
         await lb.flush();

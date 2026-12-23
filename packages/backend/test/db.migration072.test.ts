@@ -5,12 +5,17 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { runMigrations, closeDb, getDb } from '../src/db/index.js';
+import sql030 from '../src/db/migrations/030_grants.js';
 import sql072 from '../src/db/migrations/072_collab_scene_root_rights.js';
 
+// 072 runs on the grants table as it was before 073 rebuilt it: after the
+// full run, the table is put back to its 030 shape.
 beforeEach(async () => {
   process.env.VSPARK_DB_PATH = ':memory:';
   closeDb();
   await runMigrations();
+  getDb().exec('DROP TABLE grants');
+  getDb().exec(sql030);
 });
 afterEach(() => closeDb());
 

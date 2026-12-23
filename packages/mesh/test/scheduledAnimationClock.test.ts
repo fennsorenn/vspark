@@ -10,6 +10,7 @@ import { MODELS as VSPARK_MODELS } from '@vspark/shared/models';
 import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer } from '../src/peer.js';
 import type { ModelDecl } from '../src/collection.js';
+import { home, homeParent } from './grantShapes.js';
 
 interface Entry {
   id: string;
@@ -41,23 +42,22 @@ async function pair(skewB: number) {
     models: MODELS,
     now: () => Date.now() + skewB,
   });
-  const ca = a.collection<Entry>('scheduled_animation', { authority: 'self' });
-  const cb = b.collection<Entry>('scheduled_animation', { authority: 'A' });
+  const ca = a.collection<Entry>('scheduled_animation', {
+    parent: homeParent('A'),
+    authority: 'self',
+  });
+  const cb = b.collection<Entry>('scheduled_animation', {
+    parent: homeParent('A'),
+    authority: 'A',
+  });
   a.grants.grant({
     grantee: 'B',
-    entityRtype: 'scheduled_animation',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: home('A'),
+    types: ['scheduled_animation'],
     rights: RUCD,
   });
   await lb.flush();
-  await b.subscribe({
-    entityRtype: 'scheduled_animation',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-  });
+  await b.subscribe({ types: ['scheduled_animation'] });
   return {
     ca,
     cb,

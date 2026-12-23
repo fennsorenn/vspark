@@ -274,12 +274,7 @@ async function doInit(): Promise<MeshHandles> {
   // granted it — our server, and over a direct link the tabs of a server that
   // shared with ours — and renews it after a reconnect.
   for (const rtype of RTYPES) {
-    const sub = peer.subscribe({
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    const sub = peer.subscribe({ types: [rtype] });
     if (rtype === 'plugin') _pluginsSubscribed = sub.then(() => undefined);
   }
 

@@ -39,12 +39,7 @@ describe('hotkey_command over the mesh', () => {
       transports: [lb.b],
     });
     const col = tab.collection<{ id: string }>('hotkey_command');
-    const sub = tab.subscribe({
-      entityRtype: 'hotkey_command',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    const sub = tab.subscribe({ types: ['hotkey_command'] });
     const settle = async () => {
       for (let i = 0; i < 6; i++) {
         await lb.flush();
@@ -55,7 +50,9 @@ describe('hotkey_command over the mesh', () => {
     await sub;
     const pending = col.request(
       'h1',
-      { id: 'h1', action: 'retry' },
+      // `home`: the server the command is for; it hangs off that home, where
+      // the server's grant to its tabs is rooted.
+      { id: 'h1', home: 'S', action: 'retry' },
       { to: 'S', timeoutMs: 1000 }
     );
     await settle();

@@ -1,104 +1,141 @@
 /**
  * Grant store (server side) — the `grants` table DAO + source-side admission.
  *
- * Holds this server's grants for the namespaces it owns, and answers
- * `canAccess(requester, key, need)` by evaluating the requester's grants (its
- * own + its server's + '*') against the pure grant model in `@vspark/shared/sync`.
- * The containment (descendants) axis is injected so the store stays agnostic of
- * the concrete tree. See dev-notes/plans/permissioned-sync-mesh.md.
+ * Holds this server's stored share grants and answers
+ * `canAccess(requester, target, need)` by evaluating the requester's grants
+ * (its own + its server's) against the pure grant model in
+ * `@vspark/shared/sync`. The containment (descendants) axis is injected so the
+ * store stays agnostic of the concrete tree.
  *
- * This generalises `multiplayer/shares.ts`; the object-share path is migrated
- * onto it in a later slice.
+ * A stored row is (grantee, root node, rights); since migration 073 it carries
+ * no types. Every stored row is a share grant on a scene subtree, so the DAO
+ * gives each one `SCENE_TREE_TYPES`. The mesh mirror of a row has the id
+ * `'share:' + row.id` (mesh/shares.ts), so it stays the same across restarts.
  */
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
+import { getMeshPeer } from '../mesh/index.js';
+import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import {
   evaluateAccess,
   granteeCandidates,
   type Grant,
-  type Right,
+  type GrantTarget,
   type IsDescendant,
+  type NodeRef,
+  type Right,
+  type Rights,
 } from '@vspark/shared/sync';
 
 interface GrantRow {
   id: string;
   grantee: string;
-  entity_rtype: string;
-  entity_id: string;
-  include_descendants: number;
-  path_prefix: string;
+  root_rtype: string;
+  root_id: string;
   can_read: number;
   can_update: number;
   can_create: number;
   can_delete: number;
 }
 
-function rowToGrant(r: GrantRow): Grant {
+export interface StoredGrantRow {
+  id: string;
+  grantee: string;
+  rootRtype: string;
+  rootId: string;
+  rights: Rights;
+}
+
+function rowRights(r: GrantRow): Rights {
   return {
-    grantee: r.grantee,
-    entityRtype: r.entity_rtype,
-    entityId: r.entity_id,
-    includeDescendants: r.include_descendants === 1,
-    pathPrefix: r.path_prefix,
-    rights: {
-      read: r.can_read === 1,
-      update: r.can_update === 1,
-      create: r.can_create === 1,
-      delete: r.can_delete === 1,
-    },
+    read: r.can_read === 1,
+    update: r.can_update === 1,
+    create: r.can_create === 1,
+    delete: r.can_delete === 1,
   };
 }
 
-export interface GrantInput {
+/** The issuer recorded on a stored grant: this server's mesh peer id, or ''
+ *  before the mesh is up (the legacy checks never read it). */
+function issuer(): string {
+  return getMeshPeer()?.id ?? '';
+}
+
+function rowToGrant(r: GrantRow): Grant {
+  return {
+    id: r.id,
+    issuer: issuer(),
+    grantee: r.grantee,
+    root: { rtype: r.root_rtype, id: r.root_id },
+    types: SCENE_TREE_TYPES,
+    rights: rowRights(r),
+  };
+}
+
+/** Upsert a grant on (grantee, root): the rights are replaced, the row id is
+ *  kept. Returns the row id. */
+export function addGrant(g: {
   grantee: string;
-  entityRtype: string;
-  entityId: string;
-  includeDescendants?: boolean;
-  pathPrefix?: string;
-  rights: Partial<Record<Right, boolean>>;
+  root: NodeRef;
+  rights: Rights;
+}): string {
+  const db = getDb();
+  db.prepare(
+    `INSERT INTO grants
+       (id, grantee, root_rtype, root_id, can_read, can_update, can_create, can_delete)
+     VALUES (?,?,?,?,?,?,?,?)
+     ON CONFLICT (grantee, root_rtype, root_id)
+     DO UPDATE SET can_read=excluded.can_read, can_update=excluded.can_update,
+                   can_create=excluded.can_create, can_delete=excluded.can_delete`
+  ).run(
+    randomUUID(),
+    g.grantee,
+    g.root.rtype,
+    g.root.id,
+    g.rights.read ? 1 : 0,
+    g.rights.update ? 1 : 0,
+    g.rights.create ? 1 : 0,
+    g.rights.delete ? 1 : 0
+  );
+  const row = db
+    .prepare(
+      'SELECT id FROM grants WHERE grantee = ? AND root_rtype = ? AND root_id = ?'
+    )
+    .get(g.grantee, g.root.rtype, g.root.id) as { id: string };
+  return row.id;
 }
 
-/** Upsert a grant (rights are replaced on conflict of the selector). */
-export function addGrant(g: GrantInput): void {
+/** Revoke the grant for a grantee on a root. */
+export function removeGrant(grantee: string, root: NodeRef): void {
   getDb()
     .prepare(
-      `INSERT INTO grants
-         (id, grantee, entity_rtype, entity_id, include_descendants, path_prefix,
-          can_read, can_update, can_create, can_delete)
-       VALUES (?,?,?,?,?,?,?,?,?,?)
-       ON CONFLICT (grantee, entity_rtype, entity_id, include_descendants, path_prefix)
-       DO UPDATE SET can_read=excluded.can_read, can_update=excluded.can_update,
-                     can_create=excluded.can_create, can_delete=excluded.can_delete`
+      'DELETE FROM grants WHERE grantee = ? AND root_rtype = ? AND root_id = ?'
     )
-    .run(
-      randomUUID(),
-      g.grantee,
-      g.entityRtype,
-      g.entityId,
-      g.includeDescendants ? 1 : 0,
-      g.pathPrefix ?? '',
-      g.rights.read ? 1 : 0,
-      g.rights.update ? 1 : 0,
-      g.rights.create ? 1 : 0,
-      g.rights.delete ? 1 : 0
-    );
+    .run(grantee, root.rtype, root.id);
 }
 
-/** Revoke grants for a grantee on an entity selector (path-agnostic match on the
- *  entity; omit `pathPrefix` to drop all paths for that selector). */
-export function removeGrant(
+/** The stored row for a grantee on a root, if any. */
+export function storedGrant(
   grantee: string,
-  entityRtype: string,
-  entityId: string
-): void {
-  getDb()
+  root: NodeRef
+): StoredGrantRow | undefined {
+  const r = getDb()
     .prepare(
-      'DELETE FROM grants WHERE grantee = ? AND entity_rtype = ? AND entity_id = ?'
+      'SELECT * FROM grants WHERE grantee = ? AND root_rtype = ? AND root_id = ?'
     )
-    .run(grantee, entityRtype, entityId);
+    .get(grantee, root.rtype, root.id) as unknown as GrantRow | undefined;
+  return r
+    ? {
+        id: r.id,
+        grantee: r.grantee,
+        rootRtype: r.root_rtype,
+        rootId: r.root_id,
+        rights: rowRights(r),
+      }
+    : undefined;
 }
 
-/** All grants whose grantee covers `requester` (itself / its server / '*'). */
+/** All grants whose grantee covers `requester` (itself / its server). */
 export function grantsForRequester(requester: string): Grant[] {
   const cands = granteeCandidates(requester);
   const placeholders = cands.map(() => '?').join(',');
@@ -116,22 +153,22 @@ export function listAllGrants(): Grant[] {
   ).map(rowToGrant);
 }
 
-/** All grants on a specific entity (for "who is this shared with" UIs). */
-export function grantsForEntity(entityRtype: string, entityId: string): Grant[] {
+/** All grants rooted at a node (for "who is this shared with" UIs). */
+export function grantsForEntity(root: NodeRef): Grant[] {
   return (
     getDb()
-      .prepare('SELECT * FROM grants WHERE entity_rtype = ? AND entity_id = ?')
-      .all(entityRtype, entityId) as unknown as GrantRow[]
+      .prepare('SELECT * FROM grants WHERE root_rtype = ? AND root_id = ?')
+      .all(root.rtype, root.id) as unknown as GrantRow[]
   ).map(rowToGrant);
 }
 
-/** Source-side admission: may `requester` perform `need` on `key`?
+/** Source-side admission: may `requester` perform `need` on the target?
  *  `isDescendant` resolves the containment (descendants) axis. */
 export function canAccess(
   requester: string,
-  key: string,
+  t: GrantTarget,
   need: Right,
   isDescendant: IsDescendant
 ): boolean {
-  return evaluateAccess(grantsForRequester(requester), key, need, isDescendant);
+  return evaluateAccess(grantsForRequester(requester), t, need, isDescendant);
 }

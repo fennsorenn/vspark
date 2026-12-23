@@ -17,10 +17,13 @@ import { getMeshPeer } from '../src/mesh/index.js';
 import {
   holdPluginNameGrant,
   pluginCollection,
+  pluginNameCollection,
   publishPlugins,
   releasePluginNameGrant,
 } from '../src/mesh/plugins.js';
-import { projectValue, readScope } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import { pluginNameId } from '@vspark/shared';
 import { buildFixturePlugin } from './helpers/plugins.js';
 import { pullValue } from './helpers/nodeHarness.js';
 
@@ -200,8 +203,16 @@ describe('plugin mesh documents', () => {
     expect((doc.locales.de as { field: { name: string } }).field.name).toBe('Name');
     expect(doc.help.en!.index).toContain('Fixture help');
     expect(doc.contributes.nodes).toEqual(['hello_greet']);
+    // The names, split into their own document for the peers we share with.
+    expect(pluginNameCollection()!.get(pluginNameId(peerId, 'hello'))).toEqual({
+      id: pluginNameId(peerId, 'hello'),
+      server: peerId,
+      pluginId: 'hello',
+      name: { en: 'Hello', de: 'Hallo' },
+    });
     publishPlugins([]);
     expect(pluginCollection()!.get(`${peerId}:hello`)).toBeUndefined();
+    expect(pluginNameCollection()!.get(pluginNameId(peerId, 'hello'))).toBeUndefined();
   });
 
   it('peers we share with read plugin names only, while a share exists', async () => {
@@ -209,21 +220,45 @@ describe('plugin mesh documents', () => {
     const peer = getMeshPeer()!;
     await host.load(await buildFixturePlugin('hello'), 'dev');
     publishPlugins(host.list());
-    const id = `${peer.id}:hello`;
-    const scopeFor = (grantee: string) =>
-      readScope(
-        peer.grants.list().filter((g) => g.grantee === grantee),
-        'plugin',
-        id,
-        () => false
-      );
+    const nameGrant = () =>
+      peer.grants.list().find((g) => g.id === 'plugin-names:remote-1');
     holdPluginNameGrant(peer, 'remote-1', 'collab:s1');
     holdPluginNameGrant(peer, 'remote-1', 'share:o1');
-    const seen = projectValue(pluginCollection()!.get(id), scopeFor('remote-1'));
-    expect(seen).toEqual({ name: { en: 'Hello', de: 'Hallo' } });
+    expect(nameGrant()).toMatchObject({
+      grantee: 'remote-1',
+      root: { rtype: 'home', id: peer.id },
+      types: ['plugin_name'],
+      rights: { read: true },
+    });
+
+    // A remote server attached over loopback: it is served the name
+    // documents, and no plugin document.
+    const lb = createLoopbackPair(peer.id, 'remote-1');
+    peer.addTransport(lb.a);
+    const remote = createMeshPeer({
+      identity: { peerId: 'remote-1' },
+      models: MODELS,
+      modelsVersion: MODELS_VERSION,
+      transports: [lb.b],
+    });
+    const names = remote.collection('plugin_name');
+    const plugins = remote.collection('plugin');
+    const settle = async () => {
+      for (let i = 0; i < 6; i++) await lb.flush();
+    };
+    void remote.subscribe({ types: ['plugin_name'] });
+    void remote.subscribe({ types: ['plugin'] });
+    await settle();
+    expect(names.get(pluginNameId(peer.id, 'hello'))).toMatchObject({
+      pluginId: 'hello',
+      name: { en: 'Hello', de: 'Hallo' },
+    });
+    expect(plugins.all()).toEqual([]);
+
+    // The grant goes with the last share that holds it.
     releasePluginNameGrant(peer, 'remote-1', 'collab:s1');
-    expect(scopeFor('remote-1').kind).not.toBe('none');
+    expect(nameGrant()).toBeDefined();
     releasePluginNameGrant(peer, 'remote-1', 'share:o1');
-    expect(scopeFor('remote-1').kind).toBe('none');
+    expect(nameGrant()).toBeUndefined();
   });
 });

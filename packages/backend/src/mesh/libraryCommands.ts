@@ -32,11 +32,10 @@ export function initMeshLibrary(peer: MeshPeer): void {
   if (_commands) return;
   _commands = peer.collection(LIBRARY_RTYPE);
   peer.grants.grant({
+    id: 'tabs:' + LIBRARY_RTYPE,
     grantee: peer.id,
-    entityRtype: LIBRARY_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [LIBRARY_RTYPE],
     rights: { read: true, create: true, update: true },
   });
   const commands = _commands;

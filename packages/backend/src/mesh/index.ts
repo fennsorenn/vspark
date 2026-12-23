@@ -4,9 +4,9 @@
  * Creates this server's @vspark/mesh peer: collections for the five document
  * rtypes (persisted through the resource registry's generic save/remove via
  * the onCommitted tap), hydration from SQLite, a WS transport on /mesh for
- * the server's own browser tabs, and a standing full-rights grant for those
- * tabs (grantee = this server's peer id covers every `${peerId}#tab` via
- * granteeCandidates).
+ * the server's own browser tabs, and standing grants for those tabs, rooted
+ * at this server's home (grantee = this server's peer id covers every
+ * `${peerId}#tab` via granteeCandidates).
  *
  * Runs ALONGSIDE the legacy multiplayer/sync system — nothing is unplugged
  * yet. Migration plan: dev-notes/plans/mesh-sync-refactor.md §8.
@@ -508,9 +508,10 @@ const BINDINGS: RtypeBinding[] = [
       else logicLifecycle.onRemoved(id);
     },
     table: 'logic',
-    // A project-owned graph hangs off its project in the tree; nothing grants
-    // on a project subtree yet, so that placement does not widen any
-    // grant's coverage today. The descriptor IS the program, so an unrunnable one is refused
+    // A project-owned graph hangs off its project in the tree. Our tabs reach
+    // it through their grant rooted at this server's home; no grant to
+    // another peer is rooted at a project, so the placement gives no one
+    // else access. The descriptor IS the program, so an unrunnable one is refused
     // rather than persisted and left to fail at reconcile. This is the mesh
     // equivalent of the 400 the PUT route used to return, and the only place
     // the check lives, since REST and tabs both write through here. The canvas
@@ -872,22 +873,45 @@ function clearTombstone(rtype: string, id: string): void {
     .run(rtype, id);
 }
 
-/** Grant this server's tabs `rights` on every document of `rtype`. A grant
- *  to the server's own id covers its participants (its tabs) and no one else;
- *  grants are a whitelist, so a type without one is unreachable from tabs. */
+/** Grant this server's tabs `rights` on the documents of `types` in this
+ *  server's tree (rooted at its home). A grant to the server's own id covers
+ *  its participants (its tabs) and no one else; grants are a whitelist, so a
+ *  type without one is unreachable from tabs. The id is derived from the
+ *  rights (`tabs:<r|u|c|d letters>`), so granting a group again replaces it. */
 export function grantTabs(
   peer: MeshPeer,
-  rtype: string,
+  types: readonly string[],
   rights: TabRights
 ): string {
   return peer.grants.grant({
+    id: 'tabs:' + rightsKey(rights),
     grantee: peer.id,
-    entityRtype: rtype,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types,
     rights,
   });
+}
+
+/** `rucd`-style letters for a set of rights, in that order. */
+function rightsKey(r: TabRights): string {
+  return (
+    (r.read ? 'r' : '') +
+    (r.update ? 'u' : '') +
+    (r.create ? 'c' : '') +
+    (r.delete ? 'd' : '')
+  );
+}
+
+/** One tab grant per distinct set of rights among the bindings. */
+function grantTabsForBindings(peer: MeshPeer, bindings: readonly RtypeBinding[]): void {
+  const groups = new Map<string, { rights: TabRights; types: string[] }>();
+  for (const b of bindings) {
+    const key = rightsKey(b.clients);
+    const g = groups.get(key) ?? { rights: b.clients, types: [] };
+    g.types.push(b.rtype);
+    groups.set(key, g);
+  }
+  for (const g of groups.values()) grantTabs(peer, g.types, g.rights);
 }
 
 /** Create + hydrate the backend mesh peer. Idempotent. */
@@ -934,6 +958,8 @@ export function initBackendMesh(): MeshPeer {
   });
 
   for (const b of BINDINGS) bindCollection(peer, peerId, b);
+  // A grant to our own id covers our tabs and no one else: what they may do.
+  grantTabsForBindings(peer, BINDINGS);
   // Runtime state (graph-driven param overrides) lives on its own retained
   // channel rather than in BINDINGS: it never touches SQLite, so it has no
   // table, no resource and no persistence tap. Registered here rather than at
@@ -1034,8 +1060,6 @@ function bindCollection(
     validate: b.validate,
     beforeTx: b.beforeTx,
   });
-  // A grant to our own id covers our tabs and no one else: what they may do.
-  grantTabs(peer, b.rtype, b.clients);
   COLLECTIONS.set(b.rtype, col);
   if (!r?.load) return col;
 

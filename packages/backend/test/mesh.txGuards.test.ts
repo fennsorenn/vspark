@@ -44,12 +44,7 @@ function attachTab() {
 }
 
 const subscribe = (peer: MeshPeer, rtype: string) =>
-  void peer.subscribe({
-    entityRtype: rtype,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-  });
+  void peer.subscribe({ types: [rtype] });
 
 const row = (table: string, id: string) =>
   getDb().prepare(`SELECT id FROM ${table} WHERE id = ?`).get(id);
@@ -72,7 +67,9 @@ describe('guards on a tab tx', () => {
 
   async function tab() {
     const t = attachTab();
-    for (const r of ['scene_node', 'behavior', 'logic', 'camera_effect']) {
+    // Projects too: a scene reaches the server's home, where the tab grants
+    // are rooted, through its project.
+    for (const r of ['project', 'scene_node', 'behavior', 'logic', 'camera_effect']) {
       t.peer.collection(r); // open before subscribing, so the snapshot lands
       subscribe(t.peer, r);
     }

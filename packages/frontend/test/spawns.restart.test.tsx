@@ -46,17 +46,19 @@ function bootServer(
     models: MODELS,
     clockHandshakeTimeoutMs: 50,
   });
-  for (const rtype of TAB_MODELS) {
-    srv.collection(rtype);
-    srv.grants.grant({
-      grantee: 'srv',
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-      rights: ALL,
-    });
-  }
+  for (const rtype of TAB_MODELS) srv.collection(rtype);
+  // Its tabs may do everything under its home (a grant to the server covers
+  // its participants).
+  srv.grants.grant({
+    grantee: 'srv',
+    root: { rtype: 'home', id: 'srv' },
+    types: TAB_MODELS,
+    rights: ALL,
+  });
+  // The project hangs the scene off the server's home.
+  srv
+    .collection<{ id: string }>('project')
+    .put({ id: PROJECT, name: 'P', home: 'srv' } as { id: string }, SEED);
   const nodes = srv.collection<{ id: string }>('scene_node');
   nodes.put(
     {
@@ -114,12 +116,7 @@ describe('spawned copies across a server restart', () => {
     peers.push(tab);
     for (const rtype of TAB_MODELS) {
       tab.collection(rtype);
-      void tab.subscribe({
-        entityRtype: rtype,
-        entityId: '*',
-        includeDescendants: false,
-        pathPrefix: '',
-      });
+      void tab.subscribe({ types: [rtype] });
     }
     await act(settle);
 

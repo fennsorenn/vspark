@@ -364,17 +364,14 @@ describe('over the mesh', () => {
     const catalog = tab.collection<PluginCatalogDoc>('plugin_catalog');
     const commands = tab.collection<{ id: string }>('plugin_command');
     await lb.flush();
-    await tab.subscribe({
-      entityRtype: 'plugin_catalog',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await tab.subscribe({ types: ['plugin_catalog'] });
     await lb.flush();
 
     const pending = commands.request(
       'c1',
-      { id: 'c1', action: 'refresh' },
+      // `home`: the server the command is for, as the editor sets it; the
+      // command hangs off that home, where the server's tab grants are rooted.
+      { id: 'c1', home: server.id, action: 'refresh' },
       { to: server.id, timeoutMs: 5000 }
     );
     for (let i = 0; i < 20; i++) {

@@ -77,11 +77,10 @@ export function initAudioOutput(peer: MeshPeer): void {
     [AUDIO_ROUTE_RTYPE, { read: true }],
   ] as const)
     peer.grants.grant({
+      id: 'tabs:' + rtype,
       grantee: peer.id,
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'home', id: peer.id },
+      types: [rtype],
       rights,
     });
   unsubs.push(_presence.observe('**', () => scheduleRoute()));

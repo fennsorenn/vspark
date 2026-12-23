@@ -8,14 +8,10 @@ import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer } from '../src/peer.js';
 import type { MeshTransport } from '../src/transport.js';
 import { MESH_PROTOCOL, type MeshMessage } from '../src/wire.js';
+import { home, homeParent } from './grantShapes.js';
 
 const ALL = { read: true, update: true, create: true, delete: true };
-const subAll = {
-  entityRtype: 'doc',
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-};
+const subAll = { types: ['doc'] };
 
 /** Rewrites what the wrapped side SENDS (to fake an older or newer peer). */
 function rewriting(
@@ -57,14 +53,13 @@ async function pair(
     modelsVersion: opts.bModels,
     transports: [opts.bSends ? rewriting(lb.b, opts.bSends) : lb.b],
   });
-  const aDocs = a.collection<{ id: string; n?: number }>('doc');
-  const bDocs = b.collection<{ id: string; n?: number }>('doc');
+  const parent = homeParent('A');
+  const aDocs = a.collection<{ id: string; n?: number }>('doc', { parent });
+  const bDocs = b.collection<{ id: string; n?: number }>('doc', { parent });
   a.grants.grant({
     grantee: 'B',
-    entityRtype: 'doc',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: home('A'),
+    types: ['doc'],
     rights: ALL,
   });
   const flush = async () => {
@@ -75,6 +70,10 @@ async function pair(
 }
 
 describe('compatibility check (version message)', () => {
+  it('this mesh speaks protocol 3 (grants as root, types, rights)', () => {
+    expect(MESH_PROTOCOL).toBe(3);
+  });
+
   it('matching versions open the link', async () => {
     const t = await pair({ aModels: 3, bModels: '3' });
     expect(t.a.status().peers.map((p) => p.id)).toEqual(['B']);

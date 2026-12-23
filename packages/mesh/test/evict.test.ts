@@ -1,10 +1,9 @@
 /**
- * Descendants-only grants and eviction (audit P#1, collab scene delete).
+ * The root rule and eviction (audit P#1, collab scene delete).
  *
- * A grant with `descendantsOnly` covers what is below its entity, not the
- * entity itself: a collab link gives full rights inside a scene and only
- * read + update on the scene root, so the root's author is never asked to
- * delete it.
+ * A grant's delete right never covers its root (Decided): one collab grant
+ * gives full rights inside a scene and only read + update on the scene root
+ * itself, so the root's author is never asked to delete it.
  *
  * Eviction (`MeshPeer.evict`, or a `beforeTx` hook calling `tx.evict`) drops
  * a subtree from the local replica without removing it: no tombstones,
@@ -18,6 +17,7 @@ import type { TxOp, WriteOutcome } from '../src/collection.js';
 import type { AppliedChange } from '../src/replica.js';
 import type { MeshTransport } from '../src/transport.js';
 import type { MeshMessage } from '../src/wire.js';
+import { home } from './grantShapes.js';
 
 interface Doc {
   id: string;
@@ -27,13 +27,10 @@ interface Doc {
 }
 
 const ALL = { read: true, update: true, create: true, delete: true };
-const parent = (d: Doc) => (d.p ? { rtype: 'doc', id: d.p } : null);
-const space = {
-  entityRtype: '*',
-  entityId: 'space',
-  includeDescendants: true,
-  pathPrefix: '',
-};
+/** Top-level documents hang off the home named in `home` (A's by default). */
+const parent = (d: Doc) =>
+  d.p ? { rtype: 'doc', id: d.p } : home(String(d.home ?? 'A'));
+const space = { types: ['doc'], root: { rtype: 'doc', id: 'space' } };
 
 function recording(t: MeshTransport, log: MeshMessage[]): MeshTransport {
   return {
@@ -62,8 +59,9 @@ async function settle(
 }
 
 /** Author A holds `space` (with `inner` under it) and grants server S the
- *  collab shape: read + update on everything, create + delete only below the
- *  root. S's tab T reads everything S holds. `hook` is S's beforeTx. */
+ *  collab shape: one grant on the space with every right, which by the root
+ *  rule leaves out deleting the space itself. S's tab T reads everything S
+ *  holds. `hook` is S's beforeTx. */
 async function linked(
   opts: {
     hook?: (ops: readonly TxOp[], tx: { evict(id: string): void }) => void;
@@ -99,24 +97,21 @@ async function linked(
   aDocs.create({ id: 'space', name: 'space' });
   aDocs.create({ id: 'inner', p: 'space', name: 'inner' });
   aDocs.create({ id: 'leaf', p: 'inner', name: 'leaf' });
-  a.grants.grant({
-    grantee: 'S',
-    ...space,
-    rights: { read: true, update: true },
-  });
-  a.grants.grant({
-    grantee: 'S',
-    ...space,
-    descendantsOnly: true,
-    rights: { create: true, delete: true },
-  });
+  a.grants.grant({ grantee: 'S', ...space, rights: ALL });
   s.grants.grant({
     grantee: 'S',
-    entityRtype: 'doc',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: home('S'),
+    types: ['doc'],
     rights: ALL,
+  });
+  // S lets its tabs delete what it mounted from A, the space itself included:
+  // A's grant (and the via: grant S keeps under it) leaves the space's own
+  // delete out, and S turns such a delete into an eviction (`hook`).
+  s.grants.grant({
+    grantee: 'S',
+    root: home('A'),
+    types: ['doc'],
+    rights: { delete: true },
   });
   const flush = async () => {
     for (let i = 0; i < 10; i++) for (const p of pairs) await p.flush();
@@ -124,18 +119,13 @@ async function linked(
   await flush();
   const sub = s.subscribe(space);
   await flush();
-  void t.subscribe({
-    entityRtype: 'doc',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-  });
+  void t.subscribe({ types: ['doc'] });
   await flush();
   atA.length = 0;
   return { a, s, t, aDocs, sDocs, tDocs, atA, flush, sub };
 }
 
-describe('descendants-only grants', () => {
+describe('the root rule (one collab grant)', () => {
   it('delete is refused on the root and allowed inside', async () => {
     const x = await linked();
     expect(x.sDocs.get('leaf')).toBeTruthy();
@@ -235,7 +225,7 @@ describe('evict', () => {
           tx.evict('space');
       },
     });
-    x.sDocs.create({ id: 'local', name: 'local' });
+    x.sDocs.create({ id: 'local', home: 'S', name: 'local' });
     await x.flush();
     expect(x.tDocs.get('local')).toBeTruthy();
     const out = await settle(

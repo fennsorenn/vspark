@@ -64,10 +64,7 @@ describe('collab sound sharing', () => {
     for (const grantee of ['peerB', 'peerC'])
       addGrant({
         grantee,
-        entityRtype: 'scene_node',
-        entityId: 's1',
-        includeDescendants: true,
-        pathPrefix: '',
+        root: { rtype: 'scene_node', id: 's1' },
         rights: { read: true, update: true, create: true, delete: true },
       });
     expect(listSharedByMe()).toEqual([

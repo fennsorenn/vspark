@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n';
 import { ACTION_PRESETS, STEP_TYPES, TRIGGER_TYPES, unregisterActionContributions } from '@vspark/shared/actions';
 import { COMPOSITE_TYPES, extensionsOf, unregisterCompositeContributions } from '@vspark/shared/composites';
-import type { PluginDoc } from '@vspark/shared/types';
+import type { PluginDoc, PluginNameDoc } from '@vspark/shared/types';
 import { docExists, getDocMarkdown } from '../src/help/docs';
 import { COMPOSITE_DEFS, unregisterCompositeDefs } from '../src/components/editor/composites/compositeModel';
 import {
@@ -147,11 +147,17 @@ describe('editor plugin loader', () => {
 });
 
 describe('plugin names for missing kinds', () => {
-  it('finds the plugin a kind belongs to, also from name-only documents of peers', () => {
+  it('finds the plugin a kind belongs to, from our names and peers\'', () => {
+    const name = (server: string, pluginId: string, n: Record<string, string>): PluginNameDoc => ({
+      id: `pn:${server}:${pluginId}`,
+      server,
+      pluginId,
+      name: n,
+    });
     const docs = [
-      doc({}),
-      { id: 'peer-2:spotify', name: { en: 'Spotify', de: 'Spotify' } } as PluginDoc,
-      { id: 'peer-2:spotify_extra', name: { en: 'Spotify Extra' } } as PluginDoc,
+      name('srv', 'hello', { en: 'Hello', de: 'Hallo' }),
+      name('peer-2', 'spotify', { en: 'Spotify', de: 'Spotify' }),
+      name('peer-2', 'spotify_extra', { en: 'Spotify Extra' }),
     ];
     expect(pluginForKind(docs, 'spotify_now_playing')).toBe('Spotify');
     expect(pluginForKind(docs, 'spotify_extra_thing')).toBe('Spotify Extra');

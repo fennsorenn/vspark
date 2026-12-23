@@ -60,11 +60,10 @@ export function initMeshThemeFiles(peer: MeshPeer): void {
   if (_commands) return;
   _commands = peer.collection(THEME_FILE_RTYPE);
   peer.grants.grant({
+    id: 'tabs:' + THEME_FILE_RTYPE,
     grantee: peer.id,
-    entityRtype: THEME_FILE_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [THEME_FILE_RTYPE],
     rights: { read: true, create: true, update: true },
   });
   const commands = _commands;

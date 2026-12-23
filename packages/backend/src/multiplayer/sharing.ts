@@ -40,6 +40,7 @@ import { BlobManager } from './blobTransfer.js';
 import { type MeshTransport } from './transport.js';
 import type { MeshRouter } from '../sync/meshRouter.js';
 import { canAccess } from '../sync/grants.js';
+import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { containmentIndex } from '../sync/containmentIndex.js';
 import {
   applySceneNodeUpdate,
@@ -105,13 +106,11 @@ export class SharingManager {
     private readonly router: MeshRouter
   ) {}
 
-  /** A subscription to an Object = its scene_node entity + subtree, all paths. */
+  /** A subscription to an Object = its scene_node and its subtree. */
   private subFor(objectId: string): Subscription {
     return {
-      entityRtype: 'scene_node',
-      entityId: objectId,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: objectId },
+      types: SCENE_TREE_TYPES,
     };
   }
 
@@ -171,15 +170,17 @@ export class SharingManager {
   /** Owner: a grant changed — re-validate every subscriber against the current
    *  grants and notify those whose subscriptions were evicted. Covers remote
    *  *server* peers and *browser* participants alike (the router holds both), and
-   *  only drops the now-uncovered ones (a surviving '*' grant keeps a peer). */
+   *  only drops the now-uncovered ones (a surviving server-wide grant keeps a
+   *  peer). */
   revokeUnauthorized(_objectId: string): void {
     for (const participant of this.router.participants())
       for (const sub of this.router.revalidate(participant)) {
+        const objectId = sub.root?.id ?? '';
         this.transport.sendEnvelope(participant, {
           rtype: UNSHARED,
           op: 'event',
-          key: sub.entityId,
-          data: { objectId: sub.entityId },
+          key: objectId,
+          data: { objectId },
         });
         this.advertise(participant);
       }
@@ -283,8 +284,8 @@ export class SharingManager {
   }
 
   /** Owner: authorize + apply a remote scene_node write, or NAK it. Create is
-   *  authorized against the parent (the new id isn't in the tree yet); update and
-   *  delete against the node id. AuthZ via the grant store, so writes outside a
+   *  checked on the new node with its parentId (the new id isn't in the tree
+   *  yet); update and delete on the node id. AuthZ via the grant store, so writes outside a
    *  granted subtree are rejected. On success the persist emits sync.document,
    *  whose mesh bridge mirrors it — the authoritative echo reaches every
    *  subscriber over their placed mesh subscription. */
@@ -307,12 +308,19 @@ export class SharingManager {
       const isRemove = env.op === 'remove';
       const isCreate = !isRemove && !sceneNodeExists(id);
       const need: Right = isRemove ? 'delete' : isCreate ? 'create' : 'update';
-      // Create authorizes against the parent (the new id isn't in the tree yet);
-      // update/delete against the node id. AuthZ scopes writes to granted subtrees.
-      const authKey = isCreate
-        ? `scene_node:${(env.data as { parentId?: string } | undefined)?.parentId ?? ''}`
-        : `scene_node:${id}`;
-      if (!canAccess(from, authKey, need, isDesc)) return nak();
+      // Create is checked on the new node with its parentId (the new id isn't
+      // in the tree yet); update/delete on the node. AuthZ scopes writes to
+      // granted subtrees.
+      const target = isCreate
+        ? {
+            rtype: 'scene_node',
+            id,
+            parentId:
+              (env.data as { parentId?: string | null } | undefined)
+                ?.parentId ?? null,
+          }
+        : { rtype: 'scene_node', id };
+      if (!canAccess(from, target, need, isDesc)) return nak();
       if (isRemove) applySceneNodeRemove(id, env.scope, env.route);
       else if (isCreate) {
         if (!applySceneNodeCreate(env.data as SceneNodeDto)) return nak();

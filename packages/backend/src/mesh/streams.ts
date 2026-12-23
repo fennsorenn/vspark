@@ -4,9 +4,10 @@
  * Collab-scene pose/blendshape/IK/drag-preview frames ride a pure-stream
  * mesh collection (`node_stream`, preview channel only: lossy, unstamped,
  * unretained — never snapshotted or persisted). Frames are keyed by the
- * subject scene-node id, so the existing collab '*'-subtree subscriptions
- * route them through cross-type containment with zero extra wiring — and
- * multi-hop topologies relay them exactly like document ops.
+ * subject scene-node id, so the collab subscriptions (rooted at the scene,
+ * over SCENE_TREE_TYPES, which lists node_stream) route them by node id with
+ * zero extra wiring — and multi-hop topologies relay them exactly like
+ * document ops.
  *
  * Receiver side: remote frames for nodes of OUR collab scenes re-broadcast
  * to this server's tabs over /ws under their original kind (vmc_pose,

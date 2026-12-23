@@ -23,7 +23,11 @@ import {
   type MeshPeer,
   type MeshTransport,
 } from '@vspark/mesh';
-import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
+import {
+  MODELS,
+  MODELS_VERSION,
+  SCENE_TREE_TYPES,
+} from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
 import {
@@ -32,7 +36,7 @@ import {
   mirrorIntoMesh,
   purgeMeshTombstones,
 } from '../src/mesh/index.js';
-import { collabSceneGrants, syncCollabLinks } from '../src/mesh/collab.js';
+import { collabSceneGrant, syncCollabLinks } from '../src/mesh/collab.js';
 import { addShare, listSharesForPeer } from '../src/multiplayer/shares.js';
 import { grantsForRequester } from '../src/sync/grants.js';
 import {
@@ -125,13 +129,13 @@ const rowIds = (sceneId: string) =>
       .all(sceneId) as { id: string }[]
   ).map((r) => r.id);
 
-const subscribeAll = (peer: MeshPeer) =>
-  void peer.subscribe({
-    entityRtype: 'scene_node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-  });
+/** A tab reads its server's projects and scene nodes: a grant rooted at the
+ *  server's home covers a scene node through its project, so the tab holds
+ *  both (as the app's tabs do). */
+const subscribeAll = (peer: MeshPeer) => {
+  peer.collection('project');
+  void peer.subscribe({ types: ['project', 'scene_node'] });
+};
 
 describe('deleting a collab scene through the mesh', () => {
   let app: Express;
@@ -174,8 +178,7 @@ describe('deleting a collab scene through the mesh', () => {
     const author = attach(AUTHOR, [], atAuthor);
     const authorNodes = author.peer.collection<Dto>('scene_node');
     for (const d of sceneDocs()) authorNodes.create(d);
-    for (const g of collabSceneGrants(server.id, SCENE))
-      author.peer.grants.grant(g);
+    author.peer.grants.grant(collabSceneGrant(server.id, SCENE));
     await author.flush();
     mount();
     await author.flush();
@@ -242,7 +245,7 @@ describe('deleting a collab scene through the mesh', () => {
     expect(x.authorNodes.get('inner')).toBeTruthy();
     // Our subscription to the author went with the link.
     expect(
-      x.server.status().subscriptions.filter((s) => s.sub.entityId === SCENE)
+      x.server.status().subscriptions.filter((s) => s.sub.root?.id === SCENE)
     ).toEqual([]);
   });
 
@@ -268,15 +271,14 @@ describe('deleting a collab scene through the mesh', () => {
     expect(links(SCENE)).toEqual([]);
     const server = getMeshPeer()!;
     expect(
-      server.status().subscriptions.filter((s) => s.sub.entityId === SCENE)
+      server.status().subscriptions.filter((s) => s.sub.root?.id === SCENE)
     ).toEqual([]);
 
     // The author connects, holding the scene and still granting it.
     const author = attach(AUTHOR);
     const authorNodes = author.peer.collection<Dto>('scene_node');
     for (const d of sceneDocs()) authorNodes.create(d);
-    for (const g of collabSceneGrants(server.id, SCENE))
-      author.peer.grants.grant(g);
+    author.peer.grants.grant(collabSceneGrant(server.id, SCENE));
     const tab = attach(makeClientParticipantId(server.id, 'tab'));
     const tabNodes = tab.peer.collection<Dto>('scene_node');
     subscribeAll(tab.peer);
@@ -333,8 +335,7 @@ describe('deleting a collab scene through the mesh', () => {
     const author = attach(AUTHOR, atServer);
     const authorNodes = author.peer.collection<Dto>('scene_node');
     for (const d of sceneDocs()) authorNodes.create(d);
-    for (const g of collabSceneGrants(getMeshPeer()!.id, SCENE))
-      author.peer.grants.grant(g);
+    author.peer.grants.grant(collabSceneGrant(getMeshPeer()!.id, SCENE));
     await author.flush();
     syncCollabLinks(getMeshPeer()!); // the mounted side subscribes
     await author.flush();
@@ -352,7 +353,7 @@ describe('deleting a collab scene through the mesh', () => {
     expect(
       getMeshPeer()!
         .status()
-        .subscriptions.filter((s) => s.sub.entityId === SCENE)
+        .subscriptions.filter((s) => s.sub.root?.id === SCENE)
     ).toEqual([]);
   });
 
@@ -371,17 +372,15 @@ describe('deleting a collab scene through the mesh', () => {
     await mounter.flush();
     const mounted = mounter.peer.collection<Dto>('scene_node');
     void mounter.peer.subscribe({
-      entityRtype: '*',
-      entityId: sceneId,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: sceneId },
+      types: SCENE_TREE_TYPES,
     });
     await mounter.flush();
     expect(mounted.get(sceneId)).toBeTruthy();
     const grantsTo = () =>
       server.grants
         .list()
-        .filter((g) => g.grantee === peerId && g.entityId === sceneId);
+        .filter((g) => g.grantee === peerId && g.root.id === sceneId);
     return { sceneId, peerId, server, mounter, mounted, grantsTo };
   }
 
@@ -395,7 +394,7 @@ describe('deleting a collab scene through the mesh', () => {
 
     expect(mounted.get(sceneId)).toBeUndefined();
     expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
-    expect(grantsTo()).toHaveLength(2);
+    expect(grantsTo()).toHaveLength(1);
   });
 
   it('a peer that mounts our scene may delete inside it but not the scene', async () => {
@@ -432,7 +431,7 @@ describe('deleting a collab scene through the mesh', () => {
       ])
     ).toEqual([[sceneId, 'scene', true]]);
     const stored = grantsForRequester(peerId).find(
-      (g) => g.entityId === sceneId
+      (g) => g.root.id === sceneId
     );
     expect(stored?.rights).toEqual({
       read: true,
@@ -467,6 +466,6 @@ describe('deleting a collab scene through the mesh', () => {
     expect(rowIds(sceneId)).toContain(sceneId);
     expect(mounted.get(sceneId)).toBeTruthy();
     expect(links(sceneId)).toEqual([{ peer_id: peerId, role: 'author' }]);
-    expect(grantsTo()).toHaveLength(2);
+    expect(grantsTo()).toHaveLength(1);
   });
 });

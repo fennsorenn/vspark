@@ -34,20 +34,18 @@ export function initMeshPluginCatalog(peer: MeshPeer): void {
   _home = peer.id;
   for (const rtype of [PLUGIN_CATALOG_RTYPE, PLUGIN_STATUS_RTYPE])
     peer.grants.grant({
+      id: 'tabs:' + rtype,
       grantee: peer.id,
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'home', id: peer.id },
+      types: [rtype],
       rights: { read: true },
     });
   // Our tabs may send commands (a request is a write on the control channel).
   peer.grants.grant({
+    id: 'tabs:' + PLUGIN_COMMAND_RTYPE,
     grantee: peer.id,
-    entityRtype: PLUGIN_COMMAND_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [PLUGIN_COMMAND_RTYPE],
     rights: { read: true, create: true, update: true },
   });
   const commands = _commands;

@@ -31,11 +31,10 @@ export function initRuntimeVariables(peer: MeshPeer): void {
   peer.grants.grant({
     // Our tabs read them, and write them too: a widget's Start / Pause
     // buttons put the timer state, and the nodes holding it react.
+    id: 'tabs:' + RUNTIME_VARIABLE_RTYPE,
     grantee: peer.id,
-    entityRtype: RUNTIME_VARIABLE_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [RUNTIME_VARIABLE_RTYPE],
     rights: { read: true, create: true, update: true, delete: true },
   });
 }

@@ -33,8 +33,6 @@ export type {
   WriteOutcome,
 } from './collection.js';
 export { ChannelRegistry, BUILTIN_CHANNELS } from './channels.js';
-export { projectOp, projectValue, readScope } from './grants.js';
-export type { ReadScope } from './grants.js';
 export type { ChannelProps } from './channels.js';
 export { Replica } from './replica.js';
 export type { AppliedChange, ApplyMeta, DocState } from './replica.js';
@@ -53,6 +51,7 @@ export type {
   BlobGetMsg,
   BlobMoreMsg,
   VersionMsg,
+  DeliveredGrant,
   DocOp,
   MeshMessage,
   OpEnvelope,
@@ -97,6 +96,9 @@ export { deepEqual, flattenToLeaves, getPath, setPath } from './paths.js';
 export {
   compareHLC,
   type Grant,
+  type GrantInput,
   type HLC,
+  type NodeRef,
+  type Rights,
   type Subscription,
 } from '@vspark/shared/sync';

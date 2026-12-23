@@ -1,6 +1,6 @@
 /**
  * Owner-side share grants (`shares`) + the snapshot gatherer for a shared
- * object's scene-node subtree. A grant says "peer X (or '*') may subscribe to my
+ * object's scene-node subtree. A grant says "peer X (or its server) may subscribe to my
  * object O". See dev-notes/plans/multiplayer-phase5.md.
  */
 import { getDb } from '../db/index.js';
@@ -29,8 +29,8 @@ export interface ShareGrant {
   createdAt: string;
 }
 
-// Object sharing is now expressed as grants (entity = the shared scene_node +
-// its subtree, read). These wrappers keep the existing call sites + the
+// Object sharing is expressed as grants (root = the shared scene_node, which
+// covers its subtree; read). These wrappers keep the existing call sites + the
 // shareKind concept while delegating to the generalized grant store. See
 // dev-notes/plans/permissioned-sync-mesh.md.
 
@@ -40,10 +40,12 @@ function isSceneRoot(id: string): boolean {
     .get(id);
 }
 
-/** A scene/object share = a read grant on the scene_node entity + its subtree.
- *  `canWrite` additionally grants update/create/delete (the Phase 6 write tier) —
- *  a single "can edit" toggle covers all three structural rights. On a scene
- *  root (a collab offer) it grants update only. */
+/** A scene/object share = a read grant rooted at the scene_node (it covers the
+ *  node and its subtree). `canWrite` additionally grants update/create/delete
+ *  (the Phase 6 write tier) — a single "can edit" toggle covers all three
+ *  structural rights; delete never covers the root itself (rights rule), so
+ *  it applies inside the object. On a scene root (a collab offer) it grants
+ *  update only. */
 export function addShare(
   _shareKind: ShareKind,
   objectId: string,
@@ -60,27 +62,24 @@ export function addShare(
     create: structural,
     delete: structural,
   };
-  addGrant({
+  const rowId = addGrant({
     grantee: granteePeerId,
-    entityRtype: 'scene_node',
-    entityId: objectId,
-    includeDescendants: true,
-    pathPrefix: '',
+    root: { rtype: 'scene_node', id: objectId },
     rights,
   });
   // Mesh mirror: admits the grantee's one-way placed-object subscription
   // (the document plane of "place" rides the mesh — §9 step D).
-  mirrorShareGrant(granteePeerId, objectId, rights);
+  mirrorShareGrant(granteePeerId, objectId, rights, undefined, rowId);
 }
 
 export function removeShare(objectId: string, granteePeerId: string): void {
-  removeGrant(granteePeerId, 'scene_node', objectId);
+  removeGrant(granteePeerId, { rtype: 'scene_node', id: objectId });
   dropShareGrant(granteePeerId, objectId); // evicts their mesh subscription
 }
 
 /** Grantees for an object (for the "Share with" UI checkmarks). */
 export function listObjectGrantees(objectId: string): string[] {
-  return grantsForEntity('scene_node', objectId)
+  return grantsForEntity({ rtype: 'scene_node', id: objectId })
     .filter((g) => g.rights.read)
     .map((g) => g.grantee);
 }
@@ -99,10 +98,10 @@ export interface SharedByMe {
 export function listSharedByMe(): SharedByMe[] {
   const byObject = new Map<string, Set<string>>();
   for (const g of listAllGrants()) {
-    if (g.entityRtype !== 'scene_node' || !g.rights.read) continue;
-    const set = byObject.get(g.entityId) ?? new Set<string>();
+    if (g.root.rtype !== 'scene_node' || !g.rights.read) continue;
+    const set = byObject.get(g.root.id) ?? new Set<string>();
     set.add(g.grantee);
-    byObject.set(g.entityId, set);
+    byObject.set(g.root.id, set);
   }
   const db = getDb();
   const soundsFor = new Map<string, string[]>();
@@ -135,14 +134,14 @@ export function listSharedByMe(): SharedByMe[] {
   return out;
 }
 
-/** Everything granted to a peer (peer-specific + '*'), for advertise. */
+/** Everything granted to a peer (peer-specific + its server's), for advertise. */
 export function listSharesForPeer(peerId: string): ShareGrant[] {
   const grants = grantsForRequester(peerId).filter(
-    (g) => g.rights.read && g.entityRtype === 'scene_node'
+    (g) => g.rights.read && g.root.rtype === 'scene_node'
   );
   // One batched lookup: the PreparedStatement wrapper finalizes after a single
   // use, so a per-grant `.get()` on a shared statement throws on the 2nd grant.
-  const ids = grants.map((g) => g.entityId);
+  const ids = grants.map((g) => g.root.id);
   const sceneIds = new Set(
     ids.length > 0
       ? (
@@ -156,11 +155,11 @@ export function listSharesForPeer(peerId: string): ShareGrant[] {
       : []
   );
   return grants.map((g) => ({
-    id: `${g.grantee}:${g.entityId}`,
+    id: `${g.grantee}:${g.root.id}`,
     // A grant on a scene root is a collaborative-scene offer (mount), not an
     // object projection (place) — the receiver UI branches on this.
-    shareKind: (sceneIds.has(g.entityId) ? 'scene' : 'object') as ShareKind,
-    objectId: g.entityId,
+    shareKind: (sceneIds.has(g.root.id) ? 'scene' : 'object') as ShareKind,
+    objectId: g.root.id,
     granteePeerId: g.grantee,
     canWrite: !!g.rights.update,
     createdAt: '',
@@ -168,10 +167,11 @@ export function listSharesForPeer(peerId: string): ShareGrant[] {
 }
 
 export function isSharedWith(objectId: string, peerId: string): boolean {
-  // Exact-entity read grant on the object root (covers peer-specific + '*').
+  // A read grant at or above the object (peer-specific, its server's, or
+  // everyone's: '*').
   return canAccess(
     peerId,
-    `scene_node:${objectId}`,
+    { rtype: 'scene_node', id: objectId },
     'read',
     containmentIndex.isDescendant
   );

@@ -3,10 +3,11 @@
  * plans/mesh-store-surface.md step 2).
  *
  * A collab link (collab_scenes row) is shared ONE way. The author grants the
- * mounting peer (entityRtype '*' — covers nodes, clips, effects, behaviors via
- * cross-type containment) read + update on the scene root and everything in
- * it, and create + delete on everything INSIDE it but not on the root
- * ({@link collabSceneGrants}); the mounting peer subscribes to the scene.
+ * mounting peer one grant rooted at the scene, over `SCENE_TREE_TYPES` (nodes,
+ * clips, effects, behaviors ... below the scene), with read, update, create
+ * and delete ({@link collabSceneGrant}). The rights rule keeps the root out of
+ * delete, so the peer may edit the scene root and do anything inside the
+ * scene, but not delete the scene; the mounting peer subscribes to the scene.
  * Deleting a mounted scene is a local removal on the mounted side (see
  * `scene_node` beforeTx in ./index.ts), so the author is never asked to
  * delete the root, and refuses it when an older peer asks anyway. The author decides every write to it: the
@@ -21,7 +22,8 @@
  * the legacy `_collab_reconcile`. The legacy snapshot/mount path is kept ONLY
  * for the initial mount (asset transfer + path rewriting ride it).
  */
-import type { Grant, MeshPeer } from '@vspark/mesh';
+import type { GrantInput, MeshPeer } from '@vspark/mesh';
+import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import {
   collabPeersForScene,
   listAllCollabScenes,
@@ -33,25 +35,22 @@ import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 /** What one collab link lets its peer do on the scene. **Decided** (user,
  *  2026-12-22, audit P#1): full rights inside the scene, only read + update
  *  on the scene root — deleting a mounted scene removes it from the
- *  collaborator's project only. */
-export function collabSceneGrants(
+ *  collaborator's project only. One grant expresses both: delete never
+ *  covers a grant's root. */
+export function collabSceneGrant(
   granteePeerId: string,
   sceneId: string
-): Grant[] {
-  const scope = {
+): GrantInput {
+  return {
+    id: `collab:${granteePeerId}:${sceneId}`,
     grantee: granteePeerId,
-    entityRtype: '*',
-    entityId: sceneId,
-    includeDescendants: true,
-    pathPrefix: '',
+    root: { rtype: 'scene_node', id: sceneId },
+    types: SCENE_TREE_TYPES,
+    rights: { read: true, update: true, create: true, delete: true },
   };
-  return [
-    { ...scope, rights: { read: true, update: true } },
-    { ...scope, descendantsOnly: true, rights: { create: true, delete: true } },
-  ];
 }
 
-const granted = new Map<string, string[]>(); // `${peerId}:${sceneId}` → grant ids
+const granted = new Map<string, string>(); // `${peerId}:${sceneId}` → grant id
 /** Mounted scenes: what ends each one's subscription — also while it still
  *  waits for the author (offline), so a snapshot that comes later is not
  *  applied to a scene removed here. */
@@ -65,10 +64,7 @@ export function grantCollabScene(
 ): void {
   const key = `${granteePeerId}:${sceneId}`;
   if (granted.has(key)) return;
-  granted.set(
-    key,
-    collabSceneGrants(granteePeerId, sceneId).map((g) => peer.grants.grant(g))
-  );
+  granted.set(key, peer.grants.grant(collabSceneGrant(granteePeerId, sceneId)));
   // The peer may lack a plugin this scene uses: let it read our plugins' names.
   holdPluginNameGrant(peer, granteePeerId, `collab:${sceneId}`);
 }
@@ -84,15 +80,57 @@ function subscribeCollabScene(
   if (subs.has(key)) return;
   const stop = new AbortController();
   void peer.subscribe(
-    {
-      entityRtype: '*',
-      entityId: sceneId,
-      includeDescendants: true,
-      pathPrefix: '',
-    },
+    { root: { rtype: 'scene_node', id: sceneId }, types: SCENE_TREE_TYPES },
     { signal: stop.signal }
   );
+  letTabsRemoveMountedScene(peer, remotePeerId, sceneId, stop.signal);
   subs.set(key, stop);
+}
+
+/** Mounting peer: let our tabs delete the root of a scene we mounted, which
+ *  `beforeTx` (./index.ts) turns into a local eviction. The author's grant
+ *  reaches our tabs through the mesh's `via:` grant, which (like the
+ *  author's) never covers the scene root, and our tab grants are rooted at
+ *  our home, which the mounted scene does not hang under: its documents name
+ *  the author's project. So a delete-only grant on scene nodes is rooted at
+ *  the scene's parent (that project) while the replica holds the scene, and
+ *  follows the scene's parent when it changes. It goes with the
+ *  subscription (`signal`). */
+function letTabsRemoveMountedScene(
+  peer: MeshPeer,
+  remotePeerId: string,
+  sceneId: string,
+  signal: AbortSignal
+): void {
+  const id = `mounted:${remotePeerId}:${sceneId}`;
+  let root: string | undefined;
+  const follow = (doc: { projectId?: unknown } | undefined): void => {
+    const parent =
+      typeof doc?.projectId === 'string' && doc.projectId
+        ? doc.projectId
+        : undefined;
+    if (parent === root) return;
+    root = parent;
+    if (!parent) peer.grants.revoke(id);
+    else
+      peer.grants.grant({
+        id,
+        grantee: peer.id,
+        root: { rtype: 'project', id: parent },
+        types: ['scene_node'],
+        rights: { delete: true },
+      });
+  };
+  const nodes = peer.collection<{ id: string; projectId?: unknown }>(
+    'scene_node'
+  );
+  follow(nodes.get(sceneId));
+  const off = nodes.observe(sceneId, (c) => follow(c.doc));
+  signal.addEventListener('abort', () => {
+    off();
+    if (root) peer.grants.revoke(id);
+    root = undefined;
+  });
 }
 
 /** Tear down one collab link's mesh state: revoke our grant to the peer (which
@@ -106,9 +144,9 @@ export function teardownCollabScene(
   sceneId: string
 ): void {
   const key = `${remotePeerId}:${sceneId}`;
-  const gids = granted.get(key);
-  if (gids) {
-    for (const gid of gids) peer.grants.revoke(gid);
+  const gid = granted.get(key);
+  if (gid) {
+    peer.grants.revoke(gid);
     granted.delete(key);
     releasePluginNameGrant(peer, remotePeerId, `collab:${sceneId}`);
   }

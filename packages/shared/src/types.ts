@@ -968,7 +968,9 @@ export interface PluginContributes {
 export interface PluginDoc {
   /** `${serverPeerId}:${pluginId}`. */
   id: string;
-  /** Localized names (`{ en, de, … }`). The only field remote peers read. */
+  /** Localized names (`{ en, de, … }`). Remote peers do not read this
+   *  document: they read the same names from the `plugin_name` document
+   *  ({@link PluginNameDoc}). */
   name: Record<string, string>;
   pluginId: string;
   server: string;
@@ -1002,6 +1004,26 @@ export function splitPluginDocId(id: string): {
   return i < 0
     ? { server: '', pluginId: id }
     : { server: id.slice(0, i), pluginId: id.slice(i + 1) };
+}
+
+/** A `plugin_name` mesh document: a loaded plugin's localized names, split
+ *  off its `plugin` document so peers a server shares content with can read
+ *  the names (to say which plugin a node or object they cannot run needs)
+ *  without the rest. Written by the server that loaded the plugin, alongside
+ *  the `plugin` document. Id {@link pluginNameId}. */
+export interface PluginNameDoc {
+  id: string;
+  /** Peer id of the server that loaded the plugin. */
+  server: string;
+  pluginId: string;
+  /** Localized names (`{ en, de, … }`). */
+  name: Record<string, string>;
+}
+
+/** The id of a `plugin_name` document. It differs from the `plugin`
+ *  document's id because the containment index is keyed by id across types. */
+export function pluginNameId(server: string, pluginId: string): string {
+  return 'pn:' + server + ':' + pluginId;
 }
 
 /** A `plugin_account` mesh document. Tokens are not part of it. For an
@@ -1202,7 +1224,10 @@ export type PluginCommand =
 /** A `plugin_command` document as a tab sends it: the command, its request
  *  id, and `home`, the receiving server's peer id (the request hangs off that
  *  server's home). */
-export type PluginCommandRequest = PluginCommand & { id: string; home?: string };
+export type PluginCommandRequest = PluginCommand & {
+  id: string;
+  home?: string;
+};
 
 /**
  * A request on the `theme_file` collection (control channel): pack a theme

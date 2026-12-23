@@ -92,6 +92,7 @@ import m069 from './migrations/069_wire_mocap_sources.js';
 import m070 from './migrations/070_light_aim.js';
 import m071 from './migrations/071_scheduled_animation_cycle.js';
 import m072 from './migrations/072_collab_scene_root_rights.js';
+import m073 from './migrations/073_grants_rooted.js';
 
 const { Database } = nodeSqliteWasm as unknown as {
   Database: typeof DatabaseType;
@@ -187,6 +188,7 @@ const MIGRATIONS: Migration[] = [
   { name: '070_light_aim.ts', run: m070 },
   { name: '071_scheduled_animation_cycle.sql', sql: m071 },
   { name: '072_collab_scene_root_rights.sql', sql: m072 },
+  { name: '073_grants_rooted.sql', sql: m073 },
 ];
 
 // Thin wrapper so call sites can use .run(a, b, c) spread syntax.

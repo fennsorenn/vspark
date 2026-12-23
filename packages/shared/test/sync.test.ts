@@ -11,8 +11,8 @@ import {
   makeKey,
   parseKey,
   keyMatches,
-  pathCovers,
   grantAllows,
+  grantNarrows,
   evaluateAccess,
   granteeCandidates,
   grantCoversSubscription,
@@ -108,176 +108,214 @@ describe('addressing', () => {
 });
 
 describe('grants', () => {
-  const noDesc: IsDescendant = () => false;
+  // Tree: home H ⊃ scene S ⊃ node N ⊃ behavior B; X sits elsewhere.
+  const parents: Record<string, string> = { S: 'H', N: 'S', B: 'N' };
+  const isDesc: IsDescendant = (_rt, child, anc) => {
+    for (let cur = parents[child]; cur; cur = parents[cur])
+      if (cur === anc) return true;
+    return false;
+  };
   const grant = (over: Partial<Grant> = {}): Grant => ({
-    grantee: '*',
-    entityRtype: 'scene_node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    id: 'g1',
+    issuer: 'srv',
+    grantee: 'peer',
+    root: { rtype: 'scene_node', id: 'S' },
+    types: ['scene_node', 'behavior'],
     rights: { read: true },
     ...over,
   });
+  const at = (id: string, rtype = 'scene_node') => ({ rtype, id });
+  const RUCD = { read: true, update: true, create: true, delete: true };
 
-  it('pathCovers: empty covers all; exact and prefix-with-dot', () => {
-    expect(pathCovers('', 'position.x')).toBe(true);
-    expect(pathCovers('position', 'position')).toBe(true);
-    expect(pathCovers('position', 'position.x')).toBe(true);
-    expect(pathCovers('position', 'positionX')).toBe(false);
+  it('read and update cover the root and below', () => {
+    const g = grant({ rights: { read: true, update: true } });
+    for (const need of ['read', 'update'] as const) {
+      expect(grantAllows(g, at('S'), need, isDesc)).toBe(true);
+      expect(grantAllows(g, at('N'), need, isDesc)).toBe(true);
+      expect(grantAllows(g, at('B', 'behavior'), need, isDesc)).toBe(true);
+      expect(grantAllows(g, at('H'), need, isDesc)).toBe(false);
+      expect(grantAllows(g, at('X'), need, isDesc)).toBe(false);
+    }
   });
 
-  it('grantAllows checks right, rtype, entity, then path', () => {
-    const g = grant();
-    expect(grantAllows(g, 'scene_node:a:position.x', 'read', noDesc)).toBe(
-      true
-    );
-    // missing right
-    expect(grantAllows(g, 'scene_node:a:position.x', 'update', noDesc)).toBe(
-      false
-    );
-    // wrong rtype
-    expect(grantAllows(g, 'override:a', 'read', noDesc)).toBe(false);
+  it('create covers below the root (a placed new document), never the root', () => {
+    const g = grant({ rights: RUCD });
+    expect(grantAllows(g, at('N'), 'create', isDesc)).toBe(true);
+    expect(grantAllows(g, at('S'), 'create', isDesc)).toBe(false);
+    expect(grantAllows(g, at('X'), 'create', isDesc)).toBe(false);
   });
 
-  it('entity id match + descendants axis', () => {
-    const isDesc: IsDescendant = (_rt, child, anc) =>
-      child === 'kid' && anc === 'parent';
-    const exact = grant({ entityId: 'a' });
-    expect(grantAllows(exact, 'scene_node:a', 'read', noDesc)).toBe(true);
-    expect(grantAllows(exact, 'scene_node:b', 'read', noDesc)).toBe(false);
-
-    const subtree = grant({ entityId: 'parent', includeDescendants: true });
-    expect(grantAllows(subtree, 'scene_node:kid', 'read', isDesc)).toBe(true);
-    expect(grantAllows(subtree, 'scene_node:other', 'read', isDesc)).toBe(
-      false
-    );
-  });
-
-  it('create/delete are structural (path-independent)', () => {
-    const g = grant({
-      pathPrefix: 'position',
-      rights: { create: true, delete: true },
+  it('create with a parentId: children of the root and below', () => {
+    const g = grant({ rights: RUCD });
+    const child = (parentId: string | null) => ({
+      rtype: 'scene_node',
+      id: 'new',
+      parentId,
     });
-    expect(grantAllows(g, 'scene_node:a:anything.else', 'create', noDesc)).toBe(
-      true
+    expect(grantAllows(g, child('S'), 'create', isDesc)).toBe(true);
+    expect(grantAllows(g, child('N'), 'create', isDesc)).toBe(true);
+    expect(grantAllows(g, child('H'), 'create', isDesc)).toBe(false);
+    expect(grantAllows(g, child(null), 'create', isDesc)).toBe(false);
+  });
+
+  it('delete covers below the root, never the root', () => {
+    const g = grant({ rights: RUCD });
+    expect(grantAllows(g, at('N'), 'delete', isDesc)).toBe(true);
+    expect(grantAllows(g, at('B', 'behavior'), 'delete', isDesc)).toBe(true);
+    expect(grantAllows(g, at('S'), 'delete', isDesc)).toBe(false);
+  });
+
+  it('the types list filters, the root included', () => {
+    const g = grant({ types: ['behavior'], rights: RUCD });
+    expect(grantAllows(g, at('S'), 'read', isDesc)).toBe(false);
+    expect(grantAllows(g, at('N'), 'update', isDesc)).toBe(false);
+    expect(grantAllows(g, at('B', 'behavior'), 'update', isDesc)).toBe(true);
+    // A missing right never passes.
+    expect(grantAllows(grant(), at('N'), 'update', isDesc)).toBe(false);
+  });
+
+  it('a document sharing the root id counts as at the root', () => {
+    const g = grant({ types: ['node_stream'], rights: RUCD });
+    expect(grantAllows(g, at('S', 'node_stream'), 'read', isDesc)).toBe(true);
+    expect(grantAllows(g, at('S', 'node_stream'), 'update', isDesc)).toBe(true);
+    expect(grantAllows(g, at('S', 'node_stream'), 'delete', isDesc)).toBe(
+      false
     );
-    expect(grantAllows(g, 'scene_node:a', 'delete', noDesc)).toBe(true);
   });
 
   it('evaluateAccess unions grants', () => {
     const grants = [
-      grant({ rights: { read: true }, pathPrefix: 'position' }),
-      grant({ rights: { update: true }, pathPrefix: 'rotation' }),
+      grant({ rights: { read: true } }),
+      grant({ id: 'g2', root: at('N'), rights: { update: true } }),
     ];
-    expect(
-      evaluateAccess(grants, 'scene_node:a:rotation.x', 'update', noDesc)
-    ).toBe(true);
-    expect(
-      evaluateAccess(grants, 'scene_node:a:scale.x', 'update', noDesc)
-    ).toBe(false);
+    expect(evaluateAccess(grants, at('B', 'behavior'), 'update', isDesc)).toBe(
+      true
+    );
+    expect(evaluateAccess(grants, at('S'), 'update', isDesc)).toBe(false);
+    expect(evaluateAccess(grants, at('S'), 'read', isDesc)).toBe(true);
   });
 
-  it('granteeCandidates: self+star for servers, +server for clients', () => {
+  it("granteeCandidates: self for servers, +server for clients, and '*'", () => {
     expect(granteeCandidates('srv')).toEqual(['srv', '*']);
     expect(granteeCandidates('srv#tab')).toEqual(['srv#tab', 'srv', '*']);
+  });
+
+  it('grantNarrows: names the parent, root at or below, subsets', () => {
+    const parent = grant({ id: 'p', rights: { read: true, update: true } });
+    const child = (over: Partial<Grant>): Grant =>
+      grant({
+        id: 'c',
+        issuer: 'peer',
+        grantee: 'peer',
+        narrows: 'p',
+        ...over,
+      });
+    expect(grantNarrows(child({}), parent, isDesc)).toBe(true);
+    expect(grantNarrows(child({ root: at('N') }), parent, isDesc)).toBe(true);
+    expect(grantNarrows(child({ types: ['behavior'] }), parent, isDesc)).toBe(
+      true
+    );
+    // Wrong parent id, a root above or beside, more types, more rights.
+    expect(grantNarrows(child({ narrows: 'q' }), parent, isDesc)).toBe(false);
+    expect(grantNarrows(child({ root: at('H') }), parent, isDesc)).toBe(false);
+    expect(grantNarrows(child({ root: at('X') }), parent, isDesc)).toBe(false);
+    expect(
+      grantNarrows(child({ types: ['scene_node', 'logic'] }), parent, isDesc)
+    ).toBe(false);
+    expect(
+      grantNarrows(
+        child({ rights: { read: true, delete: true } }),
+        parent,
+        isDesc
+      )
+    ).toBe(false);
+    // A right set to false is no right.
+    expect(
+      grantNarrows(
+        child({ rights: { read: true, delete: false } }),
+        parent,
+        isDesc
+      )
+    ).toBe(true);
   });
 });
 
 describe('subscriptions', () => {
-  const noDesc: IsDescendant = () => false;
+  const parents: Record<string, string> = { S: 'H', N: 'S' };
+  const isDesc: IsDescendant = (_rt, child, anc) => {
+    for (let cur = parents[child]; cur; cur = parents[cur])
+      if (cur === anc) return true;
+    return false;
+  };
   const grant = (over: Partial<Grant> = {}): Grant => ({
-    grantee: '*',
-    entityRtype: 'scene_node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    id: 'g',
+    issuer: 'srv',
+    grantee: 'peer',
+    root: { rtype: 'scene_node', id: 'S' },
+    types: ['scene_node'],
     rights: { read: true },
     ...over,
   });
-  const sub = (over: Partial<Subscription> = {}): Subscription => ({
-    entityRtype: 'scene_node',
-    entityId: 'a',
-    includeDescendants: false,
-    pathPrefix: '',
-    ...over,
+
+  it('subscriptionMatches: types, and the root and below when given', () => {
+    const all: Subscription = { types: ['scene_node'] };
+    expect(subscriptionMatches(all, 'scene_node', 'X', isDesc)).toBe(true);
+    expect(subscriptionMatches(all, 'behavior', 'X', isDesc)).toBe(false);
+    const rooted: Subscription = {
+      types: ['scene_node'],
+      root: { rtype: 'scene_node', id: 'S' },
+    };
+    expect(subscriptionMatches(rooted, 'scene_node', 'S', isDesc)).toBe(true);
+    expect(subscriptionMatches(rooted, 'scene_node', 'N', isDesc)).toBe(true);
+    expect(subscriptionMatches(rooted, 'scene_node', 'H', isDesc)).toBe(false);
   });
 
-  it('descendantsOnly covers what is below the entity, not the entity', () => {
-    const isDesc: IsDescendant = (_rt, child, anc) =>
-      (child === 'kid' || child === 'parent') && anc === 'parent';
-    const inside = grant({
-      entityId: 'parent',
-      includeDescendants: true,
-      descendantsOnly: true,
-      rights: { delete: true, read: true },
+  it('grantCoversSubscription: read, types subset, root at or below', () => {
+    const sub = (id: string, types = ['scene_node']): Subscription => ({
+      types,
+      root: { rtype: 'scene_node', id },
     });
-    expect(grantAllows(inside, 'scene_node:kid', 'delete', isDesc)).toBe(true);
-    expect(grantAllows(inside, 'scene_node:parent', 'delete', isDesc)).toBe(
-      false
-    );
-    // Only meaningful with includeDescendants: alone it is the exact entity.
-    const exact = grant({ entityId: 'parent', descendantsOnly: true });
-    expect(grantAllows(exact, 'scene_node:parent', 'read', isDesc)).toBe(true);
-    // A subscription to the entity itself isn't covered; one below it is.
+    expect(grantCoversSubscription(grant(), sub('S'), isDesc)).toBe(true);
+    expect(grantCoversSubscription(grant(), sub('N'), isDesc)).toBe(true);
+    expect(grantCoversSubscription(grant(), sub('H'), isDesc)).toBe(false);
     expect(
       grantCoversSubscription(
-        inside,
-        sub({ entityId: 'parent', includeDescendants: true }),
+        grant(),
+        sub('S', ['scene_node', 'logic']),
         isDesc
       )
     ).toBe(false);
     expect(
-      grantCoversSubscription(inside, sub({ entityId: 'kid' }), isDesc)
-    ).toBe(true);
-  });
-
-  it('grantCoversSubscription requires read + entity + path containment', () => {
-    expect(grantCoversSubscription(grant(), sub(), noDesc)).toBe(true);
-    // no read right
-    expect(
       grantCoversSubscription(
         grant({ rights: { update: true } }),
-        sub(),
-        noDesc
+        sub('S'),
+        isDesc
       )
     ).toBe(false);
-    // sub asks for descendants but grant is exact-only
+    // Without a root a subscription is never fully covered.
     expect(
-      grantCoversSubscription(
-        grant({ entityId: 'a' }),
-        sub({ includeDescendants: true }),
-        noDesc
-      )
+      grantCoversSubscription(grant(), { types: ['scene_node'] }, isDesc)
     ).toBe(false);
-  });
-
-  it('subscriptionMatches treats the sub as a read grant', () => {
-    expect(subscriptionMatches(sub(), 'scene_node:a:position.x', noDesc)).toBe(
-      true
-    );
-    expect(subscriptionMatches(sub(), 'scene_node:b', noDesc)).toBe(false);
   });
 });
 
 describe('SubscriptionHub', () => {
   const noDesc: IsDescendant = () => false;
-  const readAll: Grant = {
-    grantee: '*',
-    entityRtype: '*',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+  const readAt = (id: string): Grant => ({
+    id: 'g-' + id,
+    issuer: 'srv',
+    grantee: 'peer',
+    root: { rtype: 'scene_node', id },
+    types: ['scene_node'],
     rights: { read: true },
-  };
+  });
   const sub = (id: string): Subscription => ({
-    entityRtype: 'scene_node',
-    entityId: id,
-    includeDescendants: false,
-    pathPrefix: '',
+    types: ['scene_node'],
+    root: { rtype: 'scene_node', id },
   });
 
   it('admits covered subscriptions, rejects uncovered, routes by interest', () => {
-    let grants: Grant[] = [readAll];
+    let grants: Grant[] = [readAt('a'), readAt('b')];
     const hub = new SubscriptionHub(() => grants, noDesc);
 
     expect(hub.subscribe('p1', sub('a'))).toBe(true);
@@ -287,7 +325,7 @@ describe('SubscriptionHub', () => {
     // No grants → rejected.
     grants = [];
     expect(hub.subscribe('p2', sub('b'))).toBe(false);
-    grants = [readAll];
+    grants = [readAt('a'), readAt('b')];
 
     hub.subscribe('p2', sub('b'));
     expect(hub.route('scene_node:a:position.x')).toEqual(['p1']);
@@ -297,11 +335,11 @@ describe('SubscriptionHub', () => {
   });
 
   it('unsubscribe and removeParticipant prune state', () => {
-    const hub = new SubscriptionHub(() => [readAll], noDesc);
+    const hub = new SubscriptionHub(() => [readAt('a'), readAt('b')], noDesc);
     hub.subscribe('p1', sub('a'));
     hub.subscribe('p1', sub('b'));
     hub.unsubscribe('p1', sub('a'));
-    expect(hub.subscriptionsOf('p1').map((s) => s.entityId)).toEqual(['b']);
+    expect(hub.subscriptionsOf('p1').map((s) => s.root?.id)).toEqual(['b']);
     hub.unsubscribe('p1', sub('b'));
     expect(hub.participants()).toEqual([]);
     hub.unsubscribe('ghost', sub('x')); // no-op
@@ -311,7 +349,7 @@ describe('SubscriptionHub', () => {
   });
 
   it('revalidate evicts subscriptions whose covering grant was revoked', () => {
-    let grants: Grant[] = [readAll];
+    let grants: Grant[] = [readAt('a')];
     const hub = new SubscriptionHub(() => grants, noDesc);
     hub.subscribe('p1', sub('a'));
     expect(hub.revalidate('p1')).toEqual([]); // still covered

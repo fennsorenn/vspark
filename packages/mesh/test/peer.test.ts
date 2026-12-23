@@ -8,6 +8,7 @@ import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { Collection } from '../src/collection.js';
 import type { AppliedChange } from '../src/replica.js';
+import { home, RUCD } from './grantShapes.js';
 
 interface Node {
   id: string;
@@ -45,7 +46,7 @@ function rig(opts?: {
     ackTimeoutMs: 60,
   });
   const parent = (n: Node) =>
-    n.parentId ? { rtype: 'node', id: n.parentId } : null;
+    n.parentId ? { rtype: 'node', id: n.parentId } : home('A');
   const na = a.collection<Node>('node', {
     parent,
     authority: 'self',
@@ -61,11 +62,9 @@ function rig(opts?: {
 
   a.grants.grant({
     grantee: 'B',
-    entityRtype: 'node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-    rights: { read: true, update: true, create: true, delete: true },
+    root: home('A'),
+    types: ['node'],
+    rights: RUCD,
   });
 
   return {
@@ -80,13 +79,7 @@ function rig(opts?: {
   };
 }
 
-const subAll = (channels?: string[]) => ({
-  entityRtype: 'node',
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-  channels,
-});
+const subAll = (channels?: string[]) => ({ types: ['node'], channels });
 
 describe('mesh peer pair', () => {
   it('subscribe delivers a snapshot, then live ops', async () => {
@@ -298,17 +291,15 @@ describe('one-way place (read grant + subscribe, no write rights)', () => {
     const o = createMeshPeer({ identity: { peerId: 'O' }, transports: [lb.a] });
     const r = createMeshPeer({ identity: { peerId: 'R' }, transports: [lb.b] });
     const parent = (n: Node) =>
-      n.parentId ? { rtype: 'node', id: n.parentId } : null;
+      n.parentId ? { rtype: 'node', id: n.parentId } : home('O');
     const no = o.collection<Node>('node', { parent, authority: 'self' });
     const nr = r.collection<Node>('node', { parent, authority: 'self' });
     no.create({ id: 'obj', name: 'avatar', parentId: null });
     no.create({ id: 'limb', name: 'arm', parentId: 'obj' });
     o.grants.grant({
       grantee: 'R',
-      entityRtype: '*',
-      entityId: 'obj',
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'node', id: 'obj' },
+      types: ['node', 'stream'],
       rights: { read: true },
     });
     return { o, r, no, nr, flush: lb.flush };
@@ -317,10 +308,8 @@ describe('one-way place (read grant + subscribe, no write rights)', () => {
   it("owner's docs + live edits flow; the receiver's writes never reach back", async () => {
     const t = placeRig();
     await t.r.subscribe({
-      entityRtype: '*',
-      entityId: 'obj',
-      includeDescendants: true,
-      pathPrefix: '',
+      types: ['node', 'stream'],
+      root: { rtype: 'node', id: 'obj' },
     });
     expect(t.nr.get('limb')?.name).toBe('arm'); // snapshot
 
@@ -343,7 +332,7 @@ describe('pure-stream collections (preview-only, routed by containment)', () => 
     const a = createMeshPeer({ identity: { peerId: 'A' }, transports: [lb.a] });
     const b = createMeshPeer({ identity: { peerId: 'B' }, transports: [lb.b] });
     const parent = (n: Node) =>
-      n.parentId ? { rtype: 'node', id: n.parentId } : null;
+      n.parentId ? { rtype: 'node', id: n.parentId } : home('A');
     const na = a.collection<Node>('node', { parent });
     b.collection<Node>('node', { parent, authority: 'A' });
     interface Frame {
@@ -362,17 +351,13 @@ describe('pure-stream collections (preview-only, routed by containment)', () => 
     na.create({ id: 'avatar', name: 'av', parentId: 'root' });
     a.grants.grant({
       grantee: 'B',
-      entityRtype: '*',
-      entityId: 'root',
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'node', id: 'root' },
+      types: ['node', 'stream'],
       rights: { read: true },
     });
     await b.subscribe({
-      entityRtype: '*',
-      entityId: 'root',
-      includeDescendants: true,
-      pathPrefix: '',
+      types: ['node', 'stream'],
+      root: { rtype: 'node', id: 'root' },
     });
 
     // Frame keyed by a scene-node id: containment (from the 'node' collection)
@@ -421,7 +406,7 @@ describe('relay carries the validated (localized) doc to subscribers', () => {
       [k: string]: unknown;
     }
     const parent = (d: Doc) =>
-      d.parentId ? { rtype: 'node', id: d.parentId } : null;
+      d.parentId ? { rtype: 'node', id: d.parentId } : home('A');
     const na = a.collection<Doc>('node', { parent });
     // B re-scopes every incoming doc's projectId to 'B-proj' (the collab localize).
     const nb = b.collection<Doc>('node', {
@@ -433,32 +418,19 @@ describe('relay carries the validated (localized) doc to subscribers', () => {
     // A grants B (collab subtree), B grants T (its tab — full rights).
     a.grants.grant({
       grantee: 'B',
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: home('A'),
+      types: ['node', 'stream'],
       rights: { read: true },
     });
+    // B lets T do everything with what it holds of A's tree.
     b.grants.grant({
       grantee: 'T',
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-      rights: { read: true, update: true, create: true, delete: true },
+      root: home('A'),
+      types: ['node'],
+      rights: RUCD,
     });
-    await t.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
-    await b.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await t.subscribe({ types: ['node'] });
+    await b.subscribe({ types: ['node'] });
 
     // A creates a node with A's project id; it flows A → B (re-scope) → T.
     na.create({ id: 'n1', projectId: 'A-proj', parentId: null });
@@ -513,20 +485,16 @@ describe('peer clock sync', () => {
 
 describe('tombstone scoping + epoch reset', () => {
   const parent = (n: Node) =>
-    n.parentId ? { rtype: 'node', id: n.parentId } : null;
+    n.parentId ? { rtype: 'node', id: n.parentId } : home('A');
   const subtreeSub = (rootId: string) => ({
-    entityRtype: '*',
-    entityId: rootId,
-    includeDescendants: true,
-    pathPrefix: '',
+    types: ['node', 'stream'],
+    root: { rtype: 'node', id: rootId },
   });
   const subtreeGrant = (grantee: string, rootId: string) => ({
     grantee,
-    entityRtype: '*',
-    entityId: rootId,
-    includeDescendants: true,
-    pathPrefix: '',
-    rights: { read: true, update: true, create: true, delete: true },
+    root: { rtype: 'node', id: rootId },
+    types: ['node'],
+    rights: RUCD,
   });
 
   it("a snapshot's out-of-scope tombstones can't kill docs of another subtree", async () => {
@@ -628,26 +596,23 @@ describe('snapshot relay (subscribe-through topology)', () => {
     s.addTransport(so.a);
 
     const parent = (n: Node) =>
-      n.parentId ? { rtype: 'node', id: n.parentId } : null;
+      n.parentId ? { rtype: 'node', id: n.parentId } : home('O');
     const ns = s.collection<Node>('node', { parent });
     const nt = t.collection<Node>('node', { parent, authority: 'S' });
     const no = o.collection<Node>('node', { parent });
 
     no.create({ id: 'obj', name: 'shared', parentId: null });
+    // S lets T do everything with what it holds of O's tree.
     s.grants.grant({
       grantee: 'T',
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-      rights: { read: true, update: true, create: true, delete: true },
+      root: home('O'),
+      types: ['node'],
+      rights: RUCD,
     });
     o.grants.grant({
       grantee: 'S',
-      entityRtype: '*',
-      entityId: 'obj',
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'node', id: 'obj' },
+      types: ['node', 'stream'],
       rights: { read: true },
     });
 
@@ -655,10 +620,8 @@ describe('snapshot relay (subscribe-through topology)', () => {
     expect(nt.get('obj')).toBeUndefined();
 
     await s.subscribe({
-      entityRtype: '*',
-      entityId: 'obj',
-      includeDescendants: true,
-      pathPrefix: '',
+      types: ['node', 'stream'],
+      root: { rtype: 'node', id: 'obj' },
     });
     expect(ns.get('obj')?.name).toBe('shared');
     await st.flush();
@@ -673,7 +636,7 @@ describe('subtree-scoped collab (grant on a root, not the rtype)', () => {
     const a = createMeshPeer({ identity: { peerId: 'A' }, transports: [lb.a] });
     const b = createMeshPeer({ identity: { peerId: 'B' }, transports: [lb.b] });
     const parent = (n: Node) =>
-      n.parentId ? { rtype: 'node', id: n.parentId } : null;
+      n.parentId ? { rtype: 'node', id: n.parentId } : home('A');
     const na = a.collection<Node>('node', { parent, authority: 'self' });
     const nb = b.collection<Node>('node', { parent, authority: 'A' });
     const db = new Map<string, Node>();
@@ -687,17 +650,13 @@ describe('subtree-scoped collab (grant on a root, not the rtype)', () => {
     // Subtree grant — like a collab-scene link, NOT an entityId '*' grant.
     a.grants.grant({
       grantee: 'B',
-      entityRtype: '*',
-      entityId: 'root',
-      includeDescendants: true,
-      pathPrefix: '',
-      rights: { read: true, update: true, create: true, delete: true },
+      root: { rtype: 'node', id: 'root' },
+      types: ['node', 'stream'],
+      rights: RUCD,
     });
     await b.subscribe({
-      entityRtype: '*',
-      entityId: 'root',
-      includeDescendants: true,
-      pathPrefix: '',
+      types: ['node', 'stream'],
+      root: { rtype: 'node', id: 'root' },
     });
     expect(nb.get('child')?.name).toBe('existing'); // snapshot covered subtree
 

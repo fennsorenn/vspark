@@ -121,20 +121,16 @@ class FakePC {
 // --- the world: two servers that share, a tab on each -------------------------
 
 const ALL = { read: true, update: true, create: true, delete: true };
+/** Every document hangs off S1's home; a grant covers all of it. */
+const S1_HOME = { rtype: 'home', id: 'S1' };
+const parent = () => S1_HOME;
 const grant = (grantee: string) => ({
   grantee,
-  entityRtype: 'doc',
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
+  root: S1_HOME,
+  types: ['doc'],
   rights: ALL,
 });
-const sub = {
-  entityRtype: 'doc',
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-};
+const sub = { types: ['doc'] };
 
 function world() {
   const pairs: LoopbackPair[] = [];
@@ -168,10 +164,10 @@ function world() {
     identity: { peerId: 'S2#b' },
     transports: [s2b.b, rtc()],
   });
-  const s1Docs = s1.collection<{ id: string; x: number }>('doc');
-  s2.collection('doc');
-  a.collection('doc');
-  const bDocs = b.collection<{ id: string; x: number }>('doc');
+  const s1Docs = s1.collection<{ id: string; x: number }>('doc', { parent });
+  s2.collection('doc', { parent });
+  a.collection('doc', { parent });
+  const bDocs = b.collection<{ id: string; x: number }>('doc', { parent });
   s1.grants.grant(grant('S1'));
   s2.grants.grant(grant('S2'));
   const share = s1.grants.grant(grant('S2'));

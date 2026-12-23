@@ -6,8 +6,9 @@
  * our own server: its i18n bundle becomes namespace `plugin-<id>`, its help
  * pages topics `plugin-<id>` / `plugin-<id>-<page>`, and its shared module's
  * trigger types, step types, action presets and composite types are registered
- * like the backend registers them. Documents of other servers (a peer we share with)
- * carry only a name and are used for "plugin missing" notes.
+ * like the backend registers them. Plugin names — ours and those of servers
+ * we share with — come from `plugin_name` documents and are used for
+ * "plugin missing" notes.
  * A broken plugin is reported and skipped; it never blocks the editor.
  * See dev-notes/modules/plugins.md.
  */
@@ -36,7 +37,7 @@ import {
   type PictureSourceDef,
   type CompositeTypeDef,
 } from '@vspark/shared/composites';
-import type { PluginDoc } from '@vspark/shared/types';
+import type { PluginDoc, PluginNameDoc } from '@vspark/shared/types';
 import { registerDocTopic } from '../help/docs';
 import {
   COMPOSITE_DEFS,
@@ -180,24 +181,22 @@ export async function loadPlugins(
   return src.observe(() => void loadNew(src, importModule));
 }
 
-/** Which plugin (by name) a node / object kind belongs to, from the plugin
- *  documents this tab can see — ours (also failed / incompatible ones) and
- *  the name-only documents of servers we share with. Kinds are
+/** Which plugin (by name) a node / object kind belongs to, from the
+ *  `plugin_name` documents this tab can see — our server's (also failed /
+ *  incompatible plugins) and those of servers we share with. Kinds are
  *  `<pluginId>_…`; the longest matching id wins. */
 export function pluginForKind(
-  docs: readonly PluginDoc[],
+  docs: readonly PluginNameDoc[],
   kind: string,
   lng = 'en'
 ): string | undefined {
-  let best: PluginDoc | undefined;
-  for (const d of docs) {
-    const pid = d.pluginId ?? d.id.slice(d.id.lastIndexOf(':') + 1);
+  let best: PluginNameDoc | undefined;
+  for (const d of docs)
     if (
-      kind.startsWith(`${pid}_`) &&
-      (!best || pid.length > (best.pluginId ?? '').length)
+      kind.startsWith(`${d.pluginId}_`) &&
+      (!best || d.pluginId.length > best.pluginId.length)
     )
-      best = { ...d, pluginId: pid };
-  }
+      best = d;
   if (!best) return undefined;
   return best.name?.[lng] ?? best.name?.en ?? best.pluginId;
 }

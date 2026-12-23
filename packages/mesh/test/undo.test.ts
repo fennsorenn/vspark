@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { Collection } from '../src/collection.js';
+import { home, homeParent, RUCD } from './grantShapes.js';
 
 interface Node {
   id: string;
@@ -210,17 +211,19 @@ function pair(opts?: {
     undo: { policy: opts?.policy },
   });
   const na = a.collection<Node>('node', {
+    parent: homeParent('A'),
     authority: 'self',
     validate: opts?.validateA,
   });
-  const nb = b.collection<Node>('node', { authority: 'A' });
+  const nb = b.collection<Node>('node', {
+    parent: homeParent('A'),
+    authority: 'A',
+  });
   a.grants.grant({
     grantee: 'B',
-    entityRtype: 'node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-    rights: { read: true, update: true, create: true, delete: true },
+    root: home('A'),
+    types: ['node'],
+    rights: RUCD,
   });
   return { a, b, na, nb, flush: lb.flush };
 }
@@ -229,12 +232,7 @@ describe('mesh undo/redo — collaboration', () => {
   it('remote-authority write logs only once acked', async () => {
     const r = pair();
     // B subscribes so its writes fan home and it observes the acked state.
-    await r.b.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await r.b.subscribe({ types: ['node'] });
     r.nb.create({ id: 'n1', name: 'a' });
     await r.flush();
     expect(r.b.canUndo()).toBe(true);
@@ -263,12 +261,7 @@ describe('mesh undo/redo — collaboration', () => {
 
   it('undo stacks are per-peer (A cannot undo B’s action)', async () => {
     const r = pair();
-    await r.b.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await r.b.subscribe({ types: ['node'] });
     r.na.create({ id: 'a1', name: 'A-owned' });
     r.nb.create({ id: 'b1', name: 'B-owned' });
     await r.flush();
@@ -285,12 +278,7 @@ describe('mesh undo/redo — collaboration', () => {
 
   it('guarded undo no-ops when a collaborator changed the doc', async () => {
     const r = pair(); // guarded default
-    await r.b.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await r.b.subscribe({ types: ['node'] });
     r.na.create({ id: 'n1', name: 'a' });
     await r.flush();
     // B (collaborator) edits the same doc.
@@ -419,12 +407,7 @@ describe('mesh undo/redo — batch()', () => {
 
   it('groups across async acks from a remote authority', async () => {
     const r = pair();
-    await r.b.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await r.b.subscribe({ types: ['node'] });
     r.na.create({ id: 'n1', name: 'a' });
     r.na.create({ id: 'n2', name: 'b' });
     await r.flush();
@@ -533,12 +516,7 @@ describe('mesh undo/redo — the undo:false opt-out', () => {
     // The point of the opt-out is undo, not visibility: a Play pressed in one
     // tab has to reach the others.
     const r = pair();
-    await r.b.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await r.b.subscribe({ types: ['node'] });
     r.na.create({ id: 'n1', name: 'a' }, { undo: false });
     await r.flush();
 
@@ -557,26 +535,19 @@ describe('removeTree', () => {
     });
     type D = { id: string; parentId?: string | null; nodeId?: string };
     const nodeParent = (d: D) =>
-      d.parentId ? { rtype: 'node', id: d.parentId } : null;
+      d.parentId ? { rtype: 'node', id: d.parentId } : home('S');
     const behParent = (d: D) =>
       d.nodeId ? { rtype: 'node', id: d.nodeId } : null;
     const sn = s.collection<D>('node', { parent: nodeParent });
     const sb = s.collection<D>('beh', { parent: behParent });
     const tn = t.collection<D>('node', { parent: nodeParent, authority: 'S' });
     const tb = t.collection<D>('beh', { parent: behParent, authority: 'S' });
-    const all = (rtype: string) => ({
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    const all = (rtype: string) => ({ types: [rtype] });
     s.grants.grant({
       grantee: 'T',
-      entityRtype: '*',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-      rights: { read: true, update: true, create: true, delete: true },
+      root: home('S'),
+      types: ['beh', 'guarded', 'node'],
+      rights: RUCD,
     });
     await t.subscribe(all('node'));
     await t.subscribe(all('beh'));

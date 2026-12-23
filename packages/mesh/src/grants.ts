@@ -1,219 +1,129 @@
 /**
  * Grants — the mesh's whitelist access model (principle 9).
  *
- * A grant allows one grantee a set of rights on (rtype × entity × path prefix);
- * a participant's access is the UNION of the grants that match it, and nothing
- * is reachable without one. Read grants may be field-level: a permissive prefix
- * ('') grants the whole document, a deeper one ('settings.audio') one subtree.
+ * A grant lets one grantee do a set of rights on documents of listed types at
+ * or below a root node (`@vspark/shared/sync` Grant). A participant's access
+ * is the union of the grants that match it, and nothing is reachable without
+ * one. Grants are per document: a recipient gets a document whole or not at
+ * all (MeshPeer's egress), and a write needs the right on the whole document.
  *
- * Field-level reads are made safe by projecting every outgoing message through
- * the recipient's grants at ONE point (MeshPeer's egress). The pure functions
- * here compute what a recipient may see:
+ * A grant may narrow another (`narrows`): a server that was granted something
+ * issues its own tabs a grant inside it, and delivers that grant to the
+ * issuer of the grant it narrows, which checks the chain ({@link applyChains}).
  *
- *  - {@link readScope}: which parts of one entity a grant set can read;
- *  - {@link projectValue}: cut a document (or a subtree at some path) down to a
- *    scope;
- *  - {@link projectOp}: the version of an op a recipient may receive, or null.
- *
- * The matching primitives (keys, path prefixes, descendant scoping) are shared
- * with the rest of the app in `@vspark/shared/sync`.
+ * The matching primitives are shared with the rest of the app in
+ * `@vspark/shared/sync`.
  */
 import {
-  grantAllows,
   granteeCandidates,
-  grantSelects,
-  pathCovers,
+  grantNarrows,
+  participantServer,
+  randomUUID,
   type Grant,
+  type GrantInput,
   type IsDescendant,
-  type Right,
   type Subscription,
 } from '@vspark/shared/sync';
-import { getPath, isPlainObject, pathAtOrAbove, setPath } from './paths.js';
-import type { OpEnvelope } from './wire.js';
 
-/** What a grant set can read of one entity. */
-export type ReadScope =
-  | { kind: 'all' }
-  | { kind: 'none' }
-  /** Readable path prefixes, none covering another. */
-  | { kind: 'paths'; prefixes: string[] };
-
-const ALL: ReadScope = { kind: 'all' };
-const NONE: ReadScope = { kind: 'none' };
-
-/** Does a grant's entity axis select (rtype, id)? Path and rights ignored. */
-export function grantSelectsEntity(
-  g: Grant,
-  rtype: string,
-  id: string,
-  isDescendant: IsDescendant
-): boolean {
-  return grantSelects(g, rtype, id, isDescendant);
-}
-
-/** The parts of entity (rtype, id) that `grants` can read. */
-export function readScope(
-  grants: Grant[],
-  rtype: string,
-  id: string,
-  isDescendant: IsDescendant
-): ReadScope {
-  const prefixes: string[] = [];
-  for (const g of grants) {
-    if (!g.rights.read) continue;
-    if (!grantSelectsEntity(g, rtype, id, isDescendant)) continue;
-    if (g.pathPrefix === '') return ALL;
-    prefixes.push(g.pathPrefix);
-  }
-  if (prefixes.length === 0) return NONE;
-  // Drop duplicates and prefixes another one already covers.
-  const uniq = [...new Set(prefixes)];
-  const kept = uniq.filter(
-    (p) => !uniq.some((q) => q !== p && pathAtOrAbove(q, p))
-  );
-  return { kind: 'paths', prefixes: kept };
-}
-
-/** Can a scope see anything at or below `path`? */
-export function scopeTouches(scope: ReadScope, path: string): boolean {
-  if (scope.kind === 'all') return true;
-  if (scope.kind === 'none') return false;
-  return scope.prefixes.some(
-    (p) => pathAtOrAbove(p, path) || pathAtOrAbove(path, p)
-  );
-}
-
-/** Project `value` — the content found at `atPath` inside a document — down to
- *  what `scope` can read. Returns `undefined` when nothing is readable.
- *
- *  A prefix at or above `atPath` grants the whole value. Prefixes below it
- *  select subtrees of the value; a selected subtree the value doesn't contain is
- *  simply absent. */
-export function projectValue(
-  value: unknown,
-  scope: ReadScope,
-  atPath = ''
-): unknown {
-  if (scope.kind === 'all') return value;
-  if (scope.kind === 'none') return undefined;
-  if (scope.prefixes.some((p) => pathAtOrAbove(p, atPath))) return value;
-  let out: unknown = undefined;
-  for (const p of scope.prefixes) {
-    if (!pathAtOrAbove(atPath, p)) continue;
-    const rel = atPath === '' ? p : p.slice(atPath.length + 1);
-    const sub = getPath(value, rel);
-    if (sub === undefined) continue;
-    out = setPath(isPlainObject(out) ? out : {}, rel, sub);
-  }
-  return out;
-}
-
-/** The version of `env` a recipient with read scope `scope` may receive, or
- *  null when it may see none of it. Removes are delivered whole to anyone who
- *  can read some part of the entity. */
-export function projectOp(
-  env: OpEnvelope,
-  scope: ReadScope
-): OpEnvelope | null {
-  if (scope.kind === 'all') return env;
-  if (scope.kind === 'none') return null;
-  if (env.op === 'remove') return env;
-  const at = env.path ?? '';
-  if (!scopeTouches(scope, at)) return null;
-  const data = projectValue(env.data, scope, at);
-  if (data === undefined) return null;
-  return data === env.data ? env : { ...env, data };
-}
-
-/** Does any read grant overlap a subscription (entity ∧ path)? A subscription
- *  is admitted on overlap; what it then receives is projected per message. */
+/** Does a read grant overlap a subscription (types intersect, roots nested
+ *  either way)? A subscription is admitted on overlap; what it then receives
+ *  is filtered per document at egress. */
 export function grantOverlapsSubscription(
   g: Grant,
   sub: Subscription,
   isDescendant: IsDescendant
 ): boolean {
   if (!g.rights.read) return false;
-  if (
-    g.entityRtype !== '*' &&
-    sub.entityRtype !== '*' &&
-    g.entityRtype !== sub.entityRtype
-  )
-    return false;
-  // A descendants-only grant still overlaps a subscription to its entity's
-  // subtree: what is below the entity is in both.
-  const entityOverlap =
-    g.entityId === '*' ||
-    sub.entityId === '*' ||
-    (g.entityId === sub.entityId &&
-      (!g.descendantsOnly || sub.includeDescendants)) ||
-    (g.includeDescendants &&
-      g.entityId !== sub.entityId &&
-      isDescendant(sub.entityRtype, sub.entityId, g.entityId)) ||
-    (sub.includeDescendants &&
-      isDescendant(g.entityRtype, g.entityId, sub.entityId));
-  if (!entityOverlap) return false;
+  if (!sub.types.some((t) => g.types.includes(t))) return false;
+  if (!sub.root) return true;
   return (
-    pathCovers(g.pathPrefix, sub.pathPrefix) ||
-    pathCovers(sub.pathPrefix, g.pathPrefix)
+    sub.root.id === g.root.id ||
+    isDescendant(sub.root.rtype, sub.root.id, g.root.id) ||
+    isDescendant(g.root.rtype, g.root.id, sub.root.id)
   );
 }
 
-/** Union check: does any grant allow `need` on `key`? */
-export function allows(
-  grants: Grant[],
-  key: string,
-  need: Right,
+/** What `participant` may do here: `base` (grants this peer applies for it:
+ *  its own issued grants covering it, plus on a tab the delegated ones) with
+ *  chains applied. A chain grant N counts when N.issuer ===
+ *  participantServer(participant), N.grantee ∈ granteeCandidates(participant),
+ *  some g in base has id N.narrows and grantNarrows(N, g). A base grant g to
+ *  the participant's server is replaced, for this participant, by the valid
+ *  chain grants naming it; other base grants stay. Invalid chain grants are
+ *  ignored. */
+export function applyChains(
+  base: Grant[],
+  chain: Grant[],
+  participant: string,
   isDescendant: IsDescendant
-): boolean {
-  return grants.some((g) => grantAllows(g, key, need, isDescendant));
+): Grant[] {
+  const server = participantServer(participant);
+  // A server applies the grants it issued to itself directly; chains
+  // concern the participants of another server. With no chain grants, a
+  // grant to the server reaches none of its participants: the rule does not
+  // depend on whether any chain grant is held at all.
+  if (server === participant) return base;
+  const candidates = granteeCandidates(participant);
+  const mine = chain.filter(
+    (n) => n.issuer === server && candidates.includes(n.grantee)
+  );
+  const out: Grant[] = [];
+  for (const g of base) {
+    if (g.grantee !== server || g.issuer === server) {
+      out.push(g);
+      continue;
+    }
+    for (const n of mine) if (grantNarrows(n, g, isDescendant)) out.push(n);
+  }
+  return out;
 }
 
-interface GrantEntry extends Grant {
-  gid: string;
-}
-
-/** The peer's grant store: whitelist entries plus a per-participant cache. */
+/** The peer's grant store: the grants it issued, with a per-participant
+ *  cache. Ids are unique per issuer; adding a grant with an id already held
+ *  replaces it. */
 export class GrantStore {
-  private readonly entries: GrantEntry[] = [];
+  private readonly entries = new Map<string, Grant>();
   private readonly cache = new Map<string, Grant[]>();
-  private readonly observers: ((
-    grants: (Grant & { gid: string })[]
-  ) => void)[] = [];
+  private readonly observers: ((grants: Grant[]) => void)[] = [];
 
-  constructor(private readonly newId: () => string) {}
+  constructor(
+    private readonly issuer: string,
+    private readonly onChange: () => void = () => {},
+    private readonly newId: () => string = randomUUID
+  ) {}
 
-  add(g: Grant): string {
-    const gid = this.newId();
-    this.entries.push({ ...g, gid });
+  /** Issue (or, with a known id, replace) a grant; returns its id. */
+  add(g: GrantInput): string {
+    const id = g.id ?? this.newId();
+    const { id: _id, ...rest } = g;
+    this.entries.set(id, { ...rest, id, issuer: this.issuer });
     this.changed();
-    return gid;
+    return id;
   }
 
   /** Returns whether the grant existed. */
-  remove(gid: string): boolean {
-    const i = this.entries.findIndex((g) => g.gid === gid);
-    if (i < 0) return false;
-    this.entries.splice(i, 1);
+  remove(id: string): boolean {
+    if (!this.entries.delete(id)) return false;
     this.changed();
     return true;
   }
 
-  list(): (Grant & { gid: string })[] {
-    return [...this.entries];
+  list(): Grant[] {
+    return [...this.entries.values()];
   }
 
-  /** Every grant that covers `participant` (itself, its server, or '*'). */
+  /** Every grant that covers `participant` (itself or its server). */
   for(participant: string): Grant[] {
     let hit = this.cache.get(participant);
     if (!hit) {
       const candidates = granteeCandidates(participant);
-      hit = this.entries.filter((g) => candidates.includes(g.grantee));
+      hit = this.list().filter((g) => candidates.includes(g.grantee));
       this.cache.set(participant, hit);
     }
     return hit;
   }
 
-  observe(cb: (grants: (Grant & { gid: string })[]) => void): () => void {
+  observe(cb: (grants: Grant[]) => void): () => void {
     this.observers.push(cb);
     return () => {
       const i = this.observers.indexOf(cb);
@@ -223,6 +133,7 @@ export class GrantStore {
 
   private changed(): void {
     this.cache.clear();
+    this.onChange();
     const list = this.list();
     for (const cb of [...this.observers]) cb(list);
   }

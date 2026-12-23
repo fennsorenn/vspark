@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { Collection } from '../src/collection.js';
+import { home, RUCD } from './grantShapes.js';
 
 interface Node {
   id: string;
@@ -37,26 +38,15 @@ function pair() {
     transports: [lb.b],
     ackTimeoutMs: 60,
   });
+  // The tree is the owner's: its top level hangs off the owner's home, and
+  // both sides grant the other everything in it.
   const parent = (n: Node) =>
-    n.parentId ? { rtype: 'node', id: n.parentId } : null;
+    n.parentId ? { rtype: 'node', id: n.parentId } : home('OWNER');
   const co = owner.collection<Node>('node', { parent, authority: 'self' });
   const cr = recv.collection<Node>('node', { parent, authority: 'self' });
-  owner.grants.grant({
-    grantee: 'RECV',
-    entityRtype: 'node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-    rights: { read: true, update: true, create: true, delete: true },
-  });
-  recv.grants.grant({
-    grantee: 'OWNER',
-    entityRtype: 'node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
-    rights: { read: true, update: true, create: true, delete: true },
-  });
+  const tree = { root: home('OWNER'), types: ['node'], rights: RUCD };
+  owner.grants.grant({ grantee: 'RECV', ...tree });
+  recv.grants.grant({ grantee: 'OWNER', ...tree });
   return { owner, recv, co, cr, flush: lb.flush };
 }
 
@@ -154,10 +144,8 @@ describe('mount', () => {
     await flush();
 
     await recv.subscribe({
-      entityRtype: 'node',
-      entityId: 'scene',
-      includeDescendants: true,
-      pathPrefix: '',
+      types: ['node'],
+      root: { rtype: 'node', id: 'scene' },
     });
     await flush();
     recv.mount('scene');

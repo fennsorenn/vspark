@@ -81,6 +81,13 @@ describe('addShare / removeShare / listObjectGrantees / isSharedWith', () => {
     expect(shares.listObjectGrantees('node-C')).not.toContain('peer-1');
   });
 
+  it("a share with everyone ('*') is shared with any peer", () => {
+    shares.addShare('object', 'node-E', '*');
+    expect(shares.listObjectGrantees('node-E')).toEqual(['*']);
+    expect(shares.isSharedWith('node-E', 'peer-X')).toBe(true);
+    expect(shares.isSharedWith('node-E', 'S2#tab')).toBe(true);
+  });
+
   it('isSharedWith returns true after addShare', () => {
     shares.addShare('object', 'node-D', 'peer-X');
     expect(shares.isSharedWith('node-D', 'peer-X')).toBe(true);
@@ -162,5 +169,74 @@ describe('findOwningRoot', () => {
     const roots = new Set(['root-A', 'root-B']);
     // 'unknown-id' has no DB row, so the walk bottoms out.
     expect(shares.findOwningRoot('unknown-id', roots)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// sync/grants DAO — rooted grants and the rights rule.
+// ---------------------------------------------------------------------------
+
+describe('sync/grants (rooted)', () => {
+  const noDesc = () => false;
+
+  it('addGrant upserts on (grantee, root) and keeps the row id', async () => {
+    await setup();
+    const g = await import('../src/sync/grants.js');
+    const root = { rtype: 'scene_node', id: 'obj' };
+    const first = g.addGrant({ grantee: 'peer-1', root, rights: { read: true } });
+    const again = g.addGrant({
+      grantee: 'peer-1',
+      root,
+      rights: { read: true, update: true },
+    });
+    expect(again).toBe(first);
+    const [stored] = g.grantsForEntity(root);
+    expect(stored).toMatchObject({
+      id: first,
+      grantee: 'peer-1',
+      root,
+      rights: { read: true, update: true, create: false, delete: false },
+    });
+    expect(stored.types).toContain('scene_node');
+    expect(stored.types).toContain('behavior');
+    g.removeGrant('peer-1', root);
+    expect(g.grantsForEntity(root)).toEqual([]);
+  });
+
+  it('canAccess applies the rights rule: create below the root, no delete of the root', async () => {
+    await setup();
+    const g = await import('../src/sync/grants.js');
+    g.addGrant({
+      grantee: 'peer-1',
+      root: { rtype: 'scene_node', id: 'obj' },
+      rights: { read: true, update: true, create: true, delete: true },
+    });
+    const at = { rtype: 'scene_node', id: 'obj' };
+    expect(g.canAccess('peer-1', at, 'read', noDesc)).toBe(true);
+    expect(g.canAccess('peer-1', at, 'update', noDesc)).toBe(true);
+    expect(g.canAccess('peer-1', at, 'delete', noDesc)).toBe(false);
+    // A new node is checked with its parentId (it is not in any index yet).
+    expect(
+      g.canAccess(
+        'peer-1',
+        { rtype: 'scene_node', id: 'new', parentId: 'obj' },
+        'create',
+        noDesc
+      )
+    ).toBe(true);
+    expect(
+      g.canAccess(
+        'peer-1',
+        { rtype: 'scene_node', id: 'new', parentId: 'elsewhere' },
+        'create',
+        noDesc
+      )
+    ).toBe(false);
+    // A grant to a participant's server covers the participant; others not.
+    const { makeClientParticipantId } = await import('@vspark/shared/sync');
+    expect(
+      g.canAccess(makeClientParticipantId('peer-1', 'tab'), at, 'read', noDesc)
+    ).toBe(true);
+    expect(g.canAccess('peer-2', at, 'read', noDesc)).toBe(false);
   });
 });

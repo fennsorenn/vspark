@@ -45,11 +45,24 @@ function jsonPair(
   let ha: TransportHandlers | null = null;
   let hb: TransportHandlers | null = null;
   let bytes = 0;
+  // Deliveries run in send order, after the send that queued them returns
+  // (a peer's version message is handled before what it sends next), and
+  // only once both sides are connected.
+  const queue: (() => void)[] = [];
+  let connected = false;
+  let draining = false;
+  const drain = () => {
+    if (draining || !connected) return;
+    draining = true;
+    while (queue.length) queue.shift()!();
+    draining = false;
+  };
   const link = (from: string, to: () => TransportHandlers | null) => ({
     send: (m: MeshMessage) => {
       const s = encode(m);
       bytes += s.length;
-      to()?.message(from, JSON.parse(s) as MeshMessage);
+      queue.push(() => to()?.message(from, JSON.parse(s) as MeshMessage));
+      drain();
     },
   });
   const connect = () => {
@@ -62,6 +75,8 @@ function jsonPair(
       aId,
       link(bId, () => ha)
     );
+    connected = true;
+    drain();
   };
   return {
     a: {
@@ -106,11 +121,16 @@ async function benchMesh(
   const server = createMeshPeer({ identity: { peerId: 'S' } });
   const frames = server.collection<Record<string, unknown> & { id: string }>(
     'node_stream',
-    {
-      channels: ['preview'],
-      clients: { read: true },
-    }
+    { channels: ['preview'] }
   );
+  // The server's tabs may read the avatar's frames: a node_stream document
+  // reuses its node's id, so a grant rooted at the node covers it.
+  server.grants.grant({
+    grantee: 'S',
+    root: { rtype: 'scene_node', id: 'avatar-1' },
+    types: ['node_stream'],
+    rights: { read: true },
+  });
   const pairs: ReturnType<typeof jsonPair>[] = [];
   const peers: MeshPeer[] = [];
   let received = 0;
@@ -121,7 +141,6 @@ async function benchMesh(
     server.addTransport(p.a);
     const tab = createMeshPeer({
       identity: { peerId: id },
-      home: 'S',
       transports: [p.b],
     });
     const col = tab.collection<Record<string, unknown> & { id: string }>(
@@ -133,13 +152,7 @@ async function benchMesh(
     );
     col.observe('**', () => received++);
     // subscribe resolves synchronously through the sync transport
-    await tab.subscribe('S', {
-      entityRtype: 'node_stream',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-      channels: ['preview'],
-    } as never);
+    await tab.subscribe({ types: ['node_stream'], channels: ['preview'] });
     peers.push(tab);
   }
   const before = pairs.reduce((n, p) => n + p.bytes(), 0);

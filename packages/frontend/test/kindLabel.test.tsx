@@ -22,10 +22,11 @@ function Labels({ kinds }: { kinds: string[] }) {
 describe('look kind labels', () => {
   it('names built-in kinds and marks a missing plugin’s widget type', async () => {
     testPeer()
-      .collection<Record<string, unknown>>('plugin')
+      .collection<Record<string, unknown>>('plugin_name')
       .put(
         {
-          id: 'p:weather',
+          id: 'pn:p:weather',
+          server: 'p',
           pluginId: 'weather',
           name: { en: 'Weather' },
         } as never,

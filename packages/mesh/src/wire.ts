@@ -93,20 +93,21 @@ export interface SubWaitMsg {
   subId: string;
 }
 
-/** A grant as delivered to the participant it concerns, with the peer that
- *  issued it. */
-export type DeliveredGrant = Grant & {
-  grantor: string;
-  /** Issued by the recipient's own server to someone else: the recipient
-   *  serves that participant on its server's behalf (a direct link). */
-  delegated?: boolean;
-};
+/** How a delivered grant concerns the recipient:
+ *  'yours'     – it lets the recipient (or its server) do something;
+ *  'delegated' – issued by the recipient's upstream to someone else, so the tab
+ *                can check direct peers (principle 8);
+ *  'chain'     – issued by a server to its own tabs, narrowing a grant the
+ *                recipient (or the recipient's upstream) issued, for checking. */
+export type DeliveredGrant = Grant & { kind: 'yours' | 'delegated' | 'chain' };
 
 /** Grant delivery: everything the sender knows that concerns the recipient,
  *  replacing what it delivered before. Sent when the link comes up and on
  *  every change. A peer delivers the grants it issued that cover the
- *  recipient; to its own participants also the grants it received from
- *  others that cover them, and (delegated) the grants it issued to others. */
+ *  recipient ('yours'); to a server, the grants it issued its own tabs that
+ *  narrow a grant that server issued ('chain'); to its own participants also
+ *  the grants it received that cover them, the grants it issued to others
+ *  ('delegated') and the chain grants it received. */
 export interface GrantsMsg {
   t: 'grants';
   grants: DeliveredGrant[];
@@ -244,7 +245,7 @@ export interface VersionMsg {
 
 /** Version of the wire protocol. Bump it with any change to the messages or
  *  their meaning that an older peer would misread. */
-export const MESH_PROTOCOL = 2;
+export const MESH_PROTOCOL = 3;
 
 export type MeshMessage =
   | TxMsg

@@ -9,26 +9,22 @@
  */
 import {
   ContainmentIndex,
-  makeKey,
+  isClientParticipant,
   participantServer,
   subscriptionMatches,
   compareHLC,
+  evaluateAccess,
   granteeCandidates,
   randomUUID,
   type Grant,
+  type GrantInput,
   type HLC,
   type Right,
 } from '@vspark/shared/sync';
 import {
-  allows,
+  applyChains,
   GrantStore,
-  grantSelectsEntity,
   grantOverlapsSubscription,
-  projectOp,
-  projectValue,
-  readScope,
-  scopeTouches,
-  type ReadScope,
 } from './grants.js';
 import { ChannelRegistry, type ChannelProps } from './channels.js';
 import { HlcClock } from './clock.js';
@@ -264,8 +260,8 @@ const CLOCK_WINDOW = 8;
 const uuid = (): string => randomUUID();
 
 /** Does `g` let its grantee write document (rtype, id) in any way? The
- *  grantor checks each leaf of a write itself; this only says whether writes
- *  to the document are its to decide. */
+ *  grantor checks the right a write needs itself; this only says whether
+ *  writes to the document are its to decide. */
 function writesEntity(
   g: Grant,
   rtype: string,
@@ -276,7 +272,24 @@ function writesEntity(
     (g.rights.update === true ||
       g.rights.create === true ||
       g.rights.delete === true) &&
-    grantSelectsEntity(g, rtype, id, isDescendant)
+    g.types.includes(rtype) &&
+    (id === g.root.id || isDescendant(rtype, id, g.root.id))
+  );
+}
+
+/** Do two grants (issued or to issue) say the same? Ids are compared too. */
+function sameGrant(a: Grant | GrantInput, b: Grant | GrantInput): boolean {
+  return (
+    a.id === b.id &&
+    a.grantee === b.grantee &&
+    a.root.rtype === b.root.rtype &&
+    a.root.id === b.root.id &&
+    a.narrows === b.narrows &&
+    a.types.length === b.types.length &&
+    a.types.every((t) => b.types.includes(t)) &&
+    (['read', 'update', 'create', 'delete'] as Right[]).every(
+      (r) => !!a.rights[r] === !!b.rights[r]
+    )
   );
 }
 
@@ -287,12 +300,20 @@ export class MeshPeer implements PeerCore {
 
   private readonly cfg: MeshPeerConfig;
   private readonly collections = new Map<string, AnyCollection>();
-  private readonly index = new ContainmentIndex(() => ({
-    parentField: 'p',
-    parentTypes: [],
-    canBeRoot: true,
-  }));
-  private readonly grantStore = new GrantStore(uuid);
+  // A participant's home counts as below its server's home: a walk that
+  // reaches a participant address goes on at its server (coverage only).
+  private readonly index = new ContainmentIndex(
+    () => ({
+      parentField: 'p',
+      parentTypes: [],
+      canBeRoot: true,
+    }),
+    {
+      outerParent: (id) =>
+        isClientParticipant(id) ? participantServer(id) : undefined,
+    }
+  );
+  private readonly grantStore: GrantStore;
   /** Removed id → [id, ...ancestors] as they were at removal. The containment
    *  index forgets a removed entity; grants scoped to a subtree still need to
    *  know whether a tombstone falls inside it. */
@@ -395,6 +416,7 @@ export class MeshPeer implements PeerCore {
     this.now = cfg.now ?? (() => Date.now());
     this.undoDepth = cfg.undo?.depth ?? 100;
     this.undoPolicy = cfg.undo?.policy ?? 'guarded';
+    this.grantStore = new GrantStore(this.id, () => this.grantsChanged(), uuid);
     this.blobService = new BlobService(
       {
         id: this.id,
@@ -410,8 +432,7 @@ export class MeshPeer implements PeerCore {
         // A peer that granted us a write on the document gets our writes whole
         // (see egress), so it may fetch what they reference too.
         canRead: (p, rtype, id) =>
-          this.grantorOfWrite(p, rtype, id) ||
-          this.scopeFor(p, rtype, id).kind !== 'none',
+          this.grantorOfWrite(p, rtype, id) || this.readable(p, rtype, id),
         retained: (ch) => this.channels.get(ch)?.retained ?? false,
         now: () => this.now(),
         uuid,
@@ -421,7 +442,6 @@ export class MeshPeer implements PeerCore {
     );
     for (const [name, props] of Object.entries(cfg.channels ?? {}))
       this.channels.define(name, props);
-    this.grantStore.observe(() => this.grantsChanged());
     // This peer's own home: the root of its tree. Put like a hydrate, before
     // any transport starts, so nothing is sent.
     if (
@@ -541,11 +561,22 @@ export class MeshPeer implements PeerCore {
   /** The whitelist. Nothing is readable or writable by another participant
    *  without a grant (principle 9). */
   readonly grants = {
-    grant: (g: Grant): string => this.grantStore.add(g),
-    revoke: (gid: string): void => {
-      this.grantStore.remove(gid);
+    /** Issue a grant (issuer: this peer). A grant with the id of one already
+     *  issued replaces it. Returns the id. */
+    grant: (g: GrantInput): string => {
+      let id = '';
+      this.batchGrants(() => {
+        id = this.grantStore.add(g);
+        this.renarrowForTabs();
+      });
+      return id;
     },
-    list: (): (Grant & { gid: string })[] => this.grantStore.list(),
+    revoke: (id: string): void => {
+      this.batchGrants(() => {
+        if (this.grantStore.remove(id)) this.renarrowForTabs();
+      });
+    },
+    list: (): Grant[] => this.grantStore.list(),
     observe: (cb: (grants: Grant[]) => void): (() => void) =>
       this.grantStore.observe(cb),
   };
@@ -641,16 +672,16 @@ export class MeshPeer implements PeerCore {
   private sourcesFor(sub: SubscriptionRequest): Set<string> {
     const out = new Set<string>();
     const ownServer = participantServer(this.id);
+    // A root we don't hold yet can't be placed here: see subCovered.
     for (const g of this.receivedGrants()) {
-      if (!g.rights.read) continue;
-      if (!grantOverlapsSubscription(g, sub, this.isDescendantOrWas)) continue;
+      if (!this.subCovered([g], sub)) continue;
       for (const peer of this.links.keys()) {
         if (peer === this.id) continue;
         // Not before the link's first clock sample (see ClockState.ready).
         if (!this.clocks.get(peer)?.ready) continue;
-        if (peer === g.grantor) out.add(peer);
+        if (peer === g.issuer) out.add(peer);
         else if (
-          participantServer(peer) === g.grantor &&
+          participantServer(peer) === g.issuer &&
           participantServer(peer) !== ownServer
         )
           out.add(peer);
@@ -683,7 +714,7 @@ export class MeshPeer implements PeerCore {
   /** Does a grant connect us with server `peer`, either way? */
   private sharesWith(peer: string): boolean {
     if (this.grantStore.for(peer).length) return true;
-    return (this.received.get(peer) ?? []).some((g) => !g.delegated);
+    return (this.received.get(peer) ?? []).some((g) => g.kind === 'yours');
   }
 
   /** The roster `peer` gets from us: our own participants if it is a server
@@ -1321,14 +1352,35 @@ export class MeshPeer implements PeerCore {
     return this.tombChains.get(id) ?? [];
   }
 
-  /** Containment check that also places tombstoned ids where they were. */
+  /** Containment check that also places tombstoned ids where they were:
+   *  `childId` itself, or the first removed id on its way up (a document
+   *  placed under a parent removed a moment ago, in the same set). */
   private readonly isDescendantOrWas = (
     rtype: string,
     childId: string,
     ancestorId: string
-  ): boolean =>
-    this.index.isDescendant(rtype, childId, ancestorId) ||
-    (this.tombChains.get(childId)?.includes(ancestorId) ?? false);
+  ): boolean => {
+    if (this.index.isDescendant(rtype, childId, ancestorId)) return true;
+    const seen = new Set<string>();
+    let cur: string | null | undefined = childId;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const chain = this.tombChains.get(cur);
+      if (chain) {
+        if (chain.slice(cur === childId ? 1 : 0).includes(ancestorId))
+          return true;
+        // A chain that ends at a participant's home goes on at its server.
+        const top = chain[chain.length - 1];
+        return (
+          top !== undefined &&
+          isClientParticipant(top) &&
+          participantServer(top) === ancestorId
+        );
+      }
+      cur = this.index.parentOf(cur);
+    }
+    return false;
+  };
 
   // --- mounts ------------------------------------------------------------------
   //
@@ -1506,9 +1558,11 @@ export class MeshPeer implements PeerCore {
   // --- grant knowledge ------------------------------------------------------------------
   //
   // A peer knows the grants it issued (`grantStore`) and the grants delivered
-  // to it (`received`): what others let it do, with who issued each. A server
-  // delivers to its own participants the grants it issued to others too
-  // (`delegated`), so a tab can serve them on its server's behalf.
+  // to it (`received`), each with its issuer and how it concerns us (`kind`):
+  // 'yours' is what others let us do; 'delegated' is what our server let
+  // others do (a tab serves them on its server's behalf); 'chain' is what
+  // another server let its own tabs do inside a grant we (or our server)
+  // issued it, which we check (applyChains).
 
   /** A participant's own server, if this peer is one (an endpoint: it reaches
    *  everyone else through that server, which decides its writes). */
@@ -1517,49 +1571,93 @@ export class MeshPeer implements PeerCore {
     return server === this.id ? undefined : server;
   }
 
-  /** Non-delegated grants delivered to us: what others let us do. */
+  /** The 'yours' grants delivered to us: what others let us do. Delegated
+   *  and chain grants never count here. */
   private receivedGrants(): DeliveredGrant[] {
     const out: DeliveredGrant[] = [];
     for (const list of this.received.values())
-      for (const g of list) if (!g.delegated) out.push(g);
+      for (const g of list) if (g.kind === 'yours') out.push(g);
     return out;
   }
 
-  /** What `participant` may do here: the grants we issued, plus those our
-   *  server issued and delegated to us. */
-  private grantsFor(participant: string): Grant[] {
-    const own = this.grantStore.for(participant);
-    const up = this.upstream;
-    const delegated = up ? this.received.get(up) : undefined;
-    if (!delegated?.length) return own;
-    const candidates = granteeCandidates(participant);
-    const extra = delegated.filter(
-      (g) => g.delegated && candidates.includes(g.grantee)
-    );
-    return extra.length ? [...own, ...extra] : own;
+  /** The chain grants delivered to us, by the server that issued them or by
+   *  our own server, which forwards them: trust comes from the link. */
+  private chainGrants(): Grant[] {
+    const out: Grant[] = [];
+    for (const [sender, list] of this.received)
+      for (const g of list)
+        if (
+          g.kind === 'chain' &&
+          (g.issuer === sender || sender === this.upstream)
+        )
+          out.push(g);
+    return out;
   }
 
-  /** Is `sender` a source for document (rtype, id): the grantor of a read
-   *  grant we hold on it, or one of that grantor's own participants? Per
-   *  document, not per path: a source projects what it sends to what we may
-   *  read before it sends it. */
+  /** What `participant` may do here: the grants we issued that cover it,
+   *  plus on a tab those our server issued to others (delegated), with
+   *  delegation chains applied: a grant to another server counts for that
+   *  server's participants only through the chain grants that server issued
+   *  them under it. */
+  private grantsFor(participant: string): Grant[] {
+    let base = this.grantStore.for(participant);
+    const up = this.upstream;
+    const delegated = up ? this.received.get(up) : undefined;
+    if (delegated?.length) {
+      const candidates = granteeCandidates(participant);
+      const extra = delegated.filter(
+        (g) => g.kind === 'delegated' && candidates.includes(g.grantee)
+      );
+      if (extra.length) base = [...base, ...extra];
+    }
+    return applyChains(
+      base,
+      this.chainGrants(),
+      participant,
+      this.isDescendantOrWas
+    );
+  }
+
+  /** Does `g` cover document (rtype, id) for read or update (the root and
+   *  below, in its types)? */
+  private covers(g: Grant, rtype: string, id: string): boolean {
+    return (
+      g.types.includes(rtype) &&
+      (id === g.root.id || this.isDescendantOrWas(rtype, id, g.root.id))
+    );
+  }
+
+  /** May `peerId` read document (rtype, id) here? Per document: it gets the
+   *  document whole, or nothing. */
+  private readable(peerId: string, rtype: string, id: string): boolean {
+    return evaluateAccess(
+      this.grantsFor(peerId),
+      { rtype, id },
+      'read',
+      this.isDescendantOrWas
+    );
+  }
+
+  /** Is `sender` a source for document (rtype, id): the issuer of a read
+   *  grant we hold on it, or one of that issuer's own participants? A source
+   *  sends only documents we may read. */
   private isSourceFor(sender: string, rtype: string, id: string): boolean {
     const server = participantServer(sender);
     return this.receivedGrants().some(
       (g) =>
         g.rights.read === true &&
-        (g.grantor === sender || g.grantor === server) &&
-        grantSelectsEntity(g, rtype, id, this.isDescendantOrWas)
+        (g.issuer === sender || g.issuer === server) &&
+        this.covers(g, rtype, id)
     );
   }
 
-  /** Did `peer` (or the server it belongs to) grant us a write on `key`? A
-   *  write may always travel to whoever lets us make it. */
+  /** Did `peer` (or the server it belongs to) grant us a write on (rtype,
+   *  id)? A write may always travel to whoever lets us make it. */
   private grantorOfWrite(peer: string, rtype: string, id: string): boolean {
     const server = participantServer(peer);
     return this.receivedGrants().some(
       (g) =>
-        (g.grantor === peer || g.grantor === server) &&
+        (g.issuer === peer || g.issuer === server) &&
         writesEntity(g, rtype, id, this.isDescendantOrWas)
     );
   }
@@ -1575,27 +1673,39 @@ export class MeshPeer implements PeerCore {
     if (id !== undefined)
       for (const g of this.receivedGrants())
         if (
-          g.grantor !== this.id &&
+          g.issuer !== this.id &&
           writesEntity(g, col.rtype, id, this.isDescendantOrWas)
         )
-          return g.grantor;
+          return g.issuer;
     return 'self';
   }
 
-  /** What we deliver to `peer`: the grants we issued that cover it; to our own
-   *  participants also the grants we received that cover them, and the grants
-   *  we issued to others (delegated). */
+  /** What we deliver to `peer`: the grants we issued that cover it ('yours');
+   *  to a server, the grants we issued that narrow one it issued us
+   *  ('chain', for it to check); to our own participants also the grants we
+   *  issued to others ('delegated'), the grants we received that cover them
+   *  ('yours') and the chain grants we received ('chain'), so a tab can
+   *  check the peers that write to it directly. */
   private grantsDeliveredTo(peer: string): DeliveredGrant[] {
     const own = participantServer(peer) === this.id && peer !== this.id;
     const candidates = granteeCandidates(peer);
+    const fromPeer = new Set(
+      (this.received.get(peer) ?? [])
+        .filter((g) => g.kind === 'yours' && g.issuer === peer)
+        .map((g) => g.id)
+    );
     const out: DeliveredGrant[] = [];
-    for (const { gid: _gid, ...g } of this.grantStore.list()) {
-      if (candidates.includes(g.grantee)) out.push({ ...g, grantor: this.id });
-      else if (own) out.push({ ...g, grantor: this.id, delegated: true });
+    for (const g of this.grantStore.list()) {
+      if (candidates.includes(g.grantee)) out.push({ ...g, kind: 'yours' });
+      else if (g.narrows !== undefined && fromPeer.has(g.narrows))
+        out.push({ ...g, kind: 'chain' });
+      else if (own) out.push({ ...g, kind: 'delegated' });
     }
-    if (own)
+    if (own) {
       for (const g of this.receivedGrants())
         if (candidates.includes(g.grantee)) out.push(g);
+      for (const g of this.chainGrants()) out.push({ ...g, kind: 'chain' });
+    }
     return out;
   }
 
@@ -1603,23 +1713,109 @@ export class MeshPeer implements PeerCore {
     this.transmit(peer, { t: 'grants', grants: this.grantsDeliveredTo(peer) });
   }
 
+  /** While set, a change to our grants waits (see `batchGrants`). */
+  private grantBatch: { changed: boolean } | null = null;
+
   /** Our grants changed: tell everyone it concerns, admit what is now covered,
    *  drop what no longer is. */
   private grantsChanged(): void {
+    if (this.grantBatch) {
+      this.grantBatch.changed = true;
+      return;
+    }
     for (const peer of this.links.keys()) this.deliverGrants(peer);
     this.sendRosters();
     this.admitPending();
     this.revalidateInSubs();
   }
 
+  /** Run `fn`, handling the grant changes it makes once at the end. Returns
+   *  whether there were any. */
+  private batchGrants(fn: () => void): boolean {
+    if (this.grantBatch) {
+      fn();
+      return false;
+    }
+    const batch = { changed: false };
+    this.grantBatch = batch;
+    try {
+      fn();
+    } finally {
+      this.grantBatch = null;
+    }
+    if (batch.changed) this.grantsChanged();
+    return batch.changed;
+  }
+
+  /** The id of the grant a server issues its own tabs under a grant `g`
+   *  another server issued it (see `narrowForTabs`). */
+  private static viaId(g: Grant): string {
+    return 'via:' + g.issuer + ':' + g.id;
+  }
+
+  /** A server keeps, for each grant another server `sender` issued it, a
+   *  grant of the same scope to its own tabs that narrows it. That keeps "a
+   *  grant to a server covers its participants" true under chain checking:
+   *  the issuer applies a grant to us for our tabs only through these. The
+   *  mesh issues and revokes them. App code that issues its own grant
+   *  narrowing `g` (naming it in `narrows`) decides for its tabs itself: no
+   *  `via:` grant is kept for `g` then. */
+  private narrowForTabs(sender: string, grants: DeliveredGrant[]): void {
+    if (this.upstream || sender === this.id || isClientParticipant(sender))
+      return;
+    const prefix = 'via:' + sender + ':';
+    const narrowedByApp = new Set(
+      this.grantStore
+        .list()
+        .filter((g) => g.narrows !== undefined && !g.id.startsWith('via:'))
+        .map((g) => g.narrows)
+    );
+    const want = new Map<string, GrantInput>();
+    for (const g of grants) {
+      if (g.kind !== 'yours' || g.issuer !== sender || g.grantee !== this.id)
+        continue;
+      if (narrowedByApp.has(g.id)) continue;
+      want.set(MeshPeer.viaId(g), {
+        id: MeshPeer.viaId(g),
+        grantee: this.id,
+        root: g.root,
+        types: g.types,
+        rights: g.rights,
+        narrows: g.id,
+      });
+    }
+    for (const g of this.grantStore.list()) {
+      if (!g.id.startsWith(prefix)) continue;
+      const next = want.get(g.id);
+      if (!next) this.grantStore.remove(g.id);
+      else if (sameGrant(g, next)) want.delete(g.id);
+    }
+    for (const g of want.values()) this.grantStore.add(g);
+  }
+
+  /** Our own grants changed: whether a `via:` grant is kept depends on them
+   *  (see `narrowForTabs`). */
+  private renarrowForTabs(): void {
+    for (const [sender, list] of this.received)
+      this.narrowForTabs(sender, list);
+  }
+
   private handleGrants(senderId: string, grants: DeliveredGrant[]): void {
     this.received.set(senderId, grants);
+    // A change of our own grants (the narrowing ones) is told to everyone,
+    // `senderId` and our own participants included.
+    const changed = this.batchGrants(() =>
+      this.narrowForTabs(senderId, grants)
+    );
     // Our own participants hear about what we were granted.
-    for (const peer of this.links.keys())
-      if (participantServer(peer) === this.id && peer !== this.id)
-        this.deliverGrants(peer);
+    if (!changed)
+      for (const peer of this.links.keys())
+        if (participantServer(peer) === this.id && peer !== this.id)
+          this.deliverGrants(peer);
     this.sendRosters();
-    if (senderId === this.upstream) {
+    // Chain grants from `senderId` change what its participants may do here;
+    // our server's delivery changes what anyone may do here (delegated).
+    if (senderId === this.upstream || !this.upstream) {
       this.admitPending();
       this.revalidateInSubs();
     }
@@ -2123,6 +2319,23 @@ export class MeshPeer implements PeerCore {
     if (env.origin === this.id) return; // loop suppression
     if (!ch.stamped && this.alreadySeen(env)) return; // arrived over another path
 
+    // A reply to a request: it has no place in the tree (its request may be
+    // gone already), so no grant covers it. It never touches the replica, and
+    // handleReply accepts only the addressee's answer or a hop's error; one
+    // addressed to someone else is passed on toward them.
+    if (env.re !== undefined) {
+      if (col.cfg.clockFields && env.data !== undefined)
+        env = {
+          ...env,
+          data: this.localizeClocks(col, env.path, env.data, senderId),
+        };
+      if (env.to !== undefined && env.to !== this.id) {
+        const hop = this.nextHop(env.to, senderId);
+        if (hop) this.transmit(hop, env, ch.transport === 'lossy');
+      } else this.handleReply(env);
+      return;
+    }
+
     // Creates of unknown ids aren't in the containment index yet, so subtree
     // grants/subscriptions can't match them. Provisionally index the node from
     // the op's parent reference; rolled back if admission/validation/LWW
@@ -2144,8 +2357,7 @@ export class MeshPeer implements PeerCore {
       if (provisional) this.indexRemove(env.id);
     };
 
-    const admitted = this.admitOp(senderId, env, col);
-    if (!admitted) {
+    if (!this.admitOp(senderId, env, col)) {
       dropProvisional();
       // A forwarder may already have applied it: the deciding peer restates
       // what stands.
@@ -2164,8 +2376,6 @@ export class MeshPeer implements PeerCore {
         });
       return;
     }
-    // A partial-view writer's upsert arrives as the merge-patch it may make.
-    env = admitted;
     // Declared clock fields arrive on the sender's clock; from here on (apply,
     // relay, forward) they are on ours.
     if (col.cfg.clockFields && env.data !== undefined)
@@ -2183,12 +2393,6 @@ export class MeshPeer implements PeerCore {
           senderId,
           this.replyEnvelope(env, undefined, 'unreachable')
         );
-      this.dropUnstoredPlace(col, env.id, provisional);
-      return;
-    }
-    // A reply to one of our requests: resolves it, never touches the replica.
-    if (env.re !== undefined) {
-      this.handleReply(env);
       this.dropUnstoredPlace(col, env.id, provisional);
       return;
     }
@@ -2490,9 +2694,7 @@ export class MeshPeer implements PeerCore {
         ? staged.get(key) !== undefined
         : col.replica.has(env.id);
       place(it);
-      const admitted = this.admitOp(senderId, env, col, exists);
-      if (!admitted) return refuse('denied');
-      env = admitted;
+      if (!this.admitOp(senderId, env, col, exists)) return refuse('denied');
       if (col.cfg.clockFields && env.data !== undefined)
         env = {
           ...env,
@@ -2661,48 +2863,32 @@ export class MeshPeer implements PeerCore {
     this.relay(col, { ...env, data }, senderId, preRecipients, preChain);
   }
 
-  /** Admission for an incoming op. Accepted if the sender is a source of the
-   *  data (it granted us read on it), or the ORIGIN holds the grants for it. Returns the op to apply — possibly
-   *  narrowed — or null when it is refused.
-   *
-   *  Writes are checked per leaf, so field-level update grants work: a
-   *  merge-patch passes when every leaf it sets is writable. A whole-document
-   *  upsert from an origin that may not write the whole document is applied as
-   *  a merge-patch of the leaves it may write — a peer with a partial view
-   *  never overwrites what it cannot see. */
+  /** Admission for an incoming op: accepted if the sender is a source of
+   *  the data (it granted us read on it), or the ORIGIN holds the right the
+   *  op needs on the whole document — delete for a remove, create for an
+   *  upsert of a new document, update for any other write. A new document is
+   *  placed provisionally before this runs, so create covers children of a
+   *  grant's root and below. */
   private admitOp(
     senderId: string,
     env: OpEnvelope,
     col: AnyCollection,
     exists = col.replica.has(env.id)
-  ): OpEnvelope | null {
-    // Data from where we may read it: the grantor of our read grant (or one
+  ): boolean {
+    // Data from where we may read it: the issuer of our read grant (or one
     // of its own participants) is the source of what it sends.
-    if (this.isSourceFor(senderId, env.rtype, env.id)) return env;
+    if (this.isSourceFor(senderId, env.rtype, env.id)) return true;
     const grants = this.grantsFor(env.origin);
-    const can = (need: Right, path?: string): boolean =>
-      allows(
+    const can = (need: Right): boolean =>
+      evaluateAccess(
         grants,
-        makeKey(env.rtype, env.id, path || undefined),
+        { rtype: env.rtype, id: env.id },
         need,
         this.isDescendantOrWas
       );
-    if (env.op === 'remove') return can('delete') ? env : null;
-    if (env.op === 'upsert') {
-      if (!exists) return can('create') ? env : null;
-      if (can('update')) return env;
-      const writable = flattenToLeaves(env.data).filter(
-        ([p]) => p !== '' && can('update', p)
-      );
-      if (writable.length === 0) return null;
-      let partial: unknown = {};
-      for (const [p, v] of writable) partial = setPath(partial, p, v);
-      return { ...env, op: 'patch', path: undefined, data: partial };
-    }
-    if (env.path) return can('update', env.path) ? env : null;
-    return flattenToLeaves(env.data).every(([p]) => can('update', p))
-      ? env
-      : null;
+    if (env.op === 'remove') return can('delete');
+    if (env.op === 'upsert' && !exists) return can('create');
+    return can('update');
   }
 
   // --- subscriptions (incoming) ---------------------------------------------------------
@@ -2727,11 +2913,22 @@ export class MeshPeer implements PeerCore {
     }
   }
 
-  private admitSub(senderId: string, msg: SubscribeMsg): boolean {
-    const admitted = this.grantsFor(senderId).some((g) =>
-      grantOverlapsSubscription(g, msg.sub, this.isDescendantOrWas)
+  /** Does some read grant in `grants` overlap `sub`? A subscription rooted
+   *  at a document we don't hold (yet) can't be placed: a read grant on its
+   *  types then admits it, and egress decides per document as always. */
+  private subCovered(grants: Grant[], sub: SubscriptionRequest): boolean {
+    const unplaced = sub.root !== undefined && !this.index.has(sub.root.id);
+    return grants.some(
+      (g) =>
+        grantOverlapsSubscription(g, sub, this.isDescendantOrWas) ||
+        (unplaced &&
+          g.rights.read === true &&
+          sub.types.some((t) => g.types.includes(t)))
     );
-    if (!admitted) return false;
+  }
+
+  private admitSub(senderId: string, msg: SubscribeMsg): boolean {
+    if (!this.subCovered(this.grantsFor(senderId), msg.sub)) return false;
     const list = this.inSubs.get(senderId) ?? [];
     list.push({ subId: msg.subId, sub: msg.sub });
     this.inSubs.set(senderId, list);
@@ -2741,13 +2938,9 @@ export class MeshPeer implements PeerCore {
     for (const [rtype, col] of this.collections) {
       if (!col.retainedChannel) continue;
       if (!this.channelOk(msg.sub, col.retainedChannel, col)) continue;
-      if (msg.sub.entityRtype !== '*' && msg.sub.entityRtype !== rtype) {
-        // Descendant subscriptions may still cover other rtypes via the tree.
-        if (!msg.sub.includeDescendants) continue;
-      }
+      if (!msg.sub.types.includes(rtype)) continue;
       for (const id of col.replica.ids()) {
-        const key = makeKey(rtype, id);
-        if (!subscriptionMatches(msg.sub, key, this.index.isDescendant))
+        if (!subscriptionMatches(msg.sub, rtype, id, this.index.isDescendant))
           continue;
         docs.push({
           rtype,
@@ -2761,8 +2954,7 @@ export class MeshPeer implements PeerCore {
       // tombstones inside the subscription's scope go out; egress then drops
       // any the subscriber's grants don't cover.
       for (const t of col.replica.tombstones()) {
-        const key = makeKey(rtype, t.id);
-        if (!subscriptionMatches(msg.sub, key, this.isDescendantOrWas))
+        if (!subscriptionMatches(msg.sub, rtype, t.id, this.isDescendantOrWas))
           continue;
         tombstones.push({ rtype, id: t.id, v: t.v });
       }
@@ -2846,11 +3038,7 @@ export class MeshPeer implements PeerCore {
       // need not record (recording would re-export the foreign tombstone).
       if (
         !col.replica.has(t.id) ||
-        !subscriptionMatches(
-          entry.sub,
-          makeKey(t.rtype, t.id),
-          this.index.isDescendant
-        )
+        !subscriptionMatches(entry.sub, t.rtype, t.id, this.index.isDescendant)
       )
         continue;
       const preRecipients = this.recipients(
@@ -2956,8 +3144,7 @@ export class MeshPeer implements PeerCore {
     id: string
   ): boolean {
     const rtype = col.rtype;
-    const key = makeKey(rtype, id);
-    if (!subscriptionMatches(entry.sub, key, this.index.isDescendant))
+    if (!subscriptionMatches(entry.sub, rtype, id, this.index.isDescendant))
       return false;
     if (!this.isSourceFor(senderId, rtype, id)) return false;
     if (this.authoredHere(col, id)) return false;
@@ -3006,11 +3193,11 @@ export class MeshPeer implements PeerCore {
   /** Does an active leg to a peer other than `entry`'s cover (rtype, id),
    *  from a peer that is a source for it? That peer may still hold it. */
   private servedElsewhere(entry: OutSub, rtype: string, id: string): boolean {
-    const key = makeKey(rtype, id);
     for (const leg of this.outSubs.values()) {
       if (leg === entry || leg.peer === entry.peer) continue;
       if (leg.status !== 'active') continue;
-      if (!subscriptionMatches(leg.sub, key, this.index.isDescendant)) continue;
+      if (!subscriptionMatches(leg.sub, rtype, id, this.index.isDescendant))
+        continue;
       if (this.isSourceFor(leg.peer, rtype, id)) return true;
     }
     return false;
@@ -3176,19 +3363,22 @@ export class MeshPeer implements PeerCore {
     );
   }
 
+  /** Subscribers whose interest covers document (col, id) on `channel`.
+   *  Per document: the path a write touches doesn't matter. */
   private recipients(
     col: AnyCollection,
     id: string,
-    path: string | undefined,
+    _path: string | undefined,
     channel: string
   ): string[] {
-    const key = makeKey(col.rtype, id, path || undefined);
     const out: string[] = [];
     for (const [peerId, subs] of this.inSubs) {
       if (!this.links.has(peerId)) continue;
       for (const s of subs) {
         if (!this.channelOk(s.sub, channel, col)) continue;
-        if (subscriptionMatches(s.sub, key, this.index.isDescendant)) {
+        if (
+          subscriptionMatches(s.sub, col.rtype, id, this.index.isDescendant)
+        ) {
           out.push(peerId);
           break;
         }
@@ -3258,8 +3448,8 @@ export class MeshPeer implements PeerCore {
   // --- egress ---------------------------------------------------------------------------------
   //
   // THE choke point: every message this peer sends goes through `transmit`,
-  // which projects it through the recipient's grants. Field-level read grants
-  // are only safe because nothing can bypass this.
+  // which filters it through the recipient's grants. Per document: a
+  // recipient gets a document whole or not at all.
 
   private transmit(peerId: string, msg: MeshMessage, lossy = false): void {
     const link = this.links.get(peerId);
@@ -3275,62 +3465,52 @@ export class MeshPeer implements PeerCore {
   private egress(peerId: string, msg: MeshMessage): MeshMessage | null {
     switch (msg.t) {
       case 'op':
-        // A write goes to whoever let us make it, whole; everything else is
-        // what the recipient may read.
+        // A reply goes toward its addressee: to it, its server, or our own
+        // server (the hops `nextHop` picks from). It sits in no tree, so no
+        // grant covers it.
+        if (msg.re !== undefined)
+          return msg.to !== undefined &&
+            (msg.to === peerId ||
+              participantServer(msg.to) === peerId ||
+              peerId === this.upstream)
+            ? msg
+            : null;
+        // A write goes to whoever let us make it; everything else to those
+        // who may read the document.
         if (this.grantorOfWrite(peerId, msg.rtype, msg.id)) return msg;
-        return projectOp(msg, this.scopeFor(peerId, msg.rtype, msg.id));
+        return this.readable(peerId, msg.rtype, msg.id) ? msg : null;
       case 'tx': {
         // Each op as it would travel alone; what is left of the set goes.
         const ops: OpEnvelope[] = [];
-        let same = true;
         for (const op of msg.ops) {
           const out = this.egress(peerId, op) as OpEnvelope | null;
-          if (out !== op) same = false;
           if (out) ops.push(out);
         }
         if (ops.length === 0) return null;
         if (ops.length === 1) return ops[0];
-        return same ? msg : { ...msg, ops };
+        return ops.length === msg.ops.length ? msg : { ...msg, ops };
       }
       case 'sub_ok': {
-        const docs: SnapshotDoc[] = [];
-        for (const d of msg.docs) {
-          const scope = this.scopeFor(peerId, d.rtype, d.id);
-          const doc = projectValue(d.doc, scope);
-          if (doc === undefined) continue;
-          // Field stamps go with the fields: none for a path it can't read.
-          const paths =
-            d.paths &&
-            Object.fromEntries(
-              Object.entries(d.paths).filter(([p]) => scopeTouches(scope, p))
-            );
-          docs.push(
-            doc === d.doc && paths === d.paths ? d : { ...d, doc, paths }
-          );
-        }
-        const tombstones = msg.tombstones.filter(
-          (t) => this.scopeFor(peerId, t.rtype, t.id).kind !== 'none'
+        const docs = msg.docs.filter((d) =>
+          this.readable(peerId, d.rtype, d.id)
+        );
+        const tombstones = msg.tombstones.filter((t) =>
+          this.readable(peerId, t.rtype, t.id)
         );
         return { ...msg, docs, tombstones };
       }
       case 'ack': {
         if (msg.value === undefined) return msg;
         // A rejected writer must not learn a value it cannot read.
-        const value =
-          msg.rtype !== undefined && msg.id !== undefined
-            ? projectValue(msg.value, this.scopeFor(peerId, msg.rtype, msg.id))
-            : undefined;
-        return value === undefined
-          ? { ...msg, value: undefined, v: undefined }
-          : { ...msg, value };
+        return msg.rtype !== undefined &&
+          msg.id !== undefined &&
+          this.readable(peerId, msg.rtype, msg.id)
+          ? msg
+          : { ...msg, value: undefined, v: undefined };
       }
       default:
         return msg;
     }
-  }
-
-  private scopeFor(peerId: string, rtype: string, id: string): ReadScope {
-    return readScope(this.grantsFor(peerId), rtype, id, this.isDescendantOrWas);
   }
 
   /** Ephemeral channel selections implicitly include the retained channel —
@@ -3486,11 +3666,7 @@ export class MeshPeer implements PeerCore {
   private revalidateInSubs(): void {
     for (const [peerId, subs] of [...this.inSubs]) {
       const grants = this.grantsFor(peerId);
-      const kept = subs.filter((s) =>
-        grants.some((g) =>
-          grantOverlapsSubscription(g, s.sub, this.isDescendantOrWas)
-        )
-      );
+      const kept = subs.filter((s) => this.subCovered(grants, s.sub));
       if (kept.length) this.inSubs.set(peerId, kept);
       else this.inSubs.delete(peerId);
     }

@@ -259,10 +259,10 @@ while the direct path is unavailable.
 - Every participant authenticates; an unauthenticated connection is refused at
   the handshake.
 - Grants are a whitelist with no deny rules, granular to grantee (down to one
-  tab) × rtype × entity × path prefix × right. Read grants may be field-level;
-  every outgoing message is projected through the recipient's grants at one
-  egress point, and a peer with a partial view never overwrites what it cannot
-  see.
+  tab) × root node × list of types × right. They are per document: field-level
+  grants were cut (**Decided**, user, home-tree plan phase 2); every outgoing
+  message passes the recipient's grants at one egress point, which lets a
+  document through whole or not at all.
 - Nothing is reachable without a grant, and nothing stands in for one: there
   are no collection-declared rights or exempt recipients. **Decided by the
   user, 2026-10-04:** the mesh is project-agnostic, so even a server's own tabs
@@ -282,7 +282,7 @@ while the direct path is unavailable.
 - `Collection<T>` — typed id-keyed store with parent-child hierarchy (containment index), channel-tagged writes, read + write API, observe taps for durability.
 - `Replica` — per-path HLC LWW storage (atomic history per key), tombstones, ephemeral overlays with composed-read cache, snapshot + apply mechanics.
 - `ChannelRegistry` — named delivery channels with declared semantics (reliable/lossy, stamped/ephemeral, acking); four built in (`channels.ts`).
-- `GrantStore` + pure projection functions (`grants.ts`) — the whitelist access model; see [Grants](#grants).
+- `GrantStore`, subscription overlap and delegation chains (`grants.ts`) — the whitelist access model; see [Grants](#grants).
 - Transport SPI + loopback implementation for testing.
 
 **`@vspark/mesh-react`** — React hooks (useSyncExternalStore), all in `packages/mesh-react/src/index.ts`:
@@ -386,11 +386,11 @@ rtype out (`const HOME = 'home'`) with the helpers `homeOf(field)`,
 `inProject(field = 'projectId')` and `either(...)`.
 
 **Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
-2; test `packages/shared/test/models.parents.test.ts`):
+3; test `packages/shared/test/models.parents.test.ts`):
 
 | under | types |
 |---|---|
-| its home | `project` (`home`), `plugin` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
+| its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
 | its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import) |
 | an entity | as before: nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks |
 | nothing | `home` (the root), and `node_stream`: a frame keyed by its subject node's id and routed through that node's entry, so a parent of its own would collide with the node (open question in the plan) |
@@ -411,13 +411,15 @@ tab that parent is a home it doesn't hold, a dangling parent the index allows.
 A mounted scene root names its author's project, which the mounting peer
 doesn't hold — dangling too, until phase 5 places it under a cache root.
 
-**Grants are unaffected.** Coverage walks down only (`grantSelects`,
-`grantOverlapsSubscription`, `isDescendantOrWas`), every subtree grant is
-rooted at a scene root or scene node, and every other grant is type-wide. The
-new parents sit above scene roots or put root-level types under a project or
-home, so no grant, subscription or `authorityFor` answer changed. Tombstone
-ancestor chains (migration 042) now end in `…, sceneRoot, projectId, homeId`;
-chains persisted before phase 1 lack the last two (left for phase 2).
+**Grants were unaffected by phase 1** (history; phase 2 replaced the grant
+shape, see [Grants](#grants)). In phase 1 coverage walked down only, every
+subtree grant was rooted at a scene root or scene node, and every other grant
+was type-wide, so the new parents (above scene roots, or putting root-level
+types under a project or home) changed no grant, subscription or
+`authorityFor` answer. Tombstone ancestor chains (migration 042) now end in
+`…, sceneRoot, projectId, homeId`; chains persisted before phase 1 lack the
+last two and are not backfilled (see [tombstone
+ancestry](#tombstone-ancestry)).
 
 ## Collection API
 
@@ -440,11 +442,11 @@ such documents were never indexed, and a control document under a subscribed
 subtree never reached the subscriber. A preview over a stored document keeps
 the stored document's place. The writer places an *addressed* unstored write
 (`to`) the same way before transmitting it (`MeshPeer` local write path), since
-it isn't applied locally and egress projection needs its place to let it
+it isn't applied locally and the egress filter needs its place to let it
 through. Test: `packages/mesh/test/ephemeralPlacement.test.ts`.
 
 Since phase 1 of the home-tree plan (`placeByParent` and `dropUnstoredPlace`
-in `peer.ts`; `MESH_PROTOCOL` 2):
+in `peer.ts`; `MESH_PROTOCOL` 2, 3 since phase 2):
 
 - **No overwrite.** The index is keyed by bare id across every type. An
   unstored document is placed only if the index has no entry for its id, or
@@ -485,7 +487,7 @@ throws (`Collection.writeChannel` → `requireUnstamped`; covered in
 
 All writes are subject to:
 - Authority reachability gating (if authority is known down, guarded writes reject synchronously, and UIs consult `canWrite()`).
-- Write-grant checks on receive, per leaf (see [Grants](#grants)).
+- Write-grant checks on receive, per document: a write needs the right on the whole document (see [Grants](#grants)).
 - Ack lifecycle: authority applies, persists, and acks; timeout triggers recency-gated revert.
 
 **`removeTree(id)`** (`MeshPeer.removeTree`, also on `Collection`) walks the
@@ -750,34 +752,47 @@ export / import, see [project-archive.md](project-archive.md)).
 ### Subscriptions and grant delivery
 
 ```ts
-const sub = await mesh.subscribe({ entityRtype, entityId, includeDescendants, pathPrefix, channels? });
+const sub = await mesh.subscribe({ types, root?, channels? });
 sub.sources();      // the peers currently serving it
 sub.unsubscribe();
 ```
 
-A subscription names **what**, never **from whom**. The peer serves it from
-every linked peer that granted it read on any of it (`sourcesFor`), plus that
-grantor's own participants over a direct link, who serve on their server's
-behalf. It never subscribes to another tab of its own server: those meet through
-the server. The set of sources follows grants and links as they change
-(`reconcileInterest`), and the caller keeps one handle throughout, across
-reconnects. `subscribe()` resolves when the first source has sent its snapshot.
-`subscribe(sub, { signal })` ends the interest when the `AbortSignal` aborts,
-also while it still waits for its first source (the handle only exists once
-the promise resolves): a snapshot that arrives later is not applied, and the
-promise resolves with the ended handle. The collab link uses it for a mounted
-scene removed while its author is offline
+A subscription names **what**, never **from whom**: documents of `types`, at
+or below `root` if one is given (`Subscription` in `@vspark/shared/sync`;
+`subscriptionMatches`). Without a root it means every document of those types
+the source lets the subscriber read; the source filters each document at
+egress. The peer serves it from every linked peer that granted it read
+overlapping it (`sourcesFor`), plus that issuer's own participants over a
+direct link, who serve on their server's behalf. It never subscribes to another
+tab of its own server: those meet through the server. The set of sources
+follows grants and links as they change (`reconcileInterest`), and the caller
+keeps one handle throughout, across reconnects. `subscribe()` resolves when the
+first source has sent its snapshot. `subscribe(sub, { signal })` ends the
+interest when the `AbortSignal` aborts, also while it still waits for its first
+source (the handle only exists once the promise resolves): a snapshot that
+arrives later is not applied, and the promise resolves with the ended handle.
+The collab link uses it for a mounted scene removed while its author is offline
 (`packages/mesh/test/subscribeSignal.test.ts`).
 
 A peer learns its sources from **grant delivery**: when a link comes up, and on
 every change, each peer sends the other a `grants` message (`GrantsMsg` in
-`wire.ts`) with the grants that concern it, each with its grantor:
-- the grants it issued that cover the recipient;
-- to its own participants (its tabs), also the grants it *received* that cover
-  them, so a tab knows that the scene another server shared with its server is
-  readable at that server;
-- to its own participants, the grants it issued to others, marked `delegated`,
-  so a tab can serve them on its server's behalf over a direct link.
+`wire.ts`) with the grants that concern it, each with its `issuer` and a `kind`
+(`DeliveredGrant`):
+- `yours`: the grants it issued that cover the recipient (the recipient or its
+  server is the grantee); to its own participants (its tabs) also the grants
+  it *received* that cover them, so a tab knows that the scene another server
+  shared with its server is readable at that server;
+- `delegated`: to its own participants, the grants it issued to others, so a
+  tab can check and serve those peers on its server's behalf over a direct
+  link;
+- `chain`: to a server, the grants it issued its own tabs that narrow a grant
+  that server issued it (see [delegation chains](#delegation-chains)); to its
+  own participants, every chain grant it received, so a tab can check the
+  peers that write to it directly.
+
+Only `yours` grants count as what others let this peer do (`receivedGrants`:
+sources, write grantors, `authorityFor`, rosters). A chain grant is accepted
+only from its issuer or from the peer's own server, which forwards it.
 
 Delivered grants outlive a dropped link: a space someone shared with us stays
 theirs while they are away. The next delivery replaces them.
@@ -810,8 +825,8 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 `packages/mesh/test/compat.test.ts`):
 
 - **Wire.** `VersionMsg { t: 'version', protocol: number, models: string }`.
-  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `2`:
-  phase 1 of the home-tree plan bumped it);
+  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `3`:
+  phases 1 and 2 of the home-tree plan bumped it);
   `models` is `MeshPeerConfig.modelsVersion` (string or number, compared as a
   string, default `'0'`). The app passes `MODELS_VERSION` from
   `@vspark/shared/models` (backend `backend/src/mesh/index.ts`, tab
@@ -919,7 +934,7 @@ On subscription with an unmet grant, the subscriber receives:
 2. A watermark (HLC timestamp) bounding the snapshot's consistency.
 3. Live ops after the watermark.
 
-Applying a remote op checks the origin's write grants ([Grants](#grants)), translates declared clock fields, and runs the collection's `validate` before touching the replica. The snapshot and every later op are projected through the subscriber's read grants on the way out.
+Applying a remote op checks the origin's write grants ([Grants](#grants)), translates declared clock fields, and runs the collection's `validate` before touching the replica. The snapshot and every later op pass the subscriber's read grants on the way out, document by document.
 
 On a document collection (a retained channel with `ack: 'authority'`, i.e.
 `committed`) a snapshot only upserts and tombstones: a document we hold that the
@@ -994,7 +1009,7 @@ Known limits (descriptive):
   server, but nothing sends it to the restarted author again, so the author and
   its tabs lack it until the server writes it again. This predates the drop.
 - **Overlapping sources keep.** When two active sources both grant read on a
-  document (e.g. two servers granting `live` `'*'`), the peer can't tell which
+  document (e.g. two servers granting read on `live` under a common root), the peer can't tell which
   one holds it, so the other's active leg keeps it. In vspark's topology a tab's
   server and a direct-link tab of another server overlap only on that other
   server's shared scenes, which that tab does serve.
@@ -1107,91 +1122,139 @@ unchanged until phase 4 of the home-tree plan. See [audio-output.md](audio-outpu
 ## Grants
 
 Implements principle 9's whitelist (`packages/mesh/src/grants.ts`, wired in
-`peer.ts`). Tests: `packages/mesh/test/grants.test.ts` (core) and
-`packages/backend/test/mesh.grants.test.ts` (backend bindings).
+`peer.ts`). Tests: `packages/mesh/test/grants.test.ts` (core),
+`packages/mesh/test/links.test.ts` (delegation chains) and
+`packages/backend/test/mesh.grants.test.ts` (backend bindings). Plan:
+[mesh-home-tree.md](../plans/mesh-home-tree.md) phase 2.
 
-**Shape.** A `Grant` (from `@vspark/shared/sync`) gives one `grantee` rights
-(`read` / `update` / `create` / `delete`) on `entityRtype × entityId` (optionally
-`includeDescendants` through the containment index, and with
-`descendantsOnly` only what is below the entity, not the entity itself —
-`grantSelects` in `@vspark/shared/sync`) `× pathPrefix`. A
-participant's access is the union of every grant that names it, its server
-(`participantServer`) or `'*'` (`granteeCandidates`). There are no deny rules,
-and nothing is reachable without a grant. API: `peer.grants.grant(g) → gid`,
-`revoke(gid)` (re-checks admitted subscriptions and drops those no grant
-overlaps any more), `list()`, `observe(cb)`. Grants reach the participants they
-concern by [grant delivery](#subscriptions-and-grant-delivery).
+**Shape.** A `Grant` (from `@vspark/shared/sync`) is `{ id, issuer, grantee,
+root, types, rights, narrows? }`: `grantee` may do `rights` (`read` /
+`update` / `create` / `delete`) on documents of `types` at or below the node
+`root`. The root may be any node of the tree, a [home](#homes-and-the-tree)
+included; `types` is an explicit list, the root's own type included when the
+root is to be covered. There is no "any id" and no "any type": grants are
+explicit whitelists (**Decided**, user, plan design points). `id` is unique per
+issuer; issuing a grant with an id already issued replaces it, so callers that
+others refer to (a `narrows`, a stored share) pass deterministic ids. A
+participant's access is the union of every grant that names it or its server
+(`granteeCandidates`: itself, for a tab its server, and `'*'`). A `'*'`
+grantee is a grant to everyone: the object share "Everyone connected" stores
+one (`addShare(…, '*')`). It reaches every participant directly, not through
+delegation chains. *Inferred* (open question for the user): phase 2 keeps it
+as it was; whether it stays, or becomes per-contact grants, is not decided.
+There are no deny
+rules. API: `peer.grants.grant(input) → id` (`GrantInput`: the grant without
+`issuer`, id optional), `revoke(id)` (re-checks admitted subscriptions and
+drops those no grant overlaps any more), `list()`, `observe(cb)`. Grants reach
+the participants they concern by
+[grant delivery](#subscriptions-and-grant-delivery).
 
-**Where grants come from today.**
-- Tab rights: the backend grants its own id — which `granteeCandidates` matches
-  for its tabs only — per binding (`grantTabs` in
-  `packages/backend/src/mesh/index.ts`): `TAB_AUTHORED` (all four rights) for
-  the rtypes tabs author (`scene_node`, `behavior`, `camera_effect`,
-  `compose_layer`, `track_clip`, `logic`, `clip_playback`), `TAB_READ_DELETE`
-  for `animation_clip` and `scheduled_animation` (servers write them; a tab
-  removes them only as part of deleting their node via `removeTree`), and
-  `{ read: true }` for `variable` (persistent graph variables, written only by
-  graphs — see [variables.md](variables.md)) and `asset_file` (a project's
-  files, written only by the server — see
-  [asset-management.md](asset-management.md)). The runtime collections
-  (`runtime_override`, `data_field`, `server_status`,
-  `runtime_variable`, `spawn`) get `{ read: true }` where they are created.
-  `node_stream` gets none — it is server-to-server only. There is no
-  blanket grant and no collection flag standing in for one.
-- Collab scenes (`mesh/collab.ts` `collabSceneGrants`): the author grants the
-  mounting peer, one way, read + update on the scene root and everything in
-  it, and create + delete on everything inside it (`descendantsOnly`), so not
-  on the root. **Decided** (user, 2026-12-22, audit P#1). Object shares
-  (`mesh/shares.ts`): the owner mirrors each share grant; a share of a scene
-  root stores update without create/delete (`addShare`; migration 072
-  narrowed the stored ones).
-- A peer that predates `descendantsOnly` reads such a grant as covering the
-  entity too, so an older collaborator may still send a remove of the scene
-  root; the author evaluates its own grants and refuses it (`denied`).
-  Removes inside the scene are accepted.
+**The root rule** (**Decided**, user, phase 2): `read` and `update` cover the
+root itself and everything below it; `create` covers children of the root and
+anything below it; `delete` covers everything below the root and never the
+root itself. There is no flag for it (`grantAllows` in `@vspark/shared/sync`).
+So a collab grant on a scene lets the mounting peer edit everything in it and
+create and delete inside it, but not delete the scene. The root match compares
+ids: a document of another type that reuses its node's id (`node_stream`)
+counts as at the node, so it can be read and updated but not deleted under a
+grant rooted at that node.
 
-**Reads are projected at one egress point.** Every message a peer sends goes
-through `MeshPeer.transmit` → `egress`, which cuts it down to what the recipient
-may read: `readScope` computes `all` / `none` / a set of readable path prefixes
-for one entity; `projectValue` trims a document (or the subtree at a path) to
-that scope; `projectOp` returns the op the recipient may see, or null. Ops,
-subscription snapshots (`sub_ok` docs and tombstones) and ack values all pass
-through it. Removes go out whole to anyone who can read some part of the entity.
-A nack's `value` is projected too, so a rejected writer does not learn a value
-it cannot read. Field-level read grants depend on nothing bypassing `transmit`.
+**A participant's home sits under its server's home.** For coverage only, a
+containment walk that reaches a participant address (`<server>#<tab>`) the
+index does not hold, or holds as a root, goes on at the server's address
+(`ContainmentIndex.outerParent`, set by `MeshPeer`). So a grant rooted at a
+server's home covers documents hanging off its tabs' homes (`viewer_presence`).
+Who decides a write is not affected. *Inferred* (spec for phase 2, open
+question): a pure function of the address, so every peer applies it the same
+way.
 
-**Writes go to whoever granted them.** No recipient is exempt from projection.
-A write may additionally go, whole, to a peer that granted us a write on the
-document (`grantorOfWrite`): a tab's write to its server, a mounting server's
-write to the author. Whether each leaf is allowed is the grantor's check. A
-write no grant allows fails fast with `rejected: 'denied'` and never leaves the
-peer.
+**Per document.** There are no field-level grants (**Decided**, user, phase 2:
+cut). Every message a peer sends goes through `MeshPeer.transmit` → `egress`,
+which passes a document whole or not at all (`readable`: a read right on the
+document). Ops, the docs and tombstones of subscription snapshots (`sub_ok`)
+and ack values all pass through it; a `tx` goes out with the ops the recipient
+may read. A nack's `value` is kept only for a recipient that may read the
+document, so a rejected writer does not learn a value it cannot read. A reply
+to a request sits in no tree: it passes egress toward its addressee (to it, its
+server, or the sender's own server) without a grant. The one field-level read
+there was, the plugin `name` peers read, is its own type now: `plugin_name`
+(`@vspark/shared/models`), written by the server next to its `plugin`
+document.
+
+**Writes go to whoever granted them.** A write may go, whole, to a peer that
+granted us a write on the document (`grantorOfWrite`): a tab's write to its
+server, a mounting server's write to the author. Whether the write is allowed
+is the grantor's check. A write no grant allows fails fast with
+`rejected: 'denied'` and never leaves the peer.
 
 **Subscription admission.** A subscription is admitted when any read grant
-*overlaps* it (entity and path, either direction — `grantOverlapsSubscription`),
-not only when one covers it. What it then receives is the union of the paths
-its grants allow, by projection per message. One that no grant covers yet is
-held until one does.
+*overlaps* it (`grantOverlapsSubscription`: the types intersect, and the roots
+are nested either way), not only when one covers it. A subscription rooted at a
+document the peer doesn't hold yet can't be placed, so a read grant on its
+types admits it; egress decides per document as always. What it receives is
+what its grants let it read, document by document. One that no grant covers yet
+is held until one does.
 
-**Writes are checked per leaf.** `admitOp` accepts what a **source** sends: the
-grantor of a read grant we hold on the document, or one of its own
-participants (`isSourceFor`) — it already projected the op to what we may read.
-Anything else must pass the origin's write grants: a remove needs `delete`; an upsert of an unknown id
-needs `create`; a patch needs `update` on its path, a merge-patch on every leaf.
-An upsert of an existing doc from an origin without whole-document `update` is
-applied as a **merge-patch of the leaves it may write** — a peer with a partial
-view never overwrites what it cannot see. A refused guarded write is nacked
-with `reason: 'denied'`.
+**Admission of writes.** `admitOp` accepts what a **source** sends: the issuer
+of a read grant we hold on the document, or one of its own participants
+(`isSourceFor`). Anything else must pass the origin's grants on the whole
+document: a remove needs `delete`; an upsert of an unknown id needs `create`;
+any other write (an upsert of an existing document, a patch, a merge-patch)
+needs `update`. A new document is placed provisionally by the parent it
+declares before admission, which is what makes `create` cover "children of the
+root and below". A refused guarded write is nacked with `reason: 'denied'`.
+Replies to requests are handled before admission: they never touch the
+replica, and the requester accepts only its addressee's answer.
+
+<a id="delegation-chains"></a>
+**Delegation chains** (**Decided**, user, design point 7). A grant to a server
+covers its participants, but what each of them may do at the issuer goes
+through the grants the server issued them under it. A grant names the grant it
+narrows (`narrows`). A server delivers to the issuer of a grant it holds the
+grants it issued its own tabs under that grant (`chain`), over their link; the
+issuer checks each chain (`applyChains` in `grants.ts`, from `grantsFor`): a
+chain grant counts for a participant when its issuer is the participant's
+server, its grantee covers the participant, the grant it names is one this
+peer applies for the participant, and it is at or inside that grant in root,
+types and rights (`grantNarrows`). The grant to the server is then replaced,
+for that participant, by the valid chain grants naming it; invalid ones are
+ignored. Trust comes from the connection: there are no signatures. There is no
+re-sharing: a chain grant to a participant of another server is ignored. A
+peer's own tabs receive the chain grants it received, so a tab checks a direct
+writer the same way.
+
+So that a grant to a server still covers its tabs without app code doing
+anything, a server keeps, for each grant another server issued it, a grant of
+the same scope to its own tabs that narrows it: id `via:<issuer>:<grant id>`,
+grantee the server itself (`narrowForTabs` in `peer.ts`). It is revoked when the
+grant it narrows goes. *Inferred* (spec for phase 2): when app code issues its
+own grant naming a received grant in `narrows`, the server decides for its tabs
+itself and keeps no `via:` grant for that grant.
+
+**Where grants come from.** Tab rights: the backend grants its own id (which
+covers its tabs) grants rooted at its home with lists of types, per binding and
+per runtime collection (`packages/backend/src/mesh/index.ts` and the modules it
+wires). Collab scenes (`mesh/collab.ts`): the author issues the mounting peer
+one grant rooted at the scene with the scene-subtree types
+(`SCENE_TREE_TYPES` in `@vspark/shared/models`) and every right; by the root
+rule that leaves out deleting the scene (**Decided**, user, 2026-12-22, audit
+P#1). Object shares (`mesh/shares.ts`): the owner mirrors each stored share as
+a grant rooted at the shared object. The per-module details are in the module
+docs of those bindings.
 
 <a id="tombstone-ancestry"></a>
-**Tombstone ancestry.** Whether a subtree-scoped grant covers a deleted entity
+**Tombstone ancestry.** Whether a rooted grant covers a deleted document
 depends on where it sat, which the containment index forgets on removal. The
 peer keeps each removed id's chain (`tombChains`, consulted by
-`isDescendantOrWas`), `AppliedChange.ancestors` carries it to observers, the
-backend persists it with the tombstone (`mesh_tombstones.ancestors`, migration
-042) and rehydrates it via `putTombstone(id, v, ancestors)`. Snapshot tombstones
-are filtered by subscription scope with it, then by egress. Tombstones written
-before migration 042 have no chain and reach only rtype-wide grants.
+`isDescendantOrWas`, also for a document placed under a parent removed in the
+same set), `AppliedChange.ancestors` carries it to observers, the backend
+persists it with the tombstone (`mesh_tombstones.ancestors`, migration 042) and
+rehydrates it via `putTombstone(id, v, ancestors)`. Snapshot tombstones are
+filtered by subscription scope with it, then by egress. A tombstone without a
+chain (written before migration 042), or with a chain written before phase 1
+(no project or home ids), matches only grants rooted at or below an id the chain
+holds; with no type-wide grants left, a tombstone without a chain reaches
+nobody (*inferred*, no backfill).
 
 Blob access is not a stored grant: it is derived from the documents that
 reference the blob, at egress — see [Blobs](#blobs).
@@ -1224,7 +1287,7 @@ The synchronous `get()` was removed (stores may be async / disk-backed).
 `blobSource(Blob)` / `bytesSource(Uint8Array)` build a `BlobSource`.
 
 **Access — derived at egress.** **Decided (user, 2026-12-07).** In
-`MeshPeer.transmit`, after projection, a non-lossy message whose content
+`MeshPeer.transmit`, after the egress filter, a non-lossy message whose content
 references a blob grants the recipient fetch access to it (`noteEgress`):
 - a document on a **retained** channel: for as long as the recipient can still
   read that document, or is the document's write grantor (writes go to it whole);
@@ -1448,7 +1511,7 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
   one `tx` when a recipient gets several, as single ops otherwise. Unstamped
   ops (`preview`, `control`) go out at once. Only what `fn` issues
   synchronously is held: a write after an `await` inside the batch goes on
-  its own. Egress projects each op of a `tx` as it would project it alone and
+  its own. Egress filters each op of a `tx` as it would filter it alone and
   drops the ops the recipient may not see.
 - **Receiving (`handleTx` → `applyTx`).** Only a set of stamped,
   retained-channel, unaddressed ops is taken as a `tx`; anything else in one
@@ -1691,7 +1754,7 @@ guard. (`Editor.tsx` and `meshProjection.ts` still call `initMeshPeer()`; with
 the peer already up that is a no-op.) The peer is created with the shared
 `MODELS`, opens a collection per rtype in `TAB_MODELS`
 (`@vspark/shared/models`) with no further config, and subscribes to each once
-(`entityId: '*'`). The mesh serves those subscriptions — from the server, and
+(`{ types: [rtype] }`, no root). The mesh serves those subscriptions — from the server, and
 over direct links from tabs of servers that shared with ours — and renews them
 after a reconnect.
 
@@ -1993,7 +2056,8 @@ existing scene-subtree grants route them cross-type:
 | `data_field` | `${scope}:${field}` | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id) |
 | `server_status` | `${kind}:${key}` | server-authored status (`mesh/status.ts`), see below |
 | `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md) |
-| `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read all; peers we share content with read `name` only. Hangs off the server's home (`server`). See [plugins.md](plugins.md) |
+| `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home (`server`). See [plugins.md](plugins.md) |
+| `plugin_name` | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`) | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home (`server`) directly |
 | `plugin_catalog` | plugin id | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server. Both hang off the server's home (`home`) |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
@@ -2126,7 +2190,7 @@ lost to its own copy of the document.
 - `packages/mesh-react/src/` — hooks.
 - `packages/mesh-transports/src/` — WsServerTransport, WsBackendTransport, WebRtcTransport (`webrtc.ts`).
 - `packages/backend/src/mesh/index.ts` — backend bindings, hydration, persistence.
-- `packages/mesh/src/grants.ts` — `GrantStore`, `readScope` / `projectValue` / `projectOp`, `grantOverlapsSubscription`.
+- `packages/mesh/src/grants.ts` — `GrantStore`, `grantOverlapsSubscription`, `applyChains`.
 - `packages/mesh/src/channels.ts` — the four built-in channels.
 - `packages/backend/src/mesh/streams.ts` — the `node_stream` collection (server-to-server only); collab live-ops bridging helpers. (The `runtime_control` collection was removed with the spawn relay, 2026-12-22; see [spawn.md](spawn.md).)
 - `packages/backend/src/mesh/runtime.ts` — the `runtime_override`, `data_field` and `sound_cue` collections. Registered from `initBackendMesh` so a mesh peer cannot exist without them.

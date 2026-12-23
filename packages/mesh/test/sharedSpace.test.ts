@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
 import { createMeshPeer } from '../src/peer.js';
 import type { AppliedChange } from '../src/replica.js';
+import { atHome, atNode, home, RUCD } from './grantShapes.js';
 
 interface Doc {
   id: string;
@@ -16,21 +17,9 @@ interface Doc {
   [k: string]: unknown;
 }
 
-const ALL = { read: true, update: true, create: true, delete: true };
-const grant = (grantee: string, rtype: string, entityId = '*') => ({
-  grantee,
-  entityRtype: rtype,
-  entityId,
-  includeDescendants: false,
-  pathPrefix: '',
-  rights: ALL,
-});
-const sub = (rtype: string) => ({
-  entityRtype: rtype,
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-});
+/** Each document hangs off the home of the server that holds it (`home`). */
+const parent = (d: Doc) => home(String(d.home));
+const sub = (rtype: string) => ({ types: [rtype] });
 
 /** S1's rule: names are trimmed, and 'forbidden' is refused. */
 const s1Rule = (doc: unknown): Doc => {
@@ -63,17 +52,17 @@ async function space() {
     transports: [s2b.b],
     ackTimeoutMs: 500,
   });
-  const s1Docs = s1.collection<Doc>('doc', { validate: s1Rule });
-  const s2Docs = s2.collection<Doc>('doc');
-  const bDocs = b.collection<Doc>('doc');
+  const s1Docs = s1.collection<Doc>('doc', { parent, validate: s1Rule });
+  const s2Docs = s2.collection<Doc>('doc', { parent });
+  const bDocs = b.collection<Doc>('doc', { parent });
   const s1Saved: string[] = [];
   s1Docs.onCommitted((c: AppliedChange<Doc>) =>
     s1Saved.push(`${c.id}:${c.doc?.name}`)
   );
-  s1.grants.grant(grant('S2', 'doc', 'shared'));
-  s2.grants.grant(grant('S2', 'doc')); // S2's tabs
-  s1Docs.create({ id: 'shared', name: 'original' });
-  s2Docs.create({ id: 'own', name: 'mine' });
+  s1.grants.grant(atNode('shared', 'S2', ['doc'], RUCD, 'doc'));
+  s2.grants.grant(atHome('S2', 'S2', ['doc'], RUCD)); // S2's tabs
+  s1Docs.create({ id: 'shared', home: 'S1', name: 'original' });
+  s2Docs.create({ id: 'own', home: 'S2', name: 'mine' });
   const flush = async () => {
     for (let i = 0; i < 6; i++) for (const p of pairs) await p.flush();
   };

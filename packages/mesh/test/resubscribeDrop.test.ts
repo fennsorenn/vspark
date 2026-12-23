@@ -24,36 +24,35 @@ interface Doc {
   parent?: string;
 }
 
+/** Every top-level document, whoever holds it, hangs off one home (A's):
+ *  a grant rooted there covers every document of its types. */
+const TOP = { rtype: 'home', id: 'A' };
 const MODELS: Record<string, ModelDecl<any>> = {
   live: {
     channels: ['runtime'],
-    parent: (d: Doc) => (d.parent ? { rtype: 'note', id: d.parent } : null),
+    parent: (d: Doc) => (d.parent ? { rtype: 'note', id: d.parent } : TOP),
   },
-  note: {},
-  seen: { presence: true, channels: ['runtime'] },
+  note: { parent: () => TOP },
+  seen: { presence: true, channels: ['runtime'], parent: () => TOP },
 };
 
 const RUCD = { read: true, update: true, create: true, delete: true };
 const READ = { read: true };
+/** A grant on `rtype` everywhere (`id` '*') or on the one document `id`. */
 const grant = (
   grantee: string,
   rtype: string,
   rights: Record<string, boolean>,
-  entityId = '*'
+  id = '*'
 ) => ({
   grantee,
-  entityRtype: rtype,
-  entityId,
-  includeDescendants: false,
-  pathPrefix: '',
+  root: id === '*' ? TOP : { rtype, id },
+  types: [rtype],
   rights,
 });
-const sub = (rtype: string, entityId = '*') => ({
-  entityRtype: rtype,
-  entityId,
-  includeDescendants: false,
-  pathPrefix: '',
-});
+/** A subscription to `rtype` (`id` '*') or to the one document `id`. */
+const sub = (rtype: string, id = '*') =>
+  id === '*' ? { types: [rtype] } : { types: [rtype], root: { rtype, id } };
 
 /** Calls `onSub` right after B sends a `sub` message over the link. */
 function tapSubs(t: MeshTransport, onSub: () => void): MeshTransport {

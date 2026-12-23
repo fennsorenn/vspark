@@ -45,11 +45,10 @@ export function initVideoOutput(peer: MeshPeer): void {
   _presence = peer.collection(VIEWER_PRESENCE_RTYPE);
   _routes = peer.collection<RouteDoc>(VIDEO_ROUTE_RTYPE);
   peer.grants.grant({
+    id: 'tabs:' + VIDEO_ROUTE_RTYPE,
     grantee: peer.id,
-    entityRtype: VIDEO_ROUTE_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [VIDEO_ROUTE_RTYPE],
     rights: { read: true },
   });
   unsubs.push(_presence.observe('**', () => scheduleVideoRoute()));

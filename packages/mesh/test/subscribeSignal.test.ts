@@ -17,12 +17,7 @@ interface Doc {
 }
 
 const parent = (d: Doc) => (d.p ? { rtype: 'doc', id: d.p } : null);
-const space = {
-  entityRtype: '*',
-  entityId: 'space',
-  includeDescendants: true,
-  pathPrefix: '',
-};
+const space = { types: ['doc'], root: { rtype: 'doc', id: 'space' } };
 
 function pair() {
   const lb = createLoopbackPair('A', 'S');

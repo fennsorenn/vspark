@@ -21,6 +21,9 @@ interface Node {
 }
 
 const SERVER_ID = 'srv-1';
+/** Every node hangs off the server's home; the server's grant covers it. */
+const HOME = { rtype: 'home', id: SERVER_ID };
+const parent = () => HOME;
 const GOOD_TOKEN = 'enrolled-token';
 const authenticate = ({ token }: { token: string }) => token === GOOD_TOKEN;
 
@@ -61,7 +64,7 @@ beforeAll(async () => {
     identity: { peerId: SERVER_ID },
     transports: [transport],
   });
-  serverNodes = backend.collection<Node>('node', { authority: 'self' });
+  serverNodes = backend.collection<Node>('node', { parent, authority: 'self' });
   serverNodes.onCommitted((c) => {
     if (c.op === 'remove') db.delete(c.id);
     else db.set(c.id, c.doc as Node);
@@ -69,10 +72,8 @@ beforeAll(async () => {
   // One grant covers every tab of this server (grantee = the server peer id).
   backend.grants.grant({
     grantee: SERVER_ID,
-    entityRtype: 'node',
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: HOME,
+    types: ['node'],
     rights: { read: true, update: true, create: true, delete: true },
   });
 
@@ -89,7 +90,7 @@ beforeAll(async () => {
       }),
     ],
   });
-  tabNodes = tab.collection<Node>('node', { authority: SERVER_ID });
+  tabNodes = tab.collection<Node>('node', { parent, authority: SERVER_ID });
   await waitFor(() => tab.status().peers.some((p) => p.id === SERVER_ID));
 });
 
@@ -102,12 +103,7 @@ afterAll(async () => {
 describe('ws transport pair', () => {
   it('handshakes, snapshots, and streams live ops to the tab', async () => {
     serverNodes.create({ id: 'n1', name: 'first' });
-    await tab.subscribe({
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await tab.subscribe({ types: ['node'] });
     expect(tabNodes.get('n1')?.name).toBe('first');
 
     serverNodes.set('n1', 'name', 'renamed');
@@ -259,12 +255,7 @@ describe('ws transport info', () => {
 describe('ws transport: one socket per participant', () => {
   it('a newer socket under the same id replaces the older one, which stays away', async () => {
     const participantId = makeClientParticipantId(SERVER_ID, 'twin');
-    const sub = {
-      entityRtype: 'node',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    };
+    const sub = { types: ['node'] };
     const open = () => {
       const peer = createMeshPeer({
         identity: { peerId: participantId },
@@ -278,7 +269,7 @@ describe('ws transport: one socket per participant', () => {
           }),
         ],
       });
-      return { peer, nodes: peer.collection<Node>('node') };
+      return { peer, nodes: peer.collection<Node>('node', { parent }) };
     };
     const older = open();
     await older.peer.subscribe(sub);

@@ -24,6 +24,7 @@ import {
 import { createLoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { Collection } from '../src/collection.js';
+import { home, homeParent } from './grantShapes.js';
 
 interface Doc {
   id: string;
@@ -53,7 +54,11 @@ async function settle<T>(
   return out;
 }
 
-const ALL = { entityId: '*', includeDescendants: false, pathPrefix: '' };
+/** A grant on `rtype` everywhere under `server`'s home. */
+const under = (server: string, rtype: string) => ({
+  root: home(server),
+  types: [rtype],
+});
 
 /** Server S with tabs S#t1, S#t2; `cue` on control, `doc` committed. */
 function star(opts: { now?: () => number; store?: BlobStore } = {}) {
@@ -63,14 +68,14 @@ function star(opts: { now?: () => number; store?: BlobStore } = {}) {
     now: opts.now,
     blobStore: opts.store,
   });
-  const sCue = s.collection<Doc>('cue', { channels: ['control'] });
-  const sDoc = s.collection<Doc>('doc');
+  const parent = homeParent('S');
+  const sCue = s.collection<Doc>('cue', { channels: ['control'], parent });
+  const sDoc = s.collection<Doc>('doc', { parent });
   const gids: Record<string, string> = {};
   for (const rtype of ['cue', 'doc'])
     gids[rtype] = s.grants.grant({
       grantee: 'S',
-      entityRtype: rtype,
-      ...ALL,
+      ...under('S', rtype),
       rights: { read: true },
     });
   const flushes: (() => Promise<void>)[] = [];
@@ -88,9 +93,10 @@ function star(opts: { now?: () => number; store?: BlobStore } = {}) {
     cols[name] = {
       cue: peer.collection<Doc>('cue', {
         channels: ['control'],
+        parent,
         authority: 'S',
       }),
-      doc: peer.collection<Doc>('doc', { authority: 'S' }),
+      doc: peer.collection<Doc>('doc', { parent, authority: 'S' }),
     };
     tabs[name] = peer;
     flushes.push(lb.flush);
@@ -99,7 +105,7 @@ function star(opts: { now?: () => number; store?: BlobStore } = {}) {
     for (let i = 0; i < 3; i++) for (const f of flushes) await f();
   };
   const subscribe = async (name: string, rtype: string) => {
-    const p = tabs[name].subscribe({ entityRtype: rtype, ...ALL });
+    const p = tabs[name].subscribe({ types: [rtype] });
     await settle(p, flush);
   };
   return { s, sCue, sDoc, gids, tabs, cols, flush, subscribe };
@@ -254,19 +260,18 @@ describe('blobs over the mesh', () => {
       identity: { peerId: 'B#t' },
       transports: [bt.b],
     });
-    const aCue = a.collection<Doc>('cue', { channels: ['control'] });
-    b.collection<Doc>('cue', { channels: ['control'] });
-    const tCue = t.collection<Doc>('cue', { channels: ['control'] });
+    const cue = { channels: ['control'], parent: homeParent('A') };
+    const aCue = a.collection<Doc>('cue', cue);
+    b.collection<Doc>('cue', cue);
+    const tCue = t.collection<Doc>('cue', cue);
     a.grants.grant({
       grantee: 'B',
-      entityRtype: 'cue',
-      ...ALL,
+      ...under('A', 'cue'),
       rights: { read: true },
     });
     b.grants.grant({
       grantee: 'B',
-      entityRtype: 'cue',
-      ...ALL,
+      ...under('B', 'cue'),
       rights: { read: true },
     });
     const flush = async () => {
@@ -275,8 +280,8 @@ describe('blobs over the mesh', () => {
         await bt.flush();
       }
     };
-    await settle(b.subscribe({ entityRtype: 'cue', ...ALL }), flush);
-    await settle(t.subscribe({ entityRtype: 'cue', ...ALL }), flush);
+    await settle(b.subscribe({ types: ['cue'] }), flush);
+    await settle(t.subscribe({ types: ['cue'] }), flush);
 
     const seen: Doc[] = [];
     tCue.observe('**', (c) => c.doc && seen.push(c.doc));
@@ -327,11 +332,11 @@ describe('streaming blobs', () => {
   it('a tab uploads a large blob from a Blob and the server streams it in', async () => {
     const { s, tabs, flush } = star();
     await flush(); // links up (hello) and grants delivered before the request
-    const sCmd = s.collection<Doc>('cmd', { channels: ['control'] });
+    const cmd = { channels: ['control'], parent: homeParent('S') };
+    const sCmd = s.collection<Doc>('cmd', cmd);
     s.grants.grant({
       grantee: 'S',
-      entityRtype: 'cmd',
-      ...ALL,
+      ...under('S', 'cmd'),
       rights: { read: true, create: true, update: true },
     });
     const progress: number[] = [];
@@ -346,10 +351,7 @@ describe('streaming blobs', () => {
           sCmd.reply(change, { id: change.id, ok: true });
         });
     });
-    const tCmd = tabs.t1.collection<Doc>('cmd', {
-      channels: ['control'],
-      authority: 'S',
-    });
+    const tCmd = tabs.t1.collection<Doc>('cmd', { ...cmd, authority: 'S' });
     // More than one window, not a multiple of the chunk size.
     const bytes = bytesOf(BLOB_CHUNK_BYTES * (BLOB_WINDOW_CHUNKS + 5) + 999, 3);
     const ref = await tabs.t1.blobs.putStream(
