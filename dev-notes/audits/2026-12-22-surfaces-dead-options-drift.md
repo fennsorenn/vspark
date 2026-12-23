@@ -306,3 +306,18 @@ Round 2 merged into dev as 7bbe8fbe (`bugfix/audit-r2`). The `tx` lane
 - **P#2, stale copies after a server restart:** **Decided:** A, in the mesh core. When a
   tab resubscribes, it drops runtime documents that the snapshot no longer has. **Marked
   for observation:** the user expects it may have side effects on other projects.
+
+### Round 3 decisions (user, 2026-12-23)
+
+Round 3 is on `bugfix/audit-r3` (dev + the `tx` lane + five lanes + the tx-check fix
+bbda4ff4); full e2e 171/171. Not merged into dev yet.
+
+- **Spawn Clip looping warning:** **Decided:** A. A frontend warning list
+  (`nodeWarnings`) shown on the node card, with a help button.
+- **Hidden layers in the compose editor:** **Decided:** a layer selected from the layer
+  list keeps its selection chrome (outline and handles) even when it isn't shown, and can
+  be dragged by it. Clicking or dragging in the viewport skips layers that aren't shown.
+  (This reverses round 3's hiding of the overlay. Reading inferred: dragging the canvas
+  away from the chrome doesn't move a hidden layer.)
+- **Tabs that miss a removal:** open. The user asks why tombstones don't cover it and
+  wants a mesh-level fix.
