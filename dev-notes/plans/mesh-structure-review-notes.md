@@ -168,11 +168,16 @@ several-user bug answered one of those questions in its own place:
   - **queue:** caches keep writes, including deletes, in a durable pending queue and
     replay them to the home on reconnect; the home decides each.
 - **Open:** which one vspark uses — the user is still thinking it over.
-- **Open:** where the option is set (per model, per grant, per peer).
-- Details for the queue (*inferred*, not decided): stamp when made (honest LWW); a tab's
-  queue in memory or IndexedDB; refused replays need a visible report and drop their undo
-  entries; whether an edit to a document the home deleted meanwhile revives it (today: the
-  newer delete record wins).
+- Where the option sits: whether a write *can* be queued at all is a channel property
+  (user, 2026-12-23: "sounds more like a channel property"); whether a cache *may* queue
+  for a home could be set per grant (user: "per grant might make sense"). Not decided.
+- **Decided** (user, 2026-12-23): whether the queue is persisted, and where, is deferred
+  until the queue is tackled.
+- Details for the queue (*inferred*, not decided): stamp when made (honest LWW); refused
+  replays need a visible report and drop their undo entries; whether an edit to a
+  document the home deleted meanwhile revives it (today: the newer delete record wins).
+  With runtime state in its writer's own tree, runtime writes are always made at their
+  home and never need queueing.
 - Things to avoid until it is decided (*inferred*): building "Create local copy" for
   offline editing; much read-only UI for mounted scenes. Undo logs a tab's write only once
   its server confirms it; the queue option needs it logged at once and removed on
@@ -192,7 +197,7 @@ several-user bug answered one of those questions in its own place:
 
 ## Open
 
-1. Offline: which option vspark uses, and where the option is set.
+1. Offline: which option vspark uses; channel property + per-grant setting to confirm.
 2. Per-type placement under project vs home root (table above, to check).
 3. How tabs subscribe: per open project + server-wide types, replacing the hook filters.
 4. Older peers: how much compatibility with a collaborator on the current wire.
