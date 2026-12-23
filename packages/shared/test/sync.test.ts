@@ -19,6 +19,7 @@ import {
   subscriptionMatches,
   SubscriptionHub,
   randomUUID,
+  shareIdFor,
   type HLC,
   type Grant,
   type Subscription,
@@ -389,5 +390,12 @@ describe('randomUUID', () => {
         value: real,
       });
     }
+  });
+});
+
+describe('shareIdFor', () => {
+  it('is one id per (home, root)', () => {
+    expect(shareIdFor('A', 's')).toBe('share:A:s');
+    expect(shareIdFor('A', 's')).not.toBe(shareIdFor('B', 's'));
   });
 });

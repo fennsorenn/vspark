@@ -76,7 +76,9 @@ Kopplung nötig).
 
 Alle, mit denen du gerade eine Live-Verbindung hast, erscheinen unter
 **Verbunden**. Klappe den Abschnitt **Mit dir geteilt** eines Mitglieds auf, um
-die Objekte zu sehen, die es dir anbietet.
+die Objekte und Szenen zu sehen, die es mit dir teilt. Die Liste kommt aus dem,
+was es mit deinem Server geteilt hat: Sie ist da, sobald ihr verbunden seid,
+und zeigt, was es gerade teilt.
 
 ## Objekte teilen {#sharing}
 
@@ -89,8 +91,11 @@ Teilen hat zwei Seiten:
   eine **Szenen**-Zeile klicken, um die ganze Szene auf dieselbe Weise zu teilen.
 - **Ein geteiltes Objekt platzieren** – öffne die Liste **Mit dir geteilt** eines
   verbundenen Mitglieds und klicke auf **Platzieren**. Ein 📡 **Container**
-  erscheint in deinem Szenenbaum und enthält sein Objekt; er folgt seinen
-  Live-Änderungen. **Entfernen** nimmt ihn wieder heraus.
+  erscheint in deiner aktiven Szene und enthält sein Objekt; er folgt seinen
+  Live-Änderungen. **Entfernen** nimmt ihn wieder heraus. Platzieren und
+  Entfernen sind normale Änderungen deines Projekts: **Rückgängig** macht sie
+  rückgängig. Objekte werden in deinen eigenen Szenen platziert: Solange eine
+  Szene aktiv ist, die jemand mit dir teilt, ist **Platzieren** nicht verfügbar.
 
 Das platzierte Element ist ein undurchsichtiger **Container**, der dir gehört: Du
 kannst *ihn* bewegen, drehen und positionieren (das geteilte Objekt folgt, da es
@@ -115,22 +120,31 @@ eingebunden hat, solange ihr verbunden seid.
 ### Mit dir geteilte Szenen {#mounted-scenes}
 
 Eine **Szene**, die jemand mit dir teilt, erscheint in seiner Liste **Mit dir
-geteilt** mit einer Schaltfläche **Einbinden**. Beim Einbinden kommt sie als
-bearbeitbare Kopie in dein aktuelles Projekt, die mit seiner synchron bleibt,
-solange ihr verbunden seid: Was einer von euch darin ändert, erscheint auf
-beiden Seiten.
+geteilt** mit einer Schaltfläche **Einbinden**. Beim Einbinden kommt eine Szene
+in dein aktuelles Projekt, die seine zeigt: Was einer von euch darin ändert,
+erscheint auf beiden Seiten. Der Inhalt der Szene bleibt der des Autors – dein
+Server hält eine Kopie, solange du sie eingebunden hast, und holt sie vom
+Autor, sobald er erreichbar ist. Du kannst dieselbe Szene mehrmals einbinden,
+zum Beispiel in zwei Projekten.
+
+Das Ketten-Symbol neben einer eingebundenen Szene zeigt ihren Zustand: grün,
+solange der Server des Autors mit deinem verbunden ist, rot, solange nicht, und
+der Tooltip zeigt **wird nicht mehr mit dir geteilt**, sobald der Autor das
+Teilen beendet hat.
 
 **Wenn du eine eingebundene Szene löschst, entfernst du sie nur aus deinem
-Projekt.** Der Autor behält seine Szene, und sie bleibt dir angeboten: Öffne
-**Verbindungen**, klappe den Autor unter **Verbunden** auf und klicke unter
-**Mit dir geteilt** auf **Einbinden**, um sie wieder hinzuzufügen – du bekommst
-seine aktuelle Fassung. **Rückgängig** macht nach dem Löschen dasselbe,
-solange der Autor verbunden ist und sie noch mit dir teilt, und holt auch
-deine Kameraansicht-Ebenen dieser Szene in der Komposition zurück. Kann Rückgängig sie
-nicht wieder hinzufügen, sagt dir eine Meldung, warum. Nur der Autor kann das
-Teilen beenden. Beendet der Autor das Teilen oder löscht er die Szene,
-verschwindet sie auch aus deinem Projekt: Eine lokale Kopie bleibt nicht
-zurück.
+Projekt.** Der Autor behält seine Szene, und sie bleibt in deiner Liste **Mit
+dir geteilt**, sodass du sie wieder einbinden kannst. **Rückgängig** holt die
+Szene nach dem Löschen in dein Projekt zurück, zusammen mit deinen
+Kameraansicht-Ebenen dieser Szene in der Komposition. Das geht auch, während
+der Autor offline ist: Der Inhalt kommt zurück, sobald er erreichbar ist.
+
+Beendet der Autor das Teilen, verlässt der Inhalt der Szene dein Projekt: Eine
+lokale Kopie bleibt nicht zurück. Die Szene selbst bleibt in deinem Projekt,
+als nicht mehr geteilt markiert, bis du sie löschst. Solange eine Szene
+eingebunden ist, behält dein Server ihre Kopie auch über einen Neustart hinweg,
+sodass die Szene ihren Inhalt zeigt, auch wenn der Autor offline ist; seine
+Änderungen erreichen dich, sobald er wieder online ist.
 
 ## Ein geteiltes Objekt bearbeiten {#editing}
 

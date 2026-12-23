@@ -2,14 +2,13 @@
  * Multi-document writes as one message (`tx`, see wire.ts TxMsg). What one
  * `batch` issues — a subtree delete, a paste, a multi-select edit — travels
  * as ONE tx per recipient. The receiver checks every op before it applies
- * any, shows the whole set to the `beforeTx` hooks, then applies it in order
- * and notifies observers once it is all in. One refused op refuses the set.
+ * any, then applies it in order and notifies observers once it is all in. One refused op refuses the set.
  * More on who decides a set (its home): homeDecides.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
-import type { TxOp, WriteOutcome } from '../src/collection.js';
+import type { WriteOutcome } from '../src/collection.js';
 import type { MeshTransport } from '../src/transport.js';
 import type { MeshMessage, OpEnvelope } from '../src/wire.js';
 import { home } from './grantShapes.js';
@@ -64,7 +63,7 @@ const kinds = (log: MeshMessage[]) =>
   log.filter((m) => m.t === 'op' || m.t === 'tx').map((m) => m.t);
 
 /** Server S with two tabs. S decides; every peer reads everything. */
-async function star(opts: { hook?: boolean } = {}) {
+async function star() {
   const pairs: LoopbackPair[] = [];
   const link = (x: string, y: string) => {
     const lb = createLoopbackPair(x, y);
@@ -76,7 +75,6 @@ async function star(opts: { hook?: boolean } = {}) {
   const atS: MeshMessage[] = [];
   const atA: MeshMessage[] = [];
   const atB: MeshMessage[] = [];
-  const hookSaw: { ops: TxOp[]; held: boolean[] }[] = [];
   const s: MeshPeer = createMeshPeer({
     identity: { peerId: 'S' },
     transports: [recording(sa.a, atS), recording(sb.a, atS)],
@@ -95,13 +93,6 @@ async function star(opts: { hook?: boolean } = {}) {
   const sDocs = s.collection<Doc>('doc', {
     parent,
     validate: rule,
-    beforeTx: opts.hook
-      ? (ops) =>
-          hookSaw.push({
-            ops: [...ops],
-            held: ops.map((o) => sDocs.get(o.id) !== undefined),
-          })
-      : undefined,
   });
   const aDocs = a.collection<Doc>('doc', { parent });
   const bDocs = b.collection<Doc>('doc', { parent });
@@ -115,7 +106,7 @@ async function star(opts: { hook?: boolean } = {}) {
   await flush();
   atS.length = 0;
   atB.length = 0;
-  return { s, a, b, sDocs, aDocs, bDocs, atS, atA, atB, hookSaw, flush, pairs };
+  return { s, a, b, sDocs, aDocs, bDocs, atS, atA, atB, flush, pairs };
 }
 
 async function settle(
@@ -388,99 +379,6 @@ describe('tx: checks see the earlier ops of the set (ValidateContext.store)', ()
       name: 'second',
     });
     expect(t.s.store().descendants('r', 'doc').sort()).toEqual(['c', 'd']);
-  });
-});
-
-describe('tx: beforeTx hooks see the whole set first', () => {
-  it('on an incoming tx, before any op is applied', async () => {
-    const t = await star({ hook: true });
-    await settle(
-      t.a.batch(() => [
-        t.aDocs.create({ id: 'r', name: 'root' }),
-        t.aDocs.create({ id: 'c', p: 'r', name: 'child' }),
-      ]),
-      t.flush
-    );
-    expect(t.hookSaw).toHaveLength(1);
-    expect(t.hookSaw[0].ops.map((o) => `${o.op}:${o.id}:${o.origin}`)).toEqual([
-      'upsert:r:S#a',
-      'upsert:c:S#a',
-    ]);
-    expect(t.hookSaw[0].held).toEqual([false, false]);
-  });
-
-  it('a hook that throws refuses the whole set', async () => {
-    const s2 = createMeshPeer({ identity: { peerId: 'S' } });
-    const docs = s2.collection<Doc>('doc', {
-      parent,
-      beforeTx: (ops) => {
-        if (ops.some((o) => o.op === 'remove' && o.id === 'r'))
-          throw new Error('not that one');
-      },
-    });
-    docs.create({ id: 'r', name: 'root' });
-    docs.create({ id: 'c', p: 'r', name: 'child' });
-    const out = await Promise.all(s2.removeTree('r').map((h) => h.ack));
-    expect(out).toEqual([
-      { status: 'rejected', reason: 'not that one' },
-      { status: 'rejected', reason: 'not that one' },
-    ]);
-    expect(docs.get('c')).toBeTruthy();
-    expect(docs.get('r')).toBeTruthy();
-  });
-
-  it('a local removeTree shows its whole set once, before removing anything', async () => {
-    const saw: { ops: string[]; held: boolean[] }[] = [];
-    const p = createMeshPeer({ identity: { peerId: 'S' } });
-    const docs = p.collection<Doc>('doc', {
-      parent,
-      beforeTx: (ops) =>
-        saw.push({
-          ops: ops.map((o) => `${o.op}:${o.id}`),
-          held: ops.map((o) => docs.get(o.id) !== undefined),
-        }),
-    });
-    docs.create({ id: 'r', name: 'root' });
-    docs.create({ id: 'c', p: 'r', name: 'child' });
-    saw.length = 0;
-    p.removeTree('r');
-    expect(saw).toEqual([
-      { ops: ['remove:c', 'remove:r'], held: [true, true] },
-    ]);
-  });
-
-  it('a hook that throws on an incoming tx nacks every op', async () => {
-    const pairs: LoopbackPair[] = [];
-    const lb = createLoopbackPair('S', 'S#a');
-    pairs.push(lb);
-    const s = createMeshPeer({ identity: { peerId: 'S' }, transports: [lb.a] });
-    const a = createMeshPeer({
-      identity: { peerId: 'S#a' },
-      transports: [lb.b],
-      ackTimeoutMs: 500,
-    });
-    const sDocs = s.collection<Doc>('doc', {
-      parent,
-      beforeTx: (ops) => {
-        if (ops.length > 1) throw new Error('one at a time');
-      },
-    });
-    const aDocs = a.collection<Doc>('doc', { parent });
-    s.grants.grant(everything('S'));
-    const flush = async () => {
-      for (let i = 0; i < 8; i++) for (const p of pairs) await p.flush();
-    };
-    await flush();
-    const out = await settle(
-      a.batch(() => [
-        aDocs.create({ id: 'x', name: 'x' }),
-        aDocs.create({ id: 'y', name: 'y' }),
-      ]),
-      flush
-    );
-    expect(out.map((o) => o.status)).toEqual(['rejected', 'rejected']);
-    expect(sDocs.all()).toEqual([]);
-    expect(aDocs.all()).toEqual([]);
   });
 });
 

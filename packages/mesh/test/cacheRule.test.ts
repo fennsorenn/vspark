@@ -30,6 +30,7 @@ import { home, RUCD } from './grantShapes.js';
 import {
   linked,
   settle,
+  SHARE_ID,
   space,
   writes,
   type Doc as CDoc,
@@ -508,7 +509,7 @@ describe('a cached subtree (server B caches A’s space for its tab T)', () => {
       expect(tDocs.get('extra')).toBeDefined();
       expect(tDocs.get('leaf')).toBeDefined();
     } finally {
-      for (const p of [xx.a, xx.s, xx.t]) p.close();
+      xx.close();
     }
   });
 
@@ -541,7 +542,7 @@ describe('a cached subtree (server B caches A’s space for its tab T)', () => {
       expect(xx.tDocs.get('extra')).toBeUndefined();
       expect(xx.tDocs.get('leaf')).toBeDefined();
     } finally {
-      for (const p of [xx.a, xx.s, xx.t]) p.close();
+      xx.close();
     }
   });
 
@@ -549,8 +550,11 @@ describe('a cached subtree (server B caches A’s space for its tab T)', () => {
     const xx = await linked();
     try {
       const tapped: AppliedChange<CDoc>[] = [];
-      xx.sDocs.onCommitted((c) => tapped.push(c));
-      (await xx.sub).unsubscribe();
+      xx.sDocs.onCommitted((c) => {
+        if (c.dropped) tapped.push(c);
+      });
+      // The share's last mount goes: its subscription ends.
+      xx.sDocs.remove(xx.mountId);
       await xx.flush();
       expect(tapped.map((c) => [c.id, c.dropped, c.v])).toEqual([
         ['leaf', true, undefined],
@@ -561,7 +565,7 @@ describe('a cached subtree (server B caches A’s space for its tab T)', () => {
       expect(writes(xx.atA)).toEqual([]);
       expect(xx.aDocs.get('leaf')).toBeTruthy();
     } finally {
-      for (const p of [xx.a, xx.s, xx.t]) p.close();
+      xx.close();
     }
   });
 });
@@ -672,100 +676,24 @@ describe('a direct link (tab to tab) vouches only for the sending tab’s home',
   });
 });
 
-describe('TxVerdict.swallow', () => {
-  const swallowSpace = (
-    ops: readonly { op: string; id: string }[],
-    tx: { swallow(id: string): void }
-  ) => {
-    for (const o of ops)
-      if (o.op === 'remove' && o.id === 'space') tx.swallow(o.id);
-  };
-
-  it("a tab's delete: acked, not applied, nothing reaches the author", async () => {
-    const x = await linked({ hook: swallowSpace });
-    const out = await settle(x.t.removeTree('space'), x.flush);
-    expect(out.map((o) => o.status)).toEqual(['acked', 'acked', 'acked']);
-    expect(writes(x.atA)).toEqual([]);
-    expect(x.aDocs.get('space')).toBeTruthy();
-    // Swallowed, not dropped: S still holds the space (its subscription does).
-    expect(x.sDocs.get('space')).toBeTruthy();
-    expect(x.sDocs.get('leaf')).toBeTruthy();
-    for (const p of [x.a, x.s, x.t]) p.close();
-  });
-
-  it('a local removeTree and a single local write: acked, not made', async () => {
-    const x = await linked({
-      hook: (ops, tx) => {
-        if (ops.some((o) => o.id === 'space')) tx.swallow('space');
-      },
-    });
-    const out = await settle(
-      [...x.s.removeTree('space'), x.sDocs.update('space', { name: 'x' })],
-      x.flush
-    );
-    expect(out.map((o) => o.status)).toEqual([
-      'acked',
-      'acked',
-      'acked',
-      'acked',
-    ]);
-    expect(writes(x.atA)).toEqual([]);
-    expect(x.sDocs.get('space')?.name).toBe('space');
-    expect(x.sDocs.replica.isTombstoned('space')).toBe(false);
-    for (const p of [x.a, x.s, x.t]) p.close();
-  });
-
-  it('a set refused where it is decided swallows nothing', async () => {
-    const x = await linked({
-      hook: (ops, tx) => {
-        for (const o of ops)
-          if (o.op === 'remove' && o.id === 'gone') tx.swallow(o.id);
-      },
-    });
-    x.sDocs.onCommitted((c) => {
-      if (c.doc?.name === 'boom') throw new Error('boom');
-    });
-    x.sDocs.create({ id: 'gone', home: 'S', name: 'gone' });
-    x.sDocs.create({ id: 'local', home: 'S', name: 'local' });
-    await x.flush();
-    const out = await settle(
-      x.t.batch(() => [
-        x.tDocs.remove('gone'),
-        x.tDocs.update('local', { name: 'boom' }),
-      ]),
-      x.flush
-    );
-    expect(out.map((o) => o.status)).toEqual(['rejected', 'rejected']);
-    for (const docs of [x.sDocs, x.tDocs]) {
-      expect(docs.get('gone')?.name).toBe('gone');
-      expect(docs.get('local')?.name).toBe('local');
-    }
-    for (const p of [x.a, x.s, x.t]) p.close();
-  });
-});
-
-describe('mount stamps are not needed (re-mount after a local delete)', () => {
-  it("a tab deletes the mounted space; the author edits it with older stamps; subscribing again brings the author's current space back", async () => {
-    // S swallows the tab's delete of the space and ends its subscription
-    // (as the backend unlinks the mounted scene).
-    const x = await linked({
-      hook: (ops, tx, ctx) => {
-        if (ops.some((o) => o.op === 'remove' && o.id === 'space')) {
-          tx.swallow('space');
-          queueMicrotask(() => void ctx.sub.then((s) => s.unsubscribe()));
-        }
-      },
-    });
+describe('mount stamps are not needed (mount again after a local delete)', () => {
+  it("a tab deletes the mount; the author edits the space with older stamps; undo mounts it again and brings the author's current space back", async () => {
+    const x = await linked();
     try {
-      const out = await settle(x.t.removeTree('space'), x.flush);
-      expect(out.every((o) => o.status === 'acked')).toBe(true);
+      const out = await settle(x.t.removeTree(x.mountId), x.flush);
+      expect(out.map((o) => o.status)).toEqual(['acked']);
       await x.flush();
-      for (const docs of [x.sDocs, x.tDocs])
+      // The mount was the share's last: its cache goes, here and at the tab,
+      // without delete records; the author is not asked anything.
+      for (const docs of [x.sDocs, x.tDocs]) {
+        expect(docs.get(x.mountId)).toBeUndefined();
         for (const id of ['space', 'inner', 'leaf']) {
           expect(docs.get(id)).toBeUndefined();
           expect(docs.replica.isTombstoned(id)).toBe(false);
         }
+      }
       expect(writes(x.atA)).toEqual([]);
+      expect(x.shares.get(SHARE_ID)).toBeTruthy();
       // The author edits the space, with stamps OLDER than the tab's delete.
       const old = (n: number) => ({ t: 1000 + n, c: 0, n: 'A' });
       x.aDocs.replica.forgetStamps('leaf');
@@ -778,10 +706,11 @@ describe('mount stamps are not needed (re-mount after a local delete)', () => {
         { origin: 'A', channel: 'committed' }
       );
       expect(x.aDocs.get('leaf')?.name).toBe('changed meanwhile');
-      // Mounted again: a plain subscribe, no mount stamp.
-      void x.s.subscribe(space);
+      // Undo: an ordinary write recreates the mount, which subscribes again.
+      expect(x.t.undo()).toBe(true);
       await x.flush();
       for (const docs of [x.sDocs, x.tDocs]) {
+        expect(docs.get(x.mountId)).toBeTruthy();
         expect(docs.get('space')).toBeTruthy();
         expect(docs.get('inner')).toBeTruthy();
         expect(docs.get('leaf')?.name).toBe('changed meanwhile');
@@ -789,7 +718,70 @@ describe('mount stamps are not needed (re-mount after a local delete)', () => {
           expect(docs.replica.isTombstoned(id)).toBe(false);
       }
     } finally {
-      for (const p of [x.a, x.s, x.t]) p.close();
+      x.close();
+    }
+  });
+});
+
+describe('a refused write over a tombstone keeps where the tombstone sat', () => {
+  /** S holds `top` (its home) with `kid` under it, removed: its tombstone
+   *  records its chain and home. */
+  async function removedKid(opts: { remote: boolean }) {
+    const x = await linked({ mount: false });
+    // S refuses (its tap fails) any doc named 'boom'.
+    x.sDocs.onCommitted((c) => {
+      if (c.doc?.name === 'boom') throw new Error('boom');
+    });
+    x.sDocs.create({ id: 'top', home: 'S', name: 'top' });
+    x.sDocs.create({ id: 'kid', p: 'top', name: 'kid' });
+    await x.flush();
+    x.sDocs.remove('kid');
+    await x.flush();
+    const peer = opts.remote ? x.t : x.s;
+    const docs = opts.remote ? x.tDocs : x.sDocs;
+    expect(docs.replica.isTombstoned('kid')).toBe(true);
+    return { x, peer, docs };
+  }
+
+  const place = (peer: MeshPeer) => ({
+    chain: [...peer.removedChainOf('kid')],
+    own: peer.isOwnHome('doc', 'kid'),
+  });
+
+  it('a set refused where it is decided', async () => {
+    const { x, peer, docs } = await removedKid({ remote: false });
+    try {
+      const before = place(peer);
+      expect(before.chain).toEqual(['kid', 'top', 'S']);
+      const out = await settle(
+        [docs.create({ id: 'kid', p: 'top', name: 'boom' })],
+        x.flush
+      );
+      expect(out[0].status).toBe('rejected');
+      expect(docs.replica.isTombstoned('kid')).toBe(true);
+      expect(place(peer)).toEqual(before);
+      expect(peer.parentIdOf('kid')).toBeNull();
+    } finally {
+      x.close();
+    }
+  });
+
+  it('a pending write its decider refuses', async () => {
+    const { x, peer, docs } = await removedKid({ remote: true });
+    try {
+      const before = place(peer);
+      expect(before.chain).toEqual(['kid', 'top', 'S']);
+      expect(before.own).toBe(false);
+      const out = await settle(
+        [docs.create({ id: 'kid', p: 'top', name: 'boom' })],
+        x.flush
+      );
+      expect(out[0].status).toBe('rejected');
+      expect(docs.replica.isTombstoned('kid')).toBe(true);
+      expect(place(peer)).toEqual(before);
+      expect(peer.parentIdOf('kid')).toBeNull();
+    } finally {
+      x.close();
     }
   });
 });

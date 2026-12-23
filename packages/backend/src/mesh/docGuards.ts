@@ -27,9 +27,8 @@ export class SceneNodeInvalid extends Error {
 }
 
 /** A scene or compose root a tab writes whole must belong to a project of
- *  this server's. The mesh holds only those (a peer-owned project row is not
- *  a document, sync/resources.ts), so "the project is in the store" is "its
- *  home is us". Without this a tab could plant a root in any project id. */
+ *  this server's. The mesh holds only those (projects are never shared), so
+ *  "the project is in the store" is "its home is us". Without this a tab could plant a root in any project id. */
 function assertClientRoot(
   d: Record<string, unknown>,
   what: string,

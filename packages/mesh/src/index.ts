@@ -20,13 +20,13 @@ export type {
 export { Collection } from './collection.js';
 export { HOME_MODEL, HOME_RTYPE } from './home.js';
 export type { HomeDoc } from './home.js';
+export { SHARE_MODEL, SHARE_RTYPE } from './share.js';
+export type { ShareDoc } from './share.js';
 export type {
   CollectionConfig,
   RequestOutcome,
   Selector,
   StoreView,
-  TxOp,
-  TxVerdict,
   ValidateContext,
   WriteHandle,
   WriteOpts,
@@ -96,8 +96,10 @@ export { deepEqual, flattenToLeaves, getPath, setPath } from './paths.js';
 // Re-exported for convenience — the grant/subscription model is shared.
 export {
   compareHLC,
+  shareIdFor,
   type Grant,
   type GrantInput,
+  type GrantOffer,
   type HLC,
   type NodeRef,
   type Rights,

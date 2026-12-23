@@ -3,8 +3,9 @@
  * the parts that have NOT migrated to @vspark/mesh (§9 step D migrated the
  * document plane: snapshot docs + live updates ride a one-way mesh
  * subscription admitted by the mirrored share grant; the frontend projects
- * them from its mesh replica). What remains here: advertise/unshared offers,
- * the legacy SUBSCRIBE (which registers stream routing AND answers with the
+ * them from its mesh replica; the offer itself is the mesh grant, listed as a
+ * share document on the receiver). What remains here: the legacy unshared
+ * message, the legacy SUBSCRIBE (which registers stream routing AND answers with the
  * snapshot as the ASSET manifest — its docs are ignored by current
  * receivers), live pose/blendshape/IK + overrides + data channels, Phase-6
  * writes (WRITE/WRITE_NAK), and content-addressed blobs over `_blob_*`.
@@ -23,19 +24,7 @@
  * the mesh `doc` channel as SyncEnvelopes with reserved `_share_*` rtypes. See
  * dev-notes/plans/permissioned-sync-mesh.md.
  */
-import { getDb } from '../db/index.js';
-import {
-  listSharesForPeer,
-  gatherObjectSnapshot,
-  type ObjectSnapshot,
-} from './shares.js';
-import { unsubscribeSharedObject } from '../mesh/shares.js';
-import { getMeshPeer } from '../mesh/index.js';
-import { teardownCollabScene } from '../mesh/collab.js';
-import {
-  collabPeersForScene,
-  removeCollabScene,
-} from './collabScene.js';
+import { gatherObjectSnapshot, type ObjectSnapshot } from './shares.js';
 import { BlobManager } from './blobTransfer.js';
 import { type MeshTransport } from './transport.js';
 import type { MeshRouter } from '../sync/meshRouter.js';
@@ -51,6 +40,9 @@ import {
 } from './sceneNodeWrite.js';
 import type { Right, Subscription, SyncEnvelope } from '@vspark/shared/sync';
 
+/** The legacy offer list. Offers are mesh grants now (listed as share
+ *  documents); kept as a known rtype so an older peer's advertise is routed
+ *  here and ignored. */
 const ADVERTISE = '_share_advertise';
 const SUBSCRIBE = '_share_subscribe';
 const UNSUBSCRIBE = '_share_unsubscribe';
@@ -81,22 +73,7 @@ type Broadcast = (kind: string, payload: Record<string, unknown>) => void;
 /** Re-exported for call sites that build the facade (the manager). */
 export type { MeshTransport };
 
-function nameOf(objectId: string): string {
-  const r = getDb()
-    .prepare('SELECT name FROM scene_nodes WHERE id = ?')
-    .get(objectId) as { name: string } | undefined;
-  return r?.name ?? '';
-}
-
 export class SharingManager {
-  /** Connected *server* peers (advertise targets). Subscriptions themselves live
-   *  in the router; this is just "who do I push offers to" (browsers learn offers
-   *  via their own server's relay, so they aren't tracked here). */
-  private readonly connected = new Set<string>();
-  /** Receiver side: latest share offers advertised by each connected owner, so
-   *  a late-joining browser tab can be replayed the offers it missed. */
-  private readonly advertised = new Map<string, unknown[]>();
-
   constructor(
     private readonly transport: MeshTransport,
     private readonly broadcast: Broadcast,
@@ -114,45 +91,10 @@ export class SharingManager {
     };
   }
 
-  onPeerConnected(peerId: string): void {
-    this.connected.add(peerId);
-    this.advertise(peerId);
-  }
-
   onPeerDisconnected(peerId: string): void {
-    this.connected.delete(peerId);
-    this.advertised.delete(peerId);
     // Subscriptions are dropped by the manager's router.detach(peerId). Receiver
     // side: drop every projection from this peer.
     this.broadcast('mp_shared_gone', { peerId });
-  }
-
-  /** Replay cached offers to a freshly-connected local client (the ADVERTISE
-   *  broadcast fires once, so tabs that open later would otherwise miss it). */
-  sendSnapshotTo(send: Broadcast): void {
-    for (const [peerId, shares] of this.advertised)
-      send('mp_shares', { peerId, shares });
-  }
-
-  /** Owner → peer: the objects currently granted to them. */
-  advertise(peerId: string): void {
-    const shares = listSharesForPeer(peerId).map((s) => ({
-      objectId: s.objectId,
-      shareKind: s.shareKind,
-      name: nameOf(s.objectId),
-      canWrite: s.canWrite,
-    }));
-    this.transport.sendEnvelope(peerId, {
-      rtype: ADVERTISE,
-      op: 'event',
-      key: '',
-      data: { shares },
-    });
-  }
-
-  /** Re-advertise to all connected peers (after a grant was added). */
-  reAdvertiseAll(): void {
-    for (const peerId of this.connected) this.advertise(peerId);
   }
 
   /** Owner: a grant was revoked → drop the subscription + tell the peer. */
@@ -164,7 +106,6 @@ export class SharingManager {
       key: objectId,
       data: { objectId },
     });
-    this.advertise(peerId);
   }
 
   /** Owner: a grant changed — re-validate every subscriber against the current
@@ -182,7 +123,6 @@ export class SharingManager {
           key: objectId,
           data: { objectId },
         });
-        this.advertise(participant);
       }
   }
 
@@ -239,32 +179,16 @@ export class SharingManager {
         this.router.unsubscribe(from, this.subFor(data.objectId as string));
         break;
       // --- receiver side: relay to the frontend ---
-      case ADVERTISE: {
-        const shares = (data.shares ?? []) as unknown[];
-        this.advertised.set(from, shares);
-        this.broadcast('mp_shares', { peerId: from, shares });
+      case ADVERTISE:
+        // An older peer's offer list: the offers are its mesh grants.
         break;
-      }
       case SNAPSHOT:
         void this.relaySnapshot(from, data.snapshot as ObjectSnapshot);
         break;
       case UNSHARED: {
         const objectId = data.objectId as string;
-        // Drop our placed mesh subscription too. The owner's revoke already
-        // stopped serving it, and the unsubscribe drops the projected docs
-        // that nothing else covers.
-        unsubscribeSharedObject(from, objectId);
-        // A mounted collab scene: the author ended the collaboration. Our
-        // link row goes, so syncCollabLinks won't re-arm it on the next
-        // reconnect, and so does our subscription, which drops the mounted
-        // scene here and at our tabs (rows deleted, no delete records). The
-        // scene does not stay behind as a local copy (phase 4 of
-        // plans/mesh-home-tree.md: a cache goes with its subscription).
-        if (collabPeersForScene(objectId).some((l) => l.peerId === from)) {
-          removeCollabScene(objectId, from);
-          const mp = getMeshPeer();
-          if (mp) teardownCollabScene(mp, from, objectId);
-        }
+        // The document plane needs nothing here: the owner's revoked grants
+        // make our mesh remove the share document and drop the cached copy.
         this.broadcast('mp_shared_unshared', {
           peerId: from,
           objectId,

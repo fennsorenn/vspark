@@ -200,6 +200,7 @@ import { collectionOf } from '../../mesh/docs';
 import {
   sceneNodesNow,
   useLiveTransform,
+  useSceneContentRoot,
   useSceneNodes,
 } from '../../mesh/nodes';
 import {
@@ -5639,8 +5640,11 @@ function SceneInstanceContent({ sourceSceneId }: { sourceSceneId: string }) {
   // With spawned copies: an instance shows its source scene as drawn.
   const nodes = useWithSpawns('scene_node', useSceneNodes());
   const visibleOverrides = useSceneNodeVisibleOverrides();
+  // The source may be a mount (mesh/nodes.ts): its nodes hang off the shared
+  // scene's root.
+  const sourceRoot = useSceneContentRoot(sourceSceneId);
   const sourceNodes = nodes.filter(
-    (n) => n.rootSceneNodeId === sourceSceneId && n.kind !== 'scene'
+    (n) => n.rootSceneNodeId === sourceRoot && n.kind !== 'scene'
   );
   const rootNodes = sourceNodes.filter((n) => !n.parentId);
   const visibleOverride = (id: string): boolean | undefined =>
@@ -6321,7 +6325,7 @@ export function CameraEffects({
 }: { forceNodeId?: string; sceneId?: string } = {}) {
   const { previewEffectsCamera, activeSceneId } = useEditorStore();
   const nodes = useSceneNodes();
-  const effectiveSceneId = sceneId ?? activeSceneId;
+  const effectiveRoot = useSceneContentRoot(sceneId ?? activeSceneId);
 
   const effectsNodeId = forceNodeId ?? previewEffectsCamera;
   const activeEffects = useCameraEffects(effectsNodeId).filter(
@@ -6337,14 +6341,13 @@ export function CameraEffects({
   const [sunMesh, setSunMesh] = useState<THREE.Mesh | null>(null);
   useFrame(({ scene }) => {
     const caster = nodes.find(
-      (n) =>
-        n.rootSceneNodeId === effectiveSceneId && n.kind === 'godray_caster'
+      (n) => n.rootSceneNodeId === effectiveRoot && n.kind === 'godray_caster'
     );
     const mesh = caster ? godrayCasterForScene(caster.id, scene) : null;
     if (mesh !== sunMesh) setSunMesh(mesh);
   });
   const godrayCaster = nodes.find(
-    (n) => n.rootSceneNodeId === effectiveSceneId && n.kind === 'godray_caster'
+    (n) => n.rootSceneNodeId === effectiveRoot && n.kind === 'godray_caster'
   );
   const gr = (godrayCaster?.components.godray as Record<string, number>) ?? {};
 
@@ -6650,12 +6653,14 @@ export function ViewportCapture() {
  *  camera does, picking the highest requested quality. */
 function useEditorShadowQuality(): ShadowQuality | null {
   const nodes = useSceneNodes();
-  const activeSceneId = useEditorStore((s) => s.activeSceneId);
+  const activeRoot = useSceneContentRoot(
+    useEditorStore((s) => s.activeSceneId)
+  );
   return useMemo(() => {
     let best: ShadowQuality | null = null;
     const rank = { low: 1, medium: 2, high: 3 } as const;
     for (const n of nodes) {
-      if (n.kind !== 'camera' || n.rootSceneNodeId !== activeSceneId) continue;
+      if (n.kind !== 'camera' || n.rootSceneNodeId !== activeRoot) continue;
       const cam = n.components?.camera as
         | { shadowsEnabled?: boolean; shadowQuality?: ShadowQuality }
         | undefined;
@@ -6664,7 +6669,7 @@ function useEditorShadowQuality(): ShadowQuality | null {
       if (!best || rank[q] > rank[best]) best = q;
     }
     return best;
-  }, [nodes, activeSceneId]);
+  }, [nodes, activeRoot]);
 }
 
 export function Viewport() {

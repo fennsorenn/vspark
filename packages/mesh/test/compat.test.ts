@@ -70,8 +70,8 @@ async function pair(
 }
 
 describe('compatibility check (version message)', () => {
-  it('this mesh speaks protocol 5 (complete snapshots, drops)', () => {
-    expect(MESH_PROTOCOL).toBe(5);
+  it('this mesh speaks protocol 6 (share documents)', () => {
+    expect(MESH_PROTOCOL).toBe(6);
   });
 
   it('matching versions open the link', async () => {

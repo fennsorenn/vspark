@@ -20,7 +20,8 @@
   "collab": {
     "badgeSharing": "Du teilst diese Szene",
     "badgeConnected": "Geteilte Szene – Peer verbunden",
-    "badgeDisconnected": "Geteilte Szene – Peer getrennt"
+    "badgeDisconnected": "Geteilte Szene – Peer getrennt",
+    "badgeUnshared": "Geteilte Szene – wird nicht mehr mit dir geteilt"
   },
   "scenes": {
     "header": "Szenen",
@@ -33,11 +34,8 @@
     "confirmDelete": "Szene „{{name}}“ und alle Knoten löschen? Dies kann nicht rückgängig gemacht werden.",
     "failCreate": "Szene konnte nicht erstellt werden",
     "failDelete": "Szene konnte nicht gelöscht werden",
-    "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
-    "removeMounted": "Entfernen",
-    "undoRemoveOffline": "„{{name}}“ kann nicht zurückgeholt werden: {{author}} ist nicht verbunden. Füge sie wieder unter „Mit dir geteilt“ hinzu, sobald die Verbindung besteht.",
-    "undoRemoveNotShared": "„{{name}}“ kann nicht zurückgeholt werden: {{author}} teilt sie nicht mehr mit dir.",
-    "undoRemoveFailed": "„{{name}}“ konnte nicht wieder hinzugefügt werden. Versuche es erneut unter „Mit dir geteilt“ in den Verbindungen."
+    "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie. Rückgängig holt sie zurück, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
+    "removeMounted": "Entfernen"
   },
   "nodes": {
     "addNodeTitle": "Knoten hinzufügen — öffnet die Erstell-Palette",

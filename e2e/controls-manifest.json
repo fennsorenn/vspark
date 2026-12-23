@@ -1,6 +1,6 @@
 {
   "components/ColorPicker.tsx": "3ae0491c4a5b",
-  "components/ConnectionsWindow.tsx": "f07ca32577b2",
+  "components/ConnectionsWindow.tsx": "4138467f68ba",
   "components/DialogProvider.tsx": "896fa9df2a91",
   "components/editor/accounts/PluginAccountPicker.tsx": "bae555fb2fc0",
   "components/editor/AccountsPanel.tsx": "645693ce44db",

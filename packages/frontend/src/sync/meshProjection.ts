@@ -7,8 +7,10 @@
  * This module watches the mesh `scene_node` collection and drives the
  * existing projection store ({@link ./sharedProjection}) from it:
  *
- *   - a projection is ACTIVE when its container node is placed AND we're
- *     subscribed to (owner, objectId) (connectionsStore.subscribed);
+ *   - a projection is ACTIVE when its container node is placed AND our
+ *     server holds the share of (owner, objectId) (mesh/shares.ts) — the
+ *     container is a mount of the share, so our server subscribes to it while
+ *     the container exists; the subtree arrives when the owner serves it;
  *   - activation projects the current mesh subtree (applySnapshot); every
  *     later committed change applies incrementally (applyUpdate — which keeps
  *     the Phase-6 stale-drop + pending-write reconciliation);
@@ -21,7 +23,8 @@
  */
 import { initMeshPeer, getMeshHandles } from '../mesh/peer';
 import { useEditorStore } from '../store/editorStore';
-import { useConnectionsStore } from '../store/connectionsStore';
+import { SHARE_RTYPE } from '@vspark/mesh';
+import { shareOf } from '../mesh/shares';
 import {
   REMOTE_OBJECT_KIND,
   applySnapshot,
@@ -91,9 +94,9 @@ function project(owner: string, objectId: string): void {
   });
 }
 
-/** Containers placed in the scene + subscriptions we hold = the active set. */
+/** Containers placed in the scene whose share our server holds = the active
+ *  set. */
 function computeActive(): Map<string, Active> {
-  const subscribed = useConnectionsStore.getState().subscribed;
   const next = new Map<string, Active>();
   for (const n of sceneNodesNow()) {
     if (n.kind !== REMOTE_OBJECT_KIND) continue;
@@ -105,7 +108,7 @@ function computeActive(): Map<string, Active> {
     const owner = ref?.ownerPeerId;
     const objectId = ref?.remoteObjectId;
     if (!owner || !objectId) continue;
-    if (!subscribed[owner]?.includes(objectId)) continue;
+    if (!shareOf(owner, objectId)) continue;
     next.set(keyOf(owner, objectId), { owner, objectId });
   }
   return next;
@@ -127,22 +130,20 @@ export function startMeshProjection(): void {
   started = true;
 
   // Re-derive the active set when containers (scene_node documents, below),
-  // the open project or subscriptions change.
+  // the open project or the shares (below) change.
   let lastProject = useEditorStore.getState().projectId;
-  let lastSubscribed = useConnectionsStore.getState().subscribed;
   useEditorStore.subscribe((s) => {
     if (s.projectId === lastProject) return;
     lastProject = s.projectId;
     refresh();
   });
-  useConnectionsStore.subscribe((s) => {
-    if (s.subscribed === lastSubscribed) return;
-    lastSubscribed = s.subscribed;
-    refresh();
-  });
 
   void initMeshPeer().then((h) => {
     refresh();
+    // A share delivered or withdrawn activates or ends its projections.
+    h.peer.collection(SHARE_RTYPE).observe('**', (change) => {
+      if (change.op !== 'ephemeral') refresh();
+    });
     h.collections.scene_node.observe('**', (change) => {
       // In-flight gestures on the owner's nodes need nothing here: projected
       // nodes keep the owner's ids, so the overlay and its tween

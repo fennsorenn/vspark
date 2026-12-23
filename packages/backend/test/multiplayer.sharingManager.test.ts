@@ -6,12 +6,11 @@
  * fakes/stubs. No DB, no sockets, no live mesh peer.
  *
  * Covered:
- *  - onPeerConnected / onPeerDisconnected
- *  - advertise / reAdvertiseAll (envelope structure)
+ *  - onPeerDisconnected
  *  - subscribe / unsubscribe (envelope sent; router.subscribe admission)
  *  - notifyUnshared (UNSHARED envelope sent)
  *  - revokeUnauthorized (evicts denied subscriptions + sends UNSHARED)
- *  - handleEnvelope ADVERTISE → broadcast mp_shares
+ *  - handleEnvelope ADVERTISE (an older peer's offer list) → ignored
  *  - handleEnvelope UNSHARED → broadcast mp_shared_unshared
  *  - handleStreamFrame → broadcast mp_shared_stream
  *  - handleEnvelope WRITE_NAK → broadcast mp_shared_write_nak
@@ -68,7 +67,7 @@ function makeSm(grants: Grant[] = []) {
 }
 
 // ---------------------------------------------------------------------------
-// onPeerConnected / onPeerDisconnected.
+// onPeerDisconnected.
 // ---------------------------------------------------------------------------
 
 describe('SharingManager connect / disconnect', () => {
@@ -79,28 +78,6 @@ describe('SharingManager connect / disconnect', () => {
       kind: 'mp_shared_gone',
       payload: { peerId: 'peer-A' },
     });
-  });
-
-  it('sendSnapshotTo relays nothing when no peers have advertised shares', () => {
-    const { sm } = makeSm();
-    const relayed: Broadcast[] = [];
-    sm.sendSnapshotTo((k, p) => relayed.push({ kind: k, payload: p }));
-    expect(relayed).toHaveLength(0);
-  });
-
-  it('sendSnapshotTo relays cached advertised shares to a new client', () => {
-    const { sm, broadcasts } = makeSm();
-    // Simulate receiving an ADVERTISE from peer-B.
-    sm.handleEnvelope('peer-B', {
-      rtype: '_share_advertise',
-      op: 'event',
-      key: '',
-      data: { shares: [{ objectId: 'obj-1', name: 'Obj', shareKind: 'object', canWrite: false }] },
-    });
-
-    const relayed: Broadcast[] = [];
-    sm.sendSnapshotTo((k, p) => relayed.push({ kind: k, payload: p }));
-    expect(relayed.some((b) => b.kind === 'mp_shares' && (b.payload as { peerId: string }).peerId === 'peer-B')).toBe(true);
   });
 });
 
@@ -127,9 +104,7 @@ describe('SharingManager subscribe / unsubscribe', () => {
 // ---------------------------------------------------------------------------
 
 describe('SharingManager notifyUnshared', () => {
-  it('sends a _share_unshared envelope and re-advertises', async () => {
-    // notifyUnshared re-advertises, which reads shares from the DB.
-    await (await import('./helpers/testDb.js')).resetDb();
+  it('sends a _share_unshared envelope', () => {
     const { sm, sent } = makeSm();
     sm.notifyUnshared('peer-D', 'node-Y');
     const unsharedEnvs = sent.filter(
@@ -141,29 +116,20 @@ describe('SharingManager notifyUnshared', () => {
 });
 
 // ---------------------------------------------------------------------------
-// handleEnvelope ADVERTISE → mp_shares broadcast.
+// handleEnvelope ADVERTISE: offers are mesh grants now (share documents).
 // ---------------------------------------------------------------------------
 
 describe('SharingManager handleEnvelope ADVERTISE', () => {
-  it('broadcasts mp_shares with the received share list', () => {
-    const { sm, broadcasts } = makeSm();
-    const shares = [
-      { objectId: 'obj-A', shareKind: 'object', name: 'Obj A', canWrite: false },
-    ];
+  it('ignores an older peer\'s advertise: nothing reaches the tabs', () => {
+    const { sm, broadcasts, sent } = makeSm();
     sm.handleEnvelope('peer-E', {
       rtype: '_share_advertise',
       op: 'event',
       key: '',
-      data: { shares },
+      data: { shares: [{ objectId: 'obj-A', shareKind: 'object' }] },
     });
-    expect(
-      broadcasts.some(
-        (b) =>
-          b.kind === 'mp_shares' &&
-          (b.payload as { peerId: string }).peerId === 'peer-E' &&
-          (b.payload as { shares: unknown[] }).shares === shares
-      )
-    ).toBe(true);
+    expect(broadcasts).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });
 
@@ -286,117 +252,27 @@ describe('SharingManager relayWrite', () => {
 });
 
 // ---------------------------------------------------------------------------
-// handleEnvelope UNSHARED for a mounted collab scene: the mounted content is
-// dropped (phase 4 of plans/mesh-home-tree.md — a cache goes with its
-// subscription; it does not stay behind as a local copy).
+// handleEnvelope UNSHARED: relayed to the tabs. The document plane follows
+// the owner's revoked mesh grants (the share document and the cached copy go,
+// mesh.mounts.test.ts), so the legacy message touches nothing else.
 // ---------------------------------------------------------------------------
 
-describe('SharingManager handleEnvelope UNSHARED of a mounted scene', () => {
-  it('ends the link and drops the mounted scene, rows and all', async () => {
-    const { makeTestApp } = await import('./helpers/testApp.js');
-    const { app } = await makeTestApp({ mesh: true });
-    const request = (await import('supertest')).default;
-    const { createLoopbackPair, createMeshPeer } = await import('@vspark/mesh');
-    const { MODELS, MODELS_VERSION } = await import('@vspark/shared/models');
-    const { getMeshPeer, getMeshCollection, mirrorIntoMesh } = await import(
-      '../src/mesh/index.js'
-    );
-    const { collabSceneGrant, syncCollabLinks } = await import(
-      '../src/mesh/collab.js'
-    );
-    const { mountSharedScene, collabPeersForScene } = await import(
-      '../src/multiplayer/collabScene.js'
-    );
-    const { getDb } = await import('../src/db/index.js');
-    const localProject = (
-      await request(app).post('/api/projects').send({ name: 'Mine' })
-    ).body.data.id as string;
-
-    const SCENE = 'shared-scene';
-    const server = getMeshPeer()!;
-    const lb = createLoopbackPair(server.id, 'AUTHOR');
-    server.addTransport(lb.a);
-    const author = createMeshPeer({
-      modelsVersion: MODELS_VERSION,
-      identity: { peerId: 'AUTHOR' },
-      models: MODELS,
-      transports: [lb.b],
-    });
-    const flush = async () => {
-      for (let i = 0; i < 10; i++) {
-        await lb.flush();
-        await new Promise((r) => setTimeout(r, 0));
-      }
-    };
-    const docs = [SCENE, 'inner'].map((id) => ({
-      id,
-      projectId: 'author-project',
-      rootSceneNodeId: SCENE,
-      parentId: null,
-      name: id,
-      kind: id === SCENE ? 'scene' : 'group',
-      components: {},
-      properties: {},
-    }));
-    author
-      .collection<Record<string, unknown> & { id: string }>('project')
-      .create({ id: 'author-project', name: 'Theirs', home: 'AUTHOR' });
-    const authorNodes = author.collection<
-      Record<string, unknown> & { id: string }
-    >('scene_node');
-    for (const d of docs) authorNodes.create(d);
-    author.grants.grant(collabSceneGrant(server.id, SCENE));
-    await flush();
-    mountSharedScene(
-      {
-        objectId: SCENE,
-        rootName: 'Shared',
-        nodes: docs,
-        behaviors: [],
-        cameraEffects: [],
-        assets: [],
-      } as never,
-      localProject,
-      'AUTHOR'
-    );
-    for (const d of docs) mirrorIntoMesh('scene_node', d.id);
-    syncCollabLinks(server);
-    await flush();
-    const rows = () =>
-      (
-        getDb()
-          .prepare('SELECT id FROM scene_nodes WHERE root_scene_node_id = ?')
-          .all(SCENE) as { id: string }[]
-      ).map((r) => r.id);
-    expect(rows().sort()).toEqual(['inner', SCENE].sort());
-
-    const { transport } = makeTransport();
-    const broadcasts: Broadcast[] = [];
-    const sm = new SharingManager(
-      transport,
-      (k, p) => broadcasts.push({ kind: k, payload: p }),
-      new BlobManager(transport),
-      new MeshRouter(() => [], () => false)
-    );
+describe('SharingManager handleEnvelope UNSHARED', () => {
+  it('relays mp_shared_unshared and sends nothing back', () => {
+    const { sm, sent, broadcasts } = makeSm();
     sm.handleEnvelope('AUTHOR', {
       rtype: '_share_unshared',
       op: 'event',
-      key: SCENE,
-      data: { objectId: SCENE },
+      key: 'shared-scene',
+      data: { objectId: 'shared-scene' },
     });
-    await flush();
-
-    expect(collabPeersForScene(SCENE)).toEqual([]);
-    expect(rows()).toEqual([]);
-    expect(getMeshCollection('scene_node')!.get(SCENE)).toBeUndefined();
-    expect(getMeshCollection('scene_node')!.replica.isTombstoned(SCENE)).toBe(
-      false
-    );
     expect(
-      getDb().prepare('SELECT id FROM mesh_tombstones').all()
-    ).toEqual([]);
-    // The author's scene is untouched.
-    expect(authorNodes.get('inner')).toBeTruthy();
-    expect(broadcasts.some((b) => b.kind === 'mp_shared_unshared')).toBe(true);
+      broadcasts.some(
+        (b) =>
+          b.kind === 'mp_shared_unshared' &&
+          (b.payload as { objectId: string }).objectId === 'shared-scene'
+      )
+    ).toBe(true);
+    expect(sent).toEqual([]);
   });
 });

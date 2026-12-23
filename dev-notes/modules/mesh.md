@@ -1,6 +1,6 @@
 # Mesh — Replicated Store (@vspark/mesh, @vspark/mesh-react, @vspark/mesh-transports)
 
-**Status:** Core package implemented (239 vitest tests across `packages/mesh/test/`); three packages (mesh / mesh-react / mesh-transports: WS pair + tab↔tab `WebRtcTransport`) shipped; tabs of different servers link directly, discovered through core rosters ([Direct links (tabs)](#direct-links-tabs)); backend hydration + persistence complete; the replica is the frontend's document store — components read it through per-type hooks on `@vspark/mesh-react`, the store feeder is deleted ([Frontend wiring](#frontend-wiring)); writes mesh-authored for every document rtype (see the per-rtype table under [Undo / redo](#undo--redo-per-peer)); whitelist grants with one egress filter ([Grants](#grants)); every tab authenticates before joining ([Tab authentication](#tab-authentication)). See [Remaining](#remaining) for the rest.
+**Status:** Core package implemented (248 vitest tests across `packages/mesh/test/`); three packages (mesh / mesh-react / mesh-transports: WS pair + tab↔tab `WebRtcTransport`) shipped; tabs of different servers link directly, discovered through core rosters ([Direct links (tabs)](#direct-links-tabs)); backend hydration + persistence complete; the replica is the frontend's document store — components read it through per-type hooks on `@vspark/mesh-react`, the store feeder is deleted ([Frontend wiring](#frontend-wiring)); writes mesh-authored for every document rtype (see the per-rtype table under [Undo / redo](#undo--redo-per-peer)); whitelist grants with one egress filter ([Grants](#grants)); every tab authenticates before joining ([Tab authentication](#tab-authentication)). See [Remaining](#remaining) for the rest.
 
 A **schema-agnostic in-memory replicated store** with symmetric read/write API on both frontend and backend, HLC last-write-wins convergence, grant-gated access control, and authority-driven ack lifecycle. No durability in the package itself; durable peers hydrate from persistent store and persist incoming mutations via observe taps. Designed to replace both the legacy sync layer and the entity-aware collab-scene sharing model.
 
@@ -18,7 +18,7 @@ is the index into that chain:
 | [plans/mesh-native-undo.md](../plans/mesh-native-undo.md) | Undo/redo as a peer primitive. |
 | [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer. |
 | [plans/mesh-store-surface.md](../plans/mesh-store-surface.md) | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a `mesh-transports` WebRTC transport (step 4, done). |
-| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)), phase 1 ([Homes and the tree](#homes-and-the-tree)), phase 2 ([Grants](#grants)), phase 3 ([Authority](#authority)) and phase 4 ([Caches follow their subscriptions](#caches-follow-their-subscriptions)) are built; phases 5–6 are planned, and nothing else in this document describes them as current behaviour. |
+| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | **Redesign in progress**: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phase 0 ([Compatibility check](#compatibility-check-version-message)), phase 1 ([Homes and the tree](#homes-and-the-tree)), phase 2 ([Grants](#grants)), phase 3 ([Authority](#authority)), phase 4 ([Caches follow their subscriptions](#caches-follow-their-subscriptions)) and phase 5 ([Shares and mounts](#shares-and-mounts); built on `feature/mesh-home-mounts`, not committed yet) are built; phase 6 is planned, and nothing else in this document describes it as current behaviour. |
 
 **Comments claiming a legacy path is deliberate are debt, not design.** Several
 in this area ("kept on purpose", "low value", "smoothing-aware broadcast") turned
@@ -128,6 +128,15 @@ restocked on (re)subscribe.
 > inside the scene and gives only read + update on the scene root; deleting a
 > mounted scene removes it from the mounting peer's project only (see
 > [multiplayer.md](multiplayer.md#deleting-a-collab-scene)).
+>
+> **Decided by the user, 2026-12-23** ([plans/mesh-home-tree.md](../plans/mesh-home-tree.md),
+> constraints and design point 2; reverses the 2026-08-15 decision above): a
+> mounted scene is a local scene document (home: the mounting peer) that
+> mounts a subtree of another home; placed objects work the same way.
+> Deleting the mount ends it; undo recreates it. Built in phase 5, see
+> [Shares and mounts](#shares-and-mounts). Co-editing stays: the mount is a
+> pointer, and the cached scene under it is still edited in place and
+> decided by its author. The two quotes above are kept as history.
 
 This principle no longer carries principle 2, which is the job it was originally
 written for. The field rewriting existed to force a foreign tree into the local
@@ -183,7 +192,9 @@ needed") passed: a tab deletes the mounted scene, its server swallows the
 delete and unsubscribes, the cache and the tab's tombstones go, the author
 then edits under stamps *older* than the delete, and a plain `subscribe`
 brings back the author's current tree on the server and the tab with no
-tombstone anywhere. So `MeshPeer.mount` / `unmount`, `mountStampFor`,
+tombstone anywhere. (Phase 5 replaced that test with "tab deletes the
+mount, undo brings it back": the delete is now of the mount document, and
+the swallow it relied on is gone.) So `MeshPeer.mount` / `unmount`, `mountStampFor`,
 `effectiveStamp`, `PeerCore.effectiveStamp`, the stamp raise in
 `Collection.applyOp` and `mount.test.ts` are deleted.
 
@@ -376,18 +387,20 @@ configured per peer: the answer follows from where the document sits.
   tab is linked (see [Presence documents](#presence-documents)). *History:*
   in phase 3 the tab's server decided it, an interim rule (open question Q1
   of phase 3) that the old presence machinery relied on.
-- **A subtree cached from another home**, such as a mounted collab scene. Its
-  root names the author's project, which this peer doesn't hold, so the walk
-  ends at a dangling parent. *Inferred, interim until phase 5 builds cache
-  roots:* its home is the issuer of the grant it arrived under
-  (`cachedHomeOf`). That is the first `yours` grant from another peer that
-  covers the document (read coverage) and narrows no other grant. Grants that
-  narrow another one (delegations, such as a server's `via:` grants to its
-  tabs) are skipped, so a tab doesn't take its server for the home.
-  When grants from two issuers cover the document, the first wins and a warning
-  is logged once (open question Q4). Whether this peer may make the write at
-  all is still the grant check (`grantorOfWrite`): a write to a read-only cache
-  is `denied`.
+- **A subtree cached from another home**, such as a mounted collab scene.
+  Since phase 5 the receiving peer places the shared root under its share
+  document in its own index (see [Shares and mounts](#shares-and-mounts)), so
+  the walk stops at the share document and the home is the share's `home`
+  field (**Decided**, user, design point 2). A tab holds its server's share
+  documents and walks the same way. *History:* in phase 3 and 4 the walk
+  ended at the author's project, which the receiver doesn't hold, and the
+  home was the issuer of the grant the subtree arrived under (`cachedHomeOf`,
+  an interim fallback; removed with `cachedHomeKey` and its warn-once set).
+  When two homes share the same root, the share held first places it and so
+  names who decides; the other is listed and never placed, and a warning is
+  logged once (*inferred*, phase 5; was open question Q4 of phase 3). Whether
+  this peer may make the write at all is still the grant check
+  (`grantorOfWrite`): a write to a read-only cache is `denied`.
 - **No home found** (many test collections hang off nothing), and
   `canWrite()` without an id: a participant's server, else this peer.
 
@@ -398,7 +411,7 @@ S, T is B's tab, TA is A's tab; tests in `packages/mesh/test/homeDecides.test.ts
 |---|---|---|
 | A | node → S → P → home A (held) | A itself |
 | TA | node → S → P → `home A` (not held, parent rtype `home`) | A |
-| B, T | node → S → P (not held): no home | A, the issuer of the grant on S |
+| B, T | node → S → share `share:A:S` (held; S placed under it locally) | A, the share's `home` |
 | B / T, a node of B's own | … → project → home B | B |
 | B / T, `vp:B#t` | → home `B#t` (a tab's home) | the tab `B#t` (on T: itself) |
 
@@ -425,8 +438,9 @@ While no hop reaches the decider:
   before. It got the write as a subscriber, so it never nacks a write the home
   may still accept.
 
-Tests: `packages/mesh/test/homeDecides.test.ts`,
-`packages/mesh/test/sharedSpace.test.ts` (the cached-subtree fallback).
+Tests: `packages/mesh/test/homeDecides.test.ts` (share-based deciders, the
+two-issuer rule), `packages/mesh/test/sharedSpace.test.ts`,
+`packages/mesh/test/shares.test.ts`.
 
 ## Homes and the tree
 
@@ -479,13 +493,15 @@ rtype out (`const HOME = 'home'`) with the helpers `homeOf(field)`,
 `inProject(field = 'projectId')` and `either(...)`.
 
 **Where each model hangs** (`packages/shared/src/models.ts`, `MODELS_VERSION`
-4 since phase 4 dropped the `presence` flag; test `packages/shared/test/models.parents.test.ts`):
+5 since phase 5 added `mountOf` to `scene_node`; 4 when phase 4 dropped the
+`presence` flag; test `packages/shared/test/models.parents.test.ts`):
 
 | under | types |
 |---|---|
 | its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
 | its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import) |
 | an entity | as before: nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks |
+| its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
 | nothing | `home` (the root), and `node_stream`: a frame keyed by its subject node's id and routed through that node's entry, so a parent of its own would collide with the node (open question in the plan) |
 
 Design point 4 (**decided**, user): routes and project commands under the
@@ -495,14 +511,17 @@ the review notes' table, also accepted by the user. A `parent` returns null
 otherwise only for a malformed document (its field missing).
 
 **How a project names its home** (*inferred*, no migration): the value is
-derived, not stored. Only this server's own projects are documents (peer-owned
-rows, migration 040, are not), so the project resource's `load`
+derived, not stored. Only this server's own projects are documents (the
+peer-owned rows of migration 040 never were, and migration 076 deletes them in
+phase 5), so the project resource's `load`
 (`backend/src/sync/resources.ts`) sets `home` to this server's peer id, and
 `guardProject` (`backend/src/mesh/index.ts`) sets it on every write, whatever
 the writer sent. A tab creating a project sends its server's peer id; on the
 tab that parent is a home it doesn't hold, a dangling parent the index allows.
 A mounted scene root names its author's project, which the mounting peer
-doesn't hold — dangling too, until phase 5 places it under a cache root.
+doesn't hold — dangling in the document, and since phase 5 placed under its
+share document in the mounting peer's index (see [Shares and
+mounts](#shares-and-mounts)).
 
 **Grants were unaffected by phase 1** (history; phase 2 replaced the grant
 shape, see [Grants](#grants)). In phase 1 coverage walked down only, every
@@ -514,6 +533,102 @@ types under a project or home) changed no grant, subscription or
 `…, sceneRoot, projectId, homeId`; chains persisted before phase 1 lack the
 last two and are not backfilled (see [tombstone
 ancestry](#tombstone-ancestry)).
+
+## Shares and mounts
+
+Phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (design point
+2, **Decided**, user, 2026-12-23, unless marked *inferred*). Built on
+`feature/mesh-home-mounts`, not committed yet. Code: `packages/mesh/src/share.ts`
+and the "shares and mounts" block of `peer.ts`; tests
+`packages/mesh/test/shares.test.ts`, `homeDecides.test.ts`,
+`cacheRule.test.ts`.
+
+```
+Server B (receiving peer)                         Server A (author, home of S)
+home(B)
+ ├─ project L (B's)                               home(A)
+ │   └─ scene_node M  kind 'scene'  ◄── mount      └─ project P
+ │        components.remoteRef {A, S}                  └─ scene_node S (shared root)
+ │                                                          └─ … content
+ └─ share  "share:A:S"   ◄── cache root (built-in, B's own)
+      home: A, root: scene_node S, grants, link
+      └─ (B's index only) S  ── cached subtree, content untouched (S still names P)
+```
+
+**Share documents** (`SHARE_RTYPE = 'share'`, `ShareDoc`, `SHARE_MODEL`,
+exported from `@vspark/mesh` with `shareIdFor` and `GrantOffer`):
+
+- **What makes one.** A grant delivered from another server is an offer. A
+  server keeps one share document per (issuing home, shared root): the mesh
+  creates it from grant delivery, updates it as the grants change and removes
+  it when they are withdrawn (`syncShares`). App code issues the grant and
+  reads the share documents; it writes none. Only `yours` grants count whose
+  issuer is the sender, that narrow nothing, and whose grantee is this server
+  or `'*'`. Tabs don't make shares; they read their server's.
+- **Fields.** `id` = `shareIdFor(home, rootId)` = `share:<home>:<rootId>`
+  (deterministic, so a mount can name its share before it exists); `holder`
+  (the receiving server; the share's parent is its home); `home` (the issuer:
+  who decides the cached subtree); `root`; `types` and `rights` (unions of
+  the grants'); `grants` (as delivered, sorted by id); `offer` (the first
+  grant's `offer`); `link` (`'up'` / `'down'`, kept current as the link to
+  `home` comes and goes).
+- **`Grant.offer`** (`@vspark/shared/sync`, *inferred*): `{ name?, kind? }`,
+  the app's description of what a grant offers. The mesh copies it onto the
+  share document and never interprets it. vspark's collab grants carry
+  `kind: 'scene'`, object shares `kind: 'object'`.
+- **Writes.** Committed channel, written by the mesh as one local set off the
+  undo stack. `validate` accepts a share only from its holder. An app model
+  named `share` is a constructor error, as for `home`.
+- **A link drop changes only `link`.** The grants and the share stay, as they
+  do for any delivered grant (see [Caches follow their
+  subscriptions](#caches-follow-their-subscriptions)).
+
+**The local graft.** The shared root still names its author-side parent
+(principle 2), but on the holder it is placed under its share document in the
+containment index (`indexUpsert`, `placeByParent`, and again when a share
+appears or goes). So:
+
+- **Who decides** a write to the cached subtree: `homeOf` / `homeKey` stop at
+  the share document and return its `home` (see [Authority](#authority)).
+- **Coverage through a share** counts only for a grant whose grantee is the
+  share's holder (`descFor` / `sharesBetween`): the holder's own tabs reach
+  the cache under their ordinary grant on the holder's home, and nothing that
+  was shared with a server is shared on (**Decided**, no re-sharing). The
+  rule is written against the holder rather than "this peer" so it holds on a
+  tab as well, where the tab grant names the server (*inferred* in the
+  build). vspark's tab grants list the `share` type for this.
+- **Two homes, one root.** The share held first places the root; another
+  share of the same root is listed, not placed, and a warning is logged once
+  (*inferred*).
+- **Index entries of other types.** A document with no parent that reuses
+  another type's id no longer overwrites that type's index entry, and a
+  collection removes only index entries of its own type (`indexRemove(id,
+  rtype)`). Removing `cachedHomeOf` exposed this: such a document had made the
+  receiver "decided by itself".
+
+**Mount documents.** A model declares `mountOf(doc) → { home, root } | null`
+(`ModelDecl`). vspark's `scene_node` reads `components.remoteRef {
+ownerPeerId, remoteObjectId }` (`remoteRefOf` in `@vspark/shared/models`): a
+kind `'scene'` node is a mounted collab scene, a `remote_object` node a placed
+object. A mount is a document of the mounting server's own home; one share
+may be mounted in several places.
+
+**Lazy subscription.** On a server, `noteMount` (called from
+`Collection.applyOp`, `forgetLocal` and after rollbacks) counts the mounts of
+its own home per share. A share subscribes only while it is held and at
+least one mount points at it (`reconcileShare`, an internal interest not
+listed in `status()`). The interest opens or closes after the current set
+commits, so a refused set opens nothing. With no mount left the interest ends
+through the usual unsubscribe → `forgetDocs` → `DropMsg` path: the share stays
+listed and its cache goes.
+
+**Deleting a mount** is an ordinary delete of the mounting server's own
+document; undo recreates it, which subscribes again. Before phase 5 a delete
+of a mounted scene root was swallowed by a `beforeTx` hook and turned into an
+unlink (see [Hooks and swallowing](#hooks-and-swallowing)).
+
+**Unsharing** removes the grant, so the share document goes and its cache is
+forgotten (**Decided**, user, phase 4: no local copy is kept).
 
 ## Collection API
 
@@ -591,8 +706,7 @@ document it holds, children first, inside one `batch` (one undo action). Only
 document collections take part (retained channel with `ack: 'authority'`);
 runtime-channel state is left to its author. Ids the peer no longer holds are
 skipped, which is what lets the backend persistence tap call it on a doc that
-was just removed to sweep its dependents. The removes travel as one `tx`, and
-the `beforeTx` hooks see the whole removal before any of it is applied (see
+was just removed to sweep its dependents. The removes travel as one `tx` (see
 [Writes that travel together](#writes-that-travel-together-tx)). See
 [Structural writes](#structural-writes--a-subtree-delete-must-remove-descendants-explicitly).
 
@@ -634,17 +748,20 @@ collection.canWrite(id?): boolean  // false while no link leads toward whoever d
 Document types are declared once and handed to every peer:
 `createMeshPeer({ models, channels })`. A `ModelDecl`
 (`packages/mesh/src/collection.ts`) holds what every peer knows about a type:
-`parent`, `validate`, `channels`, `clockFields`. (The `presence` flag went in
-phase 4, see [Presence documents](#presence-documents).) vspark's declarations live in
+`parent`, `validate`, `channels`, `clockFields`, and since phase 5 `mountOf`
+(a mount document names the subtree of another home it mounts; see [Shares and
+mounts](#shares-and-mounts)). (The `presence` flag went in phase 4, see
+[Presence documents](#presence-documents).) vspark's declarations live in
 `@vspark/shared/models` (`MODELS`, plus `TAB_MODELS`, the types a tab opens),
 so backend and frontend can't disagree on a parent or a channel list.
 `peer.collection(rtype, local)` opens a declared type, and `local` adds what
 only this peer contributes. A local `validate` runs after the declared one, on
 its result.
 
-`CollectionConfig` adds one peer-local field to a `ModelDecl`: `beforeTx`, a
-hook that sees each set of committed writes before any of it is applied (see
-[Writes that travel together](#writes-that-travel-together-tx)). Who decides
+`CollectionConfig` is a type alias of `ModelDecl` since phase 5: its one
+peer-local field, `beforeTx` (a hook that saw each set of committed writes
+before any of it was applied), went with the `scene_node` hook that was its
+last user (see [Hooks and swallowing](#hooks-and-swallowing)). Who decides
 writes is not config: it is the home of the document's tree (see
 [Authority](#authority); the `authority` override went in phase 3). What other
 participants may do is not collection config at all: it is grants (see
@@ -863,9 +980,11 @@ keeps one handle throughout, across reconnects. `subscribe()` resolves when the
 first source has sent its snapshot. `subscribe(sub, { signal })` ends the
 interest when the `AbortSignal` aborts, also while it still waits for its first
 source (the handle only exists once the promise resolves): a snapshot that
-arrives later is not applied, and the promise resolves with the ended handle.
-The collab link uses it for a mounted scene removed while its author is offline
-(`packages/mesh/test/subscribeSignal.test.ts`).
+arrives later is not applied, and the promise resolves with the ended handle
+(`packages/mesh/test/subscribeSignal.test.ts`). Until phase 5 the collab link
+used it for a mounted scene removed while its author was offline; a share's
+subscription is now internal to the mesh (see [Shares and
+mounts](#shares-and-mounts)).
 
 A peer learns its sources from **grant delivery**: when a link comes up, and on
 every change, each peer sends the other a `grants` message (`GrantsMsg` in
@@ -884,9 +1003,10 @@ every change, each peer sends the other a `grants` message (`GrantsMsg` in
   peers that write to it directly.
 
 Only `yours` grants count as what others let this peer do (`receivedGrants`:
-sources, write grantors, the home of a cached subtree (`cachedHomeOf`, see
-[Authority](#authority)), rosters). A chain grant is accepted
-only from its issuer or from the peer's own server, which forwards it.
+sources, write grantors, rosters). A chain grant is accepted
+only from its issuer or from the peer's own server, which forwards it. On a
+server, the `yours` grants another server delivers also make its share
+documents (`syncShares`, see [Shares and mounts](#shares-and-mounts)).
 
 Delivered grants outlive a dropped link: a space someone shared with us stays
 theirs while they are away. The next delivery replaces them.
@@ -922,9 +1042,10 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 `packages/mesh/test/compat.test.ts`):
 
 - **Wire.** `VersionMsg { t: 'version', protocol: number, models: string }`.
-  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `5`:
-  phases 1, 2, 3 and 4 of the home-tree plan bumped it; phase 4 replaced
-  `EvictMsg` with `DropMsg` and added `SubOkMsg.complete`);
+  `protocol` is `MESH_PROTOCOL` (exported from `@vspark/mesh`, currently `6`:
+  phases 1 to 5 of the home-tree plan bumped it; phase 4 replaced
+  `EvictMsg` with `DropMsg` and added `SubOkMsg.complete`; phase 5 added the
+  built-in `share` type and `Grant.offer`);
   `models` is `MeshPeerConfig.modelsVersion` (string or number, compared as a
   string, default `'0'`). The app passes `MODELS_VERSION` from
   `@vspark/shared/models` (backend `backend/src/mesh/index.ts`, tab
@@ -1142,14 +1263,19 @@ applied yet, an unstored command) leaves a removed document's recorded place
 (`tombChains`, `tombHomes`) alone; applying the write clears it. Otherwise a
 write that loses to a tombstone (a hydrate `put` older than the delete
 record) would take the tombstone out of its scope, and a complete snapshot
-could no longer reset it.
+could no longer reset it. Since phase 5 a write that does clear them and is
+then rolled back (a refused set, a reverted pending write) puts them back:
+`SetEntry` and `PendingAck` record the tombstone's prior chain and home, and
+`restoreEntry` / `revertPending` restore them and place or un-place the
+index entry again. Tests in `packages/mesh/test/cacheRule.test.ts`.
 
-**Finding the home for these decisions** (`homeKey`). It is `homeOf`, else
-`cachedHomeKey`: like `cachedHomeOf` (see [Authority](#authority)), but it
-prefers a grant issued by someone other than this peer's own server, so a tab
-does not take its server for the home of a mounted scene. For a removed
-document, the home recorded at the removal (`tombHomes`) or found from its
-tombstone ancestry.
+**Finding the home for these decisions** (`homeKey`). It walks like
+`homeOf` and stops at a share document, returning its `home` (since phase 5;
+before, a grant-issuer fallback, `cachedHomeKey`, found the home of a cached
+subtree). For a removed document, the home recorded at the removal
+(`tombHomes`) or found from its tombstone ancestry; when no ancestor in the
+chain is held, the top of the chain is taken as the home (*inferred*, phase
+5: needed for hydrated tombstones).
 
 **One local drop** (`forgetDocs`, private). Each document (or bare
 tombstone) is forgotten, children before parents: `Collection.forgetLocal` →
@@ -1168,9 +1294,9 @@ that its subscription served and that may read the document a `DropMsg`
 subscription leg to. Each listed document that a leg to that peer selects is
 forgotten, and relayed on by the same path, unless this peer keeps it (own
 home, pending write) or an active leg to the document's home itself still
-serves it. A document already gone still has its tombstone cleared: that is
-how a tab loses the tombstones of its own optimistic delete of a mounted
-scene (see [Hooks and swallowing](#hooks-and-swallowing)).
+serves it. A document already gone still has its tombstone cleared (until
+phase 5 that was how a tab lost the tombstones of its own optimistic delete
+of a mounted scene; see [Hooks and swallowing](#hooks-and-swallowing)).
 
 **Unsubscribe** (`forgetUncovered`). When an interest ends, what it selected
 is forgotten unless this peer keeps it or another interest selects it and a
@@ -1180,7 +1306,9 @@ selected; it doesn't expand to subtrees (*inferred*).
 **Grant loss** (`handleGrants` → `forgetUnreadable`). On a grant delivery over
 a live link, the documents that were readable through that peer's old grants
 and that no received read grant covers any more are forgotten (keeping own
-home and pending writes). Narrowing counts: what the narrower grant no longer
+home and pending writes). This runs before the share documents are brought in
+line (`syncShares`), so tabs get the `DropMsg` while the share document still
+places the cache. Narrowing counts: what the narrower grant no longer
 covers goes. *Inferred:* a link drop is not a grant loss: the delivered
 grants and the caches they cover stay until the next delivery or snapshot, so
 a persisted cache survives its author's restart. The short-lived home is the
@@ -1436,7 +1564,10 @@ peer applies for the participant, and it is at or inside that grant in root,
 types and rights (`grantNarrows`). The grant to the server is then replaced,
 for that participant, by the valid chain grants naming it; invalid ones are
 ignored. Trust comes from the connection: there are no signatures. There is no
-re-sharing: a chain grant to a participant of another server is ignored. A
+re-sharing (**Decided**, user, design point 7): a chain grant to a participant
+of another server is ignored, and coverage through a share document counts
+only for a grant to the share's holder (see [Shares and
+mounts](#shares-and-mounts)). A
 peer's own tabs receive the chain grants it received, so a tab checks a direct
 writer the same way.
 
@@ -1444,7 +1575,13 @@ So that a grant to a server still covers its tabs without app code doing
 anything, a server keeps, for each grant another server issued it, a grant of
 the same scope to its own tabs that narrows it: id `via:<issuer>:<grant id>`,
 grantee the server itself (`narrowForTabs` in `peer.ts`). It is revoked when the
-grant it narrows goes. *Inferred* (spec for phase 2): when app code issues its
+grant it narrows goes. Since phase 5 what these grants are for is the
+issuer's chain check: the author checks a tab's write into the shared subtree
+through them. What the server's tabs may *read* of the cache there they reach
+under their ordinary grant on the server's home, through the share document
+(*inferred*, design point 2, confirmed while building phase 5; see [Shares
+and mounts](#shares-and-mounts)). The delete-only `mounted:` tab grant the
+collab link issued in phase 4 is gone with the mount documents. *Inferred* (spec for phase 2): when app code issues its
 own grant naming a received grant in `narrows`, the server decides for its tabs
 itself and keeps no `via:` grant for that grant.
 
@@ -1456,7 +1593,9 @@ one grant rooted at the scene with the scene-subtree types
 (`SCENE_TREE_TYPES` in `@vspark/shared/models`) and every right; by the root
 rule that leaves out deleting the scene (**Decided**, user, 2026-12-22, audit
 P#1). Object shares (`mesh/shares.ts`): the owner mirrors each stored share as
-a grant rooted at the shared object. The per-module details are in the module
+a grant rooted at the shared object. Since phase 5 both carry `offer: { name,
+kind }` (`'scene'` / `'object'`), which the receiving server copies onto its
+share document. The per-module details are in the module
 docs of those bindings.
 
 <a id="tombstone-ancestry"></a>
@@ -1773,8 +1912,8 @@ How it is built (`packages/mesh/src/peer.ts`, `wire.ts`; tests in
 - **Any refusal refuses the set.** *Inferred* (the spec named only
   `cross-home` and tap failures): the same roll-back follows any refusal of
   one of the set's guarded writes on this peer. That covers a `validate`
-  throw, a `beforeTx` hook throw, `denied`, `authority-offline`, and a tap
-  throw where this peer decides.
+  throw, `denied`, `authority-offline`, and a tap throw where this peer
+  decides.
 - **Where this peer decides** (a server's own documents, a REST write):
   1. `MeshPeerConfig.commitSet(apply)` wraps the whole set, and the taps
      (persistence) run as each write applies.
@@ -1819,9 +1958,7 @@ takes the same path as a set of one (`handleOp` → `applySet`). Then:
      composed document. `ctx.store` shows the set's earlier ops, and
      `ctx.decides` is true only where this peer decides (see
      [Validate in a set](#validate-in-a-set-store-decides-aftercommit)).
-3. *Hooks.* The `beforeTx` hooks of the collections the set touches each see
-   the whole set (`TxOp[]`: rtype, op, id, path, data, origin).
-4. *Not ours to decide.* The set is passed on toward its decider
+3. *Not ours to decide.* The set is passed on toward its decider
    (`hopToward`).
    - If this peer is the writer's own server and no link leads toward the
      decider, it refuses the whole set (`authority-offline`) with nothing
@@ -1829,7 +1966,7 @@ takes the same path as a set of one (`handleOp` → `applySet`). Then:
    - Otherwise every op is applied optimistically and its taps run. A tap
      failure is logged: a peer that doesn't decide can't nack. The acks are
      forwarded, and what is passed on goes out as a `tx` again.
-5. *Ours to decide.* The set commits inside `commitSet`: each op is applied
+4. *Ours to decide.* The set commits inside `commitSet`: each op is applied
    and its taps run.
    - If a tap of a guarded op (or `commitSet` itself) throws, every applied
      op is restored in reverse order and the whole set is refused with that
@@ -1837,7 +1974,7 @@ takes the same path as a set of one (`handleOp` → `applySet`). Then:
    - On success every op is acked (`acked` / `corrected`) and the set is
      relayed.
 
-A refusal at any step (a denied op, a `validate`, hook or tap throw,
+A refusal at any step (a denied op, a `validate` or tap throw,
 `cross-home`, `authority-offline`) nacks every op of the set with one
 reason. Where a forwarder may already hold the set, the deciding peer
 restates what stands for each document (`issueCanonical`). Observers are
@@ -1897,37 +2034,28 @@ parts:
 - **Side effects after commit.** The collab asset follow-up and
   `queueAnimationAssetFollowUp` are queued through `afterCommit`. The tap's
   `onSaved` / `onRemoved` and the legacy echo are queued through
-  `peer.afterCommit`. `ensurePeerProject`, the FK row a mounted scene's
-  project needs, moved out of `validate` into the binding's `beforeSave`,
-  which runs in the persistence tap right before the row is saved. Its owner
-  is the collab peer of the mount, not the write's origin.
+  `peer.afterCommit`. *History:* `ensurePeerProject`, the FK row a mounted
+  scene's project needed, ran in the binding's `beforeSave` from phase 3; it
+  goes in phase 5, since cached scenes are stored in `mesh_cache`, not in
+  `scene_nodes`, and no peer-owned project rows remain.
 
 ### Hooks and swallowing
 
-- **Hooks for single writes.** `beforeTx` also runs for a committed op that
-  arrives alone (a set of one), for each local committed write (a set of
-  one), and for a local `removeTree`, which shows its whole removal once
-  before removing anything. Hydration (`put`) skips it. The `scene_node`
-  binding's hook stays until phase 5 (mount documents).
-- **Swallowing instead of writing.** A hook gets a second argument, `tx`
-  (`TxVerdict` in `collection.ts`). `tx.swallow(rootId)` stops the set's
-  writes to documents at or below `rootId` (the root included), as the index
-  places them before the set. Those writes are acked to their writers and
-  are not applied, relayed or forwarded to whoever decides them; the set's
-  other writes go through as usual. A set refused as a whole swallows
-  nothing. This holds on all three paths: a local `removeTree`, a single
-  local write, and an incoming set (`ackSwallowed`). Nothing is dropped by
-  the verdict itself: what a peer holds follows its subscriptions, so a hook
-  that wants the subtree gone ends the subscription that caches it, and the
-  unsubscribe forgets it here and tells this peer's subscribers (see [Caches
-  follow their subscriptions](#caches-follow-their-subscriptions)).
-  *Interim, inferred in phase 4:* it is the narrowest piece of the old
-  `tx.evict` that the mounted-scene delete still needs (ack the tab's
-  removes, keep them from the author); phase 5 (mounts become documents) is
-  expected to remove it. Tests: `packages/mesh/test/cacheRule.test.ts`
-  (`TxVerdict.swallow`).
-- *History:* until phase 4 this was `tx.evict(rootId)`, which also evicted
-  the subtree (`MeshPeer.evict`, see the next section).
+Removed in phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md):
+`CollectionConfig.beforeTx`, `TxOp`, `TxVerdict` and its `swallow`, with all
+the plumbing that acked swallowed writes (`ackSwallowed`). Their last user, the
+backend `scene_node` hook, turned a delete of a mounted scene root into a local
+unlink. A mount is now a document of the mounting peer's own home, so removing
+it is an ordinary delete this peer decides, and the share's subscription ends
+when no mount points at it (see [Shares and mounts](#shares-and-mounts)).
+
+*History:* `beforeTx` saw each set of committed writes before any of it was
+applied: incoming sets, single committed ops, local writes and a local
+`removeTree` (hydration skipped it). `tx.swallow(rootId)` (phase 4, interim)
+acked a set's writes at or below `rootId` to their writers without applying,
+relaying or forwarding them; before phase 4 it was `tx.evict(rootId)`, which
+also evicted the subtree (`MeshPeer.evict`, see [Dropping a
+subtree](#evicting-a-subtree-meshpeerevict)).
 
 ### Current behaviour worth knowing (descriptive, not decided)
 
@@ -1940,14 +2068,6 @@ parts:
   The deciding peer places every create of a refused set in the containment
   index (not only those checked before the failing op), so the restated
   removal reaches every subtree subscriber.
-- `beforeTx` runs before the write is decided. Nothing undoes what a hook did
-  when the write is refused after it ran. That happens on a tap failure where
-  this peer decides; on a local write's `authority-offline`, `denied` or
-  `cross-home`; or on a refusal by the home the write was passed on to. A
-  hook with side effects that can't be reversed relies on the write going
-  through. The `scene_node` collab unlink swallows the scene's writes in the
-  same hook (`tx.swallow`), so those writes are acked here and never reach a
-  peer that could refuse them.
 - A set refused for `cross-home` can come from app actions that touch two
   homes in one batch. Examples are theme from elements in a mounted scene,
   removing a look together with element writes, and a multi-edit across a
@@ -2013,8 +2133,7 @@ plan. A project's content now hangs off the project document, so the tap's
 subtrees, compose scenes, actions and their graphs, project logic, variables,
 emotion profiles, plugin accounts and apps, settings — besides the files,
 themes and looks it reached before. Each is removed through its own
-collection (taps, hooks, a tombstone each, the `scene_node` `beforeTx` collab
-logic), so tabs and collaborators drop them; a collaborator mounting one of
+collection (taps, a tombstone each), so tabs and collaborators drop them; a collaborator mounting one of
 the project's shared scenes sees it removed, as when the author deletes that
 scene. Runtime documents (`runtime_variable`, routes) are skipped, as for any
 `removeTree`. Before, SQLite's `ON DELETE CASCADE` removed those rows with no
@@ -2093,21 +2212,25 @@ nodes.onCommitted(({ op, id, doc, v }) => {
 });
 ```
 
-**`beforeTx` (per binding).** A binding may declare `beforeTx`, passed to the
-collection as its hook (see
-[Writes that travel together](#writes-that-travel-together-tx)). The
-`scene_node` binding uses it for collab scenes: a removal of a scene root this
-server mounted, made here or by one of its tabs, is swallowed (`tx.swallow`:
-acked, not applied, nothing reaches the author), and the hook schedules
-`unlinkCollabScene` (`mesh/collab.ts`) in a microtask, after the set settles.
-The unlink ends this server's subscription to the author, and the
-unsubscribe forgets the scene here (the persistence tap deletes the rows,
-writing no tombstones) and sends this server's tabs a `DropMsg`, which also
-clears the tombstones their optimistic removes left. A re-mount subscribes
-again and the author's complete snapshot brings the current scene back (phase
-4; before it the hook called `tx.evict`). Its `onRemoved` ends the link of a scene this server mounted whose
-root was removed by its author, deferred past the send; a scene this server
-authors keeps its links when deleted, so an undo reaches its peers again. See
+**Shares and mounts (phase 5).** The built-in `share` type is persisted
+like any other binding: table `mesh_shares` (migration 076; `holder` is not
+stored, it is this server's peer id), hydrated before `scene_node` so mounts
+find their share, and readable by tabs. Mounted caches persist (**Decided**,
+user, 2026-12-23): the domain tables hold only documents of this server's
+home, and the tap writes a cached document (one whose tree ends at a share
+document, `cacheShareOf`) to the generic `mesh_cache` table with its root and
+field stamps; its row goes when the mesh drops or removes it, and all rows of
+a share go with the share. `hydrateCaches` puts the rows of held, mounted
+shares back after every binding has hydrated, as cached documents
+(`Collection.put(doc, { v, paths })` restores the field stamps,
+`Replica.restorePathStamps`); rows of a share that is gone or unmounted are
+deleted then. A dropped cached document runs `onRemoving(id, true)`, so the
+`scene_node` binding keeps our camera views of a dropped camera
+(*inferred*). The binding's former
+`beforeTx` hook (which swallowed a delete of a mounted root and unlinked the
+scene), its `onRemoved` unlink and the `ensurePeerProject` `beforeSave` are
+gone: a mount is an ordinary `scene_node` row of this server's project. See
+[Shares and mounts](#shares-and-mounts) and
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene).
 
 All collections are wired identically (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`, `animation_clip`, `scheduled_animation`). A generic `(rtype, id, hlc)` tombstone table replaces the legacy `collab_tombstones`; tombstones are GC'd by age (offline peer may resurrect a deletion — accepted policy). Since phase 4 only documents of this server's own home get a row there; removes of cached documents (`AppliedChange.cached`, e.g. inside a mounted scene) store none, and a dropped document's stored tombstone is deleted (see [Caches follow their subscriptions](#caches-follow-their-subscriptions)).
@@ -2516,7 +2639,8 @@ per-subscription path choice and direct links (foundation items F4/F6),
 unmigrated resources (W1), high-rate streams on `preview` (W3), commands on
 `control` (W4, incl. `server_update`), blobs (W5), the snapshot as the load path
 (W6) and the multiplayer legacy protocol (W7, incl. Phase-6 guarded writes and
-the advertise/offer flow).
+the advertise/offer flow; phase 5 of the home-tree plan replaced the offer
+list with share documents and removed the advertise sending).
 
 Outside that plan:
 
@@ -2562,6 +2686,7 @@ lost to its own copy of the document.
 - `packages/backend/src/mesh/index.ts` — backend bindings, hydration, persistence.
 - `packages/backend/src/mesh/docGuards.ts` — the checks the backend makes on tab writes it decides (`ctx.decides`), reading the mesh store (`ctx.store`).
 - `packages/mesh/src/grants.ts` — `GrantStore`, `grantOverlapsSubscription`, `applyChains`.
+- `packages/mesh/src/home.ts`, `share.ts` — the built-in `home` and `share` document types (see [Homes and the tree](#homes-and-the-tree), [Shares and mounts](#shares-and-mounts)).
 - `packages/mesh/src/channels.ts` — the four built-in channels.
 - `packages/backend/src/mesh/streams.ts` — the `node_stream` collection (server-to-server only); collab live-ops bridging helpers. (The `runtime_control` collection was removed with the spawn relay, 2026-12-22; see [spawn.md](spawn.md).)
 - `packages/backend/src/mesh/runtime.ts` — the `runtime_override`, `data_field` and `sound_cue` collections. Registered from `initBackendMesh` so a mesh peer cannot exist without them.

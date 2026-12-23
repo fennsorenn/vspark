@@ -5,11 +5,9 @@
  *  - registerCollabScene / removeCollabScene / isCollabScene
  *  - listAllCollabScenes / collabPeersForScene / allCollabSceneIds
  *  - indexCollabNode / collabSceneForNode (in-memory index)
- *  - clipCollabScene (cache-first scene lookup)
  *
- * mountSharedScene, persistCollabAssets, and applyCollabClips require
- * complex scene-node and project rows; they are noted as infra-bound and
- * only lightly tested through their no-op / empty inputs here.
+ * The mount path that wrote 'mounted' rows is gone (phase 5: share and
+ * mount documents, see mesh.mounts.test.ts).
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -143,38 +141,5 @@ describe('indexCollabNode / collabSceneForNode', () => {
     // 'scene-B' is not registered.
     collab.indexCollabNode('node-2', 'scene-B');
     expect(collab.collabSceneForNode('node-2')).toBeUndefined();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// applyCollabClips — error tolerance.
-// ---------------------------------------------------------------------------
-
-describe('applyCollabClips — malformed clips are skipped, not thrown', () => {
-  let collab: Awaited<ReturnType<typeof setup>>;
-
-  beforeEach(async () => {
-    collab = await setup();
-  });
-
-  it('does not throw on an empty clips array', () => {
-    expect(() => collab.applyCollabClips('scene-Z', [])).not.toThrow();
-  });
-
-  it('skips a malformed clip and logs instead of throwing', () => {
-    // A clip without an id will fail the INSERT; applyCollabClips catches it.
-    const badClip = {
-      id: '',
-      ownerNodeId: null,
-      ownerLayerId: null,
-      name: 'bad',
-      duration: 0,
-      loop: false,
-      mode: 'once',
-      autoplay: false,
-      lanes: [],
-      events: [],
-    } as Parameters<typeof collab.applyCollabClips>[1][number];
-    expect(() => collab.applyCollabClips('scene-Z', [badClip])).not.toThrow();
   });
 });

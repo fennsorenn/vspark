@@ -113,47 +113,16 @@ export interface ModelDecl<T extends object = Record<string, unknown>> {
    *  (using the measured offset to the peer that sent it), so every peer reads
    *  them against its own `Date.now()`. */
   clockFields?: string[];
+  /** This document mounts a subtree of another home: `home` is that home,
+   *  `root` the subtree's root. While at least one document of this peer's
+   *  own home mounts it, the mesh keeps the matching share (see share.ts)
+   *  subscribed; with none left, the subscription ends and its cache goes. */
+  mountOf?: (
+    doc: T
+  ) => { home: string; root: { rtype: string; id: string } } | null;
 }
 
-/** One committed write of a set shown to {@link CollectionConfig.beforeTx}. */
-export interface TxOp {
-  rtype: string;
-  op: DocOp;
-  id: string;
-  path?: string;
-  data?: unknown;
-  /** The participant the write originated on (this peer's own id for its
-   *  own writes). */
-  origin: string;
-}
-
-/** What a {@link CollectionConfig.beforeTx} hook can do with a set besides
- *  letting it through or throwing. */
-export interface TxVerdict {
-  /** The set's writes to documents at or below `rootId` (the root included)
-   *  are acked to their writers and are NOT applied, passed on or forwarded
-   *  to whoever decides them. The set's other writes go through as usual. A
-   *  set refused as a whole swallows nothing.
-   *
-   *  Nothing is dropped by this: what a peer holds follows its
-   *  subscriptions, so a hook that wants the subtree gone here ends the
-   *  subscription that caches it (the unsubscribe forgets it here and tells
-   *  this peer's subscribers). Interim, for the delete of a mounted scene by
-   *  a tab: dev-notes/plans/mesh-home-tree.md phase 5 (mounts become
-   *  documents) is expected to remove it. */
-  swallow(rootId: string): void;
-}
-
-export interface CollectionConfig<T extends object> extends ModelDecl<T> {
-  /** Sees every set of committed writes this peer is about to apply or pass
-   *  on — all collections' ops of the set, in order — once they have passed
-   *  the grant and `validate` checks and before any of them is applied,
-   *  relayed or forwarded. A set is what arrived as one `tx` (one batch on
-   *  its author), what one local `removeTree` removes, or a single write.
-   *  Throw to refuse the whole set; call `tx.swallow` to ack the writes to a
-   *  subtree without making them (see {@link TxVerdict}). */
-  beforeTx?: (ops: readonly TxOp[], tx: TxVerdict) => void;
-}
+export type CollectionConfig<T extends object> = ModelDecl<T>;
 
 export type Selector = string | { subtree: string } | '**';
 
@@ -215,11 +184,16 @@ export interface PeerCore {
     id: string,
     parent: { rtype: string; id: string }
   ): boolean;
-  indexRemove(id: string): void;
+  /** Take `id` out of the containment index — with `rtype`, only if the
+   *  entry is of that type (an id another type's document holds stays). */
+  indexRemove(id: string, rtype?: string): void;
   /** A document was removed; `chain` is its id + ancestors as they were, so a
    *  tombstone can still be scope-checked once its containment entry is gone. */
   noteRemoved(id: string, chain: string[]): void;
   removedChainOf(id: string): readonly string[];
+  /** Document (rtype, id) of a collection with `mountOf` now holds `doc`
+   *  (undefined: removed or forgotten). */
+  noteMount(rtype: string, id: string, doc: unknown): void;
   /** Run an observer notification now, or — while a tx is being applied —
    *  once the whole tx is in, so observers never see half of it. */
   notifyLater(fn: () => void): void;
@@ -361,15 +335,20 @@ export class Collection<T extends object> {
     });
   }
 
-  /** Hydrate one doc with its restored stamp (durable peers, boot). */
-  put(doc: T, opts: { v: HLC }): void {
+  /** Hydrate one doc with its restored stamp (durable peers, boot).
+   *  `paths`: the per-field stamps it had (`Replica.pathStampsOf`), for a
+   *  host that stored them (a persisted cache); without them every field
+   *  carries the root stamp. */
+  put(doc: T, opts: { v: HLC; paths?: Record<string, HLC> }): void {
+    const id = this.idOf(doc);
     this.peer.localWrite(this, {
       op: 'upsert',
-      id: this.idOf(doc),
+      id,
       data: doc,
       channel: this.requireRetained('put'),
       hydrateV: opts.v,
     });
+    if (opts.paths) this.replica.restorePathStamps(id, opts.v, opts.paths);
   }
 
   /** Hydrate one tombstone with its restored stamp. `ancestors` (nearest
@@ -476,7 +455,7 @@ export class Collection<T extends object> {
         change.ancestors = preChain.slice(1);
         if (cached) change.cached = true;
         this.peer.noteRemoved(id, preChain);
-        this.peer.indexRemove(id);
+        this.peer.indexRemove(id, this.rtype);
       }
     } else if (op === 'upsert') {
       change = this.replica.upsert(id, data as T, v, meta);
@@ -492,6 +471,8 @@ export class Collection<T extends object> {
       if (doc !== undefined)
         this.peer.indexUpsert(this.rtype, id, this.cfg.parent?.(doc) ?? null);
     }
+    if (this.cfg.mountOf)
+      this.peer.noteMount(this.rtype, id, this.replica.raw(id));
     this.peer.noteTouched(this.rtype, id);
     const applied = change;
     this.peer.notifyLater(() => this.notify(applied, preChain));
@@ -521,7 +502,8 @@ export class Collection<T extends object> {
       return null;
     }
     change.ancestors = preChain.slice(1);
-    this.peer.indexRemove(id);
+    this.peer.indexRemove(id, this.rtype);
+    if (this.cfg.mountOf) this.peer.noteMount(this.rtype, id, undefined);
     this.peer.notifyLater(() => this.notify(change, preChain));
     this.safeTaps(change);
     return change;

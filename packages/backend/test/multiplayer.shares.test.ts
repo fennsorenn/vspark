@@ -6,7 +6,6 @@
  *  - listObjectGrantees
  *  - isSharedWith
  *  - listSharedByMe (requires a scene_node row in the DB)
- *  - listSharesForPeer
  *  - findOwningRoot (in-memory containment index path + DB-walk fallback)
  *
  * mirrorShareGrant / dropShareGrant rely on getMeshPeer() returning null on
@@ -130,26 +129,6 @@ describe('listSharedByMe', () => {
     shares.addShare('object', 'ghost-node', 'peer-1');
     const list = shares.listSharedByMe();
     expect(list.find((e) => e.objectId === 'ghost-node')).toBeUndefined();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// listSharesForPeer.
-// ---------------------------------------------------------------------------
-
-describe('listSharesForPeer', () => {
-  it('returns an empty array when no shares are granted to the peer', async () => {
-    const { shares } = await setupWithNode();
-    expect(shares.listSharesForPeer('peer-nobody')).toEqual([]);
-  });
-
-  it('returns the share for an object when the peer has a read grant', async () => {
-    const { shares, sceneNodeId } = await setupWithNode();
-    shares.addShare('object', sceneNodeId, 'peer-Q');
-    const list = shares.listSharesForPeer('peer-Q');
-    expect(list.length).toBeGreaterThan(0);
-    expect(list[0].objectId).toBe(sceneNodeId);
-    expect(list[0].granteePeerId).toBe('peer-Q');
   });
 });
 

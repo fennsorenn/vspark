@@ -1,12 +1,15 @@
 /**
  * The collab shape for tests: author A holds `space` (with `inner` and
  * `leaf` under it) and grants server S one grant on it with every right,
- * which by the root rule leaves out deleting the space itself. S subscribes
- * to the space; its tab T reads everything S holds.
+ * which by the root rule leaves out deleting the space itself. S holds a
+ * share document for it and mounts it; its tab T reads what S holds. C is
+ * another server S may be linked to.
  */
 import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
-import { createMeshPeer, type MeshSubscription } from '../src/peer.js';
-import type { TxOp, TxVerdict, WriteOutcome } from '../src/collection.js';
+import { shareIdFor } from '@vspark/shared/sync';
+import { createMeshPeer } from '../src/peer.js';
+import type { WriteOutcome } from '../src/collection.js';
+import { SHARE_RTYPE, type ShareDoc } from '../src/share.js';
 import type { MeshTransport } from '../src/transport.js';
 import type { MeshMessage } from '../src/wire.js';
 import { home } from './grantShapes.js';
@@ -23,6 +26,14 @@ const ALL = { read: true, update: true, create: true, delete: true };
 const parent = (d: Doc) =>
   d.p ? { rtype: 'doc', id: d.p } : home(String(d.home ?? 'A'));
 export const space = { types: ['doc'], root: { rtype: 'doc', id: 'space' } };
+/** A document with `components.remoteRef` mounts the doc it names (as
+ *  vspark's scene_node model does). */
+const mountOf = (d: Doc) => {
+  const r = (d.components as { remoteRef?: Record<string, string> })?.remoteRef;
+  return r
+    ? { home: r.ownerPeerId, root: { rtype: 'doc', id: r.remoteObjectId } }
+    : null;
+};
 
 export function recording(t: MeshTransport, log: MeshMessage[]): MeshTransport {
   return {
@@ -50,19 +61,18 @@ export async function settle(
   return all;
 }
 
-/** Author A holds `space` (with `inner` under it) and grants server S the
- *  collab shape: one grant on the space with every right, which by the root
- *  rule leaves out deleting the space itself. S's tab T reads everything S
- *  holds. `hook` is S's beforeTx. */
-export async function linked(
-  opts: {
-    hook?: (
-      ops: readonly TxOp[],
-      tx: TxVerdict,
-      x: { sub: Promise<MeshSubscription> }
-    ) => void;
-  } = {}
-) {
+/** The share document server S holds for A's space. */
+export const SHARE_ID = shareIdFor('A', 'space');
+
+/** Author A holds `space` (with `inner` and `leaf` under it) and grants
+ *  server S the collab shape: one grant on the space with every right, which
+ *  by the root rule leaves out deleting the space itself. The delivery makes
+ *  S a share document for it; S mounts it with a document of its own home
+ *  (`mountId`, see `mount`), which subscribes the share. S's tab T reads
+ *  what S holds under S's ordinary grant on its home (the share documents
+ *  included), the space through its share. `mount: false` leaves the space
+ *  unmounted. */
+export async function linked(opts: { mount?: boolean; withC?: boolean } = {}) {
   const pairs: LoopbackPair[] = [];
   const link = (x: string, y: string) => {
     const lb = createLoopbackPair(x, y);
@@ -71,7 +81,9 @@ export async function linked(
   };
   const as = link('A', 'S');
   const st = link('S', 'S#t');
+  const sc = link('S', 'C');
   const atA: MeshMessage[] = [];
+  const atT: MeshMessage[] = [];
   const a = createMeshPeer({
     identity: { peerId: 'A' },
     transports: [recording(as.a, atA)],
@@ -79,53 +91,81 @@ export async function linked(
   });
   const s = createMeshPeer({
     identity: { peerId: 'S' },
-    transports: [as.b, st.a],
+    transports: [as.b, st.a, ...(opts.withC ? [sc.a] : [])],
     ackTimeoutMs: 500,
   });
   const t = createMeshPeer({
     identity: { peerId: 'S#t' },
-    transports: [st.b],
+    transports: [recording(st.b, atT)],
     ackTimeoutMs: 500,
   });
-  const aDocs = a.collection<Doc>('doc', { parent });
-  const hookCtx: { sub: Promise<MeshSubscription> } = {
-    sub: new Promise(() => {}),
-  };
-  const hook = opts.hook;
-  const sDocs = s.collection<Doc>('doc', {
-    parent,
-    beforeTx: hook ? (ops, tx) => hook(ops, tx, hookCtx) : undefined,
+  const c = createMeshPeer({
+    identity: { peerId: 'C' },
+    transports: opts.withC ? [sc.b] : [],
+    ackTimeoutMs: 500,
   });
-  const tDocs = t.collection<Doc>('doc', { parent });
+  const model = { parent, mountOf };
+  const aDocs = a.collection<Doc>('doc', model);
+  const sDocs = s.collection<Doc>('doc', model);
+  const tDocs = t.collection<Doc>('doc', model);
+  const cDocs = c.collection<Doc>('doc', model);
   aDocs.create({ id: 'space', name: 'space' });
   aDocs.create({ id: 'inner', p: 'space', name: 'inner' });
   aDocs.create({ id: 'leaf', p: 'inner', name: 'leaf' });
-  a.grants.grant({ grantee: 'S', ...space, rights: ALL });
+  a.grants.grant({
+    id: 'collab',
+    grantee: 'S',
+    ...space,
+    rights: ALL,
+    offer: { name: 'space', kind: 'scene' },
+  });
+  // S's own tabs: everything in S's home, its share documents included.
   s.grants.grant({
     grantee: 'S',
     root: home('S'),
-    types: ['doc'],
+    types: ['doc', SHARE_RTYPE],
     rights: ALL,
-  });
-  // S lets its tabs delete what it mounted from A, the space itself included:
-  // A's grant (and the via: grant S keeps under it) leaves the space's own
-  // delete out, and S swallows such a delete and ends its subscription
-  // (`hook`).
-  s.grants.grant({
-    grantee: 'S',
-    root: home('A'),
-    types: ['doc'],
-    rights: { delete: true },
   });
   const flush = async () => {
     for (let i = 0; i < 10; i++) for (const p of pairs) await p.flush();
   };
   await flush();
-  const sub = s.subscribe(space);
-  hookCtx.sub = sub;
+  /** A mount document of S's home pointing at A's space. */
+  const mount = (id = 'mount') => {
+    const h = sDocs.create({
+      id,
+      home: 'S',
+      name: id,
+      components: { remoteRef: { ownerPeerId: 'A', remoteObjectId: 'space' } },
+    });
+    return h;
+  };
+  if (opts.mount !== false) mount();
   await flush();
-  void t.subscribe({ types: ['doc'] });
+  void t.subscribe({ types: ['doc', SHARE_RTYPE] });
   await flush();
   atA.length = 0;
-  return { a, s, t, aDocs, sDocs, tDocs, atA, flush, sub, as, st };
+  atT.length = 0;
+  return {
+    a,
+    s,
+    t,
+    c,
+    aDocs,
+    sDocs,
+    tDocs,
+    cDocs,
+    atA,
+    atT,
+    flush,
+    mount,
+    mountId: 'mount',
+    shares: s.collection<ShareDoc>(SHARE_RTYPE),
+    as,
+    st,
+    sc,
+    close() {
+      for (const p of [a, s, t, c]) p.close();
+    },
+  };
 }

@@ -83,9 +83,7 @@ vi.mock('../src/store/connectionsStore', () => {
         setStatus: vi.fn(),
         setConnected: vi.fn(),
         bumpRevision: vi.fn(),
-        setCollabScenes: vi.fn(),
         addIncoming: vi.fn(),
-        setOffers: vi.fn(),
         setSubscribed: vi.fn(),
         clearPeerSharing: vi.fn(),
       }),
@@ -109,7 +107,6 @@ vi.mock('../src/api/client', async (importOriginal) => ({
     behaviors: [],
     cameraEffects: [],
   }),
-  getCollabScenes: vi.fn().mockResolvedValue([]),
 }));
 
 // ── Now import real modules ──

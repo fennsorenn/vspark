@@ -39,13 +39,15 @@
     "label": "Mit dir geteilt",
     "empty": "Noch nichts geteilt.",
     "place": "Platzieren",
+    "placeInMountHint": "Geteilte Objekte werden in deinen eigenen Szenen platziert. Wechsle zu einer davon, um dieses Objekt zu platzieren.",
     "remove": "Entfernen",
-    "placedName": "Geteiltes Objekt"
+    "placedName": "Geteiltes Objekt",
+    "helpTip": "Was andere mit dir teilen: Objekte platzieren und Szenen einbinden"
   },
   "collab": {
     "label": "Gemeinsame Szenen",
     "mount": "Einbinden",
-    "mountHint": "Diese Szene als bearbeitbare, live synchronisierte Kopie zu deinem aktuellen Projekt hinzufügen",
+    "mountHint": "Diese Szene zu deinem aktuellen Projekt hinzufügen. Du bearbeitest sie gemeinsam mit ihrem Autor; ihr Inhalt kommt von ihm.",
     "helpTip": "Mit dir geteilte Szenen: Einbinden und was das Löschen bewirkt"
   },
   "sharedByYou": {

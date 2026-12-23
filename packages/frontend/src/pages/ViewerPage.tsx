@@ -20,7 +20,12 @@ import {
 } from '../components/editor/ComposeView';
 import { FrameBudgetContext } from '../components/frameBudget';
 import { useComposeLayers, useComposeScenes } from '../mesh/compose';
-import { useSceneNode, useSceneNodes, useScenes } from '../mesh/nodes';
+import {
+  sceneIdsForContentRoot,
+  useSceneNode,
+  useSceneNodes,
+  useScenes,
+} from '../mesh/nodes';
 import { useProjectDoc } from '../mesh/projects';
 import { useAssets } from '../mesh/assets';
 
@@ -111,8 +116,13 @@ function ViewerContent() {
   // camera_view, so any 3D scene works as the base — fall back to the first.
   // Scenes and nodes arrive from the replica.
   const firstSceneId = scenes[0]?.id;
-  const targetSceneId = nodeId
+  // The camera's scene root → the project's scene showing it (for a mounted
+  // scene, the mount: mesh/nodes.ts).
+  const targetRoot = nodeId
     ? nodes.find((n) => n.id === nodeId)?.rootSceneNodeId
+    : undefined;
+  const targetSceneId = targetRoot
+    ? sceneIdsForContentRoot(scenes, targetRoot)[0]
     : undefined;
   useEffect(() => {
     if (composeSceneId) selectComposeScene(composeSceneId);

@@ -97,7 +97,7 @@ describe('sound cues for collaborators', () => {
         rights: { read: true },
       });
       relayCollaboratorCues(s, (sceneId, author) =>
-        sceneId === 'S' && author === 'A' ? `P${s.id}` : null
+        sceneId === 'S' && author === 'A' ? [`P${s.id}`] : []
       );
       await settle(
         s.subscribe({

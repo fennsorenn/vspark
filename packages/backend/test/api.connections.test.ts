@@ -19,8 +19,9 @@ import { makeTestApp } from './helpers/testApp.js';
  * - GET  /connections/objects/:id/grantees → empty list
  *
  * Routes gated on multiplayerManager.isEnabled (pair/create, pair/join, connect,
- * disconnect, accept, reject, share, share-collab, mount) return 503 when
- * multiplayer is disabled — those 503 paths are also covered here.
+ * disconnect, accept, reject, share, share-collab) return 503 when
+ * multiplayer is disabled — those 503 paths are also covered here. Mounting
+ * a shared scene is a local mesh write and works without it.
  */
 describe('connections API', () => {
   let app: Express;
@@ -218,12 +219,26 @@ describe('connections API', () => {
     expect(res.body.error.code).toBe('MULTIPLAYER_DISABLED');
   });
 
-  it('POST /connections/collab/mount returns 503 when multiplayer disabled', async () => {
+  it('POST /connections/collab/mount writes a mount document, before any share arrived', async () => {
     const res = await request(app)
       .post('/api/connections/collab/mount')
-      .send({ ownerPeerId: 'p', sceneId: 's', projectId: 'proj' });
-    expect(res.status).toBe(503);
-    expect(res.body.error.code).toBe('MULTIPLAYER_DISABLED');
+      .send({ ownerPeerId: 'peer-a', sceneId: 'scene-s', projectId });
+    expect(res.status).toBe(200);
+    const mountId = res.body.data.mountId as string;
+    expect(typeof mountId).toBe('string');
+    const scenes = await request(app).get(`/api/projects/${projectId}/scenes`);
+    const mount = (
+      scenes.body.data.scenes as { id: string; name: string }[]
+    ).find((s) => s.id === mountId);
+    // Named after the scene id until a share with an offer is here.
+    expect(mount?.name).toBe('scene-s');
+  });
+
+  it('POST /connections/collab/mount refuses a project that is not ours', async () => {
+    const res = await request(app)
+      .post('/api/connections/collab/mount')
+      .send({ ownerPeerId: 'peer-a', sceneId: 'scene-s', projectId: 'nope' });
+    expect(res.status).toBe(404);
   });
 
   // ── Subscribe / unsubscribe (no multiplayer guard) ─────────────────────────

@@ -13,12 +13,15 @@ import {
   participantServer,
   subscriptionMatches,
   compareHLC,
-  evaluateAccess,
+  grantAllows,
   granteeCandidates,
   randomUUID,
+  shareIdFor,
   type Grant,
   type GrantInput,
   type HLC,
+  type IsDescendant,
+  type NodeRef,
   type Right,
 } from '@vspark/shared/sync';
 import {
@@ -29,6 +32,7 @@ import {
 import { ChannelRegistry, type ChannelProps } from './channels.js';
 import { HlcClock } from './clock.js';
 import { HOME_MODEL, HOME_RTYPE, type HomeDoc } from './home.js';
+import { SHARE_MODEL, SHARE_RTYPE, type ShareDoc } from './share.js';
 import {
   Collection,
   type CollectionConfig,
@@ -37,7 +41,6 @@ import {
   type PeerCore,
   type RequestOutcome,
   type StoreView,
-  type TxOp,
   type ValidateContext,
   type WriteHandle,
   type WriteOutcome,
@@ -76,7 +79,7 @@ export interface MeshPeerConfig {
   identity: { peerId: string; displayName?: string };
   /** Document types, declared once and shared by every peer (typically from
    *  app-wide shared code). `collection(rtype)` opens a declared type; what a
-   *  peer passes there is added on top (its own checks, hooks). */
+   *  peer passes there is added on top (its own checks). */
   models?: Record<string, ModelDecl<any>>;
   /** Channels beyond the built-in four, declared once like the models. */
   channels?: Record<string, ChannelProps>;
@@ -172,6 +175,17 @@ interface SetEntry {
   /** The index had no entry for `id` before this write: a rollback that
    *  leaves no document takes the entry out again. */
   unplace?: boolean;
+  /** Where a removed `id` sat before this write (see TombPlace). */
+  preTomb?: TombPlace;
+}
+
+/** A removed document's recorded place (`tombChains`, `tombHomes`), kept
+ *  with a write that may bring it back: applying the write clears it, and a
+ *  rollback to the tombstone puts it back. */
+interface TombPlace {
+  chain?: string[];
+  home?: string;
+  hadHome: boolean;
 }
 
 /** A set of committed writes decided whole by one home: what one `batch`
@@ -253,6 +267,10 @@ interface PendingAck {
   undo?: UndoEntry;
   /** The action this write belongs to (see `MeshPeer.batch`). */
   undoGroup?: UndoGroup | null;
+  /** The index had no entry for `id` before this write (see SetEntry). */
+  unplace?: boolean;
+  /** Where a removed `id` sat before this write (see TombPlace). */
+  preTomb?: TombPlace;
 }
 
 /** One `subscribe()` call: what the caller wants, served by every source
@@ -269,6 +287,9 @@ interface Interest {
    *  caching its linked tab's home, see `syncTabHome`): served only by that
    *  participant, and not listed in `status()`. */
   tabHome?: string;
+  /** The mesh's own interest in a share (see reconcileShare): not listed in
+   *  `status()`. */
+  share?: string;
 }
 
 /** The subscription as sent to one source. `waiting`: the source holds it
@@ -345,6 +366,7 @@ function sameGrant(a: Grant | GrantInput, b: Grant | GrantInput): boolean {
     a.root.rtype === b.root.rtype &&
     a.root.id === b.root.id &&
     a.narrows === b.narrows &&
+    deepEqual(a.offer, b.offer) &&
     a.types.length === b.types.length &&
     a.types.every((t) => b.types.includes(t)) &&
     (['read', 'update', 'create', 'delete'] as Right[]).every(
@@ -463,9 +485,6 @@ export class MeshPeer implements PeerCore {
   /** While a tx is being applied: observer notifications, held until all of
    *  it is in (see `notifyLater`). */
   private heldNotes: (() => void)[] | null = null;
-  /** Writes whose set the `beforeTx` hooks already saw (`removeTree` shows
-   *  its whole set first), by `rtype\0id`. */
-  private hooked: Set<string> | null = null;
   /** id → the rtype its declared parent names: how a walk up the index
    *  recognises a home it doesn't hold (see homeOf). */
   private readonly parentTypes = new Map<string, string>();
@@ -474,8 +493,24 @@ export class MeshPeer implements PeerCore {
   /** While an incoming set this peer doesn't decide is applied: the
    *  `afterCommit` callbacks to run once it is in. */
   private afterQueue: (() => void)[] | null = null;
-  /** Documents whose cached home was ambiguous, already warned about. */
-  private readonly warnedHomes = new Set<string>();
+  /** Shared root id → the share document it is placed under here (see
+   *  share.ts): the first share held for that root. */
+  private readonly shareByRoot = new Map<string, string>();
+  /** Share id → the root it was recorded for in `shareByRoot`. */
+  private readonly shareRoots = new Map<string, NodeRef>();
+  /** Roots shared by more than one home, already warned about. */
+  private readonly warnedShares = new Set<string>();
+  /** On a server: mount document (`rtype\0id`) → the share it mounts. */
+  private readonly mountShare = new Map<string, string>();
+  /** On a server: share id → the mount documents of its own home pointing
+   *  at it. */
+  private readonly mountsByShare = new Map<string, Set<string>>();
+  /** On a server: share id → the mesh's interest in it (see
+   *  reconcileShare). */
+  private readonly shareInterests = new Map<string, Interest>();
+  /** Shares to bring in line once the set being applied is in. */
+  private readonly sharesDue = new Set<string>();
+  private flushingShares = false;
 
   constructor(cfg: MeshPeerConfig) {
     this.cfg = cfg;
@@ -512,11 +547,12 @@ export class MeshPeer implements PeerCore {
       this.channels.define(name, props);
     // This peer's own home: the root of its tree. Put like a hydrate, before
     // any transport starts, so nothing is sent.
-    if (
-      cfg.models &&
-      Object.prototype.hasOwnProperty.call(cfg.models, HOME_RTYPE)
-    )
-      throw new Error(`'${HOME_RTYPE}' is a built-in mesh type`);
+    for (const builtin of [HOME_RTYPE, SHARE_RTYPE])
+      if (
+        cfg.models &&
+        Object.prototype.hasOwnProperty.call(cfg.models, builtin)
+      )
+        throw new Error(`'${builtin}' is a built-in mesh type`);
     const displayName = cfg.identity.displayName;
     this.collection<HomeDoc>(HOME_RTYPE).put(
       {
@@ -526,6 +562,8 @@ export class MeshPeer implements PeerCore {
       },
       { v: this.clock.tick() }
     );
+    // What other homes share with this peer (see share.ts).
+    this.collection(SHARE_RTYPE);
     this.transports = [];
     for (const t of cfg.transports ?? []) this.addTransport(t);
   }
@@ -598,9 +636,14 @@ export class MeshPeer implements PeerCore {
       return open as unknown as Collection<T>;
     }
     local ??= {};
-    // `home` is the mesh's own type (see home.ts), never an app model.
+    // `home` and `share` are the mesh's own types (see home.ts, share.ts),
+    // never app models.
     const model = (
-      rtype === HOME_RTYPE ? HOME_MODEL : this.cfg.models?.[rtype]
+      rtype === HOME_RTYPE
+        ? HOME_MODEL
+        : rtype === SHARE_RTYPE
+          ? SHARE_MODEL
+          : this.cfg.models?.[rtype]
     ) as ModelDecl<T> | undefined;
     const cfg: CollectionConfig<T> = { ...model, ...local };
     if (model?.validate && local.validate) {
@@ -857,11 +900,13 @@ export class MeshPeer implements PeerCore {
       peers: [...this.links.keys()].map((id) => ({ id })),
       incompatible: [...this.incompatible.values()],
       pendingAcks: this.pendingAcks.size,
-      // The mesh's own tab-home interests are not listed.
-      subscriptions: [...this.interests.values()].map((i) => ({
-        sub: i.sub,
-        sources: i.handle.sources(),
-      })),
+      // The mesh's own interests (tab homes, shares) are not listed.
+      subscriptions: [...this.interests.values()]
+        .filter((i) => i.share === undefined)
+        .map((i) => ({
+          sub: i.sub,
+          sources: i.handle.sources(),
+        })),
       direct: Object.fromEntries(
         [...this.directLinks].map(([p, peers]) => [p, [...peers]])
       ),
@@ -965,7 +1010,7 @@ export class MeshPeer implements PeerCore {
    *  together. A write that would take the set to a second home refuses all
    *  of it at once (`cross-home`): what was applied of it is rolled back here
    *  and none of it is sent. So does any other refusal of one of its writes
-   *  on this peer (a check, a hook, a missing grant, an unreachable home, a
+   *  on this peer (a check, a missing grant, an unreachable home, a
    *  tap that throws where this peer decides). Unstamped writes (previews,
    *  commands) and runtime writes are not part of the decision: they go out
    *  as they are issued and a refusal doesn't recall them.
@@ -1027,6 +1072,7 @@ export class MeshPeer implements PeerCore {
       });
     } finally {
       for (const f of after) this.runAfter(f);
+      this.flushShares();
     }
   }
 
@@ -1083,12 +1129,39 @@ export class MeshPeer implements PeerCore {
       origin: this.id,
       channel: e.channel,
     });
-    const doc = e.col.replica.raw(e.id);
-    if (doc !== undefined)
-      this.indexUpsert(e.col.rtype, e.id, e.col.cfg.parent?.(doc) ?? null);
-    else if (e.unplace && this.index.rtypeOf(e.id) === e.col.rtype)
-      this.indexRemove(e.id);
+    this.replaceRestored(e.col, e.id, e.unplace, e.preTomb);
     this.notifyLater(() => e.col.notify(restored));
+  }
+
+  /** After a write was taken back (`restoreState`): place the document as
+   *  it now is. Back to a tombstone, the index entry the write created goes
+   *  (`unplace`) and the tombstone's recorded place comes back (`preTomb`,
+   *  which applying the write cleared). */
+  private replaceRestored(
+    col: AnyCollection,
+    id: string,
+    unplace: boolean | undefined,
+    preTomb: TombPlace | undefined
+  ): void {
+    const doc = col.replica.raw(id);
+    if (doc !== undefined)
+      this.indexUpsert(col.rtype, id, col.cfg.parent?.(doc) ?? null);
+    else {
+      if (unplace && this.index.rtypeOf(id) === col.rtype) this.indexRemove(id);
+      if (preTomb && col.replica.isTombstoned(id)) {
+        if (preTomb.chain) this.tombChains.set(id, preTomb.chain);
+        if (preTomb.hadHome) this.tombHomes.set(id, preTomb.home);
+      }
+    }
+    if (col.cfg.mountOf) this.noteMount(col.rtype, id, doc);
+  }
+
+  /** Where a removed `id` sits now (see TombPlace). */
+  private tombPlace(id: string): TombPlace | undefined {
+    const chain = this.tombChains.get(id);
+    const hadHome = this.tombHomes.has(id);
+    if (!chain && !hadHome) return undefined;
+    return { chain, home: this.tombHomes.get(id), hadHome };
   }
 
   /** Run `fn` once the set being committed on this peer is in (all of its
@@ -1158,36 +1231,6 @@ export class MeshPeer implements PeerCore {
     else fn();
   }
 
-  /** Show a set of committed writes to the `beforeTx` hooks of the
-   *  collections it touches (each hook sees the whole set). Throws what a
-   *  hook throws. Returns the subtree roots the hooks swallowed (see
-   *  {@link TxVerdict}). */
-  private runTxHooks(ops: TxOp[]): string[] {
-    const rtypes = new Set(ops.map((o) => o.rtype));
-    const ran = new Set<NonNullable<CollectionConfig<object>['beforeTx']>>();
-    const swallow: string[] = [];
-    const tx = {
-      swallow: (rootId: string) => {
-        if (!swallow.includes(rootId)) swallow.push(rootId);
-      },
-    };
-    for (const rtype of rtypes) {
-      const hook = this.collections.get(rtype)?.cfg.beforeTx;
-      if (!hook || ran.has(hook)) continue;
-      ran.add(hook);
-      hook(ops, tx);
-    }
-    return swallow;
-  }
-
-  /** `roots` and everything under them, as the index places it now. */
-  private subtreesOf(roots: readonly string[]): Set<string> {
-    const ids = new Set<string>();
-    for (const root of roots)
-      for (const id of this.postOrder(root)) ids.add(id);
-    return ids;
-  }
-
   /** `rootId` and everything under it in the (cross-type) containment tree,
    *  children before parents. */
   private postOrder(rootId: string): string[] {
@@ -1201,12 +1244,6 @@ export class MeshPeer implements PeerCore {
     };
     walk(rootId);
     return order;
-  }
-
-  private hasTxHooks(): boolean {
-    for (const col of this.collections.values())
-      if (col.cfg.beforeTx) return true;
-    return false;
   }
 
   /** Remove `rootId` and every document under it in the (cross-type)
@@ -1224,7 +1261,7 @@ export class MeshPeer implements PeerCore {
    *  document that was just removed. */
   removeTree(rootId: string, opts?: { undo?: boolean }): WriteHandle[] {
     const order = this.postOrder(rootId);
-    let removals: { col: AnyCollection; id: string }[] = [];
+    const removals: { col: AnyCollection; id: string }[] = [];
     for (const id of order) {
       const rtype = this.index.rtypeOf(id);
       const col = rtype ? this.collections.get(rtype) : undefined;
@@ -1233,56 +1270,16 @@ export class MeshPeer implements PeerCore {
       removals.push({ col, id });
     }
     if (!removals.length) return [];
-    // The hooks see the whole removal before any of it happens.
-    const outer = this.hooked;
-    const hooked = new Set(outer ?? []);
-    const swallowed: WriteHandle[] = [];
-    if (this.hasTxHooks()) {
-      const fresh = removals.filter(
-        ({ col, id }) => !hooked.has(`${col.rtype}\0${id}`)
-      );
-      let swallow: string[] = [];
-      if (fresh.length)
-        try {
-          swallow = this.runTxHooks(
-            fresh.map(({ col, id }) => ({
-              rtype: col.rtype,
-              op: 'remove',
-              id,
-              origin: this.id,
-            }))
+    return this.batch(() => {
+      const handles: WriteHandle[] = [];
+      // An earlier removal's side effects may have taken one already.
+      for (const { col, id } of removals)
+        if (col.replica.has(id))
+          handles.push(
+            col.remove(id, opts?.undo === false ? { undo: false } : undefined)
           );
-        } catch (e) {
-          // Part of an open set: the refusal refuses all of it.
-          if (this.currentSet) this.failSet(this.currentSet, errMsg(e));
-          return removals.map(() =>
-            done({ status: 'rejected', reason: errMsg(e) })
-          );
-        }
-      // Swallowed: those removals are acked and not made.
-      if (swallow.length) {
-        const gone = this.subtreesOf(swallow);
-        for (const r of removals)
-          if (gone.has(r.id)) swallowed.push(done({ status: 'acked' }));
-        removals = removals.filter((r) => !gone.has(r.id));
-      }
-    }
-    for (const { col, id } of removals) hooked.add(`${col.rtype}\0${id}`);
-    this.hooked = hooked;
-    try {
-      return this.batch(() => {
-        const handles: WriteHandle[] = [...swallowed];
-        // An earlier removal's side effects may have taken one already.
-        for (const { col, id } of removals)
-          if (col.replica.has(id))
-            handles.push(
-              col.remove(id, opts?.undo === false ? { undo: false } : undefined)
-            );
-        return handles;
-      });
-    } finally {
-      this.hooked = outer;
-    }
+      return handles;
+    });
   }
 
   /** Log a step that isn't a document write (see {@link UndoStep}) into the
@@ -1595,11 +1592,266 @@ export class MeshPeer implements PeerCore {
     id: string,
     parent: { rtype: string; id: string } | null
   ): void {
-    this.index.upsert(rtype, id, { p: parent?.id ?? null });
-    if (parent) this.parentTypes.set(id, parent.rtype);
+    // A document with no parent of its own, keyed by the id of another
+    // type's document (a node's companion), leaves that document's place.
+    const had = this.index.rtypeOf(id);
+    if (!parent && had !== undefined && had !== rtype) return;
+    const at = this.placement(rtype, id, parent);
+    this.index.upsert(rtype, id, { p: at?.id ?? null });
+    if (at) this.parentTypes.set(id, at.rtype);
     else this.parentTypes.delete(id);
     this.tombChains.delete(id);
     this.tombHomes.delete(id);
+    if (rtype === SHARE_RTYPE) this.shareHeld(id);
+  }
+
+  /** Where this peer places document (rtype, id) whose declared parent is
+   *  `parent`: the root of a share this peer holds sits under its share
+   *  document (see share.ts); everything else under its declared parent. */
+  private placement(
+    rtype: string,
+    id: string,
+    parent: { rtype: string; id: string } | null
+  ): { rtype: string; id: string } | null {
+    const shareId = this.shareByRoot.get(id);
+    if (shareId !== undefined && this.shareRoots.get(shareId)?.rtype === rtype)
+      return { rtype: SHARE_RTYPE, id: shareId };
+    return parent;
+  }
+
+  // --- shares and mounts (share.ts) ----------------------------------------------
+  //
+  // A share document lists what another home shares with this peer; the
+  // shared root is placed under it here. On a server, mount documents of its
+  // own home (ModelDecl.mountOf) keep their share subscribed.
+
+  /** The share document `id`, if this peer holds it. */
+  private shareDoc(id: string): ShareDoc | undefined {
+    return this.collections.get(SHARE_RTYPE)?.replica.raw(id) as
+      | ShareDoc
+      | undefined;
+  }
+
+  /** Share document `id` was applied here: its root goes under it. */
+  private shareHeld(id: string): void {
+    const share = this.shareDoc(id);
+    if (!share) return;
+    const was = this.shareRoots.get(id);
+    if (was && was.id !== share.root.id) this.shareGone(id);
+    if (share.root.rtype !== HOME_RTYPE) {
+      const holder = this.shareByRoot.get(share.root.id);
+      if (holder === undefined || holder === id) {
+        this.shareByRoot.set(share.root.id, id);
+        this.shareRoots.set(id, share.root);
+        this.replaceRoot(share.root);
+      } else if (!this.warnedShares.has(share.root.id)) {
+        // *Inferred*: the share held first places the root and so decides
+        // who decides it; the other is listed, never placed.
+        this.warnedShares.add(share.root.id);
+        console.warn(
+          `[mesh] ${share.root.rtype}:${share.root.id} is shared by ${this.shareDoc(holder)?.home} and ${share.home}; ${this.shareDoc(holder)?.home} decides it`
+        );
+      }
+    }
+    this.shareDue(id);
+  }
+
+  /** Share document `id` is no longer held: its root goes back under its
+   *  own parent (or under another share of the same root). */
+  private shareGone(id: string): void {
+    const root = this.shareRoots.get(id);
+    this.shareRoots.delete(id);
+    if (root && this.shareByRoot.get(root.id) === id) {
+      this.shareByRoot.delete(root.id);
+      const other = this.collections
+        .get(SHARE_RTYPE)
+        ?.replica.ids()
+        .find((sid) => {
+          const s = this.shareDoc(sid);
+          return sid !== id && s?.root.id === root.id;
+        });
+      if (other !== undefined) {
+        const s = this.shareDoc(other)!;
+        this.shareByRoot.set(root.id, other);
+        this.shareRoots.set(other, s.root);
+      }
+      this.replaceRoot(root);
+    }
+    this.shareDue(id);
+  }
+
+  /** Place a shared root anew (a share for it came or went), if held. Its
+   *  content and its recorded tombstone place stay as they are. */
+  private replaceRoot(root: NodeRef): void {
+    if (this.index.rtypeOf(root.id) !== root.rtype) return;
+    const col = this.collections.get(root.rtype);
+    const doc = col?.replica.raw(root.id);
+    if (!col || doc === undefined) return;
+    const at = this.placement(
+      root.rtype,
+      root.id,
+      col.cfg.parent?.(doc) ?? null
+    );
+    this.index.upsert(root.rtype, root.id, { p: at?.id ?? null });
+    if (at) this.parentTypes.set(root.id, at.rtype);
+    else this.parentTypes.delete(root.id);
+  }
+
+  /** PeerCore: a document of a type with `mountOf` changed. On a server,
+   *  one of its own home that mounts a subtree of another home counts for
+   *  that subtree's share (see reconcileShare). */
+  noteMount(rtype: string, id: string, doc: unknown): void {
+    if (this.upstream) return;
+    const key = `${rtype}\0${id}`;
+    let next: string | undefined;
+    const mountOf = this.collections.get(rtype)?.cfg.mountOf;
+    if (doc !== undefined && mountOf) {
+      let m: { home: string; root: { rtype: string; id: string } } | null =
+        null;
+      try {
+        m = mountOf(doc as never);
+      } catch {
+        m = null;
+      }
+      if (m && m.home !== this.id && this.isOwnHome(rtype, id))
+        next = shareIdFor(m.home, m.root.id);
+    }
+    const prev = this.mountShare.get(key);
+    if (prev === next) return;
+    if (prev !== undefined) {
+      const set = this.mountsByShare.get(prev);
+      set?.delete(key);
+      if (set && !set.size) this.mountsByShare.delete(prev);
+      this.shareDue(prev);
+    }
+    if (next !== undefined) {
+      this.mountShare.set(key, next);
+      let set = this.mountsByShare.get(next);
+      if (!set) this.mountsByShare.set(next, (set = new Set()));
+      set.add(key);
+      this.shareDue(next);
+    } else this.mountShare.delete(key);
+  }
+
+  /** Bring share `id` in line (see reconcileShare) — now, or once the set
+   *  being applied is in, so a refused set opens and closes nothing. */
+  private shareDue(id: string): void {
+    if (this.upstream) return;
+    this.sharesDue.add(id);
+    this.flushShares();
+  }
+
+  private flushShares(): void {
+    if (this.flushingShares || this.currentSet || this.heldNotes) return;
+    this.flushingShares = true;
+    try {
+      while (this.sharesDue.size) {
+        const id = this.sharesDue.values().next().value as string;
+        this.sharesDue.delete(id);
+        this.reconcileShare(id);
+      }
+    } finally {
+      this.flushingShares = false;
+    }
+  }
+
+  /** A share subscribes while it is held here, at least one mount of this
+   *  peer's own home points at it and its root is not a home (Decided: the
+   *  share subscribes lazily). With no mount left the interest ends, which
+   *  forgets the cache and tells this peer's subscribers (forgetUncovered).
+   *  A share's `link` follows the link to its home. */
+  private reconcileShare(id: string): void {
+    if (this.upstream) return;
+    const share = this.shareDoc(id);
+    if (share && share.holder === this.id) {
+      const link = this.links.has(share.home) ? 'up' : 'down';
+      if (share.link !== link)
+        this.collection<ShareDoc>(SHARE_RTYPE).update(
+          id,
+          { link },
+          { undo: false }
+        );
+    }
+    const want =
+      share !== undefined &&
+      share.holder === this.id &&
+      share.root.rtype !== HOME_RTYPE &&
+      (this.mountsByShare.get(id)?.size ?? 0) > 0;
+    const had = this.shareInterests.get(id);
+    const same =
+      had !== undefined &&
+      share !== undefined &&
+      had.sub.root?.id === share.root.id &&
+      had.sub.types.length === share.types.length &&
+      had.sub.types.every((t) => share.types.includes(t));
+    if (want && !same) {
+      // The new interest first, so ending the old one forgets nothing the
+      // new one still selects.
+      const interest = this.newInterest({
+        root: { rtype: share.root.rtype, id: share.root.id },
+        types: [...share.types],
+      });
+      interest.share = id;
+      this.interests.set(interest.id, interest);
+      this.shareInterests.set(id, interest);
+      this.reconcileInterest(interest);
+    } else if (!want) this.shareInterests.delete(id);
+    if (had && (!want || !same)) had.handle.unsubscribe();
+  }
+
+  /** Offers: the grants another server issued us ('yours', to us or to
+   *  everyone, narrowing nothing). One share document per (issuer, root),
+   *  created, updated and removed to match the delivery (Decided: a grant
+   *  delivered from another home is an offer; withdrawn, its share goes).
+   *  Local writes, off the undo stack, as one set. */
+  private syncShares(sender: string, grants: DeliveredGrant[]): void {
+    if (this.upstream || sender === this.id || isClientParticipant(sender))
+      return;
+    const want = new Map<string, ShareDoc>();
+    for (const g of grants) {
+      if (g.kind !== 'yours' || g.issuer !== sender) continue;
+      if (g.narrows !== undefined) continue;
+      if (g.grantee !== this.id && g.grantee !== '*') continue;
+      const id = shareIdFor(sender, g.root.id);
+      let share = want.get(id);
+      if (!share) {
+        share = {
+          id,
+          holder: this.id,
+          home: sender,
+          root: { rtype: g.root.rtype, id: g.root.id },
+          types: [],
+          rights: {},
+          grants: [],
+          link: this.links.has(sender) ? 'up' : 'down',
+        };
+        want.set(id, share);
+      }
+      for (const t of g.types)
+        if (!share.types.includes(t)) share.types.push(t);
+      for (const r of RIGHTS) if (g.rights[r]) share.rights[r] = true;
+      const { kind: _kind, ...grant } = g;
+      share.grants.push(grant);
+    }
+    for (const share of want.values()) {
+      share.grants.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+      const offer = share.grants.find((g) => g.offer)?.offer;
+      if (offer) share.offer = offer;
+    }
+    const col = this.collection<ShareDoc>(SHARE_RTYPE);
+    const gone = col
+      .all()
+      .filter(
+        (d) => d.home === sender && d.holder === this.id && !want.has(d.id)
+      );
+    const changed = [...want.values()].filter(
+      (d) => !deepEqual(col.get(d.id), d)
+    );
+    if (!gone.length && !changed.length) return;
+    this.batch(() => {
+      for (const d of gone) col.remove(d.id, { undo: false });
+      for (const d of changed) col.set(d.id, '', d, { undo: false });
+    });
   }
 
   noteRemoved(id: string, chain: string[]): void {
@@ -1646,9 +1898,12 @@ export class MeshPeer implements PeerCore {
     return false;
   };
 
-  indexRemove(id: string): void {
+  indexRemove(id: string, only?: string): void {
+    const rtype = this.index.rtypeOf(id);
+    if (only !== undefined && rtype !== undefined && rtype !== only) return;
     this.index.remove(id);
     this.parentTypes.delete(id);
+    if (rtype === SHARE_RTYPE) this.shareGone(id);
   }
 
   /** PeerCore: is this peer the home of (rtype, id)? Its tree ends at this
@@ -1684,8 +1939,9 @@ export class MeshPeer implements PeerCore {
   ): boolean {
     const had = this.index.rtypeOf(id);
     if (had !== undefined && had !== rtype) return false;
-    this.index.upsert(rtype, id, { p: parent.id });
-    this.parentTypes.set(id, parent.rtype);
+    const at = this.placement(rtype, id, parent)!;
+    this.index.upsert(rtype, id, { p: at.id });
+    this.parentTypes.set(id, at.rtype);
     return had === undefined;
   }
 
@@ -1857,19 +2113,69 @@ export class MeshPeer implements PeerCore {
   private covers(g: Grant, rtype: string, id: string): boolean {
     return (
       g.types.includes(rtype) &&
-      (id === g.root.id || this.isDescendantOrWas(rtype, id, g.root.id))
+      (id === g.root.id || this.descFor(g)(rtype, id, g.root.id))
+    );
+  }
+
+  /** Containment as grant `g` sees it: like isDescendantOrWas, except that
+   *  a walk through a share document (to the subtree another home shared
+   *  with this peer) counts only for a grant to the share's holder itself —
+   *  its own participants. What was shared with a server is not shared on
+   *  (Decided: no re-sharing). */
+  private descFor(g: Grant): IsDescendant {
+    if (!this.shareRoots.size) return this.isDescendantOrWas;
+    return (rtype, childId, ancestorId) =>
+      this.isDescendantOrWas(rtype, childId, ancestorId) &&
+      this.sharesBetween(childId, ancestorId).every(
+        (holder) => holder === g.grantee
+      );
+  }
+
+  /** The holders of the share documents strictly between `childId` and its
+   *  ancestor `ancestorId`, walking the index (a removed id by its recorded
+   *  chain). */
+  private sharesBetween(childId: string, ancestorId: string): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>([childId]);
+    const visit = (a: string): boolean => {
+      if (a === ancestorId || seen.has(a)) return false;
+      seen.add(a);
+      if (this.index.rtypeOf(a) === SHARE_RTYPE) {
+        const share = this.shareDoc(a);
+        if (share) out.push(share.holder);
+      }
+      return true;
+    };
+    let cur = childId;
+    for (;;) {
+      const p = this.index.parentOf(cur);
+      if (p === undefined) {
+        for (const a of (this.tombChains.get(cur) ?? []).slice(1))
+          if (!visit(a)) break;
+        break;
+      }
+      if (p === null || !visit(p)) break;
+      cur = p;
+    }
+    return out;
+  }
+
+  /** Does some grant in `grants` allow `need` on (rtype, id)? */
+  private allows(
+    grants: readonly Grant[],
+    rtype: string,
+    id: string,
+    need: Right
+  ): boolean {
+    return grants.some((g) =>
+      grantAllows(g, { rtype, id }, need, this.descFor(g))
     );
   }
 
   /** May `peerId` read document (rtype, id) here? Per document: it gets the
    *  document whole, or nothing. */
   private readable(peerId: string, rtype: string, id: string): boolean {
-    return evaluateAccess(
-      this.grantsFor(peerId),
-      { rtype, id },
-      'read',
-      this.isDescendantOrWas
-    );
+    return this.allows(this.grantsFor(peerId), rtype, id, 'read');
   }
 
   /** Is `sender` a source for document (rtype, id): the issuer of a read
@@ -1892,17 +2198,19 @@ export class MeshPeer implements PeerCore {
     return this.receivedGrants().some(
       (g) =>
         (g.issuer === peer || g.issuer === server) &&
-        writesEntity(g, rtype, id, this.isDescendantOrWas)
+        writesEntity(g, rtype, id, this.descFor(g))
     );
   }
 
   /** The home of the tree document (rtype, id) sits in: the id of the
-   *  `home` document its ancestor chain ends at. Undefined when the chain
-   *  ends elsewhere: at a parent this peer does not hold that isn't a home (a
-   *  subtree cached from another home — its root names the author-side
-   *  parent), at a root that isn't a home (room for shared roots), or at a
-   *  document the index doesn't hold. A participant's home is not walked on
-   *  to its server here (that hop counts for grant coverage only). */
+   *  `home` document its ancestor chain ends at, or — for a subtree another
+   *  home shared with this peer, placed under its share document — that
+   *  share's `home` (the walk stops at the share; see share.ts). Undefined
+   *  when the chain ends elsewhere: at a parent this peer does not hold that
+   *  isn't a home (a shared root whose share document is not here yet), at
+   *  a root that isn't a home, or at a document the index doesn't hold. A
+   *  participant's home is not walked on to its server here (that hop counts
+   *  for grant coverage only). */
   homeOf(rtype: string, id: string): string | undefined {
     let cur = id;
     let curType: string | undefined = rtype;
@@ -1914,7 +2222,12 @@ export class MeshPeer implements PeerCore {
       if (!this.index.has(cur)) return undefined;
       const p = this.index.parentOf(cur);
       if (p === null || p === undefined) return undefined;
-      if (this.parentTypes.get(cur) === HOME_RTYPE) return p;
+      const pType = this.parentTypes.get(cur);
+      if (pType === HOME_RTYPE) return p;
+      if (pType === SHARE_RTYPE) {
+        const share = this.shareDoc(p);
+        if (share) return share.home;
+      }
       if (!this.index.has(p)) return undefined;
       cur = p;
       curType = this.index.rtypeOf(p);
@@ -1923,81 +2236,44 @@ export class MeshPeer implements PeerCore {
 
   /** Who decides a committed write to (col, id): 'self' or a peer address.
    *  It is the home of the document's tree (`homeOf`), a short-lived one (a
-   *  tab's) included: a tab decides its own home tree, its presence there.
-   *
-   *  - A subtree cached from another home names a parent this peer doesn't
-   *    hold. *Inferred, until cache roots exist (phase 5)*: its home is the
-   *    issuer of the grant it arrived under (see cachedHomeOf).
-   *  - With no home found, and with no `id` (what `canWrite()` asks): a
-   *    participant's server, else this peer. */
+   *  tab's) included: a tab decides its own home tree, its presence there;
+   *  a subtree another home shared with us is decided by that home. With no
+   *  home found, and with no `id` (what `canWrite()` asks): a participant's
+   *  server, else this peer. */
   deciderFor(col: Collection<any>, id?: string): string {
     const fallback = this.upstream ?? 'self';
     if (id === undefined) return fallback;
-    const h = this.homeOf(col.rtype, id) ?? this.cachedHomeOf(col.rtype, id);
+    const h = this.homeOf(col.rtype, id);
     if (h === undefined) return fallback;
     return h === this.id ? 'self' : h;
   }
 
   /** The home a document this peer holds (or held: a tombstone) belongs to,
    *  for what this peer keeps and drops: the home its tree ends at
-   *  (`homeOf`), else for a cached subtree the home it came from
-   *  (`cachedHomeKey`). For a removed document, the home recorded when it was
-   *  removed, or found from the ancestors it had. Undefined when no home is
+   *  (`homeOf`). For a removed document, the home recorded when it was
+   *  removed, or found from the ancestors it had: the first one held here
+   *  (a share document among them names the home), else the top of the
+   *  chain, where a tree ends at its home (*inferred*: a hydrated tombstone
+   *  whose home this peer does not hold). Undefined when no home is
    *  known. */
   private homeKey(rtype: string, id: string): string | undefined {
-    if (this.index.has(id))
-      return this.homeOf(rtype, id) ?? this.cachedHomeKey(rtype, id);
+    if (this.index.has(id)) return this.homeOf(rtype, id);
     if (this.tombHomes.has(id)) return this.tombHomes.get(id);
-    for (const a of (this.tombChains.get(id) ?? []).slice(1)) {
+    const ancestors = (this.tombChains.get(id) ?? []).slice(1);
+    for (const a of ancestors) {
       const t = this.index.rtypeOf(a);
-      if (t !== undefined) return this.homeOf(t, a) ?? this.cachedHomeKey(t, a);
+      if (t === SHARE_RTYPE) {
+        const share = this.shareDoc(a);
+        if (share) return share.home;
+      }
+      if (t !== undefined) return this.homeOf(t, a);
     }
-    return this.cachedHomeKey(rtype, id);
-  }
-
-  /** Like cachedHomeOf, for which home answers for a cached subtree: a
-   *  grant our own server passed on to us from another issuer (the home the
-   *  server caches it from) is preferred over our server's own grants,
-   *  which only let us reach that cache. */
-  private cachedHomeKey(rtype: string, id: string): string | undefined {
-    let viaUpstream: string | undefined;
-    for (const g of this.receivedGrants()) {
-      if (g.issuer === this.id || g.narrows !== undefined) continue;
-      if (!g.rights.read || !this.covers(g, rtype, id)) continue;
-      if (g.issuer !== this.upstream) return g.issuer;
-      viaUpstream ??= g.issuer;
-    }
-    return viaUpstream;
+    return ancestors[ancestors.length - 1];
   }
 
   /** Is `peer` one of this server's own participants? */
   private isOwnParticipant(peer: string): boolean {
     return peer !== this.id && participantServer(peer) === this.id;
-  }
-
-  /** The home a cached subtree came from: the issuer of the first grant
-   *  delivered to us ('yours', from another peer) that covers the document
-   *  and narrows no other grant — the grant the subtree arrived under, not a
-   *  server's delegation of it to its tabs. Read coverage counts: whether we
-   *  may write is `grantorOfWrite`'s question. */
-  private cachedHomeOf(rtype: string, id: string): string | undefined {
-    let found: string | undefined;
-    for (const g of this.receivedGrants()) {
-      if (g.issuer === this.id || g.narrows !== undefined) continue;
-      if (!this.covers(g, rtype, id)) continue;
-      if (found === undefined) found = g.issuer;
-      else if (found !== g.issuer) {
-        const key = `${rtype}\0${id}`;
-        if (!this.warnedHomes.has(key)) {
-          this.warnedHomes.add(key);
-          console.warn(
-            `[mesh] ${rtype}:${id} is covered by grants from ${found} and ${g.issuer}; ${found} decides it`
-          );
-        }
-        break;
-      }
-    }
-    return found;
   }
 
   /** The link a write to `decider` goes out on, or undefined when it can't
@@ -2107,10 +2383,13 @@ export class MeshPeer implements PeerCore {
   /** A server keeps, for each grant another server `sender` issued it, a
    *  grant of the same scope to its own tabs that narrows it. That keeps "a
    *  grant to a server covers its participants" true under chain checking:
-   *  the issuer applies a grant to us for our tabs only through these. The
-   *  mesh issues and revokes them. App code that issues its own grant
-   *  narrowing `g` (naming it in `narrows`) decides for its tabs itself: no
-   *  `via:` grant is kept for `g` then. */
+   *  the issuer applies a grant to us for our tabs only through these, so a
+   *  tab's write into a shared subtree is checked by its author through
+   *  this chain. (What our tabs may read of the cache here, they reach under
+   *  their ordinary grant on our home, through the share document; see
+   *  descFor.) The mesh issues and revokes them. App code that issues its
+   *  own grant narrowing `g` (naming it in `narrows`) decides for its tabs
+   *  itself: no `via:` grant is kept for `g` then. */
   private narrowForTabs(sender: string, grants: DeliveredGrant[]): void {
     if (this.upstream || sender === this.id || isClientParticipant(sender))
       return;
@@ -2176,7 +2455,10 @@ export class MeshPeer implements PeerCore {
     }
     if (this.isOwnParticipant(senderId)) this.syncTabHome(senderId);
     this.reconcileInterests();
+    // Forgotten while the share documents still place what is forgotten,
+    // so our tabs are told (DropMsg) before a withdrawn share goes.
     if (before.length) this.forgetUnreadable(before);
+    this.syncShares(senderId, grants);
   }
 
   /** The read grants in `old` that `next` no longer gives in full: gone, or
@@ -2346,6 +2628,9 @@ export class MeshPeer implements PeerCore {
     const unplace = () => {
       if (placed) this.indexRemove(w.id);
     };
+    // A write that may bring a removed document back clears its recorded
+    // place: kept to put back if the write is taken back.
+    const preTomb = guarded ? this.tombPlace(w.id) : undefined;
     const decider = this.deciderFor(col, w.id);
     // A refused write of a set refuses the set (see batch).
     const reject = (reason: string, current?: unknown): WriteHandle => {
@@ -2389,35 +2674,6 @@ export class MeshPeer implements PeerCore {
         }
       } catch (e) {
         return reject(errMsg(e));
-      }
-    }
-
-    // A committed write is a set of one for the hooks — unless it is part of
-    // a set they already saw (removeTree).
-    if (
-      !w.hydrateV &&
-      w.channel === col.retainedChannel &&
-      !this.hooked?.has(`${col.rtype}\0${w.id}`) &&
-      this.hasTxHooks()
-    ) {
-      let swallow: string[];
-      try {
-        swallow = this.runTxHooks([
-          {
-            rtype: col.rtype,
-            op: w.op,
-            id: w.id,
-            path: w.path,
-            data,
-            origin: this.id,
-          },
-        ]);
-      } catch (e) {
-        return reject(errMsg(e));
-      }
-      if (swallow.length && this.subtreesOf(swallow).has(w.id)) {
-        unplace();
-        return done({ status: 'acked' });
       }
     }
 
@@ -2482,6 +2738,7 @@ export class MeshPeer implements PeerCore {
       channel: w.channel,
       opId,
       unplace: fresh,
+      preTomb,
     };
     set.entries.push(entry);
 
@@ -2527,6 +2784,8 @@ export class MeshPeer implements PeerCore {
         resolve,
         undo: undoEntry,
         undoGroup,
+        unplace: fresh,
+        preTomb,
       });
     });
     return { ack };
@@ -2606,7 +2865,18 @@ export class MeshPeer implements PeerCore {
     this.sendRosters();
     this.announceLinks();
     this.reconcileInterests();
+    this.linkChanged(peerId);
     this.notifyStatus();
+  }
+
+  /** The link to `peer` came up or dropped: the shares it is the home of
+   *  say so (ShareDoc.link). Nothing else about a share changes: a link
+   *  drop is not a grant loss. */
+  private linkChanged(peer: string): void {
+    if (this.upstream) return;
+    for (const share of this.collection<ShareDoc>(SHARE_RTYPE).all())
+      if (share.home === peer && share.holder === this.id)
+        this.shareDue(share.id);
   }
 
   /** Tell our server which participants we get data from directly (see
@@ -2646,6 +2916,7 @@ export class MeshPeer implements PeerCore {
     // read-only, not ours.
     this.announceLinks();
     this.reconcileInterests();
+    this.linkChanged(peerId);
     this.notifyStatus();
   }
 
@@ -2851,8 +3122,8 @@ export class MeshPeer implements PeerCore {
   // that arrived alone. A set has one home, which decides it whole. Checked
   // as a whole before any of it is applied: who decides (one home for its
   // guarded writes), grants and `validate` for every op — each against the
-  // documents the earlier ops of the set leave behind — then the `beforeTx`
-  // hooks. One refusal refuses the set. Then applied in order; observers are
+  // documents the earlier ops of the set leave behind. One refusal refuses
+  // the set. Then applied in order; observers are
   // notified once all of it is in, and what we pass on goes out as a tx
   // again. Where this peer decides, the set commits as a unit
   // (`MeshPeerConfig.commitSet`): a tap that throws refuses all of it.
@@ -2900,6 +3171,7 @@ export class MeshPeer implements PeerCore {
       this.heldNotes = outerNotes;
       for (const note of notes) this.notifyLater(note);
       for (const f of after) this.runAfter(f);
+      this.flushShares();
     }
   }
 
@@ -3053,27 +3325,7 @@ export class MeshPeer implements PeerCore {
       }
     }
 
-    let swallow: string[] = [];
-    const hookOps = items.filter((it) => it.env.ch === it.col.retainedChannel);
-    if (hookOps.length && this.hasTxHooks())
-      try {
-        swallow = this.runTxHooks(hookOps.map((it) => txOpOf(it.env, it.data)));
-      } catch (e) {
-        return refuse(errMsg(e));
-      }
-
-    // Writes to what a hook swallows are not made: acked once the rest of
-    // the set is in. A refused set acks none of them: refuse() nacks every
-    // op of it.
-    const gone = swallow.length ? this.subtreesOf(swallow) : undefined;
-    const live: Item[] = [];
-    const swallowed: Item[] = [];
-    for (const it of items)
-      if (gone?.has(it.env.id)) swallowed.push(it);
-      else live.push(it);
-    const settleSwallowed = (): void => {
-      for (const it of swallowed) this.ackSwallowed(senderId, it.env);
-    };
+    const live = items;
     const after = live.flatMap((it) => it.after);
 
     // Not ours to decide: pass the set on toward whoever does. A server that
@@ -3102,7 +3354,6 @@ export class MeshPeer implements PeerCore {
       } finally {
         this.afterQueue = outerQueue;
       }
-      settleSwallowed();
       return after;
     }
 
@@ -3131,13 +3382,22 @@ export class MeshPeer implements PeerCore {
           // A correction is the deciding peer's own write: fresh stamp, origin.
           it.v = own ? this.clock.tick() : env.v;
           const pre = col.replica.captureState(env.id);
+          const preTomb = this.tombPlace(env.id);
           const change = col.applyOp(env.op, env.id, env.path, data, it.v, {
             origin: own ? this.id : env.origin,
             channel: env.ch,
           });
           it.change = change;
           if (!change) continue;
-          set.entries.push({ col, id: env.id, pre, channel: env.ch });
+          set.entries.push({
+            col,
+            id: env.id,
+            pre,
+            channel: env.ch,
+            // The provisional place stays until the refusal is restated
+            // (see refuse), which takes it out.
+            preTomb,
+          });
           try {
             col.runTaps(change);
           } catch (e) {
@@ -3191,9 +3451,7 @@ export class MeshPeer implements PeerCore {
         it.guarded ? 'self' : it.decider
       );
     }
-    const done = this.closeSet(set);
-    settleSwallowed();
-    return done;
+    return this.closeSet(set);
   }
 
   /** Apply one op of a set this peer doesn't decide: optimistically, its
@@ -3243,18 +3501,6 @@ export class MeshPeer implements PeerCore {
     this.relay(col, { ...env, data }, senderId, preRecipients, it.decider);
   }
 
-  /** Ack a write a hook swallowed (see TxVerdict). */
-  private ackSwallowed(senderId: string, env: OpEnvelope): void {
-    if (env.ack)
-      this.sendTo(senderId, {
-        t: 'ack',
-        opId: env.ack,
-        status: 'acked',
-        rtype: env.rtype,
-        id: env.id,
-      });
-  }
-
   /** Admission for an incoming op: accepted if the sender is a source of
    *  the data (it granted us read on it), or the ORIGIN holds the right the
    *  op needs on the whole document — delete for a remove, create for an
@@ -3272,12 +3518,7 @@ export class MeshPeer implements PeerCore {
     if (this.isSourceFor(senderId, env.rtype, env.id)) return true;
     const grants = this.grantsFor(env.origin);
     const can = (need: Right): boolean =>
-      evaluateAccess(
-        grants,
-        { rtype: env.rtype, id: env.id },
-        need,
-        this.isDescendantOrWas
-      );
+      this.allows(grants, env.rtype, env.id, need);
     if (env.op === 'remove') return can('delete');
     if (env.op === 'upsert' && !exists) return can('create');
     return can('update');
@@ -3312,7 +3553,7 @@ export class MeshPeer implements PeerCore {
     const unplaced = sub.root !== undefined && !this.index.has(sub.root.id);
     return grants.some(
       (g) =>
-        grantOverlapsSubscription(g, sub, this.isDescendantOrWas) ||
+        grantOverlapsSubscription(g, sub, this.descFor(g)) ||
         (unplaced &&
           g.rights.read === true &&
           sub.types.some((t) => g.types.includes(t)))
@@ -3978,7 +4219,9 @@ export class MeshPeer implements PeerCore {
       origin: this.id,
       channel: p.col.retainedChannel ?? 'committed',
     });
+    this.replaceRestored(p.col, p.id, p.unplace, p.preTomb);
     p.col.notify(restored);
+    this.flushShares();
   }
 
   // --- routing -------------------------------------------------------------------------------
@@ -4408,17 +4651,7 @@ function makeUndoEntry(
   return { rtype, id, op, before, after };
 }
 
-/** What the `beforeTx` hooks see of an op. */
-function txOpOf(env: OpEnvelope, data: unknown): TxOp {
-  return {
-    rtype: env.rtype,
-    op: env.op,
-    id: env.id,
-    path: env.path,
-    data: env.op === 'remove' ? undefined : data,
-    origin: env.origin,
-  };
-}
+const RIGHTS: Right[] = ['read', 'update', 'create', 'delete'];
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);

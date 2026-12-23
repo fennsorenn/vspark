@@ -10,20 +10,12 @@
  * See dev-notes/plans/multiplayer-phase5.md.
  */
 import { create } from 'zustand';
-import type { ConnectionPeer } from '../api/client';
+import type { CollabSceneLink, ConnectionPeer } from '../api/client';
+import { shareOf } from '../mesh/shares';
 
 export interface IncomingRequest {
   peerId: string;
   displayName: string;
-}
-
-/** One object a connected peer is offering to share with us. */
-export interface SharedOffer {
-  objectId: string;
-  shareKind: 'object' | 'scene';
-  name: string;
-  /** Whether the owner granted us edit (update/create/delete) rights too. */
-  canWrite?: boolean;
 }
 
 interface ConnectionsState {
@@ -36,18 +28,16 @@ interface ConnectionsState {
   /** peerId → display name (for the button tooltip without the full list). */
   nameById: Record<string, string>;
   incoming: IncomingRequest[];
-  /** peerId → objects that peer currently offers us (from mp_shares). */
-  offers: Record<string, SharedOffer[]>;
-  /** peerId → objectIds we've subscribed to (placed in our scene). */
+  /** peerId → objectIds whose streams and assets we've subscribed to (placed
+   *  in our scene; the legacy stream path, W7). What other servers share with
+   *  ours is read from the mesh's share documents (mesh/shares.ts). */
   subscribed: Record<string, string[]>;
   /** Participant ids we hold a live direct (client-mesh) data channel to. */
   meshConnected: string[];
-  /** Collab-scene links (sceneId → peer + author/mounted role) for the scene-
-   *  graph chain badge. Keyed by sceneId. */
-  collabScenes: Record<
-    string,
-    { peerId: string; role: 'author' | 'mounted'; projectId: string }
-  >;
+  /** Scenes of ours this server shares as collab scenes: sceneId → the peers
+   *  it shares them with (the scene graph's blue chain badge). Mounted scenes
+   *  are read from their mount documents instead. */
+  sharingScenes: Record<string, string[]>;
   /** Bumped by WS events so the window refetches the peer list. */
   revision: number;
 
@@ -61,18 +51,11 @@ interface ConnectionsState {
   setConnected: (peerId: string, connected: boolean, name?: string) => void;
   addIncoming: (req: IncomingRequest) => void;
   removeIncoming: (peerId: string) => void;
-  setOffers: (peerId: string, offers: SharedOffer[]) => void;
   setSubscribed: (peerId: string, objectId: string, on: boolean) => void;
   clearPeerSharing: (peerId: string) => void;
   setMeshConnected: (ids: string[]) => void;
-  setCollabScenes: (
-    links: {
-      sceneId: string;
-      peerId: string;
-      role: 'author' | 'mounted';
-      projectId: string;
-    }[]
-  ) => void;
+  /** From GET /connections/collab-scenes (author rows). */
+  setSharingScenes: (links: CollabSceneLink[]) => void;
   bumpRevision: () => void;
 }
 
@@ -84,10 +67,9 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
   connectedIds: [],
   nameById: {},
   incoming: [],
-  offers: {},
   subscribed: {},
   meshConnected: [],
-  collabScenes: {},
+  sharingScenes: {},
   revision: 0,
 
   setMeta: (m) => set(m),
@@ -117,8 +99,6 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
     ),
   removeIncoming: (peerId) =>
     set((s) => ({ incoming: s.incoming.filter((r) => r.peerId !== peerId) })),
-  setOffers: (peerId, offers) =>
-    set((s) => ({ offers: { ...s.offers, [peerId]: offers } })),
   setSubscribed: (peerId, objectId, on) =>
     set((s) => {
       const cur = s.subscribed[peerId] ?? [];
@@ -131,29 +111,23 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
     }),
   clearPeerSharing: (peerId) =>
     set((s) => {
-      const offers = { ...s.offers };
       const subscribed = { ...s.subscribed };
-      delete offers[peerId];
       delete subscribed[peerId];
-      return { offers, subscribed };
+      return { subscribed };
     }),
   setMeshConnected: (ids) => set({ meshConnected: ids }),
-  setCollabScenes: (links) =>
-    set({
-      collabScenes: Object.fromEntries(
-        links.map((l) => [
-          l.sceneId,
-          { peerId: l.peerId, role: l.role, projectId: l.projectId },
-        ])
-      ),
-    }),
+  setSharingScenes: (links) => {
+    const sharing: Record<string, string[]> = {};
+    for (const l of links)
+      if (l.role === 'author') (sharing[l.sceneId] ??= []).push(l.peerId);
+    set({ sharingScenes: sharing });
+  },
   bumpRevision: () => set((s) => ({ revision: s.revision + 1 })),
 }));
 
-/** Whether the owner granted us edit rights on a shared object (Phase 6). Read
- *  from the offer list, outside React (edit-commit paths call it imperatively). */
+/** Whether the owner granted us edit rights on a shared object (Phase 6): the
+ *  rights of its share document. Read outside React (edit-commit paths call it
+ *  imperatively). */
 export function canWriteObject(ownerPeerId: string, objectId: string): boolean {
-  return !!useConnectionsStore
-    .getState()
-    .offers[ownerPeerId]?.find((o) => o.objectId === objectId)?.canWrite;
+  return !!shareOf(ownerPeerId, objectId)?.rights.update;
 }

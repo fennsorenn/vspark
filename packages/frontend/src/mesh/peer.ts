@@ -14,6 +14,7 @@
 import {
   BlobObjectStore,
   createMeshPeer,
+  SHARE_RTYPE,
   type Collection,
   type MeshPeer,
   type UndoStatus,
@@ -36,8 +37,10 @@ export interface MeshHandles {
 }
 
 /** Document types this tab opens; their parents, channels and clock fields
- *  are declared once in `@vspark/shared/models`, shared with the backend. */
-const RTYPES = TAB_MODELS;
+ *  are declared once in `@vspark/shared/models`, shared with the backend.
+ *  Plus the mesh's built-in `share` documents: what other servers share with
+ *  ours ("Shared with you", mounts; see ./shares). */
+const RTYPES: readonly string[] = [...TAB_MODELS, SHARE_RTYPE];
 
 let _init: Promise<MeshHandles> | null = null;
 

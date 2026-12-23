@@ -1,9 +1,12 @@
 /**
- * Keeps placed remote-object containers subscribed to their owner (Phase 5
- * multiplayer). A `remote_object` container persists in the receiver's project,
- * but its projected contents are ephemeral. Whenever the owning peer is
- * connected and we haven't subscribed yet, (re)subscribe so the owner sends a
- * fresh snapshot — covering page reload while connected and peer reconnects.
+ * Keeps placed remote-object containers subscribed to their owner's streams
+ * and assets (Phase 5 multiplayer; the legacy tiers, W7). A `remote_object`
+ * container persists in the receiver's project; it is a mount of the share,
+ * so our server's mesh subscribes to the object's documents while it exists
+ * (sync/meshProjection.ts projects them). Whenever the owning peer is
+ * connected and we haven't subscribed yet, (re)subscribe the legacy tiers so
+ * the owner sends the asset manifest and streams — covering page reload while
+ * connected and peer reconnects.
  *
  * See dev-notes/plans/multiplayer-phase5.md.
  */
@@ -39,9 +42,8 @@ export function useSharedSubscriptions(): void {
       // Mark first so this effect doesn't re-fire a duplicate before the
       // snapshot round-trips; the owner ignores SUBSCRIBE if no longer granted.
       setSubscribed(owner, objectId, true);
-      // Document plane: our server always arms a mesh subscription on the
-      // owner (the projection reads from the mesh replica). Streams + assets
-      // stay legacy: served over the direct WebRTC edge when one is up,
+      // Documents come through the mesh (the container is a mount). Streams
+      // + assets stay legacy: served over the direct WebRTC edge when one is up,
       // otherwise relayed by our server (streams=true) — one path each. Our
       // server relays to every tab, so once a tab without an edge (an output
       // page) subscribes over it, a direct-edge tab drops the relayed copy

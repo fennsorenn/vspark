@@ -5,15 +5,16 @@
  * which forwards the write — and carries S1's verdict back. Nothing is
  * configured per peer.
  *
- * The shared document sits in a folder only S1 holds, so on S2 and B its
- * tree ends at a parent they don't hold: a cached subtree. Until cache roots
- * exist (mesh-home-tree.md phase 5), its home there is the issuer of the
- * grant it arrived under (`MeshPeer.deciderFor`).
+ * The shared document sits in a folder only S1 holds. S1's grant makes S2 a
+ * share document for it (share.ts), under which S2 — and B, which reads S2's
+ * share documents — place it: its home there is the share's home, S1
+ * (`MeshPeer.homeOf`).
  */
 import { describe, expect, it } from 'vitest';
 import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
 import { createMeshPeer } from '../src/peer.js';
 import type { AppliedChange } from '../src/replica.js';
+import { SHARE_RTYPE } from '../src/share.js';
 import { atHome, atNode, home, RUCD } from './grantShapes.js';
 
 interface Doc {
@@ -67,7 +68,7 @@ async function space() {
     s1Saved.push(`${c.id}:${c.doc?.name}`)
   );
   s1.grants.grant(atNode('shared', 'S2', ['doc'], RUCD, 'doc'));
-  s2.grants.grant(atHome('S2', 'S2', ['doc'], RUCD)); // S2's tabs
+  s2.grants.grant(atHome('S2', 'S2', ['doc', SHARE_RTYPE], RUCD)); // S2's tabs
   s1Docs.create({ id: 'folder', home: 'S1', name: 'folder' });
   s1Docs.create({ id: 'shared', in: 'folder', name: 'original' });
   s2Docs.create({ id: 'own', home: 'S2', name: 'mine' });
@@ -76,7 +77,7 @@ async function space() {
   };
   await flush();
   await s2.subscribe(sub('doc'));
-  await b.subscribe(sub('doc'));
+  await b.subscribe({ types: ['doc', SHARE_RTYPE] });
   await flush();
   return { s1, s2, b, s1Docs, s2Docs, bDocs, s1Saved, s1s2, flush };
 }
@@ -84,8 +85,9 @@ async function space() {
 describe('a space shared one way', () => {
   it('the home decides a write made by a tab of the other server', async () => {
     const t = await space();
-    // A cached subtree: its home is the grant's issuer.
-    expect(t.s2.homeOf('doc', 'shared')).toBeUndefined();
+    // A cached subtree: its home is its share's home.
+    expect(t.s2.homeOf('doc', 'shared')).toBe('S1');
+    expect(t.b.homeOf('doc', 'shared')).toBe('S1');
     expect(t.s2.deciderFor(t.s2Docs, 'shared')).toBe('S1');
     expect(t.b.deciderFor(t.bDocs, 'shared')).toBe('S1');
     expect(t.s1.deciderFor(t.s1Docs, 'shared')).toBe('self');

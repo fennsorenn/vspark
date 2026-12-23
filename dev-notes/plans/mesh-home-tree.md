@@ -1,6 +1,6 @@
 # Plan: The mesh as home trees and caches
 
-> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1); phase 2 (grants as root, types, rights) built on `feature/mesh-home-grants` (commit `2e69e824`); phase 3 (the home decides) built on `feature/mesh-home-decides` (commit `b68e1568`), with four open questions (see phase 3); phase 4 (caches follow their subscriptions) being built on `feature/mesh-home-caches`, not committed yet, with open questions (see phase 4).
+> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1); phase 2 (grants as root, types, rights) built on `feature/mesh-home-grants` (commit `2e69e824`); phase 3 (the home decides) built on `feature/mesh-home-decides` (commit `b68e1568`), with four open questions (see phase 3); phase 4 (caches follow their subscriptions) built on `feature/mesh-home-caches` (commit `b9292e36`), with open questions (see phase 4); phase 5 (cache roots and mounts are documents) built on `feature/mesh-home-mounts`, not committed yet, with open questions (see phase 5).
 
 > Branch: one `feature/mesh-home-<phase>` branch per phase, stacked on
 > `feature/mesh-review` (which sits on `bugfix/audit-r3`, not merged into dev yet).
@@ -407,8 +407,85 @@ unused. Order matters: each phase relies on the ones before it.
 - Removes: the `scene_node` `beforeTx` hook, `unlinkCollabScene` as a delete side effect,
   `removeMountedScene` / `remountScene` and the REST re-mount undo step in
   `frontend/src/mesh/writes.ts`, the mounted-scenes list over REST in
-  `connectionsStore`, peer-owned project rows (migration 039), the subscription
+  `connectionsStore`, peer-owned project rows (migration 040), the subscription
   bookkeeping in `collab.ts` / `shares.ts`.
+
+- Status (2026-12-23, `feature/mesh-home-mounts`, built, not committed).
+  Described in `modules/mesh.md` (Shares and mounts) and
+  `modules/multiplayer.md` (Collab mount flow, Deleting a collab scene).
+  - Mesh: built-in `share` type (`packages/mesh/src/share.ts`), one share
+    document per (issuing home, root) made from grant delivery
+    (`syncShares`), `Grant.offer { name?, kind? }`, `shareIdFor`. The shared
+    root is placed under its share document in the holder's index; `homeOf`
+    / `homeKey` stop there. Coverage through a share counts only for grants to
+    its holder (no re-sharing). `ModelDecl.mountOf` (vspark: `scene_node`
+    `components.remoteRef`), mounts counted per share (`noteMount`), the
+    share subscribes while a mount points at it.
+  - Removed in the mesh: `TxOp`, `TxVerdict` (with `swallow`), `beforeTx`,
+    `cachedHomeOf` / `cachedHomeKey`. `CollectionConfig` is now an alias of
+    `ModelDecl`. `via:` grants stay (the author's chain check of a tab's
+    writes). `MESH_PROTOCOL` 6, `MODELS_VERSION` 5.
+  - Phase-4 leftover fixed: a write that cleared a tombstone's recorded place
+    and is then rolled back puts the chain and home back.
+  - Backend: migration 076 (`mesh_shares`, `collab_scenes` mounted rows →
+    share rows + mount rows, peer-owned projects deleted), mounted caches
+    persisted in `mesh_cache` (Decided, user, 2026-12-23; 076 copies no
+    cached rows into it: a mounted scene is empty after the upgrade until its
+    author is online), the `scene_node` hook / unlink / `ensurePeerProject` and the
+    collab subscription bookkeeping gone, `POST /connections/collab/mount`
+    writes a mount document and answers `{ mountId }`.
+  - Frontend: "Shared with you" reads share documents, mounts resolve to
+    their content root in `nodes.ts`, mount / unmount / undo are ordinary
+    mesh writes (`removeMountedScene` / `remountScene` gone).
+  - e2e (`e2e/tests-mp/collab.spec.ts`, written, not run yet): removing the
+    mount over REST, tab delete + undo of a mounted scene, unshare drops the
+    receiver's copy.
+
+  *Inferred* choices made while building (refinable):
+  - The no-re-sharing rule compares a grant's grantee with the share's
+    holder (not with "this peer"), so it holds on a tab too, whose tab grant
+    names its server.
+  - When two homes share the same root, the share held first places it (and
+    so names who decides); the other is listed, never placed, with a warning.
+  - A document with no parent that reuses another type's id no longer
+    overwrites that type's index entry, and collections remove only index
+    entries of their own type.
+  - A tombstone whose chain holds no ancestor here takes the top of its chain
+    as its home (hydrated tombstones).
+  - Grant loss forgets the cache before the share documents are updated, so
+    tabs get the `DropMsg` while the share still places the cache.
+  - A `'*'` grant from another server also makes a share document.
+  - Migration 076 re-points a peer-owned project's files to the first
+    project that mounts its scenes, and does not rewrite camera views or
+    scene instances that name the author's scene id (the frontend resolvers
+    accept both ids).
+
+- Open questions from phase 5, for the user:
+  - Q1 (answered, user, 2026-12-23): mounted caches persist, in a generic
+    `mesh_cache` table, so a mounted scene shows while its author is
+    offline; still dropped with the share or its last mount.
+  - Q2: a mounted scene's id in the scene list is the mount's id, not the
+    author's scene id; scene instances and camera views accept either. Fine?
+  - Q3: the scene's runtime settings shown for a mount are the author's
+    (when cached), else the mount's own. Fine?
+  - Q4: "Shared with you" is still shown per connected contact, so a share
+    from a contact who is offline is not listed although its share document
+    exists. Should offline shares be listed too?
+  - Q5: sound cues of a shared scene mounted in two projects are relayed to
+    both projects. Fine?
+  - Q6: deleting a mount also removes the camera views that use its cameras,
+    unless another mount of the same share is in the project. Fine?
+  - Q7: after the author unshares, the mount stays in the project, marked
+    "no longer shared" and empty. Should it be removed instead?
+  - Q8: a shared object can't be placed into a mounted scene (Place is
+    disabled there, with a hint): its container is a mount, which is a
+    document of the receiver's own home, while a mounted scene's content is
+    the author's. Before phase 5 placing there worked. Fine, or should the
+    container go somewhere of ours (e.g. under the mount document)?
+  - Q9: dropping a cache (share withdrawn, last mount removed over REST)
+    keeps our camera views of its cameras; only a camera removed by its
+    author removes them. A tab's delete of a mount still removes them, undoably
+    (Q6). Fine?
 
 ### 6. Runtime patches in the writer's tree
 

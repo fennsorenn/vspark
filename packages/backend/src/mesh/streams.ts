@@ -9,7 +9,8 @@
  * zero extra wiring — and multi-hop topologies relay them exactly like
  * document ops.
  *
- * Receiver side: remote frames for nodes of OUR collab scenes re-broadcast
+ * Receiver side: remote frames for nodes of collab scenes (ours, or shared
+ * with us: found through their share document, mesh/mounts.ts) re-broadcast
  * to this server's tabs over /ws under their original kind (vmc_pose,
  * vmc_blendshapes, …) — same surface the legacy COLLAB_STREAM_RTYPE relay fed.
  * Frames matching only a placed-object subscription are dropped here:
@@ -26,6 +27,7 @@
 import type { Collection, MeshPeer } from '@vspark/mesh';
 import { CONTROL_CHANNEL } from './runtime.js';
 import { collabSceneForNode } from '../multiplayer/collabScene.js';
+import { sceneShareOfNode } from './mounts.js';
 
 export { CONTROL_CHANNEL };
 
@@ -50,7 +52,9 @@ export function initMeshStreams(
   _col = peer.collection<StreamFrame>(NODE_STREAM_RTYPE);
   _col.observe('**', (c) => {
     if (c.origin === peer.id || !c.doc) return; // our own publish — tabs got /ws
-    if (!collabSceneForNode(c.id)) return; // not a collab node here — drop
+    // A node of a scene we share, or of a collab scene shared with us;
+    // anything else (a placed object's node) is dropped here.
+    if (!collabSceneForNode(c.id) && !sceneShareOfNode(peer, c.id)) return;
     broadcast(c.doc.kind, c.doc.payload);
   });
 }

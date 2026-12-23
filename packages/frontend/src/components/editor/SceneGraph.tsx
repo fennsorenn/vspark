@@ -24,7 +24,6 @@ import {
   commitNodePatch,
   commitSceneCreate,
   commitSceneDelete,
-  mountedSceneLink,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
 import { ActionsPanel } from './actions/ActionsPanel';
@@ -1757,7 +1756,15 @@ import {
   useTrackClips,
   useTrackingStatuses,
 } from '../../mesh/hooks';
-import { useSceneNode, useSceneNodes, useScenes } from '../../mesh/nodes';
+import {
+  sceneContentRoot,
+  sceneIdsForContentRoot,
+  useSceneContentRoot,
+  useSceneNode,
+  useSceneNodes,
+  useScenes,
+} from '../../mesh/nodes';
+import { useShares } from '../../mesh/shares';
 import { commitActionPatch, useProjectActions } from '../../mesh/actions';
 import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
@@ -2435,15 +2442,17 @@ export function SceneGraph() {
   const confirm = useConfirm();
   const prompt = usePrompt();
   const choose = useChoose();
-  // Collab-scene chain badge: which scenes are shared + their role/peer.
-  const collabScenes = useConnectionsStore((s) => s.collabScenes);
-  const collabConnectedIds = useConnectionsStore((s) => s.connectedIds);
-  const setCollabScenes = useConnectionsStore((s) => s.setCollabScenes);
+  // Collab-scene chain badge: the scenes we share (blue, from the server's
+  // author records) and the scenes we mount (from their mount documents and
+  // the share each goes through).
+  const sharingScenes = useConnectionsStore((s) => s.sharingScenes);
+  const setSharingScenes = useConnectionsStore((s) => s.setSharingScenes);
   useEffect(() => {
     void getCollabScenes()
-      .then(setCollabScenes)
+      .then(setSharingScenes)
       .catch(() => {});
-  }, [setCollabScenes]);
+  }, [setSharingScenes]);
+  const shares = useShares();
   const behaviors = useAllBehaviors();
   const {
     activeSceneId,
@@ -2460,6 +2469,16 @@ export function SceneGraph() {
   } = useEditorStore();
   const assets = useAssets();
   const scenes = useScenes();
+  // The scene root the active scene's nodes hang off: for a mounted scene,
+  // the shared scene's root (mesh/nodes.ts). Compare nodes' rootSceneNodeId
+  // with it, not with the scene id.
+  const activeRoot = useSceneContentRoot(activeSceneId);
+  /** The scene (of the list) showing content root `rootId`: the active one
+   *  if it does, else the first. */
+  const sceneIdOf = (rootId: string): string =>
+    activeSceneId && activeRoot === rootId
+      ? activeSceneId
+      : (sceneIdsForContentRoot(scenes, rootId)[0] ?? rootId);
   // Documents only: spawned copies are expanded by the renderers
   // (mesh/spawns.ts), never listed here.
   const nodes = useSceneNodes();
@@ -2529,7 +2548,7 @@ export function SceneGraph() {
     return m;
   }, [assets]);
 
-  const sceneNodes = nodes.filter((n) => n.rootSceneNodeId === activeSceneId);
+  const sceneNodes = nodes.filter((n) => n.rootSceneNodeId === activeRoot);
 
   const toggleCollapse = (id: string) =>
     setCollapsedNodes((s) => {
@@ -2575,16 +2594,17 @@ export function SceneGraph() {
   };
 
   const handleDeleteScene = async (scene: (typeof scenes)[number]) => {
-    // A scene mounted from its author is only removed from this project.
-    const mounted = mountedSceneLink(scene.id);
+    // A scene mounted from its author is only removed from this project:
+    // the mount goes, the author keeps the scene.
+    const mounted = scene.mount;
     if (
       !(await confirm({
         message: mounted
           ? t('scenes.confirmRemoveMounted', {
               name: scene.name,
               author:
-                useConnectionsStore.getState().nameById[mounted.peerId] ??
-                mounted.peerId.slice(0, 8),
+                useConnectionsStore.getState().nameById[mounted.home] ??
+                mounted.home.slice(0, 8),
             })
           : t('scenes.confirmDelete', { name: scene.name }),
         confirmLabel: mounted
@@ -2817,6 +2837,9 @@ export function SceneGraph() {
   ) => {
     const dragged = nodes.find((n) => n.id === draggedId);
     if (!dragged) return;
+    // Callers pass a scene id or a node's rootSceneNodeId: either resolves to
+    // the scene root the nodes hang off.
+    const targetRoot = sceneContentRoot(targetSceneId);
     // Several selected nodes, moved within their scene: one undo action.
     const many = dragMany.current;
     dragMany.current = null;
@@ -2824,8 +2847,7 @@ export function SceneGraph() {
       many &&
       !copy &&
       many.every(
-        (id) =>
-          nodes.find((n) => n.id === id)?.rootSceneNodeId === targetSceneId
+        (id) => nodes.find((n) => n.id === id)?.rootSceneNodeId === targetRoot
       )
     ) {
       if (many.includes(parentId ?? '')) return;
@@ -2839,7 +2861,7 @@ export function SceneGraph() {
     }
     // Never drop a node into itself or its own subtree.
     if (isSelfOrDescendant(draggedId, parentId)) return;
-    const sameScene = dragged.rootSceneNodeId === targetSceneId;
+    const sameScene = dragged.rootSceneNodeId === targetRoot;
 
     if (!copy && sameScene) {
       await handleReparent(draggedId, parentId, bone);
@@ -2865,7 +2887,7 @@ export function SceneGraph() {
       const { rootId, rootIds } = await api.instantiatePreset(
         preset,
         projectId,
-        targetSceneId,
+        targetRoot,
         null,
         parentId,
         bone
@@ -2876,7 +2898,7 @@ export function SceneGraph() {
         await (ids.length > 1
           ? commitElementsDelete('scene_node', ids, false)
           : api.deleteNode(ids[0]!));
-      setActiveScene(targetSceneId);
+      setActiveScene(sceneIdOf(targetRoot));
       if (rootIds && rootIds.length > 1)
         useEditorStore.getState().setSelection('scene_node', rootIds);
       else selectNode(rootId);
@@ -3063,8 +3085,8 @@ export function SceneGraph() {
           }}
           aria-selected={isSelected}
           onClick={(e) => {
-            if (node.rootSceneNodeId !== activeSceneId)
-              setActiveScene(node.rootSceneNodeId);
+            if (node.rootSceneNodeId !== activeRoot)
+              setActiveScene(sceneIdOf(node.rootSceneNodeId));
             // A plain click selects only this row (user decision
             // 2026-12-17: no more "click again to deselect").
             useEditorStore
@@ -3456,7 +3478,7 @@ export function SceneGraph() {
     const isCollapsed = collapsedScenes.has(scene.id);
     const rootNodes = nodes.filter(
       (n) =>
-        n.rootSceneNodeId === scene.id &&
+        n.rootSceneNodeId === scene.contentRootId &&
         !n.parentId &&
         n.kind !== 'scene' &&
         !n.remote
@@ -3548,23 +3570,25 @@ export function SceneGraph() {
           >
             {scene.name}
           </span>
-          {/* Collab-scene chain badge: blue = I'm sharing it, green = received +
-              peer connected, red = received + disconnected. */}
+          {/* Collab-scene chain badge: blue = I'm sharing it; a mount is green
+              while its author is linked to our server, red while not or once
+              it is no longer shared with us (its share is gone; the title
+              says which). */}
           {(() => {
-            const link = collabScenes[scene.id];
-            if (!link) return null;
-            const color =
-              link.role === 'author'
-                ? '#60a5fa'
-                : collabConnectedIds.includes(link.peerId)
-                  ? '#4ade80'
-                  : '#f87171';
-            const title =
-              link.role === 'author'
-                ? t('collab.badgeSharing')
-                : collabConnectedIds.includes(link.peerId)
+            let color: string;
+            let title: string;
+            if (scene.mount) {
+              const share = shares.find((x) => x.id === scene.mount!.shareId);
+              color = share?.link === 'up' ? '#4ade80' : '#f87171';
+              title = !share
+                ? t('collab.badgeUnshared')
+                : share.link === 'up'
                   ? t('collab.badgeConnected')
                   : t('collab.badgeDisconnected');
+            } else if (sharingScenes[scene.id]?.length) {
+              color = '#60a5fa';
+              title = t('collab.badgeSharing');
+            } else return null;
             return (
               <svg
                 width="12"
@@ -3817,7 +3841,7 @@ export function SceneGraph() {
                 e.preventDefault();
                 const inScene = new Set(
                   nodes
-                    .filter((n) => n.rootSceneNodeId === activeSceneId)
+                    .filter((n) => n.rootSceneNodeId === activeRoot)
                     .map((n) => n.id)
                 );
                 useEditorStore.getState().setSelection(

@@ -11,17 +11,22 @@
  * Revoking the stored grant revokes the mirror, which evicts the receiver's
  * incoming subscription (fan-out stops).
  *
- * Receiver side: placing a shared object arms a one-way mesh subscription
- * on the owner. Nothing is persisted from it: the docs are a cache of the
- * owner's home, which `persists` (./index.ts) leaves out, so they live only
- * in the replica and fan out to this server's tabs, which project them. The
- * mesh keeps the subscription across reconnects; unsubscribing, or losing
- * the owner's grant, drops the docs here and at our tabs.
+ * Each mirror carries an `offer` (the object's name, kind 'scene' for a
+ * scene root and 'object' otherwise): the grant is what the receiving
+ * server's mesh lists as a share document.
+ *
+ * Receiver side: nothing here. The mesh keeps a share document per offer,
+ * and the placed container (a `remote_object` scene node with
+ * components.remoteRef) is a mount document: while it exists the mesh keeps
+ * the share subscribed (mesh/mounts.ts). The docs are a cache of the owner's
+ * home, fanned out to this server's tabs and persisted in mesh_cache
+ * (mesh/index.ts) while a mount points at the share.
  *
  * Streams (pose/preview), asset transfer, Phase-6 writes, and the
- * advertise/unshared offer flow stay on the legacy `_share_*` protocol.
+ * legacy unshared message stay on the `_share_*` protocol.
  */
-import type { MeshPeer, MeshSubscription, Rights } from '@vspark/mesh';
+import type { MeshPeer, Rights } from '@vspark/mesh';
+import { getDb } from '../db/index.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 import { listAllGrants, storedGrant } from '../sync/grants.js';
@@ -56,6 +61,9 @@ export function mirrorShareGrant(
   const prior = gids.get(k);
   const gid = shareGrantId(id);
   if (prior && prior !== gid) peer.grants.revoke(prior);
+  const row = getDb()
+    .prepare('SELECT name, kind FROM scene_nodes WHERE id = ?')
+    .get(objectId) as { name: string; kind: string } | undefined;
   gids.set(
     k,
     peer.grants.grant({
@@ -64,6 +72,10 @@ export function mirrorShareGrant(
       root,
       types: SCENE_TREE_TYPES,
       rights,
+      offer: {
+        ...(row ? { name: row.name } : {}),
+        kind: row?.kind === 'scene' ? 'scene' : 'object',
+      },
     })
   );
   // The peer may lack a plugin the object uses: let it read our plugins' names.
@@ -88,51 +100,6 @@ export function hydrateShareGrants(peer: MeshPeer): void {
     if (g.root.rtype !== 'scene_node' || !g.rights.read) continue;
     mirrorShareGrant(g.grantee, g.root.id, g.rights, peer, g.id);
   }
-}
-
-// --- receiver: placed-object subscriptions -----------------------------------
-
-const placed = new Map<string, Promise<MeshSubscription>>(); // `${owner}\0${objectId}`
-
-/** Receiver: subscribe to a peer's shared object over the mesh (idempotent).
- *  The mesh serves it from the owner — who granted it — and holds it while
- *  the grant is still on its way. The snapshot seeds the replica; live ops
- *  follow. */
-export function subscribeSharedObject(owner: string, objectId: string): void {
-  const peer = getMeshPeer();
-  if (!peer) return;
-  const k = key(owner, objectId);
-  if (placed.has(k)) return;
-  placed.set(
-    k,
-    peer.subscribe({
-      root: { rtype: 'scene_node', id: objectId },
-      types: SCENE_TREE_TYPES,
-    })
-  );
-}
-
-/** Receiver: drop a placed subscription (container removed / unshared).
- *  The mesh drops the docs it carried that nothing else covers. */
-export function unsubscribeSharedObject(owner: string, objectId: string): void {
-  const k = key(owner, objectId);
-  const sub = placed.get(k);
-  placed.delete(k);
-  void sub?.then((s) => s.unsubscribe());
-}
-
-/** The owner peer of the placed object whose subtree contains `nodeId`, if
- *  any — used by the asset follow-up to know whom to fetch a foreign doc's
- *  asset from. */
-export function placedOwnerOf(
-  nodeId: string,
-  isDescendant: (childId: string, ancestorId: string) => boolean
-): string | undefined {
-  for (const k of placed.keys()) {
-    const [owner, objectId] = k.split('\0');
-    if (nodeId === objectId || isDescendant(nodeId, objectId)) return owner;
-  }
-  return undefined;
 }
 
 /** Wire share grants to the mesh peer. */

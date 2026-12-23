@@ -4,7 +4,12 @@
  * the parent the placement table gives it.
  */
 import { describe, expect, it } from 'vitest';
-import { MODELS, MODELS_VERSION, type ModelName } from '../src/models.js';
+import {
+  MODELS,
+  MODELS_VERSION,
+  remoteRefOf,
+  type ModelName,
+} from '../src/models.js';
 import { soundCueId } from '../src/types.js';
 import { viewerPresenceHome, viewerPresenceId } from '../src/audioOutput.js';
 
@@ -160,8 +165,8 @@ const parentOf = (name: ModelName, doc: Record<string, unknown>): Ref => {
 };
 
 describe('document parents (models.ts)', () => {
-  it('is version 4', () => {
-    expect(MODELS_VERSION).toBe(4);
+  it('is version 5', () => {
+    expect(MODELS_VERSION).toBe(5);
   });
 
   it('covers every type but node_stream', () => {
@@ -202,6 +207,33 @@ describe('document parents (models.ts)', () => {
     expect(viewerPresenceHome(viewerPresenceId('S#t'))).toBe('S#t');
     expect(viewerPresenceHome('vp:')).toBeNull();
     expect(viewerPresenceHome('x')).toBeNull();
+  });
+
+  it('a scene node with a remoteRef mounts the remote node it names', () => {
+    const mountOf = MODELS.scene_node.mountOf;
+    const mount = {
+      id: 'm',
+      kind: 'scene',
+      parentId: null,
+      rootSceneNodeId: 'm',
+      projectId: 'p1',
+      components: { remoteRef: { ownerPeerId: 'A', remoteObjectId: 's' } },
+    };
+    expect(mountOf(mount)).toEqual({
+      home: 'A',
+      root: { rtype: 'scene_node', id: 's' },
+    });
+    // The mount still sits in its own project.
+    expect(parentOf('scene_node', mount)).toEqual(project());
+    expect(remoteRefOf(mount)).toEqual({
+      ownerPeerId: 'A',
+      remoteObjectId: 's',
+    });
+    expect(mountOf({ id: 'n', components: {} })).toBeNull();
+    expect(
+      mountOf({ id: 'n', components: { remoteRef: { ownerPeerId: 'A' } } })
+    ).toBeNull();
+    expect(mountOf({ id: 'n' })).toBeNull();
   });
 
   it('a project’s sound cue does not share the project’s id', () => {

@@ -42,7 +42,7 @@ import { initialFrame } from './elementFrame';
 import { applyFrameImage as applyFrameImageTo } from './composeFrame';
 import { looksNow, themesNow } from '../../mesh/looks';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
-import { sceneNodesNow } from '../../mesh/nodes';
+import { sceneContentRoot, sceneNodesNow } from '../../mesh/nodes';
 
 // ---------------------------------------------------------------------------
 // Shared registry of the node + compose-layer kinds the user can create, plus
@@ -182,9 +182,10 @@ export function uniqueName(base: string, taken: Set<string>): string {
 
 /** Default-name dedupe for a node in a given scene. */
 export function nextNodeName(def: NodeKindDef, sceneId: string): string {
+  const root = sceneContentRoot(sceneId);
   const taken = new Set(
     sceneNodesNow()
-      .filter((n) => n.rootSceneNodeId === sceneId)
+      .filter((n) => n.rootSceneNodeId === root)
       .map((n) => n.name)
   );
   return uniqueName(def.label, taken);

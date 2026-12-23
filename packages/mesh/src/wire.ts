@@ -273,7 +273,7 @@ export interface VersionMsg {
 
 /** Version of the wire protocol. Bump it with any change to the messages or
  *  their meaning that an older peer would misread. */
-export const MESH_PROTOCOL = 5;
+export const MESH_PROTOCOL = 6;
 
 export type MeshMessage =
   | TxMsg

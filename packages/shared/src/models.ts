@@ -23,7 +23,7 @@ import { viewerPresenceHome } from './audioOutput.js';
  *  parent, a channel, a document shape another peer relies on — would be
  *  misread by a peer running the previous version. Peers upgrade together
  *  (dev-notes/plans/mesh-home-tree.md, design point 3). */
-export const MODELS_VERSION = 4;
+export const MODELS_VERSION = 5;
 
 type Dto = Record<string, unknown>;
 type ParentRef = { rtype: string; id: string } | null;
@@ -39,6 +39,12 @@ export interface DocModel {
   clockFields?: string[];
   /** Checks every peer can run on the composed document (no database). */
   validate?: (doc: unknown, ctx: { origin: string; prev: unknown }) => Dto;
+  /** The subtree of another home this document mounts, if it is a mount
+   *  document (mesh `ModelDecl.mountOf`): the mesh keeps the matching share
+   *  subscribed while a mount of this peer's own home points at it. */
+  mountOf?: (
+    d: Dto
+  ) => { home: string; root: { rtype: string; id: string } } | null;
 }
 
 const RUNTIME = 'runtime';
@@ -87,11 +93,43 @@ const scopedTo =
       ? { rtype: d[kindField] as string, id: d[idField] as string }
       : null;
 
+/** The remote subtree a scene node points at through
+ *  `components.remoteRef { ownerPeerId, remoteObjectId }`, if it has one. */
+export function remoteRefOf(
+  d: Dto
+): { ownerPeerId: string; remoteObjectId: string } | null {
+  const comps = d.components;
+  const r =
+    comps && typeof comps === 'object'
+      ? (comps as Record<string, unknown>).remoteRef
+      : undefined;
+  if (!r || typeof r !== 'object') return null;
+  const { ownerPeerId, remoteObjectId } = r as Record<string, unknown>;
+  return nonEmpty(ownerPeerId) && nonEmpty(remoteObjectId)
+    ? { ownerPeerId, remoteObjectId }
+    : null;
+}
+
+/** A scene node with a remoteRef mounts the remote scene node it names. */
+const remoteRefMount = (d: Dto) => {
+  const r = remoteRefOf(d);
+  return r
+    ? {
+        home: r.ownerPeerId,
+        root: { rtype: 'scene_node', id: r.remoteObjectId },
+      }
+    : null;
+};
+
 export const MODELS = {
   // Top-level nodes have parentId null and hang off the scene root through
   // rootSceneNodeId; the scene root (rootSceneNodeId is its own id) hangs off
-  // its project. A mounted scene root names its author's project, which the
-  // mounting peer does not hold: a dangling parent, which the index allows.
+  // its project. A scene shared from another home is cached unchanged, so its
+  // root still names its author's project; the receiving peer places it under
+  // its share document in its own index (mesh share.ts), not under that
+  // project. A mount document — a collab scene mount (kind 'scene') or a
+  // placed object (kind 'remote_object') — is a node of this peer's own
+  // project that points at such a subtree through components.remoteRef.
   scene_node: {
     parent: (d) =>
       typeof d.parentId === 'string'
@@ -99,6 +137,7 @@ export const MODELS = {
         : typeof d.rootSceneNodeId === 'string' && d.rootSceneNodeId !== d.id
           ? { rtype: 'scene_node', id: d.rootSceneNodeId }
           : inProject()(d),
+    mountOf: remoteRefMount,
   },
   behavior: { parent: childOfNode },
   camera_effect: { parent: childOfNode },

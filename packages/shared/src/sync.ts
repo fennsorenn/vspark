@@ -284,6 +284,27 @@ export interface Grant {
   rights: Rights;
   /** Id of the grant (issued to `issuer`, by someone else) this one narrows. */
   narrows?: string;
+  /** The app's description of what this grant offers, for listing it
+   *  ("Shared with you"). The mesh copies it onto the receiving peer's share
+   *  document and never interprets it. *Inferred* (phase 5 of
+   *  dev-notes/plans/mesh-home-tree.md). */
+  offer?: GrantOffer;
+}
+
+/** What a grant offers, as the app describes it (see {@link Grant.offer}). */
+export interface GrantOffer {
+  /** Display name at issue time (e.g. the scene's name). */
+  name?: string;
+  /** App-defined kind, e.g. 'scene' | 'object'. Grants without an `offer`
+   *  still make a share document; the app's list decides what to show. */
+  kind?: string;
+}
+
+/** Id of the share document for the grants `home` issued on `rootId`: one per
+ *  (remote home, shared root). Deterministic, so a mount can name its share
+ *  before the share exists. */
+export function shareIdFor(home: string, rootId: string): string {
+  return `share:${home}:${rootId}`;
 }
 
 /** What a peer passes when issuing: id optional (generated), issuer = itself. */

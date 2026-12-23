@@ -11,6 +11,7 @@
  * mounted by the tree.
  */
 import type { StageObject } from '../../store/editorStore';
+import { sceneContentRoot } from '../../mesh/nodes';
 
 /** Kinds that render no child nodes (renderNodeElement's leaf branches). */
 export const CHILDLESS_KINDS: ReadonlySet<string> = new Set([
@@ -45,9 +46,11 @@ export function selectSceneNodes(
     viewCameraId?: string;
   }
 ): StageObject[] {
+  // A mounted scene's nodes hang off the shared scene's root (mesh/nodes.ts).
+  const root = sceneContentRoot(opts.sceneId);
   return nodes.filter(
     (n) =>
-      n.rootSceneNodeId === opts.sceneId &&
+      n.rootSceneNodeId === root &&
       n.id !== opts.omitNodeId &&
       (n.id === opts.viewCameraId || !opts.omitKinds?.includes(n.kind))
   );

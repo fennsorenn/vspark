@@ -224,7 +224,8 @@ export async function sendComposeLayerTo3D(
   const draft = (spec: Partial<StageObject>): StageObject => ({
     id: randomUUID(),
     rootSceneNodeId: sceneId,
-    projectId: store.projectId ?? '',
+    // The camera's project: a mounted scene's nodes carry their author's.
+    projectId: cameraNode.projectId || (store.projectId ?? ''),
     parentId: null,
     boneAttachment: null,
     name: source.name,

@@ -154,6 +154,7 @@ import {
   canWriteObject,
   useConnectionsStore,
 } from '../src/store/connectionsStore';
+import { seedShare } from './helpers/mesh';
 import type { ConnectionPeer } from '../src/api/client';
 
 const INITIAL_CONNECTIONS = {
@@ -164,10 +165,9 @@ const INITIAL_CONNECTIONS = {
   connectedIds: [],
   nameById: {},
   incoming: [],
-  offers: {},
   subscribed: {},
   meshConnected: [],
-  collabScenes: {},
+  sharingScenes: {},
   revision: 0,
 };
 
@@ -301,27 +301,18 @@ describe('connectionsStore — incoming requests', () => {
   });
 });
 
-describe('connectionsStore — offers and subscribed', () => {
-  it('setOffers stores offers for a peer', () => {
-    useConnectionsStore.getState().setOffers('peer-a', [
-      { objectId: 'obj-1', shareKind: 'object', name: 'Thing' },
-    ]);
-    expect(useConnectionsStore.getState().offers['peer-a']).toHaveLength(1);
-  });
-
+describe('connectionsStore — subscribed', () => {
   it('setSubscribed adds an objectId subscription', () => {
     useConnectionsStore.getState().setSubscribed('peer-a', 'obj-1', true);
-    expect(
-      useConnectionsStore.getState().subscribed['peer-a']
-    ).toContain('obj-1');
+    expect(useConnectionsStore.getState().subscribed['peer-a']).toContain(
+      'obj-1'
+    );
   });
 
   it('setSubscribed does not duplicate', () => {
     useConnectionsStore.getState().setSubscribed('peer-a', 'obj-1', true);
     useConnectionsStore.getState().setSubscribed('peer-a', 'obj-1', true);
-    expect(
-      useConnectionsStore.getState().subscribed['peer-a']
-    ).toHaveLength(1);
+    expect(useConnectionsStore.getState().subscribed['peer-a']).toHaveLength(1);
   });
 
   it('setSubscribed removes with on=false', () => {
@@ -332,19 +323,14 @@ describe('connectionsStore — offers and subscribed', () => {
     ).not.toContain('obj-1');
   });
 
-  it('clearPeerSharing removes offers and subscriptions for a peer', () => {
-    useConnectionsStore.getState().setOffers('peer-a', [
-      { objectId: 'obj-1', shareKind: 'object', name: 'Thing' },
-    ]);
+  it('clearPeerSharing removes the subscriptions for a peer', () => {
     useConnectionsStore.getState().setSubscribed('peer-a', 'obj-1', true);
     useConnectionsStore.getState().clearPeerSharing('peer-a');
-    const s = useConnectionsStore.getState();
-    expect(s.offers['peer-a']).toBeUndefined();
-    expect(s.subscribed['peer-a']).toBeUndefined();
+    expect(useConnectionsStore.getState().subscribed['peer-a']).toBeUndefined();
   });
 });
 
-describe('connectionsStore — meshConnected and collabScenes', () => {
+describe('connectionsStore — meshConnected and sharingScenes', () => {
   it('setMeshConnected replaces the list', () => {
     useConnectionsStore.getState().setMeshConnected(['mc-1', 'mc-2']);
     expect(useConnectionsStore.getState().meshConnected).toEqual([
@@ -353,14 +339,15 @@ describe('connectionsStore — meshConnected and collabScenes', () => {
     ]);
   });
 
-  it('setCollabScenes builds a map keyed by sceneId', () => {
-    useConnectionsStore.getState().setCollabScenes([
-      { sceneId: 'scene-1', peerId: 'peer-a', role: 'author' },
-      { sceneId: 'scene-2', peerId: 'peer-b', role: 'mounted' },
+  it('setSharingScenes keeps the scenes we author, with their peers', () => {
+    useConnectionsStore.getState().setSharingScenes([
+      { sceneId: 'scene-1', peerId: 'peer-a', role: 'author', projectId: 'p' },
+      { sceneId: 'scene-1', peerId: 'peer-c', role: 'author', projectId: 'p' },
+      { sceneId: 'scene-2', peerId: 'peer-b', role: 'mounted', projectId: 'p' },
     ]);
-    const cs = useConnectionsStore.getState().collabScenes;
-    expect(cs['scene-1']).toEqual({ peerId: 'peer-a', role: 'author' });
-    expect(cs['scene-2']).toEqual({ peerId: 'peer-b', role: 'mounted' });
+    expect(useConnectionsStore.getState().sharingScenes).toEqual({
+      'scene-1': ['peer-a', 'peer-c'],
+    });
   });
 });
 
@@ -377,28 +364,27 @@ describe('canWriteObject', () => {
     useConnectionsStore.setState(INITIAL_CONNECTIONS);
   });
 
-  it('returns false when no offers exist', () => {
+  it('returns false when we hold no share of the object', () => {
     expect(canWriteObject('peer-x', 'obj-1')).toBe(false);
   });
 
-  it('returns false when offer has no canWrite', () => {
-    useConnectionsStore.getState().setOffers('peer-x', [
-      { objectId: 'obj-1', shareKind: 'object', name: 'Thing' },
-    ]);
+  it('returns false when the share grants read only', () => {
+    seedShare({ home: 'peer-x', rootId: 'obj-1', rights: { read: true } });
     expect(canWriteObject('peer-x', 'obj-1')).toBe(false);
   });
 
-  it('returns true when offer has canWrite=true', () => {
-    useConnectionsStore.getState().setOffers('peer-x', [
-      { objectId: 'obj-1', shareKind: 'object', name: 'Thing', canWrite: true },
-    ]);
+  it('returns true when the share grants update', () => {
+    seedShare({
+      home: 'peer-x',
+      rootId: 'obj-1',
+      rights: { read: true, update: true },
+    });
     expect(canWriteObject('peer-x', 'obj-1')).toBe(true);
   });
 
-  it('returns false when objectId is not in the offer list', () => {
-    useConnectionsStore.getState().setOffers('peer-x', [
-      { objectId: 'obj-2', shareKind: 'object', name: 'Other', canWrite: true },
-    ]);
+  it('reads the share of that object and owner only', () => {
+    seedShare({ home: 'peer-x', rootId: 'obj-2', rights: { update: true } });
+    seedShare({ home: 'peer-y', rootId: 'obj-1', rights: { update: true } });
     expect(canWriteObject('peer-x', 'obj-1')).toBe(false);
   });
 });

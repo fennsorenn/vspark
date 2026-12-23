@@ -20,7 +20,8 @@
   "collab": {
     "badgeSharing": "You're sharing this scene",
     "badgeConnected": "Shared scene — peer connected",
-    "badgeDisconnected": "Shared scene — peer disconnected"
+    "badgeDisconnected": "Shared scene — peer disconnected",
+    "badgeUnshared": "Shared scene — no longer shared with you"
   },
   "scenes": {
     "header": "Scenes",
@@ -33,11 +34,8 @@
     "confirmDelete": "Delete scene \"{{name}}\" and all its nodes? This cannot be undone.",
     "failCreate": "Failed to create scene",
     "failDelete": "Failed to delete scene",
-    "confirmRemoveMounted": "Remove the shared scene \"{{name}}\" from this project? {{author}} keeps it, and you can add it again under \"Shared with you\" in Connections.",
-    "removeMounted": "Remove",
-    "undoRemoveOffline": "Can't bring \"{{name}}\" back: {{author}} isn't connected. Add it again under \"Shared with you\" once they are.",
-    "undoRemoveNotShared": "Can't bring \"{{name}}\" back: {{author}} no longer shares it with you.",
-    "undoRemoveFailed": "Couldn't add \"{{name}}\" back. Try again under \"Shared with you\" in Connections."
+    "confirmRemoveMounted": "Remove the shared scene \"{{name}}\" from this project? {{author}} keeps it. Undo puts it back, and you can add it again under \"Shared with you\" in Connections.",
+    "removeMounted": "Remove"
   },
   "nodes": {
     "addNodeTitle": "Add node — opens the Create palette",

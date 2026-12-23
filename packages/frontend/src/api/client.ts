@@ -1792,28 +1792,15 @@ export const unshareAllObject = (objectId: string) =>
     `/connections/objects/${objectId}/unshare-all`,
     { method: 'POST' }
   );
-/** Collab-scene links (sceneId + peer + author/mounted role) for the chain badge. */
+/** Collab-scene links of the scenes this server shares (sceneId + peer), for
+ *  the scene graph's "sharing" chain badge. Scenes mounted here are mount
+ *  documents in the mesh (mesh/nodes.ts) and are not listed here. */
 export interface CollabSceneLink {
   sceneId: string;
   peerId: string;
   role: 'author' | 'mounted';
-  /** The project of OURS the scene lives in (a mounted scene's documents keep
-   *  their author's projectId). */
+  /** The project of ours the scene lives in. */
   projectId: string;
 }
 export const getCollabScenes = () =>
   request<CollabSceneLink[]>('/connections/collab-scenes');
-
-/** Receiver: mount an offered collaborative scene into a local project. */
-export const mountCollabScene = (
-  ownerPeerId: string,
-  sceneId: string,
-  projectId: string
-) =>
-  request<{ ownerPeerId: string; sceneId: string; projectId: string }>(
-    `/connections/collab/mount`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ ownerPeerId, sceneId, projectId }),
-    }
-  );

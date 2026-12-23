@@ -280,6 +280,18 @@ export class Replica<T extends object> {
     return { op: 'remove', id, ...metaFields(meta), dropped: true };
   }
 
+  /** Hydration: give `id`, just put with root stamp `root`, the per-field
+   *  stamps it had when it was stored. Only stamps newer than the root
+   *  matter (an older one is covered by the root). */
+  restorePathStamps(id: string, root: HLC, paths: Record<string, HLC>): void {
+    if (!this.docs.has(id) || this.rootStamps.get(id) !== root) return;
+    const m = new Map<string, HLC>();
+    for (const [p, v] of Object.entries(paths))
+      if (p !== '' && compareHLC(v, root) > 0) m.set(p, v);
+    if (m.size) this.pathStamps.set(id, m);
+    else this.pathStamps.delete(id);
+  }
+
   /** Forget `id`'s stamps (root, fields) but keep its value, so the next
    *  upsert of any stamp replaces it. Used when a snapshot that is complete
    *  for the document's scope carries a copy stamped older than ours (the

@@ -21,7 +21,7 @@
  * undoes the action rather than its individual writes.
  */
 import { setPath } from '@vspark/mesh';
-import { meshBatch, meshRecordUndoStep } from './peer';
+import { meshBatch } from './peer';
 import {
   collectionOf,
   createDoc,
@@ -31,12 +31,9 @@ import {
   setField,
 } from './docs';
 import { actionLabel, reportRejected } from './writeFeedback';
-import { getCollabScenes, mountCollabScene } from '../api/client';
-import { useConnectionsStore } from '../store/connectionsStore';
-import { pushToast } from '../store/toastStore';
-import i18n from '../i18n';
 import { composeLayersNow } from './compose';
-import { sceneNodesNow } from './nodes';
+import { sceneContentRoot, sceneNodesNow, scenesNow } from './nodes';
+import type { ShareDoc } from './shares';
 import {
   isCompositeRoot,
   markerPath,
@@ -169,7 +166,9 @@ export async function commitNodeDeleteKeepChildren(
   return !refused;
 }
 
-/** Create a node; the backend re-derives `projectId` and validates the doc. */
+/** Create a node in scene `sceneId` (a scene's id or a mount's: the node goes
+ *  under the scene's content root). The backend re-derives `projectId` and
+ *  validates the doc. */
 export function commitNodeCreate(
   sceneId: string,
   spec: {
@@ -182,10 +181,15 @@ export function commitNodeCreate(
     properties?: StageObject['properties'];
   }
 ): Promise<StageObject> {
+  const root = sceneContentRoot(sceneId);
+  // A mounted scene's nodes are its author's: they carry the author's
+  // project, like the scene root they hang off.
+  const rootDoc =
+    root !== sceneId ? collectionOf<StageObject>(RTYPE).get(root) : undefined;
   return createDoc<StageObject>(RTYPE, {
     id: randomUUID(),
-    rootSceneNodeId: sceneId,
-    projectId: useEditorStore.getState().projectId ?? '',
+    rootSceneNodeId: root,
+    projectId: rootDoc?.projectId ?? useEditorStore.getState().projectId ?? '',
     parentId: spec.parentId ?? null,
     boneAttachment: spec.boneAttachment ?? null,
     name: spec.name,
@@ -219,25 +223,56 @@ export async function commitSceneCreate(name: string): Promise<string> {
   return id;
 }
 
-/** The collab link of a scene this server mounted from someone, if any. */
-export function mountedSceneLink(
-  sceneId: string
-): { peerId: string; projectId: string } | undefined {
-  const link = useConnectionsStore.getState().collabScenes[sceneId];
-  return link?.role === 'mounted' ? link : undefined;
+/** Mount a scene another server shares with ours into the open project: a
+ *  `kind: 'scene'` document of ours whose `components.remoteRef` names the
+ *  shared root. One undo step. Our server subscribes to the share while a
+ *  mount of it exists, so the content arrives once the author is reachable.
+ *  Returns the mount's id (the scene id the editor works with). */
+export function commitSceneMount(share: ShareDoc): string {
+  const id = randomUUID();
+  const name = share.offer?.name ?? share.root.id.slice(0, 8);
+  // Applied to the replica at once; a refusal is reported by createDoc and
+  // rolls the mount back.
+  createDoc<StageObject>(RTYPE, {
+    id,
+    rootSceneNodeId: id,
+    projectId: useEditorStore.getState().projectId ?? '',
+    parentId: null,
+    boneAttachment: null,
+    name,
+    kind: 'scene',
+    filePath: null,
+    components: {
+      remoteRef: {
+        ownerPeerId: share.home,
+        remoteObjectId: share.root.id,
+        name,
+      },
+    },
+    properties: {},
+    hidden: false,
+  }).catch(() => {});
+  return id;
 }
 
 /** Delete a scene as ONE undo action: everything in its containment tree,
  *  plus the compose camera views that show one of its cameras (a reference,
- *  not containment). A scene this server mounted from its author is only
- *  removed from this project instead ({@link removeMountedScene}). */
+ *  not containment).
+ *
+ *  For a mount that is the mount document only — the shared scene is its
+ *  author's; with no mount of it left our server stops subscribing and drops
+ *  its copy. Its camera views go too, unless another scene of this project
+ *  mounts the same shared scene (inferred, phase 5). Undo recreates the mount
+ *  (and the views), and the content comes back from the author. */
 export async function commitSceneDelete(sceneId: string): Promise<boolean> {
-  const link = mountedSceneLink(sceneId);
-  if (link) return removeMountedScene(sceneId, link);
   const nodesCol = collectionOf(RTYPE);
   const layersCol = collectionOf('compose_layer');
   if (!nodesCol.get(sceneId)) return false;
-  const views = cameraViewsOf(sceneId);
+  const root = sceneContentRoot(sceneId);
+  const shown = scenesNow().filter(
+    (sc) => sc.id !== sceneId && sc.contentRootId === root
+  );
+  const views = shown.length > 0 ? [] : cameraViewsOf(root);
   const outcomes = await Promise.all(
     meshBatch(() => [
       ...views
@@ -252,129 +287,15 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
   return !refused;
 }
 
-/** The compose camera views that show one of scene `sceneId`'s cameras. */
-function cameraViewsOf(sceneId: string) {
+/** The compose camera views that show one of the cameras under content root
+ *  `rootId`. */
+function cameraViewsOf(rootId: string) {
   const inScene = new Set(
     sceneNodesNow()
-      .filter((n) => n.rootSceneNodeId === sceneId)
+      .filter((n) => n.rootSceneNodeId === rootId)
       .map((n) => n.id)
   );
   return composeLayersNow().filter(
     (l) => l.cameraNodeId && inScene.has(l.cameraNodeId)
   );
-}
-
-/** Remove a scene this server mounted from this project only. **Decided**
- *  (user, 2026-12-22, audit P#1): the author keeps the scene and its offer,
- *  so it can be added again under "Shared with you". Our server swallows the
- *  removal and unlinks the scene (backend `scene_node` beforeTx); dropping
- *  its cache of the scene clears it from this tab too. Nothing of it is a
- *  document edit we could undo, so the undo step mounts the scene
- *  again from its author — who has to be online for that.
- *
- *  The scene's camera views are our own documents: our server removes them
- *  with the scene (they reference its cameras, which are gone), and the undo
- *  creates them again once the re-mount has brought those cameras back. */
-async function removeMountedScene(
-  sceneId: string,
-  link: { peerId: string; projectId: string }
-): Promise<boolean> {
-  const nodesCol = collectionOf(RTYPE);
-  if (!nodesCol.get(sceneId)) return false;
-  const name = (nodesCol.get(sceneId) as { name?: string }).name ?? '';
-  let views: Record<string, unknown>[] = [];
-  const remove = () => {
-    const layersCol = collectionOf('compose_layer');
-    views = cameraViewsOf(sceneId)
-      .map((l) => layersCol.get(l.id))
-      .filter((d): d is Record<string, unknown> & { id: string } => !!d)
-      .map((d) => structuredClone(d));
-    return nodesCol.removeTree(sceneId, { undo: false });
-  };
-  const outcomes = await Promise.all(
-    meshBatch(() => {
-      const handles = remove();
-      meshRecordUndoStep({
-        undo: () => void remountScene(sceneId, name, link, views),
-        redo: () => {
-          if (nodesCol.get(sceneId)) remove();
-        },
-      });
-      return handles;
-    }).map((h) => h.ack)
-  );
-  void getCollabScenes()
-    .then((l) => useConnectionsStore.getState().setCollabScenes(l))
-    .catch(() => {});
-  const refused = outcomes.find((o) => o.status === 'rejected');
-  if (refused && refused.status === 'rejected')
-    reportRejected(actionLabel(RTYPE), refused.reason);
-  return !refused;
-}
-
-/** How long an undo waits for the re-mounted scene to arrive. The author
- *  sends no refusal — it ignores a mount it won't serve — so not arriving in
- *  time is how a failed re-mount shows. */
-export const REMOUNT_TIMEOUT_MS = 30_000;
-
-/** Resolves true once document `id` is in `rtype`'s collection, false after
- *  `ms`. */
-function whenDoc(rtype: string, id: string, ms: number): Promise<boolean> {
-  const col = collectionOf(rtype);
-  if (col.get(id)) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const done = (ok: boolean) => {
-      clearTimeout(timer);
-      stop();
-      resolve(ok);
-    };
-    const timer = setTimeout(() => done(false), ms);
-    const stop = col.observe('**', () => {
-      if (col.get(id)) done(true);
-    });
-  });
-}
-
-/** Undo of {@link removeMountedScene}: mount the scene again from its
- *  author (their current state) and put back the camera views that showed
- *  it, or say why it can't be done now. */
-async function remountScene(
-  sceneId: string,
-  name: string,
-  link: { peerId: string; projectId: string },
-  views: Record<string, unknown>[]
-): Promise<void> {
-  const conn = useConnectionsStore.getState();
-  const tr = (key: string) =>
-    i18n.t(key, {
-      ns: 'sceneGraph',
-      name,
-      author: conn.nameById[link.peerId] ?? link.peerId.slice(0, 8),
-    }) as string;
-  if (!conn.connectedIds.includes(link.peerId)) {
-    pushToast('error', tr('scenes.undoRemoveOffline'));
-    return;
-  }
-  if (!conn.offers[link.peerId]?.some((o) => o.objectId === sceneId)) {
-    pushToast('error', tr('scenes.undoRemoveNotShared'));
-    return;
-  }
-  try {
-    await mountCollabScene(link.peerId, sceneId, link.projectId);
-  } catch {
-    pushToast('error', tr('scenes.undoRemoveFailed'));
-    return;
-  }
-  if (!(await whenDoc(RTYPE, sceneId, REMOUNT_TIMEOUT_MS))) {
-    pushToast('error', tr('scenes.undoRemoveFailed'));
-    return;
-  }
-  const layersCol = collectionOf('compose_layer');
-  for (const view of views) {
-    const camera = view.cameraNodeId as string;
-    if (layersCol.get(view.id as string)) continue;
-    // The cameras may arrive just after the scene root.
-    if (await whenDoc(RTYPE, camera, 5_000))
-      layersCol.create(view as never, { undo: false });
-  }
 }

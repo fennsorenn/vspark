@@ -32,14 +32,27 @@ async function twoTabs() {
     transports: [lb.b],
   });
   const theirs = other.collection<Record<string, unknown>>('scene_node');
-  // The node hangs off its scene s1 (rootSceneNodeId), which neither peer
-  // holds: the grant is rooted there.
+  // The node hangs off its scene s1 (rootSceneNodeId); the grant is rooted
+  // there. The other peer holds s1 too: its share of s1 places the scene
+  // there, which is how it knows this peer decides the node.
   here.grants.grant({
     grantee: 'other',
     root: { rtype: 'scene_node', id: 's1' },
     types: ['scene_node'],
     rights: { read: true, update: true },
   });
+  here.collection('scene_node').put(
+    {
+      id: 's1',
+      rootSceneNodeId: 's1',
+      projectId: 'p1',
+      parentId: null,
+      name: 'S',
+      kind: 'scene',
+      components: {},
+    },
+    { v: { t: 1, c: 0, n: 'seed' } }
+  );
   here.collection('scene_node').put(node, { v: { t: 1, c: 0, n: 'seed' } });
   await lb.flush();
   await other.subscribe({ types: ['scene_node'] });

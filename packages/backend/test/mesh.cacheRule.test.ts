@@ -1,12 +1,13 @@
 /**
- * Caches follow their subscriptions, on the backend (phase 4 of
+ * Caches follow their subscriptions, on the backend (phases 4 and 5 of
  * dev-notes/plans/mesh-home-tree.md).
  *
- * A scene this server mounts is a cache of its author's home, kept in SQLite
- * (a persisted cache). A removal there deletes the row and leaves no lasting
+ * A scene this server mounts is a cache of its author's home, held in the
+ * mesh replica and mesh_cache (never a scene_nodes row here). A removal there leaves no lasting
  * delete record: the author's snapshot answers for the scene whenever the
- * subscription renews. Ending the link drops the cache. What this server is
- * the home of keeps its delete records (with their ancestry), as before.
+ * subscription renews. Removing the last mount drops the cache. What this
+ * server is the home of keeps its delete records (with their ancestry), as
+ * before.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
@@ -19,17 +20,9 @@ import {
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
-import {
-  getMeshCollection,
-  getMeshPeer,
-  mirrorIntoMesh,
-} from '../src/mesh/index.js';
-import {
-  collabSceneGrant,
-  syncCollabLinks,
-  unlinkCollabScene,
-} from '../src/mesh/collab.js';
-import { mountSharedScene } from '../src/multiplayer/collabScene.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
+import { collabSceneGrant } from '../src/mesh/collab.js';
+import { createSceneMount } from '../src/mesh/mounts.js';
 import { getDb } from '../src/db/index.js';
 import m074 from '../src/db/migrations/074_cache_tombstones.js';
 
@@ -85,17 +78,27 @@ const rowIds = (sceneId: string) =>
     .map((r) => r.id)
     .sort();
 
+/** The scene's documents in this server's replica. */
+const cachedIds = (sceneId: string) =>
+  getMeshCollection('scene_node')!
+    .all()
+    .filter((d) => d.rootSceneNodeId === sceneId)
+    .map((d) => d.id as string)
+    .sort();
+
 const tombstoneRows = () =>
   getDb()
     .prepare('SELECT id, ancestors FROM mesh_tombstones ORDER BY id')
     .all() as { id: string; ancestors: string | null }[];
 
 const subscribeAll = (peer: MeshPeer) => {
-  peer.collection('project');
-  void peer.subscribe({ types: ['project', 'scene_node'] });
+  for (const r of ['share', 'project', 'scene_node']) {
+    peer.collection(r);
+    void peer.subscribe({ types: [r] });
+  }
 };
 
-describe('a mounted scene is a persisted cache', () => {
+describe('a mounted scene is a cache in the replica', () => {
   let app: Express;
   let localProject: string;
 
@@ -107,8 +110,7 @@ describe('a mounted scene is a persisted cache', () => {
   });
 
   /** The author holds the scene and grants us the collab shape; we mount it
-   *  (the manager's mount path without the asset transfer), and a tab of
-   *  ours reads everything. */
+   *  (a mount document), and a tab of ours reads everything. */
   async function mounted() {
     const server = getMeshPeer()!;
     const author = attach(AUTHOR);
@@ -118,23 +120,14 @@ describe('a mounted scene is a persisted cache', () => {
       .create({ id: AUTHOR_PROJECT, name: 'Theirs', home: AUTHOR });
     const authorNodes = author.peer.collection<Dto>('scene_node');
     for (const d of sceneDocs()) authorNodes.create(d);
-    author.peer.grants.grant(collabSceneGrant(server.id, SCENE));
+    author.peer.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     await author.flush();
-    const docs = sceneDocs();
-    mountSharedScene(
-      {
-        objectId: SCENE,
-        rootName: 'Shared',
-        nodes: docs,
-        behaviors: [],
-        cameraEffects: [],
-        assets: [],
-      } as never,
-      localProject,
-      AUTHOR
+    const mountId = await createSceneMount(
+      server,
+      AUTHOR,
+      SCENE,
+      localProject
     );
-    for (const d of docs) mirrorIntoMesh('scene_node', d.id);
-    syncCollabLinks(server);
     const tab = attach(makeClientParticipantId(server.id, 'tab'));
     const tabNodes = tab.peer.collection<Dto>('scene_node');
     subscribeAll(tab.peer);
@@ -145,34 +138,35 @@ describe('a mounted scene is a persisted cache', () => {
       }
     };
     await flush();
-    expect(rowIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
+    expect(cachedIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
+    expect(rowIds(SCENE)).toEqual([]);
     expect(tabNodes.get('leaf')).toBeTruthy();
-    return { server, author, authorNodes, tab, tabNodes, flush };
+    return { server, author, authorNodes, tab, tabNodes, flush, mountId };
   }
 
-  it("the author's delete inside the scene deletes our rows and leaves no delete record", async () => {
+  it("the author's delete inside the scene leaves no delete record", async () => {
     const x = await mounted();
     x.author.peer.removeTree('inner');
     await x.flush();
-    expect(rowIds(SCENE)).toEqual([SCENE]);
+    expect(cachedIds(SCENE)).toEqual([SCENE]);
     expect(getMeshCollection('scene_node')!.get('leaf')).toBeUndefined();
     expect(x.tabNodes.get('leaf')).toBeUndefined();
     expect(tombstoneRows()).toEqual([]);
   });
 
-  it("the author's delete while we are offline is gone after the reconnect, rows and all", async () => {
+  it("the author's delete while we are offline is gone after the reconnect", async () => {
     const x = await mounted();
     x.author.lb.disconnect();
     x.author.peer.removeTree('inner');
     x.authorNodes.update(SCENE, { name: 'Renamed offline' });
     await x.flush();
     // Still held while the author is away: the cache stays across a link drop.
-    expect(rowIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
+    expect(cachedIds(SCENE)).toEqual(['inner', 'leaf', SCENE].sort());
 
     x.author.lb.connect();
     await x.flush();
     // The author's snapshot is complete for its home: what it lacks goes.
-    expect(rowIds(SCENE)).toEqual([SCENE]);
+    expect(cachedIds(SCENE)).toEqual([SCENE]);
     const nodes = getMeshCollection('scene_node')!;
     expect(nodes.get('inner')).toBeUndefined();
     expect(nodes.get('leaf')).toBeUndefined();
@@ -184,15 +178,17 @@ describe('a mounted scene is a persisted cache', () => {
     expect(tombstoneRows()).toEqual([]);
   });
 
-  it('unlinking drops the mounted rows, here and at our tabs', async () => {
+  it('deleting the mount drops the cache, here and at our tabs', async () => {
     const x = await mounted();
-    unlinkCollabScene(x.server, SCENE);
+    await request(app).delete(`/api/scene-nodes/${x.mountId}`).expect(200);
     await x.flush();
-    expect(rowIds(SCENE)).toEqual([]);
+    expect(cachedIds(SCENE)).toEqual([]);
     expect(getMeshCollection('scene_node')!.get(SCENE)).toBeUndefined();
     expect(x.tabNodes.get(SCENE)).toBeUndefined();
     expect(x.tabNodes.get('leaf')).toBeUndefined();
-    expect(tombstoneRows()).toEqual([]);
+    // Only the mount, our own document, keeps a delete record; the cached
+    // scene leaves none.
+    expect(tombstoneRows().map((r) => r.id)).toEqual([x.mountId]);
     // The author's scene is untouched.
     expect(x.authorNodes.get('leaf')).toBeTruthy();
   });

@@ -53,8 +53,8 @@ vi.mock('../src/store/connectionsStore', () => ({
     const state = {
       connectedIds: [] as string[],
       nameById: {} as Record<string, string>,
-      collabScenes: {} as Record<string, unknown>,
-      setCollabScenes: vi.fn(),
+      sharingScenes: {} as Record<string, string[]>,
+      setSharingScenes: vi.fn(),
     };
     return typeof selector === 'function' ? selector(state) : state;
   },

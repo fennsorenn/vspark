@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSceneNodes } from '../mesh/nodes';
+import { sceneContentRoot, useSceneNodes } from '../mesh/nodes';
 import { useWithSpawns } from '../mesh/spawns';
 import type { StageObject } from '../store/editorStore';
 import { useSceneNodeVisibleOverrides } from '../mesh/runtime';
@@ -17,7 +17,10 @@ export function sceneHasLights(
   if (!sceneId) return false;
   const shown = makeEffectiveVisible(nodes, visibleOverrides);
   const seen = new Set<string>();
-  const lit = (id: string): boolean => {
+  // A scene id or a scene instance's source may name a mount: its nodes hang
+  // off the shared scene's root (mesh/nodes.ts).
+  const lit = (sceneOrRoot: string): boolean => {
+    const id = sceneContentRoot(sceneOrRoot);
     if (seen.has(id)) return false;
     seen.add(id);
     return nodes.some((n) => {

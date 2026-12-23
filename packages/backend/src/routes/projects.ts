@@ -24,9 +24,9 @@ const router: ReturnType<typeof Router> = Router();
  */
 router.get('/projects', (_req, res) => {
   const data = getDb()
-    // Peer-owned rows are projects we HOLD, not projects we have: they exist so
-    // a mounted collab scene can be stored exactly as its author wrote it
-    // (migration 039). Nobody authors into one, so they are not listed.
+    // Peer-owned rows (migration 040) held mounted collab scenes; migration
+    // 076 removed them, and the filter stays for databases that still name
+    // one.
     .prepare(
       'SELECT * FROM projects WHERE owner_peer_id IS NULL ORDER BY updated_at DESC'
     )

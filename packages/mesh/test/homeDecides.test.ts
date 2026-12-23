@@ -14,6 +14,8 @@ import { createLoopbackPair, type LoopbackPair } from '../src/loopback.js';
 import { createMeshPeer, type MeshPeer } from '../src/peer.js';
 import type { MeshTransport } from '../src/transport.js';
 import type { MeshMessage } from '../src/wire.js';
+import { shareIdFor } from '@vspark/shared/sync';
+import { SHARE_RTYPE } from '../src/share.js';
 import { atHome, home, RUCD } from './grantShapes.js';
 
 interface Doc {
@@ -172,7 +174,8 @@ async function collab() {
     rights: RUCD,
   });
   a.grants.grant(atHome('A', 'A', TYPES, RUCD)); // A's tabs
-  b.grants.grant(atHome('B', 'B', TYPES, RUCD)); // B's tabs
+  // B's tabs, B's share documents included.
+  b.grants.grant(atHome('B', 'B', [...TYPES, SHARE_RTYPE], RUCD));
   const flush = async () => {
     for (let i = 0; i < 12; i++) for (const p of pairs) await p.flush();
   };
@@ -182,7 +185,7 @@ async function collab() {
     root: { rtype: 'scene', id: 'S' },
   });
   await flush();
-  void t.subscribe({ types: TYPES });
+  void t.subscribe({ types: [...TYPES, SHARE_RTYPE] });
   void ta.subscribe({ types: TYPES });
   await flush();
   T.vps.create({ id: 'vp:B#t', home: 'B#t', name: 'here' });
@@ -255,11 +258,18 @@ describe('deciderFor: the home of the tree', () => {
     // A node in A's scene S.
     expect(x.a.deciderFor(x.A.nodes, 'N')).toBe('self');
     expect(x.ta.deciderFor(x.TA.nodes, 'N')).toBe('A');
-    // B and T hold S without its project: a cached subtree, decided by the
-    // issuer of the grant it arrived under.
-    expect(x.b.homeOf('node', 'N')).toBeUndefined();
+    // B and T hold S without its project: a cached subtree, placed under
+    // B's share document for it, whose home decides it.
+    const shareId = shareIdFor('A', 'S');
+    expect(x.b.parentIdOf('S')).toBe(shareId);
+    expect(x.t.parentIdOf('S')).toBe(shareId);
+    expect(x.b.homeOf('node', 'N')).toBe('A');
     expect(x.b.deciderFor(x.B.nodes, 'N')).toBe('A');
     expect(x.t.deciderFor(x.T.nodes, 'N')).toBe('A');
+    // The share document itself is B's.
+    const shares = x.b.collection(SHARE_RTYPE);
+    expect(x.b.deciderFor(shares, shareId)).toBe('self');
+    expect(x.t.deciderFor(x.t.collection(SHARE_RTYPE), shareId)).toBe('B');
     // B's own documents.
     expect(x.b.deciderFor(x.B.nodes, 'NB')).toBe('self');
     expect(x.t.deciderFor(x.T.nodes, 'NB')).toBe('B');
@@ -477,10 +487,10 @@ describe('runtime writes beside a set', () => {
 });
 
 describe('a subtree cached under grants from two issuers', () => {
-  /** B holds scene S under grants from A and from C (inferred rule, open
-   *  question Q4): the first issuer whose grant covers it decides it, and
-   *  the overlap is logged once. */
-  it('the first issuer decides; the overlap is warned about once', async () => {
+  /** A and C both grant B scene S (inferred rule, open question Q4): B
+   *  holds a share document for each; the one held first places S, so its
+   *  home decides it, and the overlap is logged once. */
+  it('two share documents; the first one held places the root; warned once', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const pairs: LoopbackPair[] = [];
     const link = (x: string, y: string) => {
@@ -528,13 +538,23 @@ describe('a subtree cached under grants from two issuers', () => {
     expect(B.nodes.get('N')).toBeTruthy();
 
     try {
+      const shares = b.collection(SHARE_RTYPE);
+      expect(shares.get(shareIdFor('A', 'S'))).toBeTruthy();
+      expect(shares.get(shareIdFor('C', 'S'))).toBeTruthy();
+      expect(b.parentIdOf('S')).toBe(shareIdFor('A', 'S'));
       expect(b.deciderFor(B.nodes, 'N')).toBe('A');
       expect(b.deciderFor(B.nodes, 'N')).toBe('A');
       const overlaps = warn.mock.calls.filter((args) =>
-        String(args[0]).includes('node:N')
+        String(args[0]).includes('scene:S')
       );
       expect(overlaps).toHaveLength(1);
-      expect(String(overlaps[0][0])).toMatch(/grants from A and C; A decides/);
+      expect(String(overlaps[0][0])).toMatch(/shared by A and C; A decides/);
+      // A withdraws: C's share places S now.
+      a.grants.revoke(a.grants.list()[0].id);
+      await flush();
+      expect(shares.get(shareIdFor('A', 'S'))).toBeUndefined();
+      expect(b.parentIdOf('S')).toBe(shareIdFor('C', 'S'));
+      expect(b.deciderFor(B.nodes, 'N')).toBe('C');
     } finally {
       warn.mockRestore();
     }

@@ -286,9 +286,16 @@ export interface SceneRuntimeSettings {
 }
 
 export interface SceneItem {
+  /** The scene's document id: for a mount, the mount document's (ours). */
   id: string;
   name: string;
   runtimeSettings: SceneRuntimeSettings;
+  /** The scene root its nodes hang off (their `rootSceneNodeId`): the
+   *  scene's own id, or for a mount the shared scene's root on its author. */
+  contentRootId: string;
+  /** Set when the scene is a mount of a scene another server shares with
+   *  ours: its author's home and the share it goes through. */
+  mount?: { home: string; shareId: string };
 }
 
 export interface Behavior {

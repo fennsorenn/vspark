@@ -6,8 +6,15 @@
  *
  * Seed documents with `testPeer().collection('scene_node').create(...)`.
  */
-import { createMeshPeer, type Collection, type MeshPeer } from '@vspark/mesh';
+import {
+  createMeshPeer,
+  SHARE_RTYPE,
+  type Collection,
+  type MeshPeer,
+  type ShareDoc,
+} from '@vspark/mesh';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
+import { shareIdFor, type GrantOffer, type Rights } from '@vspark/shared/sync';
 import { useEditorStore } from '../../src/store/editorStore';
 
 let current: MeshPeer | null = null;
@@ -27,7 +34,8 @@ export function testPeer(): MeshPeer {
 export function testHandles() {
   const peer = testPeer();
   const collections: Record<string, Collection<Record<string, unknown>>> = {};
-  for (const rtype of TAB_MODELS) collections[rtype] = peer.collection(rtype);
+  for (const rtype of [...TAB_MODELS, SHARE_RTYPE])
+    collections[rtype] = peer.collection(rtype);
   return { peer, serverPeerId: 'test-server', collections };
 }
 
@@ -154,4 +162,37 @@ export function seedClip(clip: Parameters<typeof clipDoc>[0]): void {
     .put(clipDoc(clip) as { id: string }, {
       v: { t: ++seedClock, c: 0, n: 'seed' },
     });
+}
+
+/** Put a share document into the test peer, as the mesh makes one on our
+ *  server from the grant `home` delivered on scene node `rootId`. */
+export function seedShare(s: {
+  home: string;
+  rootId: string;
+  offer?: GrantOffer;
+  rights?: Rights;
+  link?: 'up' | 'down';
+}): ShareDoc {
+  const doc: ShareDoc = {
+    id: shareIdFor(s.home, s.rootId),
+    holder: 'test-server',
+    home: s.home,
+    root: { rtype: 'scene_node', id: s.rootId },
+    types: ['scene_node'],
+    rights: s.rights ?? { read: true },
+    grants: [],
+    ...(s.offer ? { offer: s.offer } : {}),
+    link: s.link ?? 'up',
+  };
+  testPeer()
+    .collection<ShareDoc>(SHARE_RTYPE)
+    .put(doc, { v: { t: ++seedClock, c: 0, n: 'seed' } });
+  return doc;
+}
+
+/** Remove a share document, as the mesh does when its grant is withdrawn. */
+export function dropShare(home: string, rootId: string): void {
+  testPeer()
+    .collection<ShareDoc>(SHARE_RTYPE)
+    .remove(shareIdFor(home, rootId), { undo: false });
 }

@@ -590,10 +590,13 @@ describe('snapshot relay (subscribe-through topology)', () => {
   it("a server's tabs receive docs the server itself got via snapshot", async () => {
     // T(tab) — S(server) — O(owner): T subscribes to S first; S then
     // subscribes to O. O's snapshot must flow through to T.
-    const st = createLoopbackPair('S', 'T');
+    const st = createLoopbackPair('S', 'S#t');
     const so = createLoopbackPair('S', 'O');
     const s = createMeshPeer({ identity: { peerId: 'S' }, transports: [st.a] });
-    const t = createMeshPeer({ identity: { peerId: 'T' }, transports: [st.b] });
+    const t = createMeshPeer({
+      identity: { peerId: 'S#t' },
+      transports: [st.b],
+    });
     const o = createMeshPeer({ identity: { peerId: 'O' }, transports: [so.b] });
     s.addTransport(so.a);
 
@@ -604,10 +607,11 @@ describe('snapshot relay (subscribe-through topology)', () => {
     const no = o.collection<Node>('node', { parent });
 
     no.create({ id: 'obj', name: 'shared', parentId: null });
-    // S lets T do everything with what it holds of O's tree.
+    // S lets its tabs do everything with what it holds: what O shares with
+    // S sits under S's share document for it, in S's home.
     s.grants.grant({
-      grantee: 'T',
-      root: home('O'),
+      grantee: 'S',
+      root: home('S'),
       types: ['node'],
       rights: RUCD,
     });
