@@ -61,37 +61,72 @@ The analysis and every decision behind this are in
 - **[observed]** Hydration stamps come from `updated_at` / `created_at`, not stored HLCs
   (`backend/src/mesh/index.ts` `bindCollection`).
 
-## Design points to settle before or during phase 1
+## Design points (settled with the user 2026-12-23 unless marked open)
 
-These are not decided; each needs the user's call.
-
-1. **Home identity.** How a peer knows which peer a root belongs to. Proposal: the home
-   root document's id names its peer (e.g. `home:<peerId>`), so "who decides" is: walk to
-   the root, read the peer.
-2. **Ancestors of a cached subtree.** A cache of a mounted scene holds the subtree, not the
-   author's project and home root, so walking to the root fails, and the subtree's root
-   has an unresolved parent. Options:
-   - (a) a snapshot carries id-only ancestor stubs up to the home root;
-   - (b) the subscription records its home, and documents it delivers take that home;
-   - (c) the mount document records the remote home, and the containment walk stops at
-     the mount.
-3. **Older peers.** Phases 2 and 4 change the wire (grant shape, snapshot meaning). Keep
-   compatibility with a collaborator on the current version, or require both servers to
-   upgrade together?
-4. **Placement per type** (project vs home root): the table in the review notes is
-   inferred from declaration comments and needs checking type by type.
+1. **Every peer has a home document matching its peer address** (**decided**, user). That
+   includes tabs; an application may leave a home unused, or use it for state the client
+   owns. A tab's home lives as long as the tab: a *short-lived home*. Peers holding a
+   cache of a short-lived home drop it when the link to it drops (*inferred* rule, part of
+   the presence decision below).
+2. **Where a cached subtree comes from: a cache root** (**decided**, user). A built-in
+   mesh document per share on the receiving peer — what "Shared with you" shows — carrying
+   the remote home, the shared root, the grant and link state. A mount document (e.g. a
+   scene in a project) only *points* at a cached subtree; one cached subtree can be mounted
+   in several places. The cached subtree's own content is untouched (it still names its
+   author-side parent, principle 2); the receiving peer places it under the cache root in
+   its local index only.
+   - *Who decides* stops at the cache root and reads its remote home. *Grant coverage*
+     continues to the receiving peer's own home, so its tabs reach the cache under their
+     ordinary grant; the remote grant still limits what the receiving peer can do
+     (*inferred*, to confirm while building).
+   - **Open:** one cache root per peer (`share:<peerId>`, shares as children) or one per
+     share (peer id as a field). Per peer would also carry peer-level state (online)
+     once; per share makes "leave" a plain delete.
+   - **Open:** whether a cache stays subscribed while it is offered but mounted nowhere
+     (P#1 kept the offer under "Shared with you" after a removal).
+   - Replaces: ancestor stubs (not needed), peer-owned project rows (migration 039), the
+     subscription bookkeeping in `backend/src/mesh/collab.ts` / `shares.ts`, the mount list
+     over REST.
+3. **Upgrade together; compatibility is a mesh concept** (**decided**, user). On link
+   setup each side states its wire protocol version (mesh package) and a models version
+   (declared by the app next to `MODELS`, bumped by hand; a hash of the declarations
+   can't cover parent functions). A mismatch refuses the link and shows in `MeshStatus`;
+   a stale tab can ask the user to reload. Replaces `caps` (`tx`, `evict`) and the types
+   kept declared only for older peers (`media_control`, `runtime_control`).
+4. **Placement per type** (**decided**, user, with the table in the review notes):
+   routes (`audio_route`, `video_route`) and project commands (`obs_command`,
+   `project_archive`, `theme_file`, `library_command`) under the project;
+   `plugin_command`, `hotkey_command` under the server home. Commands sit in the tree of
+   the peer that receives them. The rest of the table is checked per type while building.
+5. **Presence is the home document** (**decided**, user). The mesh has a built-in `home`
+   type with standard fields (peer id, display name, kind), extensible by the app with
+   child types; `viewer_presence` becomes a child of the page's home. Replaces the
+   `presence: true` flag, `presenceOwners`, `dropPresenceOf`, `republishPresence`.
+   *Idea, not checked:* rosters as cached home documents of the participants of servers
+   we share with.
+6. **Shared roots** (**decided**, user: leave room, build later). A root with no home, for
+   short-lived state nobody owns (e.g. a game match that exists while any player holds
+   it). Who decides may be *everyone*: any member may refuse a change; how that reconciles
+   is deferred to when the case is built. The redesign must not assume every root has a
+   home. Not built here.
 
 ## Phases
 
 Each phase lists what it removes. A phase is done when that code is gone, not merely
 unused. Order matters: each phase relies on the ones before it.
 
+### 0. Compatibility check
+
+- Protocol and models versions on link setup (design point 3), before the wire changes
+  of later phases, so mismatched peers are refused visibly.
+- Removes: `CapsMsg`, the `caps` branches, `media_control` / `runtime_control`.
+
 ### 1. Every document in a tree
 
-- A home root document per server; every model in `models.ts` gets a `parent`.
+- A built-in `home` document per peer, named by its address (design points 1, 5); every
+  model in `models.ts` gets a `parent` (design point 4).
 - Migrations for the documents that gain a parent field, where the parent isn't already
   derivable (e.g. `projectId` already present on most project-wide types).
-- Settle design points 1, 2 and 4.
 - Removes: the "no parent" cases in `models.ts`; the stale `logic` comment.
 
 ### 2. Grants as (root, types, rights)
@@ -131,30 +166,38 @@ unused. Order matters: each phase relies on the ones before it.
 - Caches keep no lasting delete records for other homes' documents. Verify with a test
   that mount stamps are then unnecessary (re-mount after a local delete).
 - `persists` becomes "home here, or a persisted cache".
+- Short-lived homes: a cache of a tab's home goes when the link drops; presence moves
+  onto home documents (design point 5).
 - Removes: `MeshPeer.evict`, `EvictMsg`, `TxVerdict.evict`, `dropAbsentRuntime` /
   `yieldStaleRuntime` and their conditions, mount stamps (`mount` / `unmount`,
-  `collab_scenes.mounted_at`) if the test confirms.
+  `collab_scenes.mounted_at`) if the test confirms, the presence machinery
+  (`presenceOwners`, `dropPresenceOf`, `republishPresence`).
 
-### 5. Mounts are documents
+### 5. Cache roots and mounts are documents
 
+- A cache root per share (design point 2) declares the subscription: putting it
+  subscribes, removing it leaves. "Shared with you" lists them.
 - A mount document (kind `scene` for collab scenes; the existing `remote_object` container
-  for placed objects) references a subtree of another home. Opening it opens the remote
-  subtree as the scene's content.
-- Deleting it is an ordinary delete of our own document; the mount's subscription ends and
-  phase 4 drops the cache. Undo recreates it and it subscribes again.
-- Migrate `collab_scenes` rows into mount documents; the mount list is read from the mesh.
+  for placed objects) points at a cached subtree. Opening it opens the remote subtree as
+  the scene's content.
+- Deleting a mount is an ordinary delete of our own document, and undo recreates it.
+  Whether the cache then stays subscribed is the open point in design point 2; leaving
+  the share (deleting its cache root) ends the subscription.
+- Migrate `collab_scenes` rows into cache roots and mount documents; the lists are read
+  from the mesh.
 - Scene lists, scene instances, camera views and the project filter in
   `frontend/src/mesh/nodes.ts` resolve through the mount.
 - Removes: the `scene_node` `beforeTx` hook, `unlinkCollabScene` as a delete side effect,
   `removeMountedScene` / `remountScene` and the REST re-mount undo step in
   `frontend/src/mesh/writes.ts`, the mounted-scenes list over REST in
-  `connectionsStore`, peer-owned project rows if the mount makes them unnecessary.
+  `connectionsStore`, peer-owned project rows (migration 039), the subscription
+  bookkeeping in `collab.ts` / `shares.ts`.
 
 ### 6. Runtime patches in the writer's tree
 
 - Runtime documents a peer writes about another home's documents (graph overrides,
   spawns, data fields on a mounted scene) live under the writer's own tree, e.g. under its
-  mount document, and are merged at render time.
+  mount document or cache root, and are merged at render time.
 - Removes: the `authoredHere` exception and the "not re-sent to the restarted author"
   limit.
 
@@ -180,6 +223,7 @@ unused. Order matters: each phase relies on the ones before it.
 ## Out of scope
 
 - The offline queue (phase 7).
+- Shared roots (design point 6): room left, not built.
 - Legacy `_share_*` streams and asset transfer, beyond what phase 5 needs (W7).
 - Blob references by hash (P#13).
 - Audit round 4 on `bugfix/audit-r4`.

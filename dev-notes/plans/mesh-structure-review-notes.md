@@ -183,6 +183,29 @@ several-user bug answered one of those questions in its own place:
   its server confirms it; the queue option needs it logged at once and removed on
   refusal.
 
+## Design points, second pass (2026-12-23)
+
+Recorded in full in [`mesh-home-tree.md`](./mesh-home-tree.md) § Design points. In short:
+
+- **Decided** (user): every peer, tabs included, has a home document matching its peer
+  address; a tab's home is short-lived.
+- **Decided** (user): a cached subtree hangs off a built-in *cache root* document on the
+  receiving peer (what "Shared with you" shows; remote home, shared root, grant and link
+  state). Mount documents only point at a cached subtree; one subtree can be mounted in
+  several places. The user challenged the ancestor-stub idea as circular (giving S a parent
+  because the system is built so S needs one); conceded: S's data names its parent, but
+  resolving it was only needed for the walk-to-root, which the cache root ends. Open: one
+  cache root per peer or per share.
+- **Decided** (user): peers upgrade together; compatibility (protocol + models version)
+  is checked as a mesh concept on link setup, replacing `caps`.
+- **Decided** (user): placement of routes and commands as in the plan; commands sit in the
+  tree of the peer receiving them.
+- **Decided** (user): presence is the home document, a built-in mesh type extensible by
+  child types.
+- **Decided** (user): shared roots — no home, possibly "everyone decides", any member may
+  refuse a change; reconciliation deferred until a project needs it (e.g. `../volleyball`
+  match state). Room left, not built.
+
 ## Effect on other work
 
 - Round 4 (`bugfix/audit-r4`) item 7, decision A ("a snapshot from your own server is
