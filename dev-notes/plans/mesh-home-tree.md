@@ -107,6 +107,11 @@ The analysis and every decision behind this are in
    `presence: true` flag, `presenceOwners`, `dropPresenceOf`, `republishPresence`.
    *Idea, not checked:* rosters as cached home documents of the participants of servers
    we share with.
+6. **Shared roots** (**decided**, user: leave room, build later). A root with no home, for
+   short-lived state nobody owns (e.g. a game match that exists while any player holds
+   it). Who decides may be *everyone*: any member may refuse a change; how that reconciles
+   is deferred to when the case is built. The redesign must not assume every root has a
+   home. Not built here.
 7. **Grants form delegation chains, trusted by connection** (**decided**, user,
    2026-12-23). A grant carries its issuer and the id of the grant it narrows. Example: A
    grants server B (root S, types, rights); B grants its tab T a narrower grant (root S or
@@ -128,12 +133,6 @@ The analysis and every decision behind this are in
      non-extractable WebCrypto key per tab would harden it more than signed grants.
    - No re-sharing: coverage through a share document reaches the receiving server's own
      tabs only, never other servers (principle 8).
-
-6. **Shared roots** (**decided**, user: leave room, build later). A root with no home, for
-   short-lived state nobody owns (e.g. a game match that exists while any player holds
-   it). Who decides may be *everyone*: any member may refuse a change; how that reconciles
-   is deferred to when the case is built. The redesign must not assume every root has a
-   home. Not built here.
 
 ## Phases
 
