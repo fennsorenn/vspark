@@ -100,7 +100,7 @@ The analysis and every decision behind this are in
    routes (`audio_route`, `video_route`) and project commands (`obs_command`,
    `project_archive`, `theme_file`, `library_command`) under the project;
    `plugin_command`, `hotkey_command` under the server home. Commands sit in the tree of
-   the peer that receives them. The rest of the table is checked per type while building.
+   the peer that receives them. The rest of the table is accepted too (user, 2026-12-23).
 5. **Presence is the home document** (**decided**, user). The mesh has a built-in `home`
    type with standard fields (peer id, display name, kind), extensible by the app with
    child types; `viewer_presence` becomes a child of the page's home. Replaces the
