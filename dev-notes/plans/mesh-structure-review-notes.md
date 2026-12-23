@@ -1,9 +1,13 @@
 # Mesh structure review — notes and decisions
 
-> **Status:** review in progress (session of 2026-12-23). Design only: nothing here is
-> built. Seeded by [`mesh-structure-review.md`](./mesh-structure-review.md).
+> **Status:** review of 2026-12-23. Its decisions are built by
+> [`mesh-home-tree.md`](./mesh-home-tree.md), phases 0–6, on the stacked
+> `feature/mesh-home-*` branches (not merged into `dev`); later decisions made during
+> those phases are recorded here too. Seeded by
+> [`mesh-structure-review.md`](./mesh-structure-review.md).
 > Marks: **Decided** = the user decided it (date given). *Inferred* = this session's
-> reading, not a decision. Everything else describes the code as it is.
+> reading, not a decision. Everything else describes the code as it was at the review,
+> before the redesign.
 
 ## Why the review
 

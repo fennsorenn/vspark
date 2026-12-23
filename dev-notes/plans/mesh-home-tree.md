@@ -1,6 +1,15 @@
 # Plan: The mesh as home trees and caches
 
-> **Status:** in progress — phase 0 (compatibility check) done on `feature/mesh-home-compat` (commit `8180e372`); phase 1 (every document in a tree) built on `feature/mesh-home-parents`, not yet done by this plan's rule: `node_stream` still has no parent, pending the user's answer (open questions from phase 1); phase 2 (grants as root, types, rights) built on `feature/mesh-home-grants` (commit `2e69e824`); phase 3 (the home decides) built on `feature/mesh-home-decides` (commit `b68e1568`), with four open questions (see phase 3); phase 4 (caches follow their subscriptions) built on `feature/mesh-home-caches` (commit `b9292e36`), with open questions (see phase 4); phase 5 (cache roots and mounts are documents) built on `feature/mesh-home-mounts`, not committed yet, with open questions (see phase 5).
+> **Status:** phases 0–6 implemented, one stacked branch each, all pushed, none merged
+> into `dev` (waits for `bugfix/audit-r3`; the user decides): 0 compatibility check
+> `feature/mesh-home-compat` (`8180e372`, + `72a2ecd5` version-mismatch notice in
+> Connections); 1 every document in a tree `feature/mesh-home-parents` (`4229e353`; one
+> Removes item open: `node_stream` has no parent); 2 grants `feature/mesh-home-grants`
+> (`2e69e824`); 3 the home decides `feature/mesh-home-decides` (`b68e1568`); 4 caches
+> follow their subscriptions `feature/mesh-home-caches` (`b9292e36`); 5 share and mount
+> documents `feature/mesh-home-mounts` (`42dfcefe`, + `36916167` fix); 6 runtime patches
+> in the writer's tree `feature/mesh-home-runtime` (`e2a781d7`). Phase 7 (offline queue)
+> not started. Open questions remain per phase (below).
 
 > Branch: one `feature/mesh-home-<phase>` branch per phase, stacked on
 > `feature/mesh-review` (which sits on `bugfix/audit-r3`, not merged into dev yet).
@@ -152,7 +161,7 @@ unused. Order matters: each phase relies on the ones before it.
 - Migrations for the documents that gain a parent field, where the parent isn't already
   derivable (e.g. `projectId` already present on most project-wide types).
 - Removes: the "no parent" cases in `models.ts`; the stale `logic` comment.
-- **Built** (`feature/mesh-home-parents`; `MESH_PROTOCOL` 2, `MODELS_VERSION` 2); one
+- **Built** (`feature/mesh-home-parents`, commit `4229e353`; `MESH_PROTOCOL` 2, `MODELS_VERSION` 2); one
   Removes item open: `node_stream` (see open questions).
   What was built is in [`modules/mesh.md` § Homes and the tree](../modules/mesh.md#homes-and-the-tree):
   - Built-in `home` type in `packages/mesh/src/home.ts` (id = peer address, `kind`
@@ -253,10 +262,9 @@ unused. Order matters: each phase relies on the ones before it.
 
   Both are described in `modules/mesh.md` (Authority).
 - Open questions from phase 3, for the user:
-  - Q1: a tab's home is decided by its server for now (presence relies on
-    it until phase 4). Should the tab decide its own home now?
-    (Phase 4 made the tab decide its own home, since presence is now a home
-    document.)
+  - Q1 (resolved by phase 4): a tab's home was decided by its server
+    (presence relied on it). Phase 4 made the tab decide its own home, since
+    presence is now a home document.
   - Q2: actions whose batch may span two homes are now refused whole. These
     are theme from elements in a mounted scene, look removal with element
     writes, and multi-edit across a mounted and an own scene. Should they
@@ -266,16 +274,14 @@ unused. Order matters: each phase relies on the ones before it.
     timed out.
   - Q4: two grants from different homes cover one cached document. The
     first wins, with a warning. Should the write be refused instead?
-- Left for later phases (still in the code after phase 3, so phase 3's
-  "removes" is not complete by this plan's rule):
+- Left for later phases at the end of phase 3 (since removed, except the last):
   - `isOurs` in the `scene_node` `beforeTx` hook (`backend/src/mesh/index.ts`):
-    phase 5 (mount documents).
-  - `ownProject` in the `persists` predicates: phase 4 (`persists` becomes
-    "home here, or a persisted cache"). Taken up in phase 4.
+    removed in phase 5 with the hook.
+  - `ownProject` in the `persists` predicates: removed in phase 4.
   - The `collab_scenes` reads in the `scene_node` `validate` / `beforeSave`:
-    phase 5 (links become documents).
-  - File-path localizing in the `scene_node` `validate`: until documents
-    reference blobs by hash (P#13).
+    removed in phase 5 (links became documents).
+  - Still in the code: file-path localizing in the `scene_node` `validate`, until
+    documents reference blobs by hash (P#13).
 
 ### 4. Caches follow their subscriptions
 
@@ -294,9 +300,9 @@ unused. Order matters: each phase relies on the ones before it.
   `collab_scenes.mounted_at`) if the test confirms, the presence machinery
   (`presenceOwners`, `dropPresenceOf`, `republishPresence`).
 
-- Status (2026-12-23, `feature/mesh-home-caches`, not committed yet). Built in
-  `packages/mesh` and `packages/shared`; the backend and frontend follow-ups
-  are being made alongside. Described in
+- Status (2026-12-23, `feature/mesh-home-caches`, commit `b9292e36`). Built in
+  `packages/mesh` and `packages/shared`, with the backend and frontend
+  follow-ups. Described in
   `modules/mesh.md` (Caches follow their subscriptions, Presence documents,
   Hooks and swallowing).
   - Snapshots say where they are complete: `SubOkMsg.complete`
@@ -334,13 +340,14 @@ unused. Order matters: each phase relies on the ones before it.
     lasting delete records kept for mounted scenes). `MESH_PROTOCOL` is 5,
     `MODELS_VERSION` 4.
 
-  Interim pieces, still in the code after phase 4:
-  - `TxVerdict.swallow(rootId)` (*inferred*): acks a set's writes in a
+  Interim pieces left after phase 4 (both since removed):
+  - `TxVerdict.swallow(rootId)` (*inferred*; removed in phase 5 with
+    `beforeTx`): acks a set's writes in a
     subtree without applying or forwarding them, and drops nothing. The
     `scene_node` `beforeTx` hook uses it for a tab's delete of a mounted
     scene, then unlinks (which unsubscribes, which drops the cache). Phase 5
     (mount documents) is expected to remove it with the hook.
-  - `authoredHere` (runtime channel only): a server kept runtime documents
+  - `authoredHere` (runtime channel only; removed in phase 6): a server kept runtime documents
     it or its tabs wrote inside another home's scope against that home's
     snapshot — never under the home of one of its own tabs (the tab's
     snapshot decides the tab's presence). Removed in phase 6 (runtime
@@ -380,10 +387,10 @@ unused. Order matters: each phase relies on the ones before it.
     (without it the editor tab never learns that a sibling page closed,
     since it has no link to that page). Is a wire-level drop message the
     shape you want?
-  - Q2: under rule 3, unsharing a mounted scene unsubscribes the receiver,
-    so the mounted content is dropped rather than kept as a detached local
-    scene (the previous behaviour). Phase 7 says not to build "Create local
-    copy". Is dropping on unshare what you want?
+  - Q2 (answered, user, 2026-12-23): unsharing or unlinking a mounted scene
+    drops the receiver's cached copy, like any cache, instead of keeping a
+    detached local scene; placed objects behave the same. "Create local copy"
+    stays parked with phase 7 (`mesh-structure-review-notes.md`, Caches).
   - Noted, not tested (*inferred* from the code): a tab that is disconnected
     while its server forgets a cache, and reconnects while that cache's
     author is offline (or after the server stopped caching it), gets no
@@ -411,7 +418,8 @@ unused. Order matters: each phase relies on the ones before it.
   `connectionsStore`, peer-owned project rows (migration 040), the subscription
   bookkeeping in `collab.ts` / `shares.ts`.
 
-- Status (2026-12-23, `feature/mesh-home-mounts`, built, not committed).
+- Status (2026-12-23, `feature/mesh-home-mounts`, commit `42dfcefe`, plus
+  `36916167` "REST nodes of a mounted scene are the committed documents").
   Described in `modules/mesh.md` (Shares and mounts) and
   `modules/multiplayer.md` (Collab mount flow, Deleting a collab scene).
   - Mesh: built-in `share` type (`packages/mesh/src/share.ts`), one share
@@ -438,7 +446,7 @@ unused. Order matters: each phase relies on the ones before it.
   - Frontend: "Shared with you" reads share documents, mounts resolve to
     their content root in `nodes.ts`, mount / unmount / undo are ordinary
     mesh writes (`removeMountedScene` / `remountScene` gone).
-  - e2e (`e2e/tests-mp/collab.spec.ts`, written, not run yet): removing the
+  - e2e (`e2e/tests-mp/collab.spec.ts`, run: 7 of 7 pass (after fix `36916167`)): removing the
     mount over REST, tab delete + undo of a mounted scene, unshare drops the
     receiver's copy.
 
@@ -496,7 +504,7 @@ unused. Order matters: each phase relies on the ones before it.
 - Removes: the `authoredHere` exception and the "not re-sent to the restarted author"
   limit.
 
-Built on `feature/mesh-home-runtime` (not committed yet). Docs: mesh.md
+Built on `feature/mesh-home-runtime` (commit `e2a781d7`). Docs: mesh.md
 [Runtime patches in the writer's tree](../modules/mesh.md#runtime-patches-in-the-writers-tree),
 [spawn.md](../modules/spawn.md#collab), [data-channels.md](../modules/data-channels.md),
 [runtime-overrides.md](../modules/runtime-overrides.md).
@@ -547,13 +555,14 @@ Built on `feature/mesh-home-runtime` (not committed yet). Docs: mesh.md
   snapshot.
 
 Open questions from phase 6, for the user:
-- Q1 (important): before phase 6 the author (its server, tabs, OBS sources) and other
+- Q1 (answered for now, flagged for review; user, 2026-12-23): writer and its tabs
+  only, no reverse share; recorded in `mesh-structure-review-notes.md` (Runtime
+  documents) as to be reviewed. Background: before phase 6 the author (its server, tabs, OBS sources) and other
   mounters saw a collaborator's spawns and scoped data fields, because they sat in the
   author's tree. Now only the writer and its tabs see them, unless the author caches
   the writer's patch tree (a reverse share: the writer grants the author read on its
   patches and the author subscribes without a mount, which `reconcileShare` does not
-  do today). No test or e2e pins the old visibility. Chosen for now: writer side
-  only, no reverse share. Should the author see them?
+  do today). No test or e2e pins the old visibility.
 - Q2: patch parent = the writer's home, merged on every mount of the target (chosen),
   or the mount document (per-mount patches; needs a project context in
   `spawn_clip` / `set_data` and cleanup when a mount is deleted)?

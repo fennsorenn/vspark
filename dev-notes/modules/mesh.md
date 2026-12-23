@@ -62,7 +62,16 @@ If a client needs a diverging view, it takes a **local copy**, or writes a
 **local patch document merged at render time**. It does not rewrite the shared
 document's fields for itself.
 
-**Held for scene documents** (migration 040). Mounting used to copy the
+**Held for scene documents.** Since phase 5 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (on `feature/mesh-home-mounts`,
+not merged into `dev`) a mounted scene's documents are a cache placed under a
+`share` document and stored untouched in the generic `mesh_cache` table; the
+peer-owned project rows are deleted (migration 076) and a mounted scene is
+found through its mount document (`mesh/nodes.ts`), see
+[Shares and mounts](#shares-and-mounts). The rest of this block, up to the
+`persists` item, describes the migration-040 state it replaced (*history*).
+
+Migration 040: mounting used to copy the
 author's tree into the receiver's project and rewrite `project_id` on the way
 in; the feeder then had to re-preserve the local values on every incoming edit,
 so the two rewrites kept each other necessary. Both are gone: a mounted tree is
@@ -87,9 +96,9 @@ Consequences worth knowing:
   [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) every `persists`
   predicate reads "this peer is the document's home, or the document is in a
   persisted cache" (`MeshPeer.isOwnHome`, wrapped as `homeHere` in
-  `backend/src/mesh/index.ts`; it replaced `ownProject`). The one persisted
-  cache is a collab scene this server mounted (`isCollabScene`), so a
-  placed-object projection still stays replica-only. `isOwnHome` also answers
+  `backend/src/mesh/index.ts`; it replaced `ownProject`). Since phase 5 the
+  domain tables keep only documents whose home is this server; a cached
+  document under a share is written to `mesh_cache` instead (`cacheShareOf`). `isOwnHome` also answers
   true for a document whose home this peer can't find at all (*inferred*: a
   set that applies a child before its parent still persists the child).
 
