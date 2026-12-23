@@ -453,8 +453,8 @@ Duplicate, step 7 group box and step 8 Properties panel bullets). Duplicate i18n
 ## Element visibility and layer list
 
 Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
-9f1f57c5; branched from `feature/look-frames-idle-previews`), not yet merged into
-`dev`. Replaces the earlier idle-only setting (`config.idle`, `elementIdle.ts`,
+9f1f57c5; branched from `feature/look-frames-idle-previews`), merged into `dev` at
+`12af3b80`. Replaces the earlier idle-only setting (`config.idle`, `elementIdle.ts`,
 `useElementIdle`, "When idle" section, help anchor `#element-idle`), which was never
 released.
 
