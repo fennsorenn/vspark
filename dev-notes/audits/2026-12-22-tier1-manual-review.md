@@ -221,3 +221,31 @@ D1. **Mesh structure, in depth.** The user fears the mesh is losing the point of
     - `ValidateContext.tx` for checks that look up other documents;
     - all-or-nothing per deciding peer, not overall;
     - hooks whose side effects aren't undone when a write is refused afterwards.
+
+---
+
+# Round 4 (`bugfix/audit-r4`, on top of round 3; neither merged into dev yet)
+
+Full e2e: 170/171, the only failure the known off-air frame-rate flake (4.67 fps, limit 3).
+
+## Priority 1
+
+R13. **Tabs after a reconnect** (snapshot completeness, provisional; design review D1).
+   - A tab that was offline while a collaborator removed a mounted scene drops that scene
+     when it reconnects. Before, it kept it.
+   - After a collab author restarts, the collaborator's tabs drop the author's old runtime
+     state too, not just the collaborator's server.
+   - Watch for documents vanishing from an open tab after a reconnect when they should
+     have stayed (extends observation O1 to saved documents).
+
+## Priority 2
+
+R14. **Hidden layers in compose.**
+   - A hidden layer selected in the layer list shows its outline and handles again.
+   - Dragging inside its outline moves it, and the handles resize and rotate it.
+   - Clicking or dragging elsewhere in the preview skips it, as before.
+R15. **Spawn Clip warning.**
+   - A Spawn Clip node whose clip loops, with no timeout, shows a yellow warning on its
+     card with a `?` button to the help.
+   - It disappears once a timeout is set, a timeout is wired in, or the clip stops looping.
+   - With the clip wired in, the warning appears only once the node has received it.
