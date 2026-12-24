@@ -320,6 +320,51 @@ describe('peer: per-document reads', () => {
   });
 });
 
+describe('peer: grant changes on a live subscription', () => {
+  it('a new grant delivers what it covers without anyone writing to it', async () => {
+    const { a, b, nb, flush } = pair();
+    a.grants.grant(atRoot({ read: true }));
+    await b.subscribe(subNodes);
+    expect(nb.get('other')).toBeUndefined();
+    a.grants.grant({
+      grantee: 'B',
+      root: { rtype: 'node', id: 'other' },
+      types: ['node'],
+      rights: { read: true },
+    });
+    await flush();
+    expect(nb.get('other')?.label).toBe('Other');
+    expect(nb.get('kid')?.label).toBe('Kid'); // the first grant still serves
+  });
+
+  it('widening a grant from read to read and update lets the writer write', async () => {
+    const { a, b, na, nb, flush } = pair();
+    const id = a.grants.grant(atRoot({ read: true }));
+    await b.subscribe(subNodes);
+    expect((await nb.set('kid', 'label', 'K2').ack).status).toBe('rejected');
+    a.grants.revoke(id);
+    a.grants.grant(atRoot(RUCD));
+    await flush();
+    expect(nb.get('kid')?.label).toBe('Kid');
+    expect((await nb.set('kid', 'label', 'K3').ack).status).toBe('acked');
+    await flush();
+    expect(na.get('kid')?.label).toBe('K3');
+  });
+
+  it('moving a document out of the granted root is refused at once', async () => {
+    const { a, b, na, nb, flush } = pair();
+    a.grants.grant(atRoot(RUCD));
+    await b.subscribe(subNodes);
+    const started = Date.now();
+    const outcome = await nb.update('kid', { parentId: null }).ack;
+    expect(outcome.status).toBe('rejected');
+    expect(Date.now() - started).toBeLessThan(50); // not the 60 ms timeout
+    await flush();
+    expect(na.get('kid')?.parentId).toBe('root');
+    expect(nb.get('kid')?.parentId).toBe('root');
+  });
+});
+
 describe('peer: whole-document writes', () => {
   it('a whole upsert from a writer without update is refused', async () => {
     const { a, b, na, nb, flush } = pair();

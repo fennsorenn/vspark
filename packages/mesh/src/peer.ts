@@ -46,7 +46,7 @@ import {
   type WriteOutcome,
 } from './collection.js';
 import { deepEqual, flattenToLeaves, getPath, setPath } from './paths.js';
-import type { AppliedChange, DocState } from './replica.js';
+import type { AppliedChange, ApplyMeta, DocState } from './replica.js';
 import type { MeshTransport, PeerDirectory, PeerLink } from './transport.js';
 import type {
   AckMsg,
@@ -271,7 +271,22 @@ interface PendingAck {
   unplace?: boolean;
   /** Where a removed `id` sat before this write (see TombPlace). */
   preTomb?: TombPlace;
+  /** The write itself, to apply again if the decider's ack arrives after the
+   *  timeout already rolled it back (see handleLateAck). */
+  write: { op: DocOp; path?: string; data: unknown; meta: ApplyMeta };
 }
+
+/** A timed-out write kept for a while, in case its ack is late, not lost. */
+interface ExpiredAck {
+  col: AnyCollection;
+  id: string;
+  stamp: HLC;
+  write: PendingAck['write'];
+  timer: ReturnType<typeof setTimeout>;
+}
+
+/** How long, in ack timeouts, a timed-out write waits for a late ack. */
+const LATE_ACK_GRACE = 10;
 
 /** One `subscribe()` call: what the caller wants, served by every source
  *  that holds it (see `sourcesFor`). The set of sources follows the grants
@@ -312,6 +327,9 @@ interface OutSub {
 interface InSub {
   subId: string;
   sub: SubscriptionRequest;
+  /** The subscriber's grants when its last snapshot went out (see
+   *  `grantsKey`): a change sends a fresh one (revalidateInSubs). */
+  grants: string;
 }
 
 interface ClockState {
@@ -417,6 +435,7 @@ export class MeshPeer implements PeerCore {
     { to: string; key: string; timer: ReturnType<typeof setTimeout> }
   >();
   private readonly pendingAcks = new Map<string, PendingAck>();
+  private readonly expiredAcks = new Map<string, ExpiredAck>();
   private readonly statusObservers: ((s: MeshStatus) => void)[] = [];
   private readonly transports: MeshTransport[];
   /** Per-link clock-sync state (offset/rtt estimates + sampler timers). */
@@ -1560,6 +1579,8 @@ export class MeshPeer implements PeerCore {
     for (const t of this.transports) t.stop();
     for (const p of this.pendingAcks.values()) clearTimeout(p.timer);
     this.pendingAcks.clear();
+    for (const e of this.expiredAcks.values()) clearTimeout(e.timer);
+    this.expiredAcks.clear();
     for (const r of this.pendingRequests.values()) clearTimeout(r.timer);
     this.pendingRequests.clear();
     for (const peerId of [...this.clocks.keys()]) this.stopClockSync(peerId);
@@ -2786,6 +2807,7 @@ export class MeshPeer implements PeerCore {
         undoGroup,
         unplace: fresh,
         preTomb,
+        write: { op: w.op, path: w.path, data, meta },
       });
     });
     return { ack };
@@ -3521,7 +3543,57 @@ export class MeshPeer implements PeerCore {
       this.allows(grants, env.rtype, env.id, need);
     if (env.op === 'remove') return can('delete');
     if (env.op === 'upsert' && !exists) return can('create');
-    return can('update');
+    if (!can('update')) return false;
+    // A move takes the document somewhere else: there it needs create, as
+    // a new child would (so nobody moves a document out of the root they
+    // were granted, nor the root itself).
+    const to = this.movedTo(col, env);
+    return (
+      to === undefined ||
+      grants.some((g) =>
+        grantAllows(
+          g,
+          { rtype: env.rtype, id: env.id, parentId: to },
+          'create',
+          this.descFor(g)
+        )
+      )
+    );
+  }
+
+  /** The new parent of a write that moves an existing document: its id, or
+   *  null for top level. Undefined when the write leaves it where it is. */
+  private movedTo(
+    col: AnyCollection,
+    env: OpEnvelope
+  ): string | null | undefined {
+    const parentFn = col.cfg.parent;
+    if (!parentFn || env.op === 'remove') return undefined;
+    const current = col.replica.raw(env.id);
+    if (current === undefined) return undefined;
+    // The document as the write leaves it: replaced whole, one path set, or
+    // (a patch without a path) its partial merged leaf by leaf.
+    let after: unknown = current;
+    if (env.op === 'upsert' && !env.path) after = env.data;
+    else if (env.path) after = setPath(current, env.path, env.data);
+    else
+      for (const [path, value] of flattenToLeaves(env.data))
+        after = setPath(after, path, value);
+    // The parent each version declares: a shared root sits under its share
+    // document in the index, so the index is not what to compare against.
+    const parentOf = (doc: unknown): string | null | undefined => {
+      try {
+        const ref = parentFn(doc as never);
+        return ref ? ref.id : null;
+      } catch {
+        return undefined; // malformed: validation refuses it
+      }
+    };
+    const from = parentOf(current);
+    const to = parentOf(after);
+    return from === undefined || to === undefined || from === to
+      ? undefined
+      : to;
   }
 
   // --- subscriptions (incoming) ---------------------------------------------------------
@@ -3561,11 +3633,24 @@ export class MeshPeer implements PeerCore {
   }
 
   private admitSub(senderId: string, msg: SubscribeMsg): boolean {
-    if (!this.subCovered(this.grantsFor(senderId), msg.sub)) return false;
+    const grants = this.grantsFor(senderId);
+    if (!this.subCovered(grants, msg.sub)) return false;
     const list = this.inSubs.get(senderId) ?? [];
-    list.push({ subId: msg.subId, sub: msg.sub });
+    list.push({ subId: msg.subId, sub: msg.sub, grants: grantsKey(grants) });
     this.inSubs.set(senderId, list);
+    this.sendSnapshot(senderId, msg.subId, msg.sub);
+    return true;
+  }
 
+  /** The subscription's snapshot: what it matches here, egress filtering per
+   *  document on the way out. Sent when it is admitted, and again whenever
+   *  the subscriber's grants change (revalidateInSubs). */
+  private sendSnapshot(
+    senderId: string,
+    subId: string,
+    sub: SubscriptionRequest
+  ): void {
+    const msg = { subId, sub };
     const docs: SnapshotDoc[] = [];
     const tombstones: SnapshotTombstone[] = [];
     const complete = this.completeScopes();
@@ -3603,12 +3688,13 @@ export class MeshPeer implements PeerCore {
       complete,
       watermark: this.clock.tick(),
     });
-    return true;
   }
 
   private handleSubOk(senderId: string, msg: SubOkMsg): void {
     const entry = this.outSubs.get(msg.subId);
-    if (!entry || entry.peer !== senderId || entry.status === 'active') return;
+    // An active leg gets a snapshot again when our grants there changed (see
+    // revalidateInSubs): it reconciles the same way as the first one.
+    if (!entry || entry.peer !== senderId) return;
     clearTimeout(entry.timer);
     entry.status = 'active';
     this.unsettledLegs.delete(entry);
@@ -4103,7 +4189,7 @@ export class MeshPeer implements PeerCore {
       return;
     }
     const p = this.pendingAcks.get(msg.opId);
-    if (!p) return;
+    if (!p) return this.handleLateAck(senderId, msg);
     this.pendingAcks.delete(msg.opId);
     clearTimeout(p.timer);
 
@@ -4173,6 +4259,56 @@ export class MeshPeer implements PeerCore {
     this.pendingAcks.delete(opId);
     this.revertPending(p);
     p.resolve({ status: 'reverted' });
+    // The ack may only be late (a slow decider, a busy link): keep the write
+    // for a while so a late verdict still converges us (handleLateAck).
+    const timer = setTimeout(
+      () => this.expiredAcks.delete(opId),
+      (this.cfg.ackTimeoutMs ?? 4000) * LATE_ACK_GRACE
+    );
+    this.expiredAcks.set(opId, {
+      col: p.col,
+      id: p.id,
+      stamp: p.stamp,
+      write: p.write,
+      timer,
+    });
+  }
+
+  /**
+   * An ack for a write whose timeout already rolled it back. The caller was
+   * told `reverted`, but the replica still has to end up where the decider is:
+   * - acked: the decider stored our write, so apply it again under its
+   *   original stamp (per-field LWW keeps anything written on top since);
+   * - corrected / rejected: converge on the document the decider sent.
+   * The undo entry is not revived: its action is long closed.
+   */
+  private handleLateAck(senderId: string, msg: AckMsg): void {
+    const e = this.expiredAcks.get(msg.opId);
+    if (!e) return;
+    this.expiredAcks.delete(msg.opId);
+    clearTimeout(e.timer);
+    if (msg.status === 'acked') {
+      const change = e.col.applyOp(
+        e.write.op,
+        e.id,
+        e.write.path,
+        e.write.data,
+        e.stamp,
+        e.write.meta
+      );
+      if (change) this.safeTaps(e.col, change);
+      return;
+    }
+    if (msg.value === undefined || !msg.v) return;
+    const value = e.col.cfg.clockFields
+      ? this.localizeClocks(e.col, undefined, msg.value, senderId)
+      : msg.value;
+    this.clock.observe(msg.v);
+    const change = e.col.applyOp('upsert', e.id, undefined, value, msg.v, {
+      origin: senderId,
+      channel: e.col.retainedChannel ?? 'committed',
+    });
+    if (change) this.safeTaps(e.col, change);
   }
 
   /** Recency gate: roll back only if our write is still the newest on the doc
@@ -4255,9 +4391,21 @@ export class MeshPeer implements PeerCore {
       preRecipients ?? this.recipients(col, env.id, env.path, env.ch)
     );
     const hop = this.hopToward(decider);
-    if (hop) targets.add(hop);
+    if (hop) {
+      targets.add(hop);
+      this.towardDecider.set(env, hop);
+    }
     this.deliver(env, targets);
   }
+
+  /** A stamped write on its way to whoever decides it, and the hop it takes.
+   *  It was cleared against our grants before it applied (writeStamped). The
+   *  index has changed since, though: a write that moves the document out of
+   *  the granted root no longer passes the grant check in egress, and would
+   *  be dropped silently, so the writer would see it reverted after the ack
+   *  timeout, never the decider's verdict. Toward the decider it goes whole,
+   *  and the decider decides. */
+  private readonly towardDecider = new WeakMap<OpEnvelope, string>();
 
   /** Forward a remote env onward: to our other subscribers and, for a
    *  stamped write, on toward whoever decides it (`decider`, worked out
@@ -4278,7 +4426,10 @@ export class MeshPeer implements PeerCore {
     // A write whose home is elsewhere goes on toward it.
     if (env.v && decider !== undefined) {
       const hop = this.hopToward(decider, senderId);
-      if (hop) targets.add(hop);
+      if (hop) {
+        targets.add(hop);
+        this.towardDecider.set(env, hop);
+      }
     }
     targets.delete(senderId);
     targets.delete(env.origin);
@@ -4334,8 +4485,10 @@ export class MeshPeer implements PeerCore {
               peerId === this.upstream)
             ? msg
             : null;
-        // A write goes to whoever let us make it; everything else to those
-        // who may read the document.
+        // A write goes to whoever let us make it (or on toward whoever
+        // decides it, see towardDecider); everything else to those who may
+        // read the document.
+        if (this.towardDecider.get(msg) === peerId) return msg;
         if (this.grantorOfWrite(peerId, msg.rtype, msg.id)) return msg;
         return this.readable(peerId, msg.rtype, msg.id) ? msg : null;
       case 'tx': {
@@ -4522,12 +4675,23 @@ export class MeshPeer implements PeerCore {
     };
   }
 
+  /** Drop the subscriptions no grant covers any more, and send the others a
+   *  fresh snapshot when the subscriber's grants changed: a wider grant
+   *  brings documents nobody writes to, and nothing else would deliver them
+   *  (the subscriber forgets what it may no longer read itself, see
+   *  forgetUnreadable). */
   private revalidateInSubs(): void {
     for (const [peerId, subs] of [...this.inSubs]) {
       const grants = this.grantsFor(peerId);
+      const key = grantsKey(grants);
       const kept = subs.filter((s) => this.subCovered(grants, s.sub));
       if (kept.length) this.inSubs.set(peerId, kept);
       else this.inSubs.delete(peerId);
+      for (const s of kept) {
+        if (s.grants === key) continue;
+        s.grants = key;
+        this.sendSnapshot(peerId, s.subId, s.sub);
+      }
     }
   }
 
@@ -4580,6 +4744,11 @@ export function createMeshPeer(cfg: MeshPeerConfig): MeshPeer {
 /** Dedup window per origin, and how many origins are tracked. */
 const SEEN_WINDOW = 1024;
 const SEEN_ORIGINS = 4096;
+
+/** A participant's grants, compared to see whether they changed. */
+function grantsKey(grants: Grant[]): string {
+  return JSON.stringify(grants);
+}
 
 function done(o: WriteOutcome): WriteHandle {
   return { ack: Promise.resolve(o) };
