@@ -1,7 +1,8 @@
 # Plan: vspark on the standalone mesh
 
 > **Status:** in progress
-> Branches: vspark `feature/mesh-home-fixes` (step 1), mesh repo `feature/vspark-redesign` (step 2), vspark `feature/mesh-standalone` (step 3), mesh repo `feature/lazy-types` (step 4)
+> Branches: vspark `feature/mesh-home-fixes` (step 1), mesh repo `feature/vspark-redesign` (step 2), vspark `feature/mesh-standalone` (step 3), mesh repo `feature/lazy-types` (step 4), rpg_manager / volleyball `feature/mesh-0.3` (step 5)
+> Steps 1–4 done (2026-12-25); step 5 in progress in separate sessions.
 
 ## Goal
 
@@ -119,6 +120,12 @@ The standalone repo's residency, history and sibling code stay in git history.
 
 ### Step 4: per-type lazy loading (standalone repo)
 
+**Built** (2026-12-25) on the mesh repo's `feature/lazy-types`, with class models
+(`@model` / `@field` / `@parent`, optional instances); version 0.3.0. What was
+inferred while building is in the mesh repo's `dev-notes/plans/lazy-types.md`
+("As built"). vspark stays on 0.2.0 and keeps plain documents; it doesn't need
+lazy loading yet.
+
 **[decided]** design, user 2026-12-24:
 
 1. A per-type `lazy: true` in the model declaration makes the type a load boundary.
@@ -141,11 +148,15 @@ The standalone repo's residency, history and sibling code stay in git history.
 9. Only peers with a `load` callback act on `lazy`. On other peers, lazy data simply
    arrives through subscriptions, as caches already work.
 
-Open (inferred, to verify): documents might need no `home` field, because a peer only
-writes documents it holds, and the app's `load(id)` returns a document together with
-its path to the root.
+Settled while building: documents need no `home` field (every load brings the path to
+the root). Putting the home into ids was considered and skipped (user, 2026-12-25): it
+would only save a cached loader lookup per unknown id.
 
 ### Step 5: migrate the other consumers
 
-A separate session migrates rpg_manager and volleyball to the new API, including
-rpg_manager's residency moving to lazy types.
+Two local sessions (started 2026-12-25), one per repo, each on `feature/mesh-0.3` in its
+own worktree (`~/projects/rpg_manager-wt/mesh-0.3`, `~/projects/volleyball-mesh-wt/mesh-0.3`)
+with its plan in `dev-notes/plans/mesh-0.3-migration.md`. They target 0.3.0
+(rpg_manager's residency becomes lazy loading; volleyball's avatar transfer moves off the
+old `BlobStore`). The mesh repo's redesign merges into its `dev` only after both are
+migrated; until then `~/projects/mesh` stays on `dev` (c02a378).
