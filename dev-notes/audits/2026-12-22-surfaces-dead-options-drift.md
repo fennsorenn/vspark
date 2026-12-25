@@ -337,3 +337,19 @@ three round-3 decisions:
 
 The user chose to keep snapshot completeness although the mesh review session suggested
 holding it; the review may replace it.
+
+## Feature ideas for the next run (user, 2026-12-25)
+
+Ideas, not yet scoped or decided:
+- F1. Snapping: dragged elements snap to line up with other elements.
+- F2. Even spacing: a context-menu action that spaces the selected elements evenly.
+- F3. Remember collapse states (which panels or sections are open to be asked).
+- F4. Go through the theme again and replace the old frames baked into its
+  elements with the new frame system (frame looks).
+- F5. Shout out an incoming raider automatically. Raid event and shoutout action
+  both exist; the raid node doesn't hand out the raider's user id yet, which the
+  shoutout needs.
+
+Found while fixing stale docs (2026-12-25), not yet on the list: the graph editor polls
+`GET /api/signal/graphs/:id/node-states` about every 500 ms for live port values
+(`SignalGraphCanvas.tsx`), outside the mesh.
