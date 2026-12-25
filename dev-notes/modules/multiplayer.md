@@ -1,6 +1,6 @@
 # Multiplayer / Mesh
 
-> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@vspark/mesh` grants + subscriptions + the `control` channel. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
+> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@fennsorenn/mesh` grants + subscriptions + the `control` channel. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
 
 Peer-to-peer connectivity between vspark instances: server↔server WebRTC, a
 signaling relay for browser clients, object sharing over the mesh, a
@@ -31,7 +31,7 @@ Design context: [plans/multiplayer-phase5.md](../plans/multiplayer-phase5.md),
 | `shares.ts` | `shares` table DAO + `gatherObjectSnapshot` / `findOwningRoot`. |
 | `blobs.ts`, `blobTransfer.ts` | Content-addressed asset transfer (`BlobManager`, `_blob_*` rtypes) over any `MeshTransport` — symmetric across server and browser receivers. |
 | `manager.ts` | `MultiplayerManager` singleton — wires identity → rendezvous → meshes → sharing; accept policy; broadcasts `mp_*` WS events; dispatches inbound `_blob_*` from browsers into the owner's `BlobManager`. |
-| `frontend .../mesh/clientMesh.ts` | Browser-side WebRTC mesh participant; envelope send/sink (`sendEnvelope` / `onEnvelope` / `isConnected`). Legacy: carries only object-share and blob envelopes; the `@vspark/mesh` peer's direct links use `WebRtcTransport` instead (see [mesh.md → Direct links](mesh.md#direct-links-tabs)). Goes with mesh-sole-channel W7. |
+| `frontend .../mesh/clientMesh.ts` | Browser-side WebRTC mesh participant; envelope send/sink (`sendEnvelope` / `onEnvelope` / `isConnected`). Legacy: carries only object-share and blob envelopes; the `@fennsorenn/mesh` peer's direct links use `WebRtcTransport` instead (see [mesh.md → Direct links](mesh.md#direct-links-tabs)). Goes with mesh-sole-channel W7. |
 | `frontend .../mesh/blobReceiver.ts` | Browser-side mirror of the backend blob receiver — same `_blob_*` protocol, caches to object URLs. |
 | `frontend .../sync/shareDirect.ts` | Receiver-side consumption of `_share_*` over the direct edge (mirrors the WS `mp_shared_*` path); browser-side asset localization via `blobReceiver`. |
 
@@ -63,12 +63,12 @@ varies:
 
 - **co-located client↔own-server** → WebSocket (never WebRTC). A browser reaches
   its own backend over WS, so the frontend skips its own server id when dialing.
-- **server↔server** → `ServerMesh` WebRTC. Also carries `@vspark/mesh` binary
+- **server↔server** → `ServerMesh` WebRTC. Also carries `@fennsorenn/mesh` binary
   frames (blob chunks, see [mesh.md](mesh.md#blobs)) on the `doc` data channel:
   a frame is told apart from JSON as a Buffer whose first byte isn't `{`; sends
   are paced, and `ServerMeshTransport` forwards them as `'binaryFrame'`.
 - **client↔remote-browser** → browser-to-browser WebRTC (`clientMesh`, legacy
-  envelopes only). The `@vspark/mesh` peer has its own tab↔tab links
+  envelopes only). The `@fennsorenn/mesh` peer has its own tab↔tab links
   (`WebRtcTransport`), discovered through core `roster` messages and signaled
   through the mesh, not through `clientMeshRelay` or the `/ws` `mesh_roster`
   (mesh-store-surface step 4; see [mesh.md](mesh.md#direct-links-tabs)).
@@ -298,7 +298,7 @@ surviving `'*'` grant keeps a peer subscribed).
 ## Step D — Object-share document plane on the mesh — IMPLEMENTED
 
 The object-share **document plane** (placed shares: snapshot docs + live
-updates) rides `@vspark/mesh` grants + subscriptions; live-verified 8/8 with
+updates) rides `@fennsorenn/mesh` grants + subscriptions; live-verified 8/8 with
 two backends (see [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md)).
 Asset transfer, Phase-6 writes and streams stay on the legacy protocol for
 now; the offers are share documents since phase 5.
@@ -503,7 +503,7 @@ root. The author's own delete stays a real delete and reaches the mounted
 side. **Decided** (user, 2026-12-23, plan constraints): deleting the mount
 ends it; undo recreates it.
 
-How it is built since phase 5 (tests in `packages/mesh/test/shares.test.ts`,
+How it is built since phase 5 (tests in the mesh repo's `packages/mesh/test/shares.test.ts` and
 `packages/mesh/test/cacheRule.test.ts`, the backend mounts tests, the frontend
 mount-document tests and `e2e/tests-mp/collab.spec.ts`):
 

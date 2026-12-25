@@ -277,7 +277,7 @@ v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
   which reached every peer mounting the scene, switched on or not; fixed in
   `a7514a5c`.
 - Relies on the mesh fix that indexes unstored documents by the parent they carry
-  ([mesh.md](mesh.md#reads-synchronous-local-replica)).
+  (the `@fennsorenn/mesh` design doc, [Reads](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#reads-synchronous-local-replica)).
 - Tests: `packages/backend/test/media.collabSounds.test.ts`,
   `packages/backend/test/mesh.soundCueCollab.test.ts` (author → mounting server B
   with the switch on → B's tab, with pull-through; server C mounting the same
