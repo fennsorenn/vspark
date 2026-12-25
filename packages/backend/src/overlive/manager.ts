@@ -37,6 +37,12 @@ import { getDb } from '../db/index.js';
 import { logicManager } from '../logic/manager.js';
 import type { WSSync } from '../ws/index.js';
 import { publishStatus } from '../mesh/status.js';
+import {
+  ShoutoutQueue,
+  outcomeOfError,
+  type SendOutcome,
+  type ShoutoutOptions,
+} from './shoutoutQueue.js';
 
 /**
  * One accumulated chat message in the overlive chat ring-buffer. Mirrors the
@@ -125,6 +131,10 @@ export class OverliveManager {
    *  lives here (not in graph node state, which is per-instance + rebuilt on
    *  reconcile); `overlive_chat_feed` is a thin view over this buffer. */
   private readonly chatBuffers = new Map<string, ChatFeedItem[]>();
+  /** Shoutouts per account, with Twitch's limits (see shoutoutQueue.ts). */
+  private readonly shoutouts = new ShoutoutQueue({
+    send: (accountId, targetId) => this.trySendShoutout(accountId, targetId),
+  });
 
   constructor(private readonly ws?: WSSync) {}
 
@@ -267,6 +277,7 @@ export class OverliveManager {
   }
 
   async close(): Promise<void> {
+    this.shoutouts.close();
     for (const [id, entry] of this.projects) {
       try {
         await entry.kit.disconnect();
@@ -437,9 +448,53 @@ export class OverliveManager {
     await this.run(accountId, 'announce', (a) => a.sendAnnouncement(m, coerceColor(color)));
   }
 
+  /** A shoutout by broadcaster user id, sent once (`overlive_shoutout`).
+   *  Goes through the queue without waiting, so the queue knows about it. */
   async sendShoutout(accountId: string, toBroadcasterId: string): Promise<void> {
-    if (!toBroadcasterId) return;
-    await this.run(accountId, 'shoutout', (a) => a.sendShoutout(toBroadcasterId));
+    if (!accountId || !toBroadcasterId) return;
+    await this.shoutouts.shoutout(
+      accountId,
+      { id: toBroadcasterId, name: toBroadcasterId },
+      { queue: false }
+    );
+  }
+
+  /** A shoutout by channel name (`overlive_shoutout_user`, the Shoutout
+   *  action step): the name is looked up, then the queue decides when. */
+  async shoutoutUser(accountId: string, user: string, opts: ShoutoutOptions): Promise<void> {
+    const login = user.trim().replace(/^@/, '').toLowerCase();
+    if (!login) return;
+    const adapter = this.twitchAdapter(accountId, 'shoutout');
+    if (!adapter) return;
+    let found: { id: string; login: string; displayName: string } | null;
+    try {
+      found = await adapter.rest.getUser(login);
+    } catch (e) {
+      console.error(`[Overlive] shoutout: looking up ${login} failed:`, e);
+      return;
+    }
+    if (!found?.id) {
+      console.warn(`[Overlive] shoutout: no Twitch channel named ${login}`);
+      return;
+    }
+    await this.shoutouts.shoutout(
+      accountId,
+      { id: found.id, name: found.displayName || found.login },
+      opts
+    );
+  }
+
+  private async trySendShoutout(accountId: string, targetId: string): Promise<SendOutcome> {
+    const adapter = this.twitchAdapter(accountId, 'shoutout');
+    if (!adapter) return 'refused';
+    try {
+      await adapter.sendShoutout(targetId);
+      return 'sent';
+    } catch (e) {
+      const outcome = outcomeOfError(e);
+      if (outcome === 'refused') console.error(`[Overlive] shoutout failed for ${accountId}:`, e);
+      return outcome;
+    }
   }
 
   async updateChatColor(accountId: string, color: string): Promise<void> {
@@ -717,6 +772,9 @@ export class OverliveManager {
         event as ChatMessageEvent & { sourceInstanceId: string }
       );
     }
+
+    // Queued shoutouts end with the stream.
+    if (event.type === 'stream.offline') this.shoutouts.streamOffline(event.sourceInstanceId);
 
     const expectedKind = OVERLIVE_KIND_BY_EVENT[event.type];
     if (!expectedKind) return;

@@ -16,7 +16,7 @@ import {
 import { useTriggerNames } from '../../../mesh/names';
 import type { ActionRecord } from '../../../mesh/actions';
 import { HelpButton } from '../../../help/HelpButton';
-import { DraftText } from './draftInputs';
+import { DraftNumber, DraftText, SettingCheck } from './draftInputs';
 import { FieldEditor } from './FieldEditor';
 import { AccountField, Field, isObj, type OnSetting } from './fields';
 import { effectiveFields, type ResponseFieldValue } from './responseFields';
@@ -127,6 +127,39 @@ function ReplyStep({ settings, onSetting }: StepFormProps) {
   return <AccountField value={settings.account} onSetting={onSetting} />;
 }
 
+function ShoutoutStep({ settings, onSetting }: StepFormProps) {
+  const { t } = useTranslation('actions');
+  const queue = settings.queue !== false;
+  const maxWait = typeof settings.maxWait === 'number' ? settings.maxWait : 30;
+  return (
+    <div style={column}>
+      <Field label="" help={{ anchor: 'shoutout', tip: t('help.shoutout') }}>
+        <SettingCheck
+          className="vs-action-shoutout-queue"
+          checked={queue}
+          label={t('form.shoutoutQueue')}
+          onChange={(v) => onSetting('queue', v)}
+        />
+      </Field>
+      {queue && (
+        <Field
+          label={t('form.shoutoutMaxWait')}
+          hint={t('form.shoutoutMaxWaitHint')}
+        >
+          <DraftNumber
+            className="vs-action-shoutout-max-wait"
+            value={maxWait}
+            min={0}
+            step={5}
+            onCommit={(v) => onSetting('maxWait', v)}
+          />
+        </Field>
+      )}
+      <AccountField value={settings.account} onSetting={onSetting} />
+    </div>
+  );
+}
+
 function SendTriggerStep({ settings, trigger, onSetting }: StepFormProps) {
   const { t } = useTranslation('actions');
   const triggers = useTriggerNames();
@@ -222,6 +255,7 @@ export function StepForm(props: StepFormProps) {
   const type = str(props.settings.type);
   if (type === 'reply') return <ReplyStep {...props} />;
   if (type === 'send_trigger') return <SendTriggerStep {...props} />;
+  if (type === 'shoutout') return <ShoutoutStep {...props} />;
   const def = stepType(type);
   if (def?.form)
     return (

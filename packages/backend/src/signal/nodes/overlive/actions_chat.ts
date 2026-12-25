@@ -65,6 +65,49 @@ export class OverliveShoutout extends Node {
 }
 
 /**
+ * Give a channel, by name, a shoutout on `fire` (the Shoutout action step).
+ * `user` is a Twitch login, a leading `@` ignored. With `queue` on (default),
+ * a shoutout Twitch refuses as too soon waits for the next allowed time, at
+ * most `maxWait` minutes (0 = until the stream goes offline). Requires
+ * `moderator:manage:shoutouts`.
+ */
+@SignalNode({
+  label: 'Overlive Shoutout (by name)',
+  description:
+    'Sends a shoutout to a channel by name on fire; if Twitch says it is too soon, it can wait and try again.',
+  tags: ['overlive'],
+  color: '#9146ff',
+})
+export class OverliveShoutoutUser extends Node {
+  static readonly kind = 'overlive_shoutout_user';
+
+  @valueIn('account', 'Account') account!: () => unknown;
+  @valueIn('user', 'String') user!: () => string | undefined;
+  @valueIn('queue', 'Bool') queue!: () => boolean | undefined;
+  @valueIn('maxWait', 'Float') maxWait!: () => number | undefined;
+  @eventOut('done', 'Trigger') done!: Emitter<void>;
+
+  @eventIn('fire', 'Trigger')
+  onFire(): void {
+    const cfg = (this.config ?? {}) as {
+      account?: string;
+      user?: string;
+      queue?: boolean;
+      maxWait?: number;
+    };
+    const accountId = acct(this.account, cfg.account);
+    if (!accountId) return;
+    const user = (this.user() ?? cfg.user ?? '').trim();
+    if (!user) return;
+    const queue = this.queue() ?? cfg.queue ?? true;
+    const minutes = Number(this.maxWait() ?? cfg.maxWait ?? 30);
+    const maxWaitMs = Number.isFinite(minutes) && minutes > 0 ? minutes * 60_000 : 0;
+    void getOverliveManager().shoutoutUser(accountId, user, { queue, maxWaitMs });
+    this.done.emit(undefined);
+  }
+}
+
+/**
  * Set the broadcaster's own chat name color on `fire`. Named color or `#hex`
  * (hex requires Turbo/Prime). Requires `user:manage:chat_color`.
  */

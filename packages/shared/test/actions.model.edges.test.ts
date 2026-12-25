@@ -114,6 +114,7 @@ const FILLED_TRIGGERS: Record<string, Record<string, unknown>> = {
 const FILLED_STEPS: Record<string, Record<string, unknown>> = {
   reply: { template: '${user} hi', account: 'a' },
   send_trigger: { name: 'next' },
+  shoutout: { inputs: { user: '${args}' }, queue: false, maxWait: 10, account: 'a' },
   play_clip: { clipId: 'c1' },
   spawn_clip: { clipId: 'c1' },
   set_expression: { nodeId: 'n1', expression: 'happy', weight: 1 },
@@ -179,10 +180,11 @@ describe('every built-in step', () => {
             steps: [{ ...FILLED_STEPS[type], type }],
           })
         );
-      // A step alone: no trigger yet (built-ins have no default trigger).
+      // A step alone: its default trigger, else no trigger yet (nothing built).
       const s = settingsFromStep(type);
       expect(stepsOf(s.steps)).toHaveLength(1);
-      expect(graph(s).nodes).toEqual([]);
+      if (def.defaultTrigger) expectWired(s);
+      else expect(graph(s).nodes).toEqual([]);
     });
   }
 

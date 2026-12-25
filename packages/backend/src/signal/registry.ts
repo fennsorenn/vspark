@@ -103,7 +103,7 @@ import { SystemHotkey } from './nodes/system_hotkey.js';
 import { Cycle } from './nodes/cycle.js';
 import { SetExpression } from './nodes/set_expression.js';
 // Overlive outbound action nodes
-import { OverliveAnnounce, OverliveShoutout, OverliveChatColor } from './nodes/overlive/actions_chat.js';
+import { OverliveAnnounce, OverliveShoutout, OverliveShoutoutUser, OverliveChatColor } from './nodes/overlive/actions_chat.js';
 import {
   OverliveUpdateChannel,
   OverliveStreamMarker,
@@ -279,6 +279,7 @@ const ALL_NODE_CLASSES: SignalNodeClass[] = [
   // Overlive outbound action nodes
   OverliveAnnounce,
   OverliveShoutout,
+  OverliveShoutoutUser,
   OverliveChatColor,
   OverliveUpdateChannel,
   OverliveStreamMarker,

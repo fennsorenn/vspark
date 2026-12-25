@@ -203,6 +203,13 @@ A **Redemption** reacts when a viewer redeems one of your channel-point rewards.
   permission to manage redemptions and only works for rewards created by the
   same app.
 
+## Incoming raid {#raid}
+
+An **Incoming raid** starts the action when another channel raids yours. The
+raider is `${user}` (display name) and `${username}` (login), `${viewers}` is
+how many viewers came along. Use it with the [Shoutout](#shoutout) step to
+shout out every raider (preset **Raid shoutout**).
+
 ## Named trigger {#named_trigger}
 
 A **Named trigger** starts the action when a trigger with a given name is sent —
@@ -218,6 +225,26 @@ The **Reply in chat** step sends a chat message. The **Message** is an
 [input](#inputs) — write it with [placeholders](#placeholders) for what the
 trigger provides. Leave it empty to send nothing. **Account** picks who sends
 it (see [Account](#account)).
+
+## Shoutout {#shoutout}
+
+The **Shoutout** step gives a channel a Twitch shoutout. **Channel** is an
+[input](#inputs), `${username}` by default: the raider with an
+[Incoming raid](#raid), or for example `${args}` with a chat command like
+`!so somebody` (a leading `@` is ignored).
+
+Twitch allows one shoutout every 2 minutes, and the same channel once an hour,
+and only while you are live. With **If it is too soon, wait and try again** on
+(the default), a shoutout Twitch refuses as too soon waits and is sent as soon
+as it is allowed. Several waiting shoutouts go out one after another, and a
+channel that is already waiting is not added twice. They are dropped when your
+stream ends, or after **Wait at most** minutes (0: until the stream ends).
+Turned off, a shoutout that is too soon is skipped.
+
+vspark only knows about the shoutouts it sent itself. After one you gave by
+hand in chat, it tries again every 2 minutes until Twitch takes it. Waiting
+shoutouts are forgotten when vspark restarts. The account needs Twitch's
+permission to manage shoutouts.
 
 ## Send named trigger {#trigger}
 
@@ -250,6 +277,8 @@ depends on the trigger:
 | `${message}` | The trigger's text: everything after the command, the chat message, or the text entered with a redemption |
 | `${args}` | Everything after the command (chat command) |
 | `${reward}` | The reward's title (redemption) |
+| `${userId}` | The raider's Twitch user id (incoming raid) |
+| `${viewers}` | How many viewers came with the raid (incoming raid) |
 | `${combo}` | The count of a keyword combo |
 | `${count}` | The counter's value after counting (see [Counter](#counter)) — every action has it |
 | `${groups.…}` | A *named group* of a pattern, e.g. `${groups.quote}` for `(?<quote>…)` |

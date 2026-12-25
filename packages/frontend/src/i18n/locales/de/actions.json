@@ -17,7 +17,8 @@
     "behavior": "Verhalten ein- und ausschalten",
     "namedTrigger": "Welcher Auslöser diese Aktion startet",
     "add": "Wie du eine Aktion hinzufügst",
-    "steps": "Schritte: was die Aktion tut, der Reihe nach oder abwechselnd"
+    "steps": "Schritte: was die Aktion tut, der Reihe nach oder abwechselnd",
+    "shoutout": "Twitch begrenzt, wie oft du Shoutouts geben kannst"
   },
   "row": {
     "enabled": "Diese Aktion aktivieren / deaktivieren",
@@ -127,7 +128,10 @@
       "help": "So funktionieren Listen von Einträgen"
     },
     "counterPerUser": "Jeden Zuschauer einzeln zählen",
-    "counterPerUserHint": "Jeder Zuschauer hat einen eigenen Zähler; ${count} zeigt seinen."
+    "counterPerUserHint": "Jeder Zuschauer hat einen eigenen Zähler; ${count} zeigt seinen.",
+    "shoutoutQueue": "Wenn es zu früh ist, warten und erneut versuchen",
+    "shoutoutMaxWait": "Höchstens warten (Minuten)",
+    "shoutoutMaxWaitHint": "0: warten, bis der Stream endet."
   },
   "mode": {
     "single": "Einfach",
@@ -176,7 +180,10 @@
     "noStep": "Kein Schritt",
     "userCooldown": "⏱ {{s}} s pro Zuschauer",
     "counterPerUser": "# {{name}} pro Zuschauer",
-    "counterOwnPerUser": "# gezählt pro Zuschauer"
+    "counterOwnPerUser": "# gezählt pro Zuschauer",
+    "anyRaid": "jeder Raid",
+    "noShoutoutUser": "Kein Kanal",
+    "shoutoutQueued": "wartet, wenn zu früh"
   },
   "responses": {
     "play_clip": "Clip abspielen",
@@ -281,6 +288,10 @@
     "named_trigger": {
       "label": "Benannter Auslöser",
       "description": "Ein benannter Auslöser von einer anderen Aktion, einem Logik-Graphen, einem Widget oder einem Plugin."
+    },
+    "raid": {
+      "label": "Eingehender Raid",
+      "description": "Ein anderer Kanal raidet deinen. Liefert den Raider und wie viele Zuschauer mitkamen."
     }
   },
   "steps": {
@@ -318,6 +329,10 @@
     "send_trigger": {
       "label": "Benannten Auslöser senden",
       "description": "Einen benannten Auslöser senden, auf den andere Aktionen und Logik-Graphen reagieren können."
+    },
+    "shoutout": {
+      "label": "Shoutout",
+      "description": "Einem Kanal einen Twitch-Shoutout geben. Kann warten und es erneut versuchen, wenn der letzte zu kurz her ist."
     }
   },
   "presets": {
@@ -348,6 +363,10 @@
     "trigger_clip": {
       "label": "Auslöser-Clip",
       "description": "Ein benannter Auslöser, der einen Clip abspielt."
+    },
+    "raid_shoutout": {
+      "label": "Raid-Shoutout",
+      "description": "Wer dich raidet, bekommt einen Shoutout."
     }
   },
   "stepMode": {
@@ -355,7 +374,8 @@
     "cycle": "Einer pro Lauf, abwechselnd"
   },
   "input": {
-    "reply": "Nachricht"
+    "reply": "Nachricht",
+    "shoutoutUser": "Kanal"
   },
   "group": {
     "by": "Liste gruppieren",
