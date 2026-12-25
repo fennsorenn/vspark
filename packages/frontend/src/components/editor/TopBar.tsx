@@ -3,7 +3,8 @@ import { Mic, Settings, Volume2, VolumeX } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEditorStore } from '../../store/editorStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
-import { api, getConnectionStatus, getConnectionPeers } from '../../api/client';
+import { api } from '../../api/client';
+import { useConnectionsSeed } from '../../hooks/useConnectionsSeed';
 import { useTranslation } from 'react-i18next';
 import { MediaInputWindow } from '../MediaInputWindow';
 import { LearnedPreviewWindow } from '../LearnedPreviewWindow';
@@ -61,26 +62,10 @@ export function TopBar() {
   const mpConnectedIds = useConnectionsStore((s) => s.connectedIds);
   const mpNameById = useConnectionsStore((s) => s.nameById);
   const mpIncoming = useConnectionsStore((s) => s.incoming);
-  const setMpMeta = useConnectionsStore((s) => s.setMeta);
-  const setMpPeers = useConnectionsStore((s) => s.setPeers);
 
   // Seed multiplayer state so the button reflects connections without opening
   // the window (WS mp_* events keep it live afterwards).
-  useEffect(() => {
-    void getConnectionStatus()
-      .then((st) => {
-        setMpMeta({
-          enabled: st.enabled,
-          status: st.status,
-          identityPeerId: st.peerId,
-        });
-        if (st.enabled)
-          void getConnectionPeers()
-            .then(setMpPeers)
-            .catch(() => {});
-      })
-      .catch(() => {});
-  }, [setMpMeta, setMpPeers]);
+  useConnectionsSeed();
   const settingsOpen = useEditorStore((s) => s.settingsOpen);
   const openSettings = useEditorStore((s) => s.openSettings);
   // Badge on the settings button: plugin updates or a pending restart.

@@ -26,7 +26,7 @@
  * Without a mesh (unit tests that don't start one, early boot) every write is
  * a no-op and every read is `undefined`, logged once.
  */
-import type { Collection } from '@vspark/mesh';
+import type { Collection } from '@fennsorenn/mesh';
 import { getMeshCollection } from '../mesh/index.js';
 import {
   runtimeVariableCollection,
@@ -164,9 +164,7 @@ export function deleteVariablesInScope(scope: string): number {
  * a node can skip its own write by flagging it around the write. Returns an
  * unsubscribe; a no-op before the mesh is up.
  */
-export function onVariableChange(
-  cb: (ref: VariableRef) => void
-): () => void {
+export function onVariableChange(cb: (ref: VariableRef) => void): () => void {
   const c = collections();
   if (!c) return () => {};
   const handle = (change: { doc?: VariableDoc; id: string }) => {
@@ -179,7 +177,10 @@ export function onVariableChange(
     const ref = refFromId(change.id);
     if (ref) cb(ref);
   };
-  const offs = [c.persistent.observe('**', handle), c.runtime.observe('**', handle)];
+  const offs = [
+    c.persistent.observe('**', handle),
+    c.runtime.observe('**', handle),
+  ];
   return () => offs.forEach((off) => off());
 }
 

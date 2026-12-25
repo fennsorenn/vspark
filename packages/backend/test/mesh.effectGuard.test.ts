@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { guardClientNodeChild } from '../src/mesh/docGuards.js';
 
 /**
@@ -15,6 +15,9 @@ import { guardClientNodeChild } from '../src/mesh/docGuards.js';
  * Rejecting in `validate` NACKs the write and rolls the author's optimistic
  * copy back.
  */
+/** What the guard reads: the server's mesh store. */
+const store = () => getMeshPeer()!.store();
+
 describe('camera_effect client guard', () => {
   let app: Express;
   let nodeId: string;
@@ -59,26 +62,30 @@ describe('camera_effect client guard', () => {
     expect(list.body.data.map((e: { id: string }) => e.id)).toContain('e1');
   });
 
-  // The guard only runs for CLIENT-authored writes — a participant id carrying
-  // the client separator. A write issued here is the server's own, so the
+  // The guard only runs for CLIENT-authored writes this server decides — a
+  // participant id carrying the client separator. A write issued here is the server's own, so the
   // integration cases above deliberately do not exercise it; the rule is
   // covered directly instead.
   it('rejects an effect whose node this server does not have', () => {
     expect(() =>
-      guardClientNodeChild(effect({ nodeId: 'ghost' }), 'camera_effect')
+      guardClientNodeChild(
+        effect({ nodeId: 'ghost' }),
+        'camera_effect',
+        store()
+      )
     ).toThrow(/not found/);
   });
 
   it('rejects an effect with no owner at all', () => {
     const { nodeId: _drop, ...orphan } = effect();
-    expect(() => guardClientNodeChild(orphan, 'camera_effect')).toThrow(
-      /nodeId is required/
-    );
+    expect(() =>
+      guardClientNodeChild(orphan, 'camera_effect', store())
+    ).toThrow(/nodeId is required/);
   });
 
   it('passes a real node through unchanged', () => {
     const d = effect();
-    expect(guardClientNodeChild(d, 'camera_effect')).toEqual(d);
+    expect(guardClientNodeChild(d, 'camera_effect', store())).toEqual(d);
   });
 
   it('still serves the REST create path', async () => {

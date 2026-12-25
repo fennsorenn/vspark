@@ -6,7 +6,8 @@
  * several viewers every sound played several times. Now one place decides:
  *
  * - each viewer and audio page publishes a presence document
- *   ({@link ViewerPresenceDoc}, a mesh presence model: gone with its page);
+ *   ({@link ViewerPresenceDoc}) in its own home's tree: its server holds a
+ *   cache of that home, which goes when the link to the page drops;
  * - the project's audio settings ({@link AudioSettingsDoc}) pick a mode;
  * - the backend works out the route ({@link routeAudio}) and publishes it
  *   ({@link AudioRouteDoc}); a page plays only what the route gives it.
@@ -65,6 +66,13 @@ export interface ViewerPresenceDoc {
 
 export const viewerPresenceId = (participantId: string): string =>
   `vp:${participantId}`;
+
+/** The address of the page a presence id names (its home's id), or null
+ *  when `id` is not a presence id. */
+export const viewerPresenceHome = (id: string): string | null =>
+  id.startsWith('vp:') && id.length > 'vp:'.length
+    ? id.slice('vp:'.length)
+    : null;
 
 /** A project's audio settings (Settings → Audio). */
 export interface AudioSettingsDoc {

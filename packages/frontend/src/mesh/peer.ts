@@ -13,16 +13,18 @@
  */
 import {
   BlobObjectStore,
-  createMeshPeer,
   type Collection,
+  createMeshPeer,
+  makeClientParticipantId,
   type MeshPeer,
+  randomUUID,
+  SHARE_RTYPE,
   type UndoStatus,
   type UndoStep,
-} from '@vspark/mesh';
-import { WsBackendTransport } from '@vspark/mesh-transports/wsClient';
-import { WebRtcTransport } from '@vspark/mesh-transports/webrtc';
-import { makeClientParticipantId, randomUUID } from '@vspark/shared/sync';
-import { MODELS, TAB_MODELS } from '@vspark/shared/models';
+} from '@fennsorenn/mesh';
+import { WsBackendTransport } from '@fennsorenn/mesh-transports/wsClient';
+import { WebRtcTransport } from '@fennsorenn/mesh-transports/webrtc';
+import { MODELS, MODELS_VERSION, TAB_MODELS } from '@vspark/shared/models';
 
 type Dto = Record<string, unknown>;
 
@@ -36,8 +38,10 @@ export interface MeshHandles {
 }
 
 /** Document types this tab opens; their parents, channels and clock fields
- *  are declared once in `@vspark/shared/models`, shared with the backend. */
-const RTYPES = TAB_MODELS;
+ *  are declared once in `@vspark/shared/models`, shared with the backend.
+ *  Plus the mesh's built-in `share` documents: what other servers share with
+ *  ours ("Shared with you", mounts; see ./shares). */
+const RTYPES: readonly string[] = [...TAB_MODELS, SHARE_RTYPE];
 
 let _init: Promise<MeshHandles> | null = null;
 
@@ -233,6 +237,7 @@ async function doInit(): Promise<MeshHandles> {
   const peer = createMeshPeer({
     identity: { peerId: participantId },
     models: MODELS,
+    modelsVersion: MODELS_VERSION,
     blobStore,
     transports: [
       new WsBackendTransport({
@@ -254,7 +259,12 @@ async function doInit(): Promise<MeshHandles> {
       }),
       // Direct links (principle 8) to the tabs of servers ours shares with,
       // as our server reports them; set up through the mesh itself.
-      new WebRtcTransport({ iceServers: () => _iceServers }),
+      new WebRtcTransport({
+        iceServers: () => _iceServers,
+        // Decided (user, 2026-12-24): a failed direct link is retried at
+        // least every 10 s, not the package default of 60 s.
+        maxRedialMs: 10_000,
+      }),
     ],
   });
 
@@ -273,12 +283,7 @@ async function doInit(): Promise<MeshHandles> {
   // granted it — our server, and over a direct link the tabs of a server that
   // shared with ours — and renews it after a reconnect.
   for (const rtype of RTYPES) {
-    const sub = peer.subscribe({
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    const sub = peer.subscribe({ types: [rtype] });
     if (rtype === 'plugin') _pluginsSubscribed = sub.then(() => undefined);
   }
 

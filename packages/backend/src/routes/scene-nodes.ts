@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { assertSceneInstanceValid } from '../mesh/docGuards.js';
+import { contentRootOf } from '../mesh/mounts.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
 
 const router: ReturnType<typeof Router> = Router();
@@ -19,13 +20,57 @@ const router: ReturnType<typeof Router> = Router();
  *       200: { description: Array of scene_node rows }
  */
 router.get('/scenes/:sceneId/nodes', (req, res) => {
-  const data = getDb()
+  // A mount shows the scene it points at; a scene shared with us is cached in
+  // the mesh replica (and mesh_cache), not in scene_nodes, so its nodes are
+  // read from the replica (same row shape) — committed documents only, as a
+  // row would hold them: a live preview is not persisted state.
+  const peer = getMeshPeer();
+  const rootId = peer
+    ? contentRootOf(peer, req.params.sceneId)
+    : req.params.sceneId;
+  const db = getDb();
+  if (
+    peer &&
+    !db.prepare('SELECT 1 FROM scene_nodes WHERE id = ?').get(rootId)
+  ) {
+    const store = peer.store();
+    const data = peer
+      .collection<Record<string, unknown>>('scene_node')
+      .all()
+      .map((d) =>
+        store.get<Record<string, unknown>>('scene_node', d.id as string)
+      )
+      .filter(
+        (d): d is Record<string, unknown> =>
+          !!d && d.rootSceneNodeId === rootId && d.kind !== 'scene'
+      )
+      .map(nodeRowOf);
+    return res.json({ ok: true, data });
+  }
+  const data = db
     .prepare(
       "SELECT * FROM scene_nodes WHERE root_scene_node_id = ? AND kind != 'scene'"
     )
-    .all(req.params.sceneId);
+    .all(rootId);
   res.json({ ok: true, data });
 });
+
+/** A scene node document in the shape of its `scene_nodes` row. */
+function nodeRowOf(d: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: d.id,
+    project_id: d.projectId ?? null,
+    root_scene_node_id: d.rootSceneNodeId ?? null,
+    parent_id: d.parentId ?? null,
+    bone_attachment: d.boneAttachment ?? null,
+    name: d.name,
+    kind: d.kind,
+    file_path: d.filePath ?? null,
+    components: JSON.stringify(d.components ?? {}),
+    properties: JSON.stringify(d.properties ?? {}),
+    hidden: d.hidden ? 1 : 0,
+  };
+}
 
 /**
  * @openapi
@@ -64,13 +109,25 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
       },
     });
   const id = randomUUID();
-  const rootSceneNodeId = req.params.sceneId;
-  const db = getDb();
-  const sceneRow = db
-    .prepare(
-      "SELECT project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
-    )
-    .get(rootSceneNodeId) as { project_id: string } | undefined;
+  // A mount resolves to the scene it points at; that scene's root (ours, or
+  // cached from the server that shared it) names the project the node
+  // belongs to. The write goes through the mesh, which sends a node of a
+  // shared scene to its author to decide.
+  const peer = getMeshPeer();
+  const rootSceneNodeId = peer
+    ? contentRootOf(peer, req.params.sceneId)
+    : req.params.sceneId;
+  const rootDoc = peer
+    ?.collection<Record<string, unknown>>('scene_node')
+    .get(rootSceneNodeId);
+  const sceneRow =
+    rootDoc?.kind === 'scene' && typeof rootDoc.projectId === 'string'
+      ? { project_id: rootDoc.projectId }
+      : (getDb()
+          .prepare(
+            "SELECT project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
+          )
+          .get(rootSceneNodeId) as { project_id: string } | undefined);
   if (!sceneRow)
     return res.status(404).json({
       ok: false,
@@ -84,7 +141,8 @@ router.post('/scenes/:sceneId/nodes', async (req, res) => {
       assertSceneInstanceValid(
         rootSceneNodeId,
         sceneRow.project_id,
-        properties
+        properties,
+        getMeshPeer()!.store()
       );
     } catch (e) {
       return res.status(400).json({
@@ -203,6 +261,7 @@ router.put('/scene-nodes/:id', async (req, res) => {
  *       - { in: path, name: id, required: true, schema: { type: string } }
  *     responses:
  *       200: { description: Deleted; broadcast as node_removed over WebSocket }
+ *       403: { description: The deciding home refused the delete (e.g. the root of a scene shared with this server) }
  *       409: { description: The entity is a part of a composite (COMPOSITE_PART) — delete the composite or dissolve it first }
  */
 router.delete('/scene-nodes/:id', async (req, res) => {
@@ -225,7 +284,20 @@ router.delete('/scene-nodes/:id', async (req, res) => {
       ok: false,
       error: { status: 409, message: refused, code: 'COMPOSITE_PART' },
     });
-  await Promise.all(peer.removeTree(req.params.id).map((h) => h.ack));
+  const outcomes = await Promise.all(
+    peer.removeTree(req.params.id).map((h) => h.ack)
+  );
+  // Refused (e.g. the root of a scene another server shares with us: its
+  // grant never covers deleting it; a mount of it is what goes instead).
+  const refusal = outcomes.find((o) => o.status === 'rejected');
+  if (refusal) {
+    const reason = (refusal as { reason?: string }).reason;
+    const status = refusalStatus(reason);
+    return res.status(status === 409 ? 409 : 403).json({
+      ok: false,
+      error: { status: status === 409 ? 409 : 403, message: reason },
+    });
+  }
   res.json({ ok: true, data: {} });
 });
 

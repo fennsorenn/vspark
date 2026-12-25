@@ -249,8 +249,8 @@ Maintains a persistent WS connection to `/ws` (auto-selects `wss` on HTTPS). Aut
 Incoming message handlers:
 | Kind | Effect |
 |------|--------|
-| `vmc_pose` | Writes pose data into store for Viewport to consume |
-| `vmc_blendshapes` | Writes blendshape weights into store |
+| `vmc_pose` | Writes pose data into `vmcPoseStore.ts` (module-level maps, not Zustand) for Viewport to consume |
+| `vmc_blendshapes` | Writes blendshape weights into `vmcPoseStore.ts` |
 | `sync` (envelope) | Routed through `applyRemote` — currently only `scene_node` (node_added/updated/removed). Document rtypes are read from the mesh replica (see [mesh.md](mesh.md#the-replica-is-the-store)). |
 | `server_update` | Sets `updateAvailable` + `updateInfo` in store |
 
@@ -280,7 +280,7 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 **Material overrides (implemented)**: after VRM load and whenever `node.properties.materialOverrides` changes (effect keyed on `JSON.stringify` of the record; VRM-loaded signal is `vrmBonesByNode`), Viewport calls `applyMaterialOverrides(vrm, overrides)` from `components/editor/materialOverrides.ts` to switch each material between MToon and PBR and apply per-material param overrides. `disposeMaterialOverrides(vrm)` is called on VRM unload to free the lazily-built PBR materials. See [material-overrides.md](material-overrides.md).
 
 **Per-frame work** (`useFrame`):
-1. Read `vmc_pose` from store → apply quaternions to VRM bones
+1. Read the latest pose from `vmcPoseStore` (`getVmcPose`) → apply quaternions to VRM bones
 2. Apply expressions/blendshapes (see below)
 3. Advance clip animation via the **clock-anchored avatar driver** (`_resolveAvatarAnimation` + `_anchoredTime`): the mixer is stepped with `update(0)` and each action's `time` is driven from the active `scheduled_animation` entry (or the idle base loop) against the synced clock, so it never free-runs and stays in phase across clients. See [animation.md](animation.md).
 4. Simulate particles
@@ -321,6 +321,20 @@ React Three Fiber canvas. Responsible for the entire 3D scene.
 **Post-processing effects**: Applied per camera node's `cameraEffects` list. Each effect kind maps to a `@react-three/postprocessing` effect.
 
 **Particle system**: Emission and simulation handled entirely within Viewport via a custom particle buffer.
+
+### Default lighting and work light — `components/defaultLights.tsx`
+
+Implemented in commit `720da12a` (branch `feature/work-light-and-live-marker`, merged into `dev` at `796328d9`).
+
+- `DefaultLights` — ambient (0.4) + one directional light (0.8, from `[5, 10, 5]`, optional shadows). These are the lights the editor viewport used to add unconditionally.
+- `sceneHasLights(nodes, sceneId)` — true when the scene has a `light` node (same `rootSceneNodeId`) that isn't hidden.
+- `SceneDefaultLights({ sceneId, shadows, force })` — renders `DefaultLights` only while the scene has no shown lights of its own, or always with `force`. A separate component so node edits re-render it alone, not the canvas.
+
+Used in the editor `Viewport.tsx`, `pages/ViewerPage.tsx` and `CameraCanvas.tsx` (compose camera views had no default lights before). Before this, the editor always added the default lights on top of the scene's own lights, washing out coloured lights.
+
+**Work light**: store `workLightEnabled` / `setWorkLightEnabled` (persisted per browser in `localStorage` key `vspark.workLight`, default off). Toggle button `vs-work-light` in the viewport gizmo toolbar; passed as `force` to the editor's `SceneDefaultLights` only — it does not affect viewers or camera views. Help: `lighting#work-light`. Tests: `packages/frontend/test/liveMarkAndWorkLight.test.tsx`, e2e `e2e/tests/cov-work-light.spec.ts`.
+
+**Decided** (user, 2026-12-22): the default light is used only when the scene has no light elements, in the viewer as well as the editor; plus a work-light toggle in the editor.
 
 ### Render loop and frame budget — `components/frameBudget.tsx`
 
@@ -398,6 +412,7 @@ Second tab in the editor's left dock alongside Scene Graph (and Logic). `leftTab
 Inspector for the selected node. Sections:
 - **Transform**: position, rotation, scale with drag-to-adjust (ns-resize NumInput)
 - **Light**: type, color, intensity
+- **Live marker**: under each field a graph can override (transform, opacity, text, light colour/intensity), a `LiveMark` line shows the runtime value in use; the field keeps the saved value. See [runtime-overrides.md](runtime-overrides.md#read-paths).
 - **Camera**: fov, near, far
 - **Behaviors** (tab labelled "Behaviors"): per-kind config editors for VMC receiver, breathing, lipsync, tracking, manual_calibration; calibration wizard (head neutral, arm reach captures)
 - **Avatar**: VRM-node controls — content-addressed idle picker (`properties.animation.idle = { clipId, speed }`, speed only — offset + local pause/seek/stop transport were removed under the synced timeline; see [animation.md](animation.md)); **Default Expression** sliders; read-only **Morph Targets** list
@@ -516,6 +531,8 @@ colour inputs, with transparency.
 
 ### `signal/SignalGraphCanvas.tsx`
 Visual graph editor. Renders `SignalNodeCard` components connected by bezier edges. Node palette via `NodePalette`. Supports node drag, edge drawing, and live port value display (via `/api/signal/graphs/:id/node-states` polling).
+
+**Node card warnings** (`signal/nodeWarnings.tsx`): a per-kind registry of warning hooks; `SignalNodeCard` renders warning rows only for kinds that register one. To add one, add a hook for the kind to the `WARNERS` map; it returns `NodeWarning` rows (`key` under `signalGraph` `nodeWarnings.*`, en + de, and a `help` topic/anchor for the row's `HelpButton`). A wired input is judged by the last value the node received on it. First user: Spawn Clip's looping-clip-without-timeout warning — see [spawn.md](spawn.md). Test: `packages/frontend/test/nodeWarnings.test.tsx`.
 
 ## AI Assistant window — `components/editor/AssistantWindow.tsx`
 

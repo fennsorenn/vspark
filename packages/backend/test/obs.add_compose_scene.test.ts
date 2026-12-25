@@ -3,7 +3,7 @@
  * requester that keeps a tiny OBS model: inputs, scenes with items, canvas.
  */
 import { describe, it, expect } from 'vitest';
-import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS } from '@vspark/shared/models';
 import type { ObsCommandReply } from '@vspark/shared/types';
 import {
@@ -28,7 +28,9 @@ interface FakeInput {
 class FakeObs implements ObsRequester {
   calls: Array<{ type: string; data?: Record<string, unknown> }> = [];
   inputs: FakeInput[] = [];
-  scenes = new Map<string, Array<{ id: number; source: string }>>([['Main', []]]);
+  scenes = new Map<string, Array<{ id: number; source: string }>>([
+    ['Main', []],
+  ]);
   current = 'Main';
   canvas = { baseWidth: 1920, baseHeight: 1080 };
   kinds = ['browser_source', 'window_capture'];
@@ -51,12 +53,17 @@ class FakeObs implements ObsRequester {
           })),
         };
       case 'GetSceneList':
-        return { scenes: [...this.scenes.keys()].map((sceneName) => ({ sceneName })) };
+        return {
+          scenes: [...this.scenes.keys()].map((sceneName) => ({ sceneName })),
+        };
       case 'CreateScene':
         this.scenes.set(String(d.sceneName), []);
         return {};
       case 'GetCurrentProgramScene':
-        return { sceneName: this.current, currentProgramSceneName: this.current };
+        return {
+          sceneName: this.current,
+          currentProgramSceneName: this.current,
+        };
       case 'CreateInput': {
         this.inputs.push({
           inputName: String(d.inputName),
@@ -64,7 +71,9 @@ class FakeObs implements ObsRequester {
           settings: d.inputSettings as Record<string, unknown>,
         });
         const id = this.nextId++;
-        this.scenes.get(String(d.sceneName))!.push({ id, source: String(d.inputName) });
+        this.scenes
+          .get(String(d.sceneName))!
+          .push({ id, source: String(d.inputName) });
         return { sceneItemId: id };
       }
       case 'SetInputSettings': {
@@ -81,7 +90,9 @@ class FakeObs implements ObsRequester {
       }
       case 'CreateSceneItem': {
         const id = this.nextId++;
-        this.scenes.get(String(d.sceneName))!.push({ id, source: String(d.sourceName) });
+        this.scenes
+          .get(String(d.sceneName))!
+          .push({ id, source: String(d.sourceName) });
         return { sceneItemId: id };
       }
       case 'GetVideoSettings':
@@ -109,7 +120,12 @@ const scene = (over: Partial<ComposeSceneForObs> = {}): ComposeSceneForObs => ({
 });
 
 const ORIGIN = 'http://localhost:5173';
-const cmd = { action: 'add_compose_scene' as const, projectId: 'p1', composeSceneId: 'cs1', target: 'current' as const };
+const cmd = {
+  action: 'add_compose_scene' as const,
+  projectId: 'p1',
+  composeSceneId: 'cs1',
+  target: 'current' as const,
+};
 
 describe('addComposeSceneToObs', () => {
   it('adds a Browser Source to the current OBS scene', async () => {
@@ -171,7 +187,9 @@ describe('addComposeSceneToObs', () => {
       sceneName: '  Stream  ',
     });
     expect(r).toMatchObject({ ok: true, sceneName: 'Stream' });
-    expect(obs.scenes.get('Stream')).toEqual([{ id: 1, source: 'vspark – Main' }]);
+    expect(obs.scenes.get('Stream')).toEqual([
+      { id: 1, source: 'vspark – Main' },
+    ]);
 
     expect(
       await addComposeSceneToObs(obs, {
@@ -193,7 +211,11 @@ describe('addComposeSceneToObs', () => {
 
   it('reuses an existing source: adds it to another scene, refreshes it, never duplicates it', async () => {
     const obs = new FakeObs();
-    const args = { scene: scene(), viewerOrigin: ORIGIN, target: 'current' as const };
+    const args = {
+      scene: scene(),
+      viewerOrigin: ORIGIN,
+      target: 'current' as const,
+    };
     await addComposeSceneToObs(obs, args);
     obs.inputs[0].settings.url = 'http://stale';
 
@@ -210,7 +232,11 @@ describe('addComposeSceneToObs', () => {
     expect(obs.scenes.get('Main')).toHaveLength(1);
 
     // Another scene: a second scene item of the same source.
-    const r = await addComposeSceneToObs(obs, { ...args, target: 'new', sceneName: 'B' });
+    const r = await addComposeSceneToObs(obs, {
+      ...args,
+      target: 'new',
+      sceneName: 'B',
+    });
     expect(r).toMatchObject({ ok: true, sceneName: 'B', reused: true });
     expect(obs.inputs).toHaveLength(1);
     expect(obs.scenes.get('B')).toEqual([{ id: 2, source: 'vspark – Main' }]);
@@ -218,10 +244,22 @@ describe('addComposeSceneToObs', () => {
 
   it('refuses a same-named source of another kind', async () => {
     const obs = new FakeObs();
-    obs.inputs.push({ inputName: 'vspark – Main', inputKind: 'image_source', settings: {} });
+    obs.inputs.push({
+      inputName: 'vspark – Main',
+      inputKind: 'image_source',
+      settings: {},
+    });
     expect(
-      await addComposeSceneToObs(obs, { scene: scene(), viewerOrigin: ORIGIN, target: 'current' })
-    ).toMatchObject({ ok: false, error: 'source_name_taken', sourceName: 'vspark – Main' });
+      await addComposeSceneToObs(obs, {
+        scene: scene(),
+        viewerOrigin: ORIGIN,
+        target: 'current',
+      })
+    ).toMatchObject({
+      ok: false,
+      error: 'source_name_taken',
+      sourceName: 'vspark – Main',
+    });
     expect(obs.types()).not.toContain('CreateInput');
   });
 
@@ -232,7 +270,11 @@ describe('addComposeSceneToObs', () => {
       viewerOrigin: ORIGIN,
       target: 'current',
     });
-    expect(r).toMatchObject({ ok: true, mode: 'window', sourceName: 'vspark – Main (window)' });
+    expect(r).toMatchObject({
+      ok: true,
+      mode: 'window',
+      sourceName: 'vspark – Main (window)',
+    });
     expect(obs.inputs[0]).toEqual({
       inputName: 'vspark – Main (window)',
       inputKind: 'window_capture',
@@ -248,17 +290,32 @@ describe('addComposeSceneToObs', () => {
     const obs = new FakeObs();
     obs.kinds = ['browser_source', 'xcomposite_input'];
     const ws = scene({ config: { obsWindowCapture: true } });
-    await addComposeSceneToObs(obs, { scene: ws, viewerOrigin: ORIGIN, target: 'current' });
+    await addComposeSceneToObs(obs, {
+      scene: ws,
+      viewerOrigin: ORIGIN,
+      target: 'current',
+    });
     expect(obs.inputs[0]).toMatchObject({
       inputKind: 'xcomposite_input',
-      settings: { capture_window: '0\r\nvspark – Main\r\nvspark-output', show_cursor: false },
+      settings: {
+        capture_window: '0\r\nvspark – Main\r\nvspark-output',
+        show_cursor: false,
+      },
     });
 
     const mac = new FakeObs();
     mac.kinds = ['browser_source', 'screen_capture'];
     expect(
-      await addComposeSceneToObs(mac, { scene: ws, viewerOrigin: ORIGIN, target: 'current' })
-    ).toEqual({ ok: false, error: 'window_capture_unsupported', mode: 'window' });
+      await addComposeSceneToObs(mac, {
+        scene: ws,
+        viewerOrigin: ORIGIN,
+        target: 'current',
+      })
+    ).toEqual({
+      ok: false,
+      error: 'window_capture_unsupported',
+      mode: 'window',
+    });
     expect(mac.inputs).toEqual([]);
   });
 
@@ -266,21 +323,37 @@ describe('addComposeSceneToObs', () => {
     const obs = new FakeObs();
     obs.failOn = 'CreateInput';
     expect(
-      await addComposeSceneToObs(obs, { scene: scene(), viewerOrigin: ORIGIN, target: 'current' })
-    ).toEqual({ ok: false, error: 'obs_error', message: 'CreateInput broke', mode: 'browser' });
+      await addComposeSceneToObs(obs, {
+        scene: scene(),
+        viewerOrigin: ORIGIN,
+        target: 'current',
+      })
+    ).toEqual({
+      ok: false,
+      error: 'obs_error',
+      message: 'CreateInput broke',
+      mode: 'browser',
+    });
   });
 });
 
 describe('windowCaptureSettings', () => {
   it("encodes ':' and '#' in a Windows window string", () => {
-    expect(windowCaptureSettings('window_capture', 'vspark – A:B #1').window).toBe(
-      'vspark – A#3AB #221:Chrome_WidgetWin_1:electron.exe'
-    );
+    expect(
+      windowCaptureSettings('window_capture', 'vspark – A:B #1').window
+    ).toBe('vspark – A#3AB #221:Chrome_WidgetWin_1:electron.exe');
   });
 });
 
 describe('handleObsCommand', () => {
-  const doc = { id: 'cs1', projectId: 'p1', kind: 'compose_scene', name: 'Main', width: 1920, height: 1080 };
+  const doc = {
+    id: 'cs1',
+    projectId: 'p1',
+    kind: 'compose_scene',
+    name: 'Main',
+    width: 1920,
+    height: 1080,
+  };
   const deps = (client: ObsRequester | null) => ({
     clientFor: () => client,
     composeLayer: (id: string) => (id === 'cs1' ? doc : undefined),
@@ -289,15 +362,22 @@ describe('handleObsCommand', () => {
 
   it('needs the compose scene in that project, and a connection', async () => {
     const obs = new FakeObs();
-    expect(await handleObsCommand({ ...cmd, composeSceneId: 'x' }, deps(obs))).toEqual({
+    expect(
+      await handleObsCommand({ ...cmd, composeSceneId: 'x' }, deps(obs))
+    ).toEqual({
       ok: false,
       error: 'not_found',
     });
-    expect(await handleObsCommand({ ...cmd, projectId: 'p2' }, deps(obs))).toEqual({
+    expect(
+      await handleObsCommand({ ...cmd, projectId: 'p2' }, deps(obs))
+    ).toEqual({
       ok: false,
       error: 'not_found',
     });
-    expect(await handleObsCommand(cmd, deps(null))).toEqual({ ok: false, error: 'not_connected' });
+    expect(await handleObsCommand(cmd, deps(null))).toEqual({
+      ok: false,
+      error: 'not_connected',
+    });
     expect(await handleObsCommand(cmd, deps(obs))).toMatchObject({ ok: true });
   });
 });
@@ -305,8 +385,24 @@ describe('handleObsCommand', () => {
 describe('obs_command over the mesh', () => {
   it("a tab's request is answered by the server's handler", async () => {
     resetMeshObsCommands();
-    const server = createMeshPeer({ identity: { peerId: 'S' }, models: MODELS, transports: [] });
+    const server = createMeshPeer({
+      identity: { peerId: 'S' },
+      models: MODELS,
+      transports: [],
+    });
     initMeshObsCommands(server);
+    // The command hangs off its project, and the project off the server's
+    // home, where the server's grant to its tabs is rooted.
+    // (The backend grants its tabs read on projects with the bindings.)
+    server
+      .collection('project')
+      .create({ id: cmd.projectId, home: 'S', name: 'P' });
+    server.grants.grant({
+      grantee: 'S',
+      root: { rtype: 'home', id: 'S' },
+      types: ['project'],
+      rights: { read: true },
+    });
     const seen: unknown[] = [];
     setObsCommandHandler(async (c) => {
       seen.push(c);
@@ -314,14 +410,17 @@ describe('obs_command over the mesh', () => {
     });
     const lb = createLoopbackPair('S', 'S#t1');
     server.addTransport(lb.a);
-    const tab = createMeshPeer({ identity: { peerId: 'S#t1' }, models: MODELS, transports: [lb.b] });
-    const col = tab.collection<{ id: string }>('obs_command');
-    const sub = tab.subscribe({
-      entityRtype: 'obs_command',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+    const tab = createMeshPeer({
+      identity: { peerId: 'S#t1' },
+      models: MODELS,
+      transports: [lb.b],
     });
+    const col = tab.collection<{ id: string }>('obs_command');
+    // The tab holds the project too, as a real one does, so it places the
+    // command under the server's home before sending it.
+    tab.collection('project');
+    void tab.subscribe({ types: ['project'] });
+    const sub = tab.subscribe({ types: ['obs_command'] });
     const settle = async () => {
       for (let i = 0; i < 6; i++) {
         await lb.flush();
@@ -330,7 +429,11 @@ describe('obs_command over the mesh', () => {
     };
     await settle();
     await sub;
-    const pending = col.request('c1', { id: 'c1', ...cmd }, { to: 'S', timeoutMs: 1000 });
+    const pending = col.request(
+      'c1',
+      { id: 'c1', ...cmd },
+      { to: 'S', timeoutMs: 1000 }
+    );
     await settle();
     expect(await pending).toEqual({
       status: 'replied',

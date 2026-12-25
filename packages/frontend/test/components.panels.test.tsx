@@ -53,8 +53,8 @@ vi.mock('../src/store/connectionsStore', () => ({
     const state = {
       connectedIds: [] as string[],
       nameById: {} as Record<string, string>,
-      collabScenes: {} as Record<string, unknown>,
-      setCollabScenes: vi.fn(),
+      sharingScenes: {} as Record<string, string[]>,
+      setSharingScenes: vi.fn(),
     };
     return typeof selector === 'function' ? selector(state) : state;
   },
@@ -204,7 +204,7 @@ vi.mock('../src/components/editor/AssetThumb', () => ({
 // ── Panel imports (after all mocks) ──────────────────────────────────────────
 import { SceneGraph } from '../src/components/editor/SceneGraph';
 import { AssetManager } from '../src/components/editor/AssetManager';
-import { docsOf, seedEditor } from './helpers/mesh';
+import { docsOf, seedEditor, testPeer } from './helpers/mesh';
 
 // ── Shared state factories ────────────────────────────────────────────────────
 
@@ -347,6 +347,29 @@ describe('SceneGraph', () => {
     seedEditor({ scenes: [scene], activeSceneId: 'scene-1', nodes: [node] });
     const { container } = renderWithProviders(<SceneGraph />);
     expect(container.textContent).toContain('My Avatar');
+  });
+
+  it('does not list a spawned copy of a node', () => {
+    const scene = makeScene({ id: 'scene-1', name: 'Main Scene' });
+    const node = makeNode({ id: 'node-1', name: 'Spawn Template' });
+    seedEditor({ scenes: [scene], activeSceneId: 'scene-1', nodes: [node] });
+    testPeer()
+      .collection('spawn')
+      .put(
+        {
+          id: '__spawn:x',
+          kind: 'scene_node',
+          source: 'node-1',
+          clip: 'c1',
+          sceneId: 'scene-1',
+          overrides: { hidden: false },
+          startedAt: Date.now(),
+          endsAt: null,
+        },
+        { v: { t: 1, c: 0, n: 'seed' } }
+      );
+    const { container } = renderWithProviders(<SceneGraph />);
+    expect(container.textContent?.split('Spawn Template')).toHaveLength(2);
   });
 
   it('renders multiple seeded nodes', () => {

@@ -21,10 +21,6 @@ import { vi, beforeEach, afterEach, describe, it, expect } from 'vitest';
 // transitively imported subpaths cause issues without explicit stubs).
 vi.mock('@vspark/shared/sync', () => ({
   SYNC_MESSAGE_KIND: '__sync__',
-  compareHLC: () => 0,
-  makeClientParticipantId: (peerId: string, tabId: string) =>
-    `${peerId}#${tabId}`,
-  isClientParticipant: (id: string) => id.includes('#'),
 }));
 
 vi.mock('@vspark/shared/types', () => ({}));
@@ -104,7 +100,6 @@ vi.mock('../src/api/client', () => ({
     behaviors: [],
     cameraEffects: [],
   }),
-  getCollabScenes: vi.fn().mockResolvedValue([]),
   peerSubscribe: vi.fn().mockResolvedValue(undefined),
   getConnectionIdentity: vi.fn().mockResolvedValue({ peerId: 'server-peer-1' }),
 }));
@@ -186,10 +181,9 @@ const CONNECTIONS_INITIAL = {
   connectedIds: [],
   nameById: {},
   incoming: [],
-  offers: {},
   subscribed: {},
   meshConnected: [],
-  collabScenes: {},
+  sharingScenes: {},
   revision: 0,
 };
 
@@ -783,7 +777,7 @@ import { clientMesh } from '../src/mesh/clientMesh';
 import { getConnectionIdentity } from '../src/api/client';
 import { createElement } from 'react';
 import type React from 'react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { seedEditor, testPeer } from './helpers/mesh';
 
 describe('useClientMesh', () => {

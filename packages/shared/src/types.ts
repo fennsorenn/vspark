@@ -89,7 +89,8 @@ export interface MediaCommand {
  *  `ctx.media.play`). `action: 'stop'` stops the earlier cue named by `cueId`
  *  in every tab still playing it. */
 export interface SoundCue {
-  /** The project's id: one live slot per project. */
+  /** `soundCueId(projectId)`: one live slot per project. A collaborator's
+   *  copy is `<sceneId>:sound` (see `sceneId`). */
   id: string;
   projectId: string;
   /** Default `play`. */
@@ -110,7 +111,12 @@ export interface SoundCue {
   sceneId?: string;
 }
 
-/** A reference to bytes held on the mesh (`@vspark/mesh` blobs): documents
+/** The id of a project's sound cue slot. Not the project's own id: the cue
+ *  hangs off the project, and the mesh's containment index keys documents by
+ *  id across every type. */
+export const soundCueId = (projectId: string): string => `sc:${projectId}`;
+
+/** A reference to bytes held on the mesh (`@fennsorenn/mesh` blobs): documents
  *  carry this value, and a peer fetches the bytes by hash. */
 export interface BlobRefValue {
   /** sha256 of the bytes, lowercase hex. */
@@ -829,12 +835,17 @@ export type ProjectArchiveCommand =
       data: boolean;
       assets: boolean;
       secrets: boolean;
+      /** The receiving server's peer id (see the import variant). */
+      home?: string;
     }
   | {
       action: 'import';
       file: BlobRefValue;
       /** Where an asset pack's files go (ignored for a project file). */
       targetProjectId?: string;
+      /** The receiving server's peer id: the request hangs off its home
+       *  when it names no project. */
+      home?: string;
     };
 
 /** Why a `project_archive` request failed (`home:archive.error.*`). */
@@ -957,7 +968,9 @@ export interface PluginContributes {
 export interface PluginDoc {
   /** `${serverPeerId}:${pluginId}`. */
   id: string;
-  /** Localized names (`{ en, de, … }`). The only field remote peers read. */
+  /** Localized names (`{ en, de, … }`). Remote peers do not read this
+   *  document: they read the same names from the `plugin_name` document
+   *  ({@link PluginNameDoc}). */
   name: Record<string, string>;
   pluginId: string;
   server: string;
@@ -991,6 +1004,26 @@ export function splitPluginDocId(id: string): {
   return i < 0
     ? { server: '', pluginId: id }
     : { server: id.slice(0, i), pluginId: id.slice(i + 1) };
+}
+
+/** A `plugin_name` mesh document: a loaded plugin's localized names, split
+ *  off its `plugin` document so peers a server shares content with can read
+ *  the names (to say which plugin a node or object they cannot run needs)
+ *  without the rest. Written by the server that loaded the plugin, alongside
+ *  the `plugin` document. Id {@link pluginNameId}. */
+export interface PluginNameDoc {
+  id: string;
+  /** Peer id of the server that loaded the plugin. */
+  server: string;
+  pluginId: string;
+  /** Localized names (`{ en, de, … }`). */
+  name: Record<string, string>;
+}
+
+/** The id of a `plugin_name` document. It differs from the `plugin`
+ *  document's id because the containment index is keyed by id across types. */
+export function pluginNameId(server: string, pluginId: string): string {
+  return 'pn:' + server + ':' + pluginId;
 }
 
 /** A `plugin_account` mesh document. Tokens are not part of it. For an
@@ -1055,6 +1088,8 @@ export interface PluginProviderInfo {
  *  fields that name it. Id = `<pluginId>:<statusId>`. */
 export interface PluginStatusDoc {
   id: string;
+  /** The publishing server's peer id: the document hangs off its home. */
+  home: string;
   pluginId: string;
   statusId: string;
   state: 'missing' | 'busy' | 'ready' | 'error';
@@ -1078,6 +1113,8 @@ export interface PluginCommandReply {
  *  or both. Id = plugin id. */
 export interface PluginCatalogDoc {
   id: string;
+  /** The publishing server's peer id: the document hangs off its home. */
+  home: string;
   pluginId: string;
   name: Record<string, string>;
   description: Record<string, string>;
@@ -1183,6 +1220,14 @@ export type PluginCommand =
       locale?: string;
     }
   | { action: 'restart' };
+
+/** A `plugin_command` document as a tab sends it: the command, its request
+ *  id, and `home`, the receiving server's peer id (the request hangs off that
+ *  server's home). */
+export type PluginCommandRequest = PluginCommand & {
+  id: string;
+  home?: string;
+};
 
 /**
  * A request on the `theme_file` collection (control channel): pack a theme

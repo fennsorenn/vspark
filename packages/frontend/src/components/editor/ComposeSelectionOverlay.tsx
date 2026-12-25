@@ -17,6 +17,7 @@ import {
 import { layerFrame, layerParentFrame } from './composeHitTest';
 import { getSnapGuides, subscribeSnapGuides } from './composeSnap';
 import { useComposeLayers } from '../../mesh/compose';
+import { useEffectiveLayers } from './composeGeometry';
 
 interface ComposeSelectionOverlayProps {
   viewportRef: RefObject<HTMLElement>;
@@ -72,12 +73,11 @@ export function ComposeSelectionOverlay({
   scale,
 }: ComposeSelectionOverlayProps) {
   const setLiveLayer = useEditorStore((s) => s.setLiveLayer);
-  // Track this layer's active clip override so the chrome follows the same
-  // x/y/rotation the rendered layer uses (ComposeLayerStack applies it too).
-  const override = useEditorStore((s) => s.composeLayerOverrides[layer.id]);
-  // All layers, so the frame can be composed through this layer's ancestors
-  // (nested layers are positioned relative to their parent).
-  const composeLayers = useComposeLayers();
+  // All layers where they are shown (clip and graph overrides applied, as
+  // ComposeLayerStack renders them), so the chrome sits on the visible
+  // layer and its frame is composed through this layer's ancestors (nested
+  // layers are positioned relative to their parent).
+  const composeLayers = useEffectiveLayers(useComposeLayers());
   // The rest of a multi-selection: outlined, without handles, inside one
   // box around them all; a drag on the canvas moves them together
   // (multi-select step 7, composeLayerInteractions.startDragMany).
@@ -104,16 +104,6 @@ export function ComposeSelectionOverlay({
 
   if (!viewportRect) return null;
 
-  // The clip override (if any) drives x/y/rotation of the rendered layer; merge
-  // it so the selection frame sits exactly on the visible layer.
-  const effectiveLayer: ComposeLayerRecord = override
-    ? {
-        ...layer,
-        x: override.x ?? layer.x,
-        y: override.y ?? layer.y,
-        rotation: override.rotation ?? layer.rotation,
-      }
-    : layer;
   // This overlay renders INSIDE the scaled compose stage, so it works in the
   // stage's canonical pixel space; the stage's CSS transform scales the chrome
   // to screen. viewportRect is the on-screen (scaled) stage rect, so canonical
@@ -125,6 +115,7 @@ export function ComposeSelectionOverlay({
     height: viewportRect.height / s,
   };
   const byId = new Map(composeLayers.map((l) => [l.id, l] as const));
+  const effectiveLayer = byId.get(layer.id) ?? layer;
   const f = layerFrame(canonViewport, effectiveLayer, byId);
   // The frame of this layer's parent (or the viewport) — the basis for '%'
   // resize math and screen→local delta projection.

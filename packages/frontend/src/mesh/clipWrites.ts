@@ -31,7 +31,7 @@ import type {
   TrackClipEventRecord,
 } from '../api/client';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 const RTYPE = 'track_clip';
 const col = () => collectionOf(RTYPE);
 const subject = () => actionLabel(RTYPE);

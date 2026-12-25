@@ -9,6 +9,9 @@
 import { Router } from 'express';
 import { getIdentity } from '../multiplayer/identity.js';
 import { multiplayerManager } from '../multiplayer/manager.js';
+import { getMeshPeer, isHomeProject } from '../mesh/index.js';
+import { createSceneMount } from '../mesh/mounts.js';
+import { incompatibleReason } from '../mesh/incompatible.js';
 import { setCollabShareSounds } from '../multiplayer/collabScene.js';
 import {
   listKnownPeers,
@@ -56,6 +59,8 @@ router.get('/connections/peers', (_req, res) => {
     ...p,
     sessionGranted: hasActiveGrant(p.peerId),
     connected: multiplayerManager.isConnected(p.peerId),
+    // Connected, but the mesh refused the link: another vspark version.
+    incompatible: incompatibleReason(getMeshPeer(), p.peerId),
   }));
   res.json({ ok: true, data });
 });
@@ -305,16 +310,16 @@ router.put('/connections/collab/:sceneId/peers/:peerId/sounds', (req, res) => {
   });
 });
 
-/** Receiver: mount an offered collaborative scene into a local project. */
-router.post('/connections/collab/mount', (req, res) => {
-  if (!multiplayerManager.isEnabled)
+/** Receiver: mount a scene another server shares with us into one of our
+ *  projects: writes a mount document (a kind 'scene' scene node pointing at
+ *  the shared scene, mesh/mounts.ts). Works before the share has arrived;
+ *  the content follows once it has and the author is reachable. */
+router.post('/connections/collab/mount', async (req, res) => {
+  const peer = getMeshPeer();
+  if (!peer)
     return res.status(503).json({
       ok: false,
-      error: {
-        status: 503,
-        message: 'multiplayer is not enabled',
-        code: 'MULTIPLAYER_DISABLED',
-      },
+      error: { status: 503, message: 'store not ready', code: 'NOT_READY' },
     });
   const ownerPeerId = String(req.body?.ownerPeerId ?? '');
   const sceneId = String(req.body?.sceneId ?? '');
@@ -328,8 +333,29 @@ router.post('/connections/collab/mount', (req, res) => {
         code: 'VALIDATION_ERROR',
       },
     });
-  multiplayerManager.mountCollabScene(ownerPeerId, sceneId, projectId);
-  res.json({ ok: true, data: { ownerPeerId, sceneId, projectId } });
+  if (!isHomeProject(projectId))
+    return res.status(404).json({
+      ok: false,
+      error: { status: 404, message: 'project not found', code: 'NOT_FOUND' },
+    });
+  try {
+    const mountId = await createSceneMount(
+      peer,
+      ownerPeerId,
+      sceneId,
+      projectId
+    );
+    res.json({ ok: true, data: { mountId, ownerPeerId, sceneId, projectId } });
+  } catch (e) {
+    res.status(400).json({
+      ok: false,
+      error: {
+        status: 400,
+        message: e instanceof Error ? e.message : String(e),
+        code: 'MOUNT_REFUSED',
+      },
+    });
+  }
 });
 
 /** Owner: everything this server currently shares with others. */
@@ -343,14 +369,16 @@ router.post('/connections/objects/:objectId/unshare-all', (req, res) => {
   res.json({ ok: true, data: { objectId: req.params.objectId } });
 });
 
-/** Every collaborative-scene link (for the scene-graph chain badge). */
+/** The scenes this server shares for collaboration (author links, for the
+ *  scene-graph "sharing" badge). */
 router.get('/connections/collab-scenes', (_req, res) => {
   res.json({ ok: true, data: multiplayerManager.collabScenes() });
 });
 
-/** Receiver: subscribe / unsubscribe to a peer's shared object. `streams`
- *  (default true) controls whether this server also relays streams + assets
- *  over the legacy path — false when the tab holds a direct edge. */
+/** Receiver: subscribe / unsubscribe to a peer's shared object's streams and
+ *  assets over the legacy path (the documents follow the placed container,
+ *  a mount document). `streams` (default true): false when the tab holds a
+ *  direct edge, and then this does nothing. */
 router.post('/connections/peers/:peerId/subscribe', (req, res) => {
   const objectId = String(req.body?.objectId ?? '');
   const streams = req.body?.streams !== false;

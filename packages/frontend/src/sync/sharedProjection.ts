@@ -19,7 +19,8 @@
  */
 import { useEditorStore } from '../store/editorStore';
 import type { StageObject } from '../store/editorStore';
-import { compareHLC, type HLC, type SyncEnvelope } from '@vspark/shared/sync';
+import { compareHLC, type HLC } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 import { sceneNodesNow } from '../mesh/nodes';
 
 export const REMOTE_OBJECT_KIND = 'remote_object';

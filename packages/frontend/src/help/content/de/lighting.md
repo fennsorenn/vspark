@@ -12,7 +12,7 @@ Legt das physikalische Verhalten des Lichts fest.
 
 
 - **Point** — strahlt Licht von einem einzelnen Punkt in alle Richtungen aus, wie eine Glühbirne. Die Helligkeit nimmt mit der Entfernung ab. Standard.
-- **Directional** — wirft parallele Strahlen aus unendlicher Entfernung, wie Sonnenlicht. Jede Fläche im gleichen Winkel erhält dieselbe Intensität, unabhängig davon, wie weit sie vom Positionsmarker des Lichts entfernt ist. Die Position beeinflusst trotzdem die Schattenberechnung, da sie die Schattenkaamera-Platzierung bestimmt.
+- **Directional** — wirft parallele Strahlen aus unendlicher Entfernung, wie Sonnenlicht. Jede Fläche im gleichen Winkel erhält dieselbe Intensität, unabhängig davon, wie weit sie vom Positionsmarker des Lichts entfernt ist. Ausgerichtet wird es durch Drehen des Knotens; ein neues zeigt senkrecht nach unten. Die Position beeinflusst trotzdem die Schattenberechnung, da sie die Schattenkaamera-Platzierung bestimmt.
 - **Ambient** — fügt allen Flächen gleichmäßig eine konstante Grundhelligkeit aus allen Richtungen hinzu. Kann keine Schatten werfen. Verwende es, um zu verhindern, dass eine Szene vollständig dunkel wird.
 - **Spot** — strahlt einen Lichtkegel von einem Punkt aus, wie ein Bühnenstrahler. Die Ausrichtung wird durch Drehen des Knotens gesteuert.
 
@@ -32,4 +32,17 @@ Steuert, ob dieses Licht Schatten berechnet und auf die Szene wirft. Dieser Absc
 
 - **Kartengröße** — die Auflösung der Schattentextur in Pixeln (quadratisch). Optionen: 512, 1024 (Standard), 2048, 4096. Höhere Werte erzeugen schärfere Schattenkanten auf Kosten von GPU-Speicher. Für die meisten Stream-Anwendungsfälle ist 1024 ausreichend; verwende 2048, wenn Schattenkanten zu grob wirken.
 - **Versatz (Bias)** — ein kleiner Tiefenversatz beim Schatten-Lookup, um „Shadow Acne" (dunkle Wellenartefakte auf beleuchteten Flächen) zu reduzieren. Standard ist `-0,0005`. Bei Acne den Wert etwas negativer setzen (z. B. `-0,001`). Bei „Peter-Panning" (Schatten lösen sich von Objekten) den Wert näher an null verschieben.
-- **Schattenbereich** (nur Directional-Lichter) — die halbe Ausdehnung des orthografischen Schattenfrustums in Welteinheiten. Standard `10`. Alles innerhalb dieses Quadrats, zentriert auf das Ziel des Directional-Lichts, kann Schatten empfangen. Falls entfernte Objekte keinen Schatten haben, den Wert erhöhen; falls die Schattendetails grob wirken, den Wert verringern.
+- **Schattenbereich** (nur Directional-Lichter) — die halbe Ausdehnung des orthografischen Schattenfrustums in Welteinheiten. Standard `10`. Alles innerhalb dieses Quadrats, zentriert auf die Position des Lichts und in seine Richtung ausgerichtet, kann Schatten empfangen. Falls entfernte Objekte keinen Schatten haben, den Wert erhöhen; falls die Schattendetails grob wirken, den Wert verringern.
+
+## Standardlicht und Arbeitslicht {#work-light}
+
+Eine Szene ohne eigene Lichter bekommt ein Standardlicht – ein weiches
+Umgebungslicht und ein Licht von oben –, damit sie nie schwarz ist: im Editor,
+auf Viewer-Seiten und in Kameraansichten. Sobald die Szene ein Licht hat,
+beleuchten nur noch deine Lichter (und die Umgebungsbeleuchtung) sie.
+
+Die Glühbirnen-Schaltfläche unten in der 3D-Ansicht schaltet das
+**Arbeitslicht** ein: das Standardlicht zusätzlich zu deinen eigenen Lichtern,
+damit du beim Einrichten einer dunklen oder farbigen Szene etwas siehst. Es wirkt
+nur in der 3D-Ansicht des Editors – Viewer, Kameraansichten und dein Stream sehen
+es nie. Dieser Browser merkt sich die Einstellung.

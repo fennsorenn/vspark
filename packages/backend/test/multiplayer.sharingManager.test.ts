@@ -6,12 +6,11 @@
  * fakes/stubs. No DB, no sockets, no live mesh peer.
  *
  * Covered:
- *  - onPeerConnected / onPeerDisconnected
- *  - advertise / reAdvertiseAll (envelope structure)
+ *  - onPeerDisconnected
  *  - subscribe / unsubscribe (envelope sent; router.subscribe admission)
  *  - notifyUnshared (UNSHARED envelope sent)
  *  - revokeUnauthorized (evicts denied subscriptions + sends UNSHARED)
- *  - handleEnvelope ADVERTISE → broadcast mp_shares
+ *  - handleEnvelope ADVERTISE (an older peer's offer list) → ignored
  *  - handleEnvelope UNSHARED → broadcast mp_shared_unshared
  *  - handleStreamFrame → broadcast mp_shared_stream
  *  - handleEnvelope WRITE_NAK → broadcast mp_shared_write_nak
@@ -25,9 +24,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SharingManager } from '../src/multiplayer/sharing.js';
 import { BlobManager } from '../src/multiplayer/blobTransfer.js';
 import { MeshRouter } from '../src/sync/meshRouter.js';
+import type { Grant } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import type { MeshTransport } from '../src/multiplayer/transport.js';
-import type { Grant } from '@vspark/shared/sync';
 
 // ---------------------------------------------------------------------------
 // Fakes.
@@ -49,7 +48,10 @@ function makeTransport() {
 }
 
 function makeRouter(grants: Grant[] = []) {
-  return new MeshRouter(() => grants, () => false);
+  return new MeshRouter(
+    () => grants,
+    () => false
+  );
 }
 
 function makeBlobManager(transport: MeshTransport) {
@@ -68,7 +70,7 @@ function makeSm(grants: Grant[] = []) {
 }
 
 // ---------------------------------------------------------------------------
-// onPeerConnected / onPeerDisconnected.
+// onPeerDisconnected.
 // ---------------------------------------------------------------------------
 
 describe('SharingManager connect / disconnect', () => {
@@ -80,28 +82,6 @@ describe('SharingManager connect / disconnect', () => {
       payload: { peerId: 'peer-A' },
     });
   });
-
-  it('sendSnapshotTo relays nothing when no peers have advertised shares', () => {
-    const { sm } = makeSm();
-    const relayed: Broadcast[] = [];
-    sm.sendSnapshotTo((k, p) => relayed.push({ kind: k, payload: p }));
-    expect(relayed).toHaveLength(0);
-  });
-
-  it('sendSnapshotTo relays cached advertised shares to a new client', () => {
-    const { sm, broadcasts } = makeSm();
-    // Simulate receiving an ADVERTISE from peer-B.
-    sm.handleEnvelope('peer-B', {
-      rtype: '_share_advertise',
-      op: 'event',
-      key: '',
-      data: { shares: [{ objectId: 'obj-1', name: 'Obj', shareKind: 'object', canWrite: false }] },
-    });
-
-    const relayed: Broadcast[] = [];
-    sm.sendSnapshotTo((k, p) => relayed.push({ kind: k, payload: p }));
-    expect(relayed.some((b) => b.kind === 'mp_shares' && (b.payload as { peerId: string }).peerId === 'peer-B')).toBe(true);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -112,13 +92,22 @@ describe('SharingManager subscribe / unsubscribe', () => {
   it('subscribe sends a _share_subscribe envelope to the peer', () => {
     const { sm, sent } = makeSm();
     sm.subscribe('peer-C', 'node-X');
-    expect(sent.some((s) => s.participant === 'peer-C' && s.env.rtype === '_share_subscribe')).toBe(true);
+    expect(
+      sent.some(
+        (s) => s.participant === 'peer-C' && s.env.rtype === '_share_subscribe'
+      )
+    ).toBe(true);
   });
 
   it('unsubscribe sends a _share_unsubscribe envelope to the peer', () => {
     const { sm, sent } = makeSm();
     sm.unsubscribe('peer-C', 'node-X');
-    expect(sent.some((s) => s.participant === 'peer-C' && s.env.rtype === '_share_unsubscribe')).toBe(true);
+    expect(
+      sent.some(
+        (s) =>
+          s.participant === 'peer-C' && s.env.rtype === '_share_unsubscribe'
+      )
+    ).toBe(true);
   });
 });
 
@@ -127,43 +116,34 @@ describe('SharingManager subscribe / unsubscribe', () => {
 // ---------------------------------------------------------------------------
 
 describe('SharingManager notifyUnshared', () => {
-  it('sends a _share_unshared envelope and re-advertises', async () => {
-    // notifyUnshared re-advertises, which reads shares from the DB.
-    await (await import('./helpers/testDb.js')).resetDb();
+  it('sends a _share_unshared envelope', () => {
     const { sm, sent } = makeSm();
     sm.notifyUnshared('peer-D', 'node-Y');
     const unsharedEnvs = sent.filter(
       (s) => s.participant === 'peer-D' && s.env.rtype === '_share_unshared'
     );
     expect(unsharedEnvs.length).toBeGreaterThan(0);
-    expect((unsharedEnvs[0].env.data as Record<string, unknown>).objectId).toBe('node-Y');
+    expect((unsharedEnvs[0].env.data as Record<string, unknown>).objectId).toBe(
+      'node-Y'
+    );
   });
 });
 
 // ---------------------------------------------------------------------------
-// handleEnvelope ADVERTISE → mp_shares broadcast.
+// handleEnvelope ADVERTISE: offers are mesh grants now (share documents).
 // ---------------------------------------------------------------------------
 
 describe('SharingManager handleEnvelope ADVERTISE', () => {
-  it('broadcasts mp_shares with the received share list', () => {
-    const { sm, broadcasts } = makeSm();
-    const shares = [
-      { objectId: 'obj-A', shareKind: 'object', name: 'Obj A', canWrite: false },
-    ];
+  it("ignores an older peer's advertise: nothing reaches the tabs", () => {
+    const { sm, broadcasts, sent } = makeSm();
     sm.handleEnvelope('peer-E', {
       rtype: '_share_advertise',
       op: 'event',
       key: '',
-      data: { shares },
+      data: { shares: [{ objectId: 'obj-A', shareKind: 'object' }] },
     });
-    expect(
-      broadcasts.some(
-        (b) =>
-          b.kind === 'mp_shares' &&
-          (b.payload as { peerId: string }).peerId === 'peer-E' &&
-          (b.payload as { shares: unknown[] }).shares === shares
-      )
-    ).toBe(true);
+    expect(broadcasts).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });
 
@@ -185,7 +165,10 @@ describe('SharingManager handleEnvelope UNSHARED', () => {
       transport,
       (k, p) => broadcasts.push({ kind: k, payload: p }),
       new BlobManager(transport),
-      new MeshRouter(() => [], () => false)
+      new MeshRouter(
+        () => [],
+        () => false
+      )
     );
 
     sm.handleEnvelope('peer-F', {
@@ -258,8 +241,15 @@ describe('SharingManager handleStreamFrame', () => {
 
   it('ignores frames without rtype _share_stream', () => {
     const { sm, broadcasts } = makeSm();
-    sm.handleStreamFrame('peer-K', { rtype: '_other', objectId: 'x', kind: 'y', payload: {} });
-    expect(broadcasts.filter((b) => b.kind === 'mp_shared_stream')).toHaveLength(0);
+    sm.handleStreamFrame('peer-K', {
+      rtype: '_other',
+      objectId: 'x',
+      kind: 'y',
+      payload: {},
+    });
+    expect(
+      broadcasts.filter((b) => b.kind === 'mp_shared_stream')
+    ).toHaveLength(0);
   });
 });
 
@@ -282,5 +272,31 @@ describe('SharingManager relayWrite', () => {
     );
     expect(writeEnvs.length).toBeGreaterThan(0);
     expect((writeEnvs[0].env.data as { env: SyncEnvelope }).env).toBe(inner);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// handleEnvelope UNSHARED: relayed to the tabs. The document plane follows
+// the owner's revoked mesh grants (the share document and the cached copy go,
+// mesh.mounts.test.ts), so the legacy message touches nothing else.
+// ---------------------------------------------------------------------------
+
+describe('SharingManager handleEnvelope UNSHARED', () => {
+  it('relays mp_shared_unshared and sends nothing back', () => {
+    const { sm, sent, broadcasts } = makeSm();
+    sm.handleEnvelope('AUTHOR', {
+      rtype: '_share_unshared',
+      op: 'event',
+      key: 'shared-scene',
+      data: { objectId: 'shared-scene' },
+    });
+    expect(
+      broadcasts.some(
+        (b) =>
+          b.kind === 'mp_shared_unshared' &&
+          (b.payload as { objectId: string }).objectId === 'shared-scene'
+      )
+    ).toBe(true);
+    expect(sent).toEqual([]);
   });
 });

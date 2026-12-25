@@ -48,6 +48,7 @@ import {
 import { startClipLifecycle } from './track_clips/lifecycle.js';
 import { startMediaEvents } from './track_clips/mediaEvents.js';
 import { startAutoplayAnchor } from './media_control/autoplay.js';
+import { persistToDocument } from './runtime_overrides/persist.js';
 import { runtimeOverrideManager } from './runtime_overrides/manager.js';
 import { dataChannelManager } from './data_channels/manager.js';
 import { spawnManager } from './spawn/manager.js';
@@ -68,6 +69,7 @@ import { initMeshStreams } from './mesh/streams.js';
 import { initMeshAssets } from './mesh/assets.js';
 import { pruneExpiredGrants } from './multiplayer/peers.js';
 import { multiplayerManager } from './multiplayer/manager.js';
+import { watchIncompatiblePeers } from './mesh/incompatible.js';
 import { resolveRendezvousUrl } from './multiplayer/config.js';
 import { clientMeshRelay } from './multiplayer/clientMeshRelay.js';
 import { createMcpHttpRouter } from './mcp/http.js';
@@ -169,6 +171,9 @@ async function start() {
     const mp = getMeshPeer();
     if (mp) {
       initMeshStreams(mp, (kind, payload) => wsSync.broadcast(kind, payload));
+      watchIncompatiblePeers(mp, (kind, payload) =>
+        wsSync.broadcast(kind, payload)
+      );
       const sceneNodes = getMeshCollection('scene_node');
       if (sceneNodes) initMeshAssets(mp, sceneNodes);
     }
@@ -288,11 +293,6 @@ async function start() {
   initPoseBroadcast(wsSync);
   initBlendshapesBroadcast(wsSync);
   initIkBroadcast(wsSync);
-  // Mirror runtime WS broadcasts (Set Data, overrides, spawn, media) to collab
-  // peers — the relay filters by kind.
-  wsSync.setCollabRelay((kind, payload) =>
-    multiplayerManager.relayCollabRuntime(kind, payload)
-  );
   // Forward shared avatars' live pose/blendshapes/IK to subscriber peers.
   broadcastBus.setStreamForwarder((kind, nodeId, payload) =>
     multiplayerManager.forwardStream(kind, nodeId, payload)
@@ -355,24 +355,26 @@ async function start() {
   startAutoplayAnchor();
 
   // Runtime override bus — graph-driven, parallel to track-clip overrides.
-  // The persist hook is left unset until set_*_param nodes land in Phase 1.5;
-  // until then, `persist: true` falls through to a log + no-op.
-  // See dev-notes/modules/runtime-overrides.md.
+  // A set-param node's `persist` saves into the entity's document instead
+  // (runtime_overrides/persist.ts). See dev-notes/modules/runtime-overrides.md.
   // Overrides fan out as retained mesh documents — one write reaches local
   // tabs, collab peers and object-share subscribers, so there is no forwarder
   // to install and no /ws broadcast to make.
-  runtimeOverrideManager.init(null);
+  runtimeOverrideManager.init(persistToDocument);
 
   // Data-channel bus — generic graph→frontend publish surface (set_data node →
   // feed/template compose layer). Sibling of the override bus, and like it
   // needs no wiring: each published field is a retained mesh document, so one
   // write reaches local tabs, collab peers and object-share subscribers.
   // See dev-notes/modules/data-channels.md.
+  // `init` taps removals of nodes and layers: a field it published into a
+  // mounted scene's entity (a writer-tree patch) ends with that entity.
+  dataChannelManager.init();
 
-  // Spawn manager — ephemeral clip-clone spawning. Subscribes to playback
-  // completion events so it can tear down tmp entities on clip end.
+  // Spawn manager — spawned copies as runtime `spawn` documents. Ends them at
+  // their end time (the clip lifecycle's sweep) and when their source goes.
   // See dev-notes/modules/spawn.md.
-  spawnManager.init(wsSync);
+  spawnManager.init();
 
   // Standalone project graphs — start every persisted-enabled graph on boot.
   // See dev-notes/modules/project-graphs.md.
@@ -526,10 +528,6 @@ async function start() {
         SYNC_MESSAGE_KIND,
         env as unknown as Record<string, unknown>
       )
-    );
-    // Replay share offers so a tab that opens after a grant still sees them.
-    multiplayerManager.sendSharingSnapshotTo((kind, payload) =>
-      wsSync.sendTo(ws, kind, payload)
     );
   });
 

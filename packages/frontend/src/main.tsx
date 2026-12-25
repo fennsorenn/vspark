@@ -1,9 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import App from './App';
 import i18n from './i18n';
 import { initMeshPeer, pluginsSubscribed } from './mesh/peer';
+import { watchStaleTab } from './mesh/staleTab';
 import { startPreviewSmoothing } from './previewSmoother';
 import { loadPlugins } from './plugins/loader';
 import type { PluginDoc } from '@vspark/shared/types';
@@ -20,6 +21,9 @@ async function boot(): Promise<void> {
   for (;;) {
     try {
       const { peer, serverPeerId, collections } = await initMeshPeer();
+      // A server of another version refuses the link: say so (also while the
+      // boot below waits for subscriptions that will never answer).
+      watchStaleTab(peer, serverPeerId);
       // Plugin kinds / response types / composites must be registered before
       // the first render reads the registries. Failures are logged, not fatal.
       const plugins = collections.plugin!;

@@ -29,7 +29,8 @@ export function isProjectActive(projectId: string): boolean {
   return !!row && row.active !== 0;
 }
 
-/** The user's projects that are switched on (not peer-owned ones). */
+/** The user's projects that are switched on. (The owner_peer_id filter is
+ *  historical: peer-owned rows, migration 040, are gone since 076.) */
 export function activeProjectIds(): string[] {
   return (
     getDb()

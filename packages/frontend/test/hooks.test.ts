@@ -24,7 +24,6 @@ import { vi, beforeEach, afterEach, describe, it, expect } from 'vitest';
 // Stub @vspark/shared subpaths that vitest can't resolve without vite.config aliases.
 vi.mock('@vspark/shared/sync', () => ({
   SYNC_MESSAGE_KIND: '__sync__',
-  compareHLC: () => 0,
 }));
 
 vi.mock('@vspark/shared/types', () => ({}));
@@ -83,9 +82,7 @@ vi.mock('../src/store/connectionsStore', () => {
         setStatus: vi.fn(),
         setConnected: vi.fn(),
         bumpRevision: vi.fn(),
-        setCollabScenes: vi.fn(),
         addIncoming: vi.fn(),
-        setOffers: vi.fn(),
         setSubscribed: vi.fn(),
         clearPeerSharing: vi.fn(),
       }),
@@ -109,7 +106,6 @@ vi.mock('../src/api/client', async (importOriginal) => ({
     behaviors: [],
     cameraEffects: [],
   }),
-  getCollabScenes: vi.fn().mockResolvedValue([]),
 }));
 
 // ── Now import real modules ──

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer, seedEditor } from './helpers/mesh';
 import { useBehaviorOptions } from '../src/components/editor/actions/FieldEditor';
 

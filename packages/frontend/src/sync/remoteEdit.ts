@@ -12,7 +12,7 @@
 import type { StageObject } from '../store/editorStore';
 import { canWriteObject } from '../store/connectionsStore';
 import { setRemoteWriteRouter } from '../api/client';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import {
   owningProjectionRoot,

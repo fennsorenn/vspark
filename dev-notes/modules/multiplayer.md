@@ -1,6 +1,6 @@
 # Multiplayer / Mesh
 
-> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@vspark/mesh` grants + subscriptions + the `control` channel. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol is now only `_collab_subscribe`/`_collab_snapshot`. Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier and the offer/advertise UI remain on the legacy protocol.
+> **WIP: REST/frontend bindings.** Collab-scene LIVE OPS + RECONCILE, object-share document plane (steps A–D), and all collab live-ops (pose/blendshape/IK/drag-preview streams, clip playback controls, runtime events) have moved onto `@fennsorenn/mesh` grants + subscriptions + the `control` channel. `_collab_stream`, `_collab_playback`, and `_collab_runtime` and their forwarding helpers are deleted; the legacy collab protocol was then only `_collab_subscribe`/`_collab_snapshot`, and phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) removes those too (mounts are documents, see [Collab mount flow](#collab-mount-flow)). Mid-session mesh asset transfer is DONE: mesh doc arrivals with unresolvable file paths trigger `_blob_meta` + `_blob_*` fetch via `mesh/assets.ts` (see below). See [mesh.md](mesh.md) and [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md). Remaining work: REST mutation routes writing through the mesh store, frontend store migration to mesh-react bindings. Phase-6 write tier remains on the legacy protocol; since phase 5 of the home-tree plan "Shared with you" lists the mesh's share documents instead of the advertised offers.
 
 Peer-to-peer connectivity between vspark instances: server↔server WebRTC, a
 signaling relay for browser clients, object sharing over the mesh, a
@@ -31,7 +31,7 @@ Design context: [plans/multiplayer-phase5.md](../plans/multiplayer-phase5.md),
 | `shares.ts` | `shares` table DAO + `gatherObjectSnapshot` / `findOwningRoot`. |
 | `blobs.ts`, `blobTransfer.ts` | Content-addressed asset transfer (`BlobManager`, `_blob_*` rtypes) over any `MeshTransport` — symmetric across server and browser receivers. |
 | `manager.ts` | `MultiplayerManager` singleton — wires identity → rendezvous → meshes → sharing; accept policy; broadcasts `mp_*` WS events; dispatches inbound `_blob_*` from browsers into the owner's `BlobManager`. |
-| `frontend .../mesh/clientMesh.ts` | Browser-side WebRTC mesh participant; envelope send/sink (`sendEnvelope` / `onEnvelope` / `isConnected`). Legacy: carries only object-share and blob envelopes; the `@vspark/mesh` peer's direct links use `WebRtcTransport` instead (see [mesh.md → Direct links](mesh.md#direct-links-tabs)). Goes with mesh-sole-channel W7. |
+| `frontend .../mesh/clientMesh.ts` | Browser-side WebRTC mesh participant; envelope send/sink (`sendEnvelope` / `onEnvelope` / `isConnected`). Legacy: carries only object-share and blob envelopes; the `@fennsorenn/mesh` peer's direct links use `WebRtcTransport` instead (see [mesh.md → Direct links](mesh.md#direct-links-tabs)). Goes with mesh-sole-channel W7. |
 | `frontend .../mesh/blobReceiver.ts` | Browser-side mirror of the backend blob receiver — same `_blob_*` protocol, caches to object URLs. |
 | `frontend .../sync/shareDirect.ts` | Receiver-side consumption of `_share_*` over the direct edge (mirrors the WS `mp_shared_*` path); browser-side asset localization via `blobReceiver`. |
 
@@ -63,12 +63,12 @@ varies:
 
 - **co-located client↔own-server** → WebSocket (never WebRTC). A browser reaches
   its own backend over WS, so the frontend skips its own server id when dialing.
-- **server↔server** → `ServerMesh` WebRTC. Also carries `@vspark/mesh` binary
+- **server↔server** → `ServerMesh` WebRTC. Also carries `@fennsorenn/mesh` binary
   frames (blob chunks, see [mesh.md](mesh.md#blobs)) on the `doc` data channel:
   a frame is told apart from JSON as a Buffer whose first byte isn't `{`; sends
   are paced, and `ServerMeshTransport` forwards them as `'binaryFrame'`.
 - **client↔remote-browser** → browser-to-browser WebRTC (`clientMesh`, legacy
-  envelopes only). The `@vspark/mesh` peer has its own tab↔tab links
+  envelopes only). The `@fennsorenn/mesh` peer has its own tab↔tab links
   (`WebRtcTransport`), discovered through core `roster` messages and signaled
   through the mesh, not through `clientMeshRelay` or the `/ws` `mesh_roster`
   (mesh-store-surface step 4; see [mesh.md](mesh.md#direct-links-tabs)).
@@ -161,16 +161,56 @@ participants (`serverId#tab`) go over `BrowserPeerMesh`, servers over
 read-only ephemeral projection: the receiver holds a container node and the
 owner's subtree renders under it, dropped and restocked on (re)subscribe
 (`sync/sharedProjection.ts`). A collab scene is a real, persisted, **co-edited**
-scene in each peer's project, backed by an RUCD grant from the author (one way
+scene in each peer's project, backed by a grant from the author (full rights
+inside the scene, read + update on its root — see
+[Deleting a collab scene](#deleting-a-collab-scene); one way
 since 2026-10-04: the author decides every write, see mesh.md
 [Authority](mesh.md#authority)). Migration 031 drew
-that line and it is still the line — see principle 3 in [mesh.md](mesh.md),
-where the decision not to give collab scenes a container node is recorded.
+that line. Phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)
+(user, 2026-12-23) reverses the 2026-08-15 decision recorded in principle 3 of
+[mesh.md](mesh.md): a mounted collab scene is now a mount document too (a kind
+`'scene'` node of the mounting project, like the `remote_object` container of
+a placed object), and the author's scene is still co-edited under it. See
+[Collab mount flow](#collab-mount-flow).
+
+**Who decides a collab scene's writes** (phase 3 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md)). The author's server
+does, because the scene sits in the author's tree (see mesh.md
+[Authority](mesh.md#authority)).
+
+- **How the mounting side finds the author.** On the mounting server and its
+  tabs the scene root names the author's project, which they don't hold; the
+  mounting server places it under its share document (`share:<author>:<scene>`)
+  in its own index, and who decides is that share's `home` (phase 5; see
+  mesh.md [Shares and mounts](mesh.md#shares-and-mounts)). In phases 3–4 it
+  was the issuer of the grant the scene arrived under (interim).
+- **The path of a write.** A collaborator tab's write goes from the tab to
+  its server and on to the author's server. Each hop applies it
+  optimistically, and the author acks it.
+- **Author offline.** The collaborator's server refuses the write
+  (`authority-offline`), and its `canWrite` is false for the scene.
+- **Two homes in one batch.** A batch that touches the mounted scene and the
+  collaborator's own project at once is refused when it is written
+  (`cross-home`).
+- **Checks.** The checks on tab writes (`guardClientSceneNode` and the other
+  `docGuards.ts` guards) run only where `ctx.decides` is true. For a mounted
+  scene that is the author's server.
+- **The author's project row** (*history*). Until phase 5 the mounting
+  server held a row for the author's project so the foreign keys of the
+  cached scene's rows held (`ensurePeerProject`, migration 040, created from
+  the `scene_node` binding's `beforeSave` since phase 3). Since phase 5 a
+  cached scene is persisted in the generic `mesh_cache` table instead, and
+  migration 076 deletes these peer-owned project rows (the `owner_peer_id` column stays; dropping it needs a table
+  rebuild).
 
 Protocol rtypes (`SHARE_RTYPES`): `_share_advertise` / `_subscribe` /
 `_unsubscribe` / `_snapshot` / `_unshared` / `_write` / `_write_nak`, plus
-`_share_stream` on the lossy path. The owner tracks subscribers, sends the
-snapshot on subscribe, and advertises grants on connect/change. `_share_update`
+`_share_stream` on the lossy path. The owner tracks subscribers and sends the
+snapshot on subscribe. Since phase 5 of the home-tree plan nothing sends
+`_share_advertise`: the offer is the mesh grant, listed on the receiver as a
+share document; a received advertise (an older peer) is ignored, and the
+`mp_shares` relay to tabs, `reAdvertiseAll` and `listSharesForPeer` are gone.
+`_share_update`
 is gone (the document plane rides the mesh — step D below), and so are
 `_share_override` / `_share_datachannel`: runtime overrides and published data
 fields are mesh collections parented to their target, so an object-share subtree
@@ -209,7 +249,7 @@ This is needed when a receiver learns an asset by its owner-local *file path* (f
 
 `packages/backend/src/mesh/assets.ts` (`initMeshAssets`) is the integration point between incoming mesh documents and the blob transfer layer. When a `scene_node` doc arrives over the mesh with a `filePath` the local server cannot resolve, `assets.ts` issues a `_blob_meta` + `_blob_*` sequence to fetch the content, then:
 
-- **COLLAB path**: re-points the node through the mesh store with the cached `/uploads/_shared/<hash><ext>` URL and records an `asset_files` row (called from the `scene_node` `validate` transform in `packages/backend/src/mesh/index.ts`).
+- **COLLAB path**: re-points the node through the mesh store with the cached `/uploads/_shared/<hash><ext>` URL and records an `asset_files` row (queued from the `scene_node` `validate` in `packages/backend/src/mesh/index.ts` through `ctx.afterCommit`, so it runs only once the write is in; the same `validate` keeps this server's own path for the node from `prev`, the one rewrite left until documents reference blobs by hash, P#13).
 - **PLACE path**: broadcasts `mp_shared_assets {peerId, assetUrls:{ownerPath: localUrl}}` over `/ws` so the frontend projection feeder (`sync/meshProjection.ts` `registerAssetUrls`) can re-project with the localized path (wired as a collection observer in `initMeshAssets`).
 
 Blob access and the `/ws` broadcast are injected by the multiplayer manager (`setAssetTransfer`), so `mesh/assets.ts` is inert if multiplayer is not initialized. Wired at boot from `packages/backend/src/index.ts` after `initMeshStreams`. See [mesh.md](mesh.md) for the full invariant description (per-server paths, content-converges, no ping-pong).
@@ -219,8 +259,8 @@ Blob access and the `/ws` broadcast are injected by the multiplayer manager (`se
 When a browser holds a direct mesh edge to a remote owner, the heavy data —
 snapshot, live `scene_node` updates, pose/blendshape/IK stream, runtime
 overrides, data channels, and asset blobs — flows **peer-to-peer** over that
-edge, skipping the relay hop through the receiver's own server. **Offers still
-ride the relay** (`mp_shares`); only the heavy data goes direct.
+edge, skipping the relay hop through the receiver's own server. Offers are
+share documents of the receiver's mesh (phase 5); they don't go direct.
 
 - **`clientMesh.ts`** gained `sendEnvelope(id, env)`, an `onEnvelope` sink, and
   `isConnected(id)`; inbound rtype messages route to the sink (`ping`/`pong`
@@ -258,10 +298,10 @@ surviving `'*'` grant keeps a peer subscribed).
 ## Step D — Object-share document plane on the mesh — IMPLEMENTED
 
 The object-share **document plane** (placed shares: snapshot docs + live
-updates) rides `@vspark/mesh` grants + subscriptions; live-verified 8/8 with
+updates) rides `@fennsorenn/mesh` grants + subscriptions; live-verified 8/8 with
 two backends (see [plans/mesh-sync-refactor.md §9](../plans/mesh-sync-refactor.md)).
-Asset transfer, Phase-6 writes, streams, and the offer/advertise UI stay on
-the legacy protocol for now.
+Asset transfer, Phase-6 writes and streams stay on the legacy protocol for
+now; the offers are share documents since phase 5.
 
 - **Owner:** every legacy share grant mirrors into the mesh grant store as a
   cross-type subtree grant (`mesh/shares.ts`); revoking (unshare) evicts the
@@ -270,6 +310,8 @@ the legacy protocol for now.
   (deny-retried; pruned on owner disconnect). Foreign docs skip the
   persistence tap via per-rtype `persists()` predicates — replica-only,
   fanned out to this server's tabs over `/mesh`, never touching SQLite.
+  *(Superseded by phase 5: the placed container is a mount document that
+  keeps the share subscribed, and the cache is persisted in `mesh_cache`.)*
 - **Frontend:** `sync/meshProjection.ts` projects shared objects from mesh
   collection observation; `_share_snapshot` is now only the asset manifest
   (`assetUrls`) + stream-routing registration; the `_share_update` relay and
@@ -327,13 +369,14 @@ All emit via `sync.document.upsert/remove`, so the existing `forwardDocOp` echoe
 the authoritative result to **every** subscriber (including the owner's own
 clients), exactly as the read tier's live updates do.
 
-### Write shares — grant + advertise
+### Write shares — grant
 
 A single **"can edit"** toggle grants `update + create + delete` together. It is
 threaded `addShare(canWrite)` → `manager.share` → the
-`/connections/objects/:id/share` REST route (`canWrite` body field) and advertised
-**per-offer** as `canWrite`. `connectionsStore` gained `SharedOffer.canWrite` +
-`canWriteObject(owner, objectId)`.
+`/connections/objects/:id/share` REST route (`canWrite` body field). The
+receiver reads it from the share document's rights:
+`canWriteObject(owner, objectId)` in `connectionsStore` (phase 5; before, it
+came from the advertised offer).
 
 ### Receiver side — routing seam + optimism/rollback
 
@@ -377,6 +420,136 @@ piece before the write tier is feature-complete.
 Gizmo move on a subscriber persists at the owner and survives an owner reload;
 coordinates are node-local; delete persists; read-only shares keep the subtree
 hidden and reject writes; denied/malformed writes NAK without crashing the owner.
+
+## Collab mount flow
+
+Phase 5 of [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) (design point
+2, **Decided**, user, 2026-12-23, unless marked *inferred*). Built on
+`feature/mesh-home-mounts`, not committed yet. The mesh side is in mesh.md
+[Shares and mounts](mesh.md#shares-and-mounts).
+
+1. **Share.** The author shares a scene with a peer
+   (`POST /api/connections/scenes/:sceneId/share-collab`). `collabSceneGrant`
+   (`mesh/collab.ts`) issues the mesh grant rooted at the scene, now with
+   `offer: { name: <scene name>, kind: 'scene' }`. Object shares
+   (`mesh/shares.ts`) mirror each stored share as a grant with
+   `offer: { name, kind: 'object' }`.
+2. **Offer.** Grant delivery makes a share document on the receiving server
+   (`share:<author>:<scene>`). "Shared with you" in the Connections window
+   lists these share documents (the tab reads them from its replica); the
+   collab-scene mounted rows and the offers list over REST / WebSocket are
+   gone.
+3. **Mount.** The receiver adds the scene to a project: the tab writes a mount
+   document (a `scene_node` of kind `'scene'` in that project with
+   `components.remoteRef { ownerPeerId, remoteObjectId, name }`), or REST does
+   (`POST /api/connections/collab/mount { ownerPeerId, sceneId, projectId }`,
+   kept as an edge adapter, answers `{ mountId }`). A mount can be written
+   before the share has arrived. One share can be mounted in several
+   projects.
+4. **Content.** While at least one mount points at the share, the receiving
+   server subscribes to the author's scene; the content is cached in its mesh
+   replica and persisted in `mesh_cache` (see below). Opening the mount in the editor opens the
+   author's scene as the scene's content: the scene list id is the mount id,
+   and scene lists, scene instances, camera views and the project filter
+   resolve it to the content root (`frontend/src/mesh/nodes.ts`,
+   *inferred*). REST reads of the author's scene id on the receiving server
+   (`GET /api/scenes/:id/nodes`) read that replica.
+5. **Unmount.** Deleting the mount is an ordinary delete of the receiver's own
+   document; undo recreates it, which subscribes again. With no mount left the
+   share stays listed and its cache goes.
+6. **Unshare.** The author withdraws the grant: the share document goes and the
+   receiver's cached copy is dropped (**Decided**, user, phase 4: no local
+   copy is kept). A mount of it stays in the project, marked as no longer
+   shared (*inferred*).
+
+**Mounted caches persist** (**Decided**, user, 2026-12-23: so a mounted scene
+can be shown, e.g. streamed, while its author is offline). It is still a
+cache: dropped when the share ends or when no mount points at it any more.
+The domain tables (`scene_nodes`, …) hold only documents of this server's
+home; a cached document is written by the persistence tap to the generic
+`mesh_cache` table (`rtype, id, share_id, doc, meta` with its root and field
+stamps), and its row goes when the mesh drops or removes it, and with its
+share. At boot the rows of shares that are held and mounted are put back into
+the replica as cached documents (after the share and mount documents); the
+author's next complete snapshot brings them in line. REST reads of cached
+content read the replica. Dropping a cache does not remove our camera views
+of its cameras (`onRemoving(id, dropped)`); a camera removed at its home does
+(*inferred*).
+
+**Migration 076** (`076_mesh_shares`): creates `mesh_shares` (the persisted
+share documents) and moves each `collab_scenes` row with role `mounted` into a
+share row (link `'down'`, reconciled by the author's next grant delivery) and
+a mount `scene_nodes` row in the mounting project. It re-points the peer-owned
+project's `asset_files` rows to the mounting project (*inferred*: the first
+mounting project per author project), then deletes the mounted
+`collab_scenes` rows and the peer-owned projects (which cascades the cached
+rows). It also creates `mesh_cache`, but copies nothing into it: turning the
+cached rows into the documents the bindings produce needs the resource
+loaders, which read the current schema rather than the one the migration runs
+against (*inferred* fallback). Known loss: right after the upgrade a mounted
+scene is empty until its author is online and the subscription fills the
+cache; from then on it persists. Author-side `collab_scenes` rows stay: the author still uses them for
+the "sharing" badge, sound cues and stream fan-out.
+
+## Deleting a collab scene
+
+**Decided** (user, 2026-12-22; audit P#1, see
+`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md` on branch
+`feature/runtime-layer-plan`, "Round 2
+decisions"): deleting a scene this server mounted only removes it from the
+local project. The author's grant stays, and the collaborator can add the
+scene again for as long as the author doesn't withdraw the grant. The collab
+grant gives full rights inside the scene and only read + update on the scene
+root. The author's own delete stays a real delete and reaches the mounted
+side. **Decided** (user, 2026-12-23, plan constraints): deleting the mount
+ends it; undo recreates it.
+
+How it is built since phase 5 (tests in the mesh repo's `packages/mesh/test/shares.test.ts` and
+`packages/mesh/test/cacheRule.test.ts`, the backend mounts tests, the frontend
+mount-document tests and `e2e/tests-mp/collab.spec.ts`):
+
+- **Grants.** `collabSceneGrant` issues one mesh grant per link, rooted at
+  the scene over `SCENE_TREE_TYPES` with read, update, create and delete; by
+  the rights rule delete never covers a grant's root, so the collaborator
+  may edit the scene root and do anything inside the scene but not delete
+  the scene (see [mesh.md](mesh.md#grants)). The stored scene share
+  (`grants` table, `addShare`) carries update but no create/delete on a scene
+  root; migration 072 narrowed the rows stored before. The mounting server's
+  delete-only `mounted:` tab grant (`letTabsRemoveMountedScene`) is gone: a
+  tab removes its server's mount document under its ordinary grant.
+- **A scene we mounted, deleted here.** The tab deletes the mount
+  (`commitSceneDelete` → one `meshBatch` of `removeTree(mountId)` plus the
+  camera views in our compose layers that use cameras of the mounted scene,
+  when no other mount in the project points at the same share —
+  *inferred*). Our server decides it like any own document. The mesh sees
+  the last mount of the share go and ends the share's subscription, which
+  forgets the cached scene here and sends our tabs a `DropMsg`. Nothing
+  reaches the author. The share stays under "Shared with you". The confirm
+  dialog says the author keeps the scene (`scenes.confirmRemoveMounted`).
+- **Undo** is the ordinary mesh undo: it recreates the mount (and the camera
+  views), the share subscribes again and the author's snapshot brings the
+  content back when the author is reachable. Offline, the mount is back at
+  once and the content follows when the author connects.
+- **A delete of the author's scene root from our side** (REST `DELETE` of
+  the author's scene id) is refused by the author (`denied`, no delete right
+  on the grant's root); removes inside the scene go to the author as edits.
+- **A scene we mounted, deleted by its author.** The removal is applied and
+  passed on to our tabs. Our mount document stays in the project.
+- **A scene we author, deleted here** (tab, REST or undo): the removal is
+  applied and passed on as usual — the peers that mount it lose their copies
+  — and the link stays: the `collab_scenes` rows and our grants to those
+  peers are kept, so an undo of the delete re-creates the scene at those
+  peers too. (Inferred, not decided: the rows of a deleted authored scene
+  stay until the scene is unshared.)
+
+*History (phase 4):* a delete of a mounted scene root was seen whole by the
+`scene_node` `beforeTx` hook, which swallowed it (`tx.swallow`: acked, not
+applied or forwarded) and queued `unlinkCollabScene` (`collab_scenes` rows
+removed, subscription ended). The tab's undo was a custom step that called the
+REST mount route again (`remountScene`, `REMOUNT_TIMEOUT_MS`, toasts
+`scenes.undoRemoveOffline/NotShared/Failed`) and recreated the camera views
+once their cameras arrived. A scene removed by its author ended the link from
+`onRemoved`. All of this is removed in phase 5.
 
 ## Status
 
@@ -497,9 +670,9 @@ Note the live drag path (`node_transform_preview`) is still root-only by design.
 The `MeshRouter` (grant store + `SubscriptionHub` + per-participant link
 registry) is now the **live** source of truth for object-share subscriptions:
 
-- **Admit-on-subscribe.** `SUBSCRIBE` → `router.subscribe(participant, {scene_node,
-  objectId, includeDescendants})`, admitted iff a read grant covers the
-  entity×subtree (evaluated against the real grant store + the containment index's
+- **Admit-on-subscribe.** `SUBSCRIBE` → `router.subscribe(participant, {root:
+  {scene_node, objectId}, types: SCENE_TREE_TYPES})`, admitted iff a read grant
+  overlaps it (evaluated against the real grant store + the containment index's
   `isDescendant`). Replaces the bespoke `subscribers` Map + `isSharedWith` check.
 - **Evict-on-revoke.** `unshare` → `revokeUnauthorized` → `router.revalidate` per
   participant drops + notifies exactly the subscriptions a grant change unseats

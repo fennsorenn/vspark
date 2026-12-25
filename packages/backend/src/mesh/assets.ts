@@ -8,34 +8,42 @@
  * (`_blob_meta`), fetches the blob over the existing `_blob_*` protocol into
  * the shared cache, and then localizes:
  *
- *  - COLLAB (persisted): triggered from the scene_node validate transform
- *    (which preserves the old local path — the only place the incoming
- *    foreign path is still visible). After caching, the node is written
- *    THROUGH the store with the local `/uploads/_shared/…` URL, and an
- *    asset_files row is recorded. Peers receiving that write re-localize via
- *    their own validate, so paths stay per-server while content converges.
+ *  - COLLAB: queued from the scene_node validate (through `afterCommit`, so
+ *    a refused write queues nothing), which also keeps the old local path —
+ *    validate is the only place the incoming foreign path is still visible.
+ *    After caching, the node is written THROUGH the store with the local
+ *    `/uploads/_shared/…` URL, and an asset_files row is recorded (on the
+ *    receiving side under the first project that mounts the scene,
+ *    *inferred*). A peer receiving that write keeps its own local path in its
+ *    own validate, so paths stay per-server while content converges.
  *
- *  - PLACE (replica-only): triggered from a scene_node observer for foreign
- *    docs inside a placed subtree. After caching, the ownerPath → localUrl
- *    mapping broadcasts to this server's tabs as `mp_shared_assets`, and the
- *    projection feeder re-projects with the resolved path.
+ *  - PLACE: triggered from a scene_node observer for foreign docs inside a
+ *    placed object's share (not a collab scene's). After caching, the
+ *    ownerPath → localUrl mapping broadcasts to this server's tabs as
+ *    `mp_shared_assets`, and the projection feeder re-projects with the
+ *    resolved path.
  *
  * Blob access is injected by the multiplayer manager (it owns BlobManager);
  * without multiplayer this module stays inert.
  */
 import { getDb } from '../db/index.js';
 import { basename } from 'path';
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type { AssetMeta } from '../multiplayer/blobs.js';
 import {
   collabPeersForScene,
   recordCollabAsset,
 } from '../multiplayer/collabScene.js';
-import { placedOwnerOf } from './shares.js';
+import {
+  isSceneShare,
+  mountProjectsOfShare,
+  shareOfDoc,
+  sharedRoot,
+} from './mounts.js';
 
 type Dto = Record<string, unknown>;
 
-interface AssetTransfer {
+export interface AssetTransfer {
   metaForPath(peerId: string, filePath: string): Promise<AssetMeta | null>;
   ensure(peerId: string, meta: AssetMeta): Promise<string>;
   broadcast(kind: string, payload: Record<string, unknown>): void;
@@ -89,9 +97,7 @@ function alreadyHaveContent(filePath: string): boolean {
   const m = SHARED_HASH_RE.exec(filePath);
   return (
     !!m &&
-    !!db
-      .prepare('SELECT 1 FROM asset_files WHERE hash = ? LIMIT 1')
-      .get(m[1])
+    !!db.prepare('SELECT 1 FROM asset_files WHERE hash = ? LIMIT 1').get(m[1])
   );
 }
 
@@ -117,9 +123,10 @@ export function queueAnimationAssetFollowUp(
   collabFollowUp(_animCol, 'sourceFilePath', clipId, ownerPath, sceneId);
 }
 
-/** Shared collab follow-up: fetch `ownerPath`'s content from one of the
- *  scene's collab peers, record the asset row, and re-point the doc's path
- *  field to the local /uploads/_shared URL through the store. */
+/** Shared collab follow-up: fetch `ownerPath`'s content from the scene's
+ *  author (a scene shared with us) or one of its collab peers (a scene we
+ *  share), record the asset row, and re-point the doc's path field to the
+ *  local /uploads/_shared URL through the store. */
 function collabFollowUp(
   col: Collection<Dto> | null,
   pathField: string,
@@ -133,20 +140,28 @@ function collabFollowUp(
   if (!beginFollowUp(key)) return;
   void (async () => {
     try {
-      for (const link of collabPeersForScene(sceneId)) {
+      const share = _peer ? sharedRoot(_peer, sceneId) : undefined;
+      const sources = share
+        ? [share.home]
+        : collabPeersForScene(sceneId).map((l) => l.peerId);
+      for (const peerId of sources) {
         try {
-          const meta = await _transfer!.metaForPath(link.peerId, ownerPath);
+          const meta = await _transfer!.metaForPath(peerId, ownerPath);
           if (!meta) continue; // that peer doesn't have it either
           // ensure() returns the cached URL without re-downloading when the
           // blob is already held — so a switch to a previously-loaded model
           // costs only a meta round-trip, then re-points.
-          const url = await _transfer!.ensure(link.peerId, meta);
-          const scene = getDb()
-            .prepare('SELECT project_id FROM scene_nodes WHERE id = ?')
-            .get(sceneId) as { project_id: string } | undefined;
-          if (scene)
+          const url = await _transfer!.ensure(peerId, meta);
+          const projectId = share
+            ? mountProjectsOfShare(_peer!, share.id)[0]
+            : (
+                getDb()
+                  .prepare('SELECT project_id FROM scene_nodes WHERE id = ?')
+                  .get(sceneId) as { project_id: string } | undefined
+              )?.project_id;
+          if (projectId)
             recordCollabAsset(
-              scene.project_id,
+              projectId,
               url,
               meta.hash,
               meta.mime,
@@ -159,7 +174,7 @@ function collabFollowUp(
           return;
         } catch (e) {
           console.warn(
-            `[mesh] collab asset fetch ${ownerPath} from ${link.peerId} failed:`,
+            `[mesh] collab asset fetch ${ownerPath} from ${peerId} failed:`,
             e
           );
         }
@@ -170,7 +185,8 @@ function collabFollowUp(
   })();
 }
 
-/** PLACE: watch foreign docs inside placed subtrees for unresolvable paths. */
+/** PLACE: watch foreign docs inside placed objects' shares for unresolvable
+ *  paths. */
 export function initMeshAssets(peer: MeshPeer, col: Collection<Dto>): void {
   _peer = peer;
   _col = col;
@@ -180,16 +196,11 @@ export function initMeshAssets(peer: MeshPeer, col: Collection<Dto>): void {
     const doc = c.doc;
     const filePath = doc?.filePath;
     if (!doc || typeof filePath !== 'string' || !filePath) return;
-    // Local docs (incl. mounted collab — re-scoped projectId) are handled by
-    // the validate-side follow-up; only replica-only projections land here.
-    if (
-      getDb()
-        .prepare('SELECT 1 FROM projects WHERE id = ? LIMIT 1')
-        .get(doc.projectId as string)
-    )
-      return;
-    const owner = placedOwnerOf(c.id, (a, b) => _peer!.isDescendant(a, b));
-    if (!owner) return;
+    // Our own docs need nothing; a collab scene's docs are handled by the
+    // validate-side follow-up. Only placed objects' docs land here.
+    const share = shareOfDoc(peer, 'scene_node', c.id);
+    if (!share || isSceneShare(peer, share)) return;
+    const owner = share.home;
     const key = `${c.id}\0${filePath}`;
     if (!beginFollowUp(key)) return;
     void (async () => {

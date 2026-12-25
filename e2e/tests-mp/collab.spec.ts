@@ -16,6 +16,11 @@ import { SERVERS } from '../playwright.multiplayer.config';
  * Receiver→author (B edits, A must follow) is the direction documented as
  * intermittently failing in dev-notes/modules/multiplayer.md; this suite is
  * the repro harness for it.
+ *
+ * Mounting creates a mount document on B (a kind 'scene' scene_node of B's
+ * project pointing at A's scene); B caches A's content (its mesh replica,
+ * persisted in mesh_cache) while at least one mount points at the share. B's
+ * REST reads of the author's scene id go through that replica.
  */
 
 type Name = 'a' | 'b';
@@ -44,6 +49,45 @@ async function nodeIn(
   if (!res.ok()) return undefined;
   const rows = (await res.json()) as { data?: Record<string, unknown>[] };
   return rows.data?.find((n) => n.id === nodeId);
+}
+
+/** The nodes of a scene as one server lists them; none when it can't. */
+async function nodesIn(
+  c: APIRequestContext,
+  sceneId: string
+): Promise<Record<string, unknown>[]> {
+  const res = await c.get(`/api/scenes/${sceneId}/nodes`);
+  if (!res.ok()) return [];
+  const rows = (await res.json()) as { data?: Record<string, unknown>[] };
+  return rows.data ?? [];
+}
+
+/** The scenes of a project as one server lists them. */
+async function scenesOf(
+  c: APIRequestContext,
+  projectId: string
+): Promise<{ id: string; name: string }[]> {
+  const res = await c.get(`/api/projects/${projectId}/scenes`);
+  if (!res.ok()) return [];
+  const body = (await res.json()) as {
+    data?: { scenes?: { id: string; name: string }[] };
+  };
+  return body.data?.scenes ?? [];
+}
+
+/** B mounts A's shared scene into one of its projects; the mount's id. */
+async function mount(
+  ownerPeerId: string,
+  sceneId: string,
+  projectId: string
+): Promise<string> {
+  const { mountId } = await data<{ mountId: string }>(
+    await B.post('/api/connections/collab/mount', {
+      data: { ownerPeerId, sceneId, projectId },
+    })
+  );
+  expect(mountId).toBeTruthy();
+  return mountId;
 }
 
 /** Pair A and B and bring their WebRTC link up. */
@@ -120,9 +164,13 @@ test.afterAll(async () => {
 });
 
 /** A scene with one node on A, shared with B and mounted into a B project. */
-async function sharedScene(
-  nodeName: string
-): Promise<{ projA: string; projB: string; sceneId: string; nodeId: string }> {
+async function sharedScene(nodeName: string): Promise<{
+  projA: string;
+  projB: string;
+  sceneId: string;
+  nodeId: string;
+  mountId: string;
+}> {
   const projA = await data<{ id: string }>(
     await A.post('/api/projects', { data: { name: 'Studio A' } })
   );
@@ -144,11 +192,7 @@ async function sharedScene(
   const projB = await data<{ id: string }>(
     await B.post('/api/projects', { data: { name: 'Studio B' } })
   );
-  await data(
-    await B.post('/api/connections/collab/mount', {
-      data: { ownerPeerId: idA, sceneId: scene.id, projectId: projB.id },
-    })
-  );
+  const mountId = await mount(idA, scene.id, projB.id);
   await expect
     .poll(async () => (await nodeIn(B, scene.id, node.id))?.name, {
       timeout: 30_000,
@@ -159,6 +203,7 @@ async function sharedScene(
     projB: projB.id,
     sceneId: scene.id,
     nodeId: node.id,
+    mountId,
   };
 }
 
@@ -322,4 +367,95 @@ test("B's tab gets A's tab's traffic over a direct link", async ({
 
   await ctxA.close();
   await ctxB.close();
+});
+
+test("removing the mount leaves the author's scene", async () => {
+  const { projB, sceneId, nodeId, mountId } = await sharedScene('Stool');
+
+  // The mount is B's own document: deleting it is B's decision alone.
+  await data(await B.delete(`/api/scene-nodes/${mountId}`));
+  await expect
+    .poll(async () => (await scenesOf(B, projB)).map((s) => s.id), {
+      timeout: 20_000,
+    })
+    .not.toContain(mountId);
+  // With no mount left B's cache goes …
+  await expect
+    .poll(async () => (await nodesIn(B, sceneId)).length, { timeout: 20_000 })
+    .toBe(0);
+  // … and A's scene is untouched.
+  expect((await nodeIn(A, sceneId, nodeId))?.name).toBe('Stool');
+
+  // Mounting again brings the content back.
+  const again = await mount(idA, sceneId, projB);
+  expect(again).not.toBe(mountId);
+  await expect
+    .poll(async () => (await nodeIn(B, sceneId, nodeId))?.name, {
+      timeout: 30_000,
+    })
+    .toBe('Stool');
+});
+
+test('undo brings a removed mount back', async ({ browser }) => {
+  const { projB, sceneId, nodeId, mountId } = await sharedScene('Lamp');
+  // The mount's name comes from the share's offer once it has arrived.
+  let mountName = '';
+  await expect
+    .poll(
+      async () => {
+        mountName =
+          (await scenesOf(B, projB)).find((s) => s.id === mountId)?.name ?? '';
+        return mountName;
+      },
+      { timeout: 20_000 }
+    )
+    .not.toBe('');
+
+  const ctxB = await browser.newContext({
+    baseURL: `http://localhost:${SERVERS.b.frontend}`,
+  });
+  const tabB = await ctxB.newPage();
+  await tabB.goto(`/editor/${projB}`);
+  const lamp = tabB.getByText('Lamp', { exact: true });
+  await expect(lamp).toBeVisible({ timeout: 30_000 });
+
+  // Delete the mounted scene in the scene graph and confirm.
+  const row = tabB.locator('.vs-scene-row').filter({ hasText: mountName });
+  await row.hover();
+  await row.locator('.vs-scene-delete').click();
+  await tabB.locator('.vs-dialog-confirm').click();
+  await expect(lamp).toHaveCount(0, { timeout: 20_000 });
+  await expect
+    .poll(async () => (await scenesOf(B, projB)).map((s) => s.id), {
+      timeout: 20_000,
+    })
+    .not.toContain(mountId);
+
+  // One undo recreates the mount; it subscribes again and the content returns.
+  await tabB.keyboard.press('ControlOrMeta+z');
+  await expect(lamp).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(async () => (await scenesOf(B, projB)).map((s) => s.id), {
+      timeout: 20_000,
+    })
+    .toContain(mountId);
+  await expect
+    .poll(async () => (await nodeIn(B, sceneId, nodeId))?.name, {
+      timeout: 30_000,
+    })
+    .toBe('Lamp');
+
+  await ctxB.close();
+});
+
+test('unsharing drops the content', async () => {
+  const { sceneId, nodeId } = await sharedScene('Easel');
+
+  await data(await A.post(`/api/connections/objects/${sceneId}/unshare-all`));
+  // Phase 4 (user): unsharing drops the receiver's cached copy.
+  await expect
+    .poll(async () => await nodeIn(B, sceneId, nodeId), { timeout: 20_000 })
+    .toBeUndefined();
+  // The author keeps everything.
+  expect((await nodeIn(A, sceneId, nodeId))?.name).toBe('Easel');
 });

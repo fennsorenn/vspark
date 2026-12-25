@@ -15,7 +15,7 @@
  */
 import { create } from 'zustand';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 export type ToastKind = 'error' | 'info';
 
 export interface Toast {

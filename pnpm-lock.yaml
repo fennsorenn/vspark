@@ -35,6 +35,12 @@ importers:
       '@asteasolutions/zod-to-openapi':
         specifier: ^8.5.0
         version: 8.5.0(zod@4.4.3)
+      '@fennsorenn/mesh':
+        specifier: ^0.2.0
+        version: 0.2.0
+      '@fennsorenn/mesh-transports':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@modelcontextprotocol/sdk':
         specifier: ^1.29.0
         version: 1.29.0(zod@4.4.3)
@@ -53,12 +59,6 @@ importers:
       '@overlive/twitch-oauth':
         specifier: ^0.3.0
         version: 0.3.0
-      '@vspark/mesh':
-        specifier: workspace:*
-        version: link:../mesh
-      '@vspark/mesh-transports':
-        specifier: workspace:*
-        version: link:../mesh-transports
       '@vspark/output-window':
         specifier: workspace:*
         version: link:../output-window
@@ -144,6 +144,15 @@ importers:
 
   packages/frontend:
     dependencies:
+      '@fennsorenn/mesh':
+        specifier: ^0.2.0
+        version: 0.2.0
+      '@fennsorenn/mesh-react':
+        specifier: ^0.2.0
+        version: 0.2.0(react@18.3.1)
+      '@fennsorenn/mesh-transports':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mediapipe/tasks-vision':
         specifier: ^0.10.35
         version: 0.10.35
@@ -162,15 +171,6 @@ importers:
       '@types/three':
         specifier: ^0.168.0
         version: 0.168.0
-      '@vspark/mesh':
-        specifier: workspace:*
-        version: link:../mesh
-      '@vspark/mesh-react':
-        specifier: workspace:*
-        version: link:../mesh-react
-      '@vspark/mesh-transports':
-        specifier: workspace:*
-        version: link:../mesh-transports
       '@xyflow/react':
         specifier: ^12.10.2
         version: 12.10.2(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -278,63 +278,6 @@ importers:
         specifier: ^3.1.1
         version: 3.2.6(@types/debug@4.1.13)(@types/node@25.6.0)(jsdom@25.0.1)
 
-  packages/mesh:
-    dependencies:
-      '@noble/hashes':
-        specifier: ^2.5.0
-        version: 2.5.0
-      '@vspark/shared':
-        specifier: workspace:*
-        version: link:../shared
-    devDependencies:
-      typescript:
-        specifier: ^5.8.3
-        version: 5.9.3
-      vitest:
-        specifier: ^3.1.1
-        version: 3.2.6(@types/debug@4.1.13)(@types/node@25.6.0)(jsdom@25.0.1)
-
-  packages/mesh-react:
-    dependencies:
-      '@vspark/mesh':
-        specifier: workspace:*
-        version: link:../mesh
-    devDependencies:
-      '@types/react':
-        specifier: ^18.3.3
-        version: 18.3.28
-      react:
-        specifier: ^18.3.1
-        version: 18.3.1
-      typescript:
-        specifier: ^5.8.3
-        version: 5.9.3
-
-  packages/mesh-transports:
-    dependencies:
-      '@vspark/mesh':
-        specifier: workspace:*
-        version: link:../mesh
-      '@vspark/shared':
-        specifier: workspace:*
-        version: link:../shared
-      ws:
-        specifier: ^8.18.2
-        version: 8.20.1
-    devDependencies:
-      '@types/node':
-        specifier: ^22.15.0
-        version: 22.19.20
-      '@types/ws':
-        specifier: ^8.18.0
-        version: 8.18.1
-      typescript:
-        specifier: ^5.8.3
-        version: 5.9.3
-      vitest:
-        specifier: ^3.1.1
-        version: 3.2.6(@types/debug@4.1.13)(@types/node@22.19.20)(jsdom@25.0.1)
-
   packages/output-window:
     dependencies:
       electron:
@@ -371,6 +314,9 @@ importers:
       '@asteasolutions/zod-to-openapi':
         specifier: ^8.5.0
         version: 8.5.0(zod@4.4.3)
+      '@fennsorenn/mesh':
+        specifier: ^0.2.0
+        version: 0.2.0
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -1000,6 +946,17 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fennsorenn/mesh-react@0.2.0':
+    resolution: {integrity: sha512-vuxgCi94SeWGWrYeXvsKIhuqXd3gU2p0+Rpu62UK+tlXUXqikjvFl6aSV8tFJNcmuBzQBeW3/Z718GaQfRGOWg==}
+    peerDependencies:
+      react: '>=18'
+
+  '@fennsorenn/mesh-transports@0.2.0':
+    resolution: {integrity: sha512-7Rdf+EX1wjYDnPlLgc5N/NDAL34aAfug64z4UGToX8Jnq7ka+Ig7HL0WxOc2uD/DsNZf77cuJLgw+H98NthHvg==}
+
+  '@fennsorenn/mesh@0.2.0':
+    resolution: {integrity: sha512-uC0r9xj1aGEU3areBZphH5/N1Z4qrdIartAXBE3sDDAIQ0GHWY2Y5jbrKsja4OVX6fashOzEUq6zmbe9kcFGCQ==}
 
   '@fidm/asn1@1.0.4':
     resolution: {integrity: sha512-esd1jyNvRb2HVaQGq2Gg8Z0kbQPXzV9Tq5Z14KNIov6KfFD6PTaRIO8UpcsYiTNzOqJpmyzWgVTrUwFV3UF4TQ==}
@@ -4700,6 +4657,23 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.0':
     optional: true
+
+  '@fennsorenn/mesh-react@0.2.0(react@18.3.1)':
+    dependencies:
+      '@fennsorenn/mesh': 0.2.0
+      react: 18.3.1
+
+  '@fennsorenn/mesh-transports@0.2.0':
+    dependencies:
+      '@fennsorenn/mesh': 0.2.0
+      ws: 8.20.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@fennsorenn/mesh@0.2.0':
+    dependencies:
+      '@noble/hashes': 2.5.0
 
   '@fidm/asn1@1.0.4': {}
 

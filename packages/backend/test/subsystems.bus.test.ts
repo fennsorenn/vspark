@@ -9,8 +9,7 @@
  *    the mesh `data_field` collection
  *  - MediaControlManager (dispatch through the mesh `media_control` collection,
  *    empty targetId guard, nothing retained)
- *  - SpawnManager.isEphemeralClip (the only pure unit-testable surface without a
- *    live graph — everything else needs DB + playback manager)
+ *  - SpawnManager without a mesh (the rest is in spawn.docs.test.ts)
  *
  * The broadcast bus (BroadcastBus) uses getDb() for scene resolution and
  * starts setInterval timers. Its pure slot-management surface is covered via
@@ -25,7 +24,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MODELS } from '@vspark/shared/models';
-import { createMeshPeer } from '@vspark/mesh';
+import { createMeshPeer } from '@fennsorenn/mesh';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
   dataFieldCollection,
@@ -407,7 +406,7 @@ describe('MediaControlManager.playSound', () => {
     manager.playSound('p1', 'a1');
     expect(cues).toHaveLength(2);
     expect(cues[0]).toMatchObject({
-      id: 'p1',
+      id: 'sc:p1',
       projectId: 'p1',
       assetId: 'a1',
       volume: 1,
@@ -459,21 +458,10 @@ describe('MediaControlManager', () => {
   });
 });
 
-describe('SpawnManager.isEphemeralClip', () => {
-  it('returns false for an unknown clip id before any spawn', () => {
+describe('SpawnManager', () => {
+  it('spawn() without a mesh returns null', () => {
     const manager = new SpawnManager();
-    expect(manager.isEphemeralClip('some-clip-id')).toBe(false);
-  });
-
-  it('returns false for an arbitrary string', () => {
-    const manager = new SpawnManager();
-    expect(manager.isEphemeralClip('')).toBe(false);
-    expect(manager.isEphemeralClip('__spawn:123')).toBe(false);
-  });
-
-  it('spawn() without init returns null (ws + playback not set)', () => {
-    const manager = new SpawnManager();
-    // No init() → should return null gracefully.
+    // No mesh peer → no spawn collection to write to.
     const result = manager.spawn('clip-xyz');
     expect(result).toBeNull();
   });

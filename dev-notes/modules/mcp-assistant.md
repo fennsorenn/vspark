@@ -551,7 +551,9 @@ switches on the action type:
 from `lib/feedTemplate`, wrapped in `FeedErrorBoundary`) into an **off-DOM-ish
 host that sits in the viewport behind everything at `z-index:-1`** (it must be in
 the viewport — `html-to-image` clips by the visible rect; a fully off-screen host
-rasterises blank) and captures it with **`html-to-image`'s `toPng`** (SVG
+rasterises blank) and captures it with **`html-to-image`** (`toCanvas` → PNG data
+URL, via the shared feed rasteriser `lib/feedRaster.ts`, which the 3D feed node
+uses too) (SVG
 `<foreignObject>` = the browser's own engine, so border-image / full CSS render
 faithfully). `url()` assets in the CSS — especially `border-image-source` —
 are inlined to cached data URLs first via **`inlineCssAssetUrls`**

@@ -5,14 +5,19 @@
  * every create arrived over REST. Clients now author creates directly onto the
  * mesh (so the create lands on the authoring tab's undo stack), and a client
  * must not be able to write a node the route would have refused. The mesh
- * `validate` hook runs on the authority for whole-doc upserts and a throw is
- * returned to the writer as a nack — which rolls their optimistic write back —
- * so the same function guards both paths.
+ * bindings (mesh/index.ts) call these from `validate` when this server decides
+ * the write (`ctx.decides`: the document's tree is ours) and a tab authored it;
+ * a throw is returned to the writer as a nack — which rolls their optimistic
+ * write back — so the same function guards both paths.
+ *
+ * Lookups read the mesh store (`ValidateContext.store`, or `MeshPeer.store()`
+ * from a route), not SQLite: inside a set they see what its earlier ops leave
+ * behind, and nothing of a set is stored while it is checked.
  *
  * Throws {@link SceneNodeInvalid} so the REST route can map it to a 400 while
  * the mesh path turns it into a rejected ack.
  */
-import { getDb } from '../db/index.js';
+import type { StoreView } from '@fennsorenn/mesh';
 
 export class SceneNodeInvalid extends Error {
   constructor(message: string) {
@@ -21,35 +26,28 @@ export class SceneNodeInvalid extends Error {
   }
 }
 
+/** A scene or compose root a tab writes whole must belong to a project of
+ *  this server's. The mesh holds only those (projects are never shared), so
+ *  "the project is in the store" is "its home is us". Without this a tab could plant a root in any project id. */
+function assertClientRoot(
+  d: Record<string, unknown>,
+  what: string,
+  store: StoreView
+): void {
+  if (typeof d.projectId === 'string' && store.get('project', d.projectId))
+    return;
+  throw new Error(`${what} must belong to a project on this server`);
+}
+
 /** The project a scene belongs to, or undefined when it isn't a scene. */
-/** A project of OURS (not one we hold for a collab peer, migration 040). */
-function ownProject(projectId: unknown): boolean {
-  return (
-    typeof projectId === 'string' &&
-    !!getDb()
-      .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
-      .get(projectId)
-  );
-}
-
-/** A scene or compose root a tab writes whole must belong to a project of ours
- *  — or be a collab scene we already hold (its root carries the author's
- *  project). Without this a tab could plant a root in any project id. */
-function assertClientRoot(d: Record<string, unknown>, what: string): void {
-  if (ownProject(d.projectId)) return;
-  const held = getDb()
-    .prepare('SELECT 1 FROM collab_scenes WHERE scene_id = ?')
-    .get(d.id as string);
-  if (!held) throw new Error(`${what} must belong to a project on this server`);
-}
-
-export function sceneProjectId(sceneId: string): string | undefined {
-  const row = getDb()
-    .prepare(
-      "SELECT project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
-    )
-    .get(sceneId) as { project_id: string } | undefined;
-  return row?.project_id;
+export function sceneProjectId(
+  sceneId: string,
+  store: StoreView
+): string | undefined {
+  const doc = store.get('scene_node', sceneId);
+  return doc?.kind === 'scene' && typeof doc.projectId === 'string'
+    ? doc.projectId
+    : undefined;
 }
 
 /**
@@ -63,7 +61,8 @@ export function sceneProjectId(sceneId: string): string | undefined {
 export function assertSceneInstanceValid(
   rootSceneNodeId: string,
   projectId: string,
-  properties: unknown
+  properties: unknown,
+  store: StoreView
 ): void {
   const sourceSceneId = (properties as Record<string, unknown> | undefined)
     ?.sourceSceneId as string | undefined;
@@ -72,13 +71,8 @@ export function assertSceneInstanceValid(
       'scene_instance requires properties.sourceSceneId'
     );
 
-  const db = getDb();
-  const source = db
-    .prepare(
-      "SELECT id, project_id FROM scene_nodes WHERE id = ? AND kind = 'scene'"
-    )
-    .get(sourceSceneId) as { id: string; project_id: string } | undefined;
-  if (!source || source.project_id !== projectId)
+  const sourceProject = sceneProjectId(sourceSceneId, store);
+  if (!sourceProject || sourceProject !== projectId)
     throw new SceneNodeInvalid(
       'sourceSceneId must reference a scene in the same project'
     );
@@ -86,7 +80,9 @@ export function assertSceneInstanceValid(
     throw new SceneNodeInvalid('a scene cannot instance itself');
 
   // Walk the instances reachable from the source; reaching the target scene
-  // again means placing this instance would close a loop.
+  // again means placing this instance would close a loop. A scene's nodes are
+  // its descendants in the containment tree (an instance only references
+  // its source, so the walk follows the references).
   const visited = new Set<string>([rootSceneNodeId]);
   const queue = [sourceSceneId];
   while (queue.length > 0) {
@@ -94,16 +90,12 @@ export function assertSceneInstanceValid(
     if (visited.has(sid))
       throw new SceneNodeInvalid('circular scene instance detected');
     visited.add(sid);
-    const instances = db
-      .prepare(
-        "SELECT properties FROM scene_nodes WHERE root_scene_node_id = ? AND kind = 'scene_instance'"
-      )
-      .all(sid) as { properties: string }[];
-    for (const inst of instances) {
-      const props = JSON.parse(inst.properties || '{}') as {
-        sourceSceneId?: string;
-      };
-      if (props.sourceSceneId) queue.push(props.sourceSceneId);
+    for (const id of store.descendants(sid, 'scene_node')) {
+      const inst = store.get('scene_node', id);
+      if (inst?.kind !== 'scene_instance') continue;
+      const source = (inst.properties as Record<string, unknown> | undefined)
+        ?.sourceSceneId;
+      if (typeof source === 'string' && source) queue.push(source);
     }
   }
 }
@@ -113,25 +105,27 @@ export function assertSceneInstanceValid(
  *
  * Returns the doc with `projectId` re-derived from the scene it lives in: the
  * client supplies one when creating, and the server owning the row decides what
- * it actually is rather than trusting the writer. Docs whose scene we don't
- * hold are left alone — those are collab projections, handled by the caller.
+ * it actually is rather than trusting the writer. A doc whose scene isn't in
+ * the store is refused: this runs where the server decides the write, and a
+ * scene it doesn't hold is in no tree of its (nor one it holds from a peer).
  */
 export function guardClientSceneNode(
-  d: Record<string, unknown>
+  d: Record<string, unknown>,
+  store: StoreView
 ): Record<string, unknown> {
   const rootId =
     typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
   // A scene row itself (kind 'scene') is its own root.
   if (!rootId || rootId === d.id) {
     if (d.kind !== 'scene') throw new Error('only a scene can be its own root');
-    assertClientRoot(d, 'a scene');
+    assertClientRoot(d, 'a scene', store);
     return d;
   }
-  const projectId = sceneProjectId(rootId);
-  if (!projectId) return d; // not ours — a collab projection
+  const projectId = sceneProjectId(rootId, store);
+  if (!projectId) throw new SceneNodeInvalid(`scene ${rootId} not found`);
 
   if (d.kind === 'scene_instance')
-    assertSceneInstanceValid(rootId, projectId, d.properties);
+    assertSceneInstanceValid(rootId, projectId, d.properties, store);
 
   return d.projectId === projectId ? d : { ...d, projectId };
 }
@@ -143,11 +137,12 @@ export function guardClientSceneNode(
  * `scene_instance` does — ordering is a per-sibling fractional key, which can't
  * be made inconsistent by a single write. What the server does own is
  * `projectId`: it is re-derived from the compose scene the layer belongs to
- * rather than taken from the writer. Docs whose compose scene we don't hold are
- * left alone — those are collab projections.
+ * rather than taken from the writer. A doc whose compose scene isn't in the
+ * store is refused, as for a scene node.
  */
 export function guardClientComposeLayer(
-  d: Record<string, unknown>
+  d: Record<string, unknown>,
+  store: StoreView
 ): Record<string, unknown> {
   const rootId =
     typeof d.rootComposeSceneId === 'string' ? d.rootComposeSceneId : undefined;
@@ -155,16 +150,14 @@ export function guardClientComposeLayer(
   if (!rootId || rootId === d.id) {
     if (d.kind !== 'compose_scene')
       throw new Error('only a compose scene can be its own root');
-    assertClientRoot(d, 'a compose scene');
+    assertClientRoot(d, 'a compose scene', store);
     return d;
   }
-  const row = getDb()
-    .prepare('SELECT project_id FROM compose_layers WHERE id = ?')
-    .get(rootId) as { project_id: string } | undefined;
-  if (!row) return d; // not ours — a collab projection
-  return d.projectId === row.project_id
-    ? d
-    : { ...d, projectId: row.project_id };
+  const root = store.get('compose_layer', rootId);
+  const rootProject =
+    typeof root?.projectId === 'string' ? root.projectId : undefined;
+  if (!rootProject) throw new Error(`compose scene ${rootId} not found`);
+  return d.projectId === rootProject ? d : { ...d, projectId: rootProject };
 }
 
 /**
@@ -181,13 +174,12 @@ export function guardClientComposeLayer(
  */
 export function guardClientNodeChild(
   d: Record<string, unknown>,
-  what: string
+  what: string,
+  store: StoreView
 ): Record<string, unknown> {
   const nodeId = typeof d.nodeId === 'string' ? d.nodeId : undefined;
   if (!nodeId) throw new Error(`${what}: nodeId is required`);
-  const row = getDb()
-    .prepare('SELECT 1 FROM scene_nodes WHERE id = ?')
-    .get(nodeId);
-  if (!row) throw new Error(`${what}: node ${nodeId} not found`);
+  if (!store.get('scene_node', nodeId))
+    throw new Error(`${what}: node ${nodeId} not found`);
   return d;
 }

@@ -12,9 +12,18 @@
  * Only NON-LOOPING clips can finish. A looping clip's playhead wraps forever,
  * which is why the old manager only ever armed a timer for non-looping ones.
  *
- * The one thing a document cannot supply is the duration of a clip that has no
- * row — SpawnManager plays in-memory clones that were never persisted — so
- * those register their duration here when they start.
+ * Other clock-derived endings ride the same timer: a spawned copy ends at its
+ * `endsAt` (spawn/manager.ts registers its sweep with `onSweep`).
+ *
+ * A clip's transport being STOPPED is a separate signal (`onClipStopped`):
+ * whoever stops it — a tab's stop button, `POST /track-clips/:id/stop`, MCP's
+ * `control_track_clip` (which calls that route) — writes the `clip_playback`
+ * document, so the stop is spotted there, on the collection, rather than at
+ * each caller. Switching a project off counts as a stop for each of its clips.
+ * Running to the end does not (that is `onClipFinished`): a spawn of the clip
+ * keeps its own end (spawn.md). One finish usually arrives as several
+ * `stopped` writes (the sweep, every tab's evaluator); the repeats are told
+ * from a stop by time (`FINISH_ECHO_S`).
  */
 import {
   playbackDocId,
@@ -28,10 +37,31 @@ import { stopClip, triggerClip } from './playbackDoc.js';
 import { tickMediaEvents } from './mediaEvents.js';
 
 export type ClipFinishedListener = (clipId: string) => void;
+export type ClipStoppedListener = (clipId: string) => void;
 
 const listeners = new Set<ClipFinishedListener>();
-/** clipId → duration, for clips with no `track_clips` row (spawned clones). */
-const ephemeralDurations = new Map<string, number>();
+const stopListeners = new Set<ClipStoppedListener>();
+/** The `clip_playback` collection the stop watch is tapped on, and its untap.
+ *  Re-tapped when the collection changes (a mesh rebuild): `onClipStopped` and
+ *  every sweep check, so the watch does not depend on the mesh existing when
+ *  the first listener registers. */
+let watched: { col: unknown; untap: () => void } | null = null;
+/** The last playing transport per clip, to tell a stop from a finish. */
+const lastPlaying = new Map<string, ClipPlaybackDoc>();
+/** A stop this close (seconds) to the clip's end counts as the clip finishing:
+ *  the peer that wrote it saw the end on its own clock. */
+const FINISH_SLACK_S = 0.25;
+/** When (wall clock, ms) each clip last finished. Every tab running the
+ *  evaluator writes `stopped` when it sees the end, and so does the sweep; the
+ *  writes after the first arrive with the transport already stopped. A
+ *  `stopped` write this soon (seconds) after a finish is one of those, not a
+ *  stop. Later ones are stops (e.g. the route stopping an idle clip). */
+const lastFinish = new Map<string, number>();
+const FINISH_ECHO_S = 2;
+/** Clips the sweep is stopping right now because they finished. */
+const finishing = new Set<string>();
+/** Run on every sweep, after the finished clips have stopped. */
+const sweepers = new Set<(now: number) => void>();
 let timer: NodeJS.Timeout | null = null;
 
 /** Notified when a clip's playback ends. Returns an unsubscribe function. */
@@ -42,23 +72,99 @@ export function onClipFinished(fn: ClipFinishedListener): () => void {
   };
 }
 
-/** Register the duration of a clip that exists only in memory. */
-export function setEphemeralDuration(clipId: string, duration: number): void {
-  ephemeralDurations.set(clipId, duration);
-}
-
-export function clearEphemeralDuration(clipId: string): void {
-  ephemeralDurations.delete(clipId);
+/** Run `fn` on every sweep (with the sweep's clock). Returns an unsubscribe
+ *  function. */
+export function onSweep(fn: (now: number) => void): () => void {
+  sweepers.add(fn);
+  return () => {
+    sweepers.delete(fn);
+  };
 }
 
 /** Duration in seconds, or undefined if this server knows of no such clip. */
 function durationOf(clipId: string): number | undefined {
-  const ephemeral = ephemeralDurations.get(clipId);
-  if (ephemeral !== undefined) return ephemeral;
   const row = getDb()
     .prepare('SELECT duration FROM track_clips WHERE id = ?')
     .get(clipId) as { duration: number } | undefined;
   return row?.duration;
+}
+
+/** Duration from the clip document (a collab-mounted clip has no row), else
+ *  the row. */
+function clipDuration(clipId: string): number | undefined {
+  const d = getMeshCollection('track_clip')?.get(clipId)?.duration;
+  return typeof d === 'number' ? d : durationOf(clipId);
+}
+
+/**
+ * Whether a transport going to `stopped` after `prev` is the clip running to
+ * its end rather than someone stopping it. Pure, like `finishedClips`.
+ */
+export function isFinishStop(
+  prev: ClipPlaybackDoc | undefined,
+  duration: number | undefined,
+  now = Date.now()
+): boolean {
+  if (!prev || prev.state !== 'playing' || prev.loop) return false;
+  if (duration === undefined || duration <= 0) return false;
+  const t = playheadAt(prev, now);
+  return t !== null && t >= duration - FINISH_SLACK_S;
+}
+
+function notifyStopped(clipId: string): void {
+  for (const fn of stopListeners) fn(clipId);
+}
+
+/** A `stopped` write that repeats the clip's last finish. */
+function isFinishEcho(clipId: string, now: number): boolean {
+  const at = lastFinish.get(clipId);
+  return at !== undefined && now - at <= FINISH_ECHO_S * 1000;
+}
+
+/** Tap the `clip_playback` collection (once per collection) for stops. */
+function watchStops(): void {
+  const col = getMeshCollection('clip_playback');
+  if (!col || watched?.col === col) return;
+  watched?.untap();
+  lastPlaying.clear();
+  lastFinish.clear();
+  for (const d of col.all() as unknown as ClipPlaybackDoc[])
+    if (d.state === 'playing') lastPlaying.set(d.clipId, d);
+  const untap = col.onCommitted((c) => {
+    const doc = c.doc as unknown as ClipPlaybackDoc | undefined;
+    if (c.op === 'remove' || !doc || typeof doc.clipId !== 'string') return;
+    if (doc.state !== 'stopped') {
+      lastFinish.delete(doc.clipId);
+      if (doc.state === 'playing') lastPlaying.set(doc.clipId, doc);
+      else lastPlaying.delete(doc.clipId);
+      return;
+    }
+    const prev = lastPlaying.get(doc.clipId);
+    lastPlaying.delete(doc.clipId);
+    const now = Date.now();
+    if (
+      finishing.has(doc.clipId) ||
+      isFinishStop(prev, clipDuration(doc.clipId), now)
+    ) {
+      lastFinish.set(doc.clipId, now);
+      return;
+    }
+    if (!prev && isFinishEcho(doc.clipId, now)) return;
+    lastFinish.delete(doc.clipId);
+    notifyStopped(doc.clipId);
+  });
+  watched = { col, untap };
+}
+
+/** Notified when a clip's transport is stopped (by a tab, a route, MCP) or its
+ *  project is switched off — not when it runs to its end. Returns an
+ *  unsubscribe function. */
+export function onClipStopped(fn: ClipStoppedListener): () => void {
+  watchStops();
+  stopListeners.add(fn);
+  return () => {
+    stopListeners.delete(fn);
+  };
 }
 
 /**
@@ -89,6 +195,7 @@ export function finishedClips(
 export function sweepFinished(now = Date.now()): string[] {
   const col = getMeshCollection('clip_playback');
   if (!col) return [];
+  if (stopListeners.size > 0) watchStops();
   // A clip about to be stopped still fires the markers before its end.
   tickMediaEvents(now);
   const done = finishedClips(
@@ -97,9 +204,15 @@ export function sweepFinished(now = Date.now()): string[] {
     now
   );
   for (const clipId of done) {
-    stopClip(clipId);
+    finishing.add(clipId);
+    try {
+      stopClip(clipId);
+    } finally {
+      finishing.delete(clipId);
+    }
     for (const fn of listeners) fn(clipId);
   }
+  for (const fn of sweepers) fn(now);
   return done;
 }
 
@@ -140,13 +253,16 @@ const ACTIVE_CLIP_OWNER = `owner_node_id IN (${ACTIVE_PROJECT_NODES})
 
 /**
  * A project was switched on or off. Off: every clip of it that plays stops
- * (nothing of an inactive project moves). On: its autoplay clips start.
+ * (nothing of an inactive project moves), and every clip of it is reported to
+ * `onClipStopped`, playing or not, so its spawns end. On: its autoplay clips
+ * start.
  */
-export function reconcileProjectClips(projectId: string, active: boolean): void {
+export function reconcileProjectClips(
+  projectId: string,
+  active: boolean
+): void {
   const col = getMeshCollection('clip_playback');
-  const rows = getDb()
-    .prepare(PROJECT_CLIPS)
-    .all(projectId, projectId) as {
+  const rows = getDb().prepare(PROJECT_CLIPS).all(projectId, projectId) as {
     id: string;
     autoplay: number;
     loop: number;
@@ -158,6 +274,8 @@ export function reconcileProjectClips(projectId: string, active: boolean): void 
     const playing = doc?.state === 'playing' && doc.startEpoch != null;
     if (!active) {
       if (playing) stopClip(r.id);
+      // Stopped or not, nothing of the clip may keep running (its spawns).
+      notifyStopped(r.id);
     } else if (r.autoplay === 1 && r.loop === 1 && !playing) {
       triggerClip(r.id, true);
     }
@@ -167,7 +285,7 @@ export function reconcileProjectClips(projectId: string, active: boolean): void 
 /** Sweep on an interval. 250ms is well inside a frame budget's tolerance for
  *  "the clip stopped": the evaluator already stops driving at `duration`, so
  *  this only governs how promptly the document catches up and dependents
- *  (spawn teardown) run. */
+ *  (spawn teardown at `endsAt`) run. */
 export function startClipLifecycle(intervalMs = 250): void {
   stopClipLifecycle();
   startAutoplayClips();
@@ -180,9 +298,14 @@ export function stopClipLifecycle(): void {
   timer = null;
 }
 
-/** Test seam: drop all listeners and ephemeral registrations. */
+/** Test seam: drop all listeners and sweepers. */
 export function resetClipLifecycle(): void {
   stopClipLifecycle();
   listeners.clear();
-  ephemeralDurations.clear();
+  sweepers.clear();
+  stopListeners.clear();
+  watched?.untap();
+  watched = null;
+  lastPlaying.clear();
+  lastFinish.clear();
 }

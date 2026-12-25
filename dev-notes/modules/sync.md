@@ -1,6 +1,6 @@
 # Sync Layer (unified state-replication)
 
-> **Status: Legacy layer; core refactored into `@vspark/mesh`.** The unified envelope design lives on in the mesh package's API (collections, channels, HLC, acks). **REST write-through is complete** (commits 768ea2d–86a6e8c): all five mutation rtypes now write through `collection.set/remove`; `sync.document` is emitted by the `onCommitted` tap, not the routes. The legacy bridge's remaining role is read-side: `sync.document` callers that still emit directly (template bulk creation, preset instantiation) mirror into the mesh via the bridge. The frontend reads the mesh replica through `sync/meshStoreFeeder.ts` and writes through the mesh helpers in `frontend/src/mesh/`; no tab reads the envelope. See [mesh.md](mesh.md) and [dev-notes/plans/mesh-sync-refactor.md](../plans/mesh-sync-refactor.md) for the target design and integration roadmap. Content below documents the current implementation for reference.
+> **Status: Legacy layer; core refactored into `@fennsorenn/mesh`.** The unified envelope design lives on in the mesh package's API (collections, channels, HLC, acks). **REST write-through is complete** (commits 768ea2d–86a6e8c): all five mutation rtypes now write through `collection.set/remove`; `sync.document` is emitted by the `onCommitted` tap, not the routes. The legacy bridge's remaining role is read-side: `sync.document` callers that still emit directly (template bulk creation, preset instantiation) mirror into the mesh via the bridge. The frontend reads the mesh replica through `sync/meshStoreFeeder.ts` and writes through the mesh helpers in `frontend/src/mesh/`; no tab reads the envelope. See [mesh.md](mesh.md) and [dev-notes/plans/mesh-sync-refactor.md](../plans/mesh-sync-refactor.md) for the target design and integration roadmap. Content below documents the current implementation for reference.
 
 **Status: Phases 0–2 + 4 implemented; Phase 3 API-surface-only; field-fold / live-stream migration / manager-fold deferred.**
 
@@ -83,7 +83,7 @@ The client keeps the last applied stamp per `rtype:key` in `lastVersion`. An inc
 
 ## Adding a new syncable resource
 
-For the five migrated document rtypes (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`), REST routes no longer call `sync.document.upsert/remove` directly. Instead they call `collection.set/remove` on the `@vspark/mesh` store; the `onCommitted` tap in `packages/backend/src/mesh/index.ts` calls `sync.document.upsert/remove` on their behalf (and persists to SQLite). The legacy bridge handles the reverse: legacy `sync.document` emissions mirror into the mesh replica.
+For the five migrated document rtypes (`scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip`), REST routes no longer call `sync.document.upsert/remove` directly. Instead they call `collection.set/remove` on the `@fennsorenn/mesh` store; the `onCommitted` tap in `packages/backend/src/mesh/index.ts` calls `sync.document.upsert/remove` on their behalf (and persists to SQLite). The legacy bridge handles the reverse: legacy `sync.document` emissions mirror into the mesh replica.
 
 A **new** document type goes on the mesh (see [mesh.md](mesh.md), "Extending"): a backend binding in `packages/backend/src/mesh/index.ts` (with a `defineResource` descriptor in `packages/backend/src/sync/resources.ts` for persistence) and a frontend feeder branch. Latest example: `emotion_profile` (migration 051, `guardEmotionProfile`; see [emotion-detection.md](emotion-detection.md); released in v0.18.0). The legacy route-emit path and the frontend `bindResource` bindings file are gone.
 
@@ -91,7 +91,7 @@ A **new** document type goes on the mesh (see [mesh.md](mesh.md), "Extending"): 
 
 **Migrated to mesh write-through (REST write-through, completed 768ea2d–86a6e8c):**
 
-- **CREATE / UPDATE / DELETE** of `scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip` — REST routes now call `collection.set/remove` on the `@vspark/mesh` store. The `onCommitted` tap in `packages/backend/src/mesh/index.ts` persists to SQLite and emits `sync.document.upsert/remove`, which fans out over the `'sync'` WS envelope. Routes no longer emit sync events directly.
+- **CREATE / UPDATE / DELETE** of `scene_node`, `behavior`, `camera_effect`, `compose_layer`, `track_clip` — REST routes now call `collection.set/remove` on the `@fennsorenn/mesh` store. The `onCommitted` tap in `packages/backend/src/mesh/index.ts` persists to SQLite and emits `sync.document.upsert/remove`, which fans out over the `'sync'` WS envelope. Routes no longer emit sync events directly.
 - **Preset instantiation** (`routes/presets.ts`) still emits created entities via `sync.document.upsert` directly; these mirror into the mesh via the legacy bridge.
 - **Template bulk creation** (`scenes.ts`) still emits `sync.document.upsert` (touch) per created node/layer; likewise mirrored. Folding these into the mesh write path is deferred.
 
@@ -128,7 +128,6 @@ The `'sync'`-envelope bindings for `behavior`, `camera_effect`, `compose_layer`,
 **Still on legacy WS kinds (transport-level):**
 
 - **Live pose pipeline** — `vmc_pose` / `vmc_blendshapes` / `ik_targets` still emit their legacy kinds at ~60–90 Hz; the stream rtypes are registered but `sync.stream.publish` is not yet on the hot path (deferred until runtime-verifiable).
-- **Spawn manager** — still emits `node_added` / `compose_layer_added` / `track_clip_added` (and removals) inline with full data, so those legacy handlers are **kept** even for the migrated document types. See [spawn.md](spawn.md).
 - **Runtime overrides** and **data channels** are mesh collections on the `runtime` channel (`runtime_override`, `data_field`); their old `runtime_override_*` / `data_channel_*` messages are gone.
 
 ## Deferred / not yet done
@@ -146,7 +145,7 @@ The `'sync'`-envelope bindings for `behavior`, `camera_effect`, `compose_layer`,
 - [data-channels.md](data-channels.md) — the data-channel bus, the other future `field` resource.
 - [track-clips.md](track-clips.md) — track-clip overrides; the clip layer the compositor folds (clip wins on overlap).
 - [compose.md](compose.md) — compose-layer CRUD now flows through sync; updates/reorder stay on legacy kinds.
-- [spawn.md](spawn.md) — why the legacy `*_added`/`*_removed` handlers are kept.
+- [spawn.md](spawn.md) — spawned copies are runtime `spawn` documents (no WS kinds).
 
 ## Files
 

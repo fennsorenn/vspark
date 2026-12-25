@@ -15,16 +15,28 @@
  * applicable only to a subset of node/layer kinds — see `kinds`.
  */
 
+import { getPath } from './composites.js';
+
 export type ParamTargetKind = 'scene_node' | 'compose_layer';
 export type ParamValueType = 'Float' | 'String' | 'Bool';
 
 export interface ParamPathSpec {
   /** Conceptual dotted path used in lanes, set-param calls, and override keys. */
   path: string;
+  /** The saved field this path stands for, as a path into the entity's
+   *  document — where a set-param node's `persist` writes the value. */
+  docPath: string;
+  /** The saved field holds the opposite boolean (`visible` ↔ `hidden`). */
+  invert?: true;
   /** Scalar type carried over the wire. */
   type: ParamValueType;
   /** Default value when neither override nor stored value is present. */
   defaultValue: number | string | boolean;
+  /** Float only: the range the value is clamped to when a graph sets it —
+   *  the same range the renderer applies to the live value, so a persisted
+   *  value matches what was shown. Absent = unbounded on that side. */
+  min?: number;
+  max?: number;
   /** If true, eligible for track-clip lane targeting (only Float). */
   animatable: boolean;
   /**
@@ -36,24 +48,94 @@ export interface ParamPathSpec {
 
 const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
   // Transform: existing animatable scalars.
-  { path: 'position.x', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'position.y', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'position.z', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'rotation.x', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'rotation.y', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'rotation.z', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'scale.x', type: 'Float', defaultValue: 1, animatable: true },
-  { path: 'scale.y', type: 'Float', defaultValue: 1, animatable: true },
-  { path: 'scale.z', type: 'Float', defaultValue: 1, animatable: true },
+  {
+    path: 'position.x',
+    docPath: 'components.transform.x',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
+  {
+    path: 'position.y',
+    docPath: 'components.transform.y',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
+  {
+    path: 'position.z',
+    docPath: 'components.transform.z',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
+  {
+    path: 'rotation.x',
+    docPath: 'components.transform.rx',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
+  {
+    path: 'rotation.y',
+    docPath: 'components.transform.ry',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
+  {
+    path: 'rotation.z',
+    docPath: 'components.transform.rz',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
+  {
+    path: 'scale.x',
+    docPath: 'components.transform.sx',
+    type: 'Float',
+    defaultValue: 1,
+    animatable: true,
+  },
+  {
+    path: 'scale.y',
+    docPath: 'components.transform.sy',
+    type: 'Float',
+    defaultValue: 1,
+    animatable: true,
+  },
+  {
+    path: 'scale.z',
+    docPath: 'components.transform.sz',
+    type: 'Float',
+    defaultValue: 1,
+    animatable: true,
+  },
   // New: uniform mesh opacity walked across descendant materials.
-  { path: 'opacity', type: 'Float', defaultValue: 1, animatable: true },
+  {
+    path: 'opacity',
+    docPath: 'components.transform.opacity',
+    type: 'Float',
+    defaultValue: 1,
+    min: 0,
+    max: 1,
+    animatable: true,
+  },
   // Runtime visibility toggle (graph-driven show/hide). A runtime-only override
   // layered over the persisted per-node `hidden` flag — it does not rewrite the
   // saved scene. Not animatable (boolean).
-  { path: 'visible', type: 'Bool', defaultValue: true, animatable: false },
+  {
+    path: 'visible',
+    docPath: 'hidden',
+    invert: true,
+    type: 'Bool',
+    defaultValue: true,
+    animatable: false,
+  },
   // New: text content for the text scene-node kinds.
   {
     path: 'text.content',
+    docPath: 'components.text.content',
     type: 'String',
     defaultValue: '',
     animatable: false,
@@ -64,6 +146,7 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
   // `visible`: the saved light keeps its own. Not animatable by clips yet.
   {
     path: 'light.color',
+    docPath: 'components.light.color',
     type: 'String',
     defaultValue: '#ffffff',
     animatable: false,
@@ -71,8 +154,10 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
   },
   {
     path: 'light.intensity',
+    docPath: 'components.light.intensity',
     type: 'Float',
     defaultValue: 1,
+    min: 0,
     animatable: false,
     kinds: ['light'],
   },
@@ -80,19 +165,52 @@ const SCENE_NODE_PARAM_PATHS: readonly ParamPathSpec[] = [
 
 const COMPOSE_LAYER_PARAM_PATHS: readonly ParamPathSpec[] = [
   // Layout: existing animatable scalars.
-  { path: 'x', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'y', type: 'Float', defaultValue: 0, animatable: true },
-  { path: 'rotation', type: 'Float', defaultValue: 0, animatable: true },
+  { path: 'x', docPath: 'x', type: 'Float', defaultValue: 0, animatable: true },
+  { path: 'y', docPath: 'y', type: 'Float', defaultValue: 0, animatable: true },
+  {
+    path: 'rotation',
+    docPath: 'rotation',
+    type: 'Float',
+    defaultValue: 0,
+    animatable: true,
+  },
   // New: dimension overrides + opacity (opacity was already in config; now first-class).
-  { path: 'width', type: 'Float', defaultValue: 100, animatable: true },
-  { path: 'height', type: 'Float', defaultValue: 100, animatable: true },
-  { path: 'opacity', type: 'Float', defaultValue: 1, animatable: true },
+  {
+    path: 'width',
+    docPath: 'width',
+    type: 'Float',
+    defaultValue: 100,
+    animatable: true,
+  },
+  {
+    path: 'height',
+    docPath: 'height',
+    type: 'Float',
+    defaultValue: 100,
+    animatable: true,
+  },
+  {
+    path: 'opacity',
+    docPath: 'config.opacity',
+    type: 'Float',
+    defaultValue: 1,
+    min: 0,
+    max: 1,
+    animatable: true,
+  },
   // Runtime visibility toggle (graph-driven show/hide), layered over the
   // persisted `visible` field. Not animatable (boolean).
-  { path: 'visible', type: 'Bool', defaultValue: true, animatable: false },
+  {
+    path: 'visible',
+    docPath: 'visible',
+    type: 'Bool',
+    defaultValue: true,
+    animatable: false,
+  },
   // New: text content for the text compose-layer kind.
   {
     path: 'text.content',
+    docPath: 'config.content',
     type: 'String',
     defaultValue: '',
     animatable: false,
@@ -111,7 +229,11 @@ export function getParamPathSpec(
   targetKind: ParamTargetKind,
   paramPath: string
 ): ParamPathSpec | undefined {
-  return REGISTRY[targetKind].get(paramPath);
+  // Own-key check: an unchecked kind from a request body ('constructor',
+  // 'toString', …) would otherwise reach an Object.prototype member.
+  return Object.prototype.hasOwnProperty.call(REGISTRY, targetKind)
+    ? REGISTRY[targetKind].get(paramPath)
+    : undefined;
 }
 
 /** Convenience: is this path valid for the given target kind, and (optionally)
@@ -157,8 +279,26 @@ export function paramPathsFor(
   return all.filter((s) => !s.kinds || s.kinds.includes(entityKind));
 }
 
-/** Coerce an arbitrary JS value to the path's declared scalar type.
- *  Returns null when coercion is impossible (caller decides whether to log /
+/** The value a Float path has on `entity` before any lane or override acts:
+ *  the number at the path's `docPath` in the entity's document (or record —
+ *  same shape), else the spec's `defaultValue`, else 0. A new track-clip lane
+ *  starts from this, so an empty lane leaves the target where it is and, in
+ *  relative mode, its keyframes are offsets from the value the lane was made
+ *  at — the same as a lane the recorder creates. */
+export function paramBaseValue(
+  targetKind: ParamTargetKind,
+  paramPath: string,
+  entity?: unknown
+): number {
+  const spec = getParamPathSpec(targetKind, paramPath);
+  if (!spec) return 0;
+  const v = getPath(entity, spec.docPath);
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  return typeof spec.defaultValue === 'number' ? spec.defaultValue : 0;
+}
+
+/** Coerce an arbitrary JS value to the path's declared scalar type, and
+ *  clamp a Float into the spec's `min`/`max`. Returns null when coercion is impossible (caller decides whether to log /
  *  reject the fire). */
 export function coerceParamValue(
   spec: ParamPathSpec,
@@ -166,13 +306,14 @@ export function coerceParamValue(
 ): number | string | boolean | null {
   switch (spec.type) {
     case 'Float': {
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (typeof value === 'string') {
-        const n = Number(value);
-        return Number.isFinite(n) ? n : null;
-      }
-      if (typeof value === 'boolean') return value ? 1 : 0;
-      return null;
+      let n: number | null = null;
+      if (typeof value === 'number') n = value;
+      else if (typeof value === 'string') n = Number(value);
+      else if (typeof value === 'boolean') n = value ? 1 : 0;
+      if (n == null || !Number.isFinite(n)) return null;
+      if (spec.min != null && n < spec.min) n = spec.min;
+      if (spec.max != null && n > spec.max) n = spec.max;
+      return n;
     }
     case 'String': {
       if (typeof value === 'string') return value;

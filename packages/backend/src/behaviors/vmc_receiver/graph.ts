@@ -33,6 +33,14 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       position: { x: -520, y: 320 },
       defaultConfig: { field: 'mirror', defaultValue: false },
     },
+    // The panel's "Blend" choice: how this pose combines with other producers
+    // on the same avatar (pose_broadcast's animationBlendMode).
+    {
+      id: 'cfg_blend',
+      kind: 'settings',
+      position: { x: -520, y: 420 },
+      defaultConfig: { field: 'blendMode', defaultValue: 'override' },
+    },
     // Mapper config pairs — 160 px between en/map, 240 px between mapper groups.
     {
       id: 'cfg_fcl_en',
@@ -415,6 +423,13 @@ const VMC_BASE_TEMPLATE: Omit<GraphDescriptor, 'id'> = {
       kind: 'value',
     },
     // ── Value: nodeId + behaviorId for broadcast ──────────────────────────────
+    {
+      fromNodeId: 'cfg_blend',
+      fromPort: 'value',
+      toNodeId: 'pose_out',
+      toPort: 'animationBlendMode',
+      kind: 'value',
+    },
     {
       fromNodeId: 'scene_entity',
       fromPort: 'nodeId',

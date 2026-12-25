@@ -1,45 +1,57 @@
 /**
- * Plugins as mesh documents (`plugin` rtype, runtime channel): what this
- * server loaded, for its tabs (the editor's plugin loader and Plugins window
- * read them — mesh principle 7, no REST) and, name only, for the peers this
- * server shares content with.
+ * Plugins as mesh documents (runtime channel): what this server loaded, for
+ * its tabs (the editor's plugin loader and Plugins window read them — mesh
+ * principle 7, no REST) and, name only, for the peers this server shares
+ * content with.
  *
- * - Our tabs: read everything (status, locales, help, contributions).
- * - A peer we share a collab scene or an object with: read `name` only
- *   (decided: user, 2026-11-27), so its editor can say which plugin a node or
- *   object it cannot run needs. Granted while at least one share exists.
+ * - `plugin` (PluginDoc): everything (status, locales, help, contributions).
+ *   Our tabs read it.
+ * - `plugin_name` (PluginNameDoc, id `pn:<server>:<pluginId>`): the plugin's
+ *   names only, written next to each `plugin` doc and removed with it. Our
+ *   tabs read it, and so does a peer we share a collab scene or an object
+ *   with (names only: decided by the user, 2026-11-27), so its editor can say
+ *   which plugin a node or object it cannot run needs. That peer's grant
+ *   exists while at least one share with it does. Both types hang off this
+ *   server's home, which the grants are rooted at.
  * - Plugin code is not here: it is served as static files (`/plugin-files`).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Collection, MeshPeer } from '@vspark/mesh';
-import type { PluginDoc } from '@vspark/shared/types';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
+import { pluginNameId } from '@vspark/shared';
+import type { PluginDoc, PluginNameDoc } from '@vspark/shared/types';
 import type { LoadedPlugin } from '../plugins/loader.js';
 import { PROVIDERS } from '../plugins/accounts/store.js';
 import { oauthRedirectUri } from '../plugins/accounts/oauth.js';
 import { isRequired } from '../plugins/accounts/apiKey.js';
 
 export const PLUGIN_RTYPE = 'plugin';
+export const PLUGIN_NAME_RTYPE = 'plugin_name';
 
 let _col: Collection<PluginDoc> | null = null;
+let _names: Collection<PluginNameDoc> | null = null;
 let _peer: MeshPeer | null = null;
+
+/** This server's home: the root both plugin types hang off. */
+const homeOf = (peer: MeshPeer) => ({ rtype: 'home', id: peer.id });
 
 export function initMeshPlugins(peer: MeshPeer): void {
   if (_col) return;
   _peer = peer;
   _col = peer.collection<PluginDoc>(PLUGIN_RTYPE);
+  _names = peer.collection<PluginNameDoc>(PLUGIN_NAME_RTYPE);
   peer.grants.grant({
+    id: 'tabs:plugin',
     grantee: peer.id, // our tabs read; only we write
-    entityRtype: PLUGIN_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: homeOf(peer),
+    types: [PLUGIN_RTYPE, PLUGIN_NAME_RTYPE],
     rights: { read: true },
   });
 }
 
 export function resetMeshPlugins(): void {
   _col = null;
+  _names = null;
   _peer = null;
   nameGrants.clear();
 }
@@ -50,7 +62,8 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 function merge(into: Record<string, unknown>, from: unknown) {
   if (!isObj(from)) return into;
   for (const [k, v] of Object.entries(from)) {
-    if (isObj(v) && isObj(into[k])) merge(into[k] as Record<string, unknown>, v);
+    if (isObj(v) && isObj(into[k]))
+      merge(into[k] as Record<string, unknown>, v);
     else into[k] = v;
   }
   return into;
@@ -64,9 +77,14 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
     const bundle: Record<string, unknown> = {};
     for (const f of files) {
       try {
-        merge(bundle, JSON.parse(readFileSync(join(p.dir, 'locales', lng, f), 'utf8')));
+        merge(
+          bundle,
+          JSON.parse(readFileSync(join(p.dir, 'locales', lng, f), 'utf8'))
+        );
       } catch (e) {
-        console.warn(`[plugins] ${m.id}: locales/${lng}/${f}: ${(e as Error).message}`);
+        console.warn(
+          `[plugins] ${m.id}: locales/${lng}/${f}: ${(e as Error).message}`
+        );
       }
     }
     locales[lng] = bundle;
@@ -75,7 +93,10 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
   for (const [lng, pages] of Object.entries(p.help)) {
     help[lng] = {};
     for (const page of pages)
-      help[lng]![page.replace(/\.md$/, '')] = readFileSync(join(p.dir, 'help', lng, page), 'utf8');
+      help[lng]![page.replace(/\.md$/, '')] = readFileSync(
+        join(p.dir, 'help', lng, page),
+        'utf8'
+      );
   }
   return {
     id: `${serverPeerId}:${m.id}`,
@@ -127,13 +148,38 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
   };
 }
 
-/** Bring the collection in line with what the host has loaded. */
+/** The name document for one loaded plugin. */
+export function pluginNameDoc(
+  serverPeerId: string,
+  p: LoadedPlugin
+): PluginNameDoc {
+  return {
+    id: pluginNameId(serverPeerId, p.manifest.id),
+    server: serverPeerId,
+    pluginId: p.manifest.id,
+    name: p.manifest.name,
+  };
+}
+
+/** Bring both collections in line with what the host has loaded. */
 export function publishPlugins(plugins: LoadedPlugin[]): void {
-  if (!_col || !_peer) return;
-  const want = new Map(plugins.map((p) => [`${_peer!.id}:${p.manifest.id}`, p]));
+  if (!_col || !_names || !_peer) return;
+  const self = _peer.id;
+  const want = new Map(plugins.map((p) => [`${self}:${p.manifest.id}`, p]));
+  const wantNames = new Set(
+    plugins.map((p) => pluginNameId(self, p.manifest.id))
+  );
   for (const d of _col.all())
-    if (d.server === _peer.id && !want.has(d.id)) _col.remove(d.id, { channel: 'runtime' });
-  for (const [id, p] of want) _col.set(id, '', pluginDoc(_peer.id, p), { channel: 'runtime' });
+    if (d.server === self && !want.has(d.id))
+      _col.remove(d.id, { channel: 'runtime' });
+  for (const d of _names.all())
+    if (d.server === self && !wantNames.has(d.id))
+      _names.remove(d.id, { channel: 'runtime' });
+  for (const [id, p] of want) {
+    _col.set(id, '', pluginDoc(self, p), { channel: 'runtime' });
+    const n = pluginNameDoc(self, p);
+    _names.set(n.id, '', n, { channel: 'runtime' });
+  }
 }
 
 // ── name-only grants to the peers we share with ──────────────────────────────
@@ -142,26 +188,34 @@ export function publishPlugins(plugins: LoadedPlugin[]): void {
 const nameGrants = new Map<string, { gid: string; holders: Set<string> }>();
 
 /** A share with `grantee` exists (`holder` names it, e.g. `collab:<scene>`):
- *  let that peer read the names of our plugins. Idempotent. */
-export function holdPluginNameGrant(peer: MeshPeer, grantee: string, holder: string): void {
+ *  let that peer read the names of our plugins (`plugin_name` docs, not the
+ *  `plugin` docs). Idempotent. */
+export function holdPluginNameGrant(
+  peer: MeshPeer,
+  grantee: string,
+  holder: string
+): void {
   const cur = nameGrants.get(grantee);
   if (cur) {
     cur.holders.add(holder);
     return;
   }
   const gid = peer.grants.grant({
+    id: 'plugin-names:' + grantee,
     grantee,
-    entityRtype: PLUGIN_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: 'name',
+    root: homeOf(peer),
+    types: [PLUGIN_NAME_RTYPE],
     rights: { read: true },
   });
   nameGrants.set(grantee, { gid, holders: new Set([holder]) });
 }
 
 /** That share ended; the grant goes with the last one. */
-export function releasePluginNameGrant(peer: MeshPeer, grantee: string, holder: string): void {
+export function releasePluginNameGrant(
+  peer: MeshPeer,
+  grantee: string,
+  holder: string
+): void {
   const cur = nameGrants.get(grantee);
   if (!cur) return;
   cur.holders.delete(holder);
@@ -170,7 +224,12 @@ export function releasePluginNameGrant(peer: MeshPeer, grantee: string, holder: 
   nameGrants.delete(grantee);
 }
 
-/** The collection, or null before the mesh is up. */
+/** The `plugin` collection, or null before the mesh is up. */
 export function pluginCollection(): Collection<PluginDoc> | null {
   return _col;
+}
+
+/** The `plugin_name` collection, or null before the mesh is up. */
+export function pluginNameCollection(): Collection<PluginNameDoc> | null {
+  return _names;
 }

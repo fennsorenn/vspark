@@ -1,8 +1,18 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
+import {
+  createLoopbackPair,
+  createMeshPeer,
+  makeClientParticipantId,
+} from '@fennsorenn/mesh';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import {
+  getMeshCollection,
+  getMeshPeer,
+  resetBackendMesh,
+} from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import {
   audioRouteCollection,
@@ -15,6 +25,7 @@ import {
 import {
   audioRouteId,
   audioSettingsId,
+  viewerPresenceId,
   type ViewerPresenceDoc,
 } from '@vspark/shared/audioOutput';
 
@@ -31,6 +42,7 @@ describe('audio output', () => {
     projectId = (await request(app).post('/api/projects').send({ name: 'P' }))
       .body.data.id as string;
   });
+  afterEach(() => resetBackendMesh());
 
   const present = (
     id: string,
@@ -115,6 +127,65 @@ describe('audio output', () => {
     present('b', 'obs', 'S2');
     setOnAirSource(() => new Set(['S2']));
     expect(route()).toMatchObject({ media: ['vp:b'], note: null });
+  });
+
+  it('a tab’s presence reaches the server through its home cache and goes with its link', async () => {
+    const server = getMeshPeer()!;
+    const tabId = makeClientParticipantId(server.id, 'page');
+    const lb = createLoopbackPair(server.id, tabId);
+    server.addTransport(lb.a);
+    const tab = createMeshPeer({
+      modelsVersion: MODELS_VERSION,
+      identity: { peerId: tabId },
+      models: MODELS,
+      transports: [lb.b],
+      ackTimeoutMs: 500,
+    });
+    const flush = async () => {
+      for (let i = 0; i < 12; i++) {
+        await lb.flush();
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    };
+    try {
+      await flush();
+      const vp = viewerPresenceId(tabId);
+      tab
+        .collection<
+          ViewerPresenceDoc & Record<string, unknown>
+        >('viewer_presence')
+        .set(
+          vp,
+          '',
+          {
+            id: vp,
+            projectId,
+            page: 'compose',
+            sceneId: 'S1',
+            source: 'browser',
+            obsActive: null,
+          },
+          { channel: 'runtime' }
+        );
+      await flush();
+      // The tab decides its presence; the server holds a cache of it.
+      expect(tab.deciderFor(tab.collection('viewer_presence'), vp)).toBe(
+        'self'
+      );
+      expect(viewerPresenceCollection()!.get(vp)).toMatchObject({ projectId });
+      expect(
+        audioRouteCollection()!.get(audioRouteId(projectId))
+      ).toMatchObject({ media: [vp], cues: vp });
+      // The link drops: the cache goes, and the observer routes again.
+      lb.disconnect();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(viewerPresenceCollection()!.get(vp)).toBeUndefined();
+      expect(
+        audioRouteCollection()!.get(audioRouteId(projectId))?.media
+      ).toEqual([]);
+    } finally {
+      tab.close();
+    }
   });
 
   it('a page may only publish its own presence', () => {

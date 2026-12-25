@@ -10,12 +10,21 @@
  * Live updates arrive via the mp_* WS messages → connectionsStore; this
  * component drives the REST actions. See dev-notes/plans/multiplayer-phase5.md.
  */
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clapperboard, Package, Link2, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { useEditorStore } from '../store/editorStore';
 import { HelpButton } from '../help/HelpButton';
+import { useSceneNodes, useScenes } from '../mesh/nodes';
+import { remoteRefOf } from '@vspark/shared/models';
 import {
   getConnectionIdentity,
   getConnectionStatus,
@@ -30,13 +39,10 @@ import {
   peerReject,
   peerRemove,
   peerUnsubscribe,
-  mountCollabScene,
   getSharedByMe,
   setCollabShareSounds,
   unshareAllObject,
   getCollabScenes,
-  createNode,
-  deleteNode,
   type ConnectionPeer,
   type SharedByMe,
 } from '../api/client';
@@ -46,7 +52,12 @@ import {
   REMOTE_OBJECT_KIND,
 } from '../sync/sharedProjection';
 import { unsubscribeDirect } from '../sync/shareDirect';
-import type { SharedOffer } from '../store/connectionsStore';
+import { offerKind, useOffers, type ShareDoc } from '../mesh/shares';
+import {
+  commitNodeCreate,
+  commitNodeDelete,
+  commitSceneMount,
+} from '../mesh/writes';
 
 const C = {
   bg: '#181818',
@@ -140,7 +151,9 @@ function Collapsible({
 }
 
 /** A connected member with a collapsible "shared by them" sub-section listing
- *  the objects they offer; each can be placed into / removed from the scene. */
+ *  what they share with our server (the mesh's share documents): a scene is
+ *  mounted into the open project, an object placed into / removed from the
+ *  active scene. Each is an ordinary, undoable document write of ours. */
 function ConnectedMember({
   peer,
   onDisconnect,
@@ -152,52 +165,66 @@ function ConnectedMember({
 }) {
   const { t } = useTranslation('connections');
   const [open, setOpen] = useState(false);
-  const offers = useConnectionsStore((s) => s.offers[peer.peerId]) ?? EMPTY;
-  const subscribed =
-    useConnectionsStore((s) => s.subscribed[peer.peerId]) ?? EMPTY_IDS;
+  const offers = useOffers(peer.peerId);
   const setSubscribed = useConnectionsStore((s) => s.setSubscribed);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   const projectId = useEditorStore((s) => s.projectId);
+  const setActiveScene = useEditorStore((s) => s.setActiveScene);
+  // A placed object's container is a mount of ours, so it goes into a scene
+  // of ours: a mounted scene's content is its author's (*inferred*, phase 5).
+  const scenes = useScenes();
+  const activeIsMount = !!scenes.find((s) => s.id === activeSceneId)?.mount;
+  // Placed objects of this peer in the open project, read from the documents
+  // so the buttons follow undo.
+  const nodes = useSceneNodes();
+  const placedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const n of nodes) {
+      if (n.kind !== REMOTE_OBJECT_KIND) continue;
+      const ref = remoteRefOf(n as unknown as Record<string, unknown>);
+      if (ref?.ownerPeerId === peer.peerId) ids.add(ref.remoteObjectId);
+    }
+    return ids;
+  }, [nodes, peer.peerId]);
   const [actBusy, setActBusy] = useState(false);
 
-  const mount = (sceneId: string) =>
-    void (async () => {
-      if (!projectId) return;
-      setActBusy(true);
-      try {
-        // Persist the peer's scene as a real, editable, live-synced scene in our
-        // current project. The backend replies mp_collab_mounted, which reloads
-        // our scenes and focuses it.
-        await mountCollabScene(peer.peerId, sceneId, projectId);
-      } catch {
-        /* ignore */
-      } finally {
-        setActBusy(false);
-      }
-    })();
+  // A mount: a scene of our project that shows the shared scene. Our server
+  // subscribes to it while a mount exists; its content arrives from the
+  // author.
+  const mount = (share: ShareDoc) => {
+    if (!projectId) return;
+    setActiveScene(commitSceneMount(share));
+  };
 
-  const place = (offer: SharedOffer) =>
+  const place = (share: ShareDoc) =>
     void (async () => {
-      if (!activeSceneId || findContainer(peer.peerId, offer.objectId)) return;
+      const objectId = share.root.id;
+      if (
+        !activeSceneId ||
+        activeIsMount ||
+        findContainer(peer.peerId, objectId)
+      )
+        return;
       setActBusy(true);
       try {
-        // Place an opaque, editable container the receiver owns; the shared
-        // subtree projects under it. The actual subscribe (snapshot fetch) is
-        // driven by useSharedSubscriptions once the container exists.
-        await createNode(activeSceneId, {
-          name: offer.name || t('shared.placedName'),
+        // Place an opaque, editable container the receiver owns: a mount of
+        // the shared object, which projects under it. Streams and assets are
+        // subscribed by useSharedSubscriptions once the container exists.
+        const name = share.offer?.name ?? '';
+        await commitNodeCreate(activeSceneId, {
+          name: name || t('shared.placedName'),
           kind: REMOTE_OBJECT_KIND,
           parentId: null,
           components: {
             remoteRef: {
               ownerPeerId: peer.peerId,
-              remoteObjectId: offer.objectId,
-              name: offer.name,
+              remoteObjectId: objectId,
+              name,
             },
           },
         });
       } catch {
-        /* ignore */
+        /* refused: reported by the write */
       } finally {
         setActBusy(false);
       }
@@ -206,17 +233,15 @@ function ConnectedMember({
     void (async () => {
       setActBusy(true);
       try {
-        // Unsubscribe over both paths — the owner ignores an unsubscribe for a
-        // subscription it doesn't hold, so this is safe regardless of which path
-        // (direct edge or server relay) the subscription actually used.
+        // The legacy stream/asset subscription (W7) goes over both paths —
+        // the owner ignores an unsubscribe for a subscription it doesn't
+        // hold. The document subscription ends with the last container.
         unsubscribeDirect(peer.peerId, objectId);
-        await peerUnsubscribe(peer.peerId, objectId);
+        await peerUnsubscribe(peer.peerId, objectId).catch(() => {});
         removeSharedProjection(peer.peerId, objectId);
         const container = findContainer(peer.peerId, objectId);
-        if (container) await deleteNode(container.id).catch(() => {});
+        if (container) await commitNodeDelete(container.id);
         setSubscribed(peer.peerId, objectId, false);
-      } catch {
-        /* ignore */
       } finally {
         setActBusy(false);
       }
@@ -241,6 +266,21 @@ function ConnectedMember({
           {t('contacts.disconnect')}
         </button>
       </div>
+      {peer.incompatible && (
+        <div
+          className="vs-connections-version-mismatch"
+          role="status"
+          style={{ ...S.row, marginTop: 4, color: '#fbbf24', fontSize: 11 }}
+        >
+          <span style={{ flex: 1 }}>{t('connected.versionMismatch')}</span>
+          <HelpButton
+            topic="multiplayer"
+            anchor="versions"
+            tip={t('connected.versionMismatchHelp')}
+            size={12}
+          />
+        </div>
+      )}
       <div
         style={{
           ...S.row,
@@ -253,6 +293,14 @@ function ConnectedMember({
       >
         <span style={{ width: 8 }}>{open ? '▾' : '▸'}</span>
         {t('shared.label')} {offers.length > 0 && `(${offers.length})`}
+        <span onClick={(e) => e.stopPropagation()}>
+          <HelpButton
+            topic="multiplayer"
+            anchor="sharing"
+            tip={t('shared.helpTip')}
+            size={12}
+          />
+        </span>
       </div>
       {open && (
         <div style={{ paddingLeft: 14, paddingTop: 2 }}>
@@ -262,13 +310,15 @@ function ConnectedMember({
             </div>
           )}
           {offers.map((o) => {
-            // A scene offer is collaborative (peer-to-peer, persisted + editable
-            // on both) — mount it into our project rather than "placing" a
-            // read-only projection. Object offers keep the place/remove flow.
-            if (o.shareKind === 'scene') {
+            const objectId = o.root.id;
+            const label = o.offer?.name || objectId.slice(0, 10);
+            // A scene offer is collaborative (editable on both servers) —
+            // mount it into our project rather than "placing" a read-only
+            // projection. Object offers keep the place/remove flow.
+            if (offerKind(o) === 'scene') {
               return (
                 <div
-                  key={o.objectId}
+                  key={o.id}
                   style={{ ...S.row, marginBottom: 4, fontSize: 11 }}
                 >
                   <span
@@ -282,23 +332,30 @@ function ConnectedMember({
                       size={13}
                       style={{ verticalAlign: '-2px', marginRight: 4 }}
                     />
-                    {o.name || o.objectId.slice(0, 10)}
+                    {label}
                   </span>
                   <button
+                    className="vs-share-mount"
                     style={S.btn('primary')}
-                    disabled={actBusy || !projectId}
-                    onClick={() => mount(o.objectId)}
+                    disabled={!projectId}
+                    onClick={() => mount(o)}
                     title={t('collab.mountHint')}
                   >
                     {t('collab.mount')}
                   </button>
+                  <HelpButton
+                    topic="multiplayer"
+                    anchor="mounted-scenes"
+                    tip={t('collab.helpTip')}
+                    size={12}
+                  />
                 </div>
               );
             }
-            const placed = subscribed.includes(o.objectId);
+            const placed = placedIds.has(objectId);
             return (
               <div
-                key={o.objectId}
+                key={o.id}
                 style={{ ...S.row, marginBottom: 4, fontSize: 11 }}
               >
                 <span
@@ -308,20 +365,25 @@ function ConnectedMember({
                     textOverflow: 'ellipsis',
                   }}
                 >
-                  {o.name || o.objectId.slice(0, 10)}
+                  {label}
                 </span>
                 {placed ? (
                   <button
+                    className="vs-share-remove"
                     style={S.btn()}
                     disabled={actBusy}
-                    onClick={() => remove(o.objectId)}
+                    onClick={() => remove(objectId)}
                   >
                     {t('shared.remove')}
                   </button>
                 ) : (
                   <button
+                    className="vs-share-place"
                     style={S.btn('primary')}
-                    disabled={actBusy}
+                    disabled={actBusy || !activeSceneId || activeIsMount}
+                    title={
+                      activeIsMount ? t('shared.placeInMountHint') : undefined
+                    }
                     onClick={() => place(o)}
                   >
                     {t('shared.place')}
@@ -336,15 +398,12 @@ function ConnectedMember({
   );
 }
 
-const EMPTY: import('../store/connectionsStore').SharedOffer[] = [];
-const EMPTY_IDS: string[] = [];
-
 /** Objects/scenes this server shares with others, each with an unshare button. */
 function SharedByYou() {
   const { t } = useTranslation('connections');
   const revision = useConnectionsStore((s) => s.revision);
   const nameById = useConnectionsStore((s) => s.nameById);
-  const setCollabScenes = useConnectionsStore((s) => s.setCollabScenes);
+  const setSharingScenes = useConnectionsStore((s) => s.setSharingScenes);
   const [shares, setShares] = useState<SharedByMe[]>([]);
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => {
@@ -376,7 +435,7 @@ function SharedByYou() {
         await unshareAllObject(objectId);
         refresh();
         void getCollabScenes()
-          .then(setCollabScenes)
+          .then(setSharingScenes)
           .catch(() => {});
       } finally {
         setBusy(false);
@@ -428,6 +487,7 @@ function SharedByYou() {
               </span>
             </span>
             <button
+              className="vs-share-unshare"
               style={S.btn('danger')}
               disabled={busy}
               onClick={() => unshare(s.objectId)}

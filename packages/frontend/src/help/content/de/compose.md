@@ -49,6 +49,13 @@ Wähle eine Ebene im Baum aus, um ihre Einstellungen im Eigenschaften-Bereich
 rechts zu bearbeiten. Zum Umbenennen klicke oben in den Einstellungen auf ihren
 Namen.
 
+Eine ausgeblendete Ebene lässt sich in der Vorschau nicht anklicken, ebenso wenig
+eine Ebene in einer ausgeblendeten Gruppe oder einer ausgeblendeten eingebetteten
+Szene – wähle sie stattdessen im Baum aus. Eine ausgeblendete Ebene, die du im
+Baum auswählst, zeigt in der Vorschau trotzdem Rahmen und Griffe: Ziehe innerhalb
+ihres Rahmens, um sie zu verschieben, oder nutze die Griffe, um ihre Größe zu
+ändern oder sie zu drehen.
+
 Um ein Bild, ein Video oder einen Sound hinzuzufügen, ziehe ihn aus der
 Asset-Leiste unten (oder vom Desktop) auf den Ebenenbaum oder die Vorschau.
 Legst du ihn **auf** einer Ebene derselben Art ab — ein Bild auf einer

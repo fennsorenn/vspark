@@ -7,7 +7,7 @@ import {
   subscribeCutoutInsets,
   type CutoutInsets,
 } from './composeCutout';
-import { compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder } from '@fennsorenn/mesh';
 import {
   createContext,
   useContext,
@@ -29,6 +29,7 @@ import { ChromaVideoCanvas } from './ChromaVideoCanvas';
 import { readChroma } from './videoFx';
 import type {
   ComposeLayerRecord,
+  ComposeLayerOverride,
   AssetFile,
   RuntimeOverrideMap,
 } from '../../store/editorStore';
@@ -56,7 +57,7 @@ import DOMPurify from 'dompurify';
 import { TEXT_SANITIZE_OPTS } from '../../lib/textSanitize';
 import { CameraCanvas } from './CameraCanvas';
 import { Camera } from 'lucide-react';
-import { compositeScalars, type ScalarLayer } from '../../compositor';
+import { effectiveGeometry, layerVisible } from './composeGeometry';
 import {
   compileTemplate,
   ElementStateContext,
@@ -64,7 +65,8 @@ import {
   FeedErrorBoundary,
   useElementState,
 } from '../../lib/feedTemplate';
-import { useComposeLayers } from '../../mesh/compose';
+import { useComposeLayers, useComposeScenes } from '../../mesh/compose';
+import { useWithSpawns } from '../../mesh/spawns';
 import {
   useFeedFields,
   useRuntimeOverrides,
@@ -107,35 +109,24 @@ function cssLen(
   return config[unitKey] === '%' ? `${value}%` : `${value}px`;
 }
 
+/** Whether the enclosing layers (parent layers, and the layers including this
+ *  compose scene) are all shown. A layer inside a hidden one is not shown
+ *  either; a camera_view uses it to pause its render loop. Hit-testing applies
+ *  the same rule outside React (composeHitTest `layerShownNow`). */
+const LayerShownContext = createContext(true);
+
 function layerStyle(
   layer: ComposeLayerRecord,
-  clipOverride?: {
-    x?: number;
-    y?: number;
-    rotation?: number;
-    width?: number;
-    height?: number;
-    opacity?: number;
-  },
+  clipOverride?: ComposeLayerOverride,
   runtimeOverride?: RuntimeOverrideMap
 ): CSSProperties {
   // Resolution order per paramPath: track-clip override > runtime override > base
-  // (the shared compositeScalars fold applies the clip layer last, so it wins).
-  // See dev-notes/plans/unified-sync-layer.md.
-  const { x, y, rotation, width, height, opacity } = compositeScalars(
-    {
-      x: layer.x,
-      y: layer.y,
-      rotation: layer.rotation,
-      width: layer.width,
-      height: layer.height,
-      opacity:
-        typeof layer.config.opacity === 'number' ? layer.config.opacity : 1,
-    },
-    [
-      runtimeOverride as ScalarLayer,
-      clipOverride as Record<string, number | undefined> | undefined,
-    ]
+  // (composeGeometry, shared with hit-testing, the selection overlay and
+  // send-to-3D).
+  const { x, y, rotation, width, height, opacity } = effectiveGeometry(
+    layer,
+    clipOverride,
+    runtimeOverride
   );
 
   const cfg = layer.config;
@@ -143,18 +134,17 @@ function layerStyle(
     typeof cfg.blendMode === 'string' && cfg.blendMode !== 'normal'
       ? (cfg.blendMode as CSSProperties['mixBlendMode'])
       : undefined;
-  // A graph-driven `visible` runtime override wins over the persisted flag when
-  // present (mirrors opacity's override-replaces-base semantics).
-  const runtimeVisible = runtimeOverride?.['visible'];
-  const visible =
-    typeof runtimeVisible === 'boolean' ? runtimeVisible : layer.visible;
+  const visible = layerVisible(layer, runtimeOverride?.['visible']);
   const style: CSSProperties = {
     position: 'absolute',
     width: cssLen(width, cfg, 'widthUnit'),
     height: cssLen(height, cfg, 'heightUnit'),
     transform: rotation ? `rotate(${rotation}deg)` : undefined,
     transformOrigin: 'center center',
-    visibility: visible ? 'visible' : 'hidden',
+    // 'inherit', not 'visible': an explicit `visible` would override a hidden
+    // parent layer (a group, or the layer including this compose scene), so
+    // its children would still show.
+    visibility: visible ? 'inherit' : 'hidden',
     opacity,
     mixBlendMode: blendMode,
     // Containers no longer clip their children by default — a group can hold
@@ -187,14 +177,24 @@ function layerStyle(
  *  are rare + deliberate, so the brief re-init is acceptable. */
 export const ComposeStageSizeContext = createContext('');
 
-function CameraViewLayer({ layer }: { layer: ComposeLayerRecord }) {
+function CameraViewLayer({
+  layer,
+  mode,
+}: {
+  layer: ComposeLayerRecord;
+  mode: 'editor' | 'viewer';
+}) {
   const { t } = useTranslation('compose');
   const stageSizeKey = useContext(ComposeStageSizeContext);
+  // Shown when this layer and every layer enclosing it are (LayerView).
+  const shown = useContext(LayerShownContext);
   // Watch the ONE camera node this layer renders through, rather than the whole
   // `nodes` array: subscribing to the slice re-rendered every camera view (each
   // of which owns a Three.js canvas) whenever any node anywhere changed.
   const cam = useSceneNode(layer.cameraNodeId);
   if (!cam) {
+    // Editor-only, like Placeholder: the output shows nothing.
+    if (mode === 'viewer') return null;
     return (
       <div
         style={{
@@ -222,7 +222,7 @@ function CameraViewLayer({ layer }: { layer: ComposeLayerRecord }) {
         cameraNode={cam}
         sceneId={cam.rootSceneNodeId}
         composeLayerId={layer.id}
-        active={layer.visible}
+        active={shown}
       />
     </div>
   );
@@ -251,9 +251,9 @@ function SceneIncludeLayer({
   const targetLayers = targetId
     ? projectLayers.filter((l) => l.rootComposeSceneId === targetId)
     : null;
-  if (!targetId) return <Placeholder text={t('stack.noScene')} />;
+  if (!targetId) return <Placeholder text={t('stack.noScene')} mode={mode} />;
   if (includeChain.includes(targetId)) {
-    return <Placeholder text={t('stack.recursiveInclude')} />;
+    return <Placeholder text={t('stack.recursiveInclude')} mode={mode} />;
   }
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
@@ -382,7 +382,7 @@ function AudioLayer({
   }, [outputAudible, muted, volume, url]);
   useElementSink(ref, url);
 
-  if (!url) return <Placeholder text={t('stack.noAudio')} />;
+  if (!url) return <Placeholder text={t('stack.noAudio')} mode={mode} />;
   return (
     <audio
       ref={ref}
@@ -579,7 +579,7 @@ function LayerContent({
 }) {
   const { t } = useTranslation('compose');
   if (layer.kind === 'camera_view') {
-    return <CameraViewLayer layer={layer} />;
+    return <CameraViewLayer layer={layer} mode={mode} />;
   }
   if (layer.kind === 'scene_include') {
     return (
@@ -901,9 +901,10 @@ function FeedLayer({
   const rawScopeId = useId();
   const scopeId = `feed-${rawScopeId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
-  if (!template) return <Placeholder text={t('stack.emptyTemplate')} />;
+  if (!template)
+    return <Placeholder text={t('stack.emptyTemplate')} mode={mode} />;
   if (!compiled.render)
-    return <Placeholder text={t('stack.templateSyntaxError')} />;
+    return <Placeholder text={t('stack.templateSyntaxError')} mode={mode} />;
 
   const css = code.css;
   const scopedCss = css
@@ -935,10 +936,10 @@ function FeedLayer({
  *  output clean. */
 function Placeholder({
   text,
-  mode = 'editor',
+  mode,
 }: {
   text: string;
-  mode?: 'editor' | 'viewer';
+  mode: 'editor' | 'viewer';
 }) {
   if (mode === 'viewer') return null;
   return (
@@ -1011,6 +1012,9 @@ function LayerView({
   // and sized relative to their parent rather than the viewport.
   const kids = orderSiblings(childrenByParent.get(layer.id) ?? []);
   const baseStyle = layerStyle(layer, clipOverride, runtimeOverride);
+  const shown =
+    useContext(LayerShownContext) &&
+    layerVisible(layer, runtimeOverride?.['visible']);
   const style =
     mode === 'editor' && boostOpacityIds.has(layer.id)
       ? {
@@ -1031,67 +1035,69 @@ function LayerView({
   // composeHitTest) via data-compose-layer-id. This single-owner model removes
   // the need to route between layer wrappers, canvas, and selection chrome.
   return (
-    <div
-      data-compose-layer-id={layer.id}
-      style={{
-        ...style,
-        pointerEvents: 'none',
-      }}
-    >
-      {canHaveFrame(layer.kind) ? (
-        // Framed kinds always render through the look root (empty without a
-        // frame), so putting a frame on or off never remounts the content —
-        // a video keeps playing. The frame is drawn inside the box.
-        layer.kind === 'cutout' ? (
-          <CutoutFrame layer={layer} minOpacity={minOpacity}>
+    <LayerShownContext.Provider value={shown}>
+      <div
+        data-compose-layer-id={layer.id}
+        style={{
+          ...style,
+          pointerEvents: 'none',
+        }}
+      >
+        {canHaveFrame(layer.kind) ? (
+          // Framed kinds always render through the look root (empty without a
+          // frame), so putting a frame on or off never remounts the content —
+          // a video keeps playing. The frame is drawn inside the box.
+          layer.kind === 'cutout' ? (
+            <CutoutFrame layer={layer} minOpacity={minOpacity}>
+              <LayerContent
+                layer={layer}
+                assets={assets}
+                includeChain={includeChain}
+                mode={mode}
+              />
+            </CutoutFrame>
+          ) : (
+            <FramedContent layer={layer} minOpacity={minOpacity}>
+              <LayerContent
+                layer={layer}
+                assets={assets}
+                includeChain={includeChain}
+                mode={mode}
+              />
+            </FramedContent>
+          )
+        ) : layer.kind === 'text' || layer.kind === 'frame' ? (
+          <ElementColours choice={colours}>
             <LayerContent
               layer={layer}
               assets={assets}
               includeChain={includeChain}
               mode={mode}
             />
-          </CutoutFrame>
+          </ElementColours>
         ) : (
-          <FramedContent layer={layer} minOpacity={minOpacity}>
-            <LayerContent
-              layer={layer}
-              assets={assets}
-              includeChain={includeChain}
-              mode={mode}
-            />
-          </FramedContent>
-        )
-      ) : layer.kind === 'text' || layer.kind === 'frame' ? (
-        <ElementColours choice={colours}>
           <LayerContent
             layer={layer}
             assets={assets}
             includeChain={includeChain}
             mode={mode}
           />
-        </ElementColours>
-      ) : (
-        <LayerContent
-          layer={layer}
-          assets={assets}
-          includeChain={includeChain}
-          mode={mode}
-        />
-      )}
-      {kids.length > 0 && (
-        // A group's (any element's) colour set is what is inside it uses.
-        <InheritColours choice={colours}>
-          <Siblings
-            list={kids}
-            assets={assets}
-            includeChain={includeChain}
-            childrenByParent={childrenByParent}
-            mode={mode}
-            boostOpacityIds={boostOpacityIds}
-          />
-        </InheritColours>
-      )}
-    </div>
+        )}
+        {kids.length > 0 && (
+          // A group's (any element's) colour set is what is inside it uses.
+          <InheritColours choice={colours}>
+            <Siblings
+              list={kids}
+              assets={assets}
+              includeChain={includeChain}
+              childrenByParent={childrenByParent}
+              mode={mode}
+              boostOpacityIds={boostOpacityIds}
+            />
+          </InheritColours>
+        )}
+      </div>
+    </LayerShownContext.Provider>
   );
 }
 
@@ -1132,11 +1138,13 @@ function Siblings({
 }
 
 export function ComposeLayerStack({
-  layers,
+  layers: docs,
   assets,
   includeChain = [],
   mode = 'editor',
 }: ComposeLayerStackProps) {
+  // Spawned copies of these layers are drawn with them (mesh/spawns.ts).
+  const layers = useWithSpawns('compose_layer', docs);
   // Build the parent→children map for hierarchical rendering. A layer roots the
   // stack when it has no parent OR its parent isn't part of this layer set
   // (e.g. the parent is the compose_scene row, or a dangling/cross-scene
@@ -1195,7 +1203,11 @@ export function ComposeLayerStack({
   const sceneId =
     layers.find((l) => l.kind === 'compose_scene')?.id ??
     layers.find((l) => l.rootComposeSceneId)?.rootComposeSceneId;
-  const sceneRow = useComposeLayers().find((l) => l.id === sceneId);
+  const sceneRow = useComposeScenes().find((l) => l.id === sceneId);
+  const sceneColours = useMemo(
+    () => colourChoiceOf(sceneRow?.config),
+    [sceneRow?.config]
+  );
   const siblings = (
     <Siblings
       list={roots}
@@ -1222,9 +1234,7 @@ export function ComposeLayerStack({
       {/* The scene's colour set (an included scene without one inherits
           the including scene's). */}
       <SourcePictures projectId={sceneRow?.projectId ?? layers[0]?.projectId}>
-        <InheritColours choice={colourChoiceOf(sceneRow?.config)}>
-          {siblings}
-        </InheritColours>
+        <InheritColours choice={sceneColours}>{siblings}</InheritColours>
       </SourcePictures>
     </div>
   );

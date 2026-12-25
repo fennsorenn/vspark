@@ -1,7 +1,8 @@
-import { compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder } from '@fennsorenn/mesh';
 import type { ComposeLayerRecord } from '../../store/editorStore';
 import { edgeFromAnchor } from './composeAnchor';
 import { visibleOverrideNow } from '../../mesh/runtime';
+import { effectiveLayersNow, layerVisible } from './composeGeometry';
 
 /** Module-level handle installed by ComposeView so the cycle/capture helpers
  *  can resolve the stage's current (on-screen, already-scaled) bounding rect
@@ -148,8 +149,37 @@ export function layerFrame(
   return childFrame(layerParentFrame(viewport, layer, byId), layer);
 }
 
+/** Whether a layer is shown right now: it and every layer enclosing it are
+ *  visible (own flag, or a graph's `visible` override — `layerVisible`), as
+ *  the layer stack renders it (`LayerShownContext`): hiding a group hides its
+ *  children. The walk follows `parentId` through `byId` and stops where the
+ *  stack roots a layer — at the compose_scene row (the stack never renders it,
+ *  so its flag doesn't count) or at a parent outside `byId`. Layers of an
+ *  included scene aren't in the including scene's hit-test set, so the
+ *  `scene_include` case is covered by the include layer's own check.
+ *  `visibleOverrideOf` reads a layer's graph `visible` override; it defaults
+ *  to the replica right now. */
+export function layerShownNow(
+  layer: ComposeLayerRecord,
+  byId?: Map<string, ComposeLayerRecord>,
+  visibleOverrideOf: (id: string) => boolean | undefined = (id) =>
+    visibleOverrideNow('compose_layer', id)
+): boolean {
+  const seen = new Set<string>();
+  for (
+    let cur: ComposeLayerRecord | undefined = layer;
+    cur && cur.kind !== 'compose_scene' && !seen.has(cur.id);
+    cur = cur.parentId ? byId?.get(cur.parentId) : undefined
+  ) {
+    seen.add(cur.id);
+    if (!layerVisible(cur, visibleOverrideOf(cur.id))) return false;
+  }
+  return true;
+}
+
 /** Test whether a viewport-local point lies inside a layer's rotated rect.
- *  Hidden layers are never pickable. Note: 2D-locked layers ARE still reported
+ *  Hidden layers — and layers inside a hidden one — are never pickable
+ *  ({@link layerShownNow}). Note: 2D-locked layers ARE still reported
  *  here so that 3D picking inside a locked camera_view keeps working; the 2D
  *  lock is enforced at the layer-selection / drag sites instead. */
 export function pointInLayer(
@@ -159,10 +189,21 @@ export function pointInLayer(
   py: number,
   byId?: Map<string, ComposeLayerRecord>
 ): boolean {
-  // A graph-driven `visible` override wins over the saved flag, as in the
-  // layer's rendering: a layer a graph hides is not pickable either.
-  if (!(visibleOverrideNow('compose_layer', layer.id) ?? layer.visible))
-    return false;
+  // Picked where it is shown: not when it, or a layer enclosing it, is hidden
+  // (saved flag or a graph's `visible` override), as in the layer stack.
+  if (!layerShownNow(layer, byId)) return false;
+  return pointInLayerFrame(viewport, layer, px, py, byId);
+}
+
+/** Whether a viewport-local point lies inside a layer's rotated rect, shown or
+ *  not: where its selection outline is drawn. */
+export function pointInLayerFrame(
+  viewport: { width: number; height: number },
+  layer: ComposeLayerRecord,
+  px: number,
+  py: number,
+  byId?: Map<string, ComposeLayerRecord>
+): boolean {
   const f = layerFrame(viewport, layer, byId);
   const dx = px - f.cx;
   const dy = py - f.cy;
@@ -172,16 +213,44 @@ export function pointInLayer(
   return Math.abs(lx) <= f.hx && Math.abs(ly) <= f.hy;
 }
 
+/** Whether the client-space point (cx, cy) lies inside `layerId`'s outline —
+ *  shown or not, with clip and graph overrides applied as in
+ *  {@link layersAtClientPoint}. A layer that isn't shown can still be moved by
+ *  its selection chrome. */
+export function clientPointInLayerFrame(
+  viewportRect: DOMRect,
+  savedLayers: ComposeLayerRecord[],
+  layerId: string,
+  cx: number,
+  cy: number
+): boolean {
+  const layers = effectiveLayersNow(savedLayers);
+  const layer = layers.find((l) => l.id === layerId);
+  if (!layer) return false;
+  const s = composeStageScale.current?.() ?? 1;
+  const byId = new Map(layers.map((l) => [l.id, l] as const));
+  return pointInLayerFrame(
+    { width: viewportRect.width / s, height: viewportRect.height / s },
+    layer,
+    (cx - viewportRect.left) / s,
+    (cy - viewportRect.top) / s,
+    byId
+  );
+}
+
 /** Front-to-back-painter-order list of layer ids whose visible rect contains
  *  the client-space point (cx, cy). Front = HIGHEST orderKey (drawn last).
  *  Caller provides the viewport's bounding rect so we can convert client coords
- *  to viewport-local. Nested layers are resolved relative to their parents. */
+ *  to viewport-local. Nested layers are resolved relative to their parents.
+ *  Layers are tested where they are shown: their clip and graph overrides
+ *  applied (composeGeometry). */
 export function layersAtClientPoint(
   viewportRect: DOMRect,
-  layers: ComposeLayerRecord[],
+  savedLayers: ComposeLayerRecord[],
   cx: number,
   cy: number
 ): string[] {
+  const layers = effectiveLayersNow(savedLayers);
   // viewportRect is the on-screen (scaled) stage rect; divide by the stage scale
   // to work in the stage's canonical pixel space, which is what layer coords use.
   const s = composeStageScale.current?.() ?? 1;
@@ -277,4 +346,24 @@ export function parentPxSize(
   if (!parent || parent.kind === 'compose_scene')
     return { w: frameW, h: frameH };
   return layerPxSize(parent, layers, frameW, frameH);
+}
+
+/** Whether a drag starting at the client-space point (cx, cy) may move the
+ *  selected layer `layerId`: a shown layer from anywhere in the viewport, one
+ *  that isn't shown (it, or a layer enclosing it, is hidden) only from inside
+ *  its outline, its selection chrome. Decided by the user, 2026-12-23: a
+ *  hidden layer selected from the layer list keeps its chrome to be dragged
+ *  by, and the viewport otherwise skips it. */
+export function selectionMovableAt(
+  viewportRect: DOMRect,
+  savedLayers: ComposeLayerRecord[],
+  layerId: string,
+  cx: number,
+  cy: number
+): boolean {
+  const layer = savedLayers.find((l) => l.id === layerId);
+  if (!layer) return true;
+  const byId = new Map(savedLayers.map((l) => [l.id, l] as const));
+  if (layerShownNow(layer, byId)) return true;
+  return clientPointInLayerFrame(viewportRect, savedLayers, layerId, cx, cy);
 }

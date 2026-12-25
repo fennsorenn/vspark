@@ -137,6 +137,33 @@ example a chat command that sets off an alert built elsewhere. A trigger can't
 set itself off again while it is still being handled, so loops stop on their
 own. The **name** box suggests the trigger names already used in the project.
 
+## Spawning copies {#spawn-clip}
+
+**Spawn Clip** shows a copy of a track clip's owner — a scene node or a layer —
+and plays the clip on the copy, while the original stays as it is. Fire it
+several times and you get several copies, each running the clip on its own.
+It is made for short, one-off moments: a chat message flies across the screen
+and disappears.
+
+A copy disappears when:
+
+- the clip reaches its end;
+- the **timeout** runs out, if you set one (in seconds; empty or 0 means no
+  timeout). With a timeout the copy goes at whichever comes first, the clip's
+  end or the timeout;
+- you stop the clip (the stop button on the timeline, or a stop from outside,
+  e.g. the API);
+- the project is switched off;
+- the original, its scene or the clip is deleted.
+
+Pausing the clip, or the original's own run of the clip reaching its end, does
+not remove copies.
+
+A looping clip never reaches its end, so its copy stays until you stop the clip
+or switch the project off. If the clip loops, set a timeout. The node card
+warns you when its clip loops and no timeout is set; a timeout wired from
+another node counts as set.
+
 ## Lights in theme colours {#colour-lights}
 
 **Colour Set Colour** gives one colour of your project's default colour set
@@ -151,6 +178,17 @@ To colour a light: wire **changed** into **Set Object Property**'s **fire**,
 the colour into its **value**, the light into **target**, and set the
 property to `light.color` (`light.intensity` sets the brightness). The light
 keeps its own saved colour; the automation's colour applies while it runs.
+Tick **persist** to save the colour into the light instead: its settings then
+show it, and it stays after the automation stops. Every change is then a
+saved edit, so leave it off for values that change many times a second.
+
+### Live values {#live-values}
+
+What an automation sets while it runs — a position, an opacity, a light's
+colour — doesn't change the saved value. The field in the properties keeps
+showing and editing the saved value, and a **Live** line under it shows the
+value in use right now. When the automation stops, the saved value applies
+again.
 
 **Smooth** eases a number or a colour toward its input over **time** seconds
 instead of jumping. For a soft fade, fire Set Object Property from a

@@ -9,7 +9,7 @@ import {
 } from '../../store/editorStore';
 import { api } from '../../api/client';
 import { duplicateElements } from '../../mesh/duplicateElements';
-import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import {
   commitLayerDelete,
   commitLayerDeleteKeepChildren,

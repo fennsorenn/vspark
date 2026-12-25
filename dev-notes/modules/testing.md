@@ -146,8 +146,17 @@ The Playwright `webServer` block (in `e2e/playwright.config.ts`) boots a real ba
 `e2e/playwright.multiplayer.config.ts` boots a local rendezvous, two backends (A
 and B, separate databases and identities) and a frontend per backend, then runs
 `e2e/tests-mp/`: pairing, a collab scene shared by A and mounted by B, edits in
-both directions (REST read-back on the other server), and a rename in B's editor
-showing up in A's editor. It is the only place server↔server mesh traffic runs
+both directions (REST read-back on the other server), a rename in B's editor
+showing up in A's editor, a drag on A previewing live on B, and B's tab getting
+A's tab's traffic over a direct link. Since phase 5 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md) a mount is a document of
+B's project (`POST /api/connections/collab/mount` answers `{ mountId }`), and
+three tests cover it: deleting the mount over REST leaves A's scene untouched,
+empties B's cache and a second mount brings the content back; a tab on B
+deletes the mounted scene in the scene graph and one undo (`Ctrl+Z`) brings it
+back; and A unsharing the scene (`unshare-all`) drops B's copy. B's REST reads
+of A's scene id (`GET /api/scenes/<id>/nodes`) go through B's mesh replica.
+It is the only place server↔server mesh traffic runs
 over real WebRTC. Separate from the main suite (five processes, fixed ports
 8799 / 3301–3302 / 5301–5302, so both can run at once):
 

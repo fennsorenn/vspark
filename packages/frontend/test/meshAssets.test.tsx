@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { useAssetUrl, useAssets, assetNow } from '../src/mesh/assets';
 import { seedEditor, testPeer } from './helpers/mesh';
 

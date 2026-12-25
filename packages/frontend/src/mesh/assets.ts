@@ -8,7 +8,7 @@
  * the OBS audio source ran never played there).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import type { AssetFile as AssetDoc } from '@vspark/shared';
 import { collectionOf } from './docs';
 import { useEditorStore } from '../store/editorStore';

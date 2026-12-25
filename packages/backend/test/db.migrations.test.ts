@@ -121,6 +121,20 @@ describe('Migration runner — expected tables', () => {
     expect(getTables().has('scheduled_animations')).toBe(true);
   });
 
+  it('adds the repeating-queue cycle columns to scheduled_animations (071)', () => {
+    const cols = new Set(
+      (
+        getDb()
+          .prepare('PRAGMA table_info(scheduled_animations)')
+          .all() as Array<{ name: string; notnull: number }>
+      )
+        .filter((c) => c.notnull === 0)
+        .map((c) => c.name)
+    );
+    expect(cols.has('cycle_start')).toBe(true);
+    expect(cols.has('cycle_ms')).toBe(true);
+  });
+
   it('creates the overlive_accounts table', () => {
     expect(getTables().has('overlive_accounts')).toBe(true);
   });
@@ -226,14 +240,14 @@ describe('Migration runner — idempotency', () => {
     expect(countAfter).toBe(countBefore);
   });
 
-  it('all 69 migrations are recorded in _migrations after a full run', () => {
+  it('all 76 migrations are recorded in _migrations after a full run', () => {
     const count = (
       getDb().prepare('SELECT COUNT(*) AS cnt FROM _migrations').all() as {
         cnt: number;
       }[]
     )[0].cnt;
-    // One row per registered migration; 068 is the latest.
-    expect(count).toBe(69);
+    // One row per registered migration; 076 is the latest.
+    expect(count).toBe(76);
   });
 
   it('each migration name appears exactly once in _migrations', () => {

@@ -15,8 +15,8 @@
 import { randomUUID } from 'crypto';
 import type { WSSync } from '../ws/index.js';
 import {
-  SYNC_MESSAGE_KIND,
   makeHlcClock,
+  SYNC_MESSAGE_KIND,
   type SyncEnvelope,
 } from '@vspark/shared/sync';
 import { getResource } from './registry.js';

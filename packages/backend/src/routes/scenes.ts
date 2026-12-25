@@ -2,9 +2,10 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { loadClip } from './track-clips.js';
-import { keyAfter } from '@vspark/shared/fracIndex';
+import { keyAfter } from '@fennsorenn/mesh';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
-import { multiplayerManager } from '../multiplayer/manager.js';
+import { contentRootOf } from '../mesh/mounts.js';
+import { lightTransformToward } from '../presets/builtin_presets/helpers.js';
 
 const router: ReturnType<typeof Router> = Router();
 
@@ -40,23 +41,16 @@ router.get('/projects/:projectId/scenes', (req, res) => {
   const db = getDb();
   const projectId = req.params.projectId;
 
-  // Scenes are now scene_nodes with kind='scene'.
-  //
-  // Two sources, deliberately: this project's own scenes, and the scenes
-  // MOUNTED into it. A mounted scene keeps its author's project_id — the
-  // documents are theirs and are not rewritten (mesh.md principle 2, migration
-  // 039) — so "project_id = mine" no longer finds it. The share link is what
-  // says it belongs here, which is the honest relationship: we render it, we do
-  // not own it.
+  // Scenes are scene_nodes with kind='scene'. A scene mounted from another
+  // server is one of them too: its mount document (components.remoteRef)
+  // is a row of this project; the mounted content is the author's and lives
+  // in the mesh replica and mesh_cache, not here (GET /scenes/:sceneId/nodes
+  // reads the replica).
   const sceneRows = db
     .prepare(
-      `SELECT * FROM scene_nodes
-       WHERE kind = 'scene'
-         AND (project_id = ?
-              OR id IN (SELECT scene_id FROM collab_scenes
-                        WHERE project_id = ? AND role = 'mounted'))`
+      `SELECT * FROM scene_nodes WHERE kind = 'scene' AND project_id = ?`
     )
-    .all(projectId, projectId) as {
+    .all(projectId) as {
     id: string;
     name: string;
     properties: string;
@@ -100,8 +94,6 @@ router.get('/projects/:projectId/scenes', (req, res) => {
   // Track clips are owned by a scene node or a compose layer (project-wide, no
   // longer scene-scoped). Gather all clips whose owner belongs to this project.
   {
-    // Owner nodes of a mounted scene carry the author's project id, so match on
-    // the scenes gathered above rather than on project_id alone.
     const sceneIds = sceneRows.map((r) => r.id);
     const placeholders = sceneIds.map(() => '?').join(',') || "''";
     const clips = db
@@ -281,7 +273,9 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
             name: lightName,
             kind: 'light',
             components: {
-              transform: transform(pos[0], pos[1], pos[2]),
+              // Directional lights shine along their rotation; aim these at
+              // the origin, where the avatar stands.
+              transform: lightTransformToward(pos[0], pos[1], pos[2]),
               light: {
                 type: 'light',
                 lightType: 'directional',
@@ -381,13 +375,19 @@ router.put('/scenes/:sceneId', (req, res) => {
       .status(500)
       .json({ ok: false, error: { message: 'store not ready' } });
   if (name != null) col.set(sceneId, 'name', name);
+  // A mount's settings are the shared scene's (its author's root, which the
+  // editor shows while the content is here); until it is, the mount's own.
+  // The name stays the mount's.
+  const peer = getMeshPeer();
+  const root = peer ? contentRootOf(peer, sceneId) : sceneId;
+  const settingsId = root !== sceneId && col.get(root) ? root : sceneId;
   // runtimeSettings merge into `properties` key by key (a shallow merge, as
   // before): each top-level setting is replaced, the others are kept.
   if (runtimeSettings && typeof runtimeSettings === 'object')
     for (const [k, v] of Object.entries(runtimeSettings))
-      col.set(sceneId, `properties.${k}`, v);
+      col.set(settingsId, `properties.${k}`, v);
 
-  const doc = col.get(sceneId) as Record<string, unknown> | undefined;
+  const doc = col.get(settingsId) as Record<string, unknown> | undefined;
   const patch: Record<string, unknown> = { id: sceneId };
   if (name != null) patch.name = name;
   if (runtimeSettings) patch.runtimeSettings = doc?.properties ?? {};
@@ -423,12 +423,6 @@ router.delete('/scenes/:sceneId', (req, res) => {
     });
   }
 
-  // If this scene is collaboratively shared/mounted, disconnect the collab
-  // links FIRST (revoke the mesh grants + drop the subscriptions) so the
-  // node deletions below stay local — deleting a mounted scene must remove
-  // only the local copy, leaving every peer's copy intact.
-  multiplayerManager.unmountCollabScene(sceneId);
-
   // Every node in the scene (the scene node itself + its descendants) shares
   // root_scene_node_id = sceneId. Collect them so we can clean up the rows that
   // reference them (components, effects, camera_view compose layers).
@@ -447,7 +441,11 @@ router.delete('/scenes/:sceneId', (req, res) => {
     // first, each document with its own tombstone; camera_view layers that
     // show one of the scene's cameras go with it (scene_node binding,
     // onRemoving). FK enforcement is off, so a parent row's delete can't
-    // cascade a dependent out from under its own remove.
+    // cascade a dependent out from under its own remove. A mount (a scene
+    // mounted from another server) is an ordinary document of ours: it goes
+    // like any scene, and the mesh drops its share's cached content once no
+    // mount points at it. A scene we share keeps its collab links, so an
+    // undo reaches its peers again.
     getMeshPeer()?.removeTree(sceneId);
 
     // Safety net for a bare context with no mesh store: drop the rows the

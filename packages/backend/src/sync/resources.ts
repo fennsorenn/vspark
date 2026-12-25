@@ -21,6 +21,7 @@
  * Design: dev-notes/plans/unified-sync-layer.md
  */
 import { getDb } from '../db/index.js';
+import { getIdentity } from '../multiplayer/identity.js';
 import { defineResource } from './registry.js';
 import { rowToLayer, type LayerRow } from '../routes/compose-layers.js';
 import { loadClip } from '../routes/track-clips.js';
@@ -782,6 +783,8 @@ interface ScheduledAnimationRow {
   start_epoch: number;
   speed: number;
   loop: number;
+  cycle_start: number | null;
+  cycle_ms: number | null;
   created_at: string;
 }
 
@@ -800,6 +803,8 @@ defineResource({
       startEpoch: r.start_epoch,
       speed: r.speed,
       loop: r.loop === 1,
+      cycleStart: r.cycle_start ?? null,
+      cycleMs: r.cycle_ms ?? null,
       createdAt: r.created_at,
     };
   },
@@ -811,6 +816,8 @@ defineResource({
       startEpoch: number;
       speed?: number;
       loop?: boolean;
+      cycleStart?: number | null;
+      cycleMs?: number | null;
       createdAt?: string;
     };
     const db = getDb();
@@ -819,14 +826,17 @@ defineResource({
       .get(d.id) as { created_at: string } | undefined;
     db.prepare(
       `INSERT INTO scheduled_animations
-         (id, avatar_node_id, clip_id, start_epoch, speed, loop, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+         (id, avatar_node_id, clip_id, start_epoch, speed, loop,
+          cycle_start, cycle_ms, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
        ON CONFLICT(id) DO UPDATE SET
          avatar_node_id = excluded.avatar_node_id,
          clip_id        = excluded.clip_id,
          start_epoch    = excluded.start_epoch,
          speed          = excluded.speed,
-         loop           = excluded.loop`
+         loop           = excluded.loop,
+         cycle_start    = excluded.cycle_start,
+         cycle_ms       = excluded.cycle_ms`
     ).run(
       d.id,
       d.avatarNodeId,
@@ -834,6 +844,8 @@ defineResource({
       d.startEpoch,
       d.speed ?? 1,
       d.loop ? 1 : 0,
+      typeof d.cycleStart === 'number' ? d.cycleStart : null,
+      typeof d.cycleMs === 'number' ? d.cycleMs : null,
       d.createdAt ?? prior?.created_at ?? null
     );
   },
@@ -1479,8 +1491,8 @@ interface ProjectRow {
 }
 
 /** A project of this install (plan: dev-notes/plans/project-activation.md):
- *  name, description and the active switch. Peer-owned rows (holders of
- *  mounted collab scenes) are not documents — they are not the user's. */
+ *  name, description and the active switch. A peer-owned row (migration 040,
+ *  removed by 076) would not be a document: it is not the user's. */
 defineResource({
   rtype: 'project',
   cls: 'document',
@@ -1495,6 +1507,9 @@ defineResource({
       description: r.description ?? '',
       active: r.active !== 0,
       createdAt: r.created_at,
+      // Every project document is this server's own, so its home is this
+      // server's peer id — derived, not stored (no column).
+      home: getIdentity().peerId,
     };
   },
   save: (dto) => {
@@ -1616,5 +1631,93 @@ defineResource({
   },
   remove: (id) => {
     getDb().prepare('DELETE FROM asset_files WHERE id = ?').run(id);
+  },
+});
+
+interface MeshShareRow {
+  id: string;
+  home: string;
+  root_rtype: string;
+  root_id: string;
+  types: string;
+  rights: string;
+  grants: string;
+  offer: string | null;
+  link: string;
+}
+
+function parseShareJson<T>(s: string | null, fallback: T): T {
+  if (!s) return fallback;
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+/** A share another home made with this server (the built-in mesh `share`
+ *  document, @fennsorenn/mesh share.ts; migration 076). The mesh writes it from
+ *  grant delivery. Its holder is this server, derived rather than stored. */
+defineResource({
+  rtype: 'share',
+  cls: 'document',
+  load: (id) => {
+    const r = getDb()
+      .prepare('SELECT * FROM mesh_shares WHERE id = ?')
+      .get(id) as unknown as MeshShareRow | undefined;
+    if (!r) return undefined;
+    const offer = parseShareJson<Record<string, unknown> | null>(r.offer, null);
+    return {
+      id: r.id,
+      holder: getIdentity().peerId,
+      home: r.home,
+      root: { rtype: r.root_rtype, id: r.root_id },
+      types: parseShareJson<string[]>(r.types, []),
+      rights: parseShareJson<Record<string, boolean>>(r.rights, {}),
+      grants: parseShareJson<unknown[]>(r.grants, []),
+      ...(offer ? { offer } : {}),
+      link: r.link === 'up' ? 'up' : 'down',
+    };
+  },
+  save: (dto) => {
+    const d = dto as {
+      id: string;
+      home: string;
+      root: { rtype: string; id: string };
+      types?: string[];
+      rights?: Record<string, boolean>;
+      grants?: unknown[];
+      offer?: Record<string, unknown>;
+      link?: string;
+    };
+    getDb()
+      .prepare(
+        `INSERT INTO mesh_shares (id, home, root_rtype, root_id, types, rights, grants, offer, link)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           home       = excluded.home,
+           root_rtype = excluded.root_rtype,
+           root_id    = excluded.root_id,
+           types      = excluded.types,
+           rights     = excluded.rights,
+           grants     = excluded.grants,
+           offer      = excluded.offer,
+           link       = excluded.link,
+           updated_at = datetime('now')`
+      )
+      .run(
+        d.id,
+        d.home,
+        d.root.rtype,
+        d.root.id,
+        JSON.stringify(d.types ?? []),
+        JSON.stringify(d.rights ?? {}),
+        JSON.stringify(d.grants ?? []),
+        d.offer ? JSON.stringify(d.offer) : null,
+        d.link === 'up' ? 'up' : 'down'
+      );
+  },
+  remove: (id) => {
+    getDb().prepare('DELETE FROM mesh_shares WHERE id = ?').run(id);
   },
 });

@@ -15,13 +15,8 @@
  * Additive: this is the routing core the WebRTC edge + the object-share
  * migration plug into. See dev-notes/plans/permissioned-sync-mesh.md.
  */
-import {
-  SubscriptionHub,
-  type Grant,
-  type IsDescendant,
-  type Subscription,
-  type SyncEnvelope,
-} from '@vspark/shared/sync';
+import type { Grant, IsDescendant, Subscription } from '@fennsorenn/mesh';
+import { SubscriptionHub, type SyncEnvelope } from '@vspark/shared/sync';
 
 /** A participant's reliable transport link — sends one envelope. */
 export type ParticipantLink = (env: SyncEnvelope) => void;
@@ -34,12 +29,19 @@ export class MeshRouter {
   private readonly links = new Map<string, ParticipantLink>();
   private readonly streamLinks = new Map<string, StreamLink>();
 
-  constructor(grantsFor: (participant: string) => Grant[], isDescendant: IsDescendant) {
+  constructor(
+    grantsFor: (participant: string) => Grant[],
+    isDescendant: IsDescendant
+  ) {
     this.hub = new SubscriptionHub(grantsFor, isDescendant);
   }
 
   /** Register/replace a participant's transport links (reliable + optional lossy). */
-  attach(participant: string, link: ParticipantLink, streamLink?: StreamLink): void {
+  attach(
+    participant: string,
+    link: ParticipantLink,
+    streamLink?: StreamLink
+  ): void {
     this.links.set(participant, link);
     if (streamLink) this.streamLinks.set(participant, streamLink);
   }

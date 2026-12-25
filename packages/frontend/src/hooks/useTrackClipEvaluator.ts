@@ -14,11 +14,18 @@ import {
   resolveClipTime,
 } from '../components/editor/trackClipEvaluator';
 import { playheadAt } from '@vspark/shared/clipPlayback';
+import { getParamPathSpec, paramBaseValue } from '@vspark/shared/paramPaths';
 import { commitStop } from '../mesh/playbackWrites';
 import { collectionOf } from '../mesh/docs';
 import { trackClipRecordOf } from '../mesh/hooks';
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
+import { spawnsNow, withSpawnsNow } from '../mesh/spawns';
+import {
+  retargetToSpawn,
+  spawnPlayback,
+  type SpawnDoc,
+} from '@vspark/shared/spawn';
 
 interface NodeAccumulator {
   position?: Record<'x' | 'y' | 'z', number | undefined>;
@@ -58,8 +65,11 @@ export function useTrackClipEvaluator(): void {
       const playbackEntries = collectionOf<ClipPlayback>('clip_playback')
         .all()
         .map((p) => [p.clipId, p] as const);
+      // A spawned copy runs its source's clip with the spawn as its transport
+      // (@vspark/shared/spawn).
+      const spawns = spawnsNow();
       // Fast exit + cleanup when nothing is playing.
-      if (playbackEntries.length === 0) {
+      if (playbackEntries.length === 0 && spawns.length === 0) {
         if (Object.keys(s.nodeTransformOverrides).length > 0) {
           for (const id of Object.keys(s.nodeTransformOverrides))
             s.setNodeTransformOverride(id, null);
@@ -82,10 +92,30 @@ export function useTrackClipEvaluator(): void {
       const nodeAcc = new Map<string, NodeAccumulator>();
       const layerAcc = new Map<string, ComposeLayerOverride>();
       const completed: string[] = [];
+      // The lanes' targets, spawned copies included; read once per frame.
+      let targets: Targets | null = null;
+      const targetsNow = (): Targets =>
+        (targets ??= {
+          nodes: withSpawnsNow('scene_node', sceneNodesNow()),
+          layers: withSpawnsNow('compose_layer', composeLayersNow()),
+        });
 
+      const runs: Array<{
+        clip: TrackClipRecord;
+        entry: ClipPlayback;
+        spawn?: SpawnDoc;
+      }> = [];
       for (const [clipId, entry] of playbackEntries) {
         const clip = clipById.get(clipId);
-        if (!clip) continue;
+        if (clip) runs.push({ clip, entry });
+      }
+      for (const spawn of spawns) {
+        const clip = clipById.get(spawn.clip);
+        if (clip) runs.push({ clip, entry: spawnPlayback(spawn), spawn });
+      }
+
+      for (const { clip, entry, spawn } of runs) {
+        const clipId = clip.id;
         // Derived, never received. `playheadAt` is the same function the
         // backend and every other peer run, so all of them agree without
         // anybody shipping a frame. Paused freezes rather than completes, so a
@@ -96,19 +126,22 @@ export function useTrackClipEvaluator(): void {
         if (t == null) {
           // Only a clip that is playing can run past its end. A stopped one
           // is already where this would put it — rewriting it every frame
-          // floods the server with persisted writes.
-          if (entry.state === 'playing') completed.push(clipId);
+          // floods the server with persisted writes. A spawn's run is ended
+          // by the server, which removes the spawn.
+          if (entry.state === 'playing' && !spawn) completed.push(clipId);
           continue;
         }
         // Event-lane markers are fired by the backend (track_clips/
         // mediaEvents.ts) into the media entities' shared playback.
-        for (const lane of clip.lanes) {
+        for (const clipLane of clip.lanes) {
+          // On a spawned copy, the lanes aimed at the source drive the copy.
+          const lane = spawn ? retargetToSpawn(clipLane, spawn) : clipLane;
           // User edits on a driven param insert a key here; skip those so the
           // base value stays visible until the next clip event clears the set.
           const supKey = `${lane.targetKind}:${lane.targetId}:${lane.paramPath}`;
           if (s.suppressedOverrides.has(supKey)) continue;
           const raw = evaluateLane(lane, t);
-          applyLaneResult(lane, raw, clip.mode, nodeAcc, layerAcc);
+          applyLaneResult(lane, raw, clip.mode, nodeAcc, layerAcc, targetsNow);
         }
       }
 
@@ -151,17 +184,23 @@ export function useTrackClipEvaluator(): void {
   }, []);
 }
 
+interface Targets {
+  nodes: ReturnType<typeof sceneNodesNow>;
+  layers: ReturnType<typeof composeLayersNow>;
+}
+
 function applyLaneResult(
   lane: TrackClipLaneRecord,
   rawValue: number,
   mode: TrackClipMode,
   nodeAcc: Map<string, NodeAccumulator>,
-  layerAcc: Map<string, ComposeLayerOverride>
+  layerAcc: Map<string, ComposeLayerOverride>,
+  targets: () => Targets
 ): void {
   if (lane.targetKind === 'scene_node') {
-    const node = sceneNodesNow().find((n) => n.id === lane.targetId);
+    const node = targets().nodes.find((n) => n.id === lane.targetId);
     if (!node) return;
-    const base = readNodeParam(node, lane.paramPath);
+    const base = laneBase(lane, node);
     if (base == null) return;
     const absolute =
       mode === 'relative' ? base + (rawValue - lane.defaultValue) : rawValue;
@@ -174,9 +213,9 @@ function applyLaneResult(
     return;
   }
   if (lane.targetKind === 'compose_layer') {
-    const layer = composeLayersNow().find((l) => l.id === lane.targetId);
+    const layer = targets().layers.find((l) => l.id === lane.targetId);
     if (!layer) return;
-    const base = readComposeParam(layer, lane.paramPath);
+    const base = laneBase(lane, layer);
     if (base == null) return;
     const absolute =
       mode === 'relative' ? base + (rawValue - lane.defaultValue) : rawValue;
@@ -186,37 +225,13 @@ function applyLaneResult(
   }
 }
 
-/** Read the persisted base for a compose-layer paramPath. Mirrors the
- *  paramPath registry in shared (kept in sync with packages/shared/src/paramPaths.ts). */
-function readComposeParam(
-  layer: {
-    x: number;
-    y: number;
-    rotation: number;
-    width: number;
-    height: number;
-    config: Record<string, unknown>;
-  },
-  paramPath: string
-): number | null {
-  switch (paramPath) {
-    case 'x':
-      return layer.x;
-    case 'y':
-      return layer.y;
-    case 'rotation':
-      return layer.rotation;
-    case 'width':
-      return layer.width;
-    case 'height':
-      return layer.height;
-    case 'opacity':
-      return typeof layer.config.opacity === 'number'
-        ? layer.config.opacity
-        : 1;
-    default:
-      return null;
-  }
+/** The saved value a lane's param has on its target, from the shared
+ *  paramPath registry (the same base a new lane starts from). Null for a path
+ *  that isn't an animatable Float, which skips the lane. */
+function laneBase(lane: TrackClipLaneRecord, entity: unknown): number | null {
+  const spec = getParamPathSpec(lane.targetKind, lane.paramPath);
+  if (!spec || !spec.animatable || spec.type !== 'Float') return null;
+  return paramBaseValue(lane.targetKind, lane.paramPath, entity);
 }
 
 function writeComposeParam(
@@ -247,45 +262,6 @@ function writeComposeParam(
 }
 
 type V3 = { x?: number; y?: number; z?: number };
-
-/** The node transform component is stored flat as { x, y, z, rx, ry, rz, sx, sy, sz },
- *  not as nested arrays. param_path uses the conceptual "position.x" form; this
- *  helper bridges the two. */
-type FlatTransform = {
-  x?: number;
-  y?: number;
-  z?: number;
-  rx?: number;
-  ry?: number;
-  rz?: number;
-  sx?: number;
-  sy?: number;
-  sz?: number;
-  opacity?: number;
-};
-
-function flatKeyFor(paramPath: string): keyof FlatTransform | null {
-  const [group, axis] = paramPath.split('.');
-  if (axis !== 'x' && axis !== 'y' && axis !== 'z') return null;
-  if (group === 'position') return axis as 'x' | 'y' | 'z';
-  if (group === 'rotation') return ('r' + axis) as 'rx' | 'ry' | 'rz';
-  if (group === 'scale') return ('s' + axis) as 'sx' | 'sy' | 'sz';
-  return null;
-}
-
-function readNodeParam(
-  node: { components: Record<string, unknown> },
-  paramPath: string
-): number | null {
-  const t = node.components?.transform as FlatTransform | undefined;
-  if (paramPath === 'opacity') return t?.opacity ?? 1;
-  const key = flatKeyFor(paramPath);
-  if (!key) return null;
-  const v = t?.[key];
-  if (v !== undefined) return v;
-  // Defaults: scale = 1, others = 0.
-  return paramPath.startsWith('scale.') ? 1 : 0;
-}
 
 function writeNodeParam(
   acc: NodeAccumulator,

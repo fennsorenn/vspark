@@ -8,7 +8,7 @@
 import { createDoc, patchDoc, previewField, removeDoc, setField } from './docs';
 import type { CameraEffectRecord } from '../api/client';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 const RTYPE = 'camera_effect';
 
 export const commitEffectPath = (

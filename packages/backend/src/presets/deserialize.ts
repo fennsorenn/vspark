@@ -27,8 +27,13 @@ import { getDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { matchAssetByHash, materializeAsset } from './assets.js';
 import { makeImportSubstituter } from './substitute.js';
+import {
+  parseComponents,
+  rewriteLegacyLights,
+  type AimNode,
+} from '../transform/legacyLightAim.js';
 import { byId } from '@vspark/shared/idMap';
-import { keysBetween } from '@vspark/shared/fracIndex';
+import { keysBetween } from '@fennsorenn/mesh';
 import {
   toDescriptorDoc,
   toGraphDescriptor,
@@ -38,6 +43,8 @@ import {
 
 interface PresetPayload {
   format: string;
+  /** Absent: a payload from before lights shone along their rotation. */
+  lightsFollowRotation?: true;
   rootKind: 'scene_node' | 'compose_layer';
   assets?: Array<{
     presetAssetId: string;
@@ -207,6 +214,66 @@ function convertLegacyWidgets(
   }
 }
 
+/** Unrotated directional and spot lights in a preset from before lights
+ *  shone along their rotation (no `lightsFollowRotation`) are aimed where
+ *  they used to shine, placed where this import puts them — the same rewrite
+ *  as migration 070 (transform/legacyLightAim.ts). The chain above the preset's roots is
+ *  read from the target's stored nodes. */
+function aimLegacyPresetLights(
+  payload: PresetPayload,
+  target: { parentId?: string | null; boneAttachment?: string | null }
+): void {
+  const list = payload.sceneNodes ?? [];
+  if (!list.length) return;
+  const db = getDb();
+  const inPreset = new Map(list.map((n) => [n.presetId, n]));
+  const get = (key: string): AimNode | undefined => {
+    if (key.startsWith('p:')) {
+      const n = inPreset.get(key.slice(2));
+      if (!n) return undefined;
+      const isRoot = !n.parentPresetId;
+      return {
+        kind: n.kind,
+        components: n.componentsBag ?? {},
+        parentId: isRoot
+          ? target.parentId
+            ? `r:${target.parentId}`
+            : null
+          : `p:${n.parentPresetId}`,
+        boneAttachment: isRoot
+          ? (target.boneAttachment ?? n.boneAttachment)
+          : n.boneAttachment,
+      };
+    }
+    const row = db
+      .prepare(
+        'SELECT parent_id, kind, components, bone_attachment FROM scene_nodes WHERE id = ?'
+      )
+      .get(key.slice(2)) as
+      | {
+          parent_id: string | null;
+          kind: string;
+          components: string | null;
+          bone_attachment: string | null;
+        }
+      | undefined;
+    if (!row) return undefined;
+    return {
+      kind: row.kind,
+      components: parseComponents(row.components),
+      parentId: row.parent_id ? `r:${row.parent_id}` : null,
+      boneAttachment: row.bone_attachment,
+    };
+  };
+  rewriteLegacyLights(
+    list.map((n) => `p:${n.presetId}`),
+    get,
+    (key, components) => {
+      inPreset.get(key.slice(2))!.componentsBag = components;
+    }
+  );
+}
+
 export async function instantiatePreset(
   payloadInput: PresetPayload,
   target: {
@@ -268,6 +335,7 @@ export async function instantiatePreset(
   const substituted = makeImportSubstituter(presetToReal)(payloadInput);
   const payload = substituted as PresetPayload;
   convertLegacyWidgets(payload, idMap);
+  if (!payload.lightsFollowRotation) aimLegacyPresetLights(payload, target);
 
   // These two just read the pre-built map. They stay because the write code
   // below resolves parent / owner / target refs that live in TOP-LEVEL fields,

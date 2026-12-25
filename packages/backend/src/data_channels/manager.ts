@@ -32,19 +32,39 @@
  * subscribers, AND answer a `data_channel_snapshot` per connect; the replica
  * does all four.
  *
+ * A scope may name another home's entity (a node or layer of a scene this
+ * server mounts). A field published there is a writer-tree patch
+ * (mesh-home-tree.md phase 6): its own document, keyed by
+ * `dataFieldPatchKey(us, scope, field)` and hung off this server's home, so
+ * this server decides and keeps it and it never shares an id with the
+ * author's own field. Readers lay it over the author's field of the same
+ * name. This manager removes its patches of an entity when that entity
+ * leaves the replica (`init`).
+ *
  * See dev-notes/modules/data-channels.md.
  */
 import {
   dataFieldCollection,
   dataFieldKey,
+  dataFieldPatchKey,
   RUNTIME_CHANNEL,
+  runtimeHome,
   type DataFieldDoc,
 } from '../mesh/runtime.js';
-import { getMeshCollection } from '../mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
+
+const OPTS = { channel: RUNTIME_CHANNEL } as const;
 
 export class DataChannelManager {
-  /** scope id → what it names, cached. Only used to pick the containment
-   *  parent, so a miss costs routing reach, not correctness. */
+  private _unsubs: Array<() => void> = [];
+
+  /** scope id → what it names, cached. The kind picks the containment
+   *  parent and, through `_crossHome`, which document a field is written to
+   *  (the author's id or our patch id) and who decides it. Only hits are
+   *  cached: an entity that reaches the replica later (a scene mounted after
+   *  the graph bound, a cache not hydrated yet) must not stay "unknown",
+   *  or a field on it would be written under the author's id. An entity's
+   *  kind cannot change, and a removal forgets it (`init`). */
   private readonly _scopeKinds = new Map<
     string,
     'scene_node' | 'compose_layer' | null
@@ -66,13 +86,69 @@ export class DataChannelManager {
       : getMeshCollection('compose_layer')?.get(scope)
         ? 'compose_layer'
         : null;
-    this._scopeKinds.set(scope, kind);
+    if (kind) this._scopeKinds.set(scope, kind);
     return kind;
   }
 
-  /** Write one field document. */
-  private _put(scope: string, field: string, value: unknown): void {
-    const id = dataFieldKey(scope, field);
+  /** Tap removals of scene nodes and compose layers: an entity that leaves
+   *  the replica (deleted, or a mounted scene's cache dropped) forgets its
+   *  cached kind and ends our patches scoped to it. Idempotent. */
+  init(): void {
+    this.dispose();
+    for (const rtype of ['scene_node', 'compose_layer']) {
+      const col = getMeshCollection(rtype);
+      if (!col) continue;
+      this._unsubs.push(
+        col.onCommitted((c) => {
+          if (c.op !== 'remove') return;
+          this._scopeKinds.delete(c.id);
+          this._removePatchesOf(c.id);
+        })
+      );
+    }
+  }
+
+  dispose(): void {
+    for (const u of this._unsubs) u();
+    this._unsubs = [];
+  }
+
+  /** Whether a scope names an entity of another home (a mounted scene's node
+   *  or layer). The global scope and project scopes never do. */
+  private _crossHome(scope: string): boolean {
+    if (scope === '') return false;
+    const kind = this._scopeKind(scope);
+    if (!kind) return false;
+    const peer = getMeshPeer();
+    return !!peer && !peer.isOwnHome(kind, scope);
+  }
+
+  /** The id of our document for one field of a scope: a patch id when the
+   *  scope is another home's entity. */
+  private _key(scope: string, field: string): string {
+    const home = runtimeHome();
+    return home && this._crossHome(scope)
+      ? dataFieldPatchKey(home, scope, field)
+      : dataFieldKey(scope, field);
+  }
+
+  private _isPatch(d: DataFieldDoc): boolean {
+    return d.scope !== '' && d.home !== undefined;
+  }
+
+  /** Write one field document. `seeded` marks a patch written by `seed`
+   *  as a placeholder: readers rank it below the author's field, so a value
+   *  the author publishes later is not hidden behind our `null`. */
+  private _put(
+    scope: string,
+    field: string,
+    value: unknown,
+    seeded = false
+  ): void {
+    const id = this._key(scope, field);
+    const patch = id !== dataFieldKey(scope, field);
+    // A global field and a patch hang off this server's home.
+    const home = scope === '' || patch ? runtimeHome() : null;
     dataFieldCollection()?.set(
       id,
       '',
@@ -80,16 +156,43 @@ export class DataChannelManager {
         id,
         scope,
         scopeKind: this._scopeKind(scope),
+        ...(home ? { home } : {}),
+        ...(seeded && patch ? { seeded: true } : {}),
         field,
         value,
       } as DataFieldDoc,
-      { channel: RUNTIME_CHANNEL }
+      OPTS
     );
   }
 
-  /** Every live field of a scope. */
+  /** The live fields of a scope this server may remove: our patches when
+   *  the scope is another home's entity, otherwise its non-patch fields. */
   private _fieldsOf(scope: string): DataFieldDoc[] {
-    return (dataFieldCollection()?.all() ?? []).filter((d) => d.scope === scope);
+    const all = (dataFieldCollection()?.all() ?? []).filter(
+      (d) => d.scope === scope
+    );
+    if (!this._crossHome(scope)) return all.filter((d) => !this._isPatch(d));
+    const home = runtimeHome();
+    return all.filter(
+      (d) => this._isPatch(d) && d.home === home && d.id.startsWith('~')
+    );
+  }
+
+  /** Remove every patch of ours scoped to `scope`. Not routed through
+   *  `_fieldsOf`: the entity is gone, so its kind (and with it whether the
+   *  scope is cross-home) can no longer be read. */
+  private _removePatchesOf(scope: string): void {
+    const col = dataFieldCollection();
+    const home = runtimeHome();
+    if (!col || !home) return;
+    for (const d of col.all())
+      if (
+        d.scope === scope &&
+        d.home === home &&
+        d.id.startsWith('~') &&
+        col.get(d.id)
+      )
+        col.remove(d.id, OPTS);
   }
 
   /** Merge `fields` into a scope, overwriting same-named fields.
@@ -112,8 +215,16 @@ export class DataChannelManager {
     const key = this._scopeKey(scope);
     const col = dataFieldCollection();
     if (!col) return;
-    for (const name of Object.keys(fields ?? {}))
-      if (!col.get(dataFieldKey(key, name))) this._put(key, name, fields[name]);
+    for (const name of Object.keys(fields ?? {})) {
+      // Our patch, or the author's own field, already there: keep it. A patch
+      // seeded while the author has no field is marked `seeded`, so readers
+      // still show a value the author publishes later.
+      const id = this._key(key, name);
+      if (col.get(id)) continue;
+      if (id !== dataFieldKey(key, name) && col.get(dataFieldKey(key, name)))
+        continue;
+      this._put(key, name, fields[name], true);
+    }
   }
 
   /** Clear one field in a scope, or the whole scope when `field` is omitted.
@@ -128,16 +239,18 @@ export class DataChannelManager {
     const ids =
       field === undefined
         ? this._fieldsOf(key).map((d) => d.id)
-        : [dataFieldKey(key, field)];
-    for (const id of ids)
-      if (col.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
+        : [this._key(key, field)];
+    for (const id of ids) if (col.get(id)) col.remove(id, OPTS);
   }
 
-  /** Drop every scope. Mainly for tests / full reset. */
+  /** Drop every scope this server owns (not fields cached from another
+   *  home). Mainly for tests / full reset. */
   clearAll(): void {
     const col = dataFieldCollection();
     if (!col) return;
-    for (const d of col.all()) col.remove(d.id, { channel: RUNTIME_CHANNEL });
+    const peer = getMeshPeer();
+    for (const d of col.all())
+      if (peer?.isOwnHome('data_field', d.id) !== false) col.remove(d.id, OPTS);
     this._scopeKinds.clear();
   }
 }
@@ -147,4 +260,5 @@ export const dataChannelManager = new DataChannelManager();
 
 /** The scope of a whole project (plugin data): seen by that project's feed
  *  layers / nodes between the global fields and their own. */
-export const projectDataScope = (projectId: string): string => `project:${projectId}`;
+export const projectDataScope = (projectId: string): string =>
+  `project:${projectId}`;

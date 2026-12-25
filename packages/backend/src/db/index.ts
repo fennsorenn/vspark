@@ -89,6 +89,13 @@ import m066 from './migrations/066_colour_sets.js';
 import m067 from './migrations/067_drop_look_settings.js';
 import m068 from './migrations/068_wire_scene_taps.js';
 import m069 from './migrations/069_wire_mocap_sources.js';
+import m070 from './migrations/070_light_aim.js';
+import m071 from './migrations/071_scheduled_animation_cycle.js';
+import m072 from './migrations/072_collab_scene_root_rights.js';
+import m073 from './migrations/073_grants_rooted.js';
+import m074 from './migrations/074_cache_tombstones.js';
+import m075 from './migrations/075_drop_collab_scene_mounted_at.js';
+import m076 from './migrations/076_mesh_shares.js';
 
 const { Database } = nodeSqliteWasm as unknown as {
   Database: typeof DatabaseType;
@@ -181,6 +188,13 @@ const MIGRATIONS: Migration[] = [
   { name: '067_drop_look_settings.sql', sql: m067 },
   { name: '068_wire_scene_taps.ts', run: m068 },
   { name: '069_wire_mocap_sources.ts', run: m069 },
+  { name: '070_light_aim.ts', run: m070 },
+  { name: '071_scheduled_animation_cycle.sql', sql: m071 },
+  { name: '072_collab_scene_root_rights.sql', sql: m072 },
+  { name: '073_grants_rooted.sql', sql: m073 },
+  { name: '074_cache_tombstones.sql', sql: m074 },
+  { name: '075_drop_collab_scene_mounted_at.sql', sql: m075 },
+  { name: '076_mesh_shares.ts', run: m076 },
 ];
 
 // Thin wrapper so call sites can use .run(a, b, c) spread syntax.

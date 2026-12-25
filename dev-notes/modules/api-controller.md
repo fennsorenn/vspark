@@ -53,7 +53,7 @@ interface BehaviorState {
 
 ### Projecting the queue onto the timeline
 
-`_writeSchedule` PROJECTS the in-memory queue onto the avatar's `scheduled_animation` collection (see [animation.md](animation.md)): each clip gets a `startEpoch` from the running sum of durations/speed; the last clip loops under `loopMode` `last`/`queue`. The write replaces the avatar's prior entries; an empty queue clears them. Clients then resolve playback from the timeline against the synced clock, so all browsers (and collab peers) stay in phase without any per-frame push.
+`_writeSchedule` PROJECTS the in-memory queue onto the avatar's `scheduled_animation` collection (see [animation.md](animation.md)): each clip gets a `startEpoch` from the running sum of durations/speed. `loopMode` `last` loops the last clip. `loopMode` `queue` repeats the whole list: every entry gets `cycleStart` (the queue's start) and `cycleMs` (the sum of the clip lengths) and no entry loops; each tab places the current pass by `(now − cycleStart) mod cycleMs` (**Decided**, user 2026-12-22 — see [animation.md](animation.md#scheduled_animation-rtype)). `none` writes neither. The write replaces the avatar's prior entries; an empty queue clears them. Clients then resolve playback from the timeline against the synced clock, so all browsers (and collab peers) stay in phase without any per-frame push.
 
 The old `api_animation` WS broadcast/relay path is **retired end-to-end**: the manager broadcast, the reconnect rebroadcast in `index.ts`, the multiplayer collab relay + clock-translate branch in `multiplayer/manager.ts`, the frontend `useWsSync` handler, and the `apiAnimationByNode` store slice are all gone. Clip switches now happen client-side at each entry's scheduled time (no "switch now" seam).
 

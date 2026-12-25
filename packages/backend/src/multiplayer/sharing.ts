@@ -1,10 +1,11 @@
 /**
  * Object-share protocol over the legacy mesh (Phase 5, Strategy A) — now only
- * the parts that have NOT migrated to @vspark/mesh (§9 step D migrated the
+ * the parts that have NOT migrated to @fennsorenn/mesh (§9 step D migrated the
  * document plane: snapshot docs + live updates ride a one-way mesh
  * subscription admitted by the mirrored share grant; the frontend projects
- * them from its mesh replica). What remains here: advertise/unshared offers,
- * the legacy SUBSCRIBE (which registers stream routing AND answers with the
+ * them from its mesh replica; the offer itself is the mesh grant, listed as a
+ * share document on the receiver). What remains here: the legacy unshared
+ * message, the legacy SUBSCRIBE (which registers stream routing AND answers with the
  * snapshot as the ASSET manifest — its docs are ignored by current
  * receivers), live pose/blendshape/IK + overrides + data channels, Phase-6
  * writes (WRITE/WRITE_NAK), and content-addressed blobs over `_blob_*`.
@@ -23,23 +24,12 @@
  * the mesh `doc` channel as SyncEnvelopes with reserved `_share_*` rtypes. See
  * dev-notes/plans/permissioned-sync-mesh.md.
  */
-import { getDb } from '../db/index.js';
-import {
-  listSharesForPeer,
-  gatherObjectSnapshot,
-  type ObjectSnapshot,
-} from './shares.js';
-import { unsubscribeSharedObject } from '../mesh/shares.js';
-import { getMeshPeer } from '../mesh/index.js';
-import { teardownCollabScene } from '../mesh/collab.js';
-import {
-  collabPeersForScene,
-  removeCollabScene,
-} from './collabScene.js';
+import { gatherObjectSnapshot, type ObjectSnapshot } from './shares.js';
 import { BlobManager } from './blobTransfer.js';
 import { type MeshTransport } from './transport.js';
 import type { MeshRouter } from '../sync/meshRouter.js';
 import { canAccess } from '../sync/grants.js';
+import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { containmentIndex } from '../sync/containmentIndex.js';
 import {
   applySceneNodeUpdate,
@@ -48,13 +38,17 @@ import {
   sceneNodeExists,
   type SceneNodeDto,
 } from './sceneNodeWrite.js';
-import type { Right, Subscription, SyncEnvelope } from '@vspark/shared/sync';
+import type { Right, Subscription } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 
+/** The legacy offer list. Offers are mesh grants now (listed as share
+ *  documents); kept as a known rtype so an older peer's advertise is routed
+ *  here and ignored. */
 const ADVERTISE = '_share_advertise';
 const SUBSCRIBE = '_share_subscribe';
 const UNSUBSCRIBE = '_share_unsubscribe';
 /** Asset manifest + stream-routing registration reply. The embedded node docs
- *  are vestigial — the document plane rides @vspark/mesh since §9 step D. */
+ *  are vestigial — the document plane rides @fennsorenn/mesh since §9 step D. */
 const SNAPSHOT = '_share_snapshot';
 const UNSHARED = '_share_unshared';
 /** Live pose/blendshape frame for a shared avatar (rides the lossy stream channel). */
@@ -80,22 +74,7 @@ type Broadcast = (kind: string, payload: Record<string, unknown>) => void;
 /** Re-exported for call sites that build the facade (the manager). */
 export type { MeshTransport };
 
-function nameOf(objectId: string): string {
-  const r = getDb()
-    .prepare('SELECT name FROM scene_nodes WHERE id = ?')
-    .get(objectId) as { name: string } | undefined;
-  return r?.name ?? '';
-}
-
 export class SharingManager {
-  /** Connected *server* peers (advertise targets). Subscriptions themselves live
-   *  in the router; this is just "who do I push offers to" (browsers learn offers
-   *  via their own server's relay, so they aren't tracked here). */
-  private readonly connected = new Set<string>();
-  /** Receiver side: latest share offers advertised by each connected owner, so
-   *  a late-joining browser tab can be replayed the offers it missed. */
-  private readonly advertised = new Map<string, unknown[]>();
-
   constructor(
     private readonly transport: MeshTransport,
     private readonly broadcast: Broadcast,
@@ -105,55 +84,18 @@ export class SharingManager {
     private readonly router: MeshRouter
   ) {}
 
-  /** A subscription to an Object = its scene_node entity + subtree, all paths. */
+  /** A subscription to an Object = its scene_node and its subtree. */
   private subFor(objectId: string): Subscription {
     return {
-      entityRtype: 'scene_node',
-      entityId: objectId,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: objectId },
+      types: SCENE_TREE_TYPES,
     };
   }
 
-  onPeerConnected(peerId: string): void {
-    this.connected.add(peerId);
-    this.advertise(peerId);
-  }
-
   onPeerDisconnected(peerId: string): void {
-    this.connected.delete(peerId);
-    this.advertised.delete(peerId);
     // Subscriptions are dropped by the manager's router.detach(peerId). Receiver
     // side: drop every projection from this peer.
     this.broadcast('mp_shared_gone', { peerId });
-  }
-
-  /** Replay cached offers to a freshly-connected local client (the ADVERTISE
-   *  broadcast fires once, so tabs that open later would otherwise miss it). */
-  sendSnapshotTo(send: Broadcast): void {
-    for (const [peerId, shares] of this.advertised)
-      send('mp_shares', { peerId, shares });
-  }
-
-  /** Owner → peer: the objects currently granted to them. */
-  advertise(peerId: string): void {
-    const shares = listSharesForPeer(peerId).map((s) => ({
-      objectId: s.objectId,
-      shareKind: s.shareKind,
-      name: nameOf(s.objectId),
-      canWrite: s.canWrite,
-    }));
-    this.transport.sendEnvelope(peerId, {
-      rtype: ADVERTISE,
-      op: 'event',
-      key: '',
-      data: { shares },
-    });
-  }
-
-  /** Re-advertise to all connected peers (after a grant was added). */
-  reAdvertiseAll(): void {
-    for (const peerId of this.connected) this.advertise(peerId);
   }
 
   /** Owner: a grant was revoked → drop the subscription + tell the peer. */
@@ -165,23 +107,23 @@ export class SharingManager {
       key: objectId,
       data: { objectId },
     });
-    this.advertise(peerId);
   }
 
   /** Owner: a grant changed — re-validate every subscriber against the current
    *  grants and notify those whose subscriptions were evicted. Covers remote
    *  *server* peers and *browser* participants alike (the router holds both), and
-   *  only drops the now-uncovered ones (a surviving '*' grant keeps a peer). */
+   *  only drops the now-uncovered ones (a surviving server-wide grant keeps a
+   *  peer). */
   revokeUnauthorized(_objectId: string): void {
     for (const participant of this.router.participants())
       for (const sub of this.router.revalidate(participant)) {
+        const objectId = sub.root?.id ?? '';
         this.transport.sendEnvelope(participant, {
           rtype: UNSHARED,
           op: 'event',
-          key: sub.entityId,
-          data: { objectId: sub.entityId },
+          key: objectId,
+          data: { objectId },
         });
-        this.advertise(participant);
       }
   }
 
@@ -238,29 +180,16 @@ export class SharingManager {
         this.router.unsubscribe(from, this.subFor(data.objectId as string));
         break;
       // --- receiver side: relay to the frontend ---
-      case ADVERTISE: {
-        const shares = (data.shares ?? []) as unknown[];
-        this.advertised.set(from, shares);
-        this.broadcast('mp_shares', { peerId: from, shares });
+      case ADVERTISE:
+        // An older peer's offer list: the offers are its mesh grants.
         break;
-      }
       case SNAPSHOT:
         void this.relaySnapshot(from, data.snapshot as ObjectSnapshot);
         break;
       case UNSHARED: {
         const objectId = data.objectId as string;
-        // Drop our placed mesh subscription too — the owner's revoke already
-        // evicted it on their side; this clears our local handle.
-        unsubscribeSharedObject(from, objectId);
-        // A mounted collab scene: the author ended the collaboration. Drop our
-        // link row + our grant/subscription for it, so the scene stays behind
-        // as a regular, local, unmounted scene (content kept, sync stopped)
-        // and syncCollabLinks won't re-arm it on the next reconnect.
-        if (collabPeersForScene(objectId).some((l) => l.peerId === from)) {
-          const mp = getMeshPeer();
-          if (mp) teardownCollabScene(mp, from, objectId);
-          removeCollabScene(objectId, from);
-        }
+        // The document plane needs nothing here: the owner's revoked grants
+        // make our mesh remove the share document and drop the cached copy.
         this.broadcast('mp_shared_unshared', {
           peerId: from,
           objectId,
@@ -283,8 +212,8 @@ export class SharingManager {
   }
 
   /** Owner: authorize + apply a remote scene_node write, or NAK it. Create is
-   *  authorized against the parent (the new id isn't in the tree yet); update and
-   *  delete against the node id. AuthZ via the grant store, so writes outside a
+   *  checked on the new node with its parentId (the new id isn't in the tree
+   *  yet); update and delete on the node id. AuthZ via the grant store, so writes outside a
    *  granted subtree are rejected. On success the persist emits sync.document,
    *  whose mesh bridge mirrors it — the authoritative echo reaches every
    *  subscriber over their placed mesh subscription. */
@@ -307,12 +236,19 @@ export class SharingManager {
       const isRemove = env.op === 'remove';
       const isCreate = !isRemove && !sceneNodeExists(id);
       const need: Right = isRemove ? 'delete' : isCreate ? 'create' : 'update';
-      // Create authorizes against the parent (the new id isn't in the tree yet);
-      // update/delete against the node id. AuthZ scopes writes to granted subtrees.
-      const authKey = isCreate
-        ? `scene_node:${(env.data as { parentId?: string } | undefined)?.parentId ?? ''}`
-        : `scene_node:${id}`;
-      if (!canAccess(from, authKey, need, isDesc)) return nak();
+      // Create is checked on the new node with its parentId (the new id isn't
+      // in the tree yet); update/delete on the node. AuthZ scopes writes to
+      // granted subtrees.
+      const target = isCreate
+        ? {
+            rtype: 'scene_node',
+            id,
+            parentId:
+              (env.data as { parentId?: string | null } | undefined)
+                ?.parentId ?? null,
+          }
+        : { rtype: 'scene_node', id };
+      if (!canAccess(from, target, need, isDesc)) return nak();
       if (isRemove) applySceneNodeRemove(id, env.scope, env.route);
       else if (isCreate) {
         if (!applySceneNodeCreate(env.data as SceneNodeDto)) return nak();
@@ -361,7 +297,7 @@ export class SharingManager {
    *  owner-path → local-URL map to the frontend (which rewrites file paths
    *  when projecting mesh docs). On a fetch failure the owner path is kept —
    *  which still resolves when both servers share an uploads dir. The
-   *  snapshot's node docs are vestigial (the doc plane rides @vspark/mesh)
+   *  snapshot's node docs are vestigial (the doc plane rides @fennsorenn/mesh)
    *  but are still broadcast for older tabs. */
   private async relaySnapshot(
     from: string,

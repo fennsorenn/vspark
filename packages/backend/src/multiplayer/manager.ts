@@ -11,22 +11,10 @@
  * See dev-notes/plans/multiplayer-phase5.md.
  */
 import { getIdentity, signBytes } from './identity.js';
-import {
-  getMeshPeer,
-  mirrorIntoMesh,
-  purgeMeshTombstones,
-  setTabIceServers,
-} from '../mesh/index.js';
+import { getMeshPeer, setTabIceServers } from '../mesh/index.js';
 import { syncCollabLinks, teardownCollabScene } from '../mesh/collab.js';
-import {
-  subscribeSharedObject,
-  unsubscribeSharedObject,
-} from '../mesh/shares.js';
-import {
-  publishNodeStream,
-  publishCollabRuntime,
-  setCollabRuntimeApplier,
-} from '../mesh/streams.js';
+import { sceneShareOfNode } from '../mesh/mounts.js';
+import { publishNodeStream } from '../mesh/streams.js';
 import { setAssetTransfer } from '../mesh/assets.js';
 import {
   RendezvousClient,
@@ -39,33 +27,19 @@ import { BrowserPeerMesh } from './browserMesh.js';
 import { SharingManager, SHARE_RTYPES } from './sharing.js';
 import { type MeshTransport } from './transport.js';
 import { MeshRouter } from '../sync/meshRouter.js';
-import { grantsForRequester, canAccess } from '../sync/grants.js';
+import { grantsForRequester } from '../sync/grants.js';
 import { containmentIndex } from '../sync/containmentIndex.js';
 import { getDb } from '../db/index.js';
-import {
-  gatherObjectSnapshot,
-  gatherSceneSnapshot,
-  type ObjectSnapshot,
-} from './shares.js';
 import {
   registerCollabScene,
   removeCollabScene,
   indexCollabScene,
   indexCollabNode,
-  mountSharedScene,
   collabSceneForNode,
-  clipCollabScene,
-  persistCollabAssets,
   indexAllCollabScenes,
-  restoreMountStamps,
   listAllCollabScenes,
   type CollabLink,
-  collabPeersForScene,
-  COLLAB_SUBSCRIBE_RTYPE,
-  COLLAB_SNAPSHOT_RTYPE,
-  type ClipPlaybackAction,
 } from './collabScene.js';
-import { spawnManager } from '../spawn/manager.js';
 import { BlobManager, BLOB_RTYPES } from './blobTransfer.js';
 import type { AssetMeta } from './blobs.js';
 import {
@@ -92,26 +66,13 @@ import {
   touchLastSeen,
   setPeerDisplayName,
 } from './peers.js';
-import { isClientParticipant, type SyncEnvelope } from '@vspark/shared/sync';
+import { isClientParticipant } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 import type { ShareKind } from './shares.js';
 
 /** Control envelope carrying a peer's current display name (the per-project
  *  name updates live, so we exchange it on connect + on change). */
 const PROFILE_RTYPE = 'peer_profile';
-
-/** Runtime WS broadcast kinds mirrored to collab peers verbatim: only the
- *  ephemeral entities/clips a Spawn node produces are left here (Set Data,
- *  runtime overrides and media control are mesh collections now; regular
- *  node/clip CRUD and clip transport are documents). Tracked as W7 of
- *  dev-notes/plans/mesh-sole-channel.md. */
-const COLLAB_RELAY_KINDS = new Set<string>([
-  'node_added',
-  'node_removed',
-  'compose_layer_added',
-  'compose_layer_removed',
-  'track_clip_added',
-  'track_clip_removed',
-]);
 
 type Broadcast = (kind: string, payload: Record<string, unknown>) => void;
 
@@ -136,14 +97,9 @@ class MultiplayerManager {
   private sharing: SharingManager | null = null;
   private blob: BlobManager | null = null;
   private enabled = false;
-  /** sceneId → target projectId while a collab-scene mount is in flight (between
-   *  our subscribe request and the owner's snapshot reply). */
-  private readonly pendingCollabMount = new Map<string, string>();
   /** Peers we've received a profile from this connection — so the courtesy
    *  re-send (covering a raced on-connect profile) fires at most once. */
   private readonly profileExchanged = new Set<string>();
-  /** Guard: while applying a peer's relayed runtime broadcast, don't re-relay it. */
-  private applyingCollabRuntime = false;
   private broadcast: Broadcast = () => {};
   private iceServers: IceServer[] = [];
   private iceFetchedAt = 0;
@@ -158,19 +114,10 @@ class MultiplayerManager {
     const id = getIdentity();
     this.enabled = true;
     this.currentDisplayName = displayName || 'vspark';
-    // Rebuild the collab node→scene index from the persisted links so live
-    // forwarding (edits + pose/preview streams) works after a restart.
+    // Rebuild the collab node→scene index from the persisted (author) links
+    // so pose/preview streams of our shared scenes go out after a restart.
     indexAllCollabScenes();
-    // And the mount stamps: the links persist, the peer's mount table does not.
-    // A receiver that restarts must not go back to reconciling a mounted scene
-    // as though it had always had it — see MeshPeer.mount.
-    restoreMountStamps();
     if (broadcast) this.broadcast = broadcast;
-    // Remote clip playback + runtime events arrive over the mesh `control`
-    // channel; the bridges apply them locally (guarded against re-relay).
-    setCollabRuntimeApplier((kind, payload, from) =>
-      this.applyCollabRuntime(kind, payload, from)
-    );
 
     this.client = new RendezvousClient(
       url,
@@ -237,7 +184,7 @@ class MultiplayerManager {
       this.blob,
       meshRouter
     );
-    // Document fan-out (collab AND object-share) rides the @vspark/mesh peer:
+    // Document fan-out (collab AND object-share) rides the @fennsorenn/mesh peer:
     // the legacy bridge in backend/src/mesh mirrors every sync.document op
     // into it, and subscriptions (collab links / placed objects) route it.
     sync.onDocument((env) => {
@@ -251,8 +198,7 @@ class MultiplayerManager {
         );
       }
       // Keep the collab stream-routing map (nodeScene) current for nodes
-      // added after mount — pose/preview streams to collab peers still ride
-      // the legacy lossy channel and route through it.
+      // added to a scene we share: forwardStream publishes their frames.
       if (env.rtype === 'scene_node' && env.op === 'upsert') {
         const root = (env.data as { rootSceneNodeId?: string } | undefined)
           ?.rootSceneNodeId;
@@ -337,7 +283,6 @@ class MultiplayerManager {
       this.broadcast('mp_peer', { peerId, connected: true });
       // Exchange display names so each side shows the other's live (per-project) name.
       this.sendProfile(peerId);
-      this.sharing?.onPeerConnected(peerId);
       clientMeshRelay.onServerConnected(peerId);
     });
     this.mesh.on('peerDisconnected', (peerId: string) => {
@@ -369,16 +314,14 @@ class MultiplayerManager {
             connected: true,
             displayName: name,
           });
-          // The profile arrives once the peer's channel is fully live, so this is
-          // a reliable point to (re-)advertise our shares (the on-connect send
-          // can race the channel setup). For the same reason our own on-connect
-          // sendProfile may have raced and never reached them — re-send it once
-          // (the first receipt per connection) so names converge both ways.
+          // The profile arrives once the peer's channel is fully live; our
+          // own on-connect sendProfile may have raced the channel setup and
+          // never reached them — re-send it once (the first receipt per
+          // connection) so names converge both ways.
           if (!this.profileExchanged.has(from)) {
             this.profileExchanged.add(from);
             this.sendProfile(from);
           }
-          this.sharing?.advertise(from);
         } else if (SHARE_RTYPES.has(env?.rtype)) {
           this.sharing?.handleEnvelope(from, env);
         } else if (BLOB_RTYPES.has(env?.rtype)) {
@@ -387,10 +330,6 @@ class MultiplayerManager {
           clientMeshRelay.onServerRelay(env);
         } else if (env?.rtype === MESH_ROSTER_RTYPE) {
           clientMeshRelay.onServerRoster(from, env);
-        } else if (env?.rtype === COLLAB_SUBSCRIBE_RTYPE) {
-          this.handleCollabSubscribe(from, env);
-        } else if (env?.rtype === COLLAB_SNAPSHOT_RTYPE) {
-          void this.handleCollabSnapshot(from, env);
         }
       }
     );
@@ -445,7 +384,7 @@ class MultiplayerManager {
     return this.mesh?.isConnected(peerId) ?? false;
   }
 
-  /** The WebRTC server mesh (null until init). The new @vspark/mesh peer rides
+  /** The WebRTC server mesh (null until init). The new @fennsorenn/mesh peer rides
    *  it via ServerMeshTransport during the parallel-run. */
   getServerMesh(): ServerMesh | null {
     return this.mesh;
@@ -538,7 +477,8 @@ class MultiplayerManager {
 
   // --- sharing ---------------------------------------------------------------
 
-  /** Grant a peer ('*' = all) access to one of my objects + advertise it live. */
+  /** Grant a peer ('*' = all) access to one of my objects (its mesh mirror
+   *  is the offer: the peer lists it as a share document). */
   share(
     objectId: string,
     granteePeerId: string,
@@ -546,7 +486,6 @@ class MultiplayerManager {
     canWrite = false
   ): void {
     addShare(shareKind, objectId, granteePeerId, canWrite);
-    this.sharing?.reAdvertiseAll();
   }
 
   /** Relay one of this server's browser clients' Phase 6 write requests to the
@@ -556,28 +495,23 @@ class MultiplayerManager {
   }
 
   /** Revoke a grant + tell every affected subscriber (server peers and direct
-   *  browser participants alike) to drop it. Also tears down any collaborative-
-   *  scene link to that peer so live sync stops (the peer keeps its persisted
-   *  copy — unshare ends the collaboration, it doesn't delete their scene). */
+   *  browser participants alike) to drop it. Also ends a collaborative-scene
+   *  link to that peer: with the grants gone, the peer's mesh removes its
+   *  share document and drops its cached copy (phase 4 decision: unsharing
+   *  leaves no local copy); its mount stays, marked as no longer shared. */
   unshare(objectId: string, granteePeerId: string): void {
     removeShare(objectId, granteePeerId); // legacy grant + its mesh mirror
     // Collab link (if this was a shared scene): revoke the collab mesh grant
-    // and drop OUR subscription to the peer — together with the share-mirror
-    // revoke above, sync stops in BOTH directions. No-op for object shares.
+    // too. No-op for object shares.
     const mp = getMeshPeer();
     if (mp && granteePeerId !== '*')
       teardownCollabScene(mp, granteePeerId, objectId);
     removeCollabScene(objectId, granteePeerId);
     this.sharing?.revokeUnauthorized(objectId);
-    // Tell the grantee explicitly: collab receivers hold no legacy router
-    // subscription anymore (the doc plane rides the mesh), so the
-    // revokeUnauthorized eviction sweep won't reach them — without this the
-    // peer keeps its mount link + stale offer ("Shared with you").
-    if (granteePeerId !== '*') {
+    // Tell the grantee explicitly over the legacy protocol (its streams);
+    // the mesh side follows from the revoked grants.
+    if (granteePeerId !== '*')
       this.sharing?.notifyUnshared(granteePeerId, objectId);
-    } else {
-      this.sharing?.reAdvertiseAll();
-    }
   }
 
   /** Grantees of an object (for the "Share with" UI). */
@@ -596,16 +530,18 @@ class MultiplayerManager {
     return listSharedByMe();
   }
 
-  /** Every collab-scene link (for the scene-graph chain badge). */
+  /** The scenes this server shares for collaboration (author links, for the
+   *  scene-graph "sharing" badge). What is shared WITH us is listed from the
+   *  mesh's share documents. */
   collabScenes(): CollabLink[] {
-    return listAllCollabScenes();
+    return listAllCollabScenes().filter((l) => l.role === 'author');
   }
 
   // --- collaborative scene sharing (peer-to-peer, persisted on both) ---------
 
   /** Owner: offer a scene for collaborative editing. Grants the peer read+write
-   *  (which the sharing manager advertises as a scene offer the peer can mount)
-   *  and records our 'author' link + indexes the scene for fan-out. */
+   *  (the grant is the offer: the peer's mesh lists it as a share it can
+   *  mount) and records our 'author' link + indexes the scene for fan-out. */
   shareCollabScene(sceneId: string, granteePeerId: string): void {
     const row = getDb()
       .prepare(
@@ -619,137 +555,6 @@ class MultiplayerManager {
     // Mesh: the standing RUCD grant for the new link (one way: we decide).
     const mp = getMeshPeer();
     if (mp) syncCollabLinks(mp);
-    this.sharing?.reAdvertiseAll();
-  }
-
-  /** Receiver: ask the owner to send a collab scene so we can mount it into
-   *  `projectId`. Remembers the target project until the snapshot arrives. */
-  mountCollabScene(
-    ownerPeerId: string,
-    sceneId: string,
-    projectId: string
-  ): void {
-    this.pendingCollabMount.set(sceneId, projectId);
-    this.mesh?.sendEnvelope(ownerPeerId, {
-      rtype: COLLAB_SUBSCRIBE_RTYPE,
-      op: 'event',
-      key: sceneId,
-      data: { sceneId },
-    });
-  }
-
-  /** Disconnect a local collab scene from every peer it links to: revoke the
-   *  mesh grants + drop the subscriptions (so subsequent local edits/deletes
-   *  no longer fan out to those peers) and remove the collab_scenes rows. Call
-   *  this BEFORE deleting the scene locally so the deletion stays local — the
-   *  peers keep their own copies intact. Idempotent / no-op without a mesh. */
-  unmountCollabScene(sceneId: string): void {
-    const mp = getMeshPeer();
-    for (const link of collabPeersForScene(sceneId)) {
-      if (mp) teardownCollabScene(mp, link.peerId, sceneId);
-      // The AUTHOR also holds a share grant for the peer (addShare on
-      // share-collab) whose mesh mirror independently admits the peer's
-      // subscription — revoke it too, or the local delete still fans out to
-      // the peer through that grant (the collab grant alone isn't the only
-      // cover). A no-op on the mounted side (it never shared). Also clears
-      // the scene from "Shared by you".
-      removeShare(sceneId, link.peerId);
-      removeCollabScene(sceneId, link.peerId);
-    }
-  }
-
-  /** Owner side: a peer asked for a collab scene — authorize via the grant, then
-   *  send the full snapshot. */
-  private handleCollabSubscribe(from: string, env: SyncEnvelope): void {
-    const sceneId = (env.data as { sceneId?: string })?.sceneId ?? env.key;
-    if (
-      !canAccess(
-        from,
-        `scene_node:${sceneId}`,
-        'read',
-        containmentIndex.isDescendant
-      )
-    )
-      return;
-    const row = getDb()
-      .prepare('SELECT project_id FROM scene_nodes WHERE id = ?')
-      .get(sceneId) as { project_id: string } | undefined;
-    const snapshot = gatherSceneSnapshot(sceneId);
-    if (!snapshot || !row) return;
-    registerCollabScene(sceneId, from, 'author', row.project_id);
-    indexCollabScene(sceneId);
-    {
-      const mp = getMeshPeer();
-      if (mp) syncCollabLinks(mp);
-    }
-    this.mesh?.sendEnvelope(from, {
-      rtype: COLLAB_SNAPSHOT_RTYPE,
-      op: 'event',
-      key: sceneId,
-      data: { sceneId, snapshot },
-    });
-  }
-
-  /** Receiver side: fetch + persist the scene's assets, then persist the snapshot
-   *  as a real scene + start syncing. */
-  private async handleCollabSnapshot(
-    from: string,
-    env: SyncEnvelope
-  ): Promise<void> {
-    const d = (env.data ?? {}) as {
-      sceneId?: string;
-      snapshot?: ObjectSnapshot;
-    };
-    const sceneId = d.sceneId ?? env.key;
-    const projectId = this.pendingCollabMount.get(sceneId);
-    if (!d.snapshot || !projectId) return;
-    this.pendingCollabMount.delete(sceneId);
-    // Transfer + persist the scene's assets (VRM models, textures, …) so the
-    // mounted copy renders locally, rewriting node paths to the local files.
-    if (this.blob)
-      await persistCollabAssets(d.snapshot, projectId, (a) =>
-        this.blob!.ensure(from, a)
-      );
-    mountSharedScene(d.snapshot, projectId, from);
-    // Epoch reset BEFORE granting/subscribing: mounting accepts the author's
-    // snapshot as the baseline, so any tombstones we hold for these ids (we
-    // may have deleted a detached copy of this scene after an earlier
-    // unshare) are voided — otherwise they out-stamp the author's docs and
-    // the author's snapshot would lose to them.
-    purgeMeshTombstones(
-      'scene_node',
-      (d.snapshot.nodes ?? []).map((n) => (n as { id: string }).id)
-    );
-    purgeMeshTombstones(
-      'track_clip',
-      (d.snapshot.clips ?? []).map((c) => (c as { id: string }).id)
-    );
-    purgeMeshTombstones(
-      'camera_effect',
-      (d.snapshot.cameraEffects ?? []).map((e) => (e as { id: string }).id)
-    );
-    purgeMeshTombstones(
-      'behavior',
-      (d.snapshot.behaviors ?? []).map((b) => (b as { id: string }).id)
-    );
-    // Mesh: mirror the mounted (localized) rows into the replica with their
-    // row-derived stamps — old stamps, so the mirror can't out-stamp the
-    // author's live state — then subscribe (live ops + reconciles ride the
-    // mesh; this legacy snapshot path remains for asset transfer). Our
-    // writes to the scene go to the author, who granted them.
-    for (const n of d.snapshot.nodes ?? [])
-      mirrorIntoMesh('scene_node', (n as { id: string }).id);
-    for (const c of d.snapshot.clips ?? [])
-      mirrorIntoMesh('track_clip', (c as { id: string }).id);
-    for (const e of d.snapshot.cameraEffects ?? [])
-      mirrorIntoMesh('camera_effect', (e as { id: string }).id);
-    {
-      const mp = getMeshPeer();
-      if (mp) syncCollabLinks(mp);
-    }
-    indexCollabScene(sceneId);
-    // Tell our clients to reload scenes (the mount went straight to SQLite).
-    this.broadcast('mp_collab_mounted', { peerId: from, sceneId, projectId });
   }
 
   /** Forward a live pose/blendshape/preview frame for a node — to object-share
@@ -762,69 +567,27 @@ class MultiplayerManager {
   ): void {
     this.sharing?.forwardStream(kind, nodeId, payload);
     // Collab-scene frames ride the mesh preview channel (mesh/streams.ts);
-    // the existing '*'-subtree collab subscriptions route them by node id.
+    // the subscriptions (rooted at the scene, SCENE_TREE_TYPES) route them
+    // by node id: frames of a scene we share, and of a node in a scene
+    // shared with us (they reach its author, and through it its peers).
     if (collabSceneForNode(nodeId)) publishNodeStream(nodeId, kind, payload);
-  }
-
-  /** Tap on every local WS broadcast (set via wsSync.setCollabRelay): mirror the
-   *  runtime kinds that have no other mesh path to collab peers. Clip transport
-   *  is not among them any more — it is a replicated document, so peers get it
-   *  the same way they get any other doc, spawned clones included. The echo
-   *  guard stops a re-applied broadcast bouncing back. */
-  relayCollabRuntime(kind: string, payload: Record<string, unknown>): void {
-    if (this.applyingCollabRuntime || !this.mesh) return;
-    if (!COLLAB_RELAY_KINDS.has(kind)) return;
-    publishCollabRuntime(kind, payload);
-  }
-
-  /** Apply a peer's relayed runtime broadcast. Data channels + overrides go
-   *  through their managers (so the bus/override state — and reconnect snapshots —
-   *  stay consistent); everything else (media, spawned entities/clips/play) is
-   *  re-broadcast to our own clients. Guarded so it can't bounce back. */
-  private applyCollabRuntime(
-    kind: string,
-    payload: Record<string, unknown>,
-    from?: string
-  ): void {
-    this.applyingCollabRuntime = true;
-    try {
-      if (kind === 'node_added' || kind === 'compose_layer_added') {
-        // A spawned ephemeral entity from a peer. It used to be registered
-        // with the override bus here, so that the peer's overrides on it could
-        // resolve a scene id when this backend re-applied them. Overrides are
-        // documents now: they arrive in the replica already addressed to the
-        // tmp id and reach our tabs from there, so nothing local has to know
-        // the spawn exists. The owner clears them on despawn and the removes
-        // propagate — a receiver clearing them itself would be writing into
-        // the owner's state.
-        this.broadcast(kind, payload);
-      } else {
-        this.broadcast(kind, payload);
-      }
-    } finally {
-      this.applyingCollabRuntime = false;
+    else {
+      const mp = getMeshPeer();
+      if (mp && sceneShareOfNode(mp, nodeId))
+        publishNodeStream(nodeId, kind, payload);
     }
   }
 
-  /** Replay current share offers to a freshly-connected client (late-join gap). */
-  sendSharingSnapshotTo(
-    send: (kind: string, payload: Record<string, unknown>) => void
-  ): void {
-    this.sharing?.sendSnapshotTo(send);
-  }
-
-  /** Receiver: (un)subscribe to a peer's shared object (frontend wrapper
-   *  place/remove). The document plane always rides a one-way mesh
-   *  subscription (snapshot + live ops → our replica → our tabs). The legacy
-   *  `_share_subscribe` is sent only when this server should ALSO relay
-   *  streams + localized assets (`streams=false` when the browser holds a
-   *  direct edge to the owner and serves those itself). */
+  /** Receiver: (un)subscribe to a peer's shared object's streams and assets
+   *  over the legacy `_share_subscribe` (frontend wrapper place/remove;
+   *  `streams=false` when the browser holds a direct edge to the owner and
+   *  serves those itself). The document plane is the mesh's: the placed
+   *  container is a mount document, and the mesh keeps the share subscribed
+   *  while it exists (mesh/mounts.ts). */
   subscribeShared(peerId: string, objectId: string, streams = true): void {
-    subscribeSharedObject(peerId, objectId);
     if (streams) this.sharing?.subscribe(peerId, objectId);
   }
   unsubscribeShared(peerId: string, objectId: string): void {
-    unsubscribeSharedObject(peerId, objectId);
     this.sharing?.unsubscribe(peerId, objectId);
   }
 

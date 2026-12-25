@@ -1,6 +1,7 @@
 /**
  * Runtime state as mesh documents — graph-driven param overrides, and the
- * published data fields that feed templates.
+ * published data fields that feed templates — plus one-shot sound cues on the
+ * unretained `control` channel.
  *
  * Both used to travel three transports at once: the local `/ws` broadcast
  * (`runtime_override_set` / `data_channel_set` / `_clear`, plus a `_snapshot`
@@ -39,15 +40,15 @@
  *
  * Containment parent is the TARGET, so the existing scene-subtree grants route
  * overrides cross-type — the same trick track clips use to ride a scene grant.
- * A spawned tmp entity has no `scene_node` document to hang off, so its
- * overrides get no parent; tabs subscribe by rtype and receive them regardless,
- * and only grant-routed collab/share delivery is affected (which never carried
- * tmp ids anyway).
+ * A spawned copy's overrides target the spawn's id, and the containment index
+ * keys by id across rtypes, so they hang off the `spawn` document (which hangs
+ * off its source's scene) and ride the same scene grants.
  */
-import type { Collection, MeshBlobs, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshBlobs, MeshPeer } from '@fennsorenn/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';
 import { MODELS } from '@vspark/shared/models';
 import type { SoundCue } from '@vspark/shared/types';
+import { soundCueId } from '@vspark/shared';
 
 /** Built-in mesh channel: retained state that must reach late joiners, without
  *  an ack (and so without an undo entry). */
@@ -92,9 +93,9 @@ export function parseOverrideKey(key: string): {
   };
 }
 
-/** Containment: an override hangs off the entity it overrides, so a subtree
- *  grant on a scene covers every override inside it without naming the rtype.
- *  Declared in `@vspark/shared/models`. */
+/** Containment: an override hangs off the entity it overrides, so a grant
+ *  rooted at a scene whose types list `runtime_override` (SCENE_TREE_TYPES)
+ *  covers every override inside it. Declared in `@vspark/shared/models`. */
 export const overrideParent = MODELS.runtime_override.parent;
 
 // --- data channels -----------------------------------------------------------
@@ -118,6 +119,16 @@ export interface DataFieldDoc {
    *  without a database lookup. `null` for the global scope, which belongs to
    *  no entity. */
   scopeKind: 'scene_node' | 'compose_layer' | null;
+  /** The writing server's peer id. Set on global-scope fields (scope ''),
+   *  and on writer-tree patches: a field this server publishes into a scope
+   *  of another home's entity (a mounted scene's node or layer), keyed by
+   *  {@link dataFieldPatchKey}. Both hang off that server's home document.
+   *  Absent on fields scoped to our own entities. */
+  home?: string;
+  /** Set on a patch written by `seed` (a declared field's placeholder,
+   *  before the first publish). Readers rank it below the author's field;
+   *  the first real publish rewrites the patch without it. */
+  seeded?: true;
   field: string;
   value: unknown;
   [k: string]: unknown;
@@ -125,6 +136,15 @@ export interface DataFieldDoc {
 
 export const dataFieldKey = (scope: string, field: string): string =>
   `${scope}:${field}`;
+
+/** A writer-tree patch of a field scoped to another home's entity
+ *  (mesh-home-tree.md phase 6): one per (writer, scope, field), so it never
+ *  shares an id with the author's own field document. Inferred scheme. */
+export const dataFieldPatchKey = (
+  writer: string,
+  scope: string,
+  field: string
+): string => `~${writer}:${scope}:${field}`;
 
 /** Split a data-field key. The scope may be empty (global). */
 export function parseDataFieldKey(
@@ -136,46 +156,30 @@ export function parseDataFieldKey(
 }
 
 /** Containment: a scoped field hangs off the entity it is scoped to, so a
- *  share/collab subtree grant carries it. Global fields belong to no entity and
- *  reach subscribers by rtype alone. Declared in `@vspark/shared/models`. */
+ *  share/collab subtree grant carries it. A global field belongs to no entity
+ *  and hangs off the writing server's home (its `home` field); so does a
+ *  writer-tree patch (a field scoped to another home's entity). Both reach
+ *  our tabs through the grant rooted at that home. Declared in `@vspark/shared/models`. */
 export const dataFieldParent = MODELS.data_field.parent;
 
-// --- media commands ----------------------------------------------------------
+// --- sound cues ----------------------------------------------------------------
 
 /** Built-in mesh channel: commands that must not drop but are events, not
  *  state — never replayed to a participant that connects later. */
 export const CONTROL_CHANNEL = 'control';
-export const MEDIA_CONTROL_RTYPE = 'media_control';
 
-/** One media command, addressed to the video/audio entity it drives.
- *
- *  Deliberately NOT on the retained channel the overrides and data fields use:
- *  a command is a one-shot. Retaining it would replay every past play/seek to
- *  each new tab on connect, which is the opposite of what a late joiner wants.
- *  Keyed by target so repeated commands to one entity stay in order, and
- *  parented to it so subtree grants route it. */
-export interface MediaControlDoc {
-  /** The target entity's id — one live command slot per entity. */
-  id: string;
-  targetKind: 'scene_node' | 'compose_layer';
-  targetId: string;
-  command: unknown;
-  [k: string]: unknown;
-}
-
-export const mediaControlParent = MODELS.media_control.parent;
-
-/** One-shot sounds for a whole project, on the same unretained `control`
- *  channel as media commands. Keyed by project (one live slot per project, so
- *  cues stay in order); a fresh `cueId` makes a repeat still a change. */
+/** One-shot sounds for a whole project, on the unretained `control`
+ *  channel. Keyed by project (`soundCueId(projectId)`: one live slot per
+ *  project, so cues stay in order); a fresh `cueId` makes a repeat still a
+ *  change. */
 export const SOUND_CUE_RTYPE = 'sound_cue';
 export type SoundCueDoc = SoundCue & { [k: string]: unknown };
 
 let _overrides: Collection<RuntimeOverrideDoc> | null = null;
 let _dataFields: Collection<DataFieldDoc> | null = null;
-let _media: Collection<MediaControlDoc> | null = null;
 let _sounds: Collection<SoundCueDoc> | null = null;
 let _blobs: MeshBlobs | null = null;
+let _home: string | null = null;
 
 /** Register the runtime channel + collections. Idempotent. */
 export function initMeshRuntime(peer: MeshPeer): void {
@@ -184,21 +188,19 @@ export function initMeshRuntime(peer: MeshPeer): void {
   // documents; only this server writes them.
   _overrides = peer.collection<RuntimeOverrideDoc>(RUNTIME_OVERRIDE_RTYPE);
   _dataFields = peer.collection<DataFieldDoc>(DATA_FIELD_RTYPE);
-  _media = peer.collection<MediaControlDoc>(MEDIA_CONTROL_RTYPE);
   _sounds = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
   _blobs = peer.blobs;
+  _home = peer.id;
   for (const rtype of [
     RUNTIME_OVERRIDE_RTYPE,
     DATA_FIELD_RTYPE,
-    MEDIA_CONTROL_RTYPE,
     SOUND_CUE_RTYPE,
   ])
     peer.grants.grant({
+      id: 'tabs:' + rtype,
       grantee: peer.id, // our tabs: they display these, only we write them
-      entityRtype: rtype,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'home', id: peer.id },
+      types: [rtype],
       rights: { read: true },
     });
 }
@@ -217,9 +219,10 @@ export function dataFieldCollection(): Collection<DataFieldDoc> | null {
   return _dataFields;
 }
 
-/** The media-command collection, or null before the mesh is up. */
-export function mediaControlCollection(): Collection<MediaControlDoc> | null {
-  return _media;
+/** The id of this server's home document (its peer id), for runtime
+ *  documents that hang off it; null before the mesh is up. */
+export function runtimeHome(): string | null {
+  return _home;
 }
 
 /** The sound-cue collection, or null before the mesh is up. */
@@ -227,30 +230,26 @@ export function soundCueCollection(): Collection<SoundCueDoc> | null {
   return _sounds;
 }
 
-/** Mounting server: an author's cue copy addressed to us (`sceneId`, for a
- *  scene we mounted from that author) becomes an ordinary cue of the project
- *  the scene is mounted in, so our tabs play it like any of its sounds.
- *  Rewritten, not passed on as is: hung off the shared scene it would also
- *  travel back to the author (who granted us writes there) and on to every
- *  other peer that mounts the scene. Returns the unsubscribe. */
+/** Mounting server: an author's cue copy addressed to us (`sceneId`, a
+ *  scene that author shared with us) becomes an ordinary cue of every project
+ *  that mounts the scene (*inferred*, phase 5), so our tabs play it like any
+ *  of its sounds. Rewritten, not passed on as is: hung off the shared scene
+ *  it would also travel back to the author (who granted us writes there) and
+ *  on to every other peer that mounts the scene. Returns the unsubscribe. */
 export function relayCollaboratorCues(
   peer: MeshPeer,
-  mountedProject: (sceneId: string, authorPeerId: string) => string | null
+  mountProjects: (sceneId: string, authorPeerId: string) => string[]
 ): () => void {
   const col = peer.collection<SoundCueDoc>(SOUND_CUE_RTYPE);
   return col.observe('**', (c) => {
     const doc = c.doc;
     if (c.op === 'remove' || !doc || c.origin === peer.id) return;
     if (typeof doc.sceneId !== 'string' || !doc.sceneId) return;
-    const projectId = mountedProject(doc.sceneId, c.origin);
-    if (!projectId) return;
-    const { sceneId: _scene, ...cue } = doc;
-    col.set(
-      projectId,
-      '',
-      { ...cue, id: projectId, projectId },
-      { channel: CONTROL_CHANNEL }
-    );
+    const { sceneId, ...cue } = doc;
+    for (const projectId of mountProjects(sceneId, c.origin)) {
+      const id = soundCueId(projectId);
+      col.set(id, '', { ...cue, id, projectId }, { channel: CONTROL_CHANNEL });
+    }
   });
 }
 
@@ -265,7 +264,7 @@ export function meshBlobs(): MeshBlobs | null {
 export function resetMeshRuntime(): void {
   _overrides = null;
   _dataFields = null;
-  _media = null;
+  _home = null;
   _sounds = null;
   _blobs = null;
 }

@@ -14,7 +14,7 @@
  * template's STRUCTURE depends on (`shapeFields`) changes — none does today.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import { graphFingerprint } from '@vspark/shared/actions';
 import type { GraphDescriptorDoc } from '@vspark/shared/signal';
 import { collectionOf } from './docs';

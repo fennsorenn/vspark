@@ -44,7 +44,13 @@ describe('track-clips API (mesh-backed)', () => {
     // CREATE
     const create = await request(app)
       .post(`/api/scene-nodes/${NODE}/track-clips`)
-      .send({ name: 'Clip A', duration: 4, loop: false, mode: 'override', autoplay: false });
+      .send({
+        name: 'Clip A',
+        duration: 4,
+        loop: false,
+        mode: 'override',
+        autoplay: false,
+      });
     expect(create.status).toBe(201);
     expect(create.body.ok).toBe(true);
     const id = create.body.data.id as string;
@@ -129,7 +135,9 @@ describe('track-clips API (mesh-backed)', () => {
     expect(laneUpd.body.data.defaultValue).toBe(1.5);
 
     // DELETE lane
-    const laneDel = await request(app).delete(`/api/track-clip-lanes/${laneId}`);
+    const laneDel = await request(app).delete(
+      `/api/track-clip-lanes/${laneId}`
+    );
     expect(laneDel.status).toBe(200);
     expect(laneDel.body.data.id).toBe(laneId);
   });
@@ -209,6 +217,19 @@ describe('track-clips API (mesh-backed)', () => {
     expect(after.lanes[laneId].keyframes.k2.value).toBe(1);
   });
 
+  it('adds a lane whose targetKind is an Object.prototype key without crashing', async () => {
+    const clipId = (
+      await request(app)
+        .post(`/api/scene-nodes/${NODE}/track-clips`)
+        .send({ name: 'ProtoKind' })
+    ).body.data.id as string;
+    const res = await request(app)
+      .post(`/api/track-clips/${clipId}/lanes`)
+      .send({ targetKind: 'constructor', targetId: NODE, paramPath: 'x' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.defaultValue).toBe(0);
+  });
+
   it('returns 400 when lane is missing required fields', async () => {
     const clipId = (
       await request(app)
@@ -237,6 +258,39 @@ describe('track-clips API (mesh-backed)', () => {
       .send({ defaultValue: 1 });
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it("starts a lane without a defaultValue from the target's current value", async () => {
+    // A scaled-up node: an empty scale lane must leave it where it is, not
+    // collapse it to 0 (an empty lane evaluates to its defaultValue).
+    await request(app)
+      .put(`/api/scene-nodes/${NODE}`)
+      .send({ components: { transform: { sx: 2.5, y: 1.2 } } });
+    const clipId = (
+      await request(app)
+        .post(`/api/scene-nodes/${NODE}/track-clips`)
+        .send({ name: 'Base', mode: 'relative' })
+    ).body.data.id as string;
+    const addLane = async (body: Record<string, unknown>) =>
+      (
+        await request(app)
+          .post(`/api/track-clips/${clipId}/lanes`)
+          .send({ targetKind: 'scene_node', targetId: NODE, ...body })
+      ).body.data.defaultValue as number;
+
+    expect(await addLane({ paramPath: 'scale.x' })).toBe(2.5);
+    expect(await addLane({ paramPath: 'position.y' })).toBe(1.2);
+    // Field not set on the node: the path's registered default.
+    expect(await addLane({ paramPath: 'scale.y' })).toBe(1);
+    expect(await addLane({ paramPath: 'opacity' })).toBe(1);
+    // An explicit default still wins.
+    expect(await addLane({ paramPath: 'scale.z', defaultValue: 0.5 })).toBe(
+      0.5
+    );
+    // Target with no document: the registered default.
+    expect(
+      await addLane({ paramPath: 'scale.x', targetId: 'no-such-node' })
+    ).toBe(1);
   });
 
   // ── KEYFRAMES ────────────────────────────────────────────────────────────

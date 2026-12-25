@@ -15,7 +15,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
-import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import { previewLayerPath } from '../../mesh/layerWrites';
 import {
   commitLayerPatch,
@@ -24,6 +24,7 @@ import {
 } from '../../mesh/multiEdit';
 import type { MeshField } from '../../hooks/useMeshField';
 import { MixedMark } from './mixedValues';
+import { LiveMark } from './liveMark';
 import {
   DEFAULT_COMPOSE_WIDTH,
   DEFAULT_COMPOSE_HEIGHT,
@@ -574,6 +575,12 @@ export function ComposeLayerProperties({
               ])
             }
           />
+          <LiveMark
+            kind="compose_layer"
+            id={layer.id}
+            paths={['x', 'y']}
+            labels={['X', 'Y']}
+          />
         </>
       )}
       <div style={row}>
@@ -619,6 +626,12 @@ export function ComposeLayerProperties({
               commit(axis === 0 ? { width: next[0] } : { height: next[1] })
             }
           />
+          <LiveMark
+            kind="compose_layer"
+            id={layer.id}
+            paths={['width', 'height']}
+            labels={['W', 'H']}
+          />
 
           <div style={sectionHeader}>{t('properties.sectionRotation')}</div>
           <NumInput
@@ -644,6 +657,7 @@ export function ComposeLayerProperties({
             }
             style={{ width: 110 }}
           />
+          <LiveMark kind="compose_layer" id={layer.id} paths={['rotation']} />
         </>
       )}
       <div style={sectionHeader}>{t('properties.sectionVisibility')}</div>
@@ -667,6 +681,9 @@ export function ComposeLayerProperties({
           <MixedMark path="visible" />
         </label>
       </div>
+      {!multi && (
+        <LiveMark kind="compose_layer" id={layer.id} paths={['visible']} />
+      )}
       <div style={row}>
         <label
           className="vs-layer-clip"
@@ -709,6 +726,9 @@ export function ComposeLayerProperties({
           style={{ flex: 1 }}
         />
       </div>
+      {!multi && (
+        <LiveMark kind="compose_layer" id={layer.id} paths={['opacity']} />
+      )}
       <div style={row}>
         <span style={label}>
           {t('properties.labelBlend')}
@@ -1082,6 +1102,11 @@ export function ComposeLayerProperties({
             {...scoped(contentField, 'config.content')}
             rows={3}
             style={{ ...textInput, resize: 'vertical' }}
+          />
+          <LiveMark
+            kind="compose_layer"
+            id={layer.id}
+            paths={['text.content']}
           />
           <div style={{ ...row, marginTop: 6 }}>
             <span style={label}>{t('properties.labelFontSize')}</span>

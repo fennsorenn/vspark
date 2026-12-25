@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/editorStore';
 import { useAssistantStore } from '../store/assistantStore';
-import { getCollabScenes } from '../api/client';
 import { setVmcPose, setVmcBlendshapes } from '../vmcPoseStore';
 import { captureFeedImage } from '../lib/captureFeed';
 import { captureViewport } from '../lib/viewportCapture';
@@ -35,6 +34,7 @@ import {
   rollbackWrite,
 } from '../sync/sharedProjection';
 import { registerAssetUrls } from '../sync/meshProjection';
+import { isServedDirect, relayDuplicatesDirect } from '../sync/shareDirect';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { clientMesh } from '../mesh/clientMesh';
 import { startObsBridge } from '../obs/bridge';
@@ -159,10 +159,6 @@ export function useWsSync() {
                 .setConnected(p.peerId, p.connected, p.displayName);
             // New pairing (or unknown peer) → refetch the authoritative list.
             useConnectionsStore.getState().bumpRevision();
-            // Connection state changed → refresh collab-scene links (chain badge).
-            void getCollabScenes()
-              .then((l) => useConnectionsStore.getState().setCollabScenes(l))
-              .catch(() => {});
           } else if (msg.kind === 'mp_presence') {
             // Presence reflected via lastSeen refresh on the next list fetch.
             useConnectionsStore.getState().bumpRevision();
@@ -171,27 +167,6 @@ export function useWsSync() {
             useConnectionsStore
               .getState()
               .addIncoming({ peerId: p.peerId, displayName: p.displayName });
-          } else if (msg.kind === 'mp_shares') {
-            // A connected peer advertised the objects it shares with us.
-            const p = msg.payload as {
-              peerId: string;
-              shares: import('../store/connectionsStore').SharedOffer[];
-            };
-            useConnectionsStore.getState().setOffers(p.peerId, p.shares ?? []);
-          } else if (msg.kind === 'mp_collab_mounted') {
-            // A collaborative scene was just mounted into one of our projects.
-            // The backend puts it into the mesh too, so it arrives like any
-            // other document; focus it.
-            const p = msg.payload as {
-              peerId: string;
-              sceneId: string;
-              projectId: string;
-            };
-            const ed = useEditorStore.getState();
-            if (ed.projectId === p.projectId) ed.setActiveScene(p.sceneId);
-            void getCollabScenes()
-              .then((l) => useConnectionsStore.getState().setCollabScenes(l))
-              .catch(() => {});
           } else if (msg.kind === 'mp_shared_snapshot') {
             // Asset manifest for a placed object: the doc plane rides the
             // mesh (sync/meshProjection feeds the projection); this carries
@@ -201,7 +176,10 @@ export function useWsSync() {
               snapshot: { objectId: string };
               assetUrls?: Record<string, string>;
             };
-            registerAssetUrls(p.peerId, p.assetUrls ?? {});
+            // A tab served this object over its direct edge keeps the URLs it
+            // fetched there (the relay answers another tab's subscribe).
+            if (!isServedDirect(p.peerId, p.snapshot.objectId))
+              registerAssetUrls(p.peerId, p.assetUrls ?? {});
             useConnectionsStore
               .getState()
               .setSubscribed(p.peerId, p.snapshot.objectId, true);
@@ -220,11 +198,6 @@ export function useWsSync() {
             useConnectionsStore
               .getState()
               .setSubscribed(p.peerId, p.objectId, false);
-            // A mounted collab scene may have been dissolved into a regular
-            // local scene — refresh the links so the chain badge clears.
-            void getCollabScenes()
-              .then((l) => useConnectionsStore.getState().setCollabScenes(l))
-              .catch(() => {});
           } else if (msg.kind === 'mp_shared_write_nak') {
             // Owner rejected our optimistic write (relay path) → roll back.
             const p = msg.payload as { id?: string; objectId?: string };
@@ -238,11 +211,19 @@ export function useWsSync() {
             // the owner's node id, which the projection preserves, so it applies
             // directly to the projected node.
             const p = msg.payload as {
+              peerId?: string;
               kind: string;
               payload: Record<string, unknown>;
             };
             const f = p.payload ?? {};
-            if (p.kind === 'vmc_pose') {
+            // Already applied from the direct edge → drop the relayed copy.
+            if (
+              p.peerId &&
+              typeof f.nodeId === 'string' &&
+              relayDuplicatesDirect(p.peerId, f.nodeId)
+            ) {
+              /* served directly */
+            } else if (p.kind === 'vmc_pose') {
               setVmcPose(
                 f.nodeId as string,
                 f.bones as Record<string, [number, number, number, number]>,

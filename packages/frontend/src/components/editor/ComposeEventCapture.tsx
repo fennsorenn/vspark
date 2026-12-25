@@ -16,11 +16,13 @@ import {
   composeStageScale,
   layersAtClientPoint,
   layerParentFrame,
+  selectionMovableAt,
 } from './composeHitTest';
 import type { ComposeFrame } from './composeLayerInteractions';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
 import { composeLayersNow } from '../../mesh/compose';
+import { effectiveLayersNow } from './composeGeometry';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -190,7 +192,11 @@ function parentFrameFor(layer: ComposeLayerRecord): ComposeFrame | undefined {
   // the parent frame in canonical px, and pass the scale so screen-space drag
   // deltas are converted back to canonical.
   const s = composeStageScale.current?.() ?? 1;
-  const byId = new Map(composeLayersNow().map((l) => [l.id, l] as const));
+  // The parent as shown (clip and graph overrides applied), as the selection
+  // overlay hands to resize and rotate.
+  const byId = new Map(
+    effectiveLayersNow(composeLayersNow()).map((l) => [l.id, l] as const)
+  );
   const pf = layerParentFrame(
     { width: rect.width / s, height: rect.height / s },
     layer,
@@ -208,6 +214,10 @@ function parentFrameFor(layer: ComposeLayerRecord): ComposeFrame | undefined {
  *     viewport, including outside its own border or over empty space. This is
  *     what lets a camera_view layer be repositioned without its 3D interaction
  *     swallowing the drag: grab outside the 3D area and drag.
+ *     A selected layer that isn't shown (it, or a layer enclosing it, is
+ *     hidden) moves only when the drag starts on its outline — its selection
+ *     chrome; anywhere else the viewport goes on as if nothing were selected
+ *     (decided by the user, 2026-12-23).
  *  3. Else if a 3D node is selected, drag it.
  *  4. Else cycle-pick the topmost slot under the cursor and drag that. */
 function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
@@ -226,14 +236,12 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   }
 
   // 2. Move the selected compose layer from anywhere — several selected
-  //    move together (multi-select step 7).
+  //    move together (multi-select step 7). A selected layer that isn't
+  //    shown is moved only by its outline.
   const many = store.selections.compose_layer?.ids;
-  if (
-    store.selectedComposeLayerId &&
-    many &&
-    many.length > 1 &&
-    many.includes(store.selectedComposeLayerId)
-  ) {
+  const selectedLayerId = store.selectedComposeLayerId;
+  const movable = !!selectedLayerId && movableFrom(selectedLayerId, x, y);
+  if (movable && many && many.length > 1 && many.includes(selectedLayerId!)) {
     const all = composeLayersNow();
     const byId = new Map(all.map((l) => [l.id, l]));
     const items = topmostIds(many, (id) => byId.get(id)?.parentId ?? null)
@@ -243,7 +251,7 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
     startDragMany({ clientX: x, clientY: y }, items);
     return;
   }
-  if (store.selectedComposeLayerId) {
+  if (movable) {
     const layer = composeLayersNow().find(
       (l) => l.id === store.selectedComposeLayerId
     );
@@ -285,6 +293,12 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   } else if (s2.selectedNodeId) {
     composeSceneStartDrag(s2.selectedNodeId, x, y, pointerId);
   }
+}
+
+/** {@link selectionMovableAt} for the live viewport. */
+function movableFrom(layerId: string, x: number, y: number): boolean {
+  const rect = composeViewportRect.current?.();
+  return !rect || selectionMovableAt(rect, composeLayersNow(), layerId, x, y);
 }
 
 /** Return the id of the topmost compose layer at the given client coords. */

@@ -625,6 +625,11 @@ export const presetPayloadSchema = z
     // v1 = pre-scenes-as-nodes; v2 = scenes-as-nodes (only exportedFrom metadata
     // changed — the instantiable structure is identical, so both are accepted).
     format: z.enum(['vspark.preset.v1', 'vspark.preset.v2']),
+    /** Set on scene-node payloads by every writer since directional and spot
+     *  lights shine along their rotation. A payload without it is from before: its unrotated
+     *  directional and spot lights are aimed where they used to shine on
+     *  import (backend transform/legacyLightAim.ts). Older builds drop it. */
+    lightsFollowRotation: z.literal(true).optional(),
     rootKind: presetRootKindSchema,
     exportedAt: z.string(),
     exportedFrom: z.object({

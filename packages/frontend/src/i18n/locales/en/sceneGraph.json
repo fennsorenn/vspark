@@ -20,7 +20,8 @@
   "collab": {
     "badgeSharing": "You're sharing this scene",
     "badgeConnected": "Shared scene — peer connected",
-    "badgeDisconnected": "Shared scene — peer disconnected"
+    "badgeDisconnected": "Shared scene — peer disconnected",
+    "badgeUnshared": "Shared scene — no longer shared with you"
   },
   "scenes": {
     "header": "Scenes",
@@ -32,7 +33,9 @@
     "promptDefault": "New Scene",
     "confirmDelete": "Delete scene \"{{name}}\" and all its nodes? This cannot be undone.",
     "failCreate": "Failed to create scene",
-    "failDelete": "Failed to delete scene"
+    "failDelete": "Failed to delete scene",
+    "confirmRemoveMounted": "Remove the shared scene \"{{name}}\" from this project? {{author}} keeps it. Undo puts it back, and you can add it again under \"Shared with you\" in Connections.",
+    "removeMounted": "Remove"
   },
   "nodes": {
     "addNodeTitle": "Add node — opens the Create palette",

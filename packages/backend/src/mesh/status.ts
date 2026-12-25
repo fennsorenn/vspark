@@ -13,9 +13,11 @@
  * that is ABOUT a document (a receiver's tracking state is about its
  * behavior) declares it in `of`, which places it in the containment tree:
  * it is then visible wherever that document is, e.g. to a collab peer
- * through its scene grant. Tabs read; only this server writes.
+ * through its scene grant. A status about no document carries `home` (this
+ * server's peer id) and hangs off this server's home instead. Tabs read; only
+ * this server writes.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 
 export const SERVER_STATUS_RTYPE = 'server_status';
 
@@ -49,6 +51,9 @@ export interface StatusDoc {
   kind: StatusKind;
   key: string;
   of?: { rtype: string; id: string } | null;
+  /** This server's peer id, when `of` is absent: the status hangs off this
+   *  server's home. */
+  home?: string;
   [field: string]: unknown;
 }
 
@@ -56,22 +61,24 @@ export const statusId = (kind: StatusKind, key: string): string =>
   `${kind}:${key}`;
 
 let _col: Collection<StatusDoc> | null = null;
+let _home: string | null = null;
 
 export function initServerStatus(peer: MeshPeer): void {
   if (_col) return;
   _col = peer.collection<StatusDoc>(SERVER_STATUS_RTYPE);
+  _home = peer.id;
   peer.grants.grant({
+    id: 'tabs:' + SERVER_STATUS_RTYPE,
     grantee: peer.id, // our tabs read our status; only we write it
-    entityRtype: SERVER_STATUS_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [SERVER_STATUS_RTYPE],
     rights: { read: true },
   });
 }
 
 export function resetServerStatus(): void {
   _col = null;
+  _home = null;
 }
 
 /** Set fields of a status, keeping the ones not mentioned. No-op before the
@@ -85,10 +92,19 @@ export function publishStatus(
   if (!_col) return;
   const id = statusId(kind, key);
   const cur = _col.get(id);
+  const about = of ?? cur?.of ?? null;
+  const { home: _prevHome, ...rest } = { ...cur, ...fields };
   _col.set(
     id,
     '',
-    { ...cur, ...fields, id, kind, key, of: of ?? cur?.of ?? null },
+    {
+      ...rest,
+      id,
+      kind,
+      key,
+      of: about,
+      ...(!about && _home ? { home: _home } : {}),
+    },
     { channel: 'runtime' }
   );
 }

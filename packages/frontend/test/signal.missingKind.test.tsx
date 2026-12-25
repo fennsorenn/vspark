@@ -59,10 +59,13 @@ describe('missing node kind', () => {
     expect(header.getAttribute('title')).toContain('plugin');
   });
 
-  it('names the plugin when a document (ours or a peer\'s, name only) knows it', () => {
+  it('names the plugin when a plugin_name document (ours or a peer\'s) knows it', () => {
     testPeer()
-      .collection<Record<string, unknown>>('plugin')
-      .put({ id: 'peer-2:demo', name: { en: 'Demo Plugin' } }, { v: { t: 1, c: 0, n: 'seed' } });
+      .collection<Record<string, unknown>>('plugin_name')
+      .put(
+        { id: 'pn:peer-2:demo', server: 'peer-2', pluginId: 'demo', name: { en: 'Demo Plugin' } },
+        { v: { t: 1, c: 0, n: 'seed' } }
+      );
     const data = {
       nodeId: 'x', graphId: 'g', kind: 'demo_gone', display: undefined, missing: true,
       inputPorts: [], outputPorts: [], connectedInputPorts: [], readonly: false,

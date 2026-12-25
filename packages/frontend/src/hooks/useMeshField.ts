@@ -4,7 +4,7 @@
  * The value reads live out of the replica and writes back to the mesh, so a
  * bound control behaves like a reactive variable that happens to live in the
  * mesh: no local draft state to declare, no `useEffect` to re-sync it, no
- * explicit save call. Both are the generic `@vspark/mesh-react` binding, on
+ * explicit save call. Both are the generic `@fennsorenn/mesh-react` binding, on
  * the scene_node and compose_layer collections.
  *
  *   const name = useMeshField<string>(node.id, 'name', '');
@@ -36,7 +36,7 @@ import {
   useMeshField as useDocumentField,
   type MeshField,
   type MeshFieldOptions,
-} from '@vspark/mesh-react';
+} from '@fennsorenn/mesh-react';
 
 export type { MeshField, MeshFieldOptions };
 

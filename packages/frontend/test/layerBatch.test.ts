@@ -10,7 +10,7 @@ import {
   layersDeletePlan,
 } from '../src/mesh/layerWrites';
 import { topmostIds } from '../src/store/listSelection';
-import { compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder } from '@fennsorenn/mesh';
 import { seedEditor, testPeer } from './helpers/mesh';
 
 type Doc = Record<string, unknown> & { id: string };

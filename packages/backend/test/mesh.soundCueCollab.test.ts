@@ -9,8 +9,8 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
-import { MODELS } from '@vspark/shared/models';
+} from '@fennsorenn/mesh';
+import { MODELS, SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { relayCollaboratorCues } from '../src/mesh/runtime.js';
 
 const RUCD = { read: true, update: true, create: true, delete: true };
@@ -62,9 +62,17 @@ describe('sound cues for collaborators', () => {
     };
     const all: MeshPeer[] = [a, b, c, bt, ct];
     for (const p of all) {
+      p.collection('project');
       p.collection('scene_node');
       p.collection('sound_cue');
     }
+    // The projects the cues hang off, in each server's own tree.
+    for (const [s, id] of [
+      [a, 'PA'],
+      [b, 'PB'],
+      [c, 'PC'],
+    ] as const)
+      s.collection<Doc>('project').create({ id, home: s.id });
     a.collection<Doc>('scene_node').create({
       id: 'S',
       kind: 'scene',
@@ -74,46 +82,33 @@ describe('sound cues for collaborators', () => {
     for (const g of ['B', 'C'])
       a.grants.grant({
         grantee: g,
-        entityRtype: '*',
-        entityId: 'S',
-        includeDescendants: true,
-        pathPrefix: '',
+        root: { rtype: 'scene_node', id: 'S' },
+        types: SCENE_TREE_TYPES,
         rights: RUCD,
       });
-    // Each server lets its tabs read sound cues (mesh/runtime.ts) and relays
-    // copies for scenes it mounted from A.
+    // Each server lets its tabs read its projects and sound cues
+    // (mesh/runtime.ts) and relays copies for scenes it mounted from A. A tab
+    // places a cue under its project, so it holds the projects too.
     for (const s of [b, c]) {
       s.grants.grant({
         grantee: s.id,
-        entityRtype: 'sound_cue',
-        entityId: '*',
-        includeDescendants: false,
-        pathPrefix: '',
+        root: { rtype: 'home', id: s.id },
+        types: ['project', 'sound_cue'],
         rights: { read: true },
       });
       relayCollaboratorCues(s, (sceneId, author) =>
-        sceneId === 'S' && author === 'A' ? `P${s.id}` : null
+        sceneId === 'S' && author === 'A' ? [`P${s.id}`] : []
       );
       await settle(
         s.subscribe({
-          entityRtype: '*',
-          entityId: 'S',
-          includeDescendants: true,
-          pathPrefix: '',
+          root: { rtype: 'scene_node', id: 'S' },
+          types: SCENE_TREE_TYPES,
         }),
         flush
       );
     }
     for (const t of [bt, ct])
-      await settle(
-        t.subscribe({
-          entityRtype: 'sound_cue',
-          entityId: '*',
-          includeDescendants: false,
-          pathPrefix: '',
-        }),
-        flush
-      );
+      await settle(t.subscribe({ types: ['project', 'sound_cue'] }), flush);
 
     const seenB: Doc[] = [];
     const seenC: string[] = [];
@@ -130,9 +125,9 @@ describe('sound cues for collaborators', () => {
     const audio = await a.blobs.put(bytes, 'audio/wav');
     const aCues = a.collection<Doc>('sound_cue');
     aCues.set(
-      'PA',
+      'sc:PA',
       '',
-      { id: 'PA', projectId: 'PA', audio, cueId: 'c1' },
+      { id: 'sc:PA', projectId: 'PA', audio, cueId: 'c1' },
       { channel: 'control' }
     );
     // On for B only: a copy addressed to B.
@@ -147,7 +142,7 @@ describe('sound cues for collaborators', () => {
     for (let i = 0; i < 4; i++) await flush();
 
     // B's tab gets an ordinary cue of the project B mounted the scene into.
-    expect(seenB.map((d) => d.id)).toEqual(['PB']);
+    expect(seenB.map((d) => d.id)).toEqual(['sc:PB']);
     expect(seenB[0]).toMatchObject({ projectId: 'PB', cueId: 'c1' });
     expect(seenB[0]).not.toHaveProperty('sceneId');
     expect(seenB[0].audio).toEqual(audio);

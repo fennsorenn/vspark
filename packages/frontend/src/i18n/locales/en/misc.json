@@ -4,7 +4,8 @@
       "translate": "Translate",
       "rotate": "Rotate",
       "scale": "Scale"
-    }
+    },
+    "workLight": "Work light: light the scene evenly while editing, even when it has lights of its own"
   },
   "numericInputs": {
     "setKeyframe": "Set keyframe at playhead",
@@ -29,8 +30,18 @@
     },
     "rejected": "Couldn’t save {{subject}} — the server refused the change.",
     "rejectedWithReason": "Couldn’t save {{subject}}: {{reason}}",
-    "failed": "Couldn’t save {{subject}}. Check your connection and try again."
+    "failed": "Couldn’t save {{subject}}. Check your connection and try again.",
+    "reason": {
+      "crossHome": "These changes touch documents that belong to different servers, so they were not made.",
+      "authorityOffline": "The server that decides this is not reachable."
+    }
   },
   "mixed": "mixed",
-  "mixedTitle": "The selected items have different values here."
+  "mixedTitle": "The selected items have different values here.",
+  "liveMark": {
+    "label": "Live",
+    "title": "Set while running (by a graph, or on a spawned copy). The field shows the saved value, which is used again when that stops.",
+    "on": "on",
+    "off": "off"
+  }
 }

@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import {
   defaultEmotions,
   normalizeEmotions,
@@ -20,7 +20,7 @@ import {
   type EmotionHoldOptions,
   type EmotionProfileDoc,
 } from '@vspark/shared/emotionDetection';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { HelpButton } from '../../help/HelpButton';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { collectionOf, createDoc, removeDoc } from '../../mesh/docs';

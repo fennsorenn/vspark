@@ -1,41 +1,58 @@
 /**
- * Collab scenes over the mesh (§9 step B; one-way since
- * plans/mesh-store-surface.md step 2).
+ * Collab scenes over the mesh: the author's side.
  *
- * A collab link (collab_scenes row) is shared ONE way. The author grants the
- * mounting peer RUCD on the scene subtree (entityRtype '*' — covers nodes,
- * clips, effects, behaviors via cross-type containment), and the mounting
- * peer subscribes to the scene. The author decides every write to it: the
- * mounting peer's writes travel to the author — whoever granted them — and
- * are acked, corrected or refused there; while the author is offline the
- * mounted scene is read-only. Working on it without the author is what a
- * local copy is for.
+ * A collab link (an 'author' collab_scenes row) shares a scene ONE way. The
+ * author grants the peer one grant rooted at the scene, over
+ * `SCENE_TREE_TYPES` (nodes, clips, effects, behaviors ... below the scene),
+ * with read, update, create and delete ({@link collabSceneGrant}). The rights
+ * rule keeps the root out of delete, so the peer may edit the scene root and
+ * do anything inside the scene, but not delete the scene. The author decides
+ * every write to it: the peer's writes travel to the author and are acked,
+ * corrected or refused here.
  *
- * The subscription names no peer: the mesh serves it from whoever granted the
- * scene, renews it after a reconnect, and waits while no grant covers it yet
- * (the first mount races the author's grant). Snapshot-on-subscribe replaces
- * the legacy `_collab_reconcile`. The legacy snapshot/mount path is kept ONLY
- * for the initial mount (asset transfer + path rewriting ride it).
+ * The receiving side has no code here. The grant is an offer: the peer's
+ * mesh keeps a share document for it (@fennsorenn/mesh share.ts), its tabs list
+ * it, and a mount document (a kind 'scene' scene node of one of its projects
+ * with components.remoteRef) makes its mesh subscribe to the scene; deleting
+ * the mount removes it from that project and, with no mount left, drops the
+ * cached scene (phase 5 of dev-notes/plans/mesh-home-tree.md; see
+ * mesh/mounts.ts). The grant carries an `offer` (the scene's name, kind
+ * 'scene') so the peer can list it.
  */
-import type { Grant, MeshPeer, MeshSubscription } from '@vspark/mesh';
+import type { GrantInput, MeshPeer } from '@fennsorenn/mesh';
+import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { listAllCollabScenes } from '../multiplayer/collabScene.js';
+import { getDb } from '../db/index.js';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';
 
-const RUCD = { read: true, update: true, create: true, delete: true };
-
-function sceneGrant(granteePeerId: string, sceneId: string): Grant {
+/** What one collab link lets its peer do on the scene. **Decided** (user,
+ *  2026-12-22, audit P#1): full rights inside the scene, only read + update
+ *  on the scene root — deleting a mounted scene removes it from the
+ *  collaborator's project only. One grant expresses both: delete never
+ *  covers a grant's root. `name` is the scene's name, offered with it. */
+export function collabSceneGrant(
+  granteePeerId: string,
+  sceneId: string,
+  name?: string
+): GrantInput {
   return {
+    id: `collab:${granteePeerId}:${sceneId}`,
     grantee: granteePeerId,
-    entityRtype: '*',
-    entityId: sceneId,
-    includeDescendants: true,
-    pathPrefix: '',
-    rights: RUCD,
+    root: { rtype: 'scene_node', id: sceneId },
+    types: SCENE_TREE_TYPES,
+    rights: { read: true, update: true, create: true, delete: true },
+    offer: { ...(name !== undefined ? { name } : {}), kind: 'scene' },
   };
 }
 
 const granted = new Map<string, string>(); // `${peerId}:${sceneId}` → grant id
-const subs = new Map<string, Promise<MeshSubscription>>(); // mounted scenes
+
+function sceneName(sceneId: string): string | undefined {
+  const row = getDb()
+    .prepare('SELECT name FROM scene_nodes WHERE id = ?')
+    .get(sceneId) as { name: string } | undefined;
+  return row?.name;
+}
 
 /** Author: issue the mesh grant for one collab link (idempotent). */
 export function grantCollabScene(
@@ -45,36 +62,18 @@ export function grantCollabScene(
 ): void {
   const key = `${granteePeerId}:${sceneId}`;
   if (granted.has(key)) return;
-  granted.set(key, peer.grants.grant(sceneGrant(granteePeerId, sceneId)));
+  granted.set(
+    key,
+    peer.grants.grant(
+      collabSceneGrant(granteePeerId, sceneId, sceneName(sceneId))
+    )
+  );
   // The peer may lack a plugin this scene uses: let it read our plugins' names.
   holdPluginNameGrant(peer, granteePeerId, `collab:${sceneId}`);
 }
 
-/** Mounting peer: subscribe to the scene (idempotent; held by the mesh across
- *  reconnects). */
-function subscribeCollabScene(
-  peer: MeshPeer,
-  remotePeerId: string,
-  sceneId: string
-): void {
-  const key = `${remotePeerId}:${sceneId}`;
-  if (subs.has(key)) return;
-  subs.set(
-    key,
-    peer.subscribe({
-      entityRtype: '*',
-      entityId: sceneId,
-      includeDescendants: true,
-      pathPrefix: '',
-    })
-  );
-}
-
-/** Tear down one collab link's mesh state: revoke our grant to the peer (which
- *  drops THEIR subscription to us, so our subsequent edits/deletes stop fanning
- *  out to them) and drop our subscription to them. Used when a local collab
- *  scene is deleted — disconnecting the collaboration without propagating the
- *  local deletion to the peer (their copy stays intact). */
+/** Author: revoke the mesh grant of one collab link. The peer's mesh then
+ *  removes its share document and drops its cached copy of the scene. */
 export function teardownCollabScene(
   peer: MeshPeer,
   remotePeerId: string,
@@ -82,26 +81,24 @@ export function teardownCollabScene(
 ): void {
   const key = `${remotePeerId}:${sceneId}`;
   const gid = granted.get(key);
-  if (gid) {
-    peer.grants.revoke(gid);
-    granted.delete(key);
-    releasePluginNameGrant(peer, remotePeerId, `collab:${sceneId}`);
-  }
-  const sub = subs.get(key);
-  if (sub) {
-    subs.delete(key);
-    void sub.then((s) => s.unsubscribe());
-  }
+  if (!gid) return;
+  peer.grants.revoke(gid);
+  granted.delete(key);
+  releasePluginNameGrant(peer, remotePeerId, `collab:${sceneId}`);
 }
 
-/** Bring grants and subscriptions in line with the current collab links.
- *  Called at init and after share/mount. */
+/** Issue the grants of the current collab links (author rows). Called at
+ *  init and after a share. */
 export function syncCollabLinks(peer: MeshPeer): void {
-  for (const link of listAllCollabScenes()) {
+  for (const link of listAllCollabScenes())
     if (link.role === 'author')
       grantCollabScene(peer, link.peerId, link.sceneId);
-    else subscribeCollabScene(peer, link.peerId, link.sceneId);
-  }
+}
+
+/** Forget every grant this module holds (test harness: `resetBackendMesh`
+ *  builds a fresh peer, which holds none of them). */
+export function resetMeshCollab(): void {
+  granted.clear();
 }
 
 /** Wire collab links to the mesh peer. */

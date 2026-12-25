@@ -2,23 +2,14 @@ import { useAudioOutput } from '../audio/output';
 import { useOffAirFrameCap } from '../video/offAir';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Canvas } from '@react-three/fiber';
-import { PerspectiveCamera } from '@react-three/drei';
-import { SafeEnvironment } from '../components/SafeEnvironment';
-import { FittedOrthoCamera } from '../components/editor/FittedOrthoCamera';
-import * as THREE from 'three';
 import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
-import {
-  SceneNodes,
-  CameraEffects,
-  ShadowCatcher,
-  ShadowMaterialSync,
-  canvasShadowsProp,
-  type ShadowQuality,
-} from '../components/editor/Viewport';
+import { useSharedSubscriptions } from '../hooks/useSharedSubscriptions';
+import { useConnectionsSeed } from '../hooks/useConnectionsSeed';
+import { startMeshProjection } from '../sync/meshProjection';
+import { CameraCanvas } from '../components/editor/CameraCanvas';
 import {
   ComposeLayerStack,
   ComposeStageSizeContext,
@@ -27,33 +18,16 @@ import {
   ComposeStage,
   composeSceneResolution,
 } from '../components/editor/ComposeView';
-import { useSceneFadeIn } from '../hooks/useSceneFadeIn';
-import { FrameBudget, FrameBudgetContext } from '../components/frameBudget';
+import { FrameBudgetContext } from '../components/frameBudget';
 import { useComposeLayers, useComposeScenes } from '../mesh/compose';
-import { useSceneNode, useSceneNodes, useScenes } from '../mesh/nodes';
+import {
+  sceneIdsForContentRoot,
+  useSceneNode,
+  useSceneNodes,
+  useScenes,
+} from '../mesh/nodes';
 import { useProjectDoc } from '../mesh/projects';
 import { useAssets } from '../mesh/assets';
-
-function getT(components: Record<string, unknown> | undefined) {
-  const t = components?.transform as
-    | Partial<{
-        x: number;
-        y: number;
-        z: number;
-        rx: number;
-        ry: number;
-        rz: number;
-      }>
-    | undefined;
-  return {
-    x: t?.x ?? 0,
-    y: t?.y ?? 0,
-    z: t?.z ?? 0,
-    rx: t?.rx ?? 0,
-    ry: t?.ry ?? 0,
-    rz: t?.rz ?? 0,
-  };
-}
 
 /** The output page (OBS window / browser source): rendering may take more of
  *  the main thread here than in the editor — there is no editor UI to keep
@@ -71,6 +45,15 @@ export function ViewerPage() {
 function ViewerContent() {
   useWsSync();
   useTrackClipEvaluator();
+  // Placed shared objects (remote_object): subscribe to their owners and
+  // project the shared subtree from the replica, as the editor does. This
+  // page writes no documents; subscribing only asks our server to receive
+  // the owner's object.
+  useConnectionsSeed();
+  useSharedSubscriptions();
+  useEffect(() => {
+    startMeshProjection();
+  }, []);
   // Live behavior/effect updates ride the tab's mesh replica now (§11) —
   // the viewer needs its own peer just like the editor.
   const { projectId, nodeId, composeSceneId } = useParams<{
@@ -133,8 +116,13 @@ function ViewerContent() {
   // camera_view, so any 3D scene works as the base — fall back to the first.
   // Scenes and nodes arrive from the replica.
   const firstSceneId = scenes[0]?.id;
-  const targetSceneId = nodeId
+  // The camera's scene root → the project's scene showing it (for a mounted
+  // scene, the mount: mesh/nodes.ts).
+  const targetRoot = nodeId
     ? nodes.find((n) => n.id === nodeId)?.rootSceneNodeId
+    : undefined;
+  const targetSceneId = targetRoot
+    ? sceneIdsForContentRoot(scenes, targetRoot)[0]
     : undefined;
   useEffect(() => {
     if (composeSceneId) selectComposeScene(composeSceneId);
@@ -148,10 +136,6 @@ function ViewerContent() {
     selectComposeScene,
     setActiveScene,
   ]);
-
-  // Fade the 3D output in once it's loaded and settled (single-camera mode);
-  // compose-scene mode fades each camera_view in via CameraCanvas instead.
-  const fadeIn = useSceneFadeIn();
 
   // ── Compose-scene mode: stream a whole compose scene (its layer stack,
   //    including camera_view 3D). The broadcast IS the compose output. ──
@@ -186,32 +170,9 @@ function ViewerContent() {
   }
 
   // ── Single-camera mode (legacy /viewer/:projectId/:nodeId) ──
-  const camNode = liveCamNode;
-  const cc = camNode?.components?.camera as
-    | {
-        projection?: 'perspective' | 'orthographic';
-        fov?: number;
-        near?: number;
-        far?: number;
-        orthoSize?: number;
-        backgroundImage?: string;
-        shadowsEnabled?: boolean;
-        shadowQuality?: ShadowQuality;
-        envIntensity?: number;
-      }
-    | undefined;
-  const projection = cc?.projection ?? 'perspective';
-  const orthoSize = cc?.orthoSize ?? 2;
-  const shadowsEnabled = cc?.shadowsEnabled ?? false;
-  const envIntensity = cc?.envIntensity ?? 1;
-  const t = getT(camNode?.components as Record<string, unknown> | undefined);
-  const bgImage = cc?.backgroundImage ?? null;
-  const camSceneId = camNode?.rootSceneNodeId;
-
-  const isHidden = camNode?.hidden ?? false;
-
-  // Single-camera mode streams ONLY this camera's 3D output — no compose layers.
-  // Compose layers are shown exclusively by the compose-scene viewer above.
+  // Streams ONLY this camera's 3D output — no compose layers (those are shown
+  // exclusively by the compose-scene viewer above) — through the same camera
+  // view a compose camera_view layer uses.
   return (
     <div
       style={{
@@ -221,60 +182,12 @@ function ViewerContent() {
         position: 'relative',
       }}
     >
-      {bgImage && (
-        <img
-          src={bgImage}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            pointerEvents: 'none',
-            zIndex: 0,
-          }}
-          alt=""
+      {liveCamNode && (
+        <CameraCanvas
+          cameraNode={liveCamNode}
+          sceneId={liveCamNode.rootSceneNodeId}
         />
       )}
-      <Canvas
-        gl={{ alpha: true, antialias: true, toneMapping: THREE.NoToneMapping }}
-        shadows={canvasShadowsProp(shadowsEnabled, cc?.shadowQuality)}
-        style={{
-          background: 'transparent',
-          position: 'relative',
-          zIndex: 1,
-          visibility: isHidden ? 'hidden' : 'visible',
-          pointerEvents: 'none',
-          ...fadeIn,
-        }}
-        onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
-        frameloop="never"
-      >
-        <FrameBudget active={!isHidden} />
-        {projection === 'perspective' ? (
-          <PerspectiveCamera
-            makeDefault
-            fov={cc?.fov ?? 50}
-            near={cc?.near ?? 0.1}
-            far={cc?.far ?? 1000}
-            position={[t.x, t.y, t.z]}
-            rotation={[t.rx, t.ry, t.rz]}
-          />
-        ) : (
-          <FittedOrthoCamera
-            size={orthoSize}
-            near={cc?.near ?? 0.1}
-            far={cc?.far ?? 1000}
-            position={[t.x, t.y, t.z]}
-            rotation={[t.rx, t.ry, t.rz]}
-          />
-        )}
-        <SceneNodes omitKinds={['camera']} viewerMode sceneId={camSceneId} />
-        {shadowsEnabled && <ShadowCatcher />}
-        <ShadowMaterialSync enabled={shadowsEnabled} />
-        <SafeEnvironment preset="city" environmentIntensity={envIntensity} />
-        {nodeId && <CameraEffects forceNodeId={nodeId} sceneId={camSceneId} />}
-      </Canvas>
     </div>
   );
 }

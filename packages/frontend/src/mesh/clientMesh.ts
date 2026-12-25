@@ -17,8 +17,8 @@ import {
   isClientParticipant,
   makeOffsetTracker,
   participantServer,
-  type SyncEnvelope,
-} from '@vspark/shared/sync';
+} from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 
 type Signal =
   | { kind: 'offer' | 'answer'; sdp: RTCSessionDescriptionInit }

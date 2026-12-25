@@ -77,5 +77,9 @@
     "remove": "Verbindung entfernen",
     "hint": "Entf oder Rücktaste auf der Arbeitsfläche entfernen die ausgewählte Verbindung ebenfalls.",
     "readOnly": "Dieser Graph ist schreibgeschützt."
+  },
+  "nodeWarnings": {
+    "spawnLoopNoTimeout": "Der Clip läuft in Schleife und es ist kein Zeitlimit gesetzt. Jede Kopie bleibt deshalb, bis du den Clip stoppst oder das Projekt ausschaltest. Stell ein Zeitlimit ein, damit Kopien von selbst verschwinden.",
+    "help": "Warum das wichtig ist"
   }
 }

@@ -20,7 +20,7 @@
  * Anything that spans several writes belongs in a `meshBatch` so the user
  * undoes the action rather than its individual writes.
  */
-import { setPath } from '@vspark/mesh';
+import { randomUUID, setPath } from '@fennsorenn/mesh';
 import { meshBatch } from './peer';
 import {
   collectionOf,
@@ -32,7 +32,8 @@ import {
 } from './docs';
 import { actionLabel, reportRejected } from './writeFeedback';
 import { composeLayersNow } from './compose';
-import { sceneNodesNow } from './nodes';
+import { sceneContentRoot, sceneNodesNow, scenesNow } from './nodes';
+import type { ShareDoc } from './shares';
 import {
   isCompositeRoot,
   markerPath,
@@ -42,7 +43,6 @@ import {
 import { useEditorStore, type StageObject } from '../store/editorStore';
 import { api } from '../api/client';
 
-import { randomUUID } from '@vspark/shared/sync';
 const RTYPE = 'scene_node';
 
 const projected = (id: string): StageObject | undefined =>
@@ -165,7 +165,9 @@ export async function commitNodeDeleteKeepChildren(
   return !refused;
 }
 
-/** Create a node; the backend re-derives `projectId` and validates the doc. */
+/** Create a node in scene `sceneId` (a scene's id or a mount's: the node goes
+ *  under the scene's content root). The backend re-derives `projectId` and
+ *  validates the doc. */
 export function commitNodeCreate(
   sceneId: string,
   spec: {
@@ -178,10 +180,15 @@ export function commitNodeCreate(
     properties?: StageObject['properties'];
   }
 ): Promise<StageObject> {
+  const root = sceneContentRoot(sceneId);
+  // A mounted scene's nodes are its author's: they carry the author's
+  // project, like the scene root they hang off.
+  const rootDoc =
+    root !== sceneId ? collectionOf<StageObject>(RTYPE).get(root) : undefined;
   return createDoc<StageObject>(RTYPE, {
     id: randomUUID(),
-    rootSceneNodeId: sceneId,
-    projectId: useEditorStore.getState().projectId ?? '',
+    rootSceneNodeId: root,
+    projectId: rootDoc?.projectId ?? useEditorStore.getState().projectId ?? '',
     parentId: spec.parentId ?? null,
     boneAttachment: spec.boneAttachment ?? null,
     name: spec.name,
@@ -215,21 +222,56 @@ export async function commitSceneCreate(name: string): Promise<string> {
   return id;
 }
 
+/** Mount a scene another server shares with ours into the open project: a
+ *  `kind: 'scene'` document of ours whose `components.remoteRef` names the
+ *  shared root. One undo step. Our server subscribes to the share while a
+ *  mount of it exists, so the content arrives once the author is reachable.
+ *  Returns the mount's id (the scene id the editor works with). */
+export function commitSceneMount(share: ShareDoc): string {
+  const id = randomUUID();
+  const name = share.offer?.name ?? share.root.id.slice(0, 8);
+  // Applied to the replica at once; a refusal is reported by createDoc and
+  // rolls the mount back.
+  createDoc<StageObject>(RTYPE, {
+    id,
+    rootSceneNodeId: id,
+    projectId: useEditorStore.getState().projectId ?? '',
+    parentId: null,
+    boneAttachment: null,
+    name,
+    kind: 'scene',
+    filePath: null,
+    components: {
+      remoteRef: {
+        ownerPeerId: share.home,
+        remoteObjectId: share.root.id,
+        name,
+      },
+    },
+    properties: {},
+    hidden: false,
+  }).catch(() => {});
+  return id;
+}
+
 /** Delete a scene as ONE undo action: everything in its containment tree,
  *  plus the compose camera views that show one of its cameras (a reference,
- *  not containment). */
+ *  not containment).
+ *
+ *  For a mount that is the mount document only — the shared scene is its
+ *  author's; with no mount of it left our server stops subscribing and drops
+ *  its copy. Its camera views go too, unless another scene of this project
+ *  mounts the same shared scene (inferred, phase 5). Undo recreates the mount
+ *  (and the views), and the content comes back from the author. */
 export async function commitSceneDelete(sceneId: string): Promise<boolean> {
   const nodesCol = collectionOf(RTYPE);
   const layersCol = collectionOf('compose_layer');
   if (!nodesCol.get(sceneId)) return false;
-  const inScene = new Set(
-    sceneNodesNow()
-      .filter((n) => n.rootSceneNodeId === sceneId)
-      .map((n) => n.id)
+  const root = sceneContentRoot(sceneId);
+  const shown = scenesNow().filter(
+    (sc) => sc.id !== sceneId && sc.contentRootId === root
   );
-  const views = composeLayersNow().filter(
-    (l) => l.cameraNodeId && inScene.has(l.cameraNodeId)
-  );
+  const views = shown.length > 0 ? [] : cameraViewsOf(root);
   const outcomes = await Promise.all(
     meshBatch(() => [
       ...views
@@ -242,4 +284,17 @@ export async function commitSceneDelete(sceneId: string): Promise<boolean> {
   if (refused && refused.status === 'rejected')
     reportRejected(actionLabel(RTYPE), refused.reason);
   return !refused;
+}
+
+/** The compose camera views that show one of the cameras under content root
+ *  `rootId`. */
+function cameraViewsOf(rootId: string) {
+  const inScene = new Set(
+    sceneNodesNow()
+      .filter((n) => n.rootSceneNodeId === rootId)
+      .map((n) => n.id)
+  );
+  return composeLayersNow().filter(
+    (l) => l.cameraNodeId && inScene.has(l.cameraNodeId)
+  );
 }

@@ -9,7 +9,7 @@ import {
 } from '../../mesh/writes';
 import { mergedTransform } from './transformMerge';
 import {
-  getNodeGroup,
+  getNodeGroupForScene,
   getVrmForScene,
   listRegisteredNodeGroups,
 } from './Viewport';
@@ -21,6 +21,7 @@ import {
 } from './boneAttachPick';
 import { pivotForGroup, rotateAroundWorldAxis } from './composeRotate';
 import { sceneNodeNow, sceneNodesNow } from '../../mesh/nodes';
+import { isSpawnId } from '@vspark/shared/spawn';
 
 const PREVIEW_INTERVAL_MS = 33; // ~30 Hz cap on outgoing transform previews
 
@@ -501,7 +502,7 @@ export function ComposeSceneInteractions({
         const store = useEditorStore.getState();
         const nodeId = store.selectedNodeId;
         if (!nodeId) return;
-        const group = getNodeGroup(nodeId);
+        const group = getNodeGroupForScene(nodeId, scene);
         if (!group) return;
 
         const rect = gl.domElement.getBoundingClientRect();
@@ -575,7 +576,7 @@ export function ComposeSceneInteractions({
   useFrame((_state, dt) => {
     const w = wheelStateRef.current;
     if (!w) return;
-    const group = getNodeGroup(w.nodeId);
+    const group = getNodeGroupForScene(w.nodeId, scene);
     const stillSelected = useEditorStore.getState().selectedNodeId === w.nodeId;
     if (!group || !stillSelected) {
       // Lost target — drop velocity without persisting (the last write was already optimistic).
@@ -647,7 +648,7 @@ export function ComposeSceneInteractions({
   useFrame((_state, dt) => {
     const st = scaleStateRef.current;
     if (!st) return;
-    const group = getNodeGroup(st.nodeId);
+    const group = getNodeGroupForScene(st.nodeId, scene);
     const stillSelected =
       useEditorStore.getState().selectedNodeId === st.nodeId;
     if (!group || !stillSelected) {
@@ -697,7 +698,7 @@ export function ComposeSceneInteractions({
   useFrame((_state, dt) => {
     const st = rollStateRef.current;
     if (!st) return;
-    const group = getNodeGroup(st.nodeId);
+    const group = getNodeGroupForScene(st.nodeId, scene);
     const stillSelected =
       useEditorStore.getState().selectedNodeId === st.nodeId;
     if (!group || !stillSelected) {
@@ -946,6 +947,8 @@ export function ComposeSceneInteractions({
     const registered = new Set<THREE.Object3D>();
     for (const [, g] of listRegisteredNodeGroups()) registered.add(g);
     for (const [nodeId, group] of listRegisteredNodeGroups()) {
+      // A spawned copy is no document: it can't be selected or edited.
+      if (isSpawnId(nodeId)) continue;
       // Only consider groups inside our wrapper subtree (skip the Scene-tab's
       // copy of the registered groups, which lives in another Canvas).
       let inside = false;
@@ -1003,7 +1006,7 @@ export function ComposeSceneInteractions({
     boneRaycaster.ray.copy(ray);
     const hits: { nodeId: string; hit: THREE.Intersection }[] = [];
     for (const [nodeId, group] of listRegisteredNodeGroups()) {
-      if (nodeId === excludeNodeId) continue;
+      if (nodeId === excludeNodeId || isSpawnId(nodeId)) continue;
       // Only skinned avatars are attach targets, and only the copy in this canvas.
       if (!getVrmForScene(nodeId, scene)) continue;
       let inside = false;
@@ -1091,7 +1094,7 @@ export function ComposeSceneInteractions({
       return pickNodes(wheelRay.ray)?.nodeId ?? null;
     });
     sceneDragStarters.set(key, (nodeId, clientX, clientY, pointerId) => {
-      const group = getNodeGroup(nodeId);
+      const group = getNodeGroupForScene(nodeId, scene);
       if (!group) return false;
       const canvas = gl.domElement;
       const rect = canvas.getBoundingClientRect();

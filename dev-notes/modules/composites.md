@@ -36,7 +36,7 @@ leaves the plain group behind.
 - **Decided (user, 2026-11-08):** the old alert / chat presets are kept until composites
   are confirmed to replace them.
 - **Decided (user, 2026-11-08):** part protection lives in the editor + REST, not in the
-  sync engine (there is no remove-validation hook in `packages/mesh`).
+  sync engine (there is no remove-validation hook in `@fennsorenn/mesh`).
 
 Batch 2 (stream widgets) — the plan's `[decided]` items are the user's:
 

@@ -12,7 +12,7 @@
  *
  * See dev-notes/plans/permissioned-sync-mesh.md.
  */
-import { ContainmentIndex, type SchemaProvider } from '@vspark/shared/sync';
+import { ContainmentIndex, type SchemaProvider } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import { getDb } from '../db/index.js';
 

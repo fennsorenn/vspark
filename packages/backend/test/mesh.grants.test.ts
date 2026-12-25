@@ -6,16 +6,21 @@
  * A loopback peer attached to the backend mesh stands in for a tab
  * (`${serverPeerId}#tab`) or a remote collab peer.
  */
+import {
+  MODELS,
+  MODELS_VERSION,
+  SCENE_TREE_TYPES,
+} from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
+  type Collection,
   createLoopbackPair,
   createMeshPeer,
-  type Collection,
+  makeClientParticipantId,
   type MeshPeer,
-} from '@vspark/mesh';
-import { makeClientParticipantId } from '@vspark/shared/sync';
+} from '@fennsorenn/mesh';
 import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,
@@ -27,7 +32,10 @@ import { getDb } from '../src/db/index.js';
 
 type Dto = Record<string, unknown> & { id: string };
 
-/** Attach a peer to the backend mesh over loopback. */
+/** Attach a peer to the backend mesh over loopback. Like a real tab, it
+ *  places documents by the shared models and subscribes to the projects it
+ *  may read: the server's grants to its tabs are rooted at the server's home,
+ *  and a scene reaches that home through its project. */
 function attach(peerId: string): {
   peer: MeshPeer;
   flush: () => Promise<void>;
@@ -36,10 +44,16 @@ function attach(peerId: string): {
   const lb = createLoopbackPair(server.id, peerId);
   server.addTransport(lb.a);
   const peer = createMeshPeer({
+    models: MODELS,
+    modelsVersion: MODELS_VERSION,
     identity: { peerId },
     transports: [lb.b],
     ackTimeoutMs: 200,
   });
+  // Holding the projects, which hang off the server's home, places what is
+  // below them in the server's tree: the server decides their writes.
+  peer.collection('project');
+  void peer.subscribe({ types: ['project'] });
   return { peer, flush: lb.flush };
 }
 
@@ -56,12 +70,8 @@ async function servedBy(
   return handle?.sources() ?? [];
 }
 
-const everything = (rtype: string) => ({
-  entityRtype: rtype,
-  entityId: '*',
-  includeDescendants: false,
-  pathPrefix: '',
-});
+/** Every document of `rtype` the server lets the subscriber read. */
+const everything = (rtype: string) => ({ types: [rtype] });
 
 describe('tab rights are what each collection declares', () => {
   let app: Express;
@@ -81,10 +91,8 @@ describe('tab rights are what each collection declares', () => {
       'compose_layer',
       'animation_clip',
       'runtime_override',
-      'media_control',
     ]) {
       peer.collection(rtype, {
-        authority: server.id,
         channels: channelsOf(rtype),
       });
       await expect(peer.subscribe(everything(rtype))).resolves.toBeDefined();
@@ -113,9 +121,7 @@ describe('tab rights are what each collection declares', () => {
   it('a tab cannot write a collection it may only read', async () => {
     const server = getMeshPeer()!;
     const { peer } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const clips = peer.collection<Dto>('animation_clip', {
-      authority: server.id,
-    });
+    const clips = peer.collection<Dto>('animation_clip', {});
     await peer.subscribe(everything('animation_clip'));
     const res = await clips.create({ id: 'clip-x', name: 'forged' }).ack;
     expect(res.status).toBe('rejected');
@@ -135,7 +141,7 @@ describe('tab rights are what each collection declares', () => {
     ).body.data;
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = peer.collection<Dto>('scene_node', { authority: server.id });
+    const nodes = peer.collection<Dto>('scene_node');
     await peer.subscribe(everything('scene_node'));
     await flush();
     const res = await nodes.set(scene.id, 'name', 'Renamed by tab').ack;
@@ -156,8 +162,12 @@ describe('tombstones keep their ancestry across a restart', () => {
     expect(await deleteThenRestartAndSubscribe(app, false)).toBe('deleted');
   });
 
-  it('a row without ancestry (written before migration 042) is withheld', async () => {
-    expect(await deleteThenRestartAndSubscribe(app, true)).toBe('kept');
+  // Without ancestry the tombstone can't be placed under the grant's root.
+  // Since phase 4 that does not decide the outcome here: the subscription is
+  // served by the node's home, whose snapshot is complete for its home and
+  // carries no tombstones there, so the subscriber drops the node it lacks.
+  it("a row without ancestry (written before migration 042): the home's complete snapshot drops the node all the same", async () => {
+    expect(await deleteThenRestartAndSubscribe(app, true)).toBe('deleted');
   });
 });
 
@@ -198,10 +208,8 @@ async function deleteThenRestartAndSubscribe(
     const server = getMeshPeer()!;
     server.grants.grant({
       grantee: 'collab-peer',
-      entityRtype: '*',
-      entityId: scene.id,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: scene.id },
+      types: SCENE_TREE_TYPES,
       rights: { read: true },
     });
 
@@ -225,10 +233,8 @@ async function deleteThenRestartAndSubscribe(
       { v: { t: 1, c: 0, n: server.id } }
     );
     await peer.subscribe({
-      entityRtype: 'scene_node',
-      entityId: scene.id,
-      includeDescendants: true,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: scene.id },
+      types: ['scene_node'],
     });
     return nodes.get(node.id) === undefined ? 'deleted' : 'kept';
   }
@@ -237,7 +243,6 @@ async function deleteThenRestartAndSubscribe(
 function channelsOf(rtype: string): string[] | undefined {
   if (rtype === 'runtime_override' || rtype === 'data_field')
     return ['runtime'];
-  if (rtype === 'media_control') return ['control'];
   return undefined;
 }
 
@@ -272,9 +277,8 @@ describe('removing a node through the mesh', () => {
 
     const server = getMeshPeer()!;
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const nodes = peer.collection<Dto>('scene_node', { authority: server.id });
+    const nodes = peer.collection<Dto>('scene_node');
     const behaviors = peer.collection<Dto>('behavior', {
-      authority: server.id,
       parent: (d) =>
         typeof d.nodeId === 'string'
           ? { rtype: 'scene_node', id: d.nodeId }
@@ -324,9 +328,7 @@ describe('compose layer guard', () => {
 
     const server = getMeshPeer()!;
     const { peer } = attach(makeClientParticipantId(server.id, 'tab1'));
-    const layers = peer.collection<Dto>('compose_layer', {
-      authority: server.id,
-    });
+    const layers = peer.collection<Dto>('compose_layer', {});
     await peer.subscribe(everything('compose_layer'));
 
     const bad = await layers.set(layer.id, 'config.template', '<div>${(</div>')
@@ -380,8 +382,14 @@ describe('server status documents', () => {
     const { peer, flush } = attach(makeClientParticipantId(server.id, 'tab1'));
     const status = peer.collection<Dto>('server_status', {
       channels: ['runtime'],
-      authority: server.id,
     });
+    // A status about a behavior hangs off it: the tab places it under the
+    // server's home through the behavior, its node and the scene, as a real
+    // tab (which opens all of them) does.
+    peer.collection<Dto>('scene_node');
+    peer.collection<Dto>('behavior');
+    await peer.subscribe(everything('scene_node'));
+    await peer.subscribe(everything('behavior'));
     await peer.subscribe(everything('server_status'));
     expect(status.get(`tracking:${beh.id}`)).toMatchObject({
       connected: true,

@@ -53,12 +53,15 @@ interface RegistryResult {
 }
 
 type Job = NonNullable<PluginCatalogDoc['job']>;
+/** A catalog document without `home`: the mesh side stamps that on publish
+ *  (mesh/pluginCatalog.ts). */
+export type PluginCatalogEntry = Omit<PluginCatalogDoc, 'home'>;
 
 export interface ManagerDeps {
   host?: PluginHost;
   fetch?: typeof fetch;
   /** Publish the catalog and host status (mesh/pluginCatalog.ts). */
-  publish?: (docs: PluginCatalogDoc[], status: PluginHostStatus) => void;
+  publish?: (docs: PluginCatalogEntry[], status: PluginHostStatus) => void;
   /** Re-publish `plugin` documents after the host changed. */
   publishPlugins?: () => void;
   /** Exit for a restart (exit code 42: the release start script relaunches). */
@@ -158,14 +161,14 @@ export class PluginManager {
     return undefined;
   }
 
-  catalog(): PluginCatalogDoc[] {
+  catalog(): PluginCatalogEntry[] {
     const state = readState();
     const ids = new Set<string>([
       ...this.registries.flatMap((r) => r.plugins.map((p) => p.id)),
       ...Object.keys(state.installed),
       ...this.host.list().map((p) => p.manifest.id),
     ]);
-    const docs: PluginCatalogDoc[] = [];
+    const docs: PluginCatalogEntry[] = [];
     for (const id of ids) {
       const offer = this.offer(id);
       const loaded = this.host.get(id);

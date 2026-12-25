@@ -5,7 +5,7 @@
  * both ways — mesh principle 7, no REST
  * (dev-notes/plans/project-export-import.md).
  */
-import { createSha256, type BlobRef } from '@vspark/mesh';
+import { createSha256, type BlobRef } from '@fennsorenn/mesh';
 import type {
   ProjectArchiveCommand,
   ProjectArchiveReply,
@@ -29,7 +29,7 @@ async function send(cmd: ProjectArchiveCommand): Promise<ProjectArchiveReply> {
   const id = `archive-${Date.now().toString(36)}-${(seq++).toString(36)}`;
   const out = await collectionOf<{ id: string }>('project_archive').request(
     id,
-    { id, ...cmd },
+    { id, home: handles.serverPeerId, ...cmd },
     { to: handles.serverPeerId, timeoutMs: REQUEST_TIMEOUT_MS }
   );
   if (out.status !== 'replied')

@@ -6,10 +6,10 @@
  * this tab's replica at once (so every component reading it re-renders), goes
  * to whoever decides it, and is logged on this tab's undo stack. When it is
  * refused it rolls back on its own, and the user is told (see
- * {@link ./writeFeedback}). Components read through the `@vspark/mesh-react`
+ * {@link ./writeFeedback}). Components read through the `@fennsorenn/mesh-react`
  * hooks; this module is for the imperative side (event handlers, actions).
  */
-import type { Collection, WriteHandle } from '@vspark/mesh';
+import type { Collection, WriteHandle } from '@fennsorenn/mesh';
 import { getMeshHandles } from './peer';
 import { actionLabel, reportRejected, watch } from './writeFeedback';
 

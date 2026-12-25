@@ -76,9 +76,10 @@ The arithmetic lives here once, for the backend (writer) and the players
   persisted only for entities stored in `scene_nodes` / `compose_layers`; a
   spawned instance's playback stays in memory. Row mapping in
   `backend/src/sync/resources.ts`.
-- `media_control` stays declared in the shared models, unused, only so an older
-  collab peer's commands are accepted and ignored rather than refused as an
-  unknown type.
+- *(Historical: `media_control` stayed declared in the shared models, unused,
+  for older collab peers; it was removed with the mesh compatibility check —
+  peers on different models versions no longer link, see
+  [mesh.md](mesh.md#compatibility-check-version-message).)*
 
 ### Writers (backend only)
 
@@ -168,7 +169,7 @@ an existing video node / layer, temporarily.
 ### Play a sound without an entity — the `sound_cue` model
 
 - **Shared:** `SoundCue = { id, projectId, sceneId?, action?, assetId?, audio?, volume?, cueId }`
-  (`packages/shared/src/types.ts`). `id` is the project id (or `<sceneId>:sound`
+  (`packages/shared/src/types.ts`). `id` is `sc:<projectId>` (`soundCueId`; or `<sceneId>:sound`
   for a [collaborator copy](#sound-cues-for-collaborators), which never reaches
   a tab); `volume` is 0..1
   (default 1); `cueId` is fresh per cue so the same sound twice is still a
@@ -177,14 +178,14 @@ an existing video node / layer, temporarily.
   [Generated audio](#generated-audio-plugin-generated-sound)).
   `action` defaults to `play`; `action: 'stop'` stops the earlier cue named by
   `cueId` in every tab still playing it. Mesh model `sound_cue` (`packages/shared/src/models.ts`): channel
-  `control` (unretained), listed in `TAB_MODELS`. A project cue has no parent —
-  it is not hung off the `project` document; a cue with `sceneId` is parented to
-  that scene (`scene_node`).
+  `control` (unretained), listed in `TAB_MODELS`. A project cue hangs off the `project`
+  document (`inProject()`); a cue with `sceneId` is parented to that scene
+  (`scene_node`).
 - **Backend:** `mesh/runtime.ts` registers the `sound_cue` collection with the
   same tab read grant as the other runtime collections, exposed as
   `soundCueCollection()` (null before the mesh is up).
   `MediaControlManager.playSound(projectId, assetId, volume?)` publishes one
-  document per project (key = project id, so cues stay in order) with a fresh
+  document per project (key = `soundCueId(projectId)`, i.e. `sc:<projectId>`, so cues stay in order) with a fresh
   `cueId`; volume is clamped to 0..1, and an empty project or asset is a no-op.
   Being on the unretained `control` channel, a tab that connects later does not
   replay an old cue, and nothing reaches SQLite.
@@ -276,7 +277,7 @@ v0.17.0). **Decided (user, 2026-12-07):** per collab link, off by default.
   which reached every peer mounting the scene, switched on or not; fixed in
   `a7514a5c`.
 - Relies on the mesh fix that indexes unstored documents by the parent they carry
-  ([mesh.md](mesh.md#reads-synchronous-local-replica)).
+  (the `@fennsorenn/mesh` design doc, [Reads](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#reads-synchronous-local-replica)).
 - Tests: `packages/backend/test/media.collabSounds.test.ts`,
   `packages/backend/test/mesh.soundCueCollab.test.ts` (author → mounting server B
   with the switch on → B's tab, with pull-through; server C mounting the same
@@ -533,7 +534,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
 - `db/migrations/054_media_playback.{sql,ts}`
 - `media_control/manager.ts` `playSound` — one-shot sound cues; `playAudio` / `stopCue` — generated audio cues (mesh blobs); `toCollaborators` — per-link copies addressed to collaborators
 - `mesh/runtime.ts` `meshBlobs()` — the backend peer's blob store
-- `mesh/runtime.ts` — the `control` channel, the `sound_cue` collection, and the retired `media_control` declarations (`MEDIA_CONTROL_RTYPE`, `MediaControlDoc`)
+- `mesh/runtime.ts` — the `control` channel, and the `sound_cue` collection
 - `signal/nodes/media_control.ts`, `signal/nodes/play_sound.ts` (registered in `signal/registry.ts`)
 - `db/migrations/021_track_clip_events.{sql,ts}` (registered in `db/index.ts`)
 - `routes/track-clips.ts` — event load + `PUT /track-clips/:id/events`
@@ -547,7 +548,7 @@ Video/audio are first-class asset kinds. See [asset-management.md](asset-managem
   `MediaCommand` / `MediaControlMessage`, `NodeKind` (`video`/`audio`)
 - `schema.ts` — `sceneNodeKindSchema` (`video`/`audio`/`billboard`)
 - `mediaPlayback.ts` (`@vspark/shared/mediaPlayback`) — `MediaPlaybackDoc` and the playback / drift arithmetic
-- `models.ts` — `media_playback` and `sound_cue` mesh models; `media_control` kept declared for older collab peers
+- `models.ts` — `media_playback` and `sound_cue` mesh models
 - `actions.ts` — `play_sound` / `play_video` in `RESPONSE_TYPES`
 
 **Frontend:**

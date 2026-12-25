@@ -12,6 +12,12 @@
     "ok": "OK"
   },
   "connecting": "Connecting to the vspark server…",
+  "staleTab": {
+    "title": "This page is out of date",
+    "body": "This page and the vspark server it connects to are different versions, usually because vspark was updated while the page stayed open. Reload the page to continue.",
+    "reload": "Reload page",
+    "help": "Why does this happen?"
+  },
   "colorPicker": {
     "choose": "Choose colour",
     "none": "No colour",

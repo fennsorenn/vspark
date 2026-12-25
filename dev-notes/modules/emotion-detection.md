@@ -120,7 +120,7 @@ the detection.
 ## Profile document (`emotion_profile`)
 
 Project-level mesh document (owner decision 2026-12-08: profiles are stored per project, usable
-by every avatar of it), table `emotion_profiles` (migration 051). No parent, like `variable`.
+by every avatar of it), table `emotion_profiles` (migration 051). Hangs off its `project` document (`inProject()`), like `variable`.
 
 ```
 { id, projectId, name, source, captures: [{ emotion: string | null, talking, frames: number[][] }] }

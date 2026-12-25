@@ -64,10 +64,7 @@ describe('collab sound sharing', () => {
     for (const grantee of ['peerB', 'peerC'])
       addGrant({
         grantee,
-        entityRtype: 'scene_node',
-        entityId: 's1',
-        includeDescendants: true,
-        pathPrefix: '',
+        root: { rtype: 'scene_node', id: 's1' },
         rights: { read: true, update: true, create: true, delete: true },
       });
     expect(listSharedByMe()).toEqual([
@@ -100,7 +97,7 @@ describe('collab sound sharing', () => {
     const { mediaControlManager } =
       await import('../src/media_control/manager.js');
     mediaControlManager.playAudio('p1', Buffer.from('RIFF fake'), 'audio/wav');
-    expect(cues.map((c) => c.id)).toEqual(['p1']);
+    expect(cues.map((c) => c.id)).toEqual(['sc:p1']);
     expect(sent).toEqual([]);
   });
 
@@ -124,7 +121,7 @@ describe('collab sound sharing', () => {
       0.5
     )!;
     // Addressed copies are not applied locally.
-    expect(cues.map((c) => c.id)).toEqual(['p1']);
+    expect(cues.map((c) => c.id)).toEqual(['sc:p1']);
     expect(sent.map((x) => x.to)).toEqual(['peerB']);
     expect(sent[0].doc).toMatchObject({
       id: 's1:sound',
@@ -146,7 +143,7 @@ describe('collab sound sharing', () => {
     cues.length = 0;
     sent.length = 0;
     mediaControlManager.playSound('p1', 'a1');
-    expect(cues[0]).toMatchObject({ id: 'p1', assetId: 'a1' });
+    expect(cues[0]).toMatchObject({ id: 'sc:p1', assetId: 'a1' });
     const hash = createHash('sha256').update(bytes).digest('hex');
     expect(sent.map((x) => x.to)).toEqual(['peerB']);
     expect(sent[0].doc).toMatchObject({
@@ -163,7 +160,7 @@ describe('collab sound sharing', () => {
     sent.length = 0;
     mediaControlManager.stopCue('p1', cueId);
     expect(cues).toEqual([
-      { id: 'p1', projectId: 'p1', action: 'stop', cueId },
+      { id: 'sc:p1', projectId: 'p1', action: 'stop', cueId },
     ]);
     expect(sent).toEqual([
       {
@@ -190,7 +187,7 @@ describe('collab sound sharing', () => {
     const { mediaControlManager } =
       await import('../src/media_control/manager.js');
     mediaControlManager.playSound('p1', 'a2');
-    expect(cues.map((c) => c.id)).toEqual(['p1']);
+    expect(cues.map((c) => c.id)).toEqual(['sc:p1']);
     expect(sent).toEqual([]);
   });
 });

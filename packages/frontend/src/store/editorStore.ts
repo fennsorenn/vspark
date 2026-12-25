@@ -40,6 +40,12 @@ export interface ScheduledAnimation {
   startEpoch: number;
   speed: number;
   loop: boolean;
+  /** A repeating queue's first pass start (ms, clock-anchored like
+   *  startEpoch); null/absent for an entry that plays once. */
+  cycleStart?: number | null;
+  /** Length of one pass of a repeating queue (ms); the entry starts again
+   *  every cycleMs. Null/absent without a cycle. */
+  cycleMs?: number | null;
 }
 
 /** A track clip's transport state (a clip_playback doc), keyed by clip id.
@@ -155,6 +161,7 @@ const LS = {
   bottomDockHeight: 'vspark.bottomDockHeight',
   composeSnap: 'vspark.composeSnap',
   composeAttach: 'vspark.composeAttach',
+  workLight: 'vspark.workLight',
   collapsedSections: 'vspark.collapsedSections',
 };
 function lsGet(key: string): string | null {
@@ -210,6 +217,9 @@ function initialCollapsedSections(): string[] {
 }
 function initialComposeAttach(): boolean {
   return lsGet(LS.composeAttach) === '1'; // default off (deliberate mode)
+}
+function initialWorkLight(): boolean {
+  return lsGet(LS.workLight) === '1'; // default off: the scene's own lights
 }
 
 /** Per-node free-form properties (mirror of backend `scene_nodes.properties`). */
@@ -276,9 +286,16 @@ export interface SceneRuntimeSettings {
 }
 
 export interface SceneItem {
+  /** The scene's document id: for a mount, the mount document's (ours). */
   id: string;
   name: string;
   runtimeSettings: SceneRuntimeSettings;
+  /** The scene root its nodes hang off (their `rootSceneNodeId`): the
+   *  scene's own id, or for a mount the shared scene's root on its author. */
+  contentRootId: string;
+  /** Set when the scene is a mount of a scene another server shares with
+   *  ours: its author's home and the share it goes through. */
+  mount?: { home: string; shareId: string };
 }
 
 export interface Behavior {
@@ -435,6 +452,10 @@ export interface EditorState {
    *  bone-local); dropping it clear of any model sends it back to top level.
    *  Holding Shift during a drag does the same as a one-shot. Persisted. */
   composeAttachEnabled: boolean;
+  /** Editor viewport: light the scene with the default lights even when it
+   *  has lights of its own (a scene without lights always gets them).
+   *  Persisted. */
+  workLightEnabled: boolean;
   selectedComposeLayerId: string | null;
   /** The theme or look open in the right-hand look editor (from the Looks
    *  dock); it takes the Properties panel's place until something else is
@@ -551,6 +572,7 @@ export interface EditorState {
   setComposeSnapEnabled: (on: boolean) => void;
   toggleSectionCollapsed: (key: string) => void;
   setComposeAttachEnabled: (on: boolean) => void;
+  setWorkLightEnabled: (on: boolean) => void;
   setClipboard: (
     payload: import('../clipboard').ClipboardContent | null
   ) => void;
@@ -693,6 +715,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   composeSnapEnabled: initialComposeSnap(),
   collapsedSections: initialCollapsedSections(),
   composeAttachEnabled: initialComposeAttach(),
+  workLightEnabled: initialWorkLight(),
   clipboardPayload: null,
   selectedComposeLayerId: null,
   lookEditing: null,
@@ -895,6 +918,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setComposeAttachEnabled: (on) => {
     lsSet(LS.composeAttach, on ? '1' : '0');
     set({ composeAttachEnabled: on });
+  },
+  setWorkLightEnabled: (on) => {
+    lsSet(LS.workLight, on ? '1' : '0');
+    set({ workLightEnabled: on });
   },
   select: (kind, id, mode, order) =>
     applySelection(

@@ -4,7 +4,7 @@
  * hook again after it failed (hotkeys/manager.ts). Mesh principle 7: no REST.
  * Nothing here is granted to remote peers.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 
 export const HOTKEY_COMMAND_RTYPE = 'hotkey_command';
 
@@ -24,11 +24,10 @@ export function initMeshHotkeyCommands(peer: MeshPeer): void {
   _commands = peer.collection(HOTKEY_COMMAND_RTYPE);
   // Our tabs may send commands (a request is a write on the control channel).
   peer.grants.grant({
+    id: 'tabs:' + HOTKEY_COMMAND_RTYPE,
     grantee: peer.id,
-    entityRtype: HOTKEY_COMMAND_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [HOTKEY_COMMAND_RTYPE],
     rights: { read: true, create: true, update: true },
   });
   const commands = _commands;

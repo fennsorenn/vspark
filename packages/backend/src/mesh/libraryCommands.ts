@@ -14,9 +14,10 @@
  * presets live in the `presets` table. Mesh principle: no new REST routes.
  */
 import { randomUUID } from 'node:crypto';
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
 import { getDb } from '../db/index.js';
+import { isHomeProject } from './index.js';
 import {
   FileAssetError,
   copyAsset,
@@ -32,11 +33,10 @@ export function initMeshLibrary(peer: MeshPeer): void {
   if (_commands) return;
   _commands = peer.collection(LIBRARY_RTYPE);
   peer.grants.grant({
+    id: 'tabs:' + LIBRARY_RTYPE,
     grantee: peer.id,
-    entityRtype: LIBRARY_RTYPE,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types: [LIBRARY_RTYPE],
     rights: { read: true, create: true, update: true },
   });
   const commands = _commands;
@@ -51,12 +51,6 @@ export function resetMeshLibrary(): void {
   _commands = null;
 }
 
-const ownProject = (id: unknown) =>
-  typeof id === 'string' &&
-  !!getDb()
-    .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
-    .get(id);
-
 export function runLibraryCommand(
   cmd: LibraryCommand | undefined
 ): LibraryReply {
@@ -68,7 +62,7 @@ export function runLibraryCommand(
 }
 
 function run(cmd: LibraryCommand | undefined): LibraryReply {
-  if (!cmd || !ownProject(cmd.projectId))
+  if (!cmd || !isHomeProject(cmd.projectId))
     return { ok: false, error: 'not_found' };
   if (cmd.action === 'copy_asset') {
     if (typeof cmd.assetId !== 'string')

@@ -58,7 +58,7 @@ Self-referential FK with cascade: deleting a parent deletes all descendants.
 | `text_canvas` | `THREE.CanvasTexture` on a plane mesh, flat-mounted like `billboard`. Config: `{ content, fontSize, color, padding, allowHtml?, width, height, billboard? }`. Plain-text path uses a 2D canvas context with word-wrap. With `allowHtml`, the content is sanitised via `DOMPurify` (curated allow-list, see `lib/textSanitize.ts` `TEXT_SANITIZE_OPTS`) and rasterised off-DOM via `html2canvas` — this is the path used to render overlive emote HTML. |
 | `video` | 3D video plane backed by `THREE.VideoTexture`, mirrors `billboard` (facing/backface/size). Per-instance playback config (`autoplay`/`loop`/`onEnd: 'freeze'\|'hide'`/`muted`/`volume`). **Flat-mounted** like billboards (`renderNodeElement` returns `null`; rendered at the top level) so reparenting doesn't remount the `<video>` and restart it. Follows the node's shared `media_playback` document. See [media.md](media.md). |
 | `audio` | Non-visual audio source modelled on `light` (editor gizmo when not `viewerMode`). `audioType: 'simple'` → `THREE.Audio`; `'directional'` → `THREE.PositionalAudio` positioned by `useTransformWithOverride` with `refDistance`/`rolloffFactor`/`maxDistance` + cone. Uses a shared per-camera `THREE.AudioListener` (`getAudioListener`). Muted in the editor unless `editorAudioPreviewEnabled`; audible in the viewer. Follows the node's shared `media_playback` document. See [media.md](media.md). |
-| `feed` | In-scene (3D) data-channel overlay — the analog of the 2D `feed` compose layer. `THREE.CanvasTexture` on a plane (`Viewport.FeedCanvasNode`), flat-mounted like `text_canvas`. Config: `{ template, css, width, height, padding, fontSize, color, billboard? }` (under `components.feed`). Subscribes to the data-channel bus by identity (`global ∪ this node's own id`), renders the htm template into an **off-screen React root** (`createRoot` + `flushSync`), then rasterises via `html2canvas`. Shares the template engine (`lib/feedTemplate.tsx`) with the 2D feed layer. A `set_data` node targets it by picking the feed node as its `scope`. See [data-channels.md](data-channels.md). |
+| `feed` | In-scene (3D) data-channel overlay — the analog of the 2D `feed` compose layer. `THREE.CanvasTexture` on a plane (`Viewport.FeedCanvasNode`), flat-mounted like `text_canvas`. Config: `{ template, css, width, height, padding, fontSize, color, billboard? }` (under `components.feed`). Subscribes to the data-channel bus by identity (`global ∪ this node's own id`), renders the htm template into an **off-screen React root** (`createRoot` + `flushSync`), then rasterises via `html-to-image` (shared rasteriser `lib/feedRaster.ts`, also used by `lib/captureFeed.ts`). It re-captures whenever the hidden DOM changes (a `MutationObserver`; the `Countdown` / `Progress` helpers and `State` holds change it on their own), started from the frame loop and paused while the page is off air, at most one at a time, at least 250 ms apart, and after each capture a pause as long as it took (the capture work runs outside the frame budget's timing). One capture per feed per page, shared by every canvas showing it (each canvas has its own texture of the shared canvas): `components/editor/feedCanvasTexture.ts` + `lib/canvasSources.ts`. Shares the template engine (`lib/feedTemplate.tsx`) with the 2D feed layer. A `set_data` node targets it by picking the feed node as its `scope`. See [data-channels.md](data-channels.md). |
 
 ## Implemented (Phase 1 — signal-graph expansion)
 
@@ -68,7 +68,7 @@ Self-referential FK with cascade: deleting a parent deletes all descendants.
   - Wired into `AvatarNode`, `ModelNode`, `BillboardNode`, `ParticleNode`, `GodrayCasterNode`. Lights and cameras are skipped.
   - Animatable via track clips and runtime overrides.
 - **Runtime override read path:** `useTransformWithOverride` merges `runtimeNodeOverrides[node.id]` alongside the existing clip override slot. Conflict on transform/scalar paths: **clip wins**. For `opacity` and `text.content`, runtime overrides are the only surface. See [runtime-overrides.md](runtime-overrides.md).
-- **Tmp scene nodes** rendered from the spawn channel arrive via the normal `node_added` / `node_removed` WS messages and render through the same per-kind renderers as persistent nodes. See [spawn.md](spawn.md).
+- **Spawned copies** come from runtime `spawn` documents: `SceneNodes` expands them into copies of their source (`useWithSpawns`, `mesh/spawns.ts`) and renders them through the same per-kind renderers as documents. See [spawn.md](spawn.md).
 - **Schema:** `sceneNodeKindSchema` and the `NodeKind` union (`packages/shared/src/types.ts`) extended with `text_troika`, `text_canvas`, `video`, `audio` (and backfilled `billboard`). New frontend deps: `dompurify`, `html2canvas`, `troika-three-text` (ambient `.d.ts` at `packages/frontend/src/types/troika-three-text.d.ts`).
 
 ## Implemented — video & audio scene-node kinds
@@ -110,7 +110,7 @@ DELETE /scene-nodes/:nodeId
 `POST /scenes/:sceneId/nodes` and `DELETE /scene-nodes/:nodeId` now broadcast **through the sync layer** — `sync.document.upsert`/`remove` for rtype `scene_node` on the single `'sync'` WS kind — instead of the bespoke `node_added`/`node_removed` kinds. The frontend applies them via the sync apply dispatcher (`upsert` dedupes by id; `remove` deletes the node). `DELETE` cascades children in the DB but emits a removal only for the deleted node. See [sync.md](sync.md).  
 `PUT /scene-nodes/:nodeId` writes the node through the mesh collection and broadcasts nothing. The `node_updated` kind it used to emit alongside that write was a strictly worse second copy — a flat `updateNode(id, patch)` with no knowledge of a running gesture, so it would snap a node the feeder was mid-tween on.  
 
-Note: the spawn manager still emits inline `node_added` / `node_removed` for ephemeral tmp nodes, so those legacy handlers remain in place. See [spawn.md](spawn.md).
+Spawned copies send no WS kinds either; they are `spawn` documents (see [spawn.md](spawn.md)).
 
 ## Frontend — `SceneGraph.tsx`
 
@@ -274,10 +274,16 @@ Both sections support selecting several rows, across nodes — see *Selecting se
 ## Frontend — `Viewport.tsx` (`SceneNodes` component)
 
 ```tsx
-export function SceneNodes({ omitNodeId?, omitKinds?, viewerMode? })
+export function SceneNodes({ omitNodeId?, omitKinds?, viewerMode?, sceneId?, viewCameraId? })
 ```
 
-Filters nodes to the active scene and optional exclusions. Recursively renders the hierarchy via `renderNodeElement()`.
+Filters nodes to the active scene (or `sceneId`) and optional exclusions (`selectSceneNodes` in `sceneTreeMount.ts`). Recursively renders the hierarchy via `renderNodeElement()`.
+
+### Output cameras (`viewCameraId`)
+
+`CameraCanvas` (compose `camera_view` layers and the single-camera viewer route) passes the camera it renders through as `viewCameraId`. The tree keeps that camera even though the canvas omits cameras, and mounts it in place of its gizmo (`CameraKindNode` → `ViewCamera`) inside its parents' groups, placed by the resolved transform (track clip > runtime override > saved). Where the tree wouldn't mount it (its parent renders no children, or isn't in the canvas), it is mounted at the top level by its composed world pose (`WorldViewCamera`, `nodeWorldMatrixNow`); `viewCameraMount` picks which.
+
+The camera's visibility is not read for outputs: its hidden flag, a graph's `visible` override on it and a hidden ancestor don't blank the view or pause it. The camera still sits in its (possibly invisible) parents' groups, so it follows their transforms. **Decided** (user, 2026-12-22, audit S#2 option B): a camera's `hidden` affects the editor only (its gizmo); outputs ignore it — to blank an output, hide its layer. Help: `camera#hidden`. Tests: `packages/frontend/test/outputCamera.test.tsx`.
 
 ### Node kind → Three.js component
 
@@ -285,8 +291,8 @@ Filters nodes to the active scene and optional exclusions. Recursively renders t
 |------|-----------|-------|
 | `avatar` | `AvatarNode` | VRM loader, animation mixer, VMC retargeting |
 | `model`, `prop` | `ModelNode` | GLTF/GLB loader, animation |
-| `light` | `LightNode` | Point or directional |
-| `camera` | `CameraNode` | Perspective camera |
+| `light` | `LightNode` | Point, directional, spot or ambient. Directional and spot lights sit at the node's origin and shine along its local -Z (`components/editor/lightAim.ts`); the light group applies no scale. See [Light aim](#light-aim) |
+| `camera` | `CameraNode` / `ViewCamera` | Editor gizmo (frustum); in an output canvas, its own view camera is mounted instead (see above) |
 | `godray_caster` | `GodrayCasterNode` | Sun mesh for GodRays |
 | `particle` | `ParticleNode` | GPU-instanced particle system — see [nodes/particle.md](nodes/particle.md) |
 | `billboard` | `BillboardNode` | 2D sprite — see [nodes/particle.md](nodes/particle.md) |
@@ -332,3 +338,54 @@ Both preserve world placement. The target bone is found by `pickBoneUnderRay` (i
 3. `PUT /scene-nodes/:nodeId` → mesh collection write → the tap persists it
 4. `sync/meshStoreFeeder.ts` applies the document to the store
 5. Viewport reads transform from store and sets `group.position`, `group.rotation`, `group.scale` each frame
+
+## Light aim
+
+Directional and spot lights shine along their node's local -Z since dev `f53de553`
+(`components/editor/lightAim.ts`, `LightNode` in `Viewport.tsx`). Before, three.js
+placed them one unit up inside the node's group and aimed them at the world origin, so
+rotation had no effect.
+
+**Decided** (user, 2026-12-22, audit S#11 option A): saved lights with no rotation are
+rotated once so they aim where they used to, and presets and project archives made
+before the change get the same rewrite on import.
+
+- **Rule** — [`backend/src/transform/legacyLightAim.ts`](../../packages/backend/src/transform/legacyLightAim.ts).
+  A light qualifies when it is a directional or spot light with rotation 0/0/0 (or
+  none). Parents' transforms are composed (three.js math in
+  [`transform/trs.ts`](../../packages/backend/src/transform/trs.ts), shared with
+  spawn's `nodeWorldTransform`) and the LOCAL rotation that gives the wanted world
+  direction is stored (rz = 0). Directional lights get the old ray direction exactly
+  (from the old light position, one unit above the node in its parent's space, to the
+  origin). Spot lights aim from where they now sit to the origin, so the cone stays
+  centred where it was; at the world origin they take the old ray direction. Positions
+  are not changed, so a spot light's apex, and a directional light's shadow camera, sit
+  one unit lower (in the parent's space) than before. This aim choice was made during
+  implementation, not by the user.
+- **Spot lights look different** — spot lights fade with distance (`<spotLight>` sets
+  no `decay`, so three.js's default 2 applies), so the one-unit-closer apex makes the
+  lit area clearly brighter and smaller, not just slightly: a spot at (0, 3, 0) was 4
+  units from the origin and is now 3, so it is (4/3)² ≈ 1.78× as bright there and its
+  footprint is 25 % narrower; at (2, 3, 2) it is about 1.41× as bright. Moving such a
+  spot up one unit before aiming would match exactly, but changes the Y the user typed
+  and is not reflected in position lanes; that trade-off is open for the user.
+- **Animated lights** — before, the beam re-aimed at the origin every frame, so a
+  light a track clip or runtime override moved (or whose parent it transformed) kept
+  pointing at the origin. The rewrite bakes one rotation from the saved transforms, so
+  such a light matches the old look only at its saved pose. The migration counts
+  aimed lights with a track-clip lane on the light's position or rotation, or on a
+  parent's position, rotation or scale, in its log line; runtime overrides from graphs
+  and actions are not stored and are not counted.
+- **Kept as they are** — lights whose aim point is their position, lights attached to a
+  bone or under a bone-attached parent (no bone pose is known server-side), lights
+  under a zero-scale parent, and (migration only) lights in a peer-owned project
+  (`owner_peer_id` set: a mounted collaborator's tree is stored as its author wrote
+  it). The migration logs one line with the counts. A light inside a scene shown
+  through a scene instance is aimed in its own scene's frame.
+- **Where it runs** — migration `070_light_aim.ts` (stored rows); preset instantiate
+  when the payload has no `lightsFollowRotation` marker ([presets.md](presets.md));
+  project archive import when the manifest does not list `070_light_aim.ts`
+  ([project-archive.md](project-archive.md)).
+- **Tests** — `packages/backend/test/db.migration070.test.ts`,
+  `packages/backend/test/legacyLightAim.import.test.ts`.
+

@@ -28,7 +28,7 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import {
   dataFieldCollection,
   dataFieldKey,
@@ -132,32 +132,27 @@ describe('runtime_override collection', () => {
 
     const client = createMeshPeer({
       identity: { peerId: 'client' },
+      models: MODELS,
       transports: [lb.b],
     });
     client.channel(RUNTIME_CHANNEL, CHANNEL_PROPS);
     const col = client.collection<RuntimeOverrideDoc>(RUNTIME_OVERRIDE_RTYPE, {
       channels: [RUNTIME_CHANNEL],
-      authority: 'server',
     });
 
+    // Rooted at the node the overrides hang off (the server does not hold
+    // the node itself here; the override's parent id is enough).
     wired.grants.grant({
       grantee: 'client',
-      entityRtype: RUNTIME_OVERRIDE_RTYPE,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'scene_node', id: 'node-1' },
+      types: [RUNTIME_OVERRIDE_RTYPE],
       rights: { read: true, update: false, create: false, delete: false },
     });
 
     // Set FIRST, subscribe after — the ordering the snapshot has to survive.
     m.set('scene_node', 'node-1', 'opacity', 0.25);
     await lb.flush();
-    await client.subscribe({
-      entityRtype: RUNTIME_OVERRIDE_RTYPE,
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await client.subscribe({ types: [RUNTIME_OVERRIDE_RTYPE] });
     await lb.flush();
 
     // This is what the `runtime_override_snapshot` message used to do by hand.
@@ -178,13 +173,18 @@ describe('runtime_override collection', () => {
   it('keys a data field per (scope, field) and parents it to the scope', () => {
     // Same shape as an override: one document per published value, hung off
     // the entity it is scoped to. A GLOBAL field (scope '') belongs to no
-    // entity and gets no parent — it reaches subscribers by rtype alone.
+    // entity: it hangs off the writing server's home, and reaches
+    // subscribers by the rtype grant.
     const dc = new DataChannelManager();
     dc.set('', { headline: 'hello' });
 
     const global = dataFieldCollection()!.get(':headline');
     expect(global?.value).toBe('hello');
-    expect(dataFieldParent(global!)).toBeNull();
+    expect(global?.home).toBe(server.id);
+    expect(dataFieldParent(global!)).toEqual({ rtype: 'home', id: server.id });
+    // A global field without `home` (a writer that sets none) has no parent.
+    const { home: _home, ...bare } = global!;
+    expect(dataFieldParent(bare)).toBeNull();
   });
 
   it('splits a data-field key on the FIRST colon only', () => {

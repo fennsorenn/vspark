@@ -14,8 +14,8 @@ OverliveManager (owns a bounded chat ring-buffer; chat-specific)
   → overlive_chat_feed node: `update` event + `messages` list (pull)   [chat-specific]
   → [graph: optional filter / transform / gate nodes]                   [generic, optional]
   → set_data node: publishes a payload to a NAMED data channel          [generic]
-  → DataChannelManager → WS `data_channel_set`                          [generic]
-  → frontend Zustand `dataChannels` slice (useWsSync)                   [generic]
+  → DataChannelManager → mesh `data_field` documents (`runtime` channel) [generic]
+  → tab's mesh replica, read by `useFeedFields` (mesh/runtime.ts)       [generic]
   → `feed` compose layer: renders the payload through a template        [generic]
 ```
 
@@ -90,9 +90,51 @@ remove per field.
 Each document carries `scopeKind` so both peers derive the same containment
 parent without a database lookup: a scoped field hangs off its entity (and so
 rides existing subtree grants to collab peers and object-share subscribers), a
-GLOBAL field (scope `''`) belongs to no entity and reaches subscribers by rtype
-alone. The `_share_datachannel` envelope and the collab `runtime_control` tap
+GLOBAL field (scope `''`) carries `home` (the publishing server's peer id) and
+hangs off that server's home document (see
+[mesh.md § Homes and the tree](mesh.md#homes-and-the-tree)); this server's tabs read it
+through the `tabs:data_field` grant rooted at that home (`mesh/runtime.ts`). The `_share_datachannel` envelope and the collab `runtime_control` tap
 are deleted.
+
+**Fields scoped to another home's entity** (phase 6 of
+[plans/mesh-home-tree.md](../plans/mesh-home-tree.md); **Decided**, user,
+2026-12-23: runtime state a server writes about another home's documents lives
+in the writer's own tree). When a mounting server's graphs `set_data` on a
+mounted node or layer, `DataChannelManager` writes a writer-tree patch instead
+of the plain document (the scheme below is *inferred*, refinable):
+
+- **Id** `~<writer>:<scope>:<field>` (`dataFieldPatchKey` in
+  `backend/src/mesh/runtime.ts`), so it never shares an id with the author's
+  own `<scope>:<field>` document (before phase 6 the two clobbered each other
+  by LWW).
+- **Parent** the writer's home: the patch carries `home` (the writer's peer
+  id) as well as `scope` and `scopeKind`, and the model checks `home` first
+  (`either(homeOf('home'), scopedTo('scopeKind', 'scope'))`). The writer
+  decides and keeps it; its tabs read it through the `tabs:data_field` grant
+  rooted at its home.
+- **Cross-home test** (`_crossHome`): a non-empty scope whose kind is known
+  and that `peer.isOwnHome` says is not ours. Project scopes are never
+  cross-home.
+- **Precedence** on the writer's side: `useDataFields(scope)` merges a patch
+  over the author's document for the same field (`fieldsOfScope` in
+  `frontend/src/mesh/runtime.ts`). `seed` skips a field when either the patch
+  or the author's document exists. A patch `seed` does write is marked
+  `seeded: true` (a placeholder); `fieldsOfScope` ranks it below the author's
+  document, so a value the author publishes later still shows. The first
+  `set` rewrites the patch without the mark, and from then on it wins.
+- **Scope kind cache**: `_scopeKind` caches only hits. A scope not yet in the
+  replica (a scene mounted after `set_data` bound) is looked up again on the
+  next write, so it is not written under the author's id once it arrives.
+- **Clear** removes only this server's patches of a mounted scope; `clearAll`
+  removes only documents of this server's home, never cached ones.
+- **Cleanup**: when the target entity leaves the writer's replica (the author
+  deletes it, or the cache is dropped), the `scene_node` / `compose_layer`
+  `onCommitted` remove tap removes this server's patches of that scope and
+  forgets its cached scope kind. When the writer restarts, its patches are
+  gone everywhere (its complete snapshot).
+- **Visibility**: the author, its tabs and other mounters don't hold the
+  patch and don't show it (open question Q1 in the plan).
+
 
 **Scoping model:** the original Phase-3 bus addressed by a single flat channel
 name. It was reshaped (still pre-merge) so a `set_data` node exposes multiple
@@ -200,7 +242,7 @@ their served `/uploads/…` url for image borders/backgrounds (e.g.
 those urls, and its `create_compose_layer` description spells this out. See
 [mcp-assistant.md](mcp-assistant.md).
 
-### `feed` scene node (3D) — `Viewport.tsx` (`FeedCanvasNode`)
+### `feed` scene node (3D) — `Viewport.tsx` (`FeedCanvasNode`) + `feedCanvasTexture.ts`
 
 The in-scene (3D) analog of the 2D `feed` compose layer: a `feed` scene
 `NodeKind` (added to `shared/types.ts` + `sceneNodeKindSchema`) rendered as a
@@ -210,22 +252,63 @@ fontSize, color, billboard? }`. Like the 2D layer it's a **config-free
 consumer** of the bus by identity — it reads `global ∪ its own node id` (so a
 `set_data` node targets it by picking the feed node as its `scope`).
 
-Rendering sources content from the template, not a param: it renders the htm
-template into an **in-viewport React host hidden behind the app at `z-index:-1`**
-(`createRoot`, committed synchronously via `flushSync`; the host must be in the
-viewport because `html-to-image` clips by the visible rect), inlines `url()` CSS
-assets via `lib/cssInline`, waits for emote `<img>`s, then rasterises via
-**`html-to-image`** (`toCanvas`, an SVG `<foreignObject>` = the browser's own CSS
-engine) → `drawImage` onto the CanvasTexture canvas. This replaced
-`html2canvas`, which couldn't render **border-image** (`text_canvas` still uses
-`html2canvas`). Going through real React (not an HTML string) keeps the
+Rendering sources content from the template, not a param. The hidden host,
+re-capture and canvas are a **shared canvas source** per feed per page
+(`createFeedCanvasSource` in `components/editor/feedCanvasTexture.ts`, held through
+the registry `lib/canvasSources.ts`); `useFeedCanvasTexture` holds it and makes
+the canvas's own texture of it. The host setup, CSS scoping, image wait and
+`html-to-image` call are the **shared feed rasteriser `lib/feedRaster.ts`**, which
+the assistant's one-shot capture (`lib/captureFeed.ts`) uses too. The node renders
+the htm template into an **in-viewport React host hidden behind the app at
+`z-index:-1`** (`createRoot`, committed synchronously via `flushSync`; the host
+must be in the viewport because `html-to-image` clips by the visible rect),
+inlines `url()` CSS assets via `lib/cssInline`, waits for emote `<img>`s, then
+rasterises via **`html-to-image`** (`toCanvas`, an SVG `<foreignObject>` = the
+browser's own CSS engine) → `drawImage` onto the CanvasTexture canvas. This
+replaced `html2canvas`, which couldn't render **border-image** (`text_canvas`
+still uses `html2canvas`). Going through real React (not an HTML string) keeps the
 `<Emote>`/`with(channels)` semantics identical to the 2D layer; rasterising
 (rather than drei `<Html>`) means it composites into WebGL and screen
 recordings. `css` is scoped to the host via `@scope
 ([data-feed-scope="…"])`, same as the 2D layer. Transform/opacity overrides
 apply (`useTransformWithOverride`/`useApplyOpacity`), so it's positionable and
-animatable like any scene node. Re-renders on every bus update — fine for chat
-rates, like `text_canvas`.
+animatable like any scene node.
+
+**Re-capture.** The template re-renders into the host whenever its inputs change
+(bus data, template, CSS, styling, the host itself after a resize). The texture
+is re-captured whenever the host's DOM changes — a `MutationObserver`
+(`watchFeedHost`) — because the `Countdown` / `Progress` helpers (250 ms tick)
+and `State` holds change the DOM on their own, without new inputs.
+`createRecapture` starts captures from the node's `useFrame` (through
+`tickCanvasSource`), with at most one running, at least 250 ms between starts,
+and after each capture a pause at least as long as that capture took. The
+capture work itself runs in async continuations that the frame budget
+(`components/frameBudget.tsx`) does not time; the pause keeps it to roughly half
+the wall time. A feed with a running timer therefore captures about every
+250 ms (slower if captures are slow), once per feed per page.
+
+**One capture per feed per page.** **Decided** (user, 2026-12-22, audit P#6
+option (c) plus off-air pause): every canvas on the page that shows a feed
+shares one capture of it, and captures pause while the page is off air.
+`lib/canvasSources.ts` holds `CanvasSource`s by key, counted: the first
+`acquireCanvasSource(key, create)` creates the source, the last release
+disposes it (host, React root, rasteriser). The feed's key is
+`feed:<node id>:<editor|output>:<scope>:<w>x<h>` — the editor viewport shows
+demo data and the editor placeholder, camera views and output pages
+(`viewerMode`) don't, so they hold separate sources; a resize moves to a new
+one. Each holder (one per R3F canvas, so one per WebGL context) makes its own
+`CanvasTexture` of the shared canvas and sets `needsUpdate` when the source
+signals a redraw (`subscribe`). Every holder pushes its content
+(`setContent`); the latest wins. The host's look (colour, size, padding, custom
+properties, `data-*` attributes) is written only where it differs from what is
+there, and React leaves the template's DOM alone when nothing differs, so equal
+content leaves the DOM unchanged and schedules no capture. `tickCanvasSource` skips ticks while the page's frame
+rate is capped (`frameCapped()`, set by the off-air route in
+`video/offAir.ts`, see [video-output.md](video-output.md)); a change made meanwhile stays pending and is captured on
+the first tick back on air. The user plans to replace the 3D feed with a
+compose-scene display (a compose scene on a plane in 3D); the `CanvasSource`
+interface (a canvas, `subscribe`, optional `tick`, `dispose`) is written so
+such a source can be held the same way — that display is not built.
 
 ### Shared template engine — `lib/feedTemplate.tsx`
 
@@ -285,8 +368,10 @@ look or template can use it in any markup, not only the bar width:
   Tests: `packages/frontend/test/feedTemplate.progress.test.tsx`. No built-in look
   presets use the function-child form yet.
 
+#### ImageColors helper
+
 **`<ImageColors>` helper — implemented** on branch `feature/image-colors` (2026-12-21),
-not yet merged. Colours from any image (e.g. an album cover) for use in a look.
+merged into `dev` at `d9ec49e7`. Colours from any image (e.g. an album cover) for use in a look.
 
 - **Decided** (user, 2026-12-21): image colours are a general vspark look helper that
   works for any image, not something the Spotify plugin computes in its backend
@@ -335,20 +420,25 @@ Template usage — `<${ImageColors} src=${url} className=... style=...>children<
   SDK README has a bullet (vspark 0.23; guard with `typeof ImageColors === 'function'`
   for older hosts).
 
-### Frontend store + feeder — `store/editorStore.ts`, `sync/meshStoreFeeder.ts`
-`dataChannels: Record<scope, Record<field, value>>` slice with
-`mergeDataChannels(scope, fields)` and `clearDataChannels(scope, field?)`.
-The feeder's `data_field` observer drives both — an upsert merges one field, a
-remove clears it (parsing the scope and label out of the document id, since the
-document is gone). `FeedLayer` selects
-`dataChannels['']` and `dataChannels[layer.id]` and merges them (`global ∪ own`).
-Shared by `Editor` and `ViewerPage` (both call `useWsSync` + render
-`ComposeLayerStack`), so streamed output matches the editor.
+### Frontend read path — `mesh/runtime.ts`
+There is no Zustand slice for data fields: the tab's mesh peer holds the
+`data_field` collection in its replica, and the feed reads it through hooks in
+`mesh/runtime.ts`. `useDataFields(scope)` returns one scope's fields as
+`{ field: value }` (filtered from the whole collection, so a change of `scope`
+is picked up). `useFeedFields(projectId, ownId)` merges three scopes, later
+wins: global (`''`), the project's (`project:<projectId>`, see
+`projectDataScope`), then the consumer's own id. A removed document simply
+drops out of the replica, so a cleared field disappears without a separate
+clear message. Consumers: `FeedLayer` (`ComposeLayerStack.tsx`, own id = the
+layer id), the 3D feed node (`Viewport.tsx`, own id = the node id) and the
+colour-set picture sources (`components/looks/colourSets.tsx`, no own scope).
+`ComposeLayerStack` is shared by `Editor` and `ViewerPage`, so streamed output
+matches the editor.
 
 ## Element state helper
 
 Status: **implemented** on branch `feature/element-visibility` (2026-12-21, commit
-9f1f57c5), not yet merged into `dev`. Replaces the idle-only helper
+9f1f57c5), merged into `dev` at `12af3b80`. Replaces the idle-only helper
 (`useElementIdle`) from `feature/look-frames-idle-previews`, which was never
 released.
 

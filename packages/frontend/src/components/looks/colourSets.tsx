@@ -102,15 +102,20 @@ export function InheritColours({
   children: ReactNode;
 }) {
   const parent = useContext(ColourChainContext);
+  // Without a choice the chain passes through unchanged. The Provider is
+  // rendered either way, so setting or clearing a choice keeps the same
+  // element tree and does not remount the content.
   const value = useMemo(
-    () => ({
-      inherited: merge(parent.inherited, choice),
-      element: null,
-      picture: null,
-    }),
-    [parent.inherited, choice]
+    () =>
+      choice
+        ? {
+            inherited: merge(parent.inherited, choice),
+            element: null,
+            picture: null,
+          }
+        : parent,
+    [parent, choice]
   );
-  if (!choice) return <>{children}</>;
   return (
     <ColourChainContext.Provider value={value}>
       {children}

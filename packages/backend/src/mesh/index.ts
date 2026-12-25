@@ -1,12 +1,12 @@
 /**
  * Backend mesh peer — parallel-run scaffold.
  *
- * Creates this server's @vspark/mesh peer: collections for the five document
+ * Creates this server's @fennsorenn/mesh peer: collections for the five document
  * rtypes (persisted through the resource registry's generic save/remove via
  * the onCommitted tap), hydration from SQLite, a WS transport on /mesh for
- * the server's own browser tabs, and a standing full-rights grant for those
- * tabs (grantee = this server's peer id covers every `${peerId}#tab` via
- * granteeCandidates).
+ * the server's own browser tabs, and standing grants for those tabs, rooted
+ * at this server's home (grantee = this server's peer id covers every
+ * `${peerId}#tab` via granteeCandidates).
  *
  * Runs ALONGSIDE the legacy multiplayer/sync system — nothing is unplugged
  * yet. Migration plan: dev-notes/plans/mesh-sync-refactor.md §8.
@@ -28,12 +28,16 @@ import { getInstallDir } from '../routes/update.js';
 import { join as joinPath } from 'node:path';
 import type { Duplex } from 'stream';
 import {
-  createMeshPeer,
   type Collection,
+  createMeshPeer,
   type HLC,
+  isClientParticipant,
   type MeshPeer,
-} from '@vspark/mesh';
-import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
+  SHARE_RTYPE,
+  shareIdFor,
+  type ValidateContext,
+} from '@fennsorenn/mesh';
+import { WsServerTransport } from '@fennsorenn/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
 import { getDb } from '../db/index.js';
 import { getIdentity } from '../multiplayer/identity.js';
@@ -90,6 +94,7 @@ import {
   pluginAccountLifecycle,
 } from '../plugins/accounts/store.js';
 import { initRuntimeVariables, resetRuntimeVariables } from './variables.js';
+import { initMeshSpawns, resetMeshSpawns } from './spawns.js';
 import { normalizeEmotionProfileDoc } from '@vspark/shared/emotionDetection';
 import {
   persistentVariableId,
@@ -101,11 +106,6 @@ import { logicLifecycle } from '../logic/lifecycle.js';
 import { actionLifecycle, guardAction } from '../actions/lifecycle.js';
 import { behaviorGraphLifecycle } from '../behaviors/graphLifecycle.js';
 import { validateBehaviorGraph } from '../behaviors/storedGraph.js';
-import {
-  ensurePeerProject,
-  isCollabScene,
-  mountedProjectOf,
-} from '../multiplayer/collabScene.js';
 import { validateDescriptor } from '../logic/manager.js';
 import {
   toGraphDescriptor,
@@ -114,8 +114,14 @@ import {
 import { validateFeedConfig } from '@vspark/shared/feedValidation';
 import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
-import { isClientParticipant } from '@vspark/shared/sync';
-import { MODELS } from '@vspark/shared/models';
+import { resetMeshCollab } from './collab.js';
+import {
+  mountProjectsOfShare,
+  mountsOfShare,
+  shareOfDoc,
+  sharedRoot,
+} from './mounts.js';
+import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import {
   AUDIO_MODES,
   audioSettingsId,
@@ -138,21 +144,35 @@ interface RtypeBinding {
    *  tab's field edit, a REST patch, a collab peer's upsert). Throw to refuse:
    *  the write is nacked and rolled back on its author. Return a different
    *  document to correct it. `origin` is the participant the write came from
-   *  (our own id for local writes). */
-  validate?: (data: unknown, ctx: { origin: string; prev?: Dto }) => Dto;
-  /** Whether a committed doc belongs to THIS server's data (persist it) or is
-   *  a remote projection riding a placed-object subscription (replica-only:
-   *  fans out to our tabs, never touches SQLite). §9 step D. */
+   *  (our own id for local writes); `decides` says whether this server
+   *  decides the write (the document's tree is ours), and `store` is where
+   *  lookups of other documents go. Side effects go through `afterCommit`,
+   *  so a refused write leaves none behind. */
+  validate?: (data: unknown, ctx: ValidateContext<Dto>) => Dto;
+  /** Runs in the persistence tap right before the row is saved (a throw
+   *  nacks the write, like a failing save). For what the save itself needs
+   *  in SQLite (a row a foreign key points at), not for side effects: inside
+   *  a set it is rolled back with the set. */
+  beforeSave?: (dto: Dto) => void;
+  /** Whether a committed doc of this server's home is persisted in the
+   *  binding's table. A cached doc (the subtree of a share another home made
+   *  with us) never reaches it: the tap stores it in `mesh_cache` instead
+   *  (see `cacheShareOf`), so domain tables hold only our own documents.
+   *  Some predicates only check that a row a foreign key points at exists. */
   persists?: (dto: Dto) => boolean;
   /** What this server's own tabs may do on the collection. Grants are a
    *  whitelist: tabs get exactly these rights and nothing else. */
   clients: TabRights;
   /** Side effects of a committed document, whoever authored it (a REST
-   *  route, a tab, an undo, a collab peer) — they run in the persistence tap,
-   *  never in a route, or a write that bypasses the route would skip them.
-   *  `onRemoving` runs before the row is deleted, the others after. */
+   *  route, a tab, an undo, a collab peer) — they come from the persistence
+   *  tap, never from a route, or a write that bypasses the route would skip
+   *  them. `onRemoving` runs in the tap before the row is deleted; `onSaved`
+   *  and `onRemoved` run once the set the write is in has committed
+   *  (`MeshPeer.afterCommit`), so a refused set triggers neither. */
   onSaved?: (dto: Dto, prev?: Dto) => void;
-  onRemoving?: (id: string) => void;
+  /** `dropped`: this server only stopped holding a cached copy (the
+   *  document lives on at its home), as opposed to a real remove. */
+  onRemoving?: (id: string, dropped?: boolean) => void;
   onRemoved?: (id: string) => void;
   /** Hand `onSaved` the document as it was persisted before this write (read
    *  back from SQLite ahead of the save; undefined on a create). For side
@@ -203,19 +223,40 @@ const rowExists = (table: string, id: unknown): boolean =>
     .prepare(`SELECT 1 FROM ${table} WHERE id = ?`)
     .get(id as string);
 
-/** A project of OURS — not one we merely hold for a peer (migration 039). */
-const ownProject = (id: unknown): boolean =>
-  !!getDb()
-    .prepare('SELECT 1 FROM projects WHERE id = ? AND owner_peer_id IS NULL')
-    .get(id as string);
+/** Is this server the home of the document: does its tree end at this
+ *  server's home? The `persists` predicates keep what is ours; a cached
+ *  document (placed under a share document, whose home is the remote one)
+ *  is stored in mesh_cache (see cacheShareOf). A document whose tree this
+ *  server cannot place yet (a child applied before its parent) counts as
+ *  ours (MeshPeer.isOwnHome). */
+const homeHere = (rtype: string, id: unknown): boolean =>
+  typeof id === 'string' && !!_homePeer?.isOwnHome(rtype, id);
 
 const BINDINGS: RtypeBinding[] = [
   {
+    // What other homes share with this server (the built-in mesh `share`
+    // document, @fennsorenn/mesh share.ts). The mesh writes them from grant
+    // delivery; tabs read them ("Shared with you"). First, so the shares are
+    // held when the scene nodes that mount them hydrate (the mesh handles
+    // either order; this only spares a transient).
+    rtype: SHARE_RTYPE,
+    clients: { read: true },
+    table: 'mesh_shares',
+    persists: () => true,
+  },
+  {
     rtype: 'scene_node',
     clients: TAB_AUTHORED,
-    onRemoving: (id) => {
+    // A mount (a scene node with components.remoteRef) is an ordinary
+    // document of ours: deleting it removes it from its project, and the
+    // mesh drops the share's subscription once no mount points at it.
+    // Our camera views of a camera in a cached scene go when the camera is
+    // removed at its home, not when our cache of it is dropped (the share
+    // ended, the last mount went): the views are our documents, and the
+    // camera may come back with the cache (*inferred*).
+    onRemoving: (id, dropped) => {
       clearOverridesOf('scene_node')(id);
-      removeCameraViewsOf(id);
+      if (!dropped) removeCameraViewsOf(id);
     },
     // A scene root's properties are its runtime settings: the running bus
     // re-reads them whoever wrote them.
@@ -225,9 +266,9 @@ const BINDINGS: RtypeBinding[] = [
     table: 'scene_nodes',
     // Incoming collab docs carry the AUTHOR's project id, and they KEEP it: a
     // document has exactly one truth, so re-scoping it here would give one id
-    // different content on two peers (mesh.md principle 2). What used to force
-    // the rewrite was the foreign key — we hold a row for the author's project
-    // now instead (migration 039).
+    // different content on two peers (mesh.md principle 2). They are cached
+    // in the replica and mesh_cache, not in this table, so no foreign key
+    // asks for the author's project.
     //
     // The file path is a different matter and is still localized: it names a
     // file on the SENDER's disk, which is not a fact about the document so much
@@ -236,60 +277,43 @@ const BINDINGS: RtypeBinding[] = [
     // the row at our /uploads/_shared URL once it lands; we keep our existing
     // local path in the interim (so a converged _shared URL isn't clobbered),
     // and a node with no prior path takes the owner path verbatim until the
-    // follow-up corrects it.
-    validate: (data, { origin: originId, prev }) => {
+    // follow-up corrects it. This is the one remaining rewrite in validate; it
+    // goes when documents reference blobs by hash (audit P#13).
+    validate: (data, { origin, prev, decides, store, afterCommit }) => {
       let d = { ...(data as Dto) };
       // Composite parts stay in their container, whoever writes (see
       // composites/guard.ts).
-      guardPartMove('scene_node', d, prev, (id) =>
-        COLLECTIONS.get('scene_node')?.get(id)
-      );
+      guardPartMove('scene_node', d, prev, (id) => store.get('scene_node', id));
       // Writes from a browser tab bypass the REST route, so its
       // server-authoritative checks run here instead, on the document the
       // write would leave behind — a throw nacks the write and the client
-      // rolls its optimistic copy back. Collab peers are servers, not
-      // clients, and their docs are re-scoped below rather than validated
-      // against our data.
-      if (isClientParticipant(originId)) d = guardClientSceneNode(d);
+      // rolls its optimistic copy back. Only where this server decides the
+      // write: a tab's write to a scene mounted from a peer is decided (and
+      // checked) by its author.
+      if (decides && isClientParticipant(origin))
+        d = guardClientSceneNode(d, store);
       const rootId =
         typeof d.rootSceneNodeId === 'string' ? d.rootSceneNodeId : undefined;
-      if (!rootId) return d;
-      const link = getDb()
-        .prepare(
-          'SELECT project_id FROM collab_scenes WHERE scene_id = ? LIMIT 1'
-        )
-        .get(rootId) as { project_id: string } | undefined;
-      if (!link || d.projectId === link.project_id) return d;
-      // A collab doc from the author's project: hold a row for that project so
-      // the FK holds, and leave the document alone.
-      if (typeof d.projectId === 'string')
-        ensurePeerProject(d.projectId, originId);
+      if (!rootId || !_homePeer) return d;
+      // A doc of a scene shared with us (a collab scene: its share's root is
+      // the scene root). The document stays as the author wrote it.
+      if (!sharedRoot(_homePeer, rootId)) return d;
       const incoming = typeof d.filePath === 'string' ? d.filePath : null;
       if (incoming) {
         // queueCollabAssetFollowUp skips when we already hold the content
         // (managed asset at this path, or a _shared/<hash> we already have),
-        // so this is safe to call unconditionally.
-        queueCollabAssetFollowUp(d.id as string, incoming, rootId);
-        const cur = getDb()
-          .prepare('SELECT file_path FROM scene_nodes WHERE id = ?')
-          .get(d.id as string) as { file_path: string | null } | undefined;
-        if (cur?.file_path && cur.file_path !== incoming)
-          d.filePath = cur.file_path;
+        // so this is safe to queue unconditionally.
+        const id = d.id as string;
+        afterCommit(() => queueCollabAssetFollowUp(id, incoming, rootId));
+        const kept = typeof prev?.filePath === 'string' ? prev.filePath : null;
+        if (kept && kept !== incoming) d.filePath = kept;
       }
       return d;
     },
-    // What we persist is our own data, plus the collab scenes we deliberately
-    // keep (authored or mounted — a mount is stored so it survives the author
-    // going offline). Everything else is a projection: replica-only, fanned out
-    // to tabs, never touching SQLite.
-    //
-    // This cannot be "does a projects row exist" any more. Peer-owned project
-    // rows exist now (migration 039), and a placed-share projection from a peer
-    // whose scene we also mount would have one — it must still not persist.
-    persists: (d) =>
-      ownProject(d.projectId) ||
-      (typeof d.rootSceneNodeId === 'string' &&
-        isCollabScene(d.rootSceneNodeId)),
+    // What we persist here is what this server is the home of (mounts
+    // included). A cached scene or object of another home goes to
+    // mesh_cache instead (see cacheShareOf).
+    persists: (d) => homeHere('scene_node', d.id),
   },
   {
     rtype: 'behavior',
@@ -310,9 +334,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author behaviors directly now, so the route's owner check runs here
     // — and it matters more than for effects, because a committed behavior doc
     // makes the onCommitted tap instantiate its signal graph.
-    validate: (data, { origin }) =>
-      isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'behavior')
+    validate: (data, { origin, decides, store }) =>
+      decides && isClientParticipant(origin)
+        ? guardClientNodeChild(data as Dto, 'behavior', store)
         : (data as Dto),
     table: 'behaviors',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -323,9 +347,9 @@ const BINDINGS: RtypeBinding[] = [
     // Tabs author effects directly now, so the route's owner check has to run
     // here too — see guardClientNodeChild. Collab peers are servers, not
     // clients, and their docs are gated by `persists` instead.
-    validate: (data, { origin }) =>
-      isClientParticipant(origin)
-        ? guardClientNodeChild(data as Dto, 'camera_effect')
+    validate: (data, { origin, decides, store }) =>
+      decides && isClientParticipant(origin)
+        ? guardClientNodeChild(data as Dto, 'camera_effect', store)
         : (data as Dto),
     table: 'camera_effects',
     persists: (d) => rowExists('scene_nodes', d.nodeId),
@@ -340,12 +364,13 @@ const BINDINGS: RtypeBinding[] = [
     // re-derived here instead. Collab peers are servers, not clients. A feed
     // layer's template/css must compile whoever wrote it: refusing it nacks
     // the write instead of storing markup that renders nothing.
-    validate: (data, { origin, prev }) => {
-      const d = isClientParticipant(origin)
-        ? guardClientComposeLayer({ ...(data as Dto) })
-        : (data as Dto);
+    validate: (data, { origin, prev, decides, store }) => {
+      const d =
+        decides && isClientParticipant(origin)
+          ? guardClientComposeLayer({ ...(data as Dto) }, store)
+          : (data as Dto);
       guardPartMove('compose_layer', d, prev, (id) =>
-        COLLECTIONS.get('compose_layer')?.get(id)
+        store.get('compose_layer', id)
       );
       const err = validateFeedConfig(d.config);
       if (err) throw new Error(err);
@@ -373,7 +398,7 @@ const BINDINGS: RtypeBinding[] = [
     persists: (d) => rowExists('scene_nodes', d.sourceNodeId),
     // Path localization. animation_clips has no project column, so foreignness
     // is discriminated by CONTENT resolvability instead (scene_node uses its
-    // collab-link projectId):
+    // scene being shared with us):
     //  - incoming path is one of OUR managed asset paths (exact stored_path
     //    row — covers legit local edits AND a receiver's own /_shared cache
     //    entry, which recordCollabAsset registers) → accept it;
@@ -381,14 +406,16 @@ const BINDINGS: RtypeBinding[] = [
     //    is either a peer's name for content we already hold (their /_shared
     //    URL) or content we lack — in which case the asset follow-up fetches
     //    it and re-points the row once the blob lands.
-    validate: (data) => {
+    validate: (data, { prev, store, afterCommit }) => {
       const d = { ...(data as Dto) };
       const incoming =
         typeof d.sourceFilePath === 'string' ? d.sourceFilePath : null;
       if (!incoming) return d;
       // Our own managed path (an exact asset_files stored_path — covers legit
       // local edits AND a receiver's /_shared cache entry, which the
-      // follow-up registers) → accept as-is, nothing to fetch.
+      // follow-up registers) → accept as-is, nothing to fetch. Asset files
+      // are rows, not mesh documents, until they are referenced by hash
+      // (audit P#13), so this one reads SQLite.
       if (
         getDb()
           .prepare('SELECT 1 FROM asset_files WHERE stored_path = ? LIMIT 1')
@@ -396,29 +423,22 @@ const BINDINGS: RtypeBinding[] = [
       )
         return d;
       // Foreign path — queue the content fetch in EVERY case, including a
-      // clip that's new to this server (the mount-snapshot / live-import
+      // clip that's new to this server (a snapshot of a shared scene / live-import
       // case: there's no local row yet, the doc takes the foreign path
       // verbatim until the follow-up re-points it). The follow-up dedupes
       // per (id, path) and skips content we already hold, so repeated
       // arrivals of the same path are no-ops.
-      const node = getDb()
-        .prepare('SELECT root_scene_node_id FROM scene_nodes WHERE id = ?')
-        .get(d.sourceNodeId as string) as
-        | { root_scene_node_id: string }
-        | undefined;
-      if (node)
-        queueAnimationAssetFollowUp(
-          d.id as string,
-          incoming,
-          node.root_scene_node_id
-        );
-      // An existing row keeps ITS local path (the incoming value is a peer's
+      const node = store.get('scene_node', String(d.sourceNodeId));
+      const rootId = node?.rootSceneNodeId;
+      if (typeof rootId === 'string') {
+        const id = d.id as string;
+        afterCommit(() => queueAnimationAssetFollowUp(id, incoming, rootId));
+      }
+      // An existing clip keeps ITS local path (the incoming value is a peer's
       // name for the content — ours arrives/exists via the follow-up).
-      const cur = getDb()
-        .prepare('SELECT source_file_path FROM animation_clips WHERE id = ?')
-        .get(d.id as string) as { source_file_path: string } | undefined;
-      if (cur && cur.source_file_path !== incoming)
-        d.sourceFilePath = cur.source_file_path;
+      const kept = prev?.sourceFilePath;
+      if (typeof kept === 'string' && kept !== incoming)
+        d.sourceFilePath = kept;
       return d;
     },
   },
@@ -426,9 +446,9 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'scheduled_animation',
     clients: TAB_READ_DELETE,
     table: 'scheduled_animations',
-    // startEpoch is anchored on the writer's clock: the shared declaration
-    // lists it as a clock field, and the mesh translates it onto ours as it
-    // arrives, so our tabs read it against their clocks like a locally
+    // startEpoch and cycleStart are anchored on the writer's clock: the shared
+    // declaration lists them as clock fields, and the mesh translates them
+    // onto ours as they arrive, so our tabs read it against their clocks like a locally
     // authored timeline.
     persists: (d) => rowExists('scene_nodes', d.avatarNodeId),
   },
@@ -459,9 +479,10 @@ const BINDINGS: RtypeBinding[] = [
       else logicLifecycle.onRemoved(id);
     },
     table: 'logic',
-    // A project-owned graph has no parent (no `project` rtype), so project
-    // graphs cannot be subtree-scoped (shared or collab-scoped) until one
-    // exists. The descriptor IS the program, so an unrunnable one is refused
+    // A project-owned graph hangs off its project in the tree. Our tabs reach
+    // it through their grant rooted at this server's home; no grant to
+    // another peer is rooted at a project, so the placement gives no one
+    // else access. The descriptor IS the program, so an unrunnable one is refused
     // rather than persisted and left to fail at reconcile. This is the mesh
     // equivalent of the 400 the PUT route used to return, and the only place
     // the check lives, since REST and tabs both write through here. The canvas
@@ -503,8 +524,8 @@ const BINDINGS: RtypeBinding[] = [
     table: 'actions',
     // Settings are normalized for every writer (a correction when they were
     // not), an unknown kind or a foreign project is refused.
-    validate: (data, { origin }) =>
-      guardAction(data as Dto, isClientParticipant(origin)),
+    validate: (data, { origin, decides, store }) =>
+      guardAction(data as Dto, decides && isClientParticipant(origin), store),
     // Value edits reach the running graph live; a shape edit rebuilds an
     // unmodified graph; an enable toggle starts or stops it. Deciding which
     // needs the document as it was, hence withPrev. The graph itself is a
@@ -512,7 +533,7 @@ const BINDINGS: RtypeBinding[] = [
     // removes it through removeTree in the tap below.
     withPrev: true,
     onSaved: (d, prev) => actionLifecycle.onCommitted(d, prev),
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('action', d.id),
   },
   {
     // Persistent graph variables (the short-lived ones are the
@@ -524,7 +545,7 @@ const BINDINGS: RtypeBinding[] = [
     clients: TAB_AUTHORED,
     table: 'variables',
     validate: (data) => guardVariable(data as Dto, 'var'),
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('variable', d.id),
   },
   {
     // Calibration profiles of the Emotion Detection behavior. Tabs create,
@@ -535,7 +556,7 @@ const BINDINGS: RtypeBinding[] = [
     clients: TAB_AUTHORED,
     table: 'emotion_profiles',
     validate: (data) => guardEmotionProfile(data as Dto),
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('emotion_profile', d.id),
   },
   {
     // A plugin provider's account (plugin-system phase 3). Created by the
@@ -544,31 +565,31 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'plugin_account',
     clients: { read: true, update: true, delete: true },
     table: 'plugin_accounts',
-    validate: (data, { origin, prev }) =>
+    validate: (data, { origin, prev, decides }) =>
       guardPluginAccount(
         data as Dto,
         prev as Dto | undefined,
-        isClientParticipant(origin)
+        decides && isClientParticipant(origin)
       ),
     onSaved: (d) => pluginAccountLifecycle.onSaved(d),
     onRemoving: (id) => pluginAccountLifecycle.onRemoving(id),
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('plugin_account', d.id),
   },
   {
     // A provider's app credentials in a project (e.g. a client id).
     rtype: 'plugin_app',
     clients: TAB_AUTHORED,
     table: 'plugin_apps',
-    validate: (data, { origin, prev }) => {
+    validate: (data, { origin, prev, decides }) => {
       const d = data as Dto;
       return guardPluginApp(
         d,
         appFieldsOf(String(d.provider ?? '')),
         prev as Dto | undefined,
-        isClientParticipant(origin)
+        decides && isClientParticipant(origin)
       );
     },
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('plugin_app', d.id),
   },
   {
     rtype: 'clip_playback',
@@ -598,7 +619,7 @@ const BINDINGS: RtypeBinding[] = [
     clients: TAB_AUTHORED,
     table: 'audio_settings',
     validate: (data) => guardAudioSettings(data as Dto),
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('audio_settings', d.id),
   },
   {
     // A project's files, written by the server only (assets/store.ts: the
@@ -617,7 +638,7 @@ const BINDINGS: RtypeBinding[] = [
     clients: TAB_AUTHORED,
     table: 'video_settings',
     validate: (data) => guardVideoSettings(data as Dto),
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('video_settings', d.id),
   },
   {
     // A project's themes and their looks (@vspark/shared/looks), edited by
@@ -625,13 +646,13 @@ const BINDINGS: RtypeBinding[] = [
     rtype: 'theme',
     clients: TAB_AUTHORED,
     table: 'themes',
-    persists: (d) => ownProject(d.projectId),
+    persists: (d) => homeHere('theme', d.id),
   },
   {
     rtype: 'look',
     clients: TAB_AUTHORED,
     table: 'looks',
-    persists: (d) => ownProject(d.projectId) && rowExists('themes', d.themeId),
+    persists: (d) => homeHere('look', d.id) && rowExists('themes', d.themeId),
   },
   {
     // A project of this install: name, description and the active switch
@@ -654,14 +675,11 @@ const BINDINGS: RtypeBinding[] = [
 ];
 
 /** A project as any writer may put it: a name, a description, the switch.
- *  A peer-owned project (a mounted scene's holder) is not writable here. */
+ *  `home` (its parent in the tree) is always this server's own peer id,
+ *  whatever the writer sent: every project document is this server's. */
 export function guardProject(d: Dto): Dto {
   const id = d.id;
   if (typeof id !== 'string' || !id) throw new Error('A project needs an id.');
-  const row = getDb()
-    .prepare('SELECT owner_peer_id FROM projects WHERE id = ?')
-    .get(id) as { owner_peer_id: string | null } | undefined;
-  if (row?.owner_peer_id) throw new Error('That project belongs to a peer.');
   const name = typeof d.name === 'string' ? d.name.trim().slice(0, 200) : '';
   if (!name) throw new Error('A project needs a name.');
   return {
@@ -671,6 +689,7 @@ export function guardProject(d: Dto): Dto {
       typeof d.description === 'string' ? d.description.slice(0, 2000) : '',
     active: d.active !== false,
     ...(typeof d.createdAt === 'string' ? { createdAt: d.createdAt } : {}),
+    home: getIdentity().peerId,
   };
 }
 
@@ -746,6 +765,9 @@ const removingBehaviorGraphs = new Set<string>();
 const applyingFromMesh = new Set<string>();
 
 let _peer: MeshPeer | null = null;
+/** The peer `homeHere` asks: set as soon as it exists, before the
+ *  collections are bound and the init steps write (`_peer` is set last). */
+let _homePeer: MeshPeer | null = null;
 let _transport: WsServerTransport | null = null;
 /** ICE servers for our tabs' direct links (STUN, and TURN with short-lived
  *  credentials from the rendezvous); sent in the welcome and on refresh. */
@@ -761,8 +783,7 @@ const COLLECTIONS = new Map<string, Collection<Dto>>();
 const TS_COLS = new Map<string, string | undefined>();
 
 /** Mirror one persisted row into the mesh replica with its row-derived
- *  (old) stamp — used after a legacy mount so the mirrored content can't
- *  out-stamp the author's live state and echo-clobber it. */
+ *  stamp, for rows written to SQLite directly (a project archive import). */
 export function mirrorIntoMesh(rtype: string, id: string): void {
   const col = COLLECTIONS.get(rtype);
   const b = BINDINGS.find((x) => x.rtype === rtype);
@@ -820,22 +841,150 @@ function clearTombstone(rtype: string, id: string): void {
     .run(rtype, id);
 }
 
-/** Grant this server's tabs `rights` on every document of `rtype`. A grant
- *  to the server's own id covers its participants (its tabs) and no one else;
- *  grants are a whitelist, so a type without one is unreachable from tabs. */
+// --- persisted caches ----------------------------------------------------------
+//
+// Decided (user, 2026-12-23): mounted caches persist, so a mounted scene can
+// be shown (streamed) while its author is offline. A cache still ends with
+// its share (withdrawn) or its last mount: the mesh then drops its documents,
+// and the tap deletes their rows. Generic: one `mesh_cache` row per cached
+// document, with its stamps, under the share it is cached in.
+
+/** The share a committed document of `rtype` is cached under, if it is a
+ *  cached document of another home (not ours, not a share document). On a
+ *  server, the mesh holds a cache only while a mount keeps its share
+ *  subscribed, so every such document is under a mounted share. */
+function cacheShareOf(rtype: string, id: string): string | undefined {
+  const peer = _homePeer;
+  if (!peer || rtype === SHARE_RTYPE || peer.isOwnHome(rtype, id)) return;
+  return shareOfDoc(peer, rtype, id)?.id;
+}
+
+function saveCached(col: Collection<Dto>, id: string, shareId: string): void {
+  const doc = col.replica.raw(id);
+  const v = col.replica.rootStamp(id);
+  if (doc === undefined || !v) return;
+  const paths = col.replica.pathStampsOf(id);
+  getDb()
+    .prepare(
+      `INSERT INTO mesh_cache (rtype, id, share_id, doc, meta)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(rtype, id) DO UPDATE SET
+         share_id = excluded.share_id, doc = excluded.doc, meta = excluded.meta`
+    )
+    .run(
+      col.rtype,
+      id,
+      shareId,
+      JSON.stringify(doc),
+      JSON.stringify(paths ? { v, paths } : { v })
+    );
+}
+
+function removeCached(rtype: string, id: string): void {
+  getDb()
+    .prepare('DELETE FROM mesh_cache WHERE rtype = ? AND id = ?')
+    .run(rtype, id);
+}
+
+function removeCacheOfShare(shareId: string): void {
+  getDb().prepare('DELETE FROM mesh_cache WHERE share_id = ?').run(shareId);
+}
+
+/** Boot: put the persisted caches back into the replica, as cached
+ *  documents with the stamps they had. After every binding has hydrated, so
+ *  the share documents place the shared roots under them and the mounts are
+ *  known; the rows of a share that is gone or has no mount left go. The
+ *  author's next complete snapshot brings the cache in line (phase 4 cache
+ *  rule). */
+function hydrateCaches(peer: MeshPeer): void {
+  const db = getDb();
+  const shareIds = (
+    db.prepare('SELECT DISTINCT share_id FROM mesh_cache').all() as {
+      share_id: string;
+    }[]
+  ).map((r) => r.share_id);
+  const shares = COLLECTIONS.get(SHARE_RTYPE);
+  let hydrated = 0;
+  for (const shareId of shareIds) {
+    if (!shares?.get(shareId) || !mountsOfShare(peer, shareId).length) {
+      removeCacheOfShare(shareId);
+      continue;
+    }
+    for (const row of db
+      .prepare(
+        'SELECT rtype, id, doc, meta FROM mesh_cache WHERE share_id = ? ORDER BY rowid'
+      )
+      .all(shareId) as {
+      rtype: string;
+      id: string;
+      doc: string;
+      meta: string;
+    }[]) {
+      const col = COLLECTIONS.get(row.rtype);
+      if (!col) {
+        removeCached(row.rtype, row.id);
+        continue;
+      }
+      try {
+        const meta = JSON.parse(row.meta) as {
+          v: HLC;
+          paths?: Record<string, HLC>;
+        };
+        col.put(JSON.parse(row.doc) as Dto, { v: meta.v, paths: meta.paths });
+        hydrated++;
+      } catch (e) {
+        console.warn(
+          `[mesh] cached ${row.rtype}:${row.id} not restored: ${(e as Error).message}`
+        );
+        removeCached(row.rtype, row.id);
+      }
+    }
+  }
+  if (hydrated) console.log(`[mesh] hydrated ${hydrated} cached document(s)`);
+}
+
+/** Grant this server's tabs `rights` on the documents of `types` in this
+ *  server's tree (rooted at its home). A grant to the server's own id covers
+ *  its participants (its tabs) and no one else; grants are a whitelist, so a
+ *  type without one is unreachable from tabs. The id is derived from the
+ *  rights (`tabs:<r|u|c|d letters>`), so granting a group again replaces it. */
 export function grantTabs(
   peer: MeshPeer,
-  rtype: string,
+  types: readonly string[],
   rights: TabRights
 ): string {
   return peer.grants.grant({
+    id: 'tabs:' + rightsKey(rights),
     grantee: peer.id,
-    entityRtype: rtype,
-    entityId: '*',
-    includeDescendants: false,
-    pathPrefix: '',
+    root: { rtype: 'home', id: peer.id },
+    types,
     rights,
   });
+}
+
+/** `rucd`-style letters for a set of rights, in that order. */
+function rightsKey(r: TabRights): string {
+  return (
+    (r.read ? 'r' : '') +
+    (r.update ? 'u' : '') +
+    (r.create ? 'c' : '') +
+    (r.delete ? 'd' : '')
+  );
+}
+
+/** One tab grant per distinct set of rights among the bindings. */
+function grantTabsForBindings(
+  peer: MeshPeer,
+  bindings: readonly RtypeBinding[]
+): void {
+  const groups = new Map<string, { rights: TabRights; types: string[] }>();
+  for (const b of bindings) {
+    const key = rightsKey(b.clients);
+    const g = groups.get(key) ?? { rights: b.clients, types: [] };
+    g.types.push(b.rtype);
+    groups.set(key, g);
+  }
+  for (const g of groups.values()) grantTabs(peer, g.types, g.rights);
 }
 
 /** Create + hydrate the backend mesh peer. Idempotent. */
@@ -856,6 +1005,28 @@ function blobCacheBytes(): number {
   return Number.isFinite(v) && v > 0 ? v : DEFAULT_BLOB_CACHE_BYTES;
 }
 
+/** The rows of one set this server decides are written as a unit: a
+ *  savepoint around its taps, rolled back when one of them throws (the mesh
+ *  then refuses the whole set). Savepoints, not BEGIN: sets nest (a tap's
+ *  own writes, e.g. the removeTree of a remove's dependents, join the set it
+ *  runs in), and a route may already hold a transaction. */
+let setDepth = 0;
+function commitSet(apply: () => void): void {
+  const sp = `mesh_set_${setDepth++}`;
+  const db = getDb();
+  db.exec(`SAVEPOINT ${sp}`);
+  try {
+    apply();
+    db.exec(`RELEASE ${sp}`);
+  } catch (e) {
+    db.exec(`ROLLBACK TO ${sp}`);
+    db.exec(`RELEASE ${sp}`);
+    throw e;
+  } finally {
+    setDepth--;
+  }
+}
+
 export function initBackendMesh(): MeshPeer {
   if (_peer) return _peer;
   const { peerId } = getIdentity();
@@ -873,27 +1044,29 @@ export function initBackendMesh(): MeshPeer {
   const peer = createMeshPeer({
     identity: { peerId },
     models: MODELS,
+    modelsVersion: MODELS_VERSION,
     transports: [_transport],
     // Blobs on disk, hashed with node:crypto (streaming blobs; project
     // export / import moves files of any size up to the 4 GiB default cap).
     blobStore: new DiskBlobStore(blobCacheDir(), blobCacheBytes()),
     hasher: nodeSha256,
+    commitSet,
   });
+  _homePeer = peer;
 
   for (const b of BINDINGS) bindCollection(peer, peerId, b);
+  hydrateCaches(peer);
+  // A grant to our own id covers our tabs and no one else: what they may do.
+  grantTabsForBindings(peer, BINDINGS);
   // Runtime state (graph-driven param overrides) lives on its own retained
   // channel rather than in BINDINGS: it never touches SQLite, so it has no
   // table, no resource and no persistence tap. Registered here rather than at
   // the call site so a mesh peer cannot exist without it — a missing runtime
   // collection is silent, and the overrides simply stop arriving.
   initMeshRuntime(peer);
-  relayCollaboratorCues(peer, (sceneId, author) => {
-    try {
-      return mountedProjectOf(sceneId, author);
-    } catch {
-      return null;
-    }
-  });
+  relayCollaboratorCues(peer, (sceneId, author) =>
+    mountProjectsOfShare(peer, shareIdFor(author, sceneId))
+  );
   initServerStatus(peer);
   initMeshPlugins(peer);
   initMeshPluginCatalog(peer);
@@ -903,6 +1076,7 @@ export function initBackendMesh(): MeshPeer {
   initMeshLibrary(peer);
   initMeshHotkeyCommands(peer);
   initRuntimeVariables(peer);
+  initMeshSpawns(peer);
   initAudioOutput(peer);
   initVideoOutput(peer);
   // The animation-clip asset follow-up re-points sourceFilePath through the
@@ -918,6 +1092,15 @@ export function getMeshPeer(): MeshPeer | null {
   return _peer;
 }
 
+/** A project document this server holds: one of its own (projects are
+ *  never shared; peer-owned project rows, migration 040, are gone since
+ *  076). */
+export function isHomeProject(id: unknown): boolean {
+  return (
+    typeof id === 'string' && COLLECTIONS.get('project')?.get(id) !== undefined
+  );
+}
+
 /** A bound document collection (for REST routes writing through the store). */
 export function getMeshCollection(rtype: string): Collection<Dto> | undefined {
   return COLLECTIONS.get(rtype);
@@ -929,6 +1112,7 @@ export function getMeshCollection(rtype: string): Collection<Dto> | undefined {
 export function resetBackendMesh(): void {
   _peer?.close();
   _peer = null;
+  _homePeer = null;
   _transport = null;
   COLLECTIONS.clear();
   resetMeshRuntime();
@@ -941,22 +1125,10 @@ export function resetBackendMesh(): void {
   resetMeshLibrary();
   resetMeshHotkeyCommands();
   resetRuntimeVariables();
+  resetMeshSpawns();
+  resetMeshCollab();
   resetAudioOutput();
   resetVideoOutput();
-}
-
-/** Epoch reset: forget deletion markers for the given ids — replica AND the
- *  persisted mesh_tombstones rows (so a restart can't resurrect them either).
- *  Used when a collab scene is (re-)mounted: the author's snapshot is the
- *  accepted baseline, so any deletions this server made to a detached copy of
- *  those ids must stop competing in LWW (they'd otherwise out-stamp the
- *  author's docs and delete the author's scene through the mutual sync). */
-export function purgeMeshTombstones(rtype: string, ids: string[]): void {
-  const col = COLLECTIONS.get(rtype);
-  for (const id of ids) {
-    col?.clearTombstone(id);
-    clearTombstone(rtype, id);
-  }
 }
 
 /** HTTP 'upgrade' branch for the /mesh path. */
@@ -974,47 +1146,107 @@ function bindCollection(
   b: RtypeBinding
 ): Collection<Dto> {
   const r = getResource(b.rtype);
-  const col = peer.collection<Dto>(b.rtype, { validate: b.validate });
-  // A grant to our own id covers our tabs and no one else: what they may do.
-  grantTabs(peer, b.rtype, b.clients);
+  // The mesh opens its own `share` collection itself; bindings of other
+  // types add their checks.
+  const col =
+    b.rtype === SHARE_RTYPE
+      ? peer.collection<Dto>(b.rtype)
+      : peer.collection<Dto>(b.rtype, { validate: b.validate });
   COLLECTIONS.set(b.rtype, col);
   if (!r?.load) return col;
 
   // Persistence tap: committed mesh state → SQLite, generically — then echo
   // through the legacy sync hub so this backend's own (legacy) tabs see the
   // change live. The guard keeps the bridge mirror from looping it back.
-  // Removes also persist their HLC tombstone so a restart can't resurrect
-  // entities deleted while a peer was offline.
-  // Foreign docs (a placed object's projection — §9 step D) skip all of it:
-  // they live in the replica only, fanned out to tabs over the mesh.
+  // Removes of what this server is the home of also persist their HLC
+  // tombstone so a restart can't resurrect entities deleted while a peer was
+  // offline; removes in a cache do not (`cached`).
+  // Cached docs (another home's subtree under a share we mount) are kept in
+  // mesh_cache instead of the binding's table (see cacheShareOf).
   col.onCommitted((c) => {
     const key = `${b.rtype}:${c.id}`;
+    // Side effects (the legacy echo, onSaved / onRemoved) wait until the set
+    // the write is in has committed: a set refused after this tap ran rolls
+    // its rows back, and leaves none of them behind. The echo guard is held
+    // again while they run.
+    const echoAfterCommit = (fn: () => void) =>
+      peer.afterCommit(() => {
+        applyingFromMesh.add(key);
+        try {
+          fn();
+        } finally {
+          applyingFromMesh.delete(key);
+        }
+      });
     applyingFromMesh.add(key);
     try {
-      if (c.op === 'remove') {
+      if (c.op === 'remove' && b.rtype === SHARE_RTYPE)
+        // Its cache goes with it (the mesh drops the documents too).
+        removeCacheOfShare(c.id);
+      if (c.op === 'remove' && c.tombstoneCleared) {
+        // Only a delete record was forgotten (a complete snapshot for its
+        // scope, or a drop): its row goes too.
+        clearTombstone(b.rtype, c.id);
+      } else if (c.op === 'remove' && c.dropped) {
+        // Dropped: this server stopped holding a cached document (an
+        // unsubscribe, a lost grant, a complete snapshot that lacked it, a
+        // drop from where it came from). The peer forgets the whole subtree
+        // itself, children first; the document lives on at its home, so no
+        // tombstone, and none left over from before.
+        b.onRemoving?.(c.id, true);
+        clearStatusOf(c.id);
+        removeCached(b.rtype, c.id);
+        if (b.persists && !rowExists(b.table, c.id)) return;
+        r.remove?.(c.id);
+        clearTombstone(b.rtype, c.id);
+        echoAfterCommit(() => {
+          sync.document.remove(b.rtype, c.id);
+          b.onRemoved?.(c.id);
+        });
+      } else if (c.op === 'remove') {
         b.onRemoving?.(c.id);
         // Dependents first, while their rows still exist: a node's behaviors,
         // effects, clips and graphs go through their collections (each with a
         // tombstone) instead of being cascade-deleted by the database, which
         // would leave their documents alive in every replica. A tab's delete
         // usually removed them already in the same undo action — then this is
-        // a no-op.
-        peer.removeTree(c.id);
+        // a no-op. Not for a share: what sits under it is the cached subtree
+        // of another home, which the mesh drops itself (removing it here
+        // would ask its home to delete it).
+        if (b.rtype !== SHARE_RTYPE) peer.removeTree(c.id);
         clearStatusOf(c.id);
+        if (c.cached) removeCached(b.rtype, c.id);
         if (b.persists && !rowExists(b.table, c.id)) return; // never persisted
         r.remove?.(c.id);
-        if (c.v) saveTombstone(b.rtype, c.id, c.v, c.ancestors);
-        sync.document.remove(b.rtype, c.id);
-        b.onRemoved?.(c.id);
+        // A lasting delete record only for what this server is the home
+        // of: a cache's tombstone stays in memory (it keeps LWW right
+        // against ops in flight) and goes with a restart or the next
+        // complete snapshot.
+        if (c.v && !c.cached) saveTombstone(b.rtype, c.id, c.v, c.ancestors);
+        echoAfterCommit(() => {
+          sync.document.remove(b.rtype, c.id);
+          b.onRemoved?.(c.id);
+        });
       } else if (c.doc) {
+        // A cached document of another home: kept in mesh_cache, never in
+        // the binding's table, and none of our side effects run for it.
+        const cacheShare = cacheShareOf(b.rtype, c.id);
+        if (cacheShare !== undefined) {
+          saveCached(col, c.id, cacheShare);
+          return;
+        }
         if (b.persists && !b.persists(c.doc)) return;
         const prev = b.withPrev ? r.load?.(c.id) : undefined;
         // Before persisting: a throw here nacks the write and restores the
         // pre-write state on the author.
+        b.beforeSave?.(c.doc);
         r.save?.(c.doc);
         clearTombstone(b.rtype, c.id);
-        sync.document.upsert(b.rtype, c.id);
-        b.onSaved?.(c.doc, prev);
+        const doc = c.doc;
+        echoAfterCommit(() => {
+          sync.document.upsert(b.rtype, c.id);
+          b.onSaved?.(doc, prev);
+        });
       }
     } finally {
       applyingFromMesh.delete(key);

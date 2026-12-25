@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { makeTestApp } from './helpers/testApp.js';
-import { getMeshCollection } from '../src/mesh/index.js';
+import { getMeshCollection, getMeshPeer } from '../src/mesh/index.js';
 import { getDb } from '../src/db/index.js';
 import { logicManager } from '../src/logic/manager.js';
 import { NormalizedPose, Quaternion } from '@vspark/shared/signal';
@@ -79,10 +79,7 @@ describe('logic collection', () => {
     ).toContain('g1');
   });
 
-  it('leaves a project-owned graph parentless', async () => {
-    // Deliberate: there is no `project` rtype in the mesh. Grants use
-    // entityRtype '*', so routing never consults this — the cost is only that
-    // project graphs cannot be subtree-scoped until such an rtype exists.
+  it('hangs a project-owned graph off its project', async () => {
     await getMeshCollection('logic')!.set('g1', '', {
       id: 'g1',
       ownerKind: 'project',
@@ -92,6 +89,7 @@ describe('logic collection', () => {
       descriptor: { nodes: [], edges: [] },
     }).ack;
     expect(getMeshCollection('logic')!.get('g1')).toBeDefined();
+    expect(getMeshPeer()!.parentIdOf('g1')).toBe(projectId);
     expect(
       getMeshCollection('logic')!
         .subtree(nodeId)

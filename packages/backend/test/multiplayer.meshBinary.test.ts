@@ -4,7 +4,7 @@
  * and a mesh blob fetched across it.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMeshPeer, type MeshPeer } from '@vspark/mesh';
+import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
 import { ServerMesh, type MeshSignaling } from '../src/multiplayer/mesh.js';
 import { ServerMeshTransport } from '../src/mesh/serverMeshTransport.js';
 
@@ -74,24 +74,23 @@ describe('ServerMesh binary frames', () => {
       transports: [new ServerMeshTransport(b)],
     });
     peers.push(pa, pb);
-    const aDocs = pa.collection<{ id: string; [k: string]: unknown }>('doc');
-    const bDocs = pb.collection<{ id: string; [k: string]: unknown }>('doc');
+    // Every doc hangs off A's home; A grants B read on them there.
+    const parent = () => ({ rtype: 'home', id: 'A' });
+    const aDocs = pa.collection<{ id: string; [k: string]: unknown }>('doc', {
+      parent,
+    });
+    const bDocs = pb.collection<{ id: string; [k: string]: unknown }>('doc', {
+      parent,
+    });
     pa.grants.grant({
       grantee: 'B',
-      entityRtype: 'doc',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
+      root: { rtype: 'home', id: 'A' },
+      types: ['doc'],
       rights: { read: true },
     });
     await a.connect('B');
     await waitFor(() => a.isConnected('B') && b.isConnected('A'));
-    await pb.subscribe({
-      entityRtype: 'doc',
-      entityId: '*',
-      includeDescendants: false,
-      pathPrefix: '',
-    });
+    await pb.subscribe({ types: ['doc'] });
     const bytes = new Uint8Array(300_000).map((_, i) => (i * 13) & 0xff);
     const ref = await pa.blobs.put(bytes, 'audio/wav');
     aDocs.create({ id: 'd1', audio: ref });

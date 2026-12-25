@@ -9,7 +9,7 @@
  * whose theme the project already has updates that theme in place — same
  * ids, so elements using its looks follow — instead of adding a second one.
  */
-import type { BlobRef } from '@vspark/mesh';
+import type { BlobRef } from '@fennsorenn/mesh';
 import {
   THEME_FILE_EXT,
   type Look,
@@ -22,7 +22,7 @@ import {
   upgradeThemeFile,
 } from '@vspark/shared/looks';
 import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { useEditorStore } from '../store/editorStore';
 import { collectionOf } from './docs';
 import { getMeshHandles, meshBatch } from './peer';

@@ -4,7 +4,8 @@
       "translate": "Verschieben",
       "rotate": "Drehen",
       "scale": "Skalieren"
-    }
+    },
+    "workLight": "Arbeitslicht: die Szene beim Bearbeiten gleichmäßig ausleuchten, auch wenn sie eigene Lichter hat"
   },
   "numericInputs": {
     "setKeyframe": "Keyframe am Abspielkopf setzen",
@@ -29,8 +30,18 @@
     },
     "rejected": "{{subject}} konnte nicht gespeichert werden – vom Server abgelehnt.",
     "rejectedWithReason": "{{subject}} konnte nicht gespeichert werden: {{reason}}",
-    "failed": "{{subject}} konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut."
+    "failed": "{{subject}} konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es erneut.",
+    "reason": {
+      "crossHome": "Diese Änderungen betreffen Dokumente verschiedener Server und wurden deshalb nicht übernommen.",
+      "authorityOffline": "Der Server, der darüber entscheidet, ist nicht erreichbar."
+    }
   },
   "mixed": "gemischt",
-  "mixedTitle": "Die ausgewählten Elemente haben hier unterschiedliche Werte."
+  "mixedTitle": "Die ausgewählten Elemente haben hier unterschiedliche Werte.",
+  "liveMark": {
+    "label": "Live",
+    "title": "Wird zur Laufzeit gesetzt (von einem Graphen oder auf einer gespawnten Kopie). Das Feld zeigt den gespeicherten Wert, der wieder gilt, sobald das aufhört.",
+    "on": "an",
+    "off": "aus"
+  }
 }

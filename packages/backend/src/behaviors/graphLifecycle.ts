@@ -36,7 +36,7 @@
  * created, unmodified graphs whose template output changed are regenerated,
  * modified ones are left alone.
  */
-import type { WriteHandle } from '@vspark/mesh';
+import type { WriteHandle } from '@fennsorenn/mesh';
 import { graphFingerprint } from '@vspark/shared/actions';
 import {
   toDescriptorDoc,

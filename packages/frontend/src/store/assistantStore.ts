@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { AssistantAttachment } from '@vspark/shared';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 
 /**
  * Standalone store for the in-app Assistant chat window (mirrors helpStore's

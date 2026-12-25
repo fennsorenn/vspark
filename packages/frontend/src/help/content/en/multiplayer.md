@@ -72,7 +72,9 @@ contact entirely (they'll need to pair again to reconnect).
 ## Connected members {#connected}
 
 Everyone you currently have a live link with appears under **Connected**. Expand
-a member's **Shared with you** section to see the objects they're offering you.
+a member's **Shared with you** section to see the objects and scenes they share
+with you. The list comes from what they shared with your server, so it is
+there as soon as they are connected and shows what they share now.
 
 ## Sharing objects {#sharing}
 
@@ -83,8 +85,11 @@ Sharing has two sides:
   check mark shows who it's currently shared with; click again to revoke. You can
   also right-click a **scene** row to share the whole scene the same way.
 - **Place a shared object** — open a connected member's **Shared with you** list
-  and hit **Place**. A 📡 **container** appears in your scene tree holding their
-  object; it follows their live edits. **Remove** takes it back out.
+  and hit **Place**. A 📡 **container** appears in your active scene holding
+  their object; it follows their live edits. **Remove** takes it back out.
+  Placing and removing are ordinary edits of your project: **Undo** reverses
+  them. Objects are placed in your own scenes: while a scene someone shares
+  with you is active, **Place** is not available.
 
 The placed item is an opaque **container** you own: you can move, rotate and
 position *it* (the shared object follows, since it lives inside), but its
@@ -102,6 +107,31 @@ too, open **Connections → Shared by you** and tick **Play this project's
 sounds for *name*** under the scene. It's off until you turn it on, and it's
 per person. They hear the sounds in the project where they mounted your scene,
 as long as you're connected.
+
+### Scenes shared with you {#mounted-scenes}
+
+A **scene** someone shares with you shows under their **Shared with you** list
+with a **Mount** button. Mounting adds a scene to your current project that
+shows theirs: what either of you changes inside it shows up on both sides. The
+scene's content stays the author's — your server keeps a copy while you have
+it mounted, and gets it from the author whenever they are reachable. You can
+mount the same scene more than once, for example in two projects.
+
+The chain icon next to a mounted scene shows its state: green while the
+author's server is linked to yours, red while it is not, and the tooltip says
+**no longer shared with you** once the author stopped sharing it.
+
+**Deleting a mounted scene only removes it from your project.** The author
+keeps their scene, and it stays in your **Shared with you** list, so you can
+mount it again. **Undo** of the delete puts the scene back in your project,
+together with your camera view layers of it in Compose. This works even while
+the author is offline: the content comes back once they are reachable.
+
+When the author stops sharing the scene, its content leaves your project: no
+local copy stays behind. The scene itself stays in your project, marked as no
+longer shared, until you delete it. While a scene is mounted, your server
+keeps its copy across restarts, so the scene shows its content even while the
+author is offline; their changes reach you once they are online again.
 
 ## Editing a shared object {#editing}
 
@@ -136,3 +166,16 @@ one that counts, so anything they decline is undone everywhere, including here.
 The message disappears on its own, or you can close it with the **×**. If one
 keeps coming back for the same edit, the refusal is repeating rather than the
 notice — check that you still have editing rights on that share.
+
+## Versions {#versions}
+
+vspark servers, and the pages they serve, only talk to each other when they run
+the same version. Anything else could misread what the other side sends, so
+instead of half-working they don't exchange anything at all.
+
+- **"This page is out of date"** means the page you have open and its vspark
+  server differ — usually vspark was updated while the page stayed open. Reload
+  the page; it then loads the server's current version.
+- **Collaborators** need the same vspark version too. If you and the person you
+  share with run different versions, your servers stay connected but share
+  nothing until one of you updates.

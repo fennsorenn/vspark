@@ -244,6 +244,35 @@ describe('MCP server', () => {
     expect(text(good)).not.toContain('_warnings');
   });
 
+  it('knows every transform field the renderer reads', async () => {
+    const proj = (await request(app).post('/api/projects').send({ name: 'P' }))
+      .body.data;
+    const scene = (
+      await request(app)
+        .post(`/api/projects/${proj.id}/scenes`)
+        .send({ name: 'Main' })
+    ).body.data;
+    const res = (await mcp.callTool({
+      name: 'create_scene_node',
+      arguments: {
+        sceneId: scene.id,
+        name: 'Box',
+        kind: 'prop',
+        components: {
+          transform: {
+            type: 'transform',
+            x: 1,
+            sy: 2,
+            opacity: 0.5,
+            castShadow: false,
+            receiveShadow: false,
+          },
+        },
+      },
+    })) as { content: { type: string; text?: string }[] };
+    expect(text(res)).not.toContain('_warnings');
+  });
+
   it('reports a tool error without throwing the protocol', async () => {
     const res = (await mcp.callTool({
       name: 'create_scene_node',

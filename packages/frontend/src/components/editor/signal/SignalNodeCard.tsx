@@ -3,18 +3,19 @@ import { commitBehaviorPatch } from '../../../mesh/behaviorWrites';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
-import type { PluginDoc } from '@vspark/shared/types';
+import type { PluginNameDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../../plugins/loader';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore, type Behavior } from '../../../store/editorStore';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
 import { SuggestionList } from '../actions/draftInputs';
 import { paramPathsFor, type ParamTargetKind } from '@vspark/shared/paramPaths';
+import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
 
 export interface SignalNodeData extends Record<string, unknown> {
   nodeId: string;
@@ -640,7 +641,7 @@ export function SignalNodeCard({
   const behaviorCol = useCollection<Behavior>('behavior');
   // A missing kind may belong to a plugin we (or a peer we share with) know
   // by name: say which one is needed.
-  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
+  const pluginDocs = useMeshAll(useCollection<PluginNameDoc>('plugin_name'));
   const neededPlugin = missing
     ? pluginForKind(pluginDocs, kind, i18n.resolvedLanguage)
     : undefined;
@@ -782,6 +783,13 @@ export function SignalNodeCard({
           </span>
         ))}
       </div>
+
+      {kindHasWarnings(kind) && (
+        <NodeWarnings
+          kind={kind}
+          data={{ config, portValues, connectedInputPorts }}
+        />
+      )}
 
       {/* Ports */}
       {maxPorts > 0 && (

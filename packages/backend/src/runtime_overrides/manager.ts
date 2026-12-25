@@ -29,28 +29,30 @@ import {
 export type RuntimeOverrideValue = number | string | boolean;
 
 export interface RuntimeOverrideSetOpts {
-  /** Also write the value through to SQLite via the injected persist hook.
-   *  When the persist hook is unset or throws, the in-bus override is kept
-   *  and the failure is logged — transient correctness wins over eventual
-   *  consistency for streaming overlays. */
+  /** Save the value instead: the injected persist hook writes it into the
+   *  entity's saved field, and any override on that path is dropped (the
+   *  saved value now is the value; an override equal to it would only hide
+   *  later edits of the field). When the hook is unset or throws — a spawned
+   *  copy has nothing saved — the value is set as an override as usual and
+   *  the failure is logged. */
   persist?: boolean;
 }
 
-/** Caller-provided persistence hook. Receives a value already coerced to the
- *  paramPath's declared scalar type. Implementations should map the
- *  (targetKind, targetId, paramPath) tuple onto whichever underlying field
- *  the path refers to and run the appropriate UPDATE. */
+/** Caller-provided persistence hook (runtime_overrides/persist.ts in the
+ *  server). Receives a value already coerced to the paramPath's declared
+ *  scalar type, writes it into the saved field the path stands for, and
+ *  throws when it can't. */
 export type RuntimePersistFn = (
   targetKind: ParamTargetKind,
   targetId: string,
   paramPath: string,
   value: RuntimeOverrideValue
-) => void | Promise<void>;
+) => void;
 
 export class RuntimeOverrideManager {
   private _persist: RuntimePersistFn | null = null;
-  /** targetId → sceneId, for targets with no row of their own (spawned tmp
-   *  entities). Kept only so `clear` can still find them — see registerTarget. */
+  /** targetId → sceneId, for targets with no row of their own (spawned
+   *  copies). Kept only so `clear` can still find them — see registerTarget. */
   private readonly _sceneByTarget = new Map<string, string>();
 
   init(persist?: RuntimePersistFn | null): void {
@@ -58,19 +60,18 @@ export class RuntimeOverrideManager {
   }
 
   /** Pre-register a (target → scene) mapping for an entity with no database
-   *  row. Used by SpawnManager for tmp entities. Safe to call repeatedly.
+   *  row. Used by SpawnManager for spawned copies. Safe to call repeatedly.
    *
-   *  A spawned entity is not a mesh document either, so its overrides get no
-   *  containment parent and reach tabs by rtype subscription rather than by
-   *  scene grant. That is the same reach they had over the old `/ws`
-   *  broadcast; only collab/share routing (which never carried tmp ids) is
-   *  narrower. */
+   *  An override on a copy names the spawn's id as its target; the containment
+   *  index keys by id across rtypes, so it hangs off the `spawn` document and,
+   *  through it, the source's scene — a collab grant on the scene carries it. */
   registerTarget(targetId: string, sceneId: string): void {
     this._sceneByTarget.set(targetId, sceneId);
   }
 
   /** Set or replace an override. Validates the path against the registry and
-   *  coerces the value; rejects silently (with a log) for unknown paths or
+   *  coerces the value (a Float is clamped into the path's `min`/`max`, for
+   *  the override and a persisted value alike); rejects silently (with a log) for unknown paths or
    *  uncoercible values. */
   set(
     targetKind: ParamTargetKind,
@@ -108,25 +109,25 @@ export class RuntimeOverrideManager {
     }
 
     const id = overrideKey(targetKind, targetId, paramPath);
+    if (opts.persist && this._persist) {
+      try {
+        this._persist(targetKind, targetId, paramPath, coerced);
+        const col = overrideCollection();
+        if (col?.get(id)) col.remove(id, { channel: RUNTIME_CHANNEL });
+        return;
+      } catch (err) {
+        console.error(
+          `[runtime-overrides] persist failed for ${targetKind}:${targetId}:${paramPath}; kept as an override:`,
+          (err as Error).message
+        );
+      }
+    }
     overrideCollection()?.set(
       id,
       '',
       { id, targetKind, targetId, paramPath, value: coerced },
       { channel: RUNTIME_CHANNEL }
     );
-
-    if (opts.persist && this._persist) {
-      // Persist asynchronously; never block the override or interrupt the
-      // broadcast. Failures keep the in-bus value (intentional).
-      void Promise.resolve()
-        .then(() => this._persist!(targetKind, targetId, paramPath, coerced))
-        .catch((err) => {
-          console.error(
-            `[runtime-overrides] persist failed for ${targetKind}:${targetId}:${paramPath}:`,
-            err
-          );
-        });
-    }
   }
 
   /** Clear a single override, or all overrides for a target when paramPath is

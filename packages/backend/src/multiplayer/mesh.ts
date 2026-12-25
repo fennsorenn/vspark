@@ -11,7 +11,7 @@
 import { RTCPeerConnection } from 'werift';
 import { EventEmitter } from 'events';
 import type { SyncEnvelope } from '@vspark/shared/sync';
-import { BinaryPacer } from '@vspark/mesh-transports/pacing';
+import { BinaryPacer } from '@fennsorenn/mesh-transports/pacing';
 
 export interface MeshSignaling {
   /** Relay an SDP/ICE blob to a peer (→ rendezvous `signal`). */

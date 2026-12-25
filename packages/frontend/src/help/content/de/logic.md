@@ -157,6 +157,35 @@ auslöst. Ein Auslöser kann sich nicht erneut selbst auslösen, solange er noch
 verarbeitet wird — Schleifen brechen also von selbst ab. Das Feld **name** schlägt
 die Auslösernamen vor, die im Projekt schon verwendet werden.
 
+## Kopien erzeugen {#spawn-clip}
+
+**Spawn Clip** zeigt eine Kopie des Elements, dem ein Track-Clip gehört — ein
+Szenenknoten oder eine Ebene — und spielt den Clip auf der Kopie ab; das
+Original bleibt, wie es ist. Löst du den Knoten mehrmals aus, entstehen mehrere
+Kopien, jede mit ihrem eigenen Durchlauf des Clips. Gedacht ist das für kurze,
+einmalige Momente: Eine Chatnachricht fliegt über den Bildschirm und
+verschwindet.
+
+Eine Kopie verschwindet, wenn:
+
+- der Clip sein Ende erreicht;
+- das **timeout** abläuft, falls du eines einstellst (in Sekunden; leer oder 0
+  heißt kein Zeitlimit). Mit Zeitlimit verschwindet die Kopie bei dem, was
+  zuerst kommt: dem Ende des Clips oder dem Zeitlimit;
+- du den Clip stoppst (die Stopp-Taste in der Zeitleiste oder ein Stopp von
+  außen, z. B. über die API);
+- das Projekt ausgeschaltet wird;
+- das Original, seine Szene oder der Clip gelöscht wird.
+
+Den Clip zu pausieren entfernt keine Kopien, ebenso wenig, wenn der Clip auf
+dem Original selbst sein Ende erreicht.
+
+Ein Clip in Schleife erreicht nie sein Ende, seine Kopie bleibt also, bis du
+den Clip stoppst oder das Projekt ausschaltest. Läuft der Clip in Schleife,
+stell ein Zeitlimit ein. Die Knotenkarte warnt dich, wenn ihr Clip in
+Schleife läuft und kein Zeitlimit gesetzt ist; ein Zeitlimit, das von einem
+anderen Knoten kommt, zählt als gesetzt.
+
 ## Lichter in Theme-Farben {#colour-lights}
 
 **Colour Set Colour** liefert eine Farbe aus dem Standard-Farbset deines
@@ -172,7 +201,18 @@ So färbst du ein Licht: Verbinde **changed** mit **fire** von **Set Object
 Property**, die Farbe mit **value**, das Licht mit **target**, und stelle als
 Eigenschaft `light.color` ein (`light.intensity` setzt die Helligkeit). Das
 Licht behält seine eigene gespeicherte Farbe; die Farbe der Automatisierung
-gilt, solange sie läuft.
+gilt, solange sie läuft. Mit **persist** wird die Farbe stattdessen im Licht
+gespeichert: Seine Einstellungen zeigen sie dann, und sie bleibt, wenn die
+Automatisierung endet. Jede Änderung ist dann eine gespeicherte Bearbeitung –
+lass es also aus bei Werten, die sich viele Male pro Sekunde ändern.
+
+### Live-Werte {#live-values}
+
+Was eine Automatisierung zur Laufzeit setzt – eine Position, eine Deckkraft,
+die Farbe eines Lichts –, ändert den gespeicherten Wert nicht. Das Feld in den
+Eigenschaften zeigt und bearbeitet weiter den gespeicherten Wert, und eine Zeile
+**Live** darunter zeigt den Wert, der gerade gilt. Endet die Automatisierung,
+gilt wieder der gespeicherte Wert.
 
 **Smooth** führt eine Zahl oder Farbe über **time** Sekunden an ihren
 Eingang heran, statt zu springen. Für ein weiches Überblenden feuerst du Set

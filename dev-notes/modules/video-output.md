@@ -81,7 +81,10 @@ seam for the on-air source.
   [Load gate](#load-gate-cap-only-after-load) below).
 - `components/frameBudget.tsx` — `setFrameCap(fps | null)`: a page-wide cap on
   the shared render loop; 0 means no frames. `frameResumes()` is a counter
-  bumped each time a cap is lifted (`setFrameCap(null)` after a cap). See
+  bumped each time a cap is lifted (`setFrameCap(null)` after a cap).
+  `frameCapped()` says whether a cap is set; shared canvas sources
+  (`lib/canvasSources.ts`, the 3D feed capture — see [data-channels.md](data-channels.md)) skip their redraws then, even
+  at an off-air fps above 0 (**Decided**, user, 2026-12-22, audit P#6). See
   [frontend.md § Render loop and frame budget](frontend.md#render-loop-and-frame-budget--componentsframebudgettsx).
 - Settings → **Video** tab (the first tab) — `components/editor/VideoPanel.tsx`:
   the on/off switch (`vs-video-off-air`), the fps input (`vs-video-off-air-fps`)

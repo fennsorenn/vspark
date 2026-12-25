@@ -59,8 +59,8 @@ import { ContextMenu, type ContextMenuItem } from '../editor/ContextMenu';
 import { useKindLabel, useLookName } from './LookPicker';
 import { LookCard } from './LookCard';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
-import type { PluginDoc } from '@vspark/shared/types';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
+import type { PluginNameDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../plugins/loader';
 import { DND_LOOK } from '../editor/dnd';
 
@@ -146,7 +146,7 @@ function useCollapsed(): [Set<string>, (key: string) => void] {
 function useSectionLabel(): (kind: string) => string {
   const kindLabel = useKindLabel();
   const { i18n } = useTranslation('looks');
-  const pluginDocs = useMeshAll(useCollection<PluginDoc>('plugin'));
+  const pluginDocs = useMeshAll(useCollection<PluginNameDoc>('plugin_name'));
   return (kind) => {
     const plugin = COMPOSITE_TYPES[kind]?.plugin;
     if (!plugin) return kindLabel(kind);

@@ -16,6 +16,17 @@ A preset payload (`format: 'vspark.preset.v2'`) is rooted at either a scene node
 Track clips carry their **event/marker lane** as well as scalar lanes/keyframes: `serialize.ts`'s `serializeClipEvents()` emits an `events` array per clip (each: `presetId`, `t`, `action`, `targetKind`, `targetPresetId` remapped through the same `realToPreset` map as lanes, `payload`); `deserialize.ts` premints event presetIds and carries the events into the clip document it commits (resolving `targetPresetId` via `resolveId`). See [track-clips.md](track-clips.md).
 - **Assets** — referenced files (avatar GLB, animation clip sources, etc.) are listed in an `assets[]` array. With `embedAssets: true` the file bytes are base64-inlined; without, only the SHA-256 hash + original path are recorded, and import attempts to match an existing asset by hash. See `presets/assets.ts`.
 
+`lightsFollowRotation: true` marks a scene-node payload written since directional and
+spot lights shine along their rotation (the serializer and the built-in helpers set
+it; the format stays `vspark.preset.v2`). A payload without it — a saved preset from
+before, an old preset file or clipboard text — has its unrotated directional and spot
+lights aimed where they used to shine as it is instantiated, through the parents it is
+placed under (`aimLegacyPresetLights` in `deserialize.ts`; rule in
+[scene-graph.md](scene-graph.md#light-aim)). A marker field was used rather than a
+format bump because of the "no v3" decision below; that decision was about multi-root
+presets, so a v3 for this was not ruled out by it — the marker was chosen as the
+smaller change.
+
 `exportedFrom: { projectId, rootSceneNodeId, rootId, rootIds? }` is audit-trail metadata and is **deliberately excluded from id substitution** (replacing the source rootId with a placeholder would be misleading; the field is never read on import). See `fd6e6cb`.
 
 ## Several roots in one preset

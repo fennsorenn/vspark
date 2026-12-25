@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { create } from 'zustand';
 import { renderHook } from '@testing-library/react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import type { ReactNode } from 'react';
 import { renderWithProviders, userEvent, act } from './helpers/render';
 import { testPeer } from './helpers/mesh';

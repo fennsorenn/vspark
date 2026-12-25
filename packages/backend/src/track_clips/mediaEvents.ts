@@ -12,6 +12,9 @@
  * Positions are worked out in the clip's raw time (seconds since its anchor,
  * not wrapped), so a looping clip's n-th pass over a marker is simply
  * `marker + n × duration`.
+ *
+ * A spawned copy runs its clip too (@vspark/shared/spawn): the spawn document is
+ * its transport, and a marker aimed at the spawn's source fires at the copy.
  */
 import { playheadAt, type ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import type {
@@ -19,7 +22,9 @@ import type {
   MediaCommand,
   MediaTargetKind,
 } from '@vspark/shared';
+import { retargetToSpawn, spawnPlayback } from '@vspark/shared/spawn';
 import { getMeshCollection } from '../mesh/index.js';
+import { spawnCollection } from '../mesh/spawns.js';
 import { mediaControlManager } from '../media_control/manager.js';
 
 /** An event marker as a clip document holds it. */
@@ -88,6 +93,8 @@ interface LaneState {
 const lanes = new Map<string, LaneState>();
 let timer: NodeJS.Timeout | null = null;
 
+type ClipDoc = { duration?: number; events?: Record<string, ClipMarker> };
+
 /** One pass over the playing clips: fire every marker crossed since the last
  *  pass. Returns how many fired (tests). */
 export function tickMediaEvents(now = Date.now()): number {
@@ -97,23 +104,50 @@ export function tickMediaEvents(now = Date.now()): number {
   let fired = 0;
   const seen = new Set<string>();
   for (const pb of playback.all() as unknown as ClipPlaybackDoc[]) {
-    if (pb.state !== 'playing' || pb.startEpoch == null) continue;
-    const clip = clips.get(pb.clipId) as
-      | { duration?: number; events?: Record<string, ClipMarker> }
-      | undefined;
-    const markers = Object.values(clip?.events ?? {});
-    if (!clip || markers.length === 0) continue;
+    const clip = clips.get(pb.clipId) as ClipDoc | undefined;
+    if (!clip) continue;
+    const n = runLane(pb.clipId, pb, clip, Object.values(clip.events ?? {}));
+    if (n === null) continue;
+    fired += n;
     seen.add(pb.clipId);
+  }
+  // Spawned copies: the spawn is the transport, the markers aim at the copy.
+  // An ended spawn still runs its last pass here (crossings stop at the clip's
+  // end); the lifecycle sweep removes it right after.
+  for (const sp of spawnCollection()?.all() ?? []) {
+    const clip = clips.get(sp.clip) as ClipDoc | undefined;
+    if (!clip) continue;
+    const markers = Object.values(clip.events ?? {}).map((m) =>
+      retargetToSpawn(m, sp)
+    );
+    const n = runLane(sp.id, spawnPlayback(sp), clip, markers);
+    if (n === null) continue;
+    fired += n;
+    seen.add(sp.id);
+  }
+  for (const id of [...lanes.keys()]) if (!seen.has(id)) lanes.delete(id);
+  return fired;
+
+  function runLane(
+    key: string,
+    pb: ClipPlaybackDoc,
+    clip: ClipDoc,
+    markers: ClipMarker[]
+  ): number | null {
+    // Nothing to run: its lane state is dropped below.
+    if (pb.state !== 'playing' || pb.startEpoch == null) return null;
+    if (markers.length === 0) return null;
     const cur = playheadAt(pb, now) ?? 0;
-    let lane = lanes.get(pb.clipId);
+    let lane = lanes.get(key);
     if (!lane || lane.anchor !== pb.startEpoch) {
       lane = {
         anchor: pb.startEpoch,
         prev: cur < FRESH_START_S ? -Number.EPSILON : cur,
       };
-      lanes.set(pb.clipId, lane);
+      lanes.set(key, lane);
     }
     const speed = pb.speed || 1;
+    let n = 0;
     for (const c of crossings(
       markers,
       lane.prev,
@@ -128,12 +162,11 @@ export function tickMediaEvents(now = Date.now()): number {
         markerCommand(c.marker),
         at
       );
-      fired++;
+      n++;
     }
     lane.prev = cur;
+    return n;
   }
-  for (const id of [...lanes.keys()]) if (!seen.has(id)) lanes.delete(id);
-  return fired;
 }
 
 /** Run the event lanes on an interval. A late tick only delays the write:

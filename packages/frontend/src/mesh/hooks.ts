@@ -1,6 +1,6 @@
 /**
  * The app's typed reads of the replica: one hook per document type, on the
- * generic `@vspark/mesh-react` hooks. The peer is provided before the first
+ * generic `@fennsorenn/mesh-react` hooks. The peer is provided before the first
  * render (`<MeshProvider>` in main.tsx), so every hook here reads a collection
  * that exists; scene nodes and compose layers have their own modules (./nodes,
  * ./compose), runtime state too (./runtime).
@@ -15,7 +15,7 @@ import {
   useMeshChildren,
   useMeshDoc,
   useMeshSelector,
-} from '@vspark/mesh-react';
+} from '@fennsorenn/mesh-react';
 import {
   useEditorStore,
   type AnimationClipMeta,

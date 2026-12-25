@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useProgress } from '@react-three/drei';
-import { useCollection, useMesh, useMeshDoc } from '@vspark/mesh-react';
+import { useCollection, useMesh, useMeshDoc } from '@fennsorenn/mesh-react';
 import { viewerPresenceId } from '@vspark/shared/audioOutput';
 import { videoRouteId, type VideoRouteDoc } from '@vspark/shared/videoOutput';
 import { setFrameCap } from '../components/frameBudget';

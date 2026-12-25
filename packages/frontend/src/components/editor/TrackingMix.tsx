@@ -20,7 +20,7 @@ import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TrackingMix } from '@vspark/shared';
 import { VRM_BONE_NAMES } from '@vspark/shared/signal';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import {
   ANIMATION_SOURCE,
   MIX_FACE_GROUPS,
@@ -141,23 +141,19 @@ const ALL_BONES = VRM_BONE_NAMES as readonly string[];
  *  setting) don't re-render the mixer. A behavior whose graph is missing
  *  publishes nothing until the server writes it. */
 function useBehaviorMixOutputs(): Record<string, MixOutputs> {
-  const key = useMeshSelector(
-    useCollection<RawLogic>('logic'),
-    '**',
-    (c) => {
-      const out: Record<string, MixOutputs> = {};
-      for (const g of c.all()) {
-        if (g.ownerKind !== 'behavior') continue;
-        const o = graphMixOutputs(
-          Object.values(g.descriptor?.nodes ?? {}).flatMap((n) =>
-            n ? [n.kind] : []
-          )
-        );
-        if (o.bones || o.blendshapes) out[g.ownerId] = o;
-      }
-      return JSON.stringify(out);
+  const key = useMeshSelector(useCollection<RawLogic>('logic'), '**', (c) => {
+    const out: Record<string, MixOutputs> = {};
+    for (const g of c.all()) {
+      if (g.ownerKind !== 'behavior') continue;
+      const o = graphMixOutputs(
+        Object.values(g.descriptor?.nodes ?? {}).flatMap((n) =>
+          n ? [n.kind] : []
+        )
+      );
+      if (o.bones || o.blendshapes) out[g.ownerId] = o;
     }
-  );
+    return JSON.stringify(out);
+  });
   return useMemo(() => JSON.parse(key) as Record<string, MixOutputs>, [key]);
 }
 
