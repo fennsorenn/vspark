@@ -111,11 +111,11 @@ The standalone repo's residency, history and sibling code stay in git history.
   redesign is merged into the mesh repo's `dev` (step 5), link the
   `vspark-redesign` worktree, not `~/projects/mesh`, which is still on the old `dev`.
   Undo with `pnpm install` (restores the lockfile's npm version).
-- Open: `@vspark/shared/sync` still holds its own copy of the mesh model (grants,
-  subscriptions, participant ids, HLC) next to vspark's legacy envelope bus;
-  `shared/containment.ts` and `shared/fracIndex.ts` are identical copies of the
-  package's. Whether app code imports these from `@fennsorenn/mesh` instead is
-  not decided.
+- **[decided]** (user, 2026-12-25) App code imports the mesh model from
+  `@fennsorenn/mesh` directly; `@vspark/shared/sync` keeps only the legacy
+  envelope bus, and `@vspark/shared` depends on the package. shared's copies of
+  `containment.ts` and `fracIndex.ts` are deleted (option (b); the alternative,
+  shared re-exporting the package, was not taken).
 
 ### Step 4: per-type lazy loading (standalone repo)
 

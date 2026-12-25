@@ -24,9 +24,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SharingManager } from '../src/multiplayer/sharing.js';
 import { BlobManager } from '../src/multiplayer/blobTransfer.js';
 import { MeshRouter } from '../src/sync/meshRouter.js';
+import type { Grant } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import type { MeshTransport } from '../src/multiplayer/transport.js';
-import type { Grant } from '@vspark/shared/sync';
 
 // ---------------------------------------------------------------------------
 // Fakes.
@@ -48,7 +48,10 @@ function makeTransport() {
 }
 
 function makeRouter(grants: Grant[] = []) {
-  return new MeshRouter(() => grants, () => false);
+  return new MeshRouter(
+    () => grants,
+    () => false
+  );
 }
 
 function makeBlobManager(transport: MeshTransport) {
@@ -89,13 +92,22 @@ describe('SharingManager subscribe / unsubscribe', () => {
   it('subscribe sends a _share_subscribe envelope to the peer', () => {
     const { sm, sent } = makeSm();
     sm.subscribe('peer-C', 'node-X');
-    expect(sent.some((s) => s.participant === 'peer-C' && s.env.rtype === '_share_subscribe')).toBe(true);
+    expect(
+      sent.some(
+        (s) => s.participant === 'peer-C' && s.env.rtype === '_share_subscribe'
+      )
+    ).toBe(true);
   });
 
   it('unsubscribe sends a _share_unsubscribe envelope to the peer', () => {
     const { sm, sent } = makeSm();
     sm.unsubscribe('peer-C', 'node-X');
-    expect(sent.some((s) => s.participant === 'peer-C' && s.env.rtype === '_share_unsubscribe')).toBe(true);
+    expect(
+      sent.some(
+        (s) =>
+          s.participant === 'peer-C' && s.env.rtype === '_share_unsubscribe'
+      )
+    ).toBe(true);
   });
 });
 
@@ -111,7 +123,9 @@ describe('SharingManager notifyUnshared', () => {
       (s) => s.participant === 'peer-D' && s.env.rtype === '_share_unshared'
     );
     expect(unsharedEnvs.length).toBeGreaterThan(0);
-    expect((unsharedEnvs[0].env.data as Record<string, unknown>).objectId).toBe('node-Y');
+    expect((unsharedEnvs[0].env.data as Record<string, unknown>).objectId).toBe(
+      'node-Y'
+    );
   });
 });
 
@@ -120,7 +134,7 @@ describe('SharingManager notifyUnshared', () => {
 // ---------------------------------------------------------------------------
 
 describe('SharingManager handleEnvelope ADVERTISE', () => {
-  it('ignores an older peer\'s advertise: nothing reaches the tabs', () => {
+  it("ignores an older peer's advertise: nothing reaches the tabs", () => {
     const { sm, broadcasts, sent } = makeSm();
     sm.handleEnvelope('peer-E', {
       rtype: '_share_advertise',
@@ -151,7 +165,10 @@ describe('SharingManager handleEnvelope UNSHARED', () => {
       transport,
       (k, p) => broadcasts.push({ kind: k, payload: p }),
       new BlobManager(transport),
-      new MeshRouter(() => [], () => false)
+      new MeshRouter(
+        () => [],
+        () => false
+      )
     );
 
     sm.handleEnvelope('peer-F', {
@@ -224,8 +241,15 @@ describe('SharingManager handleStreamFrame', () => {
 
   it('ignores frames without rtype _share_stream', () => {
     const { sm, broadcasts } = makeSm();
-    sm.handleStreamFrame('peer-K', { rtype: '_other', objectId: 'x', kind: 'y', payload: {} });
-    expect(broadcasts.filter((b) => b.kind === 'mp_shared_stream')).toHaveLength(0);
+    sm.handleStreamFrame('peer-K', {
+      rtype: '_other',
+      objectId: 'x',
+      kind: 'y',
+      payload: {},
+    });
+    expect(
+      broadcasts.filter((b) => b.kind === 'mp_shared_stream')
+    ).toHaveLength(0);
   });
 });
 

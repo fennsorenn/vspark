@@ -51,16 +51,16 @@ in its `src/`.
   The vspark-specific `scheduledAnimationClock` test moved out of the old mesh
   package to `packages/backend/test/mesh.scheduledAnimationClock.test.ts`.
 
-**Open question (descriptive, not decided):** `@vspark/shared/sync`
-(`packages/shared/src/sync.ts`) still holds its own copy of the mesh model
-types and functions (`HLC`, `Grant`, `GrantOffer`, `shareIdFor`, `grantAllows`,
-`granteeCandidates`, `grantNarrows`, `Subscription`, `subscriptionMatches`,
-`makeClientParticipantId`, `participantServer`, …) next to vspark's legacy
-envelope bus (`SyncEnvelope`, `SubscriptionHub`). `packages/shared/src/containment.ts`
-and `packages/shared/src/fracIndex.ts` are byte-identical to
-`@fennsorenn/mesh`'s `src/containment.ts` and `src/fracIndex.ts`. Whether vspark
-should import these from the package instead, and what is left of the legacy
-bus, is not settled.
+**The mesh model comes from the package only** (**Decided:** user,
+2026-12-25). vspark imports the mesh model (`HLC`, `compareHLC`, participant
+ids, `randomUUID`, addressing keys, `Grant` and the grant functions,
+`shareIdFor`, `Subscription`, `subscriptionMatches`, `ContainmentIndex`, the
+fractional-index helpers) from `@fennsorenn/mesh` directly. `@vspark/shared/sync`
+keeps only vspark's legacy envelope bus (`SyncEnvelope`, `SyncOp`,
+`ResourceClass`, `SYNC_MESSAGE_KIND`, `makeHlcClock`, `keyMatches`,
+`grantCoversSubscription`, `SubscriptionHub`); `@vspark/shared` depends on
+`@fennsorenn/mesh` for the types it builds on. shared's own copies of
+`containment.ts` and `fracIndex.ts` are deleted.
 
 ### Which plan is which
 
@@ -69,21 +69,21 @@ they are a chain, and only reading them in order makes the code legible. Each
 plan opens with a status blockquote (shipped / live / superseded); this table
 is the index into that chain:
 
-| Plan | What it is |
-|---|---|
-| [plans/permissioned-sync-mesh.md](../plans/permissioned-sync-mesh.md) | A **design-alignment** doc, not an execution plan. Its §4 is where the fractional-index ordering rule first appears — as semantics only; the phasing in §6 contains no slice that adopts it, which is why `fracIndex.ts` sat written, unit-tested and *unreachable* (missing from the `@vspark/shared` exports map, the frontend tsconfig paths, and the vite/vitest aliases) until migration 037. Do not read this plan as a record of what was built. |
-| [plans/mesh-sync-refactor.md](../plans/mesh-sync-refactor.md) | The plan that was actually **executed**. §8 defines the interface; the code cites §§8/9/10/11 by name. This is the spec. |
-| [plans/mesh-native-undo.md](../plans/mesh-native-undo.md) | Undo/redo as a peer primitive. |
-| [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer. |
-| [plans/mesh-store-surface.md](../plans/mesh-store-surface.md) | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a mesh-transports WebRTC transport (step 4, done). |
-| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md) | The redesign: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phases 0–6 are built; their generic parts are described in the mesh doc, vspark's parts below. |
-| [plans/mesh-standalone-switch.md](../plans/mesh-standalone-switch.md) | Moving vspark onto the standalone mesh repo and its published packages (step 3: linking a local checkout). |
+| Plan                                                                                                                                                      | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [plans/permissioned-sync-mesh.md](../plans/permissioned-sync-mesh.md)                                                                                     | A **design-alignment** doc, not an execution plan. Its §4 is where the fractional-index ordering rule first appears — as semantics only; the phasing in §6 contains no slice that adopts it, which is why `fracIndex.ts` sat written, unit-tested and _unreachable_ (missing from the `@vspark/shared` exports map, the frontend tsconfig paths, and the vite/vitest aliases) until migration 037. Do not read this plan as a record of what was built. |
+| [plans/mesh-sync-refactor.md](../plans/mesh-sync-refactor.md)                                                                                             | The plan that was actually **executed**. §8 defines the interface; the code cites §§8/9/10/11 by name. This is the spec.                                                                                                                                                                                                                                                                                                                                |
+| [plans/mesh-native-undo.md](../plans/mesh-native-undo.md)                                                                                                 | Undo/redo as a peer primitive.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [plans/mesh-drop-legacy-sync-and-undo.md](../plans/mesh-drop-legacy-sync-and-undo.md) → [plans/mesh-frontend-writes.md](../plans/mesh-frontend-writes.md) | Retiring the legacy envelope, then moving UI writes onto the tab peer.                                                                                                                                                                                                                                                                                                                                                                                  |
+| [plans/mesh-store-surface.md](../plans/mesh-store-surface.md)                                                                                             | The mesh as a store: models declared once (step 1), target-less subscriptions + grants (step 2), the replica as the frontend store (step 3, done), direct links as a mesh-transports WebRTC transport (step 4, done).                                                                                                                                                                                                                                   |
+| [plans/mesh-structure-review-notes.md](../plans/mesh-structure-review-notes.md) → [plans/mesh-home-tree.md](../plans/mesh-home-tree.md)                   | The redesign: the structure review (requirements, current shape, decisions) and the phased plan for homes as document-tree roots and other replicas as caches. Phases 0–6 are built; their generic parts are described in the mesh doc, vspark's parts below.                                                                                                                                                                                           |
+| [plans/mesh-standalone-switch.md](../plans/mesh-standalone-switch.md)                                                                                     | Moving vspark onto the standalone mesh repo and its published packages (step 3: linking a local checkout).                                                                                                                                                                                                                                                                                                                                              |
 
 **Comments claiming a legacy path is deliberate are debt, not design.** Several
 in this area ("kept on purpose", "low value", "smoothing-aware broadcast") turned
 out to describe what nobody got to, and two of them had gone actively wrong when
 the model underneath them changed. Judge a path by whether a mesh-native
-equivalent *exists and is wired* — read the collection registration and the
+equivalent _exists and is wired_ — read the collection registration and the
 read hooks (`frontend/src/mesh/`) — never by what a comment next to it asserts.
 
 ## Core principles
@@ -120,7 +120,7 @@ cache" (`MeshPeer.isOwnHome`, wrapped as `homeHere` in
 is this server, and a cached document is written to `mesh_cache`
 (`cacheShareOf`).
 
-*History:* migration 040 stored a mounted tree with its author's `project_id`
+_History:_ migration 040 stored a mounted tree with its author's `project_id`
 and gave the receiver a **peer-owned project row** (`projects.owner_peer_id`)
 so the foreign key held, with the share link in `collab_scenes`. Before that,
 mounting copied the author's tree into the receiver's project and rewrote
@@ -248,13 +248,13 @@ Who decides a committed write is the **home of the document's tree**
 In vspark's two-server collab case (A authors scene S in its project P, B mounts
 S, T is B's tab, TA is A's tab):
 
-| peer | walk from a node of S | decider |
-|---|---|---|
-| A | node → S → P → home A (held) | A itself |
-| TA | node → S → P → `home A` (not held, parent rtype `home`) | A |
-| B, T | node → S → share `share:A:S` (held; S placed under it locally) | A, the share's `home` |
-| B / T, a node of B's own | … → project → home B | B |
-| B / T, `vp:B#t` | → home `B#t` (a tab's home) | the tab `B#t` (on T: itself) |
+| peer                     | walk from a node of S                                          | decider                      |
+| ------------------------ | -------------------------------------------------------------- | ---------------------------- |
+| A                        | node → S → P → home A (held)                                   | A itself                     |
+| TA                       | node → S → P → `home A` (not held, parent rtype `home`)        | A                            |
+| B, T                     | node → S → share `share:A:S` (held; S placed under it locally) | A, the share's `home`        |
+| B / T, a node of B's own | … → project → home B                                           | B                            |
+| B / T, `vp:B#t`          | → home `B#t` (a tab's home)                                    | the tab `B#t` (on T: itself) |
 
 Backend test: `packages/backend/test/mesh.homeDecides.test.ts`.
 
@@ -281,20 +281,20 @@ with `home`) under the writer's home; 5 when phase 5 added `mountOf` to
 `scene_node`; 4 when phase 4 dropped the `presence` flag; test
 `packages/shared/test/models.parents.test.ts`):
 
-| under | types |
-|---|---|
-| its home | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); writer-tree patches: a `spawn` or a scoped `data_field` that carries `home` (`home` is checked first, see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
-| its project | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import) |
-| an entity | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks |
-| its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts) |
-| nothing | `home` (the root), and `node_stream`: a frame keyed by its subject node's id and routed through that node's entry, so a parent of its own would collide with the node (open question in the plan) |
+| under                        | types                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| its home                     | `project` (`home`), `plugin` and `plugin_name` (`server`), `plugin_catalog`, `plugin_status`, `plugin_command`, `hotkey_command` (`home`, the server's peer id; a tab sets it on its commands to its own server); `data_field` with global scope and `server_status` without `of` (`home`, fallbacks); writer-tree patches: a `spawn` or a scoped `data_field` that carries `home` (`home` is checked first, see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)); `project_archive` importing a project file (`home`, fallback); `viewer_presence` (the page's home, from its id `vp:<address>`, `viewerPresenceHome`) |
+| its project                  | scene roots (`scene_node` whose `rootSceneNodeId` is its own id) and compose scenes (`compose_layer` roots), `action`, `logic` with `ownerKind: 'project'`, `variable`, `runtime_variable`, `emotion_profile`, `plugin_account`, `plugin_app`, `audio_settings`, `video_settings`, `audio_route`, `video_route`, `asset_file`, `theme`, project-wide `sound_cue`, `obs_command`, `theme_file`, `library_command`, `project_archive` (export / asset pack import)                                                                                                                                                                                     |
+| an entity                    | nodes, behaviors, effects, clips, graphs, playback, runtime overrides, spawns, scene-scoped data fields and sound cues, statuses with `of`, looks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| its holder's home (built in) | `share`, see [Shares and mounts](#shares-and-mounts)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| nothing                      | `home` (the root), and `node_stream`: a frame keyed by its subject node's id and routed through that node's entry, so a parent of its own would collide with the node (open question in the plan)                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 Design point 4 (**decided**, user): routes and project commands under the
 project; `plugin_command` and `hotkey_command` under the server home —
 commands sit in the tree of the peer that receives them. The other rows follow
 the review notes' table, also accepted by the user.
 
-**How a project names its home** (*inferred*, no migration): the value is
+**How a project names its home** (_inferred_, no migration): the value is
 derived, not stored. Only this server's own projects are documents, so the
 project resource's `load` (`backend/src/sync/resources.ts`) sets `home` to this
 server's peer id, and `guardProject` (`backend/src/mesh/index.ts`) sets it on
@@ -359,7 +359,7 @@ documents of other homes. The full rule set and how it is built are in the mesh
 doc,
 [Caches follow their subscriptions](https://github.com/fennsorenn/mesh/blob/feature/vspark-redesign/dev-notes/modules/mesh.md#caches-follow-their-subscriptions).
 
-*History:* this replaced "Resubscribe drops runtime documents" (**Decided**,
+_History:_ this replaced "Resubscribe drops runtime documents" (**Decided**,
 user, 2026-12-22, audit round 2, P#2 "stale copies after a server restart",
 option A). The goal of that decision still holds and is met by the cache rule:
 after a server restart an open tab keeps no stale runtime state, because the
@@ -378,20 +378,20 @@ After a server restart the behaviour is the same for each row: the restarted
 server is the home of this state, its snapshot is complete, and what it no
 longer holds goes. Rows marked **watch** have a visible effect worth checking:
 
-| rtype | written by | after the server restarts, an open tab… | right? |
-|---|---|---|---|
-| `spawn` | server graphs (`spawn_clip`) | stops drawing the old copies | yes, the target case |
-| *writer-tree patches: a `spawn` of a mounted scene's clip (with the `runtime_override`s and `media_playback` written on its copy, which hang off the spawn) and a `data_field` scoped to a mounted node or layer* | the mounting server's own graphs (project logic, its own scenes, actions) addressing mounted content | when the **author** restarts, nothing changes: the patches are in the mounting server's home, which the author never held; when the **mounting server** restarts, its tabs drop them (its snapshot is complete for its home) | yes — the only runtime state written about another home's documents. A mounting server writes no `server_status` there (behaviors of a mounted scene run at its author: `projects/activeSql.ts` reads SQLite rows, and cached documents live in `mesh_cache`) and no `runtime_override` on a mounted real node (refused, see [runtime-overrides.md](runtime-overrides.md)) |
-| `runtime_override` | server graphs | shows the saved values until graphs override again | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source |
-| `data_field` | server graphs | loses the published fields until republished | yes — **watch**: feed templates/widgets show their empty state until the graph fires again |
-| `server_status` | server producers | loses statuses until producers publish again (capabilities come at boot) | yes; statuses of things that no longer run go away |
-| `runtime_variable` | server graphs, tab controls (Start / Pause, goal) | loses short-lived variables the server lost; a tab write after the resubscribe went out is kept | yes — **watch**: timers/counts read their defaults |
-| `viewer_presence` | each page, in its own home | keeps its own (its home); other pages' presence comes back from their snapshots as they re-link to the new server | yes; pages closed during the restart don't come back |
-| `audio_route` | server | loses the route until the new server publishes one | yes — **watch**: with no route every page plays everything (`audio/output.ts` `outputFor`), so audio may double briefly if the route comes later than the snapshot |
-| `video_route` | server | loses the route until republished | yes; no route means no off-air cap (full rate) |
-| `plugin` | server (per loaded plugin) | loses plugin docs until the server loads its plugins again | yes; the editor loader is idempotent per version, so kinds aren't re-registered. **watch**: plugin help/locales/status may blink |
-| `plugin_catalog` | server | loses the Plugins tab rows until republished | yes |
-| `plugin_status` | plugins (server) | loses field statuses (download progress) | yes |
+| rtype                                                                                                                                                                                                             | written by                                                                                           | after the server restarts, an open tab…                                                                                                                                                                                      | right?                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spawn`                                                                                                                                                                                                           | server graphs (`spawn_clip`)                                                                         | stops drawing the old copies                                                                                                                                                                                                 | yes, the target case                                                                                                                                                                                                                                                                                                                                                       |
+| _writer-tree patches: a `spawn` of a mounted scene's clip (with the `runtime_override`s and `media_playback` written on its copy, which hang off the spawn) and a `data_field` scoped to a mounted node or layer_ | the mounting server's own graphs (project logic, its own scenes, actions) addressing mounted content | when the **author** restarts, nothing changes: the patches are in the mounting server's home, which the author never held; when the **mounting server** restarts, its tabs drop them (its snapshot is complete for its home) | yes — the only runtime state written about another home's documents. A mounting server writes no `server_status` there (behaviors of a mounted scene run at its author: `projects/activeSql.ts` reads SQLite rows, and cached documents live in `mesh_cache`) and no `runtime_override` on a mounted real node (refused, see [runtime-overrides.md](runtime-overrides.md)) |
+| `runtime_override`                                                                                                                                                                                                | server graphs                                                                                        | shows the saved values until graphs override again                                                                                                                                                                           | yes — **watch**: an element a one-shot graph hid/moved before the restart shows its saved state on an OBS source                                                                                                                                                                                                                                                           |
+| `data_field`                                                                                                                                                                                                      | server graphs                                                                                        | loses the published fields until republished                                                                                                                                                                                 | yes — **watch**: feed templates/widgets show their empty state until the graph fires again                                                                                                                                                                                                                                                                                 |
+| `server_status`                                                                                                                                                                                                   | server producers                                                                                     | loses statuses until producers publish again (capabilities come at boot)                                                                                                                                                     | yes; statuses of things that no longer run go away                                                                                                                                                                                                                                                                                                                         |
+| `runtime_variable`                                                                                                                                                                                                | server graphs, tab controls (Start / Pause, goal)                                                    | loses short-lived variables the server lost; a tab write after the resubscribe went out is kept                                                                                                                              | yes — **watch**: timers/counts read their defaults                                                                                                                                                                                                                                                                                                                         |
+| `viewer_presence`                                                                                                                                                                                                 | each page, in its own home                                                                           | keeps its own (its home); other pages' presence comes back from their snapshots as they re-link to the new server                                                                                                            | yes; pages closed during the restart don't come back                                                                                                                                                                                                                                                                                                                       |
+| `audio_route`                                                                                                                                                                                                     | server                                                                                               | loses the route until the new server publishes one                                                                                                                                                                           | yes — **watch**: with no route every page plays everything (`audio/output.ts` `outputFor`), so audio may double briefly if the route comes later than the snapshot                                                                                                                                                                                                         |
+| `video_route`                                                                                                                                                                                                     | server                                                                                               | loses the route until republished                                                                                                                                                                                            | yes; no route means no off-air cap (full rate)                                                                                                                                                                                                                                                                                                                             |
+| `plugin`                                                                                                                                                                                                          | server (per loaded plugin)                                                                           | loses plugin docs until the server loads its plugins again                                                                                                                                                                   | yes; the editor loader is idempotent per version, so kinds aren't re-registered. **watch**: plugin help/locales/status may blink                                                                                                                                                                                                                                           |
+| `plugin_catalog`                                                                                                                                                                                                  | server                                                                                               | loses the Plugins tab rows until republished                                                                                                                                                                                 | yes                                                                                                                                                                                                                                                                                                                                                                        |
+| `plugin_status`                                                                                                                                                                                                   | plugins (server)                                                                                     | loses field statuses (download progress)                                                                                                                                                                                     | yes                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Runtime patches in the writer's tree
 
@@ -403,7 +403,7 @@ touch them. The author no longer sees a collaborator's patches (**Decided for
 now, flagged for review**, user, 2026-12-23). The mesh itself has no special
 case for this; it is vspark's model declarations and managers.
 
-How it is built (*inferred*, the spec's choices, refinable):
+How it is built (_inferred_, the spec's choices, refinable):
 
 - **Parent.** A patch carries `home` = the writer's peer id, and its model's
   parent is `either(homeOf('home'), …)` with `home` checked first (`spawn` and
@@ -423,7 +423,7 @@ How it is built (*inferred*, the spec's choices, refinable):
   `mesh/spawns.ts`); no new grant.
 - **Cleanup** is the owning manager's: when the target leaves the writer's
   replica, the collection's `onCommitted` reports `op: 'remove'` (`dropped:
-  true` for a forget) and the manager ends its patches of that target
+true` for a forget) and the manager ends its patches of that target
   (`SpawnManager` for `source` / `sceneId` / `clip`; `DataChannelManager` for
   `scope`).
 - **Precedence.** On the writer's side a data-field patch overrides the
@@ -480,7 +480,7 @@ concept — a version message on link setup carrying the package's
   `@fennsorenn/mesh` (`src/wire.ts`) and changes with the package, not with an
   app type.
 - **Stale tab.** `frontend/src/mesh/staleTab.tsx` `watchStaleTab(peer,
-  serverPeerId)`, started in `main.tsx` right after `initMeshPeer`: when the
+serverPeerId)`, started in `main.tsx` right after `initMeshPeer`: when the
   tab's own server is in `MeshStatus.incompatible`, a full-page "This page is
   out of date" notice with a Reload button (`vs-stale-tab-reload`) and a help
   link (`vs-stale-tab-help`, `/docs/multiplayer#versions`) renders in its own
@@ -515,7 +515,7 @@ vspark's side:
 - **Path reporting.** The backend exposes `MeshStatus.direct` as
   `GET /api/mesh/status` → `{peers, direct}`, which
   `e2e/tests-mp/collab.spec.ts` uses to assert the direct path.
-- *History:* before step 4 this was `DirectTransport` in
+- _History:_ before step 4 this was `DirectTransport` in
   `frontend/src/mesh/directTransport.ts`, carried as mesh frames inside the
   legacy `clientMesh.ts`. `clientMesh.ts` now carries only object-share and
   blob envelopes until mesh-sole-channel W7, so a tab pair holds two WebRTC
@@ -553,7 +553,7 @@ Plan: [mesh-home-tree.md](../plans/mesh-home-tree.md) phase 2. Backend test:
   deleting the scene (**Decided**, user, 2026-12-22, audit P#1).
 - **Object shares** (`mesh/shares.ts`): the owner mirrors each stored share as a
   grant rooted at the shared object. "Everyone connected" stores a `'*'` grantee
-  (`addShare(…, '*')`). *Inferred* (open question for the user): phase 2 keeps
+  (`addShare(…, '*')`). _Inferred_ (open question for the user): phase 2 keeps
   `'*'` as it was; whether it stays, or becomes per-contact grants, is not
   decided.
 - Both collab and object-share grants carry `offer: { name, kind }` (see
@@ -567,7 +567,7 @@ the server next to its `plugin` document.
 `mesh_tombstones.ancestors` (migration 042) and rehydrated via
 `putTombstone(id, v, ancestors)`. A tombstone without a chain (written before
 migration 042), or with a chain written before phase 1, matches only grants
-rooted at or below an id the chain holds (*inferred*, no backfill).
+rooted at or below an id the chain holds (_inferred_, no backfill).
 
 ### Blobs
 
@@ -638,7 +638,7 @@ Design: [plans/mesh-native-undo.md](../plans/mesh-native-undo.md).
   **Decided** (user, 2026-12-17): a custom undo step in mesh rather than
   tab-authored asset docs.
 
-**Who authors decides who can undo.** Undo logs on the peer that *authors* the
+**Who authors decides who can undo.** Undo logs on the peer that _authors_ the
 committed write, and nowhere else. A UI write that travels over REST is authored
 by the **server** peer — it lands on the backend's process-global stack (shared
 across every tab) and on nobody's tab stack, so the user cannot undo it. This is
@@ -646,16 +646,16 @@ the single reason the write migration matters beyond tidiness.
 
 Current state, per rtype:
 
-| rtype | UI write path | Undoable in the tab |
-|---|---|---|
-| `scene_node` | tab peer (`frontend/src/mesh/writes.ts`) | yes |
-| `compose_layer` | tab peer (`frontend/src/mesh/layerWrites.ts`) | yes |
-| `behavior` | tab peer (`frontend/src/mesh/behaviorWrites.ts`) | yes |
-| `camera_effect` | tab peer (`frontend/src/mesh/effectWrites.ts`) | yes |
-| `track_clip` | tab peer (`frontend/src/mesh/clipWrites.ts`, per element) | yes |
-| `logic` | tab peer (`frontend/src/mesh/logicWrites.ts`) | yes |
-| `clip_playback` | tab peer (`frontend/src/mesh/playbackWrites.ts`), `undo: false` | no — deliberately; transport is a view action, not a document edit |
-| `project` | tab peer (`frontend/src/mesh/projects.ts`), `undo: false` | no — **Decided** (user, 2026-12-14): not an edit inside a project, and the undo stack spans pages ([projects.md](projects.md)) |
+| rtype           | UI write path                                                   | Undoable in the tab                                                                                                            |
+| --------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `scene_node`    | tab peer (`frontend/src/mesh/writes.ts`)                        | yes                                                                                                                            |
+| `compose_layer` | tab peer (`frontend/src/mesh/layerWrites.ts`)                   | yes                                                                                                                            |
+| `behavior`      | tab peer (`frontend/src/mesh/behaviorWrites.ts`)                | yes                                                                                                                            |
+| `camera_effect` | tab peer (`frontend/src/mesh/effectWrites.ts`)                  | yes                                                                                                                            |
+| `track_clip`    | tab peer (`frontend/src/mesh/clipWrites.ts`, per element)       | yes                                                                                                                            |
+| `logic`         | tab peer (`frontend/src/mesh/logicWrites.ts`)                   | yes                                                                                                                            |
+| `clip_playback` | tab peer (`frontend/src/mesh/playbackWrites.ts`), `undo: false` | no — deliberately; transport is a view action, not a document edit                                                             |
+| `project`       | tab peer (`frontend/src/mesh/projects.ts`), `undo: false`       | no — **Decided** (user, 2026-12-14): not an edit inside a project, and the undo stack spans pages ([projects.md](projects.md)) |
 
 Tab writes are mesh-only: the REST fallback ladder that used to live in
 `writes.ts` is gone (mesh-store-surface step 3). A write while offline or
@@ -713,7 +713,7 @@ close code **4401**) is part of `@fennsorenn/mesh-transports`
   both, defaulting to the local network. Note the behaviour change: a list in
   `VSPARK_ALLOW_LAN` now restricts who may connect (before, any value let
   every address connect); `any` gives the old reach. `GET
-  /api/mesh/pairing-code` answers this machine (`isThisMachine`: loopback or
+/api/mesh/pairing-code` answers this machine (`isThisMachine`: loopback or
   an own address, independent of the settings) only. The code is six digits,
   single-use, rotates after five wrong guesses, and is printed to the server
   log at start and on every rotation. `browserAddress` reads `X-Forwarded-For`
@@ -738,9 +738,9 @@ mechanics (overlays, the root-overlay trap): mesh doc,
 In vspark, `frontend/src/previewSmoother.ts` (`startPreviewSmoothing`, started
 from `main.tsx`) routes an `op === 'ephemeral'` change from another peer into
 the tween (`smoothComposeLayer`, `applyNodePreview`), while a retained op is
-model state and the read hooks show it straight from the replica. *(Before
+model state and the read hooks show it straight from the replica. _(Before
 mesh-store-surface step 3 this split lived in the store feeder,
-`sync/meshStoreFeeder.ts`, now deleted.)*
+`sync/meshStoreFeeder.ts`, now deleted.)_
 
 - **A cold page load cannot animate.** Snapshots only carry retained channels,
   so nothing arriving at mount can be mistaken for a gesture.
@@ -856,6 +856,7 @@ measured yet. Test: `packages/backend/test/mesh.projectTree.test.ts`.
 Location: `packages/backend/src/mesh/index.ts` (`initBackendMesh`).
 
 **Collection definitions (BINDINGS)**, among them:
+
 - `scene_node` (parent: owning scene)
 - `behavior` (parent: owning node)
 - `camera_effect` (parent: owning scene)
@@ -888,7 +889,7 @@ shares back after every binding has hydrated, as cached documents
 (`Collection.put(doc, { v, paths })` restores the field stamps); rows of a share
 that is gone or unmounted are deleted then. A dropped cached document runs
 `onRemoving(id, true)`, so the `scene_node` binding keeps our camera views of a
-dropped camera (*inferred*). A mount is an ordinary `scene_node` row of this
+dropped camera (_inferred_). A mount is an ordinary `scene_node` row of this
 server's project. See [Shares and mounts](#shares-and-mounts) and
 [multiplayer.md](multiplayer.md#deleting-a-collab-scene). Tests:
 `mesh.mounts.test.ts`, `mesh.shares.test.ts`.
@@ -935,7 +936,7 @@ token — see [Tab authentication](#tab-authentication).
 ### The replica is the store
 
 Done in step 3 of [plans/mesh-store-surface.md](../plans/mesh-store-surface.md).
-The tab's replica *is* the document store: there is no mirror. The store feeder
+The tab's replica _is_ the document store: there is no mirror. The store feeder
 (`sync/meshStoreFeeder.ts`) is deleted, and `editorStore` no longer holds the
 synced slices (nodes, scenes, behaviors, camera effects, compose layers/scenes,
 track clips, logic, clip playback, schedules, animation clips, statuses,
@@ -949,11 +950,11 @@ generic `@fennsorenn/mesh-react` hooks (`useCollection`, `useMeshDoc`,
 handlers); elsewhere non-React code reads through `mesh/docs.ts`
 (`collectionOf` / `readDoc`):
 
-| Module | Reads |
-|---|---|
-| `mesh/hooks.ts` | behaviors (`useNodeBehaviors`, `useAllBehaviors`), camera effects, `useComposeLayer`, clip playback, animation clips, schedules, logic records, track clips (+ the `logicRecordOf` / `trackClipRecordOf` doc→record mappers), tracking statuses; re-exports `useSceneNode` |
-| `mesh/compose.ts` | `useComposeLayers` / `useComposeScenes` / `useComposeAll` + `composeLayersNow` / `composeScenesNow` / `composeAllNow` / `composeDocNow` |
-| `mesh/nodes.ts` | `useSceneNodes` / `useScenes` / `useSceneNode` + `sceneNodesNow` / `scenesNow` / `sceneNodeNow` |
+| Module            | Reads                                                                                                                                                                                                                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mesh/hooks.ts`   | behaviors (`useNodeBehaviors`, `useAllBehaviors`), camera effects, `useComposeLayer`, clip playback, animation clips, schedules, logic records, track clips (+ the `logicRecordOf` / `trackClipRecordOf` doc→record mappers), tracking statuses; re-exports `useSceneNode`                |
+| `mesh/compose.ts` | `useComposeLayers` / `useComposeScenes` / `useComposeAll` + `composeLayersNow` / `composeScenesNow` / `composeAllNow` / `composeDocNow`                                                                                                                                                   |
+| `mesh/nodes.ts`   | `useSceneNodes` / `useScenes` / `useSceneNode` + `sceneNodesNow` / `scenesNow` / `sceneNodeNow`                                                                                                                                                                                           |
 | `mesh/runtime.ts` | `useRuntimeOverrides`, `useVisibleOverrides(kind)` / `useSceneNodeVisibleOverrides` + `visibleOverrideNow(kind, id)` (graph-driven `visible`, see [runtime-overrides.md](runtime-overrides.md#visibility)), `useDataFields`, `useServerStatus` / `useServerStatuses` (+ `withLiveStatus`) |
 
 `useMeshSelector(collection, selector, compute, opts?)`: a hook whose `compute`
@@ -1048,7 +1049,7 @@ Two failures worth knowing in advance, because neither announces itself:
    `packages/backend/src/db/index.ts` (import + list entry). Easy to miss: the
    generated mirror existing is not the same as it running.
 3. **Resource descriptor** — `defineResource({ rtype, cls: 'document', load,
-   save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
+save, remove })` in `packages/backend/src/sync/resources.ts`. This is where
    row ⇄ DTO mapping lives (snake_case ⇄ camelCase). Persistence, hydration and
    tombstone rehydration are all driven from it; `bindCollection` returns early
    without one, leaving a replicate-only collection.
@@ -1135,15 +1136,15 @@ load-bearing:
 Collections on it, parented to the entity they describe (where there is one) so
 existing scene-subtree grants route them cross-type:
 
-| rtype | key | notes |
-|---|---|---|
-| `runtime_override` | `${targetKind}:${targetId}:${paramPath}` | one document per overridden path, so two graphs overriding different params of one node cannot clobber each other; a clear is a `remove` |
-| `data_field` | `${scope}:${field}` | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id). A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` with `home` set, under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
-| `server_status` | `${kind}:${key}` | server-authored status (`mesh/status.ts`), see below |
-| `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md) |
-| `plugin` | `${serverPeerId}:${pluginId}` | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home (`server`). See [plugins.md](plugins.md) |
-| `plugin_name` | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`) | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home (`server`) directly |
-| `plugin_catalog` | plugin id | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server. Both hang off the server's home (`home`) |
+| rtype              | key                                                           | notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runtime_override` | `${targetKind}:${targetId}:${paramPath}`                      | one document per overridden path, so two graphs overriding different params of one node cannot clobber each other; a clear is a `remove`                                                                                                                                                                                                                                                                                                                                                                      |
+| `data_field`       | `${scope}:${field}`                                           | one document per published field, which is what makes `set`'s merge structural; carries `scopeKind` so both peers derive the same parent without a DB lookup. Scope `''` is global and hangs off the home of the publishing server (`home`, its peer id). A field scoped to another home's entity (a mounted node or layer) is a writer-tree patch `~${writer}:${scope}:${field}` with `home` set, under the writer's home (see [Runtime patches in the writer's tree](#runtime-patches-in-the-writers-tree)) |
+| `server_status`    | `${kind}:${key}`                                              | server-authored status (`mesh/status.ts`), see below                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `runtime_variable` | `rvar:${projectId}:${scope}:${name}` (scope/name URI-encoded) | short-lived graph variables (`mesh/variables.ts`); the persistent ones are the committed `variable` collection. Hangs off its project — variables are project-wide. See [variables.md](variables.md)                                                                                                                                                                                                                                                                                                          |
+| `plugin`           | `${serverPeerId}:${pluginId}`                                 | a loaded plugin (server-written, runtime): status, locales, help, providers. Own tabs read it. Hangs off the server's home (`server`). See [plugins.md](plugins.md)                                                                                                                                                                                                                                                                                                                                           |
+| `plugin_name`      | `pn:${serverPeerId}:${pluginId}` (`pluginNameId`)             | a loaded plugin's localized names only (server-written, runtime, next to its `plugin` document): what peers we share content with read. Hangs off the server's home (`server`) directly                                                                                                                                                                                                                                                                                                                       |
+| `plugin_catalog`   | plugin id                                                     | Settings → Plugins tab rows (server-written, runtime); commands are `plugin_command` requests on the control channel, answered by the server. Both hang off the server's home (`home`)                                                                                                                                                                                                                                                                                                                        |
 
 The backend grants its tabs `{ read: true }` on all of them: tabs read them, only
 the server writes them.
@@ -1175,10 +1176,10 @@ project under the id `sc:<projectId>` (`soundCueId` in `@vspark/shared/types`;
 before phase 1 of the home-tree plan its id was the project id, which would now
 collide with the project's index entry); a collaborator copy keeps
 `${sceneId}:sound` and hangs off that scene. Retaining them would replay every
-past cue to each new tab — the opposite of what a late joiner wants. *(Media
+past cue to each new tab — the opposite of what a late joiner wants. _(Media
 commands used to be this example as `media_control` events; playback is now a
 retained `media_playback` document, see [media.md](media.md#shared-media-playback),
-and the `media_control` collection is gone.)*
+and the `media_control` collection is gone.)_
 
 Nothing in vspark defines a channel of its own; it uses the four built in
 (`committed`, `preview`, `runtime`, `control`).
@@ -1197,7 +1198,7 @@ message, and the write helpers call it so no call site has to remember:
 - `watch(handle.ack, subject)` for a fire-and-forget write — the bound-field
   path cannot await, since a control commits synchronously from the UI's side;
 - `reportRejected` / `reportFailed` at the sites that still throw, called
-  *before* the throw so a caller's `catch` cannot swallow the notice.
+  _before_ the throw so a caller's `catch` cannot swallow the notice.
 
 Only refusals surface. An accepted write says nothing (a toast per
 keystroke-commit would be worse than silence), and a **preview-channel write is
@@ -1244,9 +1245,9 @@ sections above describe the current state:
 - **Frontend writes** for every document rtype authored by the tab peer;
   compose-layer drag previews on the `preview` channel.
 - **Sibling ordering (compose layers):** a string fractional `orderKey`
-  (`packages/shared/src/fracIndex.ts`, migration 037); sort `(orderKey, id)`
+  (`@fennsorenn/mesh` `src/fracIndex.ts`, migration 037); sort `(orderKey, id)`
   ascending = back-to-front, per sibling set scoped to `(rootComposeSceneId,
-  parentId)`. A move writes ONE row, so concurrent moves commute under LWW.
+parentId)`. A move writes ONE row, so concurrent moves commute under LWW.
 
 <a id="remaining"></a>
 
@@ -1268,8 +1269,6 @@ Outside that plan:
 - The tab pair's second WebRTC connection (legacy `clientMesh`, object-share and
   blob envelopes) goes with W7.
 - `projectedNodes` and the projected-node REST writes go with W7.
-- The duplicate mesh types in `@vspark/shared/sync`, `containment.ts` and
-  `fracIndex.ts` (open question, see [Where the mesh comes from](#where-the-mesh-comes-from)).
 
 ## Key files
 

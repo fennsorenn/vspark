@@ -33,7 +33,7 @@ import {
   type AimNode,
 } from '../transform/legacyLightAim.js';
 import { byId } from '@vspark/shared/idMap';
-import { keysBetween } from '@vspark/shared/fracIndex';
+import { keysBetween } from '@fennsorenn/mesh';
 import {
   toDescriptorDoc,
   toGraphDescriptor,

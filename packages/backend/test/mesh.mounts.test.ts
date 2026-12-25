@@ -22,17 +22,18 @@ import type { Express } from 'express';
 import {
   createLoopbackPair,
   createMeshPeer,
+  makeClientParticipantId,
   type MeshMessage,
   type MeshPeer,
   type MeshTransport,
   type ShareDoc,
+  shareIdFor,
 } from '@fennsorenn/mesh';
 import {
   MODELS,
   MODELS_VERSION,
   SCENE_TREE_TYPES,
 } from '@vspark/shared/models';
-import { makeClientParticipantId, shareIdFor } from '@vspark/shared/sync';
 import { soundCueId } from '@vspark/shared';
 import { makeTestApp } from './helpers/testApp.js';
 import {
@@ -523,19 +524,17 @@ describe('a scene shared with this server', () => {
     );
 
     // The author addresses a cue copy for the scene to us.
-    x.author.peer
-      .collection<Dto>('sound_cue')
-      .set(
-        'S:sound',
-        '',
-        {
-          id: 'S:sound',
-          projectId: AUTHOR_PROJECT,
-          sceneId: SCENE,
-          cueId: 'c1',
-        },
-        { channel: 'control', to: x.server.id }
-      );
+    x.author.peer.collection<Dto>('sound_cue').set(
+      'S:sound',
+      '',
+      {
+        id: 'S:sound',
+        projectId: AUTHOR_PROJECT,
+        sceneId: SCENE,
+        cueId: 'c1',
+      },
+      { channel: 'control', to: x.server.id }
+    );
     const seen: string[] = [];
     x.server.collection<Dto>('sound_cue').observe('**', (c) => {
       if (c.doc && c.origin === x.server.id) seen.push(c.id);

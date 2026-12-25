@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 import { loadClip } from './track-clips.js';
-import { keyAfter } from '@vspark/shared/fracIndex';
+import { keyAfter } from '@fennsorenn/mesh';
 import { getMeshCollection, getMeshPeer } from '../mesh/index.js';
 import { contentRootOf } from '../mesh/mounts.js';
 import { lightTransformToward } from '../presets/builtin_presets/helpers.js';

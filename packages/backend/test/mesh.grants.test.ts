@@ -15,12 +15,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
+  type Collection,
   createLoopbackPair,
   createMeshPeer,
-  type Collection,
+  makeClientParticipantId,
   type MeshPeer,
 } from '@fennsorenn/mesh';
-import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,

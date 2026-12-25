@@ -38,7 +38,8 @@ import {
   sceneNodeExists,
   type SceneNodeDto,
 } from './sceneNodeWrite.js';
-import type { Right, Subscription, SyncEnvelope } from '@vspark/shared/sync';
+import type { Right, Subscription } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 
 /** The legacy offer list. Offers are mesh grants now (listed as share
  *  documents); kept as a known rtype so an older peer's advertise is routed

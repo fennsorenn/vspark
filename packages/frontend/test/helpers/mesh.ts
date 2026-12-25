@@ -7,14 +7,16 @@
  * Seed documents with `testPeer().collection('scene_node').create(...)`.
  */
 import {
-  createMeshPeer,
-  SHARE_RTYPE,
   type Collection,
+  createMeshPeer,
+  type GrantOffer,
   type MeshPeer,
+  type Rights,
+  SHARE_RTYPE,
   type ShareDoc,
+  shareIdFor,
 } from '@fennsorenn/mesh';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
-import { shareIdFor, type GrantOffer, type Rights } from '@vspark/shared/sync';
 import { useEditorStore } from '../../src/store/editorStore';
 
 let current: MeshPeer | null = null;

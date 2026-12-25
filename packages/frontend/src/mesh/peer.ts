@@ -13,16 +13,17 @@
  */
 import {
   BlobObjectStore,
-  createMeshPeer,
-  SHARE_RTYPE,
   type Collection,
+  createMeshPeer,
+  makeClientParticipantId,
   type MeshPeer,
+  randomUUID,
+  SHARE_RTYPE,
   type UndoStatus,
   type UndoStep,
 } from '@fennsorenn/mesh';
 import { WsBackendTransport } from '@fennsorenn/mesh-transports/wsClient';
 import { WebRtcTransport } from '@fennsorenn/mesh-transports/webrtc';
-import { makeClientParticipantId, randomUUID } from '@vspark/shared/sync';
 import { MODELS, MODELS_VERSION, TAB_MODELS } from '@vspark/shared/models';
 
 type Dto = Record<string, unknown>;

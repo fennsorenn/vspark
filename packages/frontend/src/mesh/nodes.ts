@@ -36,7 +36,7 @@ import {
   type StageObject,
 } from '../store/editorStore';
 import { remoteRefOf } from '@vspark/shared/models';
-import { shareIdFor } from '@vspark/shared/sync';
+import { shareIdFor } from '@fennsorenn/mesh';
 
 const RTYPE = 'scene_node';
 

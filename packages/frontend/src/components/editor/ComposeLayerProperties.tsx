@@ -15,7 +15,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { ColorPicker } from '../ColorPicker';
 import { AddToObsSection } from './AddToObsSection';
 import { obsOutputWindowTitle } from '@vspark/shared';
-import { keyBetween, compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder, keyBetween } from '@fennsorenn/mesh';
 import { previewLayerPath } from '../../mesh/layerWrites';
 import {
   commitLayerPatch,

@@ -20,7 +20,7 @@
  * Anything that spans several writes belongs in a `meshBatch` so the user
  * undoes the action rather than its individual writes.
  */
-import { setPath } from '@fennsorenn/mesh';
+import { randomUUID, setPath } from '@fennsorenn/mesh';
 import { meshBatch } from './peer';
 import {
   collectionOf,
@@ -43,7 +43,6 @@ import {
 import { useEditorStore, type StageObject } from '../store/editorStore';
 import { api } from '../api/client';
 
-import { randomUUID } from '@vspark/shared/sync';
 const RTYPE = 'scene_node';
 
 const projected = (id: string): StageObject | undefined =>

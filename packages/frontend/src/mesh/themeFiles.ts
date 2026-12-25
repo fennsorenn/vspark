@@ -22,7 +22,7 @@ import {
   upgradeThemeFile,
 } from '@vspark/shared/looks';
 import type { ThemeFileCommand, ThemeFileReply } from '@vspark/shared/types';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { useEditorStore } from '../store/editorStore';
 import { collectionOf } from './docs';
 import { getMeshHandles, meshBatch } from './peer';

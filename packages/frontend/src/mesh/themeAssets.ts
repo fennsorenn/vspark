@@ -15,7 +15,7 @@
  */
 import type { Theme, ThemePreset } from '@vspark/shared/looks';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { useEditorStore } from '../store/editorStore';
 import * as api from '../api/client';
 import type { AssetFile } from '../api/client';

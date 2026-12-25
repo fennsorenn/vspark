@@ -14,7 +14,8 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { MeshRouter } from '../src/sync/meshRouter.js';
-import type { Grant, Subscription, SyncEnvelope } from '@vspark/shared/sync';
+import type { Grant, Subscription } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 
 // ---------------------------------------------------------------------------
 // Helpers.
@@ -27,7 +28,10 @@ function makeRouter(grants: Grant[] = []) {
   return router;
 }
 
-function makeEnvelope(key: string, overrides?: Partial<SyncEnvelope>): SyncEnvelope {
+function makeEnvelope(
+  key: string,
+  overrides?: Partial<SyncEnvelope>
+): SyncEnvelope {
   return {
     rtype: 'scene_node',
     op: 'upsert',
@@ -123,10 +127,7 @@ describe('MeshRouter subscribe — admission', () => {
 
 describe('MeshRouter publish — fan-out', () => {
   it('delivers to exactly the participants whose subscription matches', () => {
-    const grants = [
-      readGrant('alice', 'node-A'),
-      readGrant('bob', 'node-B'),
-    ];
+    const grants = [readGrant('alice', 'node-A'), readGrant('bob', 'node-B')];
     const router = makeRouter(grants);
 
     const aliceRcv: SyncEnvelope[] = [];
@@ -165,7 +166,11 @@ describe('MeshRouter publishStream', () => {
     const router = makeRouter(grants);
 
     const frames: Record<string, unknown>[] = [];
-    router.attach('alice', () => {}, (f) => frames.push(f));
+    router.attach(
+      'alice',
+      () => {},
+      (f) => frames.push(f)
+    );
     router.subscribe('alice', sub('node-S'));
 
     router.publishStream('scene_node:node-S', { kind: 'vmc_pose', data: {} });

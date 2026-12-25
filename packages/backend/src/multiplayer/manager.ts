@@ -66,7 +66,8 @@ import {
   touchLastSeen,
   setPeerDisplayName,
 } from './peers.js';
-import { isClientParticipant, type SyncEnvelope } from '@vspark/shared/sync';
+import { isClientParticipant } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 import type { ShareKind } from './shares.js';
 
 /** Control envelope carrying a peer's current display name (the per-project

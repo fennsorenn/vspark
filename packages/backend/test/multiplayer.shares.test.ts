@@ -71,7 +71,10 @@ describe('addShare / removeShare / listObjectGrantees / isSharedWith', () => {
   it('addShare with two grantees lists both', () => {
     shares.addShare('object', 'node-B', 'peer-1');
     shares.addShare('object', 'node-B', 'peer-2');
-    expect(shares.listObjectGrantees('node-B').sort()).toEqual(['peer-1', 'peer-2']);
+    expect(shares.listObjectGrantees('node-B').sort()).toEqual([
+      'peer-1',
+      'peer-2',
+    ]);
   });
 
   it('removeShare removes the grantee', () => {
@@ -162,7 +165,11 @@ describe('sync/grants (rooted)', () => {
     await setup();
     const g = await import('../src/sync/grants.js');
     const root = { rtype: 'scene_node', id: 'obj' };
-    const first = g.addGrant({ grantee: 'peer-1', root, rights: { read: true } });
+    const first = g.addGrant({
+      grantee: 'peer-1',
+      root,
+      rights: { read: true },
+    });
     const again = g.addGrant({
       grantee: 'peer-1',
       root,
@@ -212,7 +219,7 @@ describe('sync/grants (rooted)', () => {
       )
     ).toBe(false);
     // A grant to a participant's server covers the participant; others not.
-    const { makeClientParticipantId } = await import('@vspark/shared/sync');
+    const { makeClientParticipantId } = await import('@fennsorenn/mesh');
     expect(
       g.canAccess(makeClientParticipantId('peer-1', 'tab'), at, 'read', noDesc)
     ).toBe(true);

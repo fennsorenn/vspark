@@ -12,7 +12,7 @@ import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
 import { sceneNodesNow } from '../../mesh/nodes';
 import { nodeWorldMatrixNow } from './nodeTransform';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { assetNow } from '../../mesh/assets';
 /** Placement for a node sent from a 2D compose layer into a camera's 3D scene:
  *  a world position + the billboard/video quad size (world units) chosen so the

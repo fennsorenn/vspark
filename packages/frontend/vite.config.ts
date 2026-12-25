@@ -107,7 +107,6 @@ export default defineConfig({
   resolve: {
     // More-specific aliases must come before less-specific ones.
     alias: [
-      { find: '@vspark/shared/fracIndex', replacement: shared('fracIndex.ts') },
       {
         find: '@vspark/shared/clipPlayback',
         replacement: shared('clipPlayback.ts'),

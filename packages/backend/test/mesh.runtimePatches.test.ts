@@ -16,9 +16,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
+import {
+  createLoopbackPair,
+  createMeshPeer,
+  makeClientParticipantId,
+} from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
-import { makeClientParticipantId } from '@vspark/shared/sync';
 import type { SpawnDoc } from '@vspark/shared/spawn';
 import { makeTestApp } from './helpers/testApp.js';
 import {

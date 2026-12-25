@@ -12,10 +12,11 @@
  *     children.
  */
 import {
+  compareByOrder,
   keyBetween,
   keysBetween,
-  compareByOrder,
-} from '@vspark/shared/fracIndex';
+  randomUUID,
+} from '@fennsorenn/mesh';
 import { topmostIds } from '../store/listSelection';
 import { commitElementsDelete, elementsDeletePlan } from './elementBatch';
 import { meshBatch } from './peer';
@@ -40,7 +41,6 @@ import {
 import { useEditorStore, type StageObject } from '../store/editorStore';
 import type { ComposeLayerRecord } from '../api/client';
 
-import { randomUUID } from '@vspark/shared/sync';
 const RTYPE = 'compose_layer';
 const all = composeAllNow;
 

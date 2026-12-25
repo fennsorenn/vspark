@@ -10,7 +10,7 @@
 import { createDoc, patchDoc, removeDoc, setField } from './docs';
 import type { Behavior } from '../store/editorStore';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 const RTYPE = 'behavior';
 
 export const commitBehaviorPath = (

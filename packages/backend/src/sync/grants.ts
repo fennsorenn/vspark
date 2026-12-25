@@ -18,14 +18,14 @@ import { getMeshPeer } from '../mesh/index.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import {
   evaluateAccess,
-  granteeCandidates,
   type Grant,
+  granteeCandidates,
   type GrantTarget,
   type IsDescendant,
   type NodeRef,
   type Right,
   type Rights,
-} from '@vspark/shared/sync';
+} from '@fennsorenn/mesh';
 
 interface GrantRow {
   id: string;

@@ -28,12 +28,14 @@ import { getInstallDir } from '../routes/update.js';
 import { join as joinPath } from 'node:path';
 import type { Duplex } from 'stream';
 import {
-  createMeshPeer,
   type Collection,
+  createMeshPeer,
   type HLC,
+  isClientParticipant,
   type MeshPeer,
-  type ValidateContext,
   SHARE_RTYPE,
+  shareIdFor,
+  type ValidateContext,
 } from '@fennsorenn/mesh';
 import { WsServerTransport } from '@fennsorenn/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
@@ -112,7 +114,6 @@ import {
 import { validateFeedConfig } from '@vspark/shared/feedValidation';
 import { guardPartMove } from '../composites/guard.js';
 import { broadcastBus } from '../broadcast/bus.js';
-import { isClientParticipant, shareIdFor } from '@vspark/shared/sync';
 import { resetMeshCollab } from './collab.js';
 import {
   mountProjectsOfShare,

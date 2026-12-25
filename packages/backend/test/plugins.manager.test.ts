@@ -337,7 +337,7 @@ describe('over the mesh', () => {
   it('a tab sends a command and gets the reply; the catalog reaches it as documents', async () => {
     const { createLoopbackPair, createMeshPeer } =
       await import('@fennsorenn/mesh');
-    const { makeClientParticipantId } = await import('@vspark/shared/sync');
+    const { makeClientParticipantId } = await import('@fennsorenn/mesh');
     const { MODELS } = await import('@vspark/shared/models');
     const { getMeshPeer } = await import('../src/mesh/index.js');
     const { publishCatalog, setPluginCommandHandler } =

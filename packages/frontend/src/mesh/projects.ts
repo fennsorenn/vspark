@@ -7,7 +7,7 @@
  * pages — Ctrl+Z in an editor must not delete the project it was opened from.
  */
 import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
 import { actionLabel, reportRejected, watch } from './writeFeedback';

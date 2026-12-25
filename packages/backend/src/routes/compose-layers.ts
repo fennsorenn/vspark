@@ -5,7 +5,7 @@ import { getDb } from '../db/index.js';
 import { _ws } from './shared.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { partDeleteRefusal, refusalStatus } from '../composites/guard.js';
-import { keyAfter } from '@vspark/shared/fracIndex';
+import { keyAfter } from '@fennsorenn/mesh';
 import {
   composeAnchorHSchema,
   composeAnchorVSchema,

@@ -44,7 +44,7 @@
 //    back at boot as cached documents; a share's rows go with its cache.
 import { randomUUID } from 'crypto';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
-import { shareIdFor } from '@vspark/shared/sync';
+import { shareIdFor } from '@fennsorenn/mesh';
 
 interface Db {
   exec(sql: string): void;

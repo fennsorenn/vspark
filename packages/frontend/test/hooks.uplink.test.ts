@@ -21,10 +21,6 @@ import { vi, beforeEach, afterEach, describe, it, expect } from 'vitest';
 // transitively imported subpaths cause issues without explicit stubs).
 vi.mock('@vspark/shared/sync', () => ({
   SYNC_MESSAGE_KIND: '__sync__',
-  compareHLC: () => 0,
-  makeClientParticipantId: (peerId: string, tabId: string) =>
-    `${peerId}#${tabId}`,
-  isClientParticipant: (id: string) => id.includes('#'),
 }));
 
 vi.mock('@vspark/shared/types', () => ({}));

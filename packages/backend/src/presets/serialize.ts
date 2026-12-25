@@ -1,4 +1,4 @@
-import { compareOrderKey } from '@vspark/shared/fracIndex';
+import { compareOrderKey } from '@fennsorenn/mesh';
 import { getDb } from '../db/index.js';
 import {
   getSceneNodeDescendants,

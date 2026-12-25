@@ -16,7 +16,8 @@
  */
 import type { WebSocket } from 'ws';
 import type { WSSync } from '../ws/index.js';
-import { participantServer, type SyncEnvelope } from '@vspark/shared/sync';
+import { participantServer } from '@fennsorenn/mesh';
+import type { SyncEnvelope } from '@vspark/shared/sync';
 
 /** Reserved ServerMesh control rtypes owned by the relay. */
 export const MESH_RELAY_RTYPE = '_mesh_relay';

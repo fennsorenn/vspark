@@ -2,8 +2,11 @@ import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
-import { makeClientParticipantId } from '@vspark/shared/sync';
+import {
+  createLoopbackPair,
+  createMeshPeer,
+  makeClientParticipantId,
+} from '@fennsorenn/mesh';
 import { makeTestApp } from './helpers/testApp.js';
 import { getMeshPeer, resetBackendMesh } from '../src/mesh/index.js';
 import { runtimeOverrideManager } from '../src/runtime_overrides/manager.js';

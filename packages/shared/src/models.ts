@@ -9,12 +9,12 @@
  * grants. Who decides a write is the home of the document's tree (mesh
  * `deciderFor`), the same on both sides.
  *
- * The shapes here are structural: the mesh's `ModelDecl` accepts them, and
- * shared code does not depend on the mesh package.
+ * The shapes here are structural: the mesh's `ModelDecl` accepts them.
  *
  * Plan: dev-notes/plans/mesh-store-surface.md, step 1.
  */
 
+import { HOME_RTYPE } from '@fennsorenn/mesh';
 import { viewerPresenceHome } from './audioOutput.js';
 
 /** Version of the declarations below, stated by every peer on link setup
@@ -50,10 +50,9 @@ export interface DocModel {
 const RUNTIME = 'runtime';
 const CONTROL = 'control';
 
-/** The mesh's built-in `HOME_RTYPE` (@fennsorenn/mesh home.ts): each peer's home
- *  document, named by its peer address, is the root of its tree. Written out
- *  here because shared code does not import the mesh. */
-const HOME = 'home';
+/** The mesh's built-in home type: each peer's home document, named by its
+ *  peer address, is the root of its tree. */
+const HOME = HOME_RTYPE;
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
 

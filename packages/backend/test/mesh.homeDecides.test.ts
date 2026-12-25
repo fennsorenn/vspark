@@ -12,11 +12,11 @@ import type { Express } from 'express';
 import {
   createLoopbackPair,
   createMeshPeer,
+  makeClientParticipantId,
   type MeshPeer,
   type WriteOutcome,
 } from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
-import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
 import {
   getMeshCollection,

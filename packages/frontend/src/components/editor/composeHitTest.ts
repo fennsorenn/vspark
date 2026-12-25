@@ -1,4 +1,4 @@
-import { compareByOrder } from '@vspark/shared/fracIndex';
+import { compareByOrder } from '@fennsorenn/mesh';
 import type { ComposeLayerRecord } from '../../store/editorStore';
 import { edgeFromAnchor } from './composeAnchor';
 import { useMemo } from 'react';

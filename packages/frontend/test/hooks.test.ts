@@ -24,7 +24,6 @@ import { vi, beforeEach, afterEach, describe, it, expect } from 'vitest';
 // Stub @vspark/shared subpaths that vitest can't resolve without vite.config aliases.
 vi.mock('@vspark/shared/sync', () => ({
   SYNC_MESSAGE_KIND: '__sync__',
-  compareHLC: () => 0,
 }));
 
 vi.mock('@vspark/shared/types', () => ({}));

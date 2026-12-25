@@ -17,7 +17,7 @@ import { copyToClipboard, pasteFromClipboard } from '../../clipboard';
 import { HelpButton } from '../../help/HelpButton';
 import { useClipPlaybacks, useTrackClips } from '../../mesh/hooks';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 /** Inline, expandable list of track clips owned by a single scene node or
  *  compose layer — mirrors the components/effects sub-sections in the scene
  *  tree. Selecting a clip opens it in the bottom-dock timeline editor.

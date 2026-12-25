@@ -15,8 +15,7 @@
  */
 import { useMemo } from 'react';
 import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
-import { SHARE_RTYPE, type ShareDoc } from '@fennsorenn/mesh';
-import { shareIdFor } from '@vspark/shared/sync';
+import { SHARE_RTYPE, type ShareDoc, shareIdFor } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 
 export type { ShareDoc };

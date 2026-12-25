@@ -62,7 +62,7 @@ import {
 import { HelpButton } from '../../../help/HelpButton';
 import { useLogicRecord } from '../../../mesh/hooks';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 /** Mint a short, unique-enough node id for pasted nodes. Graph descriptor
  *  node ids are arbitrary strings (not constrained to UUIDs); using a
  *  short random keeps the canvas readable when inspecting via dev tools. */

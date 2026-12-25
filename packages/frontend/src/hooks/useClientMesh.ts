@@ -10,10 +10,7 @@
  * See dev-notes/plans/live-mesh.md.
  */
 import { useEffect, useRef } from 'react';
-import {
-  makeClientParticipantId,
-  isClientParticipant,
-} from '@vspark/shared/sync';
+import { isClientParticipant, makeClientParticipantId } from '@fennsorenn/mesh';
 import type { SyncEnvelope } from '@vspark/shared/sync';
 import { getConnectionIdentity } from '../api/client';
 import { clientMesh } from '../mesh/clientMesh';

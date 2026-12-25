@@ -30,7 +30,7 @@ import {
 import { ThemeSections } from './ThemeSections';
 import { DND_PRESET } from './dnd';
 import { useChoose, useConfirm } from '../DialogProvider';
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 import { useListSelection } from '../../hooks/useListSelection';
 import { meshBatch } from '../../mesh/peer';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';

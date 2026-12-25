@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
-import { shareIdFor } from '@vspark/shared/sync';
+import { shareIdFor } from '@fennsorenn/mesh';
 import { seedEditor, testPeer } from './helpers/mesh';
 import {
   sceneContentRoot,

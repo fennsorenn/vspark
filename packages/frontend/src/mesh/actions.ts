@@ -36,7 +36,7 @@ import { actionLabel, watch } from './writeFeedback';
 import { logicRecordOf } from './hooks';
 import type { LogicRecord, RawLogic } from '../api/client';
 
-import { randomUUID } from '@vspark/shared/sync';
+import { randomUUID } from '@fennsorenn/mesh';
 export interface ActionRecord {
   id: string;
   projectId: string;
