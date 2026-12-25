@@ -2,6 +2,13 @@
 
 **Status: Implemented.** Branch `feature/overlive-integration`.
 
+**WIP (2026-12-26, branch `feature/raid-shoutout-action`):** a per-account
+shoutout queue in `OverliveManager` (retry after Twitch's "too soon" answer,
+one at a time, deduplicated per channel, dropped on stream offline or after a
+maximum wait) and a `fromUserId` output on `overlive_raid`, for the Shoutout
+action step. Decisions are recorded in
+[actions.md](actions.md#raid--shoutout-wip).
+
 Integrates the [`overlive`](https://github.com/) SDK (`~/projects/overlive`) into vspark so signal graphs can react to live-stream events from Twitch and StreamElements (subs, bits, chat, redemptions, raids, follows, ads, ban, stream online/offline, etc.).
 
 Depends on [project-graphs.md](project-graphs.md): the 14 Overlive event nodes are intended for project-scoped logic (they need no behavior context) and consume the `Account` port type.

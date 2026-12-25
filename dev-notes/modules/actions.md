@@ -19,6 +19,34 @@ remodel) and [plans/actions.md](../plans/actions.md) (the original Actions
 plan). Behaviors getting the same stored-graph treatment is implemented — see
 [component-managers.md](component-managers.md#stored-editable-graphs).
 
+## Raid → Shoutout (WIP)
+
+**Status: WIP** (2026-12-26, branch `feature/raid-shoutout-action`; not
+implemented yet).
+
+- **Incoming raid** trigger — fields `user`, `username`, `userId`, `viewers`.
+  The `overlive_raid` node gets a `fromUserId` output for it.
+- **Shoutout** step — `target` template (default `${username}`); the resolved
+  login is looked up to a Twitch user id. Shoutouts go through a per-account
+  queue in `OverliveManager` (see [overlive.md](overlive.md)).
+- **Raid → Shoutout** preset combining the two.
+
+**Decided** (user, 2026-12-26):
+
+- Retry lives in a per-account shoutout queue in the Overlive manager. When
+  Twitch answers "too soon" (429) the shoutout waits for the next allowed time
+  (2 min after vspark's last shoutout, 60 min after the last one to the same
+  channel; unknown cause: retry every 2 min). Queued shoutouts are sent one at
+  a time, in order.
+- The step has a setting whether to use the queue, default on. Off: send once,
+  skip if refused.
+- A queued shoutout is dropped when the stream goes offline, and after a
+  maximum wait.
+- The same channel queued twice is sent once.
+- Retries and drops go only to the log for now; no editor display.
+
+Not recorded here yet: the length of the maximum wait.
+
 An **Action** is a project-level, preauthored workflow configured by a settings
 form. It is to the project what a [Behavior](component-managers.md) is to an
 object. An action is **one Trigger → a list of Steps**: the trigger decides
