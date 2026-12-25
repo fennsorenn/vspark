@@ -19,7 +19,8 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
  *   vs-action-payload-remove, vs-action-threshold,
  *   vs-action-window, vs-action-unique, vs-action-combo-mode,
  *   vs-action-end-message, vs-action-reward, vs-action-mark-complete,
- *   vs-action-trigger-name, vs-action-group-add.
+ *   vs-action-trigger-name, vs-action-group-add, vs-action-card-triggers-raid,
+ *   vs-action-shoutout-queue, vs-action-shoutout-max-wait.
  *
  * Every mutation is asserted by REST read-back. The account list is served by
  * a route stub (no real Twitch / StreamElements account can be created here).
@@ -204,6 +205,19 @@ test('Actions: chat message / keyword / combo / redemption / named trigger forms
     await commit(editor.locator('.vs-action-reward'), 'Hydrate');
     await editor.locator('.vs-action-mark-complete').click();
     await expect.poll(async () => (await read())?.settings.trigger).toMatchObject({ reward: 'Hydrate', markComplete: true });
+  }
+
+  // Incoming raid → Shoutout: the maximum wait, then the queue off (the wait
+  // field goes away with it).
+  {
+    const { editor, read } = await addWith(page, request, projectId, 'raid', 'shoutout');
+    await commit(editor.locator('.vs-action-shoutout-max-wait'), '45');
+    await expect
+      .poll(async () => (await read())?.settings.steps['0'])
+      .toMatchObject({ queue: true, maxWait: 45, inputs: { user: '${username}' } });
+    await editor.locator('.vs-action-shoutout-queue').click();
+    await expect.poll(async () => (await read())?.settings.steps['0'].queue).toBe(false);
+    await expect(editor.locator('.vs-action-shoutout-max-wait')).toHaveCount(0);
   }
 
   // Named trigger: the name; the group "+" adds another with the same step.
