@@ -16,7 +16,7 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
@@ -122,12 +122,7 @@ describe('a mounted scene is a cache in the replica', () => {
     for (const d of sceneDocs()) authorNodes.create(d);
     author.peer.grants.grant(collabSceneGrant(server.id, SCENE, 'Shared'));
     await author.flush();
-    const mountId = await createSceneMount(
-      server,
-      AUTHOR,
-      SCENE,
-      localProject
-    );
+    const mountId = await createSceneMount(server, AUTHOR, SCENE, localProject);
     const tab = attach(makeClientParticipantId(server.id, 'tab'));
     const tabNodes = tab.peer.collection<Dto>('scene_node');
     subscribeAll(tab.peer);

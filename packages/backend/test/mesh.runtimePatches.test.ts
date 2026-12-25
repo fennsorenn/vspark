@@ -16,7 +16,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import type { SpawnDoc } from '@vspark/shared/spawn';
@@ -358,20 +358,18 @@ describe('runtime patches in the writer tree', () => {
   it('clearing one field of a mounted scope removes only our patch of it', async () => {
     const x = await mounted();
     const own = dataFieldKey('inner', 'score');
-    x.author.peer
-      .collection<Dto>('data_field')
-      .set(
-        own,
-        '',
-        {
-          id: own,
-          scope: 'inner',
-          scopeKind: 'scene_node',
-          field: 'score',
-          value: 1,
-        },
-        RUNTIME
-      );
+    x.author.peer.collection<Dto>('data_field').set(
+      own,
+      '',
+      {
+        id: own,
+        scope: 'inner',
+        scopeKind: 'scene_node',
+        field: 'score',
+        value: 1,
+      },
+      RUNTIME
+    );
     fields.set('inner', { score: 3, label: 'x' });
     await x.flush();
     const col = dataFieldCollection()!;
@@ -387,20 +385,18 @@ describe('runtime patches in the writer tree', () => {
   it("clearAll removes our fields and patches, not the author's cached ones", async () => {
     const x = await mounted();
     const own = dataFieldKey('inner', 'score');
-    x.author.peer
-      .collection<Dto>('data_field')
-      .set(
-        own,
-        '',
-        {
-          id: own,
-          scope: 'inner',
-          scopeKind: 'scene_node',
-          field: 'score',
-          value: 1,
-        },
-        RUNTIME
-      );
+    x.author.peer.collection<Dto>('data_field').set(
+      own,
+      '',
+      {
+        id: own,
+        scope: 'inner',
+        scopeKind: 'scene_node',
+        field: 'score',
+        value: 1,
+      },
+      RUNTIME
+    );
     fields.set('inner', { score: 3 });
     fields.set('', { title: 'g' });
     await x.flush();

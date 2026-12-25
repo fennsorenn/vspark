@@ -24,7 +24,7 @@
  * The frontend tab subscriptions don't cover this rtype, so tabs never
  * receive these frames over /mesh (no double with the /ws broadcast).
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { CONTROL_CHANNEL } from './runtime.js';
 import { collabSceneForNode } from '../multiplayer/collabScene.js';
 import { sceneShareOfNode } from './mounts.js';

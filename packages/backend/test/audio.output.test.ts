@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
-import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';

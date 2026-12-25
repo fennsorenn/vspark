@@ -24,7 +24,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MODELS } from '@vspark/shared/models';
-import { createMeshPeer } from '@vspark/mesh';
+import { createMeshPeer } from '@fennsorenn/mesh';
 import { RuntimeOverrideManager } from '../src/runtime_overrides/manager.js';
 import {
   dataFieldCollection,

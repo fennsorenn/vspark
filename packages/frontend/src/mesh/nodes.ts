@@ -26,8 +26,8 @@
  *     node (sync/sharedProjection.ts, Phase 6 — goes with W7).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
-import type { AppliedChange } from '@vspark/mesh';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import type { AppliedChange } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';
 import {

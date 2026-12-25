@@ -9,7 +9,7 @@ import { looksForPicker, type Look } from '@vspark/shared/looks';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import { labelKey } from '../editor/composites/CompositeSettings';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import type { PluginNameDoc } from '@vspark/shared/types';
 import { pluginForKind } from '../../plugins/loader';
 import { LookChooser, type ChooserItem } from './LookChooser';

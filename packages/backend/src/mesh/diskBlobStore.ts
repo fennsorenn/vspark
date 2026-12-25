@@ -34,7 +34,7 @@ import {
   type BlobStore,
   type BlobWriter,
   type Hasher,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 
 /** Blobs up to this size are kept in memory instead of on disk. */
 const INLINE_BYTES = 1024 * 1024;

@@ -15,7 +15,7 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
@@ -69,7 +69,13 @@ describe('guards on a tab tx', () => {
     const t = attachTab();
     // Projects too: a scene reaches the server's home, where the tab grants
     // are rooted, through its project.
-    for (const r of ['project', 'scene_node', 'behavior', 'logic', 'camera_effect']) {
+    for (const r of [
+      'project',
+      'scene_node',
+      'behavior',
+      'logic',
+      'camera_effect',
+    ]) {
       t.peer.collection(r); // open before subscribing, so the snapshot lands
       subscribe(t.peer, r);
     }

@@ -14,7 +14,7 @@
  * presets live in the `presets` table. Mesh principle: no new REST routes.
  */
 import { randomUUID } from 'node:crypto';
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type { LibraryCommand, LibraryReply } from '@vspark/shared/types';
 import { getDb } from '../db/index.js';
 import { isHomeProject } from './index.js';

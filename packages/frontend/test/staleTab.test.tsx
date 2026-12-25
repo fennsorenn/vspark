@@ -4,7 +4,7 @@
  */
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MeshIncompatible, MeshPeer, MeshStatus } from '@vspark/mesh';
+import type { MeshIncompatible, MeshPeer, MeshStatus } from '@fennsorenn/mesh';
 import { watchStaleTab } from '../src/mesh/staleTab';
 
 function fakePeer() {

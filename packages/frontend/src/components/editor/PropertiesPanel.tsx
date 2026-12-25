@@ -137,7 +137,7 @@ import {
   type AlphaMode,
   type EmissiveMapMode,
 } from './materialOverrides';
-import { useCollection, useMeshDoc } from '@vspark/mesh-react';
+import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 import {
   useAnimationClips,
   useCameraEffects,

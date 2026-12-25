@@ -1,7 +1,7 @@
 /**
  * Backend mesh peer — parallel-run scaffold.
  *
- * Creates this server's @vspark/mesh peer: collections for the five document
+ * Creates this server's @fennsorenn/mesh peer: collections for the five document
  * rtypes (persisted through the resource registry's generic save/remove via
  * the onCommitted tap), hydration from SQLite, a WS transport on /mesh for
  * the server's own browser tabs, and standing grants for those tabs, rooted
@@ -34,8 +34,8 @@ import {
   type MeshPeer,
   type ValidateContext,
   SHARE_RTYPE,
-} from '@vspark/mesh';
-import { WsServerTransport } from '@vspark/mesh-transports/wsServer';
+} from '@fennsorenn/mesh';
+import { WsServerTransport } from '@fennsorenn/mesh-transports/wsServer';
 import { verifyClientToken } from '../auth/clients.js';
 import { getDb } from '../db/index.js';
 import { getIdentity } from '../multiplayer/identity.js';
@@ -234,7 +234,7 @@ const homeHere = (rtype: string, id: unknown): boolean =>
 const BINDINGS: RtypeBinding[] = [
   {
     // What other homes share with this server (the built-in mesh `share`
-    // document, @vspark/mesh share.ts). The mesh writes them from grant
+    // document, @fennsorenn/mesh share.ts). The mesh writes them from grant
     // delivery; tabs read them ("Shared with you"). First, so the shares are
     // held when the scene nodes that mount them hydrate (the mesh handles
     // either order; this only spares a transient).
@@ -972,7 +972,10 @@ function rightsKey(r: TabRights): string {
 }
 
 /** One tab grant per distinct set of rights among the bindings. */
-function grantTabsForBindings(peer: MeshPeer, bindings: readonly RtypeBinding[]): void {
+function grantTabsForBindings(
+  peer: MeshPeer,
+  bindings: readonly RtypeBinding[]
+): void {
   const groups = new Map<string, { rights: TabRights; types: string[] }>();
   for (const b of bindings) {
     const key = rightsKey(b.clients);
@@ -1218,8 +1221,7 @@ function bindCollection(
         // of: a cache's tombstone stays in memory (it keeps LWW right
         // against ops in flight) and goes with a restart or the next
         // complete snapshot.
-        if (c.v && !c.cached)
-          saveTombstone(b.rtype, c.id, c.v, c.ancestors);
+        if (c.v && !c.cached) saveTombstone(b.rtype, c.id, c.v, c.ancestors);
         echoAfterCommit(() => {
           sync.document.remove(b.rtype, c.id);
           b.onRemoved?.(c.id);

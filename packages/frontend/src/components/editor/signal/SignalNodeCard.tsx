@@ -9,7 +9,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { SIGNAL_TYPE_COLORS } from '@vspark/shared/signal';
 import type { NodeDisplay, NodePortMeta } from '@vspark/shared/signal';
 import { useEditorStore, type Behavior } from '../../../store/editorStore';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import { useComposeLayers } from '../../../mesh/compose';
 import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';

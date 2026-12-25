@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderHook } from '@testing-library/react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { mountR3F, type R3FTestRoot } from './helpers/r3f';
 import { useWithSpawns } from '../src/mesh/spawns';

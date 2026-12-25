@@ -28,7 +28,7 @@
  */
 import { getDb } from '../db/index.js';
 import { basename } from 'path';
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type { AssetMeta } from '../multiplayer/blobs.js';
 import {
   collabPeersForScene,
@@ -97,9 +97,7 @@ function alreadyHaveContent(filePath: string): boolean {
   const m = SHARED_HASH_RE.exec(filePath);
   return (
     !!m &&
-    !!db
-      .prepare('SELECT 1 FROM asset_files WHERE hash = ? LIMIT 1')
-      .get(m[1])
+    !!db.prepare('SELECT 1 FROM asset_files WHERE hash = ? LIMIT 1').get(m[1])
   );
 }
 

@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { LiveMark } from '../src/components/editor/liveMark';
 import { sceneHasLights } from '../src/components/defaultLights';

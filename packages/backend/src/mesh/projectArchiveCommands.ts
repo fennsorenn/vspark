@@ -11,7 +11,7 @@
  */
 import { open } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
-import { BlobError, type Collection, type MeshPeer } from '@vspark/mesh';
+import { BlobError, type Collection, type MeshPeer } from '@fennsorenn/mesh';
 import type {
   BlobRefValue,
   ProjectArchiveCommand,

@@ -7,7 +7,7 @@
  * declared in `@vspark/shared/models`; reads and writes go through
  * variables/store.ts, which keeps each variable in exactly one of the two.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 
 export const RUNTIME_VARIABLE_RTYPE = 'runtime_variable';
 

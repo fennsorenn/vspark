@@ -3,7 +3,7 @@
 // roots and mounts are documents").
 //
 // 1. `mesh_shares` persists the built-in mesh `share` documents
-//    (@vspark/mesh share.ts): one per (remote home, shared root) this server
+//    (@fennsorenn/mesh share.ts): one per (remote home, shared root) this server
 //    was granted. The mesh writes them from grant delivery; the backend
 //    binding (mesh/index.ts) stores them here. `holder` is not stored: it is
 //    this server.
@@ -65,7 +65,8 @@ function dropCameraNodeForeignKey(db: Db): void {
       "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'compose_layers'"
     )
     .get() as { sql: string } | undefined;
-  const re = /(camera_node_id\s+TEXT)\s+REFERENCES\s+scene_nodes\s*\(\s*id\s*\)(\s+ON\s+DELETE\s+CASCADE)?/i;
+  const re =
+    /(camera_node_id\s+TEXT)\s+REFERENCES\s+scene_nodes\s*\(\s*id\s*\)(\s+ON\s+DELETE\s+CASCADE)?/i;
   if (!table || !re.test(table.sql)) return;
   const indexes = (
     db
@@ -76,7 +77,10 @@ function dropCameraNodeForeignKey(db: Db): void {
   ).map((r) => r.sql);
   const create = table.sql
     .replace(re, '$1')
-    .replace(/^CREATE TABLE\s+("?)compose_layers\1/i, 'CREATE TABLE compose_layers__new');
+    .replace(
+      /^CREATE TABLE\s+("?)compose_layers\1/i,
+      'CREATE TABLE compose_layers__new'
+    );
   db.exec('PRAGMA foreign_keys = OFF');
   try {
     db.exec(create);
@@ -132,7 +136,9 @@ export default function run(db: Db): void {
   for (const m of mounted) {
     const scene = db
       .prepare('SELECT name, project_id FROM scene_nodes WHERE id = ?')
-      .get(m.scene_id) as { name: string; project_id: string | null } | undefined;
+      .get(m.scene_id) as
+      | { name: string; project_id: string | null }
+      | undefined;
     const name = scene?.name ?? m.scene_id;
     if (
       scene?.project_id &&
@@ -185,10 +191,9 @@ export default function run(db: Db): void {
   }
 
   for (const [authorProject, local] of assetTarget)
-    db.prepare('UPDATE asset_files SET project_id = ? WHERE project_id = ?').run(
-      local,
-      authorProject
-    );
+    db.prepare(
+      'UPDATE asset_files SET project_id = ? WHERE project_id = ?'
+    ).run(local, authorProject);
 
   // The cached scenes go: wherever their rows sit (a peer-owned project, or
   // the local project of a mount made before migration 040).

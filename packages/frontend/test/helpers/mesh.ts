@@ -12,7 +12,7 @@ import {
   type Collection,
   type MeshPeer,
   type ShareDoc,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
 import { shareIdFor, type GrantOffer, type Rights } from '@vspark/shared/sync';
 import { useEditorStore } from '../../src/store/editorStore';

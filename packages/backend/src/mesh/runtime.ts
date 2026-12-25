@@ -44,7 +44,7 @@
  * keys by id across rtypes, so they hang off the `spawn` document (which hangs
  * off its source's scene) and ride the same scene grants.
  */
-import type { Collection, MeshBlobs, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshBlobs, MeshPeer } from '@fennsorenn/mesh';
 import type { ParamTargetKind } from '@vspark/shared/paramPaths';
 import { MODELS } from '@vspark/shared/models';
 import type { SoundCue } from '@vspark/shared/types';

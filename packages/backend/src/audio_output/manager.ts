@@ -11,7 +11,7 @@
  * gives it. In `app` mode it also asks for the transparent audio window of
  * the output-window app (output_window/manager.ts).
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import {
   audioRouteId,
   audioSettingsId,

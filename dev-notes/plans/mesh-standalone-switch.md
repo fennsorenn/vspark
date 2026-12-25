@@ -19,10 +19,14 @@ package, and the copy inside vspark is removed.
   the working tree of `~/projects/mesh` (`link:../../../mesh/...`), so that checkout
   stays on its current `dev` (c02a378) and the work happens in a separate worktree. The
   result does not go into the mesh repo's `dev` until the migration session takes it.
-- **[decided]** (user) vspark gets the package from GitHub Packages. For development,
-  a local override points at the repo instead. The proposal, agreed: a `.pnpmfile.cjs`
-  `readPackage` hook that rewrites the `@fennsorenn/mesh*` dependencies to `link:` when
-  `VSPARK_LOCAL_MESH=1` is set. CI and release builds use the published package.
+- **[decided]** (user) vspark gets the package from a registry; for development, a
+  local override points at the repo instead. Registry: first GitHub Packages
+  (2026-12-24), then public npmjs under the `@fennsorenn` organization (2026-12-25),
+  because GitHub Packages needs a token for every install, public packages included.
+  Override (2026-12-25, option (a)): the committed lockfile names the npm version;
+  a developer runs `pnpm link` against a local checkout. The `.pnpmfile.cjs` hook
+  proposed first was dropped: it would make the local lockfile differ from the one CI
+  installs with `--frozen-lockfile`.
 - **[decided]** (user) Redial backoff for vspark is capped at 10 s. The standalone repo
   hard-codes 60 s, so the cap becomes a setting.
 - **[decided]** (user) Lazy loading is a per-type property, and its granularity is
@@ -45,17 +49,17 @@ package, and the copy inside vspark is removed.
 
 This comes from a read-only comparison on 2026-12-24.
 
-| Feature | Decision |
-|---|---|
-| Redial backoff (doubling) | port, capped at 10 s for vspark |
-| Caller cancellation of a blob fetch (`AbortSignal`) | port |
-| `delegateGrants: false`, public `grants.batch` | proposed to port; small, and the other consumers may use them; not confirmed by the user |
-| Residency (on-demand loading and eviction) | redesign as per-type lazy loading (step 4); the standalone repo's version conflicts with home-decides |
-| Revision history (`history.ts`) | deferred; low port cost; no vspark need |
-| Sibling direct links, TURN detection | deferred; no gain on a local server |
-| `browserTransports()` helper | optional; vspark builds the same by hand |
-| Its blob transfer | not ported; vspark's is a superset except for cancellation and fetching over several hops |
-| mesh-svelte | carried over; `src/` uses only APIs that vspark's copy keeps; the tests need the new grant and subscription shapes |
+| Feature                                             | Decision                                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Redial backoff (doubling)                           | port, capped at 10 s for vspark                                                                                    |
+| Caller cancellation of a blob fetch (`AbortSignal`) | port                                                                                                               |
+| `delegateGrants: false`, public `grants.batch`      | proposed to port; small, and the other consumers may use them; not confirmed by the user                           |
+| Residency (on-demand loading and eviction)          | redesign as per-type lazy loading (step 4); the standalone repo's version conflicts with home-decides              |
+| Revision history (`history.ts`)                     | deferred; low port cost; no vspark need                                                                            |
+| Sibling direct links, TURN detection                | deferred; no gain on a local server                                                                                |
+| `browserTransports()` helper                        | optional; vspark builds the same by hand                                                                           |
+| Its blob transfer                                   | not ported; vspark's is a superset except for cancellation and fetching over several hops                          |
+| mesh-svelte                                         | carried over; `src/` uses only APIs that vspark's copy keeps; the tests need the new grant and subscription shapes |
 
 ## Approach
 
@@ -79,6 +83,7 @@ Each gets a failing test first, then a fix:
 ### Step 2: the standalone repo takes vspark's version
 
 In a worktree of `~/projects/mesh`:
+
 - Replace `packages/mesh`, `mesh-transports` and `mesh-react` with vspark's copies.
 - Put the `@vspark/shared/sync` pieces inside the package.
 - Port backoff, blob cancellation and, if confirmed, `delegateGrants` / `grants.batch`.
@@ -89,14 +94,33 @@ The standalone repo's residency, history and sibling code stay in git history.
 
 ### Step 3: vspark switches
 
-- Publish to GitHub Packages.
-- vspark depends on `@fennsorenn/mesh*`, with the `.pnpmfile.cjs` override.
-- Update the resolvers (bundle.mjs, Vite and Vitest aliases).
-- Delete `packages/mesh*`.
+- Published 0.2.0 of the four packages to npmjs from the mesh repo's
+  `feature/vspark-redesign` (the mesh repo is public at github.com/fennsorenn/mesh).
+- vspark depends on `@fennsorenn/mesh`, `-transports`, `-react` `^0.2.0`.
+  The packages resolve to their built `dist/` through their `exports`, so the
+  resolvers (tsconfig paths, Vite and Vitest aliases, bundle.mjs) need no entries.
+- Deleted `packages/mesh*`. The one vspark-specific mesh test
+  (`scheduledAnimationClock`) moved to `packages/backend/test/`.
+- WebRTC redial capped at 10 s (`maxRedialMs`).
+- Local development against a mesh checkout:
+  ```
+  cd ~/projects/mesh-wt/vspark-redesign && pnpm build   # or tsc --watch per package
+  cd <vspark>/packages/frontend && pnpm link ~/projects/mesh-wt/vspark-redesign/packages/mesh …
+  ```
+  Linked packages resolve to `dist/`, so the checkout has to be built. Until the
+  redesign is merged into the mesh repo's `dev` (step 5), link the
+  `vspark-redesign` worktree, not `~/projects/mesh`, which is still on the old `dev`.
+  Undo with `pnpm install` (restores the lockfile's npm version).
+- Open: `@vspark/shared/sync` still holds its own copy of the mesh model (grants,
+  subscriptions, participant ids, HLC) next to vspark's legacy envelope bus;
+  `shared/containment.ts` and `shared/fracIndex.ts` are identical copies of the
+  package's. Whether app code imports these from `@fennsorenn/mesh` instead is
+  not decided.
 
 ### Step 4: per-type lazy loading (standalone repo)
 
 **[decided]** design, user 2026-12-24:
+
 1. A per-type `lazy: true` in the model declaration makes the type a load boundary.
    - Types with no lazy type above them are always in memory.
    - A non-lazy type below a lazy one loads together with its nearest lazy ancestor.

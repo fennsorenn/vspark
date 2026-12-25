@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
-import { useMesh, useMeshStatus } from '@vspark/mesh-react';
+import { useMesh, useMeshStatus } from '@fennsorenn/mesh-react';
 import {
   createProject,
   deleteProject,

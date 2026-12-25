@@ -17,7 +17,7 @@
  * server's peer id) and hangs off this server's home instead. Tabs read; only
  * this server writes.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 
 export const SERVER_STATUS_RTYPE = 'server_status';
 

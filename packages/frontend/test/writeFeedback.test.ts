@@ -14,7 +14,7 @@
  * would be worse than none.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { WriteOutcome } from '@vspark/mesh';
+import type { WriteOutcome } from '@fennsorenn/mesh';
 
 vi.mock('../src/i18n', () => ({
   default: {

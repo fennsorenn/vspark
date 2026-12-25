@@ -8,7 +8,7 @@
  * @vspark/shared/videoOutput) and publishes it as the project's `video_route`
  * document. A compose-scene page listed there caps its frame rate.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type {
   OnAirScenes,
   ViewerPresenceDoc,

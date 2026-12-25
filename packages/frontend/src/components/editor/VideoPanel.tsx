@@ -5,7 +5,7 @@
  * `video_route`, shown against the open pages' presence.
  */
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll, useMeshDoc } from '@vspark/mesh-react';
+import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
 import type { ViewerPresenceDoc } from '@vspark/shared/audioOutput';
 import {
   defaultVideoSettings,

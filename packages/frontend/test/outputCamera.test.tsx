@@ -17,7 +17,7 @@ import {
 import { Route, Routes, MemoryRouter } from 'react-router-dom';
 import { render } from '@testing-library/react';
 import { renderWithProviders } from './helpers/render';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore, type StageObject } from '../src/store/editorStore';
 import {

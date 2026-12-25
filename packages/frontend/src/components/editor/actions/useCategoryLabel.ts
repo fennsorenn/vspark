@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { pluginKey } from '@vspark/shared/actions';
 import type { PluginDoc } from '@vspark/shared/types';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 
 /**
  * Label of a resolved category (`categoryOf`): a built-in's

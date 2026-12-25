@@ -1656,7 +1656,7 @@ function parseShareJson<T>(s: string | null, fallback: T): T {
 }
 
 /** A share another home made with this server (the built-in mesh `share`
- *  document, @vspark/mesh share.ts; migration 076). The mesh writes it from
+ *  document, @fennsorenn/mesh share.ts; migration 076). The mesh writes it from
  *  grant delivery. Its holder is this server, derived rather than stored. */
 defineResource({
   rtype: 'share',

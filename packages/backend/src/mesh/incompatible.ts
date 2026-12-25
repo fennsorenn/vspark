@@ -1,9 +1,9 @@
 /**
  * Servers whose mesh link was refused for a version mismatch (the version
- * message, see @vspark/mesh `VersionMsg`). The Connections window marks such a
+ * message, see @fennsorenn/mesh `VersionMsg`). The Connections window marks such a
  * contact: it is connected, but nothing is shared until one side updates.
  */
-import type { MeshPeer } from '@vspark/mesh';
+import type { MeshPeer } from '@fennsorenn/mesh';
 
 /** Why the link to `peerId` is unused, or null when it isn't refused. */
 export function incompatibleReason(

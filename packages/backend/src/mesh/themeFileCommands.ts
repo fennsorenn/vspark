@@ -32,7 +32,7 @@ import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { Unzip, UnzipInflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
-import { BlobError, type Collection, type MeshPeer } from '@vspark/mesh';
+import { BlobError, type Collection, type MeshPeer } from '@fennsorenn/mesh';
 import type {
   BlobRefValue,
   ThemeFileCommand,

@@ -11,7 +11,7 @@
  * the settings AND the edited graph.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import {
   actionGraphId,
   actionGraphStatus,
@@ -53,7 +53,9 @@ const RTYPE = 'action';
 // ── reads ────────────────────────────────────────────────────────────────────
 
 /** The open project's actions, in creation order. */
-export function useProjectActions(projectId: string | undefined): ActionRecord[] {
+export function useProjectActions(
+  projectId: string | undefined
+): ActionRecord[] {
   const col = useCollection<ActionRecord>(RTYPE);
   const all = useMeshSelector(col, '**', (c) => c.all());
   return useMemo(
@@ -258,12 +260,19 @@ export function commitActionSetting(
     // `trigger.derived` (a command's regex), next to the action's `derived`.
     const derivedPaths = ['derived', 'trigger.derived'].filter((p) => {
       const n = readSetting(next, p);
-      return n !== undefined && !path.startsWith(p) && JSON.stringify(n) !== JSON.stringify(readSetting(a.settings, p));
+      return (
+        n !== undefined &&
+        !path.startsWith(p) &&
+        JSON.stringify(n) !== JSON.stringify(readSetting(a.settings, p))
+      );
     });
     meshBatch(() => {
       watch(col.set(a.id, `settings.${path}`, value).ack, actionLabel(RTYPE));
       for (const p of derivedPaths)
-        watch(col.set(a.id, `settings.${p}`, readSetting(next, p)).ack, actionLabel(RTYPE));
+        watch(
+          col.set(a.id, `settings.${p}`, readSetting(next, p)).ack,
+          actionLabel(RTYPE)
+        );
     });
     return;
   }
@@ -274,7 +283,11 @@ export function commitActionSetting(
     // `settings` is replaced, not merged: a removed step (a key gone from
     // the keyed map) must not survive the write.
     watch(col.set(a.id, 'settings', next).ack, actionLabel(RTYPE));
-    watch(col.set(a.id, 'templateFingerprint', templateFingerprint(a.kind, next)).ack, actionLabel(RTYPE));
+    watch(
+      col.set(a.id, 'templateFingerprint', templateFingerprint(a.kind, next))
+        .ack,
+      actionLabel(RTYPE)
+    );
     writeGraph(a, next);
   });
 }

@@ -23,7 +23,7 @@
  */
 import { initMeshPeer, getMeshHandles } from '../mesh/peer';
 import { useEditorStore } from '../store/editorStore';
-import { SHARE_RTYPE } from '@vspark/mesh';
+import { SHARE_RTYPE } from '@fennsorenn/mesh';
 import { shareOf } from '../mesh/shares';
 import {
   REMOTE_OBJECT_KIND,

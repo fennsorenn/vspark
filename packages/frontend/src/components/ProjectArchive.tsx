@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ProjectArchiveReply } from '@vspark/shared/types';
-import type { BlobRef } from '@vspark/mesh';
+import type { BlobRef } from '@fennsorenn/mesh';
 import { HelpButton } from '../help/HelpButton';
 import {
   exportProjectFile,

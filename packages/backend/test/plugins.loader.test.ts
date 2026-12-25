@@ -3,12 +3,21 @@ import request from 'supertest';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ACTION_PRESETS, STEP_TYPES, TRIGGER_TYPES, convertLegacyAction } from '@vspark/shared/actions';
+import {
+  ACTION_PRESETS,
+  STEP_TYPES,
+  TRIGGER_TYPES,
+  convertLegacyAction,
+} from '@vspark/shared/actions';
 import { COMPOSITE_TYPES, extensionsOf } from '@vspark/shared/composites';
 import { NODE_REGISTRY } from '../src/signal/registry.js';
 import { getBuiltinPreset } from '../src/presets/builtins.js';
 import { PluginHost, setPluginHost } from '../src/plugins/loader.js';
-import { parseManifest, satisfies, compareVersions } from '../src/plugins/manifest.js';
+import {
+  parseManifest,
+  satisfies,
+  compareVersions,
+} from '../src/plugins/manifest.js';
 import { writeState } from '../src/plugins/state.js';
 import { PROVIDERS } from '../src/plugins/accounts/store.js';
 import { dataChannelManager } from '../src/data_channels/manager.js';
@@ -21,7 +30,7 @@ import {
   publishPlugins,
   releasePluginNameGrant,
 } from '../src/mesh/plugins.js';
-import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { pluginNameId } from '@vspark/shared';
 import { buildFixturePlugin } from './helpers/plugins.js';
@@ -60,18 +69,28 @@ describe('loading a plugin', () => {
       composites: ['hello_banner'],
     });
     expect(NODE_REGISTRY.has('hello_greet')).toBe(true);
-    expect(pullValue('hello_greet', 'text', { name: 'Ada' })).toBe('Hello, Ada!');
-    expect(TRIGGER_TYPES.hello_wave?.form?.[0]?.label).toBe('plugin-hello:field.name');
+    expect(pullValue('hello_greet', 'text', { name: 'Ada' })).toBe(
+      'Hello, Ada!'
+    );
+    expect(TRIGGER_TYPES.hello_wave?.form?.[0]?.label).toBe(
+      'plugin-hello:field.name'
+    );
     expect(STEP_TYPES.hello_greet?.plugin).toBe('hello');
-    expect(ACTION_PRESETS.find((p) => p.id === 'hello_wave_greet')?.label).toBe('plugin-hello:presets.hello_wave_greet.label');
+    expect(ACTION_PRESETS.find((p) => p.id === 'hello_wave_greet')?.label).toBe(
+      'plugin-hello:presets.hello_wave_greet.label'
+    );
     expect(convertLegacyAction('hello_wave', { name: 'Ada' })).toMatchObject({
       trigger: { type: 'hello_wave', name: 'Ada' },
       steps: { '0': { type: 'hello_greet', name: 'Ada' } },
     });
     expect(COMPOSITE_TYPES.hello_banner?.plugin).toBe('hello');
-    expect(extensionsOf('alert').find((e) => e.id === 'hello_wave')?.plugin).toBe('hello');
+    expect(
+      extensionsOf('alert').find((e) => e.id === 'hello_wave')?.plugin
+    ).toBe('hello');
     // The preset's name is resolved from the plugin's English strings.
-    expect(getBuiltinPreset('plugin:hello:hello_banner')?.name).toBe('Hello banner');
+    expect(getBuiltinPreset('plugin:hello:hello_banner')?.name).toBe(
+      'Hello banner'
+    );
     expect(PROVIDERS.has('hello:svc')).toBe(true);
     expect(p.locales).toEqual({ de: ['plugin.json'], en: ['plugin.json'] });
     expect(p.help).toEqual({ en: ['index.md'] });
@@ -83,7 +102,9 @@ describe('loading a plugin', () => {
     expect(ACTION_PRESETS.some((p) => p.plugin === 'hello')).toBe(false);
     expect(convertLegacyAction('hello_wave', {})).toBeUndefined();
     expect(COMPOSITE_TYPES.hello_banner).toBeUndefined();
-    expect(extensionsOf('alert').some((e) => e.id === 'hello_wave')).toBe(false);
+    expect(extensionsOf('alert').some((e) => e.id === 'hello_wave')).toBe(
+      false
+    );
     expect(getBuiltinPreset('plugin:hello:hello_banner')).toBeUndefined();
     expect(PROVIDERS.has('hello:svc')).toBe(false);
     expect((globalThis as Record<string, unknown>).__helloDisposed).toBe(true);
@@ -102,12 +123,18 @@ describe('loading a plugin', () => {
   it('refuses an incompatible plugin without importing it', async () => {
     const dir = await buildFixturePlugin('hello');
     const m = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8'));
-    writeFileSync(join(dir, 'plugin.json'), JSON.stringify({ ...m, vspark: '>=2.0.0' }));
+    writeFileSync(
+      join(dir, 'plugin.json'),
+      JSON.stringify({ ...m, vspark: '>=2.0.0' })
+    );
     const p = (await host.load(dir, 'dev'))!;
     expect(p.status).toBe('incompatible');
     expect(p.error).toMatch(/needs vspark >=2.0.0/);
     expect(NODE_REGISTRY.has('hello_greet')).toBe(false);
-    writeFileSync(join(dir, 'plugin.json'), JSON.stringify({ ...m, apiVersion: 99 }));
+    writeFileSync(
+      join(dir, 'plugin.json'),
+      JSON.stringify({ ...m, apiVersion: 99 })
+    );
     expect((await host.load(dir, 'dev'))!.status).toBe('incompatible');
   });
 
@@ -128,7 +155,9 @@ describe('loading a plugin', () => {
 
 describe('plugin context', () => {
   it('serves the plugin router, its browser files (not the backend entry) and the plugin lists', async () => {
-    await host.load(await buildFixturePlugin('hello'), 'dev', { hello: { greeting: 'hi' } });
+    await host.load(await buildFixturePlugin('hello'), 'dev', {
+      hello: { greeting: 'hi' },
+    });
     const { app } = await makeTestApp();
     const ping = await request(app).get('/api/plugin/hello/ping');
     expect(ping.body).toEqual({ pong: true, config: { greeting: 'hi' } });
@@ -136,29 +165,42 @@ describe('plugin context', () => {
 
     const shared = await request(app).get('/plugin-files/hello/shared.mjs');
     expect(shared.status).toBe(200);
-    expect((await request(app).get('/plugin-files/hello/backend.mjs')).status).toBe(404);
+    expect(
+      (await request(app).get('/plugin-files/hello/backend.mjs')).status
+    ).toBe(404);
     expect(host.browserFile('hello', '../../etc/passwd')).toBeUndefined();
     expect(host.browserFile('hello', 'plugin.json')).toBeDefined();
-    expect((await request(app).get('/plugin-files/hello/locales/en/plugin.json')).status).toBe(200);
+    expect(
+      (await request(app).get('/plugin-files/hello/locales/en/plugin.json'))
+        .status
+    ).toBe(200);
 
     const list = await request(app).get('/api/plugins');
-    expect(list.body.data[0]).toMatchObject({ id: 'hello', status: 'active', source: 'dev' });
+    expect(list.body.data[0]).toMatchObject({
+      id: 'hello',
+      status: 'active',
+      source: 'dev',
+    });
     // The editor does not read plugins over REST (mesh principle 7).
-    expect((await request(app).get('/api/plugins/active')).status).not.toBe(200);
+    expect((await request(app).get('/api/plugins/active')).status).not.toBe(
+      200
+    );
   });
 
   it('nodes publish data and use storage persisted in the plugin data folder', async () => {
     const set = vi.spyOn(dataChannelManager, 'set');
     await host.load(await buildFixturePlugin('hello'), 'dev');
     const { buildGraph } = await import('./helpers/nodeHarness.js');
-    const { graph } = buildGraph(
-      [{ id: 'g', kind: 'hello_greet' }],
-      [],
-      { g: { name: 'Bo', _projectId: 'p1' } }
-    );
+    const { graph } = buildGraph([{ id: 'g', kind: 'hello_greet' }], [], {
+      g: { name: 'Bo', _projectId: 'p1' },
+    });
     graph.deliverExternal('g', 'fire', { payload: undefined, timestamp: 0 });
-    expect(set).toHaveBeenCalledWith('project:p1', { helloGreeting: 'Hello, Bo!' });
-    const stored = JSON.parse(readFileSync(join(pluginsDir, 'hello', 'data', 'storage.json'), 'utf8'));
+    expect(set).toHaveBeenCalledWith('project:p1', {
+      helloGreeting: 'Hello, Bo!',
+    });
+    const stored = JSON.parse(
+      readFileSync(join(pluginsDir, 'hello', 'data', 'storage.json'), 'utf8')
+    );
     expect(stored.greetings).toBe(1);
   });
 });
@@ -167,7 +209,16 @@ describe('manifest', () => {
   it('validates plugin.json', () => {
     expect(() => parseManifest({})).toThrow(/id must be/);
     expect(() =>
-      parseManifest({ id: 'x', version: '1.0.0', apiVersion: 2, vspark: '*', name: { en: 'X' }, description: {}, author: 'a', entries: { backend: '../evil.js' } })
+      parseManifest({
+        id: 'x',
+        version: '1.0.0',
+        apiVersion: 2,
+        vspark: '*',
+        name: { en: 'X' },
+        description: {},
+        author: 'a',
+        entries: { backend: '../evil.js' },
+      })
     ).toThrow(/entries.backend/);
   });
 
@@ -184,7 +235,6 @@ describe('manifest', () => {
   });
 });
 
-
 describe('plugin mesh documents', () => {
   it('publishes one document per loaded plugin with locales and help; drops unloaded ones', async () => {
     await makeTestApp({ mesh: true });
@@ -200,7 +250,9 @@ describe('plugin mesh documents', () => {
       entries: { shared: 'shared.mjs', ui: null },
       name: { en: 'Hello', de: 'Hallo' },
     });
-    expect((doc.locales.de as { field: { name: string } }).field.name).toBe('Name');
+    expect((doc.locales.de as { field: { name: string } }).field.name).toBe(
+      'Name'
+    );
     expect(doc.help.en!.index).toContain('Fixture help');
     expect(doc.contributes.nodes).toEqual(['hello_greet']);
     // The names, split into their own document for the peers we share with.
@@ -212,7 +264,9 @@ describe('plugin mesh documents', () => {
     });
     publishPlugins([]);
     expect(pluginCollection()!.get(`${peerId}:hello`)).toBeUndefined();
-    expect(pluginNameCollection()!.get(pluginNameId(peerId, 'hello'))).toBeUndefined();
+    expect(
+      pluginNameCollection()!.get(pluginNameId(peerId, 'hello'))
+    ).toBeUndefined();
   });
 
   it('peers we share with read plugin names only, while a share exists', async () => {

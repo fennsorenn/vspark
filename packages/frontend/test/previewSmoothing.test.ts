@@ -5,7 +5,7 @@
  * toward them. A second peer stands in for the other tab.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS } from '@vspark/shared/models';
 import { testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';

@@ -781,7 +781,7 @@ import { clientMesh } from '../src/mesh/clientMesh';
 import { getConnectionIdentity } from '../src/api/client';
 import { createElement } from 'react';
 import type React from 'react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { seedEditor, testPeer } from './helpers/mesh';
 
 describe('useClientMesh', () => {

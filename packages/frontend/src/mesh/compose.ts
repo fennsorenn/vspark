@@ -9,7 +9,7 @@
  * composeLayerInteractions).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import { collectionOf } from './docs';
 import { useEditorStore } from '../store/editorStore';
 import type { ComposeLayerRecord } from '../api/client';

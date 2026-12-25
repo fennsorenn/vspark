@@ -14,7 +14,7 @@ vi.mock('../src/mesh/writes', async (orig) => ({
   commitNodeCreate: vi.fn(async (_sceneId: string, node: unknown) => node),
 }));
 
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { commitNodeCreate } from '../src/mesh/writes';
 import { SceneNodes } from '../src/components/editor/Viewport';
 import {

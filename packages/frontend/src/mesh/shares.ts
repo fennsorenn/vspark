@@ -3,7 +3,7 @@
  *
  * The mesh keeps one built-in `share` document per (remote home, shared root)
  * on our server, created from the grant the author delivered and removed when
- * it is withdrawn (`@vspark/mesh` share.ts). Our server's tab grant lets this
+ * it is withdrawn (`@fennsorenn/mesh` share.ts). Our server's tab grant lets this
  * tab read them; nothing here writes one. "Shared with you" in Connections
  * lists them, and a mount — a scene of ours (`kind: 'scene'`) or a placed
  * object (`remote_object`), both with `components.remoteRef` — names one by
@@ -14,8 +14,8 @@
  * not offers and are left out of `useOffers`.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
-import { SHARE_RTYPE, type ShareDoc } from '@vspark/mesh';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
+import { SHARE_RTYPE, type ShareDoc } from '@fennsorenn/mesh';
 import { shareIdFor } from '@vspark/shared/sync';
 import { collectionOf } from './docs';
 

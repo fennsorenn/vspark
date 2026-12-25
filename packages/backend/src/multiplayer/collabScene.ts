@@ -15,7 +15,7 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db/index.js';
 
 // COLLAB_STREAM_RTYPE ('_collab_stream') is gone: live frames for collab
-// nodes ride the @vspark/mesh preview channel now (backend/src/mesh/streams.ts).
+// nodes ride the @fennsorenn/mesh preview channel now (backend/src/mesh/streams.ts).
 
 // COLLAB_PLAYBACK_RTYPE ('_collab_playback') and COLLAB_RUNTIME_RTYPE
 // ('_collab_runtime') are gone too: clip playback + runtime events ride the

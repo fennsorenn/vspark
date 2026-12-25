@@ -8,7 +8,11 @@ import { useFontSuggestions } from '../fonts/fontList';
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PluginAccountSelect } from '../accounts/PluginAccountPicker';
-import { useCollection, useMeshDoc, useMeshSubtree } from '@vspark/mesh-react';
+import {
+  useCollection,
+  useMeshDoc,
+  useMeshSubtree,
+} from '@fennsorenn/mesh-react';
 import {
   extensible,
   extensionsOf,

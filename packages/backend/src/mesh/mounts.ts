@@ -2,7 +2,7 @@
  * Shares and mounts as this server sees them (receiving side; phase 5 of
  * dev-notes/plans/mesh-home-tree.md).
  *
- * A share document (@vspark/mesh share.ts) is what another home shared with
+ * A share document (@fennsorenn/mesh share.ts) is what another home shared with
  * this server: the mesh writes one per (remote home, shared root) from grant
  * delivery and places the cached subtree under it in its containment index.
  * A mount document is a scene node of one of our projects that points at
@@ -18,7 +18,7 @@ import {
   shareIdFor,
   type MeshPeer,
   type ShareDoc,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { remoteRefOf } from '@vspark/shared/models';
 
 type Dto = Record<string, unknown>;
@@ -70,13 +70,15 @@ export function mountsOfShare(peer: MeshPeer, shareId: string): Dto[] {
     .collection<Dto & { id: string }>('scene_node')
     .all()
     .filter(
-      (d) =>
-        shareIdOfMount(d) === shareId && peer.isOwnHome('scene_node', d.id)
+      (d) => shareIdOfMount(d) === shareId && peer.isOwnHome('scene_node', d.id)
     );
 }
 
 /** The projects that mount share `shareId` (distinct, in mount order). */
-export function mountProjectsOfShare(peer: MeshPeer, shareId: string): string[] {
+export function mountProjectsOfShare(
+  peer: MeshPeer,
+  shareId: string
+): string[] {
   const out: string[] = [];
   for (const m of mountsOfShare(peer, shareId))
     if (typeof m.projectId === 'string' && !out.includes(m.projectId))
@@ -128,21 +130,23 @@ export async function createSceneMount(
     .get(shareIdFor(ownerPeerId, sceneId));
   const name = share?.offer?.name ?? sceneId;
   const id = randomUUID();
-  const outcome = await peer.collection<Dto & { id: string }>('scene_node').create({
-    id,
-    rootSceneNodeId: id,
-    projectId,
-    parentId: null,
-    boneAttachment: null,
-    name,
-    kind: 'scene',
-    filePath: null,
-    components: {
-      remoteRef: { ownerPeerId, remoteObjectId: sceneId, name },
-    },
-    properties: {},
-    hidden: false,
-  }).ack;
+  const outcome = await peer
+    .collection<Dto & { id: string }>('scene_node')
+    .create({
+      id,
+      rootSceneNodeId: id,
+      projectId,
+      parentId: null,
+      boneAttachment: null,
+      name,
+      kind: 'scene',
+      filePath: null,
+      components: {
+        remoteRef: { ownerPeerId, remoteObjectId: sceneId, name },
+      },
+      properties: {},
+      hidden: false,
+    }).ack;
   if (outcome.status === 'rejected') throw new Error(outcome.reason);
   return id;
 }

@@ -17,7 +17,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { pluginNameId } from '@vspark/shared';
 import type { PluginDoc, PluginNameDoc } from '@vspark/shared/types';
 import type { LoadedPlugin } from '../plugins/loader.js';
@@ -62,7 +62,8 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 function merge(into: Record<string, unknown>, from: unknown) {
   if (!isObj(from)) return into;
   for (const [k, v] of Object.entries(from)) {
-    if (isObj(v) && isObj(into[k])) merge(into[k] as Record<string, unknown>, v);
+    if (isObj(v) && isObj(into[k]))
+      merge(into[k] as Record<string, unknown>, v);
     else into[k] = v;
   }
   return into;
@@ -76,9 +77,14 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
     const bundle: Record<string, unknown> = {};
     for (const f of files) {
       try {
-        merge(bundle, JSON.parse(readFileSync(join(p.dir, 'locales', lng, f), 'utf8')));
+        merge(
+          bundle,
+          JSON.parse(readFileSync(join(p.dir, 'locales', lng, f), 'utf8'))
+        );
       } catch (e) {
-        console.warn(`[plugins] ${m.id}: locales/${lng}/${f}: ${(e as Error).message}`);
+        console.warn(
+          `[plugins] ${m.id}: locales/${lng}/${f}: ${(e as Error).message}`
+        );
       }
     }
     locales[lng] = bundle;
@@ -87,7 +93,10 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
   for (const [lng, pages] of Object.entries(p.help)) {
     help[lng] = {};
     for (const page of pages)
-      help[lng]![page.replace(/\.md$/, '')] = readFileSync(join(p.dir, 'help', lng, page), 'utf8');
+      help[lng]![page.replace(/\.md$/, '')] = readFileSync(
+        join(p.dir, 'help', lng, page),
+        'utf8'
+      );
   }
   return {
     id: `${serverPeerId}:${m.id}`,
@@ -140,7 +149,10 @@ export function pluginDoc(serverPeerId: string, p: LoadedPlugin): PluginDoc {
 }
 
 /** The name document for one loaded plugin. */
-export function pluginNameDoc(serverPeerId: string, p: LoadedPlugin): PluginNameDoc {
+export function pluginNameDoc(
+  serverPeerId: string,
+  p: LoadedPlugin
+): PluginNameDoc {
   return {
     id: pluginNameId(serverPeerId, p.manifest.id),
     server: serverPeerId,
@@ -154,11 +166,15 @@ export function publishPlugins(plugins: LoadedPlugin[]): void {
   if (!_col || !_names || !_peer) return;
   const self = _peer.id;
   const want = new Map(plugins.map((p) => [`${self}:${p.manifest.id}`, p]));
-  const wantNames = new Set(plugins.map((p) => pluginNameId(self, p.manifest.id)));
+  const wantNames = new Set(
+    plugins.map((p) => pluginNameId(self, p.manifest.id))
+  );
   for (const d of _col.all())
-    if (d.server === self && !want.has(d.id)) _col.remove(d.id, { channel: 'runtime' });
+    if (d.server === self && !want.has(d.id))
+      _col.remove(d.id, { channel: 'runtime' });
   for (const d of _names.all())
-    if (d.server === self && !wantNames.has(d.id)) _names.remove(d.id, { channel: 'runtime' });
+    if (d.server === self && !wantNames.has(d.id))
+      _names.remove(d.id, { channel: 'runtime' });
   for (const [id, p] of want) {
     _col.set(id, '', pluginDoc(self, p), { channel: 'runtime' });
     const n = pluginNameDoc(self, p);
@@ -174,7 +190,11 @@ const nameGrants = new Map<string, { gid: string; holders: Set<string> }>();
 /** A share with `grantee` exists (`holder` names it, e.g. `collab:<scene>`):
  *  let that peer read the names of our plugins (`plugin_name` docs, not the
  *  `plugin` docs). Idempotent. */
-export function holdPluginNameGrant(peer: MeshPeer, grantee: string, holder: string): void {
+export function holdPluginNameGrant(
+  peer: MeshPeer,
+  grantee: string,
+  holder: string
+): void {
   const cur = nameGrants.get(grantee);
   if (cur) {
     cur.holders.add(holder);
@@ -191,7 +211,11 @@ export function holdPluginNameGrant(peer: MeshPeer, grantee: string, holder: str
 }
 
 /** That share ended; the grant goes with the last one. */
-export function releasePluginNameGrant(peer: MeshPeer, grantee: string, holder: string): void {
+export function releasePluginNameGrant(
+  peer: MeshPeer,
+  grantee: string,
+  holder: string
+): void {
   const cur = nameGrants.get(grantee);
   if (!cur) return;
   cur.holders.delete(holder);

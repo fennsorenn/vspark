@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import App from './App';
 import i18n from './i18n';
 import { initMeshPeer, pluginsSubscribed } from './mesh/peer';

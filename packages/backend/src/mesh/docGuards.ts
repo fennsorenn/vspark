@@ -17,7 +17,7 @@
  * Throws {@link SceneNodeInvalid} so the REST route can map it to a 400 while
  * the mesh path turns it into a rejected ack.
  */
-import type { StoreView } from '@vspark/mesh';
+import type { StoreView } from '@fennsorenn/mesh';
 
 export class SceneNodeInvalid extends Error {
   constructor(message: string) {

@@ -19,9 +19,9 @@ import {
   type MeshPeer,
   type UndoStatus,
   type UndoStep,
-} from '@vspark/mesh';
-import { WsBackendTransport } from '@vspark/mesh-transports/wsClient';
-import { WebRtcTransport } from '@vspark/mesh-transports/webrtc';
+} from '@fennsorenn/mesh';
+import { WsBackendTransport } from '@fennsorenn/mesh-transports/wsClient';
+import { WebRtcTransport } from '@fennsorenn/mesh-transports/webrtc';
 import { makeClientParticipantId, randomUUID } from '@vspark/shared/sync';
 import { MODELS, MODELS_VERSION, TAB_MODELS } from '@vspark/shared/models';
 
@@ -258,7 +258,12 @@ async function doInit(): Promise<MeshHandles> {
       }),
       // Direct links (principle 8) to the tabs of servers ours shares with,
       // as our server reports them; set up through the mesh itself.
-      new WebRtcTransport({ iceServers: () => _iceServers }),
+      new WebRtcTransport({
+        iceServers: () => _iceServers,
+        // Decided (user, 2026-12-24): a failed direct link is retried at
+        // least every 10 s, not the package default of 60 s.
+        maxRedialMs: 10_000,
+      }),
     ],
   });
 

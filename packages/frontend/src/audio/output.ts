@@ -11,7 +11,11 @@
  * page drops — so the presence is gone with the page.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useCollection, useMesh, useMeshSelector } from '@vspark/mesh-react';
+import {
+  useCollection,
+  useMesh,
+  useMeshSelector,
+} from '@fennsorenn/mesh-react';
 import {
   audioRouteId,
   viewerPresenceId,

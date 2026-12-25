@@ -4,7 +4,7 @@
  * hook again after it failed (hotkeys/manager.ts). Mesh principle 7: no REST.
  * Nothing here is granted to remote peers.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 
 export const HOTKEY_COMMAND_RTYPE = 'hotkey_command';
 

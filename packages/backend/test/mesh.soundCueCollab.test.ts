@@ -9,7 +9,7 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { MODELS, SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { relayCollaboratorCues } from '../src/mesh/runtime.js';
 
@@ -108,10 +108,7 @@ describe('sound cues for collaborators', () => {
       );
     }
     for (const t of [bt, ct])
-      await settle(
-        t.subscribe({ types: ['project', 'sound_cue'] }),
-        flush
-      );
+      await settle(t.subscribe({ types: ['project', 'sound_cue'] }), flush);
 
     const seenB: Doc[] = [];
     const seenC: string[] = [];

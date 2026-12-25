@@ -24,7 +24,7 @@
  * regenerated; modified ones are left alone and read as "template update
  * available".
  */
-import type { StoreView, WriteHandle } from '@vspark/mesh';
+import type { StoreView, WriteHandle } from '@fennsorenn/mesh';
 import {
   ACTION_KIND,
   actionGraphId,
@@ -37,7 +37,10 @@ import {
   templateFingerprint,
   type ActionGraphStatus,
 } from '@vspark/shared/actions';
-import { toDescriptorDoc, type GraphDescriptorDoc } from '@vspark/shared/signal';
+import {
+  toDescriptorDoc,
+  type GraphDescriptorDoc,
+} from '@vspark/shared/signal';
 import { backupDb } from '../db/index.js';
 import { getMeshCollection } from '../mesh/index.js';
 import { logicManager } from '../logic/manager.js';
@@ -134,7 +137,8 @@ export function guardAction(
   store: StoreView
 ): Dto {
   const kind = String(d.kind ?? '');
-  if (fromClient && !actionKind(kind)) throw new Error(`unknown action kind "${kind}"`);
+  if (fromClient && !actionKind(kind))
+    throw new Error(`unknown action kind "${kind}"`);
   if (fromClient && !store.get('project', String(d.projectId ?? '')))
     throw new Error('action project not found');
   if (typeof d.name !== 'string' || d.name.trim() === '')
@@ -251,11 +255,19 @@ export const actionLifecycle = {
     for (const raw of col.all()) {
       const st = (raw.settings as Dto | undefined)?.steps;
       if (raw.kind === ACTION_KIND && Array.isArray(st))
-        col.set(String(raw.id), 'settings', normalizeSettings(ACTION_KIND, raw.settings));
+        col.set(
+          String(raw.id),
+          'settings',
+          normalizeSettings(ACTION_KIND, raw.settings)
+        );
     }
     const legacy = col
       .all()
-      .filter((d) => d.kind !== ACTION_KIND && convertLegacyAction(String(d.kind), d.settings) !== undefined);
+      .filter(
+        (d) =>
+          d.kind !== ACTION_KIND &&
+          convertLegacyAction(String(d.kind), d.settings) !== undefined
+      );
     if (!legacy.length) return;
     // Not a migration, so no automatic backup: take one before rewriting.
     backupDb('action-trigger-steps');
@@ -279,7 +291,9 @@ export const actionLifecycle = {
       }
     }
     if (converted || dropped)
-      console.log(`[Actions] converted ${converted} action(s) to trigger → steps, dropped ${dropped}`);
+      console.log(
+        `[Actions] converted ${converted} action(s) to trigger → steps, dropped ${dropped}`
+      );
   },
 
   /** Derived graph state for an action (REST read model). */

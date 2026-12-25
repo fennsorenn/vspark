@@ -4,7 +4,7 @@
  * and a mesh blob fetched across it.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { createMeshPeer, type MeshPeer } from '@vspark/mesh';
+import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
 import { ServerMesh, type MeshSignaling } from '../src/multiplayer/mesh.js';
 import { ServerMeshTransport } from '../src/mesh/serverMeshTransport.js';
 

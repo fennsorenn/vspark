@@ -19,7 +19,7 @@ import {
   createMeshPeer,
   type Collection,
   type MeshPeer,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';
 import {

@@ -15,7 +15,7 @@
  * A `stop` cue stops the earlier cue with that `cueId` if it is still playing.
  */
 import { useEffect, useRef } from 'react';
-import { useMesh } from '@vspark/mesh-react';
+import { useMesh } from '@fennsorenn/mesh-react';
 import type { BlobRefValue, SoundCue } from '@vspark/shared/types';
 import { useEditorStore } from '../store/editorStore';
 import { applySink } from '../audio/output';

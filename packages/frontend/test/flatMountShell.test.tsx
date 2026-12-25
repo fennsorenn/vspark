@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer, seedEditor } from './helpers/mesh';
 import { mountR3F, type R3FTestRoot } from './helpers/r3f';
 import {

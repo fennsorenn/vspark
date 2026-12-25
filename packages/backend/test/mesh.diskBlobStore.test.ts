@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createSha256 } from '@vspark/mesh';
+import { createSha256 } from '@fennsorenn/mesh';
 import {
   DiskBlobStore,
   nodeSha256,

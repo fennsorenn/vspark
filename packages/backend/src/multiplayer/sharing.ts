@@ -1,6 +1,6 @@
 /**
  * Object-share protocol over the legacy mesh (Phase 5, Strategy A) — now only
- * the parts that have NOT migrated to @vspark/mesh (§9 step D migrated the
+ * the parts that have NOT migrated to @fennsorenn/mesh (§9 step D migrated the
  * document plane: snapshot docs + live updates ride a one-way mesh
  * subscription admitted by the mirrored share grant; the frontend projects
  * them from its mesh replica; the offer itself is the mesh grant, listed as a
@@ -47,7 +47,7 @@ const ADVERTISE = '_share_advertise';
 const SUBSCRIBE = '_share_subscribe';
 const UNSUBSCRIBE = '_share_unsubscribe';
 /** Asset manifest + stream-routing registration reply. The embedded node docs
- *  are vestigial — the document plane rides @vspark/mesh since §9 step D. */
+ *  are vestigial — the document plane rides @fennsorenn/mesh since §9 step D. */
 const SNAPSHOT = '_share_snapshot';
 const UNSHARED = '_share_unshared';
 /** Live pose/blendshape frame for a shared avatar (rides the lossy stream channel). */
@@ -296,7 +296,7 @@ export class SharingManager {
    *  owner-path → local-URL map to the frontend (which rewrites file paths
    *  when projecting mesh docs). On a fetch failure the owner path is kept —
    *  which still resolves when both servers share an uploads dir. The
-   *  snapshot's node docs are vestigial (the doc plane rides @vspark/mesh)
+   *  snapshot's node docs are vestigial (the doc plane rides @fennsorenn/mesh)
    *  but are still broadcast for older tabs. */
   private async relaySnapshot(
     from: string,

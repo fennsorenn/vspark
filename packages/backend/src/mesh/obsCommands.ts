@@ -4,12 +4,13 @@
  * compose scene settings (obs/add_compose_scene.ts). Mesh principle 7: no REST.
  * Nothing here is granted to remote peers.
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import type { ObsCommand, ObsCommandReply } from '@vspark/shared/types';
 
 export const OBS_COMMAND_RTYPE = 'obs_command';
 
-let _commands: Collection<{ id: string } & Record<string, unknown>> | null = null;
+let _commands: Collection<{ id: string } & Record<string, unknown>> | null =
+  null;
 let _handler: ((cmd: ObsCommand) => Promise<ObsCommandReply>) | null = null;
 
 export function initMeshObsCommands(peer: MeshPeer): void {
@@ -28,7 +29,9 @@ export function initMeshObsCommands(peer: MeshPeer): void {
     if (!change.request) return;
     const cmd = change.doc as unknown as ObsCommand | undefined;
     const run: Promise<ObsCommandReply> =
-      _handler && cmd ? _handler(cmd) : Promise.resolve({ ok: false, error: 'not_ready' });
+      _handler && cmd
+        ? _handler(cmd)
+        : Promise.resolve({ ok: false, error: 'not_ready' });
     void run
       .catch((e: unknown) => ({
         ok: false,

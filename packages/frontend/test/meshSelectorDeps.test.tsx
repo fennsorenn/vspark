@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer } from './helpers/mesh';
 import { useBehaviorGraph } from '../src/mesh/behaviorGraphs';
 import { useServerStatuses } from '../src/mesh/runtime';

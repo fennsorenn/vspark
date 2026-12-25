@@ -7,7 +7,7 @@
  */
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import { COMPOSITE_TYPES } from '@vspark/shared/composites';
 import {
   COLOURS_DEFAULT,

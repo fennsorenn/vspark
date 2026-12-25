@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { MODELS } from '@vspark/shared/models';
-import { createMeshPeer } from '@vspark/mesh';
+import { createMeshPeer } from '@fennsorenn/mesh';
 import type { PluginStatusDoc } from '@vspark/shared/types';
 import {
   initMeshRuntime,

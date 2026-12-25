@@ -11,7 +11,7 @@
  * corrected or refused here.
  *
  * The receiving side has no code here. The grant is an offer: the peer's
- * mesh keeps a share document for it (@vspark/mesh share.ts), its tabs list
+ * mesh keeps a share document for it (@fennsorenn/mesh share.ts), its tabs list
  * it, and a mount document (a kind 'scene' scene node of one of its projects
  * with components.remoteRef) makes its mesh subscribe to the scene; deleting
  * the mount removes it from that project and, with no mount left, drops the
@@ -19,7 +19,7 @@
  * mesh/mounts.ts). The grant carries an `offer` (the scene's name, kind
  * 'scene') so the peer can list it.
  */
-import type { GrantInput, MeshPeer } from '@vspark/mesh';
+import type { GrantInput, MeshPeer } from '@fennsorenn/mesh';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { listAllCollabScenes } from '../multiplayer/collabScene.js';
 import { getDb } from '../db/index.js';

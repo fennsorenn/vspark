@@ -14,8 +14,8 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
-import { MeshProvider } from '@vspark/mesh-react';
+} from '@fennsorenn/mesh';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
 import { useWithSpawns } from '../src/mesh/spawns';
 import { useSceneNodes } from '../src/mesh/nodes';

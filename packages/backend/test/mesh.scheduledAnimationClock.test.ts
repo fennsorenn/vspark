@@ -7,10 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MODELS as VSPARK_MODELS } from '@vspark/shared/models';
-import { createLoopbackPair } from '../src/loopback.js';
-import { createMeshPeer } from '../src/peer.js';
-import type { ModelDecl } from '../src/collection.js';
-import { home, homeParent } from './grantShapes.js';
+import {
+  createLoopbackPair,
+  createMeshPeer,
+  HOME_RTYPE,
+  type ModelDecl,
+} from '@fennsorenn/mesh';
+
+const home = (peerId: string) => ({ rtype: HOME_RTYPE, id: peerId });
+const homeParent = (peerId: string) => () => home(peerId);
 
 interface Entry {
   id: string;

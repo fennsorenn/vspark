@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll, useMeshDoc } from '@vspark/mesh-react';
+import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
 import {
   AUDIO_MODES,
   audioRouteId,

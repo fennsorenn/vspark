@@ -9,7 +9,7 @@
  * overrides, media playback and the spawn's clip address it like any entity.
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import {
   SPAWN_RTYPE,
   withSpawnedCopies,

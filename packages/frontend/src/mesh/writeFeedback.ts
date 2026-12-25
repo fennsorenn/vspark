@@ -21,7 +21,7 @@
  * Text is translated HERE rather than at the call site: these run outside React,
  * where no `t` binding is in scope, so they read the i18n instance directly.
  */
-import type { WriteOutcome } from '@vspark/mesh';
+import type { WriteOutcome } from '@fennsorenn/mesh';
 import i18n from '../i18n';
 import { pushToast } from '../store/toastStore';
 

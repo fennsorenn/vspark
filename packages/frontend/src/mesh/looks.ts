@@ -4,7 +4,7 @@
  * dev-notes/plans/themes.md).
  */
 import { useMemo } from 'react';
-import { useCollection, useMeshSelector } from '@vspark/mesh-react';
+import { useCollection, useMeshSelector } from '@fennsorenn/mesh-react';
 import {
   sortThemes,
   type Look,

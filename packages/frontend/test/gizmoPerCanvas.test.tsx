@@ -19,7 +19,7 @@ vi.mock('@react-three/drei', async (orig) => ({
 
 import { createRef } from 'react';
 import { act } from '@react-three/fiber';
-import { MeshProvider } from '@vspark/mesh-react';
+import { MeshProvider } from '@fennsorenn/mesh-react';
 import { useEditorStore } from '../src/store/editorStore';
 import {
   SceneNodes,

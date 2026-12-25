@@ -26,7 +26,7 @@ import {
   type MeshPeer,
   type MeshTransport,
   type ShareDoc,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import {
   MODELS,
   MODELS_VERSION,
@@ -278,9 +278,7 @@ describe('a scene shared with this server', () => {
     const x = await offered();
     const mountId = await mount();
     await x.flush();
-    const acks = Promise.all(
-      x.tab.peer.removeTree(mountId).map((h) => h.ack)
-    );
+    const acks = Promise.all(x.tab.peer.removeTree(mountId).map((h) => h.ack));
     await x.flush();
     expect((await acks).every((o) => o.status === 'acked')).toBe(true);
     expect(nodes().get('inner')).toBeUndefined();
@@ -311,12 +309,16 @@ describe('a scene shared with this server', () => {
       projectId: AUTHOR_PROJECT,
     });
 
-    const del = request(app).delete('/api/scene-nodes/inner').then((r) => r);
+    const del = request(app)
+      .delete('/api/scene-nodes/inner')
+      .then((r) => r);
     await x.flush();
     expect((await del).status).toBe(200);
     expect(x.authorNodes.get('inner')).toBeUndefined();
 
-    const root = request(app).delete(`/api/scene-nodes/${SCENE}`).then((r) => r);
+    const root = request(app)
+      .delete(`/api/scene-nodes/${SCENE}`)
+      .then((r) => r);
     await x.flush();
     expect((await root).status).toBe(403);
     expect(x.authorNodes.get(SCENE)).toBeTruthy();
@@ -521,12 +523,19 @@ describe('a scene shared with this server', () => {
     );
 
     // The author addresses a cue copy for the scene to us.
-    x.author.peer.collection<Dto>('sound_cue').set(
-      'S:sound',
-      '',
-      { id: 'S:sound', projectId: AUTHOR_PROJECT, sceneId: SCENE, cueId: 'c1' },
-      { channel: 'control', to: x.server.id }
-    );
+    x.author.peer
+      .collection<Dto>('sound_cue')
+      .set(
+        'S:sound',
+        '',
+        {
+          id: 'S:sound',
+          projectId: AUTHOR_PROJECT,
+          sceneId: SCENE,
+          cueId: 'c1',
+        },
+        { channel: 'control', to: x.server.id }
+      );
     const seen: string[] = [];
     x.server.collection<Dto>('sound_cue').observe('**', (c) => {
       if (c.doc && c.origin === x.server.id) seen.push(c.id);

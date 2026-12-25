@@ -5,7 +5,7 @@
  * `@vspark/shared/models`; written only by spawn/manager.ts. Tabs read them and
  * expand them into the copies they draw (frontend/src/mesh/spawns.ts).
  */
-import type { Collection, MeshPeer } from '@vspark/mesh';
+import type { Collection, MeshPeer } from '@fennsorenn/mesh';
 import { SPAWN_RTYPE, type SpawnDoc } from '@vspark/shared/spawn';
 
 let _col: Collection<SpawnDoc> | null = null;

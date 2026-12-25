@@ -9,7 +9,7 @@
  * whose theme the project already has updates that theme in place — same
  * ids, so elements using its looks follow — instead of adding a second one.
  */
-import type { BlobRef } from '@vspark/mesh';
+import type { BlobRef } from '@fennsorenn/mesh';
 import {
   THEME_FILE_EXT,
   type Look,

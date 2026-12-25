@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { MODELS } from '@vspark/shared/models';
-import { createMeshPeer, type MeshPeer } from '@vspark/mesh';
+import { createMeshPeer, type MeshPeer } from '@fennsorenn/mesh';
 import type { PluginCatalogDoc, PluginHostStatus } from '@vspark/shared/types';
 import {
   initServerStatus,

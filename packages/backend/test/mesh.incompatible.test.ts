@@ -3,7 +3,7 @@
  * per peer, and an `mp_peer` nudge to tabs whenever the refused set changes.
  */
 import { describe, expect, it } from 'vitest';
-import type { MeshIncompatible, MeshPeer, MeshStatus } from '@vspark/mesh';
+import type { MeshIncompatible, MeshPeer, MeshStatus } from '@fennsorenn/mesh';
 import {
   incompatibleReason,
   watchIncompatiblePeers,

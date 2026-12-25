@@ -183,7 +183,7 @@ class MultiplayerManager {
       this.blob,
       meshRouter
     );
-    // Document fan-out (collab AND object-share) rides the @vspark/mesh peer:
+    // Document fan-out (collab AND object-share) rides the @fennsorenn/mesh peer:
     // the legacy bridge in backend/src/mesh mirrors every sync.document op
     // into it, and subscriptions (collab links / placed objects) route it.
     sync.onDocument((env) => {
@@ -383,7 +383,7 @@ class MultiplayerManager {
     return this.mesh?.isConnected(peerId) ?? false;
   }
 
-  /** The WebRTC server mesh (null until init). The new @vspark/mesh peer rides
+  /** The WebRTC server mesh (null until init). The new @fennsorenn/mesh peer rides
    *  it via ServerMeshTransport during the parallel-run. */
   getServerMesh(): ServerMesh | null {
     return this.mesh;

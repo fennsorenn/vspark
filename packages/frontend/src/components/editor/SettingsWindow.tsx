@@ -6,7 +6,7 @@
  */
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll } from '@vspark/mesh-react';
+import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
 import type { PluginCatalogDoc } from '@vspark/shared/types';
 import { useEditorStore, type SettingsTab } from '../../store/editorStore';
 import { useServerStatus } from '../../mesh/runtime';

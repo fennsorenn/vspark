@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { useEditorStore } from './store/editorStore';
 import type { ComposeLayerRecord } from './api/client';
-import { getPath, type MeshPeer } from '@vspark/mesh';
+import { getPath, type MeshPeer } from '@fennsorenn/mesh';
 import { collectionOf } from './mesh/docs';
 import { applyNodePreview, transformFieldsOf } from './sync/nodePreview';
 

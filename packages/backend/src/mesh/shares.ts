@@ -25,7 +25,7 @@
  * Streams (pose/preview), asset transfer, Phase-6 writes, and the
  * legacy unshared message stay on the `_share_*` protocol.
  */
-import type { MeshPeer, Rights } from '@vspark/mesh';
+import type { MeshPeer, Rights } from '@fennsorenn/mesh';
 import { getDb } from '../db/index.js';
 import { SCENE_TREE_TYPES } from '@vspark/shared/models';
 import { holdPluginNameGrant, releasePluginNameGrant } from './plugins.js';

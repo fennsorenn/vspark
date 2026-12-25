@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { MODELS } from '@vspark/shared/models';
-import { createMeshPeer } from '@vspark/mesh';
+import { createMeshPeer } from '@fennsorenn/mesh';
 import { createHash } from 'node:crypto';
 import {
   GENERATED_AUDIO_MAX_BYTES,

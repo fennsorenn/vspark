@@ -9,8 +9,8 @@ import {
   useMeshAll,
   useMeshDoc,
   useMeshSelector,
-} from '@vspark/mesh-react';
-import type { AppliedChange } from '@vspark/mesh';
+} from '@fennsorenn/mesh-react';
+import type { AppliedChange } from '@fennsorenn/mesh';
 import { getMeshHandles } from './peer';
 import type { RuntimeOverrideMap } from '../store/editorStore';
 

@@ -20,7 +20,7 @@
  * Anything that spans several writes belongs in a `meshBatch` so the user
  * undoes the action rather than its individual writes.
  */
-import { setPath } from '@vspark/mesh';
+import { setPath } from '@fennsorenn/mesh';
 import { meshBatch } from './peer';
 import {
   collectionOf,

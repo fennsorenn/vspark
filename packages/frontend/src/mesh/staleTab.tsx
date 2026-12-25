@@ -1,7 +1,7 @@
 /**
  * "This page is out of date": shown when the tab's own server refuses the
  * mesh link because their versions differ (mesh protocol or models version,
- * see `VersionMsg` in @vspark/mesh). Typical case: vspark was updated and
+ * see `VersionMsg` in @fennsorenn/mesh). Typical case: vspark was updated and
  * restarted while this page stayed open. Nothing is exchanged with the server
  * until the page is reloaded, so the notice covers the page.
  *
@@ -10,7 +10,7 @@
  */
 import ReactDOM from 'react-dom/client';
 import { useTranslation } from 'react-i18next';
-import type { MeshPeer } from '@vspark/mesh';
+import type { MeshPeer } from '@fennsorenn/mesh';
 
 /** Watch the peer's link to `serverPeerId`; show the notice once it is
  *  refused. Returns a stop function. */

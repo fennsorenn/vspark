@@ -5,7 +5,7 @@
  * by tabs) for the control channel to be allowed.
  */
 import { describe, it, expect } from 'vitest';
-import { createLoopbackPair, createMeshPeer } from '@vspark/mesh';
+import { createLoopbackPair, createMeshPeer } from '@fennsorenn/mesh';
 import { MODELS, TAB_MODELS } from '@vspark/shared/models';
 import {
   initMeshHotkeyCommands,

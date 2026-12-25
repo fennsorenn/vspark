@@ -50,7 +50,7 @@ export interface DocModel {
 const RUNTIME = 'runtime';
 const CONTROL = 'control';
 
-/** The mesh's built-in `HOME_RTYPE` (@vspark/mesh home.ts): each peer's home
+/** The mesh's built-in `HOME_RTYPE` (@fennsorenn/mesh home.ts): each peer's home
  *  document, named by its peer address, is the root of its tree. Written out
  *  here because shared code does not import the mesh. */
 const HOME = 'home';

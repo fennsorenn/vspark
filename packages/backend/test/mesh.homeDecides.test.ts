@@ -14,7 +14,7 @@ import {
   createMeshPeer,
   type MeshPeer,
   type WriteOutcome,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import { MODELS, MODELS_VERSION } from '@vspark/shared/models';
 import { makeClientParticipantId } from '@vspark/shared/sync';
 import { makeTestApp } from './helpers/testApp.js';

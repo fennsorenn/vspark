@@ -6,7 +6,7 @@
  * on or off is not an edit inside the project, and the tab's undo stack spans
  * pages — Ctrl+Z in an editor must not delete the project it was opened from.
  */
-import { useCollection, useMeshAll, useMeshDoc } from '@vspark/mesh-react';
+import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
 import { randomUUID } from '@vspark/shared/sync';
 import { collectionOf } from './docs';
 import { getMeshHandles } from './peer';

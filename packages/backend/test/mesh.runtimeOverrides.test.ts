@@ -28,7 +28,7 @@ import {
   createLoopbackPair,
   createMeshPeer,
   type MeshPeer,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import {
   dataFieldCollection,
   dataFieldKey,

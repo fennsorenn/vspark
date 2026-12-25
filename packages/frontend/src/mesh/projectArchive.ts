@@ -5,7 +5,7 @@
  * both ways — mesh principle 7, no REST
  * (dev-notes/plans/project-export-import.md).
  */
-import { createSha256, type BlobRef } from '@vspark/mesh';
+import { createSha256, type BlobRef } from '@fennsorenn/mesh';
 import type {
   ProjectArchiveCommand,
   ProjectArchiveReply,

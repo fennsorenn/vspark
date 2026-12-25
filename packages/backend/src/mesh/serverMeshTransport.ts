@@ -15,7 +15,7 @@ import type {
   MeshMessage,
   MeshTransport,
   TransportHandlers,
-} from '@vspark/mesh';
+} from '@fennsorenn/mesh';
 import type { ServerMesh } from '../multiplayer/mesh.js';
 
 /** Reserved rtype carrying mesh wire messages over the legacy doc channel. */
