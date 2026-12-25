@@ -15,6 +15,7 @@ import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
 import { SuggestionList } from '../actions/draftInputs';
 import { paramPathsFor, type ParamTargetKind } from '@vspark/shared/paramPaths';
+import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
 
 export interface SignalNodeData extends Record<string, unknown> {
   nodeId: string;
@@ -782,6 +783,13 @@ export function SignalNodeCard({
           </span>
         ))}
       </div>
+
+      {kindHasWarnings(kind) && (
+        <NodeWarnings
+          kind={kind}
+          data={{ config, portValues, connectedInputPorts }}
+        />
+      )}
 
       {/* Ports */}
       {maxPorts > 0 && (

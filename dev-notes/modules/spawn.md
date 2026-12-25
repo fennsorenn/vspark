@@ -6,7 +6,7 @@ Lets a signal graph show a *copy* of a node or layer with one of its clips playi
 
 **Decided** (user, 2026-12-22, audit item P#2): one runtime `spawn` document per spawn, placed in the source's scene. The copy follows edits to its source; deleting the source ends the spawn. Renderers expand spawns into virtual nodes and layers through one hook; the tree and inspector don't see them. The clip runs against the copy. Children aren't copied.
 
-**Decided** (user, 2026-12-22, audit round 2, P#2 stopping a spawn): stopping the source clip ends its copies, and switching a project off ends its copies; a spawn gets an optional timeout; a warning shows when the wired clip loops and no timeout is set, because looping clips aren't what spawn is meant for. The warning is not built yet: the graph editor has no per-node warning mechanism to put it in (open question, 2026-12-23).
+**Decided** (user, 2026-12-22, audit round 2, P#2 stopping a spawn): stopping the source clip ends its copies, and switching a project off ends its copies; a spawn gets an optional timeout; a warning shows when the wired clip loops and no timeout is set, because looping clips aren't what spawn is meant for. **Decided** (user, 2026-12-23): the warning is a frontend check on the node card. It lives in `frontend/src/components/editor/signal/nodeWarnings.tsx`: a per-kind registry of warning hooks, rendered by `SignalNodeCard` only for kinds that register one. Spawn Clip warns when its clip (`clipId` as typed, or the last value received when wired) loops and no timeout is set; a wired timeout counts as set. The row has a `HelpButton` to `logic#spawn-clip`. A wired clip is known only after the node has received a value.
 
 ## The document
 
@@ -91,7 +91,7 @@ A spawn the mounting server's graphs make of mounted content (**Decided**, user,
 
 ## Help
 
-`help/content/{en,de}/logic.md` `{#spawn-clip}` ("Spawning copies" / „Kopien erzeugen“): what Spawn Clip does, the timeout, the end conditions, and the advice to set a timeout on a looping clip. No `HelpButton` points at it yet; the node card has none (it would come with the warning).
+`help/content/{en,de}/logic.md` `{#spawn-clip}` ("Spawning copies" / „Kopien erzeugen“): what Spawn Clip does, the timeout, the end conditions, and the advice to set a timeout on a looping clip. The warning row on the Spawn Clip card links to it.
 
 ## Cross-references
 

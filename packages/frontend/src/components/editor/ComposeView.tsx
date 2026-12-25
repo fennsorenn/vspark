@@ -23,7 +23,6 @@ import {
   composeStageScale,
   layersAtClientPoint,
   layerFrame,
-  useLayerShown,
 } from './composeHitTest';
 import { api } from '../../api/client';
 import { commitLayerPath } from '../../mesh/layerWrites';
@@ -255,11 +254,6 @@ export function ComposeView() {
       ),
     [composeLayers, activeComposeSceneId]
   );
-  // The selection chrome draws only while the selected layer is shown — not
-  // when it, or a layer enclosing it, is hidden (saved flag or a graph's
-  // `visible` override), the rule the stack renders and hit-tests by. A layer
-  // selected in the tree stays selected.
-  const selectedShown = useLayerShown(selectedLayer, stackLayers);
 
   // What the preview accepts: OS media files, an asset tile from the bottom
   // drawer, or a Create-palette layer tile. Internal layer drags
@@ -584,7 +578,7 @@ export function ComposeView() {
               viewport. Sits above the layers but below the selection chrome. */}
           <ComposeEventCapture viewportRef={stageRef} />
           {/* Selection chrome (outline + resize/rotate handles) lives on top. */}
-          {selectedLayer && selectedShown && (
+          {selectedLayer && (
             <ComposeSelectionOverlay
               viewportRef={stageRef}
               layer={selectedLayer}

@@ -494,7 +494,8 @@ the "sharing" badge, sound cues and stream fan-out.
 ## Deleting a collab scene
 
 **Decided** (user, 2026-12-22; audit P#1, see
-`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md`, "Round 2
+`dev-notes/audits/2026-12-22-surfaces-dead-options-drift.md` on branch
+`feature/runtime-layer-plan`, "Round 2
 decisions"): deleting a scene this server mounted only removes it from the
 local project. The author's grant stays, and the collaborator can add the
 scene again for as long as the author doesn't withdraw the grant. The collab
