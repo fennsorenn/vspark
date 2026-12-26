@@ -5,6 +5,8 @@ import { MediaInputWindow } from '../components/MediaInputWindow';
 import { useEditorStore } from '../store/editorStore';
 import { HelpButton } from '../help/HelpButton';
 import { useScenes } from '../mesh/nodes';
+import { useProjectDoc } from '../mesh/projects';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 /**
  * Standalone page for the Media Input window — can be opened in a separate tab
@@ -16,6 +18,8 @@ export function MediaInputPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { setProject, setActiveScene } = useEditorStore();
   const scenes = useScenes();
+  const projectName = useProjectDoc(projectId)?.name;
+  useDocumentTitle(t('common:titles.mediaInput'), projectName);
 
   // The project's nodes come from the replica; MediaInputWindow resolves its
   // behaviors against them, so the open project is all this page has to say.

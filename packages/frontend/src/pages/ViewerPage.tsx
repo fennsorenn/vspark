@@ -27,6 +27,8 @@ import {
   useScenes,
 } from '../mesh/nodes';
 import { useProjectDoc } from '../mesh/projects';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useTranslation } from 'react-i18next';
 import { useAssets } from '../mesh/assets';
 
 /** The output page (OBS window / browser source): rendering may take more of
@@ -106,6 +108,14 @@ function ViewerContent() {
 
   // The project's name, live from its document.
   const projectDoc = useProjectDoc(projectId);
+  const { t } = useTranslation('common');
+  useDocumentTitle(
+    composeSceneId
+      ? composeScenes.find((l) => l.id === composeSceneId)?.name
+      : liveCamNode?.name,
+    t('titles.viewer'),
+    projectDoc?.name
+  );
   useEffect(() => {
     if (projectDoc) setProject(projectDoc.id, projectDoc.name);
   }, [projectDoc?.id, projectDoc?.name, setProject]); // eslint-disable-line react-hooks/exhaustive-deps

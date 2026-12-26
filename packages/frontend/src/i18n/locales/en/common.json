@@ -41,5 +41,11 @@
     "kinds": "Kinds",
     "pickKind": "Click a kind to edit its settings for all of them.",
     "editingKind": "Changes here go to all {{count}} × {{kind}}."
+  },
+  "titles": {
+    "editor": "Editor",
+    "viewer": "Viewer",
+    "mediaInput": "Media input",
+    "audio": "Audio output"
   }
 }

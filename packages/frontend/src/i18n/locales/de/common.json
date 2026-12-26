@@ -41,5 +41,11 @@
     "kinds": "Arten",
     "pickKind": "Klicke auf eine Art, um ihre Einstellungen für alle zu bearbeiten.",
     "editingKind": "Änderungen hier gelten für alle {{count}} × {{kind}}."
+  },
+  "titles": {
+    "editor": "Editor",
+    "viewer": "Viewer",
+    "mediaInput": "Medieneingabe",
+    "audio": "Audioausgabe"
   }
 }

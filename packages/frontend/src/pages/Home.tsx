@@ -11,6 +11,7 @@ import {
   useProjects,
 } from '../mesh/projects';
 import { HelpButton } from '../help/HelpButton';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useConfirm } from '../components/DialogProvider';
 import {
@@ -23,6 +24,7 @@ export function Home() {
   const { t } = useTranslation('home');
   const confirm = useConfirm();
   const projects = useProjects();
+  useDocumentTitle();
   // Until the tab reaches the backend the list is simply not known yet.
   const loading =
     useMeshStatus(useMesh()).peers.length === 0 && !projects.length;

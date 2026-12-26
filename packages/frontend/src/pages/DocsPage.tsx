@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { DocViewer } from '../help/DocViewer';
 import { listDocTopics } from '../help/docs';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
@@ -23,9 +24,7 @@ export function DocsPage() {
   );
 
   // Keep the document title in sync for a nicer popped-out tab.
-  useEffect(() => {
-    document.title = `${t('window.title')} — vspark`;
-  }, [t]);
+  useDocumentTitle(t('window.title'));
 
   const onNavigate = useCallback(
     (tgt: string, tgtAnchor?: string | null) => {
