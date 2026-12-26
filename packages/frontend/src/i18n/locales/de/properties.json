@@ -344,7 +344,7 @@
   "material": {
     "header": "Material",
     "noModel": "Lade ein Modell, um seine Materialien zu bearbeiten.",
-    "toonHint": "MToon ist der Toon-Look (ignoriert Umgebungslicht). PBR reagiert auf Szenenlichter und die Umgebungsintensität der Kamera — wechsle zu PBR für vollständiges Licht-Abklingen und Dunkelheit.",
+    "toonHint": "Toon (MToon) ist der gezeichnete Look und ignoriert Umgebungslicht. Realistisch (PBR) reagiert auf Szenenlichter und die Umgebungsintensität der Kamera — wechsle zu Realistisch für vollständiges Licht-Abklingen und Dunkelheit.",
     "shader": "Shader",
     "apbrTip": "Erweitertes PBR (MeshPhysicalMaterial): Spiegelung, Klarlack, Glanz, Transmission…",
     "baseColor": "Grundfarbe",
@@ -396,7 +396,12 @@
     "iridescenceIor": "Irideszenz-Brechungsindex",
     "anisotropy": "Anisotropie",
     "reset": "Zurücksetzen",
-    "resetTip": "Überschreibungen verwerfen und dieses Material aus der VRM-Datei neu aufbauen"
+    "resetTip": "Überschreibungen verwerfen und dieses Material aus der VRM-Datei neu aufbauen",
+    "shaderToon": "Toon",
+    "shaderToonTip": "MToon: Toon-/Anime-Schattierung",
+    "shaderPbr": "Realistisch",
+    "shaderPbrTip": "PBR: physikalisch basiert, reagiert auf die Lichter der Szene",
+    "shaderApbr": "Erweitert"
   },
   "calibration": {
     "header": "Kalibrierung",
@@ -921,7 +926,7 @@
     "lightType": "Wählt das Abstrahlverhalten — Punktlicht strahlt von einer Position, Richtungslicht wirft parallele Strahlen wie Sonnenlicht, Umgebungslicht fügt konstantes Fülllicht hinzu, Spotlight erzeugt einen Lichtkegel",
     "lightIntensity": "Helligkeit des Lichts; 1 ist der Standardwert, 0 ist aus, Werte über 1 überbelichten nahe Oberflächen",
     "lightShadows": "Aktiviert Schattenrendering für dieses Licht — erfordert, dass auch die Schatteneinstellung der Kamera aktiv ist",
-    "matMode": "Shader-Modell: MToon ist Toon-Shading (ignoriert Szenenlichter), PBR reagiert auf Lichter und Umgebung, APBR fügt erweiterte Lobes wie Klarlack und Glas hinzu",
+    "matMode": "Shader-Modell: Toon (MToon) ist Toon-Shading und ignoriert Szenenlichter, Realistisch (PBR) reagiert auf Lichter und Umgebung, Erweitert (APBR) fügt Lobes wie Klarlack und Glas hinzu",
     "mpArmSolve": "Erfahre, was die einzelnen Techniken der Arm-Berechnung tun und wie du sie vergleichst",
     "matEmissive": "Emissive Farbe lässt die Oberfläche selbst leuchtend erscheinen; Emissive Intensität multipliziert dies — Werte über 1 erzeugen starkes Leuchten bei aktivem Bloom",
     "matMetalRough": "Rauheit (0=Spiegel, 1=diffus) steuert die Schärfe von Reflexionen; Metallic (0=Nichtmetall, 1=Leiter) ändert das Reflexionsverhalten der Oberfläche",

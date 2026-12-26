@@ -344,7 +344,7 @@
   "material": {
     "header": "Material",
     "noModel": "Load a model to edit its materials.",
-    "toonHint": "MToon is the toon look (ignores environment light). PBR responds to scene lights and the camera's environment intensity — switch to PBR for full light falloff and darkness.",
+    "toonHint": "Toon (MToon) is the drawn look and ignores environment light. Realistic (PBR) responds to scene lights and the camera's environment intensity — switch to Realistic for full light falloff and darkness.",
     "shader": "Shader",
     "apbrTip": "Advanced PBR (MeshPhysicalMaterial): specular, clearcoat, sheen, transmission…",
     "baseColor": "Base color",
@@ -396,7 +396,12 @@
     "iridescenceIor": "Iridescence IOR",
     "anisotropy": "Anisotropy",
     "reset": "Reset",
-    "resetTip": "Drop overrides and rebuild this material from the VRM file"
+    "resetTip": "Drop overrides and rebuild this material from the VRM file",
+    "shaderToon": "Toon",
+    "shaderToonTip": "MToon: toon/anime shading",
+    "shaderPbr": "Realistic",
+    "shaderPbrTip": "PBR: physically based, responds to scene lights",
+    "shaderApbr": "Advanced"
   },
   "calibration": {
     "header": "Calibration",
@@ -921,7 +926,7 @@
     "lightType": "Selects how the light emits — Point radiates from a position, Directional casts parallel rays like sunlight, Ambient adds constant fill, Spot emits a cone",
     "lightIntensity": "How bright the light is; 1 is the default, 0 is off, values above 1 overexpose nearby surfaces",
     "lightShadows": "Enables shadow rendering for this light — requires the camera's shadow setting to also be on",
-    "matMode": "Shader model: MToon is toon shading (ignores scene lights), PBR responds to lights and environment, APBR adds advanced lobes like clearcoat and glass",
+    "matMode": "Shader model: Toon (MToon) is toon shading and ignores scene lights, Realistic (PBR) responds to lights and environment, Advanced (APBR) adds lobes like clearcoat and glass",
     "mpArmSolve": "Learn what each arm-solve technique does and how to compare them",
     "matEmissive": "Emissive color makes the surface appear self-lit; Emissive intensity multiplies it — values above 1 produce a bright glow when Bloom is active",
     "matMetalRough": "Roughness (0=mirror, 1=diffuse) controls sharpness of reflections; Metalness (0=non-metal, 1=conductor) changes how the surface reflects light",

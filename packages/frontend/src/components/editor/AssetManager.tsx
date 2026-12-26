@@ -45,6 +45,7 @@ import {
   applyFrameImage,
   behaviorCompatibleWith,
   createNodeFromLive2dAsset,
+  nodeKindI18nKey,
 } from './createKinds';
 import { HelpButton } from '../../help/HelpButton';
 import { Live2dBundleReportWindow } from './Live2dBundleReportWindow';
@@ -1440,7 +1441,10 @@ export function AssetManager() {
                         <>
                           <div style={sectionLabel}>
                             {t('behaviors.otherBehaviors', {
-                              kind: selectedNode.kind,
+                              kind: t(
+                                `kinds:node.${nodeKindI18nKey(selectedNode)}`,
+                                { defaultValue: selectedNode.kind }
+                              ),
                             })}
                           </div>
                           <div style={cardGrid}>

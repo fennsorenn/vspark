@@ -127,7 +127,9 @@ import {
   BEHAVIOR_FALLBACK,
   CAMERA_EFFECT_ICON,
   CAMERA_EFFECT_FALLBACK,
+  NODE_KIND_ICON,
 } from '../icons';
+import { nodeKindI18nKey } from './nodeKindDefs';
 import { Check, Clapperboard } from 'lucide-react';
 import {
   getMaterialSlots,
@@ -537,6 +539,18 @@ type MatNumKey = {
     : never;
 }[keyof MaterialOverride];
 
+/** Shader names shown to the user; the technical name is the tooltip. */
+const SHADER_LABEL_KEY: Record<ShaderKind, string> = {
+  mtoon: 'material.shaderToon',
+  pbr: 'material.shaderPbr',
+  apbr: 'material.shaderApbr',
+};
+const SHADER_TIP_KEY: Record<ShaderKind, string> = {
+  mtoon: 'material.shaderToonTip',
+  pbr: 'material.shaderPbrTip',
+  apbr: 'material.apbrTip',
+};
+
 /** One material's editor: shader toggle + collapsible param body + reset. */
 function MaterialRow({
   node,
@@ -685,10 +699,9 @@ function MaterialRow({
             border: '1px solid #333',
             borderRadius: 3,
             padding: '1px 5px',
-            textTransform: 'uppercase',
           }}
         >
-          {shader}
+          {t(SHADER_LABEL_KEY[shader])}
         </span>
       </div>
       {open && (
@@ -727,7 +740,7 @@ function MaterialRow({
                   <button
                     key={s}
                     disabled={disabled}
-                    title={s === 'apbr' ? t('material.apbrTip') : undefined}
+                    title={t(SHADER_TIP_KEY[s])}
                     onClick={() => patch({ shader: s }, true)}
                     style={{
                       background: active ? '#1a3a5a' : '#1e1e1e',
@@ -736,7 +749,6 @@ function MaterialRow({
                       padding: '3px 10px',
                       fontSize: 11,
                       cursor: disabled ? 'not-allowed' : 'pointer',
-                      textTransform: 'uppercase',
                       borderRadius:
                         i === 0
                           ? '4px 0 0 4px'
@@ -746,7 +758,7 @@ function MaterialRow({
                       marginLeft: i === 0 ? 0 : -1,
                     }}
                   >
-                    {s}
+                    {t(SHADER_LABEL_KEY[s])}
                   </button>
                 );
               })}
@@ -7803,11 +7815,13 @@ export function PropertiesPanel({
           </>
         )}
 
-        {/* Kind badge */}
+        {/* Kind badge — the palette's icon and translated kind name */}
         <div style={{ marginTop: 10 }}>
           <span
             style={{
-              display: 'inline-block',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
               background: '#2a2a2a',
               border: '1px solid #3a3a3a',
               borderRadius: 4,
@@ -7816,7 +7830,13 @@ export function PropertiesPanel({
               color: '#aaa',
             }}
           >
-            {node.kind}
+            {(() => {
+              const KindIcon = NODE_KIND_ICON[node.kind];
+              return KindIcon ? <KindIcon size={12} /> : null;
+            })()}
+            {t(`kinds:node.${nodeKindI18nKey(node)}`, {
+              defaultValue: node.kind,
+            })}
           </span>
         </div>
 
