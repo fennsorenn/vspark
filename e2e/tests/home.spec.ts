@@ -35,7 +35,7 @@ test('home page is reachable and renders without console errors', async ({
   expect(errors, `console errors: ${errors.join('\n')}`).toEqual([]);
 });
 
-test('creating a project via the UI shows it and persists it', async ({
+test('creating a project via the UI opens it and persists it', async ({
   page,
   request,
 }) => {
@@ -46,9 +46,8 @@ test('creating a project via the UI shows it and persists it', async ({
   await page.locator('.vs-new-project-name').fill(name);
   await page.locator('.vs-new-project-create').click();
 
-  // DOM outcome: a card for the new project appears.
-  const card = page.locator('.vs-project-card').filter({ hasText: name });
-  await expect(card).toBeVisible();
+  // DOM outcome: the new project opens in the editor.
+  await expect(page).toHaveURL(/\/editor\/[0-9a-f-]+$/);
 
   // Second-level assertion: the project really hit the backend, not just the
   // local React state — catches optimistic-UI-but-silent-write-failure.
