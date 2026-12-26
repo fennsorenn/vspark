@@ -62,6 +62,13 @@
     "message": "This browser is not on the computer running vspark. Enter the 6-digit device code shown in vspark's console window, or under Connections on that computer.",
     "confirm": "Connect"
   },
+  "pairingPeer": {
+    "label": "Pairing",
+    "create": "Create code",
+    "copyCode": "Copy",
+    "codePlaceholder": "Enter pairing code",
+    "join": "Join"
+  },
   "contacts": {
     "label": "Contacts",
     "empty": "No contacts yet — pair with someone in Pairing.",
