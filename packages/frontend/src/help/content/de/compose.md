@@ -108,7 +108,7 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
 
 ![Stapelreihenfolge der Ebenen](/help/diagrams/compose-order.svg)
 
-_Ebenen werden relativ zum Betrachter rechts vor oder hinter dem 3D-Bild (hervorgehoben) gestapelt._
+_Das 3D-Bild (hervorgehoben) ist eine Ebene wie die anderen: Ebenen darüber in der Liste liegen davor, Ebenen darunter dahinter._
 
 Ebenen sind von oben (vorne) nach unten (hinten) angeordnet. Ziehe eine Ebene
 **zwischen** zwei Zeilen (oder an den Anfang bzw. das Ende einer Ebene), um sie
@@ -118,17 +118,17 @@ hervorgehobene Zeile das Verschachteln. Lasse sie auf dem leeren Bereich einer
 Compose-Szene fallen, um eine Ebene zurück auf deren oberste Ebene zu verschieben,
 oder auf eine **andere** Compose-Szene, um sie dorthin zu verschieben. Halte beim
 Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens eine
-**Kopie** abzulegen. Zusätzlich hat jede Ebene eine **Stapelreihenfolge**, die
-steuert, ob sie vor oder hinter der 3D-Szene erscheint:
+**Kopie** abzulegen.
 
-- Eine negative Stapelreihenfolge platziert die Ebene **vor** dem 3D-Bild.
-- Null platziert sie auf derselben Ebene wie die 3D-Szene.
-- Eine positive Stapelreihenfolge schiebt die Ebene **hinter** das 3D-Bild.
+Die Schaltflächen unter **Stapelreihenfolge** in den Eigenschaften einer Ebene
+tun dasselbe ohne Ziehen: **Ganz vorne** und **Ganz hinten** setzen sie an den
+Anfang bzw. das Ende ihrer Ebene, **Nach vorne** und **Nach hinten** um einen
+Schritt.
 
-Ebenen können auch einen Geltungsbereich haben: Eine **szenenweit** gültige
-Ebene erscheint bei jeder Kamera, während eine **Kamera**-Ebene auf eine
-bestimmte [Kamera](topic:scene#cameras) begrenzt ist und nur erscheint, wenn
-diese Kamera aktiv ist.
+Die 3D-Szene ist kein fester Hintergrund: Sie kommt über eine
+**Kameraansicht**-Ebene in die Ausgabe, die sich wie jede andere Ebene
+einsortiert. Lege ein Overlay über die Kameraansicht-Ebene, um es vor dem
+3D-Bild zu zeigen, darunter, um es dahinter zu zeigen.
 
 ## Ebenen positionieren {#positioning}
 

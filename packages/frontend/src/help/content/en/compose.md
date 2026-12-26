@@ -96,7 +96,7 @@ the preview too, and the new layer appears where you drop it.
 
 ![Layer stacking order](/help/diagrams/compose-order.svg)
 
-_Layers stack in front of or behind the 3D render (highlighted) relative to the viewer on the right._
+_The 3D render (highlighted) is a layer like the others: layers above it in the list are in front of it, layers below it behind._
 
 Layers are arranged in a list from top (front) to bottom (back). Drag a layer
 **between** two rows (or to the top or bottom of a level) to reorder it there, or
@@ -104,16 +104,16 @@ drop it **onto** another layer to nest it as a child — a blue line shows a
 reorder, a highlighted row shows nesting. Drop onto the empty area of a compose
 scene to move a layer back to its top level, or onto **another** compose scene to
 move it there. Hold **Ctrl** (**⌘** on Mac) while dropping to drop a **copy**
-instead of moving. In addition, each layer has a **stack order** number that
-controls whether it appears in front of or behind the 3D scene:
+instead of moving.
 
-- A negative stack order puts the layer **in front of** the 3D render.
-- Zero places it at the same level as the 3D scene.
-- A positive stack order sends it **behind** the 3D render.
+The **Stack order** buttons in a layer's Properties do the same without
+dragging: **Front** and **Back** move it to the top or bottom of its level,
+**Forward** and **Backward** one step.
 
-Layers can also be scoped: a **scene-wide** layer appears across every camera,
-while a **camera** layer is specific to one [Camera](topic:scene#cameras) and
-only shows when that camera is active.
+The 3D scene is not a fixed backdrop: it reaches the output through a
+**Camera View** layer, which sorts like any other layer. Put an overlay above
+the Camera View layer to show it in front of the 3D render, below it to show it
+behind.
 
 ## Positioning layers {#positioning}
 
