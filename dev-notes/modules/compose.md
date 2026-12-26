@@ -266,6 +266,14 @@ All three gestures operate in the layer's _parent_ frame, supplied as a `Compose
 
 All three gestures apply to the Zustand store during the drag for instant local feedback and emit throttled previews on the mesh `preview` channel for other tabs, then commit the final state with one `commitLayerPatch` on `pointerup` — one committed write, one undo step. See "Writes: mesh-authored CRUD + previews".
 
+### Gesture keys and keyboard nudge
+
+- **Escape during a gesture** cancels it: `onGestureEscape` in `composeLayerInteractions.ts` runs the gesture's cancel instead of the commit, so nothing is written and the preview goes back.
+- **Shift during a gesture** constrains it, through pure helpers in the same file: a move keeps only the larger delta (`lockToAxis`), a resize keeps the start aspect ratio (`keepAspectBox`; a corner scales by the side that grew more, a side handle changes the other side about the centre), a rotation snaps to 15° steps (`snapRotation`). Snapping runs before the aspect lock.
+- **Arrow keys** (`composeKeys.ts`, `useComposeKeys` mounted by `ComposeEventCapture`) nudge the selected top-most layers 1 stage px (Shift: 10 px) through `movedLayerPosition`, previewing at once; `createNudger` collects a burst and writes it in one `meshBatch` `NUDGE_COMMIT_MS` (500 ms) after the last press, so a burst is one undo step. **Escape** outside a gesture clears the layer selection. Both leave the keys alone with a modifier, in text fields, menus, list boxes and the logic canvas, and while an overlay is open (`overlayOpen()`, see [frontend.md § Keyboard](frontend.md#keyboard--overlays-menus-fields)).
+
+**Open question (to the user, not decided):** Shift while dragging a 3D object inside a camera-view layer turns on bone attach mode (`#attach-bone`), while Shift while dragging a layer now constrains the gesture. Whether Shift should keep both meanings is unresolved.
+
 ## Layer QOL
 
 Editor-only quality-of-life polish in `ComposeLayerStack` / `ComposeLayerProperties` / `ComposeSelectionOverlay`:
