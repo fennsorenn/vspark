@@ -62,6 +62,10 @@ type WorkerOutMsg =
   | { kind: 'result'; result: HolisticLandmarkerResult; timestamp: number }
   | { kind: 'blendshapes'; value: Record<string, number>; timestamp: number };
 
+/** `onError` message when the camera's video track ends on its own
+ *  (unplugged, or claimed by another app). */
+export const CAMERA_ENDED = 'camera_ended';
+
 export class CameraCapture {
   video: HTMLVideoElement | null = null;
   private stream: MediaStream | null = null;
@@ -133,6 +137,13 @@ export class CameraCapture {
           }
         : { width: CAMERA_WIDTH, height: CAMERA_HEIGHT },
     });
+
+    // An unplugged camera (or one taken by another app) ends its track without
+    // any other signal — report it, or tracking would just freeze.
+    for (const track of this.stream.getVideoTracks())
+      track.addEventListener('ended', () => {
+        if (this._active) this.onError?.(new Error(CAMERA_ENDED));
+      });
 
     this.video = document.createElement('video');
     this.video.srcObject = this.stream;
