@@ -174,6 +174,80 @@ function makePreviewEmitter(id: string) {
   };
 }
 
+/** Escape during a gesture cancels it: `cancel` runs instead of the commit.
+ *  Listens in the capture phase and stops the key there, so the same press
+ *  doesn't also clear the selection or close a window. Returns the remover. */
+function onGestureEscape(cancel: () => void): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel();
+  };
+  window.addEventListener('keydown', onKey, true);
+  return () => window.removeEventListener('keydown', onKey, true);
+}
+
+/** Put a cancelled gesture back: drop the local live value and send the
+ *  stored values on the preview channel so other tabs drop theirs too. */
+function revertGesture(layer: ComposeLayerRecord, paths: string[]): void {
+  const orig: Record<string, unknown> = {};
+  for (const p of paths)
+    orig[p] = (layer as unknown as Record<string, unknown>)[p];
+  previewLayerFields(layer.id, orig);
+  useEditorStore.getState().setLiveLayer(layer.id, null);
+}
+
+/** Shift while moving: keep only the larger of the two deltas, so the move
+ *  runs along one axis. Pure. */
+export function lockToAxis(dx: number, dy: number): { dx: number; dy: number } {
+  return Math.abs(dx) >= Math.abs(dy) ? { dx, dy: 0 } : { dx: 0, dy };
+}
+
+/** Shift while rotating: whole 15° steps. Pure. */
+export function snapRotation(deg: number): number {
+  const r = Math.round(deg / 15) * 15;
+  return r <= -180 ? r + 360 : r;
+}
+
+/** Shift while resizing: keep the start aspect ratio. A corner grab scales
+ *  by whichever side grew more, keeping the opposite corner; a side grab sets
+ *  the other side to match, centred on the box's start centre. `box` is the
+ *  proposed rect in parent px, `w0`/`h0` the start size. Pure. */
+export function keepAspectBox(
+  box: { left: number; right: number; top: number; bottom: number },
+  moving: { e: boolean; w: boolean; n: boolean; s: boolean },
+  w0: number,
+  h0: number
+): { left: number; right: number; top: number; bottom: number } {
+  if (w0 <= 0 || h0 <= 0) return box;
+  const out = { ...box };
+  const horiz = moving.e || moving.w;
+  const vert = moving.n || moving.s;
+  const w = box.right - box.left;
+  const h = box.bottom - box.top;
+  if (horiz && vert) {
+    const k = Math.max(w / w0, h / h0);
+    const nw = w0 * k;
+    const nh = h0 * k;
+    if (moving.e) out.right = out.left + nw;
+    else out.left = out.right - nw;
+    if (moving.s) out.bottom = out.top + nh;
+    else out.top = out.bottom - nh;
+  } else if (horiz) {
+    const nh = (w / w0) * h0;
+    const cy = (box.top + box.bottom) / 2;
+    out.top = cy - nh / 2;
+    out.bottom = cy + nh / 2;
+  } else if (vert) {
+    const nw = (h / h0) * w0;
+    const cx = (box.left + box.right) / 2;
+    out.left = cx - nw / 2;
+    out.right = cx + nw / 2;
+  }
+  return out;
+}
+
 /** Sign multipliers so that "dragging towards the bottom-right of the screen"
  *  always increases width/height, regardless of which corner the layer is anchored to.
  *  For position: positive offset means "away from the anchored edge". */
@@ -244,8 +318,10 @@ export function startDrag(
   const move = (ev: PointerEvent) => {
     const dxs = (ev.clientX - start.x) / scale;
     const dys = (ev.clientY - start.y) / scale;
-    const dx = cosP * dxs + sinP * dys;
-    const dy = -sinP * dxs + cosP * dys;
+    let dx = cosP * dxs + sinP * dys;
+    let dy = -sinP * dxs + cosP * dys;
+    // Shift: along one axis only.
+    if (ev.shiftKey) ({ dx, dy } = lockToAxis(dx, dy));
     const xVal = start.lx + deltaInUnit(dx * sx, layer.config, 'xUnit', fw);
     const yVal = start.ly + deltaInUnit(dy * sy, layer.config, 'yUnit', fh);
 
@@ -262,14 +338,22 @@ export function startDrag(
     apply(last);
     emit(last);
   };
-  const up = () => {
+  const end = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    offEscape();
     clearSnapGuides();
+  };
+  const up = () => {
+    end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
     useEditorStore.getState().setLiveLayer(layer.id, null);
   };
+  const offEscape = onGestureEscape(() => {
+    end();
+    if (last) revertGesture(layer, ['x', 'y']);
+  });
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
@@ -316,27 +400,35 @@ export function startDragMany(
   const store = () => useEditorStore.getState();
 
   const move = (ev: PointerEvent) => {
+    let dx = ev.clientX - start.x;
+    let dy = ev.clientY - start.y;
+    // Shift: along one axis only.
+    if (ev.shiftKey) ({ dx, dy } = lockToAxis(dx, dy));
     for (const it of moving) {
-      const pos = movedLayerPosition(
-        it.layer,
-        it.frame,
-        ev.clientX - start.x,
-        ev.clientY - start.y
-      );
+      const pos = movedLayerPosition(it.layer, it.frame, dx, dy);
       last.set(it.layer.id, pos);
       store().setLiveLayer(it.layer.id, pos);
       emits.get(it.layer.id)!(pos);
     }
   };
-  const up = () => {
+  const end = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    offEscape();
+  };
+  const up = () => {
+    end();
     if (last.size)
       meshBatch(() => {
         for (const [id, pos] of last) commitLayerPatch(id, pos);
       });
     for (const it of moving) store().setLiveLayer(it.layer.id, null);
   };
+  const offEscape = onGestureEscape(() => {
+    end();
+    for (const it of moving)
+      if (last.has(it.layer.id)) revertGesture(it.layer, ['x', 'y']);
+  });
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
@@ -403,6 +495,15 @@ export function startResize(
       else if (touchesWest) patch.width = Math.max(0, start.w - wUnit(dxl));
       if (touchesSouth) patch.height = Math.max(0, start.h + hUnit(dyl));
       else if (touchesNorth) patch.height = Math.max(0, start.h - hUnit(dyl));
+      // Shift: keep the aspect ratio, scaled by the side that grew more.
+      if (ev.shiftKey && start.w > 0 && start.h > 0) {
+        const k = Math.max(
+          patch.width !== undefined ? patch.width / start.w : 0,
+          patch.height !== undefined ? patch.height / start.h : 0
+        );
+        patch.width = start.w * k;
+        patch.height = start.h * k;
+      }
     } else {
       // Axis-aligned: move the dragged edges of the box in parent px — the
       // opposite edge stays put, whatever the anchor — then express the box
@@ -438,9 +539,23 @@ export function startResize(
         guides = { vx: snapped.vx, hy: snapped.hy };
         box = snapped;
       }
+      // Shift: keep the aspect ratio (both sides change).
+      const keep = ev.shiftKey && startWpx > 0 && startHpx > 0;
+      if (keep)
+        box = keepAspectBox(
+          box,
+          {
+            e: touchesEast,
+            w: touchesWest,
+            n: touchesNorth,
+            s: touchesSouth,
+          },
+          startWpx,
+          startHpx
+        );
 
       const cfg = layer.config;
-      if (touchesEast || touchesWest) {
+      if (keep || touchesEast || touchesWest) {
         const wPx = Math.max(0, box.right - box.left);
         patch.width = fromPxBasis(wPx, cfg, 'widthUnit', fw);
         patch.x = fromPxBasis(
@@ -450,7 +565,7 @@ export function startResize(
           fw
         );
       }
-      if (touchesNorth || touchesSouth) {
+      if (keep || touchesNorth || touchesSouth) {
         const hPx = Math.max(0, box.bottom - box.top);
         patch.height = fromPxBasis(hPx, cfg, 'heightUnit', fh);
         patch.y = fromPxBasis(
@@ -467,14 +582,22 @@ export function startResize(
     apply(patch);
     emit(patch);
   };
-  const up = () => {
+  const end = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    offEscape();
     clearSnapGuides();
+  };
+  const up = () => {
+    end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
     useEditorStore.getState().setLiveLayer(layer.id, null);
   };
+  const offEscape = onGestureEscape(() => {
+    end();
+    if (last) revertGesture(layer, ['x', 'y', 'width', 'height']);
+  });
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
@@ -503,17 +626,28 @@ export function startRotate(
     // Normalize to (-180, 180]
     while (next > 180) next -= 360;
     while (next <= -180) next += 360;
-    last = { rotation: Math.round(next * 10) / 10 };
+    // Shift: whole 15° steps.
+    last = {
+      rotation: ev.shiftKey ? snapRotation(next) : Math.round(next * 10) / 10,
+    };
     apply(last);
     emit(last);
   };
-  const up = () => {
+  const end = () => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
+    offEscape();
+  };
+  const up = () => {
+    end();
     if (last) commitLayerPatch(layer.id, last);
     // The committed write is in the replica now; stop showing the gesture.
     useEditorStore.getState().setLiveLayer(layer.id, null);
   };
+  const offEscape = onGestureEscape(() => {
+    end();
+    if (last) revertGesture(layer, ['rotation']);
+  });
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
