@@ -3,9 +3,10 @@
 Ein **Track-Clip** ist eine kurze aufgezeichnete Animation, die du einem Avatar,
 einem Szenenknoten oder einer Compose-Ebene zuordnest. Wenn du einen Clip
 abspielst, bewegt oder blendet vspark das Zielobjekt sanft entsprechend den
-gesetzten Keyframes — ganz ohne Live-Motion-Capture. Clips befinden sich im
-**Clips**-Tab im unteren Dock und werden im linken Dock über den Clips-Bereich
-eines Knotens oder einer Ebene erstellt.
+gesetzten Keyframes — ganz ohne Live-Motion-Capture. Einen Clip legst du
+im linken Dock mit **+ Hinzufügen… → Neuer Clip** an einem Knoten oder einer
+Ebene an; er steht dann unter diesem Knoten bzw. dieser Ebene und wird im
+**Timeline**-Tab des unteren Docks bearbeitet.
 
 ## Was sind Track-Clips? {#what}
 
@@ -13,7 +14,7 @@ Stell dir einen Track-Clip wie eine kurze Choreographie vor, die du speicherst
 und jederzeit erneut abspielen kannst. Im Inneren jedes Clips befinden sich eine
 oder mehrere **Spuren**, von denen jede eine einzelne Eigenschaft deines Avatars
 oder der Szene steuert — zum Beispiel die X-Position einer Kamera oder die
-Deckkraft einer Compose-Ebene. Der Clip hat eine feste **Dauer** (in Sekunden),
+Drehung einer Compose-Ebene. Der Clip hat eine feste **Dauer** (in Sekunden),
 und du verteilst **Keyframes** entlang der Timeline, um zu beschreiben, wie sich
 diese Eigenschaft im Laufe der Zeit verändert.
 
@@ -53,16 +54,20 @@ Zwischenwerte aus) entsprechend dem gewählten **Easing**:
 | **Stufe** | Springt sofort zum neuen Wert, ohne Interpolation. |
 | **Bezier** | Weiche, organische Kurve, die du durch Ziehen der Griffe formst. |
 
-**Keyframe hinzufügen:** Ziehe den Abspielkopf (die senkrechte Linie) an den
-gewünschten Zeitpunkt und klicke dann in den Timeline-Bereich einer Spur.
-**Keyframe verschieben:** Ziehe ihn entlang der Spur nach links oder rechts.
-**Keyframe löschen:** Rechtsklick darauf (er verschwindet sofort; Strg+Z holt
-ihn zurück), oder ihn auswählen und die Schaltfläche „Keyframe löschen" im
-Inspektor unterhalb der Timeline verwenden.
+**Keyframe hinzufügen:** Klicke auf eine leere Stelle im Timeline-Bereich
+einer Spur: An Zeit und Wert der Klickstelle entsteht ein Keyframe
+(Bezier-Easing) — von links nach rechts ist die Zeit, von unten nach oben der
+Wert. Die Position des Abspielkopfs spielt dabei keine Rolle. Jeder Klick auf
+eine leere Stelle fügt einen hinzu; drücke deshalb **Esc**, um die Auswahl
+aufzuheben, statt in die Spur zu klicken. **Strg+Z** entfernt einen
+versehentlich gesetzten Keyframe. **Keyframe verschieben:** Ziehe ihn entlang
+der Spur. **Keyframe löschen:** Rechtsklick darauf (er verschwindet sofort;
+Strg+Z holt ihn zurück), oder ihn auswählen und die Schaltfläche „Keyframe
+löschen“ in der Keyframe-Leiste über den Spuren verwenden.
 
-Klicke auf einen Keyframe, um ihn auszuwählen und den Inspektor zu öffnen, in
-dem du einen genauen Wert eingeben, den Easing-Modus wählen und die
-Bezier-Griffe zur Kurvenformung ziehen kannst.
+Klicke auf einen Keyframe, um ihn auszuwählen und die Keyframe-Leiste über den
+Spuren zu zeigen, in der du einen genauen Wert eingeben, den Easing-Modus
+wählen und die Bezier-Griffe zur Kurvenformung ziehen kannst.
 
 
 ## Mehrere Keyframes oder Clips auswählen {#select-several}
@@ -107,8 +112,9 @@ Die schnellste Methode, Keyframes hinzuzufügen, besteht darin, die gewünschten
 Eigenschaften einzustellen, **während ein Clip ausgewählt ist**, und sie dann
 mit den **Raute-Schaltflächen (◆)** im Eigenschaften-Panel zu markieren:
 
-1. Wähle den Clip im Clips-Bereich des linken Docks aus (der Clip-Name wird
-   hervorgehoben und das untere Dock wechselt zum Clips-Tab).
+1. Wähle den Clip unter seinem Knoten bzw. seiner Ebene im linken Dock aus
+   (der Clip-Name wird hervorgehoben und das untere Dock wechselt zum
+   Timeline-Tab).
 2. Ziehe den Abspielkopf in der Timeline an den gewünschten Aufnahmezeitpunkt.
 3. Im **Eigenschaften**-Panel auf der rechten Seite den gewünschten Wert
    anpassen (zum Beispiel den X-Positions-Regler verschieben).
