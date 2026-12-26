@@ -7,6 +7,45 @@ you build interactive moments, like reacting to your chat or a channel reward.
 You work with Logic on the **Logic** tab, by connecting boxes together on a
 canvas.
 
+## Actions or Logic? {#actions-or-logic}
+
+Start with an [action](topic:actions) when your idea fits "when *this*
+happens, do *these steps*" and the Actions drawer offers both: a hotkey, a
+chat command, a keyword or a channel reward that plays a clip, sets an
+expression, replies in chat and so on. You fill in a form and you are done.
+
+Use Logic when an action can't say it, for example:
+
+- reacting to something the Actions drawer has no trigger for, such as OBS
+  switching scenes or a stream going live;
+- deciding with a condition, or remembering something between events in a
+  variable;
+- driving a value all the time rather than once, such as a light that pulses.
+
+Every action is a Logic graph underneath: **Open graph** on an action takes you
+to it, so you can start with an action and grow it here later.
+
+### Example: a sleepy face on the BRB scene
+
+When OBS switches to a scene named *BRB*, the avatar looks relaxed. (This needs
+an [OBS connection](topic:obs#obs-websocket).)
+
+1. On the **Logic** tab, click **+** next to **Global Logic** and name the
+   graph.
+2. From the palette, drag **OBS Scene Changed**, **Regex Match**, **If / Else**
+   and **Set Expression** onto the canvas.
+3. Wire **OBS Scene Changed**'s **name** into **Regex Match**'s **text**, and
+   type `^BRB$` into its **pattern**.
+4. Wire **Regex Match**'s **matched** into **If / Else**'s **condition**.
+5. Wire **OBS Scene Changed**'s **event** into **If / Else**'s **in**, and
+   **then** into **Set Expression**'s **fire**.
+6. On **Set Expression**, pick your avatar in **nodeId**, type `relaxed` into
+   **expression** and `1` into **weight**.
+
+Switch OBS to *BRB*: the event runs along the solid wires, and **If / Else**
+reads the dashed value wires to decide. To clear the face when you come back,
+wire **else** into a second **Set Expression** with weight `0`.
+
 ## Automations {#automations}
 
 An **automation** is a single logic setup: a canvas of connected nodes that does
