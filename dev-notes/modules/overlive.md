@@ -2,12 +2,12 @@
 
 **Status: Implemented.** Branch `feature/overlive-integration`.
 
-**WIP (2026-12-26, branch `feature/raid-shoutout-action`):** a per-account
-shoutout queue in `OverliveManager` (retry after Twitch's "too soon" answer,
-one at a time, deduplicated per channel, dropped on stream offline or after a
-maximum wait) and a `fromUserId` output on `overlive_raid`, for the Shoutout
-action step. Decisions are recorded in
-[actions.md](actions.md#raid--shoutout-wip).
+**Shoutout queue implemented (2026-12-26, branch `feature/raid-shoutout-action`,
+commit `fda04917`; not yet in `dev`):** a per-account shoutout queue in
+`OverliveManager`, the `overlive_shoutout_user` node and a `fromUserId` output
+on `overlive_raid`, for the Shoutout action step — see
+[Shoutout queue](#shoutout-queue) and
+[actions.md](actions.md#raid--shoutout).
 
 Integrates the [`overlive`](https://github.com/) SDK (`~/projects/overlive`) into vspark so signal graphs can react to live-stream events from Twitch and StreamElements (subs, bits, chat, redemptions, raids, follows, ads, ban, stream online/offline, etc.).
 
@@ -121,7 +121,7 @@ Lifecycle hooks:
 - `startAll()` — boot-time. Loads `DISTINCT project_id FROM overlive_accounts` and calls `refreshProject(id)` for each, so the adapters register and connect at boot. (It previously only called `ensureProject`, which creates the kit and wires the event listener but never registers/connects any adapter — so on a fresh boot no adapter ever connected, no EventSub subscriptions were made, and no events arrived. Fixed by routing through `refreshProject`.)
 - `refreshProject(projectId)` — reconciles registered adapters with the current account rows. Idempotent. Called after every account mutation. Tears down the kit if no accounts remain or the project is inactive ([projects.md](projects.md)).
 - `beforeAccountDelete(accountId)` — removes adapter from the kit; for Twitch rows with an app credential, calls `revokeAccessToken({ clientId, accessToken })` from `@overlive/twitch-oauth` (best-effort) before the row is dropped.
-- `close()` — disconnects all kits.
+- `close()` — stops the shoutout queue's timers, then disconnects all kits.
 
 State + token persistence:
 
@@ -156,7 +156,7 @@ The shared `handleOverliveEvent(...)` helper in `signal/nodes/overlive/_helpers.
 | `overlive_redemption` | Bits / channel points / tip / superchat | `currencyKind`, `rewardId` | `username`, `displayName`, `currencyKind`, `amount`, `rewardTitle`, `rewardId`, `redemptionId` (channel points: the event id, i.e. Twitch's redemption id), `message`, `data` (all outputs as one record) |
 | `overlive_subscription` | New / resub | `tier`, `isGift`, `resub` (`''` any / `new` / `resub`), `minMonths` | `username`, `tier`, `months`, `streak`, `isGift`, `gifterDisplayName`, `message`, `data` (all outputs as one record) |
 | `overlive_gift_bomb` | Multi-gift sub | `tier`, `size` (`single` / `multiple`), `minCount` | `gifterUsername`, `gifterDisplayName`, `count`, `tier`, `totalGifts`, `anonymous`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the gifter) |
-| `overlive_raid` | Incoming raid | — | `fromUsername`, `fromDisplayName`, `viewerCount`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the raider) |
+| `overlive_raid` | Incoming raid | — | `fromUsername`, `fromDisplayName`, `fromUserId` (raider's Twitch user id; empty when the event has none), `viewerCount`, `data` (all outputs as one record, plus `username` / `displayName` aliases of the raider) |
 | `overlive_follow` | New follow | — | `username`, `displayName`, `data` (all outputs as one record) |
 | `overlive_chat_message` | Chat message | (user/contains/badges via downstream nodes) | `username`, `displayName`, `text`, `html`, `color`, `isMod`, `isSub`, `isVip` (from badges), `isBroadcaster`, `isAction`, `isHighlighted`, `cheerAmount`, `data` (all outputs as one record) |
 | `overlive_chat_command` | Chat message starting with the prefix | `command` (case-insensitive, no prefix; empty = any) | `command`, `args` (space-joined), `text`, `isMod`/`isSub`/`isVip`/`isBroadcaster` |
@@ -215,7 +215,7 @@ send permission. Implemented in `@overlive/twitch` (`TwitchRestClient.post` +
 (`OverliveKit.adapter`) — these require a published version bump before vspark CI
 installs them from the registry.
 
-### Twitch action nodes (24)
+### Twitch action nodes (26)
 
 Backed by the `PlatformActions` capability interface introduced on the Twitch
 adapter in `@overlive/twitch` `0.3.0`. Each node is a simple **fire-triggered**
@@ -236,7 +236,7 @@ Source files group related actions; node labels/descriptions come from the
 
 | File | Kinds |
 |---|---|
-| `actions_chat.ts` | `overlive_announce`, `overlive_shoutout`, `overlive_chat_color` |
+| `actions_chat.ts` | `overlive_announce`, `overlive_shoutout` (by broadcaster id), `overlive_shoutout_user` (by channel name, queued — see [Shoutout queue](#shoutout-queue)), `overlive_chat_color` |
 | `actions_channel.ts` | `overlive_update_channel`, `overlive_stream_marker`, `overlive_commercial`, `overlive_snooze_ad` |
 | `actions_points.ts` | `overlive_redemption_status` |
 | `actions_moderation.ts` | `overlive_ban_user`, `overlive_unban`, `overlive_delete_message`, `overlive_chat_settings`, `overlive_warn`, `overlive_automod` |
@@ -245,9 +245,9 @@ Source files group related actions; node labels/descriptions come from the
 | `actions_dm.ts` | `overlive_whisper` |
 
 Shared port-coercion helpers live in `signal/nodes/overlive/_actions.ts`
-(`acct`, `strOf`, `numOf`, `toggle`, `durationSetting`, `splitList`). All 24 are
+(`acct`, `strOf`, `numOf`, `toggle`, `durationSetting`, `splitList`). All 26 are
 registered in `signal/registry.ts`. Tests:
-`packages/backend/test/nodes.overlive.actions.test.ts` (17 tests).
+`packages/backend/test/nodes.overlive.actions.test.ts` (20 tests).
 
 > The ban **action** node is `overlive_ban_user` — deliberately distinct from the
 > existing inbound `overlive_ban` **event** node, which would otherwise collide.
@@ -258,6 +258,68 @@ inputs, decorate it with `@SignalNode` (label + description live there, no i18n
 key), add a best-effort `OverliveManager.<action>()` method wrapping the SDK call
 in `run`, and register the class in `registry.ts`. Fixed-port action nodes
 need **no `INFER_BY_KIND` entry** (only the dynamic `overlive_send_chat` does).
+
+### Shoutout queue
+
+`overlive/shoutoutQueue.ts` (`ShoutoutQueue`, one instance in
+`OverliveManager`, state per account). Twitch allows one shoutout every 2 min
+(`SHOUTOUT_GAP_MS`) and the same channel once every 60 min
+(`SHOUTOUT_SAME_CHANNEL_MS`); a shoutout sent too soon is refused with HTTP
+429. Twitch does not report when the last shoutout was, so the queue only
+knows the shoutouts vspark sent.
+
+Entry points in `manager.ts`:
+
+- `shoutoutUser(accountId, user, { queue, maxWaitMs })` — used by
+  `overlive_shoutout_user` (the Shoutout action step). Trims the name, strips
+  a leading `@`, lower-cases it, looks it up with `adapter.rest.getUser(login)`;
+  an unknown channel or a failed lookup is logged and sends nothing. Then it
+  hands `{ id, name: displayName || login }` to the queue.
+- `sendShoutout(accountId, toBroadcasterId)` — used by `overlive_shoutout` (by
+  id). Goes through the queue with `queue: false` (one attempt, no waiting),
+  so the queue records it for the next allowed time.
+- `trySendShoutout` (the queue's `send`) calls `adapter.sendShoutout(id)` and
+  maps errors with `outcomeOfError`: `Twitch API error: 429` → `too_soon`,
+  anything else → `refused` (logged).
+- `routeEvent`: a `stream.offline` event calls
+  `shoutouts.streamOffline(event.sourceInstanceId)`, dropping that account's
+  queue.
+
+`overlive_shoutout_user` node: inputs `account`, `user` (String), `queue`
+(Bool, default true), `maxWait` (Float, minutes, default 30; ≤ 0 or not a
+number = no limit), each port → `config` fallback; `fire` → `done`. Empty
+account or user does nothing. The manager call is not awaited (`done` emits
+at once).
+
+**Decided** (user, 2026-12-26; recorded in the file header and in
+[actions.md](actions.md#raid--shoutout)): a too-soon shoutout waits in a
+per-account queue for the next allowed time; queued shoutouts go out one at a
+time; the queue is a step setting, default on (off: a refused shoutout is
+skipped); queued shoutouts are dropped when the stream goes offline and each
+after its maximum wait; the same channel queued twice is sent once; retries
+and drops are only logged.
+
+How it works (the file header marks these as inferred from the decisions,
+not decided):
+
+- A shoutout is sent at once when nothing is known against it. Its next
+  allowed time is the latest of 2 min after the account's last shoutout,
+  60 min after the last one to the same channel, and a `notBefore` time.
+- With the queue on, the pump picks the pending shoutout allowed first (ties:
+  the one queued first), so a channel waiting out its 60 min does not hold
+  back others. It arms one timer for that time, or for the earliest deadline
+  if sooner; expired entries are dropped (logged) on each pass.
+- When Twitch answers 429 to one the queue expected to be allowed (a shoutout
+  given outside vspark, e.g. `/shoutout` in chat), `notBefore` is set 2 min
+  ahead and it retries then. Any other refusal (not live, unknown channel)
+  drops it.
+- With the queue off, one attempt is made (even if the queue knows it is too
+  soon); a 429 is logged as skipped.
+- The queue is in memory: a backend restart empties it. `close()` clears
+  every timer.
+
+Tests: `test/overlive.shoutoutQueue.test.ts` (the queue with injected clock
+and timers), `test/overlive.shoutouts.test.ts` (through `OverliveManager`).
 
 ## Frontend — `components/editor/AccountsPanel.tsx`
 

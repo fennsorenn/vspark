@@ -19,25 +19,28 @@ remodel) and [plans/actions.md](../plans/actions.md) (the original Actions
 plan). Behaviors getting the same stored-graph treatment is implemented — see
 [component-managers.md](component-managers.md#stored-editable-graphs).
 
-## Raid → Shoutout (WIP)
+## Raid → Shoutout
 
-**Status: WIP** (2026-12-26, branch `feature/raid-shoutout-action`; not
-implemented yet).
+**Status: implemented** (2026-12-26, branch `feature/raid-shoutout-action`,
+commits `fda04917` (feature) and `d100c256` (e2e); not yet merged into `dev`).
 
-- **Incoming raid** trigger — fields `user`, `username`, `userId`, `viewers`.
-  The `overlive_raid` node gets a `fromUserId` output for it.
-- **Shoutout** step — `target` template (default `${username}`); the resolved
-  login is looked up to a Twitch user id. Shoutouts go through a per-account
-  queue in `OverliveManager` (see [overlive.md](overlive.md)).
-- **Raid → Shoutout** preset combining the two.
+- **Incoming raid** trigger (`raid`) — see [Built-in triggers](#built-in-triggers).
+  The `overlive_raid` node has a `fromUserId` output for it (see
+  [overlive.md](overlive.md#signal-node-kinds-14)).
+- **Shoutout** step (`shoutout`) — see [Built-in steps](#built-in-steps). The
+  channel name is looked up to a Twitch user id and the shoutout goes through
+  the per-account shoutout queue in `OverliveManager`
+  (`backend/src/overlive/shoutoutQueue.ts`; see
+  [overlive.md](overlive.md#shoutout-queue)).
+- **Raid shoutout** preset (`raid_shoutout`) combining the two — see
+  [Presets](#presets).
 
 **Decided** (user, 2026-12-26):
 
-- Retry lives in a per-account shoutout queue in the Overlive manager. When
-  Twitch answers "too soon" (429) the shoutout waits for the next allowed time
-  (2 min after vspark's last shoutout, 60 min after the last one to the same
-  channel; unknown cause: retry every 2 min). Queued shoutouts are sent one at
-  a time, in order.
+- Retry lives in a per-account shoutout queue in the Overlive manager. A
+  shoutout Twitch refuses as too soon waits for the next allowed time (Twitch:
+  one shoutout every 2 min, the same channel once every 60 min) and is sent
+  then. Queued shoutouts go out one at a time.
 - The step has a setting whether to use the queue, default on. Off: send once,
   skip if refused.
 - A queued shoutout is dropped when the stream goes offline, and after a
@@ -45,7 +48,18 @@ implemented yet).
 - The same channel queued twice is sent once.
 - Retries and drops go only to the log for now; no editor display.
 
-Not recorded here yet: the length of the maximum wait.
+Maximum wait as implemented: the step setting `maxWait`, in minutes, default
+30, clamped to 0..`SHOUTOUT_MAX_WAIT_LIMIT` (120); 0 = no limit, only the
+stream going offline drops it. (The values are in the feature commit; whether
+the user chose 30 / 120 is not recorded here.)
+
+Implementation choices (not user decisions; the queue file's header marks
+them as inferred): when Twitch refuses a shoutout the queue expected to be
+allowed (one given outside vspark, e.g. `/shoutout` in chat), it retries every
+2 min; any other refusal (not live, unknown channel) drops it; the queue is in
+memory, so a backend restart empties it; the id-based `overlive_shoutout`
+node also goes through the queue (with the queue off) so the queue knows
+about every shoutout vspark sends.
 
 An **Action** is a project-level, preauthored workflow configured by a settings
 form. It is to the project what a [Behavior](component-managers.md) is to an
@@ -297,6 +311,7 @@ from another part are absolute and start with `@`.
 | `chat_keyword` | `account`, `keywords`; derived `keywordPattern` | `user`, `username`, `message`, `payload`; rank | `overlive_chat_message` → keyword gate |
 | `keyword_combo` | `mode` (**shape**: `threshold`/`timeout`), `account`, `keywords`, `threshold`, `window`, `uniqueChatters`, `endMessage`; derived `keywordPattern`, `comboKey` | `combo` (the combo count) | keyword gate → `combo_threshold` + `combo_timeout`; graph-local `comboReached` variable; end message via `overlive_send_chat`; fires from `threshold.reached` or the end gate |
 | `redemption` | `account`, `reward` (title), `markComplete`; derived `rewardPattern` | `user`, `username`, `message` (the viewer's input), `reward`, `payload` | `overlive_redemption` → reward gate; `afterRun`: `if_else(markComplete)` → `overlive_redemption_status(FULFILLED)` on the gated fire |
+| `raid` | `account` | `user` (raider display name), `username` (login), `userId` (Twitch user id; empty when the platform gives none), `viewers` | `overlive_raid` (`fromDisplayName` / `fromUsername` / `fromUserId` / `viewerCount`); fires on its `event` |
 | `named_trigger` | `name` | `payload` | `on_trigger` |
 
 Chat triggers default to a 10 s cooldown for new actions (`defaultCooldown`).
@@ -358,12 +373,27 @@ node matches.
   rows (`ctx.format('payload', 'record', …)`); with `forward` on, they are
   merged over the trigger's `payload` field when it has one. An empty name
   sends nothing.
+- **`shoutout`** (Shoutout; category `chat`) — required text input
+  `inputs.user` (the channel, default `${username}`), settings `account`,
+  `queue` (bool, default `true`), `maxWait` (minutes, default 30, clamped
+  0..`SHOUTOUT_MAX_WAIT_LIMIT` = 120, 0 = until the stream goes offline).
+  `defaultTrigger: 'raid'` — the first built-in step with a default trigger,
+  so a new action started from the step gets an Incoming raid trigger. Graph:
+  one `overlive_shoutout_user` node fired by the action, its `user` fed by the
+  rendered input and `account` / `queue` / `maxWait` by `settings` nodes (see
+  [overlive.md](overlive.md#shoutout-queue)). An empty channel sends nothing.
+  Preview: the channel text (or `preview.noShoutoutUser`), plus
+  `preview.shoutoutQueued` when the queue is on. Form (`ShoutoutStep` in
+  `StepForms.tsx`): queue checkbox `vs-action-shoutout-queue`, max-wait number
+  `vs-action-shoutout-max-wait` (shown only with the queue on), account
+  field; `HelpButton` → `actions#shoutout`.
 
 ### Presets
 
-`ACTION_PRESETS` (built-in, 7): `chat_reply` (Chat command → Reply),
+`ACTION_PRESETS` (built-in, 8): `chat_reply` (Chat command → Reply),
 `hotkey_clip`, `redemption_sound`, `keyword_clip`, `combo_clip`,
-`pattern_reply` (Chat message → Reply), `trigger_clip`.
+`pattern_reply` (Chat message → Reply), `raid_shoutout` (Incoming raid →
+Shoutout, category `stream`), `trigger_clip`.
 `settingsFromPreset` / `settingsFromTrigger` / `settingsFromStep` build a new
 action's settings (the latter uses the step's `defaultTrigger`, if any);
 `triggerDefaults` / `stepDefaults` build one part.
@@ -536,8 +566,9 @@ presets and `sinkStep`'s def carry an optional `category?: string`
 - `compareCategories`: built-ins in display order, then plugin categories by
   id, `other` last.
 - Built-in assignments: `hotkey` → input; `chat_command` / `chat_message` /
-  `chat_keyword` / `keyword_combo` → chat; `redemption` → stream;
-  `named_trigger` → automation; `reply` → chat; `send_trigger` → automation;
+  `chat_keyword` / `keyword_combo` → chat; `redemption` / `raid` → stream;
+  `named_trigger` → automation; `reply` / `shoutout` → chat; `send_trigger` →
+  automation; preset `raid_shoutout` → stream;
   response steps via `RESPONSE_CATEGORIES` (`play_clip` / `spawn_clip` →
   animation, `play_sound` / `play_video` / `control_media` → media,
   `set_expression` → avatar, `set_property` / `set_layer_property` /
@@ -710,7 +741,7 @@ the field
 handles (`vs-action-shortcut`, `-account`, `-command`, `-aliases`,
 `-args-pattern`, `-pattern`, `-keywords`, `-combo-mode`, `-threshold`,
 `-window`, `-unique`, `-end-message`, `-reward`, `-mark-complete`,
-`-trigger-name`, `-trigger`, `-min-rank`, `-cooldown-seconds`,
+`-trigger-name`, `-trigger`, `-shoutout-queue`, `-shoutout-max-wait`, `-min-rank`, `-cooldown-seconds`,
 `-cooldown-group`, `-user-cooldown`, `-counter-*`, `-field-<field>`,
 `-schema-field-<path>`), `vs-action-reset`, `vs-action-open-graph`,
 `vs-action-delete`; badges `vs-action-badge-{modified,template,missing,input}`.
@@ -733,6 +764,16 @@ flips twice); shared `actions` (preview, `FILLED_STEPS`); frontend
 `actions.behaviorOptions`, `responseFields` (`emptyLabelKey` labels); e2e
 `cov-actions.spec.ts` ("Turn behavior on/off step …", handles
 `vs-action-field-behaviorId` / `vs-action-field-mode`).
+Raid → Shoutout: shared `actions.model` ("raid shoutout": preset graph,
+placeholders, default trigger, `maxWait` clamp); backend
+`overlive.shoutoutQueue` (the queue with fake timers: gaps, same channel,
+order, dedupe, unexpected refusal, queue off, other refusal, offline, max
+wait, per account, error parsing), `overlive.shoutouts` (`OverliveManager`:
+name lookup, offline drop, 429 retry, id-based node counted),
+`nodes.overlive.actions` / `nodes.overlive.rest` (node → manager, raid
+`fromUserId`); frontend `actions.kinds`; e2e `cov-actions-kinds.spec.ts`
+(handles `vs-action-card-triggers-raid`, `vs-action-shoutout-queue`,
+`vs-action-shoutout-max-wait`).
 
 ## Extending
 
