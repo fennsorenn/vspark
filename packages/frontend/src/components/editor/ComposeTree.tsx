@@ -74,6 +74,7 @@ import {
   refusePartMove,
 } from '../../mesh/composites';
 import { assetNow } from '../../mesh/assets';
+import { useFold } from '../../lib/folds';
 
 // Monochrome SVG icons (stroke = currentColor) so the button `color` actually
 // applies — unlike the coloured emoji they replace, which ignore CSS colour.
@@ -971,7 +972,11 @@ function ComposeSceneRoot({
   const composeLayers = useComposeLayers();
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
-  const [collapsed, setCollapsed] = useState(false);
+  // Remembered per compose scene (lib/folds.ts).
+  const [open, setOpen] = useFold(`compose.scene:${scene.id}`, true);
+  const collapsed = !open;
+  const setCollapsed = (next: boolean | ((c: boolean) => boolean)) =>
+    setOpen((o) => !(typeof next === 'function' ? next(!o) : next));
   const [rootDropActive, setRootDropActive] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
 

@@ -67,6 +67,7 @@ import { ThemeDefaults } from './ThemeDefaults';
 import { ColourSetEditor } from './ColourSetEditor';
 import { SET_INHERITED, useColourSetItems } from './ColourSetSection';
 import { useComposeLayers } from '../../mesh/compose';
+import { useFold } from '../../lib/folds';
 
 const VAR_TYPES: VarType[] = [
   'color',
@@ -772,7 +773,7 @@ function LookEditor({ look }: { look: Look }) {
   const lookName = useLookName();
   const kindLabel = useKindLabel();
   const removeChooser = useRemoveChooser();
-  const [showDecls, setShowDecls] = useState(false);
+  const [showDecls, setShowDecls] = useFold('lookEditor.variables', false);
   const builtin = !look.themeId;
   const theme = themes.find((th) => th.id === look.themeId);
   // Its declarations over the variables its code uses (phase 5).

@@ -14,6 +14,7 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
+import { foldsWithPrefix, setFoldOpen } from '../lib/folds';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -697,7 +698,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   actionGrouping: 'triggerCategory',
   selectedSignalNodeId: null,
   selectedGraphWire: null,
-  boneListExpanded: {},
+  // Remembered per node in this browser (lib/folds.ts).
+  boneListExpanded: foldsWithPrefix('boneList:'),
   fbxDebugVisible: {},
 
   previewEffectsCamera: null,
@@ -833,10 +835,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
   setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
-  setBoneListExpanded: (nodeId, expanded) =>
+  setBoneListExpanded: (nodeId, expanded) => {
+    setFoldOpen(`boneList:${nodeId}`, expanded, false);
     set((s) => ({
       boneListExpanded: { ...s.boneListExpanded, [nodeId]: expanded },
-    })),
+    }));
+  },
   setFbxDebugVisible: (nodeId, visible) =>
     set((s) => ({
       fbxDebugVisible: { ...s.fbxDebugVisible, [nodeId]: visible },

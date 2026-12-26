@@ -45,6 +45,14 @@ generated speech. Viewers always play audio, whatever the button says.
 Use the language selector in the top bar to switch between **English** and
 **Deutsch**. Your choice is remembered the next time you open vspark.
 
+## What the editor remembers {#remembered}
+
+The editor remembers which sections, groups and tree branches you opened or
+folded, in this browser: they look the same after a reload. Sections that
+every object has (for example **Materials**) are remembered once for all
+objects; tree branches, material slots and bones each for themselves. A
+different browser or computer starts with its own.
+
 ## Active and inactive projects {#active}
 
 Each project on the start page has an **Active** switch. Any number of projects

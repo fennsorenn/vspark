@@ -5,7 +5,7 @@
  * is bound to; it is a reset button only when the value is set on the level
  * being edited. Values not set on the level being edited are drawn paler.
  */
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Brush,
@@ -22,6 +22,7 @@ import { DraftText, DraftNumber } from '../editor/actions/draftInputs';
 import { useFontSuggestions } from '../editor/fonts/fontList';
 import { useAssets } from '../../mesh/assets';
 import { AssetOptions } from '../editor/AssetOptions';
+import { useFoldMap } from '../../lib/folds';
 
 export type LookLevel = 'element' | 'look' | 'theme';
 
@@ -234,7 +235,8 @@ export function LookVarsEditor({
 }) {
   const label = useVarLabel();
   const { t } = useTranslation('looks');
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Remembered per group name, the same in every look (lib/folds.ts).
+  const folds = useFoldMap('lookVars.group:');
   if (resolved.length === 0) return null;
   // The colours a formula on this level can read (`var(--key)`).
   const scope: ColorScopeEntry[] = resolved
@@ -242,10 +244,10 @@ export function LookVarsEditor({
     .map((r) => ({ key: r.key, label: label(r), value: r.value }));
   // Rows of a group follow its header; groups of extras (text, panel) start
   // closed unless one of their values is set on the level being edited.
-  const isOpen = (g: string) =>
-    open[g] ??
-    (!FOLDED.has(g) ||
-      resolved.some((r) => r.decl.group === g && r.source === level));
+  const isOpenByDefault = (g: string) =>
+    !FOLDED.has(g) ||
+    resolved.some((r) => r.decl.group === g && r.source === level);
+  const isOpen = (g: string) => folds.isOpen(g, isOpenByDefault(g));
   const rows: ReactNode[] = [];
   let group: string | undefined;
   // A group's values together, the groups in order of their first value (a
@@ -270,7 +272,7 @@ export function LookVarsEditor({
           key={`group-${g}`}
           type="button"
           className={`vs-look-group vs-look-group-${g}`}
-          onClick={() => setOpen((s) => ({ ...s, [g]: !o }))}
+          onClick={() => folds.toggle(g, isOpenByDefault(g))}
           style={{
             display: 'flex',
             alignItems: 'center',

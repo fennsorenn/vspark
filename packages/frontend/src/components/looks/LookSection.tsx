@@ -16,6 +16,7 @@ import { LookPicker, type LookPickerFromLook } from './LookPicker';
 import { LookVarsEditor } from './LookVarsEditor';
 import { useEffectiveLook } from './LookView';
 import { HelpButton } from '../../help/HelpButton';
+import { useFold } from '../../lib/folds';
 
 const area: React.CSSProperties = {
   width: '100%',
@@ -104,7 +105,7 @@ export function LookSection({
   const eff = useEffectiveLook(lookRef, own, name, lookOverride);
   const none = !!onNone && !lookRef;
   const custom = !eff.look && !none;
-  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useFold('lookSection.code', false);
   const setVar = (key: string, v: VarValue) => onWrite(`look.vars.${key}`, v);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -40,6 +40,7 @@ import {
   sectionHeaderStyle,
   sectionStyle,
 } from './AccountsPanel';
+import { useFold } from '../../lib/folds';
 
 const STATUS_COLOR: Record<string, string> = {
   connected: '#4ade80',
@@ -412,7 +413,10 @@ function ProviderBlock({
     (a) => a.id === appId
   );
   const statuses = useServerStatuses('plugin_account');
-  const [showSetup, setShowSetup] = useState(false);
+  const [showSetup, setShowSetup] = useFold(
+    `plugin.setup:${provider.id}`,
+    false
+  );
   const h = handleOf(provider.id);
   const ready = provider.appFields.every((f) =>
     f.secret

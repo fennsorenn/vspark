@@ -37,6 +37,7 @@ import { collectionOf } from '../../../mesh/docs';
 import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
 import { HelpButton } from '../../../help/HelpButton';
+import { useFold } from '../../../lib/folds';
 
 type Doc = Record<string, unknown>;
 
@@ -464,7 +465,7 @@ export function TemplateControl({
   optionLabel: (id: string) => string;
 }) {
   const { t } = useTranslation('composites');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFold('template.code', false);
   const presets = s.presets ?? [];
   const current = matchTemplatePreset(presets, value);
   return (

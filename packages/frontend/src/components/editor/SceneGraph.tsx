@@ -1770,6 +1770,7 @@ import { ACTION_KIND } from '@vspark/shared/actions';
 import { kindKey } from './actions/kindKeys';
 import { actionTitleKey } from './actions/modelKeys';
 import { useAssets } from '../../mesh/assets';
+import { useFold, useFoldSet } from '../../lib/folds';
 
 function LogicListPanel() {
   const { t } = useTranslation('sceneGraph');
@@ -1777,9 +1778,12 @@ function LogicListPanel() {
   const prompt = usePrompt();
   const { activeLogicId, setActiveLogic } = useEditorStore();
   const [behaviorLogic, setBehaviorLogic] = useState<GraphDescriptor[]>([]);
-  const [scopedLogicOpen, setScopedLogicOpen] = useState(true);
-  const [actionLogicOpen, setActionLogicOpen] = useState(true);
-  const [behaviorLogicOpen, setBehaviorLogicOpen] = useState(false);
+  const [scopedLogicOpen, setScopedLogicOpen] = useFold('logic.scoped', true);
+  const [actionLogicOpen, setActionLogicOpen] = useFold('logic.actions', true);
+  const [behaviorLogicOpen, setBehaviorLogicOpen] = useFold(
+    'logic.behaviors',
+    false
+  );
   const clipboardPayload = useEditorStore((s) => s.clipboardPayload);
   const canPasteLogic = clipboardItems(clipboardPayload, 'graph').length > 0;
   const [ctxMenu, setCtxMenu] = useState<{
@@ -2506,14 +2510,20 @@ export function SceneGraph() {
   const canPasteSceneNodeClipboard = clipboardPayload?.kind === 'scene-node';
   const canPasteLogicClipboard =
     clipboardItems(clipboardPayload, 'graph').length > 0;
-  // Collapsed scene roots (scene id set).
-  const [collapsedScenes, setCollapsedScenes] = useState<Set<string>>(
-    new Set()
+  // Folds, remembered per project (lib/folds.ts): collapsed scene roots
+  // (scene ids), collapsed nodes, collapsed bones (`${nodeId}:${boneName}`)
+  // and the nodes whose components are shown.
+  const [collapsedScenes, setCollapsedScenes] = useFoldSet(
+    `sceneGraph.scenes:${projectId ?? ''}`
   );
-  const [collapsedNodes, setCollapsedNodes] = useState<Set<string>>(new Set());
-  const [collapsedBones, setCollapsedBones] = useState<Set<string>>(new Set()); // key: `${nodeId}:${boneName}`
-  const [expandedBehaviors, setExpandedBehaviors] = useState<Set<string>>(
-    new Set()
+  const [collapsedNodes, setCollapsedNodes] = useFoldSet(
+    `sceneGraph.nodes:${projectId ?? ''}`
+  );
+  const [collapsedBones, setCollapsedBones] = useFoldSet(
+    `sceneGraph.bones:${projectId ?? ''}`
+  );
+  const [expandedBehaviors, setExpandedBehaviors] = useFoldSet(
+    `sceneGraph.components:${projectId ?? ''}`
   );
   const [ctxMenu, setCtxMenu] = useState<CtxMenu | null>(null);
   const [sceneCtxMenu, setSceneCtxMenu] = useState<{
