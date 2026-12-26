@@ -1198,7 +1198,10 @@ message, and the write helpers call it so no call site has to remember:
 - `watch(handle.ack, subject)` for a fire-and-forget write — the bound-field
   path cannot await, since a control commits synchronously from the UI's side;
 - `reportRejected` / `reportFailed` at the sites that still throw, called
-  _before_ the throw so a caller's `catch` cannot swallow the notice.
+  _before_ the throw so a caller's `catch` cannot swallow the notice. Those
+  sites throw a `ReportedError` (`isReported(err)`), which the UI's
+  `notifyError` skips, so the caller's `catch` does not raise a second toast
+  ([frontend.md § Error and notice feedback](frontend.md#error-and-notice-feedback--libnotifyts)).
 
 Only refusals surface. An accepted write says nothing (a toast per
 keystroke-commit would be worse than silence), and a **preview-channel write is
