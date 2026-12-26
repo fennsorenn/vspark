@@ -1,4 +1,6 @@
 import { useEditorStore, type StageObject } from '../../store/editorStore';
+import i18n from 'i18next';
+import { notifyError } from '../../lib/notify';
 import { commitNodeCreate } from '../../mesh/writes';
 import { commitLayerCreate, commitLayerPath } from '../../mesh/layerWrites';
 import { createRemoteChild } from '../../sync/remoteEdit';
@@ -464,7 +466,7 @@ export async function createLayer(
   if (kind === 'camera_view') {
     const cameras = sceneNodesNow().filter((n) => n.kind === 'camera');
     if (cameras.length === 0) {
-      alert('No cameras exist yet. Add a camera node to a scene first.');
+      notifyError(i18n.t('compose:tree.errors.noCameras'));
       return;
     }
     cameraNodeId = cameras[0].id;
@@ -515,7 +517,7 @@ export async function createLayer(
   if (kind === 'scene_include') {
     const others = composeScenesNow().filter((s) => s.id !== composeSceneId);
     if (others.length === 0) {
-      alert('No other compose scene to include. Create another one first.');
+      notifyError(i18n.t('compose:tree.errors.noOtherScene'));
       return;
     }
     config.includeSceneId = others[0].id;
@@ -560,7 +562,7 @@ export async function createLayer(
     // The created layer is already in the replica; just select it.
     useEditorStore.getState().selectComposeLayer(created.id);
   } catch (e) {
-    alert(e instanceof Error ? e.message : 'Failed to add layer');
+    notifyError(i18n.t('compose:tree.errors.addLayerFailed'), e);
   }
 }
 

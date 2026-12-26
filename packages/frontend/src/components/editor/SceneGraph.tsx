@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { notifyError } from '../../lib/notify';
 import {
   commitBehaviorCreate,
   commitBehaviorPatch,
@@ -1929,7 +1930,7 @@ function LogicListPanel() {
       );
       setActiveLogic(created.id);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failCreate'));
+      notifyError(t('logic.failCreate'), e);
     }
   };
 
@@ -1961,7 +1962,7 @@ function LogicListPanel() {
       );
       if (created.length === 1) setActiveLogic(created[0]!.id);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failPaste'));
+      notifyError(t('logic.failPaste'), e);
     }
   };
 
@@ -2589,7 +2590,7 @@ export function SceneGraph() {
     try {
       setActiveScene(await commitSceneCreate(name.trim()));
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('scenes.failCreate'));
+      notifyError(t('scenes.failCreate'), e);
     }
   };
 
@@ -2615,9 +2616,10 @@ export function SceneGraph() {
     )
       return;
     try {
-      if (!(await commitSceneDelete(scene.id))) alert(t('scenes.failDelete'));
+      // A refusal is already reported by commitSceneDelete (as a toast).
+      await commitSceneDelete(scene.id);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('scenes.failDelete'));
+      notifyError(t('scenes.failDelete'), e);
     }
   };
 
@@ -2642,7 +2644,7 @@ export function SceneGraph() {
       setSceneSelected(false);
       requestFocusName();
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('nodes.failCreate'));
+      notifyError(t('nodes.failCreate'), e);
     }
   };
 
@@ -2690,7 +2692,7 @@ export function SceneGraph() {
         await commitNodeDeleteKeepChildren(nodeId, node.parentId ?? null);
       }
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('nodes.failDelete'));
+      notifyError(t('nodes.failDelete'), e);
     }
   };
 
@@ -2701,7 +2703,7 @@ export function SceneGraph() {
   // (asset rematching, internal id substitution, attached graph + clip
   // round-trip) carries through. Paste calls instantiatePreset with the
   // right parentId / boneAttachment combo, then refreshes the local scene
-  // node list. Errors surface via alert() so silent failures don't get
+  // node list. Errors surface as a toast so silent failures don't get
   // swallowed.
   const handleCopyNode = async (nodeId: string) => {
     try {
@@ -2711,7 +2713,7 @@ export function SceneGraph() {
         setClipboard
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('nodes.failCopy'));
+      notifyError(t('nodes.failCopy'), e);
     }
   };
 
@@ -2724,7 +2726,7 @@ export function SceneGraph() {
         setClipboard
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('nodes.failCopy'));
+      notifyError(t('nodes.failCopy'), e);
     }
   };
 
@@ -2746,7 +2748,7 @@ export function SceneGraph() {
         bone
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('nodes.failPaste'));
+      notifyError(t('nodes.failPaste'), e);
     }
   };
 
@@ -2757,7 +2759,7 @@ export function SceneGraph() {
     try {
       await commitLogicPaste({ kind: 'scene_node', id: nodeId }, items);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failPaste'));
+      notifyError(t('logic.failPaste'), e);
     }
   };
 
@@ -2782,7 +2784,7 @@ export function SceneGraph() {
           return n;
         });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('nodes.failMove'));
+      notifyError(t('nodes.failMove'), e);
     }
   };
 
@@ -2904,7 +2906,7 @@ export function SceneGraph() {
       else selectNode(rootId);
       setSceneSelected(false);
     } catch (err) {
-      alert(err instanceof Error ? err.message : t('nodes.failMove'));
+      notifyError(t('nodes.failMove'), err);
     }
   };
 

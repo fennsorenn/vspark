@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
 import {
   NODE_KIND_DEFS,
@@ -127,7 +128,7 @@ export function CreatePalette() {
         setSceneSelected(false);
       }
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('palette.failCreate'));
+      notifyError(t('palette.failCreate'), e);
     }
   };
 
@@ -153,7 +154,7 @@ export function CreatePalette() {
       setSceneSelected(false);
       requestFocusName();
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('palette.failCreate'));
+      notifyError(t('palette.failCreate'), e);
     }
   };
 

@@ -14,6 +14,7 @@ import {
   act,
   i18n,
 } from './helpers/render';
+import { DialogProvider } from '../src/components/DialogProvider';
 import { type Behavior } from '../src/store/editorStore';
 import {
   EmotionDetectionProps,
@@ -40,10 +41,12 @@ const config = () => behavior().config as Record<string, any>;
 
 function Host() {
   return (
-    <EmotionDetectionProps
-      comp={behavior()}
-      nameOptions={['happy', 'Fcl_ALL_Joy']}
-    />
+    <DialogProvider>
+      <EmotionDetectionProps
+        comp={behavior()}
+        nameOptions={['happy', 'Fcl_ALL_Joy']}
+      />
+    </DialogProvider>
   );
 }
 const render = () => renderWithProviders(<Host />);

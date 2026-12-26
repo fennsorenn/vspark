@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
 import { useTranslation } from 'react-i18next';
 import { Play, Clapperboard } from 'lucide-react';
@@ -173,7 +174,7 @@ export function ClipsSection({
       selectTrackClip(created.id);
       setBottomTab('clips');
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('section.errors.pasteFailed'));
+      notifyError(t('section.errors.pasteFailed'), e);
     }
   };
 

@@ -29,7 +29,7 @@
   },
   "footer": "Zugangsdaten werden lokal in deiner Projektdatenbank gespeichert.",
   "alerts": {
-    "oauthFailed": "Twitch-Anmeldung fehlgeschlagen: {{message}}",
+    "oauthFailedTitle": "Twitch-Anmeldung fehlgeschlagen",
     "popupBlocked": "Popup konnte nicht geöffnet werden — bitte deaktiviere den Popup-Blocker für diese Seite.",
     "oauthError": "OAuth konnte nicht gestartet werden",
     "noAppCredential": "Dieses Konto hat keine App-Zugangsdaten — bitte neu anlegen.",

@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
+import { notifyError } from '../../lib/notify';
 import { useListSelection } from '../../hooks/useListSelection';
 import { useDeleteElement } from '../../hooks/useDeleteElement';
 import { useParams } from 'react-router-dom';
@@ -237,8 +238,7 @@ async function transferComposeLayer(
   copy: boolean,
   projectId: string,
   activeSceneId: string,
-  onError: (msg: string) => void,
-  errFallback: string
+  errHeadline: string
 ) {
   // Several layers (a multi-selection) travel as one preset with a
   // top-level entry each (multi-select step 5).
@@ -271,7 +271,7 @@ async function transferComposeLayer(
     // The instantiated layers arrive through the mesh (deserialize writes
     // through it), like any other write.
   } catch (e) {
-    onError(e instanceof Error ? e.message : errFallback);
+    notifyError(errHeadline, e);
   }
 }
 
@@ -425,7 +425,7 @@ function LayerRow({
         setClipboard
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.copyFailed'));
+      notifyError(t('tree.errors.copyFailed'), e);
     }
   };
 
@@ -438,7 +438,7 @@ function LayerRow({
         setClipboard
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.copyFailed'));
+      notifyError(t('tree.errors.copyFailed'), e);
     }
   };
 
@@ -462,7 +462,7 @@ function LayerRow({
       );
       // The pasted layers arrive through the mesh (deserialize writes through it).
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.pasteFailed'));
+      notifyError(t('tree.errors.pasteFailed'), e);
     }
   };
 
@@ -473,7 +473,7 @@ function LayerRow({
     try {
       await commitLogicPaste({ kind: 'compose_layer', id: layer.id }, items);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.pasteGraphFailed'));
+      notifyError(t('tree.errors.pasteGraphFailed'), e);
     }
   };
 
@@ -752,7 +752,6 @@ function LayerRow({
               copy,
               projectId,
               activeSceneId,
-              (msg) => alert(msg),
               t('tree.errors.transferFailed')
             );
             return;
@@ -999,8 +998,13 @@ function ComposeSceneRoot({
   );
   const sceneSel = useListSelection('compose_layer', order);
 
+  const confirm = useConfirm();
   const handleDeleteScene = async () => {
-    if (!confirm(t('tree.deleteSceneConfirm', { name: scene.name }))) return;
+    const ok = await confirm({
+      message: t('tree.deleteSceneConfirm', { name: scene.name }),
+      danger: true,
+    });
+    if (!ok) return;
     // A compose scene is itself a compose_layer row, so this is a subtree
     // delete: its layers are removed explicitly and come back on one undo.
     await commitLayerDelete(scene.id);
@@ -1027,7 +1031,6 @@ function ComposeSceneRoot({
       copy,
       projectId,
       activeSceneId,
-      (msg) => alert(msg),
       t('tree.errors.transferFailed')
     );
   };
@@ -1046,7 +1049,7 @@ function ComposeSceneRoot({
         null // parentId null → top-level layer of this compose scene
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.pasteFailed'));
+      notifyError(t('tree.errors.pasteFailed'), e);
     }
   };
 
@@ -1058,7 +1061,7 @@ function ComposeSceneRoot({
       );
       // The copy arrives through the mesh like any other compose scene.
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.duplicateFailed'));
+      notifyError(t('tree.errors.duplicateFailed'), e);
     }
   };
 
@@ -1069,7 +1072,7 @@ function ComposeSceneRoot({
     try {
       await commitLogicPaste({ kind: 'compose_layer', id: scene.id }, items);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.pasteGraphFailed'));
+      notifyError(t('tree.errors.pasteGraphFailed'), e);
     }
   };
 
@@ -1353,7 +1356,7 @@ export function ComposeTree() {
     try {
       selectComposeScene(await commitComposeSceneCreate(name.trim()));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('tree.errors.createFailed'));
+      notifyError(t('tree.errors.createFailed'), e);
     }
   };
 

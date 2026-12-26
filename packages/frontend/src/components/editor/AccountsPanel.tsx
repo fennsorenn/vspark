@@ -13,6 +13,7 @@
  * Future Features → Multi-user usage.
  */
 import { useEffect, useState } from 'react';
+import { notifyError } from '../../lib/notify';
 import { PluginAccountsSection } from './PluginAccountsSection';
 import { Circle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
@@ -124,12 +125,9 @@ export function AccountsPanel() {
       if (d?.source !== 'overlive-oauth') return;
       if (d.payload?.ok) refresh();
       else
-        alert(
-          t('alerts.oauthFailed', {
-            message:
-              (d.payload as { message?: string } | undefined)?.message ??
-              'unknown error',
-          })
+        notifyError(
+          t('alerts.oauthFailedTitle'),
+          (d.payload as { message?: string } | undefined)?.message
         );
     };
     window.addEventListener('message', handler);
@@ -159,9 +157,9 @@ export function AccountsPanel() {
         'overlive-twitch-oauth',
         'width=600,height=720,popup=yes'
       );
-      if (!popup) alert(t('alerts.popupBlocked'));
+      if (!popup) notifyError(t('alerts.popupBlocked'));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.oauthError'));
+      notifyError(t('alerts.oauthError'), e);
     } finally {
       setBusy(false);
     }
@@ -182,7 +180,7 @@ export function AccountsPanel() {
   const handleReconnect = async (acc: OverliveAccountRecord) => {
     if (acc.platform !== 'twitch') return;
     if (!acc.appCredentialId) {
-      alert(t('alerts.noAppCredential'));
+      notifyError(t('alerts.noAppCredential'));
       return;
     }
     await startTwitchOAuthFor(acc.appCredentialId, acc.id);
@@ -201,7 +199,7 @@ export function AccountsPanel() {
       await api.deleteOverliveAccount(acc.id);
       setAccounts((prev) => prev.filter((x) => x.id !== acc.id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.removeAccountFailed'));
+      notifyError(t('alerts.removeAccountFailed'), e);
     }
   };
 
@@ -215,7 +213,7 @@ export function AccountsPanel() {
         prev.map((x) => ({ ...x, isDefault: x.id === acc.id }))
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.setDefaultFailed'));
+      notifyError(t('alerts.setDefaultFailed'), e);
     }
   };
 
@@ -239,7 +237,7 @@ export function AccountsPanel() {
       }
       setObsForm(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('obs.saveFailed'));
+      notifyError(t('obs.saveFailed'), e);
     }
   };
 
@@ -265,7 +263,7 @@ export function AccountsPanel() {
       await api.deleteObsConnection(conn.id);
       setObsConnections(obsConnections.filter((c) => c.id !== conn.id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('obs.removeFailed'));
+      notifyError(t('obs.removeFailed'), e);
     }
   };
 
@@ -289,7 +287,7 @@ export function AccountsPanel() {
       await api.deleteOverliveAppCredential(app.id);
       setApps((prev) => prev.filter((x) => x.id !== app.id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.removeAppFailed'));
+      notifyError(t('alerts.removeAppFailed'), e);
     }
   };
 
@@ -654,7 +652,7 @@ function ObsConnectionDialog({
 
   const handleSave = async () => {
     if (!label.trim() || !host.trim()) {
-      alert(t('obs.allRequired'));
+      notifyError(t('obs.allRequired'));
       return;
     }
     setBusy(true);
@@ -792,7 +790,7 @@ function RegisterAppDialog({
       !clientSecret.trim() ||
       !redirectUri.trim()
     ) {
-      alert(t('registerApp.allRequired'));
+      notifyError(t('registerApp.allRequired'));
       return;
     }
     setBusy(true);
@@ -805,7 +803,7 @@ function RegisterAppDialog({
       });
       onCreated(app);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('registerApp.createFailed'));
+      notifyError(t('registerApp.createFailed'), e);
     } finally {
       setBusy(false);
     }
@@ -819,10 +817,10 @@ function RegisterAppDialog({
         projectId,
         copySource
       );
-      if (rows.length === 0) alert(t('registerApp.copyEmpty'));
+      if (rows.length === 0) notifyError(t('registerApp.copyEmpty'));
       else onCopied(rows);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('registerApp.copyFailed'));
+      notifyError(t('registerApp.copyFailed'), e);
     } finally {
       setBusy(false);
     }
@@ -1017,7 +1015,7 @@ function RegisterSeAccountDialog({
 
   const handleSave = async () => {
     if (!label.trim() || !jwt.trim() || !channelId.trim()) {
-      alert(t('registerSe.allRequired'));
+      notifyError(t('registerSe.allRequired'));
       return;
     }
     setBusy(true);
@@ -1030,7 +1028,7 @@ function RegisterSeAccountDialog({
       });
       onCreated(acc);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('registerSe.saveFailed'));
+      notifyError(t('registerSe.saveFailed'), e);
     } finally {
       setBusy(false);
     }

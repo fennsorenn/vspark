@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import i18n from 'i18next';
+import { notifyError } from '../../lib/notify';
 import {
   useEditorStore,
   type ComposeLayerRecord,
@@ -290,6 +292,6 @@ export async function sendComposeLayerTo3D(
       store.selectComposeLayer(null);
     await commitPromoteLayerToNode(node, source.id);
   } catch (err) {
-    alert(err instanceof Error ? err.message : 'Failed to send layer to 3D');
+    notifyError(i18n.t('compose:tree.errors.sendTo3DFailed'), err);
   }
 }

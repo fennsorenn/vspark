@@ -26,7 +26,8 @@
     "live2d": "Upload Live2D",
     "live2dTitle": "Upload a Live2D model folder (.model3.json + .moc3 + textures)",
     "live2dZip": "Live2D Zip",
-    "live2dZipTitle": "Upload a zipped Live2D model — vspark unpacks it for you"
+    "live2dZipTitle": "Upload a zipped Live2D model — vspark unpacks it for you",
+    "uploadingCount": "Uploading {{current}} of {{total}}…"
   },
   "empty": {
     "noAssets": "No {{tab}} yet. Upload one above.",
@@ -96,7 +97,10 @@
     "live2dUploadFailed": "Live2D upload failed",
     "live2dZipFailed": "Could not read that zip archive.",
     "live2dZipNoManifest": "That zip does not contain a Live2D model (no *.model3.json inside).",
-    "copyFailed": "Could not copy the file."
+    "copyFailed": "Could not copy the file.",
+    "uploadFailedOne": "Couldn’t upload {{file}}",
+    "addLive2dFailed": "Couldn’t add the Live2D model",
+    "applyLive2dFailed": "Couldn’t set the Live2D model"
   },
   "resize": {
     "dragTitle": "Drag to resize"

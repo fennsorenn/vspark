@@ -29,7 +29,7 @@
   },
   "footer": "Credentials are stored locally in your project database.",
   "alerts": {
-    "oauthFailed": "Twitch sign-in failed: {{message}}",
+    "oauthFailedTitle": "Twitch sign-in failed",
     "popupBlocked": "Could not open OAuth popup — please disable your popup blocker for this site.",
     "oauthError": "Failed to start OAuth",
     "noAppCredential": "This account has no app credential — recreate it from scratch.",

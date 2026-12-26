@@ -11,6 +11,7 @@
  * (asks once; one undo step).
  */
 import { useEffect } from 'react';
+import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useListSelection, type ListSelectionApi } from './useListSelection';
 import { useEditorStore } from '../store/editorStore';
@@ -98,7 +99,7 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
     try {
       await Promise.all(meshBatch(() => ids.map(commitLogicDelete)));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failDelete'));
+      notifyError(t('logic.failDelete'), e);
     }
   };
 

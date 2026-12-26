@@ -22,6 +22,7 @@ import {
 } from '@vspark/shared/emotionDetection';
 import { randomUUID } from '@fennsorenn/mesh';
 import { HelpButton } from '../../help/HelpButton';
+import { useConfirm } from '../DialogProvider';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import { collectionOf, createDoc, removeDoc } from '../../mesh/docs';
 import { useAllBehaviors } from '../../mesh/hooks';
@@ -134,6 +135,7 @@ export function EmotionDetectionProps({
   nameOptions: string[];
 }) {
   const { t } = useTranslation('properties');
+  const confirm = useConfirm();
   const projectId = useEditorStore((s) => s.projectId) ?? '';
   const config = (comp.config ?? {}) as {
     profileId?: string;
@@ -179,7 +181,11 @@ export function EmotionDetectionProps({
   };
   const deleteProfile = async () => {
     if (!profile) return;
-    if (!window.confirm(t('emotionDetection.profileDeleteConfirm'))) return;
+    const ok = await confirm({
+      message: t('emotionDetection.profileDeleteConfirm'),
+      danger: true,
+    });
+    if (!ok) return;
     await removeDoc('emotion_profile', profile.id);
     save({ profileId: '' });
   };

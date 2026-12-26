@@ -46,7 +46,12 @@
       "pasteGraphFailed": "Graph konnte nicht eingefügt werden",
       "createFailed": "Compose-Szene konnte nicht erstellt werden",
       "transferFailed": "Übertragung fehlgeschlagen",
-      "duplicateFailed": "Szene konnte nicht dupliziert werden"
+      "duplicateFailed": "Szene konnte nicht dupliziert werden",
+      "noCameras": "Es gibt noch keine Kameras. Füge zuerst einer 3D-Szene eine Kamera hinzu.",
+      "noOtherScene": "Es gibt keine andere Compose-Szene zum Einbinden. Lege zuerst eine weitere an.",
+      "addLayerFailed": "Die Ebene konnte nicht hinzugefügt werden",
+      "dropFailed": "Die abgelegten Dateien konnten nicht hinzugefügt werden",
+      "sendTo3DFailed": "Die Ebene konnte nicht in 3D übertragen werden"
     },
     "framed": "Rahmen: {{look}}",
     "multi": {
@@ -59,7 +64,8 @@
       "skippedParts_other": "{{count}} ausgewählte Ebenen gehören zu einem Widget und bleiben erhalten.",
       "ctxDelete": "{{count}} Ebenen löschen",
       "ctxCopy": "{{count}} Ebenen kopieren",
-      "ctxDuplicate": "{{count}} Ebenen duplizieren"
+      "ctxDuplicate": "{{count}} Ebenen duplizieren",
+      "failDelete": "Die Ebenen konnten nicht gelöscht werden"
     }
   },
   "view": {
