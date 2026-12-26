@@ -12,11 +12,15 @@ export type ContextMenuItem =
       onClick: () => void;
       danger?: boolean;
       disabled?: boolean;
+      /** A `vs-` handle for tests and control coverage. */
+      className?: string;
     }
   | {
       kind: 'submenu';
       label: ReactNode;
       items: ContextMenuItem[];
+      /** A `vs-` handle for tests and control coverage. */
+      className?: string;
       /** Optional: when set, the submenu is hidden when this returns false.
        *  Use for "Paste foo here" submenus that only make sense for
        *  matching clipboard contents. */
@@ -121,6 +125,7 @@ function MenuRow({
       <div
         role="menuitem"
         aria-haspopup="menu"
+        className={item.className}
         style={{
           ...itemStyle,
           background: hover ? '#2a2a2a' : 'transparent',
@@ -161,6 +166,7 @@ function MenuRow({
     <div
       role="menuitem"
       aria-disabled={item.disabled || undefined}
+      className={item.className}
       style={{
         ...itemStyle,
         color: item.disabled ? '#555' : item.danger ? '#e05555' : '#e0e0e0',

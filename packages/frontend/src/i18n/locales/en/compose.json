@@ -60,6 +60,15 @@
       "ctxDelete": "Delete {{count}} layers",
       "ctxCopy": "Copy {{count}} layers",
       "ctxDuplicate": "Duplicate {{count}} layers"
+    },
+    "arrange": {
+      "label": "Arrange",
+      "gapsH": "Space evenly horizontally",
+      "gapsV": "Space evenly vertically",
+      "centresH": "Even centres horizontally",
+      "centresV": "Even centres vertically",
+      "sameWidth": "Same width (average)",
+      "sameHeight": "Same height (average)"
     }
   },
   "view": {

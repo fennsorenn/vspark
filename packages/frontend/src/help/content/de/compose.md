@@ -104,6 +104,26 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   Stelle im Baum gesetzt, und die Kopien sind danach ausgewählt. Teile eines
   Widgets werden nicht einzeln dupliziert.
 
+## Ebenen anordnen {#arrange}
+
+Wähle mehrere Ebenen aus, klicke mit rechts auf eine davon (in der
+Ebenenliste oder in der Vorschau) und öffne **Anordnen**:
+
+- **Horizontal / Vertikal gleichmäßig verteilen**: Die beiden äußersten
+  Ebenen bleiben, wo sie sind; die dazwischen rücken so, dass alle Abstände
+  zwischen ihnen gleich sind, egal wie groß sie sind.
+- **Mitten horizontal / vertikal gleichmäßig**: Die beiden äußersten bleiben,
+  die Mitten der anderen werden gleichmäßig zwischen ihren verteilt. Bei
+  unterschiedlich großen Ebenen sind die Abstände dann verschieden.
+- **Gleiche Breite / Gleiche Höhe (Durchschnitt)**: Jede ausgewählte Ebene
+  bekommt die durchschnittliche Breite oder Höhe der Auswahl; ihre Mitte
+  bleibt, wo sie ist.
+
+Verteilen braucht drei Ebenen, eine gleiche Größe zwei. Ebenen werden mit den
+anderen in derselben Gruppe angeordnet (Ebenen in verschiedenen Gruppen jeweils
+in ihrer Gruppe), eine gedrehte mit dem Rahmen um sie herum. Gesperrte Ebenen
+bleiben außen vor. **Strg+Z** macht eine Anordnung in einem Schritt rückgängig.
+
 ## Reihenfolge der Ebenen {#ordering}
 
 ![Stapelreihenfolge der Ebenen](/help/diagrams/compose-order.svg)

@@ -20,6 +20,7 @@ import {
 } from './composeHitTest';
 import type { ComposeFrame } from './composeLayerInteractions';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
+import { arrangeMenu } from './composeArrange';
 import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
@@ -52,10 +53,13 @@ interface ComposeEventCaptureProps {
 export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
   const { t } = useTranslation('compose');
   const captureRef = useRef<HTMLDivElement>(null);
+  // Or, with several layers selected and one of them under the cursor, the
+  // Arrange menu for the selection (`layerId` null, `ids` the selection).
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
-    layerId: string;
+    layerId: string | null;
+    ids: string[];
   } | null>(null);
 
   // Right-click a layer in the stage: offer "Send to 3D" for an image/video
@@ -68,6 +72,14 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
       (l) => l.rootComposeSceneId === store.activeComposeSceneId
     );
     const ids = layersAtClientPoint(rect, layers, e.clientX, e.clientY);
+    // Several layers selected and one of them under the cursor: the menu
+    // acts on the selection (Arrange).
+    const selected = store.selections.compose_layer?.ids ?? [];
+    if (selected.length > 1 && ids.some((id) => selected.includes(id))) {
+      e.preventDefault();
+      setCtxMenu({ x: e.clientX, y: e.clientY, layerId: null, ids: selected });
+      return;
+    }
     let target: ComposeLayerRecord | null = null;
     for (const id of ids) {
       const l = layers.find((x) => x.id === id);
@@ -79,7 +91,7 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
     if (!target) return;
     e.preventDefault();
     store.selectComposeLayer(target.id);
-    setCtxMenu({ x: e.clientX, y: e.clientY, layerId: target.id });
+    setCtxMenu({ x: e.clientX, y: e.clientY, layerId: target.id, ids: [] });
   };
 
   useEffect(() => {
@@ -163,18 +175,20 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
           items={
-            [
-              {
-                kind: 'item',
-                label: t('tree.ctx.sendTo3d'),
-                onClick: () => {
-                  const layer = composeLayersNow().find(
-                    (l) => l.id === ctxMenu.layerId
-                  );
-                  if (layer) void sendComposeLayerTo3D(layer);
-                },
-              },
-            ] as ContextMenuItem[]
+            ctxMenu.layerId === null
+              ? [arrangeMenu(t, ctxMenu.ids)]
+              : ([
+                  {
+                    kind: 'item',
+                    label: t('tree.ctx.sendTo3d'),
+                    onClick: () => {
+                      const layer = composeLayersNow().find(
+                        (l) => l.id === ctxMenu.layerId
+                      );
+                      if (layer) void sendComposeLayerTo3D(layer);
+                    },
+                  },
+                ] as ContextMenuItem[])
           }
         />
       )}

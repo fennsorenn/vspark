@@ -92,6 +92,26 @@ the preview too, and the new layer appears where you drop it.
   spot of the tree, and the copies are selected. Parts of a composite aren't
   duplicated on their own.
 
+## Arranging layers {#arrange}
+
+With several layers selected, right-click one of them (in the layer list or
+the preview) and open **Arrange**:
+
+- **Space evenly horizontally / vertically**: the two outermost layers stay
+  where they are, the ones between move so the gaps between them are all the
+  same, whatever their sizes.
+- **Even centres horizontally / vertically**: the two outermost stay, the
+  centres of the others are spread evenly between theirs. With layers of
+  different sizes the gaps then differ.
+- **Same width / Same height (average)**: every selected layer gets the
+  average width or height of the selection; each keeps its centre where it
+  is.
+
+Spacing needs three layers, a size match two. Layers are arranged with the
+others in the same group (layers in different groups each with their own
+group), a rotated layer by the box around it. Locked layers are left out.
+**Ctrl+Z** undoes an arrangement in one step.
+
 ## Layer ordering {#ordering}
 
 ![Layer stacking order](/help/diagrams/compose-order.svg)
