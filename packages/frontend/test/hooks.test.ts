@@ -2,7 +2,7 @@
  * hooks.test.ts — Phase 7 frontend hook tests
  *
  * Covers:
- *   - useEscapeKey        (document keydown listener)
+ *   - useEscapeKey        (window keydown, topmost-overlay stack)
  *   - useWsSync           (WebSocket mock → editorStore + vmcPoseStore)
  *   - useTrackClipEvaluator (rAF loop → nodeTransformOverrides)
  *
@@ -261,6 +261,50 @@ describe('useEscapeKey', () => {
       );
     });
     expect(handler).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  const escape = () =>
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    });
+
+  it('closes only the topmost overlay, one layer per press', () => {
+    const below = vi.fn();
+    const above = vi.fn();
+    const a = renderHook(() => useEscapeKey(below));
+    const b = renderHook(() => useEscapeKey(above));
+
+    escape();
+    expect(above).toHaveBeenCalledTimes(1);
+    expect(below).not.toHaveBeenCalled();
+
+    b.unmount();
+    escape();
+    expect(below).toHaveBeenCalledTimes(1);
+    expect(above).toHaveBeenCalledTimes(1);
+    a.unmount();
+  });
+
+  it('skips an Escape a focused control already handled', () => {
+    const handler = vi.fn();
+    const { unmount } = renderHook(() => useEscapeKey(handler));
+    const ev = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    ev.preventDefault();
+    act(() => {
+      window.dispatchEvent(ev);
+    });
+    expect(handler).not.toHaveBeenCalled();
     unmount();
   });
 });
