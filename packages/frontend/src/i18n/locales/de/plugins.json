@@ -77,6 +77,9 @@
     "trusted": "Vertraut",
     "trustConfirm": "{{url}} vertrauen? Du kannst dann seine Plugins installieren, die mit allen Rechten von vspark laufen.",
     "add": "Hinzufügen",
+    "remove": "Quelle entfernen",
+    "removeConfirm": "{{url}} entfernen? Ihre Plugins werden dann nicht mehr zum Installieren oder Aktualisieren angezeigt. Du kannst sie später wieder hinzufügen.",
+    "resetConfirm": "Quellen auf Standard zurücksetzen? Jede Quelle, die du hinzugefügt hast, wird entfernt, und das Vertrauen wird auf Standard zurückgesetzt.",
     "reset": "Auf Standard zurücksetzen",
     "untrustedNote": "Plugins aus einer Quelle, der du nicht vertraust, werden angezeigt, lassen sich aber nicht installieren."
   },

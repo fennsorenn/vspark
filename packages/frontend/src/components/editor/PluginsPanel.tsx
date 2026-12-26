@@ -570,13 +570,23 @@ function Registries({
                 className="vs-plugins-registry-remove"
                 style={dangerBtnStyle}
                 disabled={busy !== null}
-                onClick={() =>
-                  void save(
+                title={t('registries.remove')}
+                aria-label={t('registries.remove')}
+                onClick={async () => {
+                  if (
+                    !(await confirm({
+                      message: t('registries.removeConfirm', { url: r.url }),
+                      confirmLabel: t('registries.remove'),
+                      danger: true,
+                    }))
+                  )
+                    return;
+                  await save(
                     list
                       .filter((x) => x.url !== r.url)
                       .map((x) => ({ url: x.url, trusted: x.trusted }))
-                  )
-                }
+                  );
+                }}
               >
                 ×
               </button>
@@ -608,7 +618,17 @@ function Registries({
               className="vs-plugins-registry-reset"
               style={secondaryBtnStyle}
               disabled={busy !== null}
-              onClick={() => void save([])}
+              onClick={async () => {
+                if (
+                  !(await confirm({
+                    message: t('registries.resetConfirm'),
+                    confirmLabel: t('registries.reset'),
+                    danger: true,
+                  }))
+                )
+                  return;
+                await save([]);
+              }}
             >
               {t('registries.reset')}
             </button>

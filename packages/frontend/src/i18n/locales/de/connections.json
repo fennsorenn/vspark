@@ -55,7 +55,10 @@
     "empty": "Du teilst nichts.",
     "unshare": "Nicht mehr teilen",
     "sounds": "Sounds dieses Projekts auch bei {{name}} abspielen",
-    "soundsTip": "Sounds für alle, die deine Szenen eingebunden haben"
+    "soundsTip": "Sounds für alle, die deine Szenen eingebunden haben",
+    "confirmTitle": "Nicht mehr teilen?",
+    "confirmScene": "„{{name}}“ nicht mehr teilen? Der Zugriff für {{who}} endet, und die Szene verschwindet aus deren Projekten.",
+    "confirmObject": "„{{name}}“ nicht mehr teilen? Der Zugriff für {{who}} endet."
   },
   "pairing": {
     "title": "Diesen Browser verbinden",

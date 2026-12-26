@@ -77,6 +77,9 @@
     "trusted": "Trusted",
     "trustConfirm": "Trust {{url}}? You will be able to install its plugins, which run with vspark's full rights.",
     "add": "Add",
+    "remove": "Remove registry",
+    "removeConfirm": "Remove {{url}}? Its plugins no longer show up to install or update. You can add it again later.",
+    "resetConfirm": "Reset the registries to the default? Every registry you added is removed, and trust settings go back to the default.",
     "reset": "Reset to default",
     "untrustedNote": "Plugins from a registry you do not trust are listed but cannot be installed."
   },

@@ -125,6 +125,22 @@ describe('Plugins window', () => {
     );
   });
 
+  it('registries: remove and reset ask first (U166)', async () => {
+    const reg = (url: string, official = false) => ({ url, trusted: official, official, ok: true, error: null, problems: [], checkedAt: null, count: 0 });
+    seed([], { registries: [reg('https://official', true), reg('https://third.example/r.json')] });
+    const user = userEvent.setup();
+    const { container } = render();
+    await user.click(container.querySelector('.vs-plugins-registries-toggle')!);
+    const removes = container.querySelectorAll('.vs-plugins-registry-remove');
+    await user.click(removes[removes.length - 1]!);
+    expect(document.body.textContent).toMatch(/Remove https:\/\/third\.example\/r\.json\?/);
+    await user.click(document.querySelector('.vs-dialog-cancel')!);
+    expect(sent).toEqual([]);
+    await user.click(container.querySelector('.vs-plugins-registry-reset')!);
+    await user.click(document.querySelector('.vs-dialog-confirm')!);
+    await waitFor(() => expect(sent).toEqual([{ action: 'set_registries', registries: [] }]));
+  });
+
   it('helpers: update detection and localized text', () => {
     expect(updateAvailable(base({ latest: '1.2.0', installed: { version: '1.10.0', enabled: true, source: 'installed' } }))).toBe(false);
     expect(updateAvailable(base({ latest: '1.10.0', installed: { version: '1.2.0', enabled: true, source: 'installed' } }))).toBe(true);

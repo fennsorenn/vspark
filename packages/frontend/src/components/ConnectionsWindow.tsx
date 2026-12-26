@@ -23,6 +23,7 @@ import { Clapperboard, Package, Link2, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { useEditorStore } from '../store/editorStore';
 import { HelpButton } from '../help/HelpButton';
+import { useConfirm } from './DialogProvider';
 import { useSceneNodes, useScenes } from '../mesh/nodes';
 import { remoteRefOf } from '@vspark/shared/models';
 import {
@@ -406,6 +407,7 @@ function SharedByYou() {
   const setSharingScenes = useConnectionsStore((s) => s.setSharingScenes);
   const [shares, setShares] = useState<SharedByMe[]>([]);
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const refresh = useCallback(() => {
     void getSharedByMe()
       .then(setShares)
@@ -428,8 +430,27 @@ function SharedByYou() {
       }
     })();
 
-  const unshare = (objectId: string) =>
+  const unshare = (share: SharedByMe) =>
     void (async () => {
+      // Everyone it's shared with loses it at once: name them first.
+      const ok = await confirm({
+        title: t('sharedByYou.confirmTitle'),
+        message: t(
+          share.shareKind === 'scene'
+            ? 'sharedByYou.confirmScene'
+            : 'sharedByYou.confirmObject',
+          {
+            name: share.name,
+            who: share.grantees
+              .map((g) => nameById[g] || g.slice(0, 6))
+              .join(', '),
+          }
+        ),
+        confirmLabel: t('sharedByYou.unshare'),
+        danger: true,
+      });
+      if (!ok) return;
+      const objectId = share.objectId;
       setBusy(true);
       try {
         await unshareAllObject(objectId);
@@ -490,7 +511,7 @@ function SharedByYou() {
               className="vs-share-unshare"
               style={S.btn('danger')}
               disabled={busy}
-              onClick={() => unshare(s.objectId)}
+              onClick={() => unshare(s)}
             >
               {t('sharedByYou.unshare')}
             </button>
