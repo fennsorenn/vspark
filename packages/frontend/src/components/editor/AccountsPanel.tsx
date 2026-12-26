@@ -12,8 +12,8 @@
  * Storage caveat: credentials are stored plaintext today. See ARCHITECTURE.md →
  * Future Features → Multi-user usage.
  */
-import { useEffect, useState } from 'react';
-import { notifyError } from '../../lib/notify';
+import { useEffect, useRef, useState } from 'react';
+import { errorMessage, notifyError } from '../../lib/notify';
 import { PluginAccountsSection } from './PluginAccountsSection';
 import { Circle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
@@ -29,8 +29,15 @@ import type {
   ObsConnectionRecord,
   ObsConnectionStatus,
 } from '../../api/client';
-import { useServerStatuses, withLiveStatus } from '../../mesh/runtime';
+import {
+  useServerStatuses,
+  withLiveStatus,
+  type StatusDoc,
+} from '../../mesh/runtime';
 import { useProjects, type ProjectDoc } from '../../mesh/projects';
+
+/** How long an OBS Test waits for the reconnect to report back. */
+const OBS_TEST_TIMEOUT_MS = 12_000;
 
 export function AccountsPanel() {
   const { t } = useTranslation('accounts');
@@ -241,14 +248,79 @@ export function AccountsPanel() {
     }
   };
 
+  /** A Test in flight or its outcome, shown under the connection until the
+   *  next test. The backend reconnects and reports the result as a live
+   *  status document, so "testing" ends at the first status change after
+   *  the request (or after OBS_TEST_TIMEOUT_MS without one). */
+  const [obsTest, setObsTest] = useState<
+    | { id: string; phase: 'testing'; before: StatusDoc | undefined }
+    | { id: string; phase: 'ok' }
+    | { id: string; phase: 'fail'; message: string }
+    | null
+  >(null);
+  const obsStatusRef = useRef(obsStatus);
+  obsStatusRef.current = obsStatus;
+
+  /** A plain sentence for why the connection failed. */
+  const obsFailText = (reason?: unknown, message?: unknown): string => {
+    const raw = typeof message === 'string' ? message : '';
+    const why = /ECONNREFUSED/.test(raw)
+      ? t('obs.testReason.refused')
+      : /ENOTFOUND|EAI_AGAIN/.test(raw)
+        ? t('obs.testReason.hostNotFound')
+        : reason === 'closed' && !raw
+          ? t('obs.testReason.closed')
+          : raw || t('obs.testReason.noAnswer');
+    return t('obs.testFailed', { reason: why });
+  };
+
   const handleTestObs = async (conn: ObsConnectionRecord) => {
+    setObsTest({ id: conn.id, phase: 'testing', before: obsStatus[conn.id] });
     try {
       await api.testObsConnection(conn.id);
-      // Live status arrives as a server_status document.
-    } catch {
-      /* non-fatal — status pill reflects the outcome */
+    } catch (e) {
+      setObsTest({
+        id: conn.id,
+        phase: 'fail',
+        message: errorMessage(t('obs.testFailedPlain'), e).message,
+      });
     }
   };
+
+  // Settle a running test on the connection's next status change.
+  const testingId = obsTest?.phase === 'testing' ? obsTest.id : null;
+  useEffect(() => {
+    if (obsTest?.phase !== 'testing') return;
+    const doc = obsStatus[obsTest.id];
+    if (!doc || doc === obsTest.before) return;
+    if (doc.status === 'connected') setObsTest({ id: obsTest.id, phase: 'ok' });
+    else if (doc.status !== 'connecting')
+      setObsTest({
+        id: obsTest.id,
+        phase: 'fail',
+        message: obsFailText(doc.reason, doc.message),
+      });
+  }, [obsStatus, obsTest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // No status change in time: judge by where the connection is now.
+  useEffect(() => {
+    if (!testingId) return;
+    const h = setTimeout(() => {
+      const doc = obsStatusRef.current[testingId];
+      setObsTest((cur) =>
+        cur?.phase !== 'testing' || cur.id !== testingId
+          ? cur
+          : doc?.status === 'connected'
+            ? { id: testingId, phase: 'ok' }
+            : {
+                id: testingId,
+                phase: 'fail',
+                message: obsFailText(doc?.reason, doc?.message),
+              }
+      );
+    }, OBS_TEST_TIMEOUT_MS);
+    return () => clearTimeout(h);
+  }, [testingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDeleteObs = async (conn: ObsConnectionRecord) => {
     if (
@@ -541,12 +613,30 @@ export function AccountsPanel() {
                     </span>
                   )}
                 </div>
+                {obsTest?.id === conn.id && obsTest.phase !== 'testing' && (
+                  <div
+                    className="vs-obs-test-result"
+                    role="status"
+                    style={{
+                      ...rowSubStyle,
+                      color: obsTest.phase === 'ok' ? '#4ade80' : '#f87171',
+                    }}
+                  >
+                    {obsTest.phase === 'ok' ? t('obs.testOk') : obsTest.message}
+                  </div>
+                )}
               </div>
               <button
+                className="vs-obs-test"
                 style={secondaryBtnStyle}
+                disabled={
+                  obsTest?.id === conn.id && obsTest.phase === 'testing'
+                }
                 onClick={() => handleTestObs(conn)}
               >
-                {t('obs.test')}
+                {obsTest?.id === conn.id && obsTest.phase === 'testing'
+                  ? t('obs.testing')
+                  : t('obs.test')}
               </button>
               <button
                 style={secondaryBtnStyle}

@@ -105,6 +105,16 @@
     "add": "+ Add OBS",
     "empty": "No OBS connection. Enable the obs-websocket server in OBS (Tools → WebSocket Server Settings), then add its address and password here.",
     "test": "Test",
+    "testing": "Testing…",
+    "testOk": "Connected to OBS.",
+    "testFailed": "Couldn’t connect: {{reason}}",
+    "testFailedPlain": "Couldn’t start the test",
+    "testReason": {
+      "refused": "OBS is not running, or its WebSocket server is off (in OBS: Tools → WebSocket Server Settings).",
+      "hostNotFound": "the host name was not found.",
+      "closed": "OBS closed the connection. Check the password.",
+      "noAnswer": "OBS did not answer."
+    },
     "edit": "Edit",
     "addTitle": "Add OBS Connection",
     "editTitle": "Edit OBS Connection",
