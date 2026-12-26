@@ -340,12 +340,13 @@ holding it; the review may replace it.
 
 ## Feature ideas for the next run (user, 2026-12-25)
 
-Ideas, not yet scoped or decided:
+Ideas; the user asked on 2026-12-26 to build F1–F4 now, one by one (F5 is built on
+`feature/raid-shoutout-action`):
 - F1. Snapping: dragged elements snap to line up with other elements.
 - F2. Even spacing: a context-menu action that spaces the selected elements evenly.
-- F3. Remember collapse states (which panels or sections are open to be asked).
+- F3. Remember collapse states: every collapsible thing in the editor (user, 2026-12-26).
 - F4. Go through the theme again and replace the old frames baked into its
-  elements with the new frame system (frame looks).
+  elements with the new frame system (frame looks): the Kiraya theme (user, 2026-12-26).
 - F5. Shout out an incoming raider automatically. Raid event and shoutout action
   both exist; the raid node doesn't hand out the raider's user id yet, which the
   shoutout needs.
