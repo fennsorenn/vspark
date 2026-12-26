@@ -26,6 +26,7 @@ import {
   screen,
   waitFor,
   userEvent,
+  fireEvent,
 } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
 import type {
@@ -517,6 +518,32 @@ describe('SceneGraph', () => {
 // ── AssetManager ─────────────────────────────────────────────────────────────
 
 describe('AssetManager', () => {
+  it('a failed batch upload names each file with its reason in one toast', async () => {
+    const { api } = await import('../src/api/client');
+    const { useToastStore } = await import('../src/store/toastStore');
+    useToastStore.getState().clear();
+    vi.mocked(api.uploadAsset)
+      .mockRejectedValueOnce(new Error('disk full'))
+      .mockRejectedValueOnce(new Error('bad header'));
+    seedEditor({ bottomTab: 'models' });
+    const { container } = renderWithProviders(<AssetManager />);
+    const input = container.querySelector(
+      'input[accept=".vrm,.glb,.gltf"]'
+    ) as HTMLInputElement;
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['x'], 'a.vrm'), new File(['y'], 'b.vrm')],
+      },
+    });
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts).toHaveLength(1)
+    );
+    const [toast] = useToastStore.getState().toasts;
+    expect(toast.kind).toBe('error');
+    expect(toast.message).toContain('a.vrm, b.vrm');
+    expect(toast.detail).toBe('a.vrm: disk full\nb.vrm: bad header');
+  });
+
   it('renders the bottom-dock tab bar with all standard tabs', () => {
     const { container } = renderWithProviders(<AssetManager />);
     const buttons = Array.from(container.querySelectorAll('button'));
