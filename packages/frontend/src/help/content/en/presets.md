@@ -32,18 +32,23 @@ as a one-off transfer without saving a named preset.
 
 ## Adding a preset to your project {#using}
 
-To drop a preset into the scene, click **Use** on any preset card in the
-library. vspark places it:
+To drop a preset into the scene, click **Add to scene** on any preset card in
+the library. The button stays greyed out until a scene of the right kind is
+open (a 3D scene for scene node presets, a compose scene for Compose presets).
+vspark places it:
 
 - as a new node under the currently selected node, if it's a **scene node**
   preset.
 - as a new layer under the currently selected layer, if it's a **Compose**
   preset.
 
-Built-in presets work the same way — just click **Use** on the card.
+Built-in presets work the same way — just click **Add to scene** on the card.
 
-You can also **Import** a `.json` file exported from another vspark project,
-or **Paste** one you copied to the clipboard on another machine.
+You can also add the contents of a `.json` file exported from another vspark
+project with **Insert from file…**, or **Paste** one you copied to the
+clipboard on another machine. Both put the objects straight into the current
+scene; they don't add a card to the library — to keep one, select what was
+inserted and click **Save**.
 
 ## Presets in themes {#themes}
 
@@ -61,7 +66,8 @@ clears the selection.
 
 Right-click a selected card for actions on all of them:
 
-- **Use** places every selected preset, one after the other.
+- **Add … presets to the scene** places every selected preset, one after the
+  other.
 - **Export** downloads each one as its own `.json` file.
 - **Add to theme** copies the selected project presets into a theme.
 - **Move to** / **Copy to** move or copy them to a theme or the project.

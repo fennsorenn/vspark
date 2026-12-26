@@ -1,3 +1,4 @@
+import { pushToast } from '../../store/toastStore';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
@@ -82,6 +83,11 @@ function download(name: string, payload: unknown) {
 export function PresetLibrary() {
   const { t } = useTranslation('presets');
   const { t: tc } = useTranslation('common');
+  // A Use button's tooltip: where the preset goes, or why it can't go yet.
+  const addTitle = (rootKind: string, hasTarget: boolean) =>
+    rootKind === 'compose_layer'
+      ? t(hasTarget ? 'card.useCompose' : 'card.needCompose')
+      : t(hasTarget ? 'card.use3d' : 'card.need3d');
   const projectId = useEditorStore((s) => s.projectId);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
   const activeComposeSceneId = useEditorStore((s) => s.activeComposeSceneId);
@@ -457,6 +463,7 @@ export function PresetLibrary() {
       const result = await instantiatePayload(payload);
       if (!result) {
         console.error('Invalid or non-instantiable preset');
+        pushToast('error', t('actions.importFailed'));
         return;
       }
       if (result.missingAssets.length > 0) {
@@ -464,6 +471,7 @@ export function PresetLibrary() {
       }
     } catch (e) {
       console.error('Failed to import preset:', e);
+      pushToast('error', t('actions.importFailed'));
     }
   };
 
@@ -589,10 +597,12 @@ export function PresetLibrary() {
           </button>
           <button
             className="vs-preset-copy"
-            style={btnStyle}
+            style={{ ...btnStyle, opacity: canSave ? 1 : 0.4 }}
             onClick={handleCopy}
             disabled={!canSave}
-            title={t('actions.copyTitle')}
+            title={
+              canSave ? t('actions.copyTitle') : t('actions.saveDisabledTitle')
+            }
           >
             {t('actions.copy')}
           </button>
@@ -728,7 +738,7 @@ export function PresetLibrary() {
                         opacity: busy ? 0.5 : 1,
                       }}
                       disabled={busy || !target}
-                      title={t('card.useTitle')}
+                      title={addTitle(p.rootKind, !!target)}
                       onClick={async () => {
                         setInstantiating(`${th.id}/${key}`);
                         try {
@@ -844,11 +854,7 @@ export function PresetLibrary() {
                         }}
                         onClick={() => handleInstantiate(p.id)}
                         disabled={instantiating === p.id || !target}
-                        title={
-                          p.rootKind === 'compose_layer'
-                            ? t('card.useCompose')
-                            : t('card.use3d')
-                        }
+                        title={addTitle(p.rootKind, !!target)}
                       >
                         {t('card.use')}
                       </button>
@@ -1017,7 +1023,7 @@ export function PresetLibrary() {
                               }}
                               onClick={() => handleInstantiateBuiltin(b.id)}
                               disabled={instantiating === b.id || !target}
-                              title={t('card.useTitle')}
+                              title={addTitle(b.rootKind, !!target)}
                             >
                               {t('card.use')}
                             </button>
