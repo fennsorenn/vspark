@@ -278,7 +278,7 @@ caption takes it too when the alert is placed.
 
 The layer's own **font**, **colour** and **weight** are its values of the
 look: set one and it overrides the look; click its source icon to follow the
-look again. Pick **None** to draw the text as before looks. Size, alignment
+look again. Pick **None** to draw the text with no styling. Size, alignment
 and HTML stay settings of the layer.
 
 ## Image looks {#image-looks}
@@ -292,7 +292,7 @@ An image layer can use an **image look**. Two are built in:
   icons. Use an image with a transparent background (an SVG or PNG).
 
 Set the colour on the layer to override the theme; click its source icon to
-follow the theme again. **None** draws the image as before looks. New image
+follow the theme again. **None** draws the image with no styling. New image
 layers start with the look your themes name for **Image layers** (by default
 none). In a look's own code the image is available as `var(--image)` (a CSS
 url) and its fit as `var(--image-size)`.

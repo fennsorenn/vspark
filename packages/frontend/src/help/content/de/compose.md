@@ -314,8 +314,8 @@ beim Platzieren ebenfalls.
 
 **Schrift**, **Farbe** und **Stärke** der Ebene sind ihre Werte des Designs:
 Setzt du einen, überschreibt er das Design; klicke sein Quellen-Symbol, um
-wieder dem Design zu folgen. **Keiner** zeichnet den Text wie vor den
-Designs. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
+wieder dem Design zu folgen. **Keiner** zeichnet den Text ohne
+Gestaltung. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
 
 ## Bilddesigns {#image-looks}
 
@@ -331,7 +331,7 @@ Eine Bild-Ebene kann ein **Bilddesign** verwenden. Zwei sind eingebaut:
 
 Setzt du die Farbe an der Ebene, überschreibt sie das Theme; klicke ihr
 Quellen-Symbol, um wieder dem Theme zu folgen. **Keiner** zeichnet das Bild
-wie vor den Designs. Neue Bild-Ebenen starten mit dem Design, das deine
+ohne Gestaltung. Neue Bild-Ebenen starten mit dem Design, das deine
 Themes für **Bildebenen** nennen (standardmäßig keines). Im eigenen Code
 eines Designs steht das Bild als `var(--image)` (eine CSS-URL) bereit und
 seine Einpassung als `var(--image-size)`.

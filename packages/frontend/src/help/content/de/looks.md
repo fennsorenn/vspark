@@ -1,7 +1,7 @@
 # Designs & Themes {#looks}
 
-Ein **Design** ist eine wiederverwendbare Gestaltung für eine Art von Element –
-derzeit Rahmen; Chat-Overlays, Widgets und Textstile folgen. Ein **Theme** ist
+Ein **Design** ist eine wiederverwendbare Gestaltung für eine Art von Element:
+Rahmen, Text, Bilder und Plugin-Elemente wie Chat-Overlays und Widgets. Ein **Theme** ist
 eine benannte Sammlung von Designs deines Projekts mit gemeinsamen Werten, etwa
 einer Akzentfarbe oder einer Schrift.
 
@@ -105,8 +105,7 @@ einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
 
 Ein **Farbset** gibt den [Standardfarben](#colour-slots) ihre Werte. Jedes
 Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
-alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Neues
-Design → Farbset** im Looks-Dock; seine Karte zeigt seine Farben.
+alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Design → Farbset** unter einem Theme im Designs-Dock; seine Karte zeigt seine Farben.
 
 Ein Set wählt seine Farben auf eine von drei Arten (**Farben**):
 
