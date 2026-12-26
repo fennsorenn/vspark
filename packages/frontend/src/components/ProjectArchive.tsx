@@ -340,6 +340,8 @@ export function ImportProjectButton({
             <div style={{ fontSize: 12, color: '#f88' }}>
               {error}{' '}
               <button
+                aria-label={t('common:actions.dismiss')}
+                title={t('common:actions.dismiss')}
                 style={{ ...secondary, padding: '2px 8px', marginLeft: 6 }}
                 className="vs-project-import-dismiss"
                 onClick={() => setError(null)}

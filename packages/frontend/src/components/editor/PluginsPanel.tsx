@@ -567,6 +567,8 @@ function Registries({
                 </label>
               )}
               <button
+                aria-label={t('common:actions.remove')}
+                title={t('common:actions.remove')}
                 className="vs-plugins-registry-remove"
                 style={dangerBtnStyle}
                 disabled={busy !== null}

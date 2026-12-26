@@ -233,6 +233,8 @@ export function AssistantWindow() {
                 {a.name}
               </span>
               <button
+                aria-label={t('common:actions.remove')}
+                title={t('common:actions.remove')}
                 onClick={() => removeAttachment(a.id)}
                 style={{
                   background: 'none',

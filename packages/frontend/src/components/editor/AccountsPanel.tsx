@@ -684,7 +684,12 @@ function ObsConnectionDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {existing ? t('obs.editTitle') : t('obs.addTitle')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>
@@ -841,7 +846,12 @@ function RegisterAppDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {t('registerApp.title')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>
@@ -1064,7 +1074,12 @@ function RegisterSeAccountDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {t('registerSe.title')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>
@@ -1162,7 +1177,12 @@ function PickAppDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {t('pickApp.title')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>

@@ -4650,6 +4650,7 @@ function NameListEditor({
   placeholder: string;
   onChange: (next: string[]) => void;
 }) {
+  const { t } = useTranslation('properties');
   const [draft, setDraft] = useState('');
   const add = (raw: string) => {
     const name = raw.trim();
@@ -4678,6 +4679,8 @@ function NameListEditor({
           >
             {v}
             <button
+              aria-label={t('common:actions.remove')}
+              title={t('common:actions.remove')}
               className="vs-bslimits-name-remove"
               onClick={() => onChange(values.filter((n) => n !== v))}
               style={{
@@ -4962,6 +4965,8 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
                     onChange={(patterns) => patchMember(gi, mi, { patterns })}
                   />
                   <button
+                    aria-label={t('common:actions.remove')}
+                    title={t('common:actions.remove')}
                     className="vs-bslimits-member-remove"
                     onClick={() =>
                       patchGroup(gi, {
@@ -5080,6 +5085,8 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
                   onChange={(patterns) => patchOverlapEmotion(ei, { patterns })}
                 />
                 <button
+                  aria-label={t('common:actions.remove')}
+                  title={t('common:actions.remove')}
                   className="vs-bslimits-overlap-emotion-remove"
                   onClick={() =>
                     patch({

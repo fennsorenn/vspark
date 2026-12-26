@@ -356,6 +356,8 @@ function ApiKeyProviderBlock({
                 {t('accounts.default')}
               </label>
               <button
+                aria-label={t('common:actions.remove')}
+                title={t('common:actions.remove')}
                 className="vs-plugin-account-remove"
                 style={dangerBtnStyle}
                 onClick={async () => {
@@ -602,6 +604,8 @@ function ProviderBlock({
                 {t('accounts.default')}
               </label>
               <button
+                aria-label={t('common:actions.remove')}
+                title={t('common:actions.remove')}
                 className="vs-plugin-account-remove"
                 style={dangerBtnStyle}
                 onClick={async () => {

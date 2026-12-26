@@ -239,6 +239,8 @@ describe('steps', () => {
     expect(settingsOf('a1').steps['0'].forward).toBe(true);
     await user.click(q(container, '.vs-action-payload-forward'));
     expect(settingsOf('a1').steps['0'].forward).toBe(false);
+    // The icon-only remove button has a name (U197).
+    expect(q(container, '.vs-action-payload-remove').getAttribute('aria-label')).toBe('Remove');
     await user.click(q(container, '.vs-action-payload-remove'));
     expect(settingsOf('a1').steps['0'].payload).toEqual([]);
   });
