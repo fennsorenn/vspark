@@ -61,14 +61,14 @@ test('cov-multi-properties: edit two lights through the kind list', async ({
 
   await expect(page.getByRole('status')).toContainText('3 selected');
   const kinds = page.locator('.vs-multi-kind');
-  await expect(kinds).toHaveText(['2 Light', '1 Group']);
+  await expect(kinds).toHaveText(['2 Lights', '1 Group']);
   await expect(
     page.getByText('Click a kind to edit its settings for all of them.')
   ).toBeVisible();
 
   await kinds.filter({ hasText: 'Light' }).click();
   await expect(
-    page.getByText('Changes here go to all 2 × Light')
+    page.getByText('Changes here go to all 2 Lights')
   ).toBeVisible();
   const intensity = page.locator('.vs-light-intensity input');
   await expect(intensity).toHaveAttribute('placeholder', 'mixed');

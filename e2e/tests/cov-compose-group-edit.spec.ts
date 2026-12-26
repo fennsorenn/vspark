@@ -69,7 +69,7 @@ test('cov-compose-group-edit: move two layers together and edit both', async ({
   await row('Right').click({ modifiers: ['ControlOrMeta'] });
   // One kind selected: its settings are open at once.
   await expect(page.getByRole('status')).toContainText('2 selected');
-  await expect(page.locator('.vs-multi-kind')).toHaveText('2 Group');
+  await expect(page.locator('.vs-multi-kind')).toHaveText('2 Groups');
   await expect(page.getByText('Changes here go to all 2')).toBeVisible();
 
   // ── One box around both; a drag on the canvas moves both ──
