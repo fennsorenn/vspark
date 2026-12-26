@@ -157,8 +157,10 @@ it change along.
 
 ## Your own code {#custom}
 
-**Edit code** turns an element into your own code (**Custom**), starting from
-its look's code. The code has two parts:
+**Detach and edit code…** turns an element into your own code (**Custom**),
+starting from its look's code. It asks first, because the element then stops
+following the look; undo, or picking the look again, attaches it again.
+Picking **Custom** in the chooser does the same. The code has two parts:
 
 - **CSS** — `:scope` is the element's box. Use the look's values as
   `var(--name)`, for example `:scope { border: 4px solid var(--color); }`.

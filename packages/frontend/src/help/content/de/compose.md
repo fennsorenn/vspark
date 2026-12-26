@@ -244,7 +244,7 @@ klicke es, um deine eigene Änderung zurückzunehmen.
   unter **Seiten** wiederholt), damit der Rahmen in jeder Größe passt.
   **Breite** ist, wie breit der Rahmen gezeichnet wird. Ziehe ein Bild aus der
   Asset-Leiste auf einen Rahmen, um es zu verwenden.
-- **Code bearbeiten** macht aus dem Rahmen deinen eigenen Code (**Eigenes**),
+- **Lösen und Code bearbeiten …** macht aus dem Rahmen deinen eigenen Code (**Eigenes**),
   ausgehend vom Code des Designs: CSS, in dem `:scope` der Kasten des Rahmens
   ist, und optional ein HTML-Template – zum Beispiel eine Fenster-Titelleiste,
   die `${vars.title}` zeigt.
@@ -257,7 +257,7 @@ Kastens des Elements gezeichnet: Der Inhalt wird um die Rahmenbreite kleiner,
 und runde Ecken schneiden ihn ab.
 
 - In den Einstellungen der Ebene wählt **Rahmen** das Rahmen-Design
-  (**Keiner** entfernt ihn). Die Werte und **Code bearbeiten** funktionieren
+  (**Keiner** entfernt ihn). Die Werte und **Lösen und Code bearbeiten …** funktionieren
   wie bei einer Rahmen-Ebene (siehe [Rahmen](#frames)).
 - **Vom Design** trägt den Rahmen, für den das Design des Elements gemacht ist,
   angezeigt etwa als „Panel (vom Design)“ oder „Keiner (vom Design)“. Wechselst

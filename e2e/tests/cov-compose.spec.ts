@@ -508,6 +508,8 @@ test('cov-compose: frame layer settings', async ({ page, request }) => {
 
   // Edit code: the frame becomes Custom, starting from the look's code.
   await page.locator('.vs-frame-edit-code').click();
+  // Leaving the look asks first (U115).
+  await page.locator('.vs-dialog-confirm').click();
   await expect.poll(async () => (await look())?.id).toBeNull();
   await expect
     .poll(async () => (await cfg()).css as string)

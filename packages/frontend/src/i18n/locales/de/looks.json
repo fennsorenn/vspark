@@ -82,7 +82,12 @@
   },
   "lengthTip": "Eine Größe: an eine reine Zahl wird px angehängt; em, %, rem und andere Einheiten gehen auch.",
   "noImage": "(kein Bild)",
-  "editCode": "Code bearbeiten",
+  "editCode": "Lösen und Code bearbeiten …",
+  "detach": {
+    "title": "Vom Design lösen?",
+    "message": "Dieses Element folgt „{{look}}“ dann nicht mehr und bekommt eine eigene Kopie des Codes (Eigenes); Änderungen am Design erreichen es nicht mehr. Rückgängig oder erneutes Auswählen des Designs verbindet es wieder.",
+    "confirm": "Lösen"
+  },
   "editCodeTip": "Macht daraus deinen eigenen Code (Eigenes), ausgehend vom Code des Designs. Das Element folgt dem Design danach nicht mehr.",
   "showCode": "Code zeigen",
   "hideCode": "Code ausblenden",

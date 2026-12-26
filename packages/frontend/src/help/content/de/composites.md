@@ -58,7 +58,7 @@ Gruppen: **Text** (Zeichenabstand, Zeilenhöhe, Stärke, Großbuchstaben) und
 **Hintergrund** – eine Fläche hinter dem ganzen Overlay mit Innenabstand,
 Ecken, Rand und Schatten. Unberührt ändern sie nichts.
 
-**Code bearbeiten** macht das Design des Overlays zu eigenem Code
+**Lösen und Code bearbeiten …** macht das Design des Overlays zu eigenem Code
 (**Eigenes**), ausgehend von Template und CSS des Designs. Die Änderungen
 gelten, sobald du aus dem Feld klickst. Seine Werte (Schrift, Farben, …)
 bleiben einstellbar: Es sind CSS-Variablen, die am Overlay gesetzt werden –

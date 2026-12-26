@@ -168,8 +168,11 @@ Sets; Farben, die daraus ausgerechnet werden, ändern sich mit.
 
 ## Eigener Code {#custom}
 
-**Code bearbeiten** macht aus einem Element deinen eigenen Code (**Eigenes**),
-ausgehend vom Code seines Designs. Der Code hat zwei Teile:
+**Lösen und Code bearbeiten …** macht aus einem Element deinen eigenen Code
+(**Eigenes**), ausgehend vom Code seines Designs. Vorher fragt vspark nach,
+denn das Element folgt dem Design danach nicht mehr; Rückgängig oder erneutes
+Auswählen des Designs verbindet es wieder. **Eigenes** in der Auswahl zu wählen
+bewirkt dasselbe. Der Code hat zwei Teile:
 
 - **CSS** – `:scope` ist der Kasten des Elements. Verwende die Werte des
   Designs als `var(--name)`, zum Beispiel

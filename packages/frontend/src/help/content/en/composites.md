@@ -53,7 +53,7 @@ Besides its own values, every built-in look has two folded groups: **Text**
 background behind the whole overlay with padding, corners, a border and a
 shadow. Left alone they change nothing.
 
-**Edit code** turns the overlay's look into its own code (**Custom**),
+**Detach and edit code…** turns the overlay's look into its own code (**Custom**),
 starting from the look's template and CSS. The changes apply when you click out
 of the field. Its values (font, colours, …) stay editable: they are CSS
 custom properties set on the overlay — use them as `var(--w-accent)`.

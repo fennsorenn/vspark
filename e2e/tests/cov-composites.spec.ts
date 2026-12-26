@@ -418,6 +418,8 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
     .poll(async () => (await cfg()).look?.vars?.['w-gap'])
     .toBe('14px');
   await page.locator('.vs-widget-edit-code').click();
+  // Leaving the look asks first (U115).
+  await page.locator('.vs-dialog-confirm').click();
   await expect.poll(async () => (await cfg()).look?.id).toBeNull();
   await expect(page.locator('.vs-widget-css')).toHaveValue(/var\(--w-accent\)/);
 

@@ -215,7 +215,7 @@ The icon next to each value shows where it comes from; see
   the corners keep their shape, the sides stretch (or repeat, under **Sides**)
   to fit the layer, so the frame works at any size. **Width** is how wide the
   frame is drawn. Drop an image from the asset drawer onto a frame to use it.
-- **Edit code** turns the frame into your own code (**Custom**), starting from
+- **Detach and edit code…** turns the frame into your own code (**Custom**), starting from
   the look's: CSS where `:scope` is the frame's box, and optionally an HTML
   template — for example a window title bar showing `${vars.title}`.
 
@@ -226,7 +226,7 @@ frame of their own — no separate frame layer needed. It is drawn inside the el
 box, so the content shrinks by the frame's width and rounded corners clip it.
 
 - In the layer's settings, **Frame** picks the frame look (**None** removes
-  it). The values and **Edit code** work as for a frame layer (see
+  it). The values and **Detach and edit code…** work as for a frame layer (see
   [Frames](#frames)).
 - **From look** wears the frame the element's look is made for, shown as
   for example "Panel (from look)" or "None (from look)". Change the look and
