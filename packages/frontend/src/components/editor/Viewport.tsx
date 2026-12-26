@@ -211,6 +211,7 @@ import {
 import { useFeedDemo } from '../../mesh/composites';
 import { useWithSpawns } from '../../mesh/spawns';
 import { useAssetUrl, useAssets } from '../../mesh/assets';
+import { reportLoadError } from '../../store/loadErrorStore';
 
 type GizmoMode = 'translate' | 'rotate' | 'scale';
 
@@ -2229,113 +2230,125 @@ function AvatarNode({
     // Removes this canvas's copy from the VRM registry (set once loaded).
     let unregisterVrm: (() => void) | null = null;
     setVrmLoaded(false);
+    // A new attempt: forget the previous file's failure.
+    reportLoadError(node.id, 'model', null, null);
+    const modelUrl = node.filePath;
 
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
 
-    loader.load(node.filePath, (gltf) => {
-      if (cancelled || !groupRef.current) return;
-      const vrm = gltf.userData.vrm as VRM | undefined;
-      const vrmScene = gltf.scene;
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        if (cancelled || !groupRef.current) return;
+        const vrm = gltf.userData.vrm as VRM | undefined;
+        const vrmScene = gltf.scene;
 
-      vrmRef.current = vrm ?? null;
-      springSettleRef.current.loaded();
-      groupRef.current.clear();
-      groupRef.current.add(vrmScene);
-      // Disable frustum culling on every mesh. A SkinnedMesh is culled against
-      // its *bind-pose* bounding sphere (three.js never re-derives it from the
-      // live skeleton), so a bone-driven pose that moves a mesh away from bind —
-      // e.g. a sitting clip dropping the head — leaves the face/hair spheres up
-      // at the standing head while the real geometry is elsewhere. Zooming in
-      // then frustum-culls those meshes even though they're on screen (the face
-      // vanishes). The avatar is a single hero object, so always drawing it is
-      // cheaper than the artifact.
-      vrmScene.traverse((o) => {
-        (o as THREE.Mesh).frustumCulled = false;
-      });
-      // Yaw the avatar to face the camera (world +Z). VRM 1.0 faces +Z while
-      // VRM 0.x faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
-      // ever worked for one convention and left the other facing backwards.
-      // (This only turns the model; a VRM 0.x model's bone frames still need
-      // the pose conversion in ./vrmCompat.ts.)
-      // Real-world models also don't always honour their version's convention,
-      // so rather than branch on metaVersion (e.g. VRMUtils.rotateVRM0) we derive
-      // the avatar's actual front from its rest-pose skeleton — the shoulder line
-      // (left→right upper arm) crossed with the spine (hips→head) — and rotate
-      // that front onto +Z. The FBX retarget reuses this yaw (frontYawRef) to
-      // reframe its root, so animations face the same way as the rest pose.
-      if (vrm) {
-        const yaw = faceCameraYaw(vrm, vrmScene);
-        vrmScene.rotation.y = yaw;
-        frontYawRef.current = yaw;
-      }
-
-      if (vrmHelperRef.current) {
-        vrmHelperRef.current.clear();
-        const vrmHelper = new THREE.SkeletonHelper(vrmScene);
-        (vrmHelper.material as THREE.LineBasicMaterial).color.set(0x00ffff);
-        (vrmHelper.material as THREE.LineBasicMaterial).depthTest = false;
-        vrmHelperRef.current.add(vrmHelper);
-        vrmHelperRef.current.visible =
-          useEditorStore.getState().boneListExpanded[node.id] ?? false;
-      }
-      // addBoneAxes(vrmScene, 0.05)
-
-      if (vrm) {
-        vmcRetargetRef.current = buildVmcRetarget(vrm);
-        setVrmBonesForNode(node.id, Object.keys(vrm.humanoid.humanBones));
-
-        // Expressions
-        const exprMap = (
-          vrm.expressionManager as unknown as {
-            expressionMap?: Record<string, unknown>;
-          } | null
-        )?.expressionMap;
-        const expressions = exprMap ? Object.keys(exprMap).sort() : [];
-        setVrmExpressionsForNode(node.id, expressions);
-        _sendExpressionsReport(node.id, expressions);
-
-        // Morph targets — walk every SkinnedMesh in the scene
-        const morphMap = new Map<
-          string,
-          Array<{ mesh: THREE.SkinnedMesh; index: number }>
-        >();
-        vrm.scene.traverse((obj) => {
-          const mesh = obj as THREE.SkinnedMesh;
-          if (
-            !mesh.isSkinnedMesh ||
-            !mesh.morphTargetDictionary ||
-            !mesh.morphTargetInfluences
-          )
-            return;
-          for (const [name, idx] of Object.entries(
-            mesh.morphTargetDictionary
-          )) {
-            if (!morphMap.has(name)) morphMap.set(name, []);
-            morphMap.get(name)!.push({ mesh, index: idx });
-          }
+        vrmRef.current = vrm ?? null;
+        springSettleRef.current.loaded();
+        groupRef.current.clear();
+        groupRef.current.add(vrmScene);
+        // Disable frustum culling on every mesh. A SkinnedMesh is culled against
+        // its *bind-pose* bounding sphere (three.js never re-derives it from the
+        // live skeleton), so a bone-driven pose that moves a mesh away from bind —
+        // e.g. a sitting clip dropping the head — leaves the face/hair spheres up
+        // at the standing head while the real geometry is elsewhere. Zooming in
+        // then frustum-culls those meshes even though they're on screen (the face
+        // vanishes). The avatar is a single hero object, so always drawing it is
+        // cheaper than the artifact.
+        vrmScene.traverse((o) => {
+          (o as THREE.Mesh).frustumCulled = false;
         });
-        morphMapRef.current = morphMap;
-        setVrmMorphTargetsForNode(node.id, [...morphMap.keys()].sort());
+        // Yaw the avatar to face the camera (world +Z). VRM 1.0 faces +Z while
+        // VRM 0.x faces −Z by spec, so the old blanket `rotation.y = Math.PI` only
+        // ever worked for one convention and left the other facing backwards.
+        // (This only turns the model; a VRM 0.x model's bone frames still need
+        // the pose conversion in ./vrmCompat.ts.)
+        // Real-world models also don't always honour their version's convention,
+        // so rather than branch on metaVersion (e.g. VRMUtils.rotateVRM0) we derive
+        // the avatar's actual front from its rest-pose skeleton — the shoulder line
+        // (left→right upper arm) crossed with the spine (hips→head) — and rotate
+        // that front onto +Z. The FBX retarget reuses this yaw (frontYawRef) to
+        // reframe its root, so animations face the same way as the rest pose.
+        if (vrm) {
+          const yaw = faceCameraYaw(vrm, vrmScene);
+          vrmScene.rotation.y = yaw;
+          frontYawRef.current = yaw;
+        }
 
-        unregisterVrm = registerVrm(node.id, vrm);
-        // Also stash this canvas's VRM on the avatar's own group so per-canvas
-        // consumers (BoneAttacher, compose attach targeting) can resolve the
-        // right instance instead of the global last-write-wins registry.
-        if (outerRef.current) outerRef.current.userData.__vrm = vrm;
-        // Materials: written LAST, after registerVrm, so the reactive
-        // store slice that MaterialSection subscribes to only fires once the
-        // registry it reads is guaranteed populated (fixes empty-until-reload).
-        setVrmMaterialsForNode(
-          node.id,
-          getMaterialSlots(vrm).map((s) => s.key)
-        );
+        if (vrmHelperRef.current) {
+          vrmHelperRef.current.clear();
+          const vrmHelper = new THREE.SkeletonHelper(vrmScene);
+          (vrmHelper.material as THREE.LineBasicMaterial).color.set(0x00ffff);
+          (vrmHelper.material as THREE.LineBasicMaterial).depthTest = false;
+          vrmHelperRef.current.add(vrmHelper);
+          vrmHelperRef.current.visible =
+            useEditorStore.getState().boneListExpanded[node.id] ?? false;
+        }
+        // addBoneAxes(vrmScene, 0.05)
+
+        if (vrm) {
+          vmcRetargetRef.current = buildVmcRetarget(vrm);
+          setVrmBonesForNode(node.id, Object.keys(vrm.humanoid.humanBones));
+
+          // Expressions
+          const exprMap = (
+            vrm.expressionManager as unknown as {
+              expressionMap?: Record<string, unknown>;
+            } | null
+          )?.expressionMap;
+          const expressions = exprMap ? Object.keys(exprMap).sort() : [];
+          setVrmExpressionsForNode(node.id, expressions);
+          _sendExpressionsReport(node.id, expressions);
+
+          // Morph targets — walk every SkinnedMesh in the scene
+          const morphMap = new Map<
+            string,
+            Array<{ mesh: THREE.SkinnedMesh; index: number }>
+          >();
+          vrm.scene.traverse((obj) => {
+            const mesh = obj as THREE.SkinnedMesh;
+            if (
+              !mesh.isSkinnedMesh ||
+              !mesh.morphTargetDictionary ||
+              !mesh.morphTargetInfluences
+            )
+              return;
+            for (const [name, idx] of Object.entries(
+              mesh.morphTargetDictionary
+            )) {
+              if (!morphMap.has(name)) morphMap.set(name, []);
+              morphMap.get(name)!.push({ mesh, index: idx });
+            }
+          });
+          morphMapRef.current = morphMap;
+          setVrmMorphTargetsForNode(node.id, [...morphMap.keys()].sort());
+
+          unregisterVrm = registerVrm(node.id, vrm);
+          // Also stash this canvas's VRM on the avatar's own group so per-canvas
+          // consumers (BoneAttacher, compose attach targeting) can resolve the
+          // right instance instead of the global last-write-wins registry.
+          if (outerRef.current) outerRef.current.userData.__vrm = vrm;
+          // Materials: written LAST, after registerVrm, so the reactive
+          // store slice that MaterialSection subscribes to only fires once the
+          // registry it reads is guaranteed populated (fixes empty-until-reload).
+          setVrmMaterialsForNode(
+            node.id,
+            getMaterialSlots(vrm).map((s) => s.key)
+          );
+        }
+        setVrmLoaded(true);
+      },
+      undefined,
+      (err) => {
+        if (!cancelled) reportLoadError(node.id, 'model', modelUrl, err);
       }
-      setVrmLoaded(true);
-    });
+    );
 
     return () => {
       cancelled = true;
+      reportLoadError(node.id, 'model', null, null);
+      reportLoadError(node.id, 'animation', null, null);
       setVrmLoaded(false);
       if (vrmRef.current) disposeMaterialOverrides(vrmRef.current);
       vrmMixerRef.current?.stopAllAction();
@@ -2515,221 +2528,246 @@ function AvatarNode({
       const ext = url.split('?')[0].split('.').pop()?.toLowerCase();
       if (ext !== 'fbx') {
         teardownSlot(slot);
+        // Only FBX clips play on a model; say so rather than doing nothing.
+        if (url)
+          reportLoadError(
+            node.id,
+            'animation',
+            url,
+            new Error(`.${ext ?? ''} animations cannot be played (FBX only)`)
+          );
         return () => {};
       }
 
-      new FBXLoader().load(url, (fbx) => {
-        if (cancelled) return;
-        const clip = fbx.animations[0];
-        if (!clip) return;
-        const vrm = vrmRef.current;
-        if (!vrm) return;
-
-        // Swap point: the outgoing clip in THIS slot is stopped in the same
-        // synchronous callback that bakes and installs the incoming one (see the
-        // teardownSlot call below), so the two never straddle a rendered frame.
-        // Other slots are untouched. (Guards above return early without tearing
-        // down, so a failed/empty load leaves the current clip playing.)
-
-        // Snapshot bone local quaternions at load time (A-pose / bind pose for animation-only FBX).
-        const loadTimeQ: Record<string, THREE.Quaternion> = {};
-        fbx.traverse((o) => {
-          if (FBX_BONE_TO_VRM[o.name]) loadTimeQ[o.name] = o.quaternion.clone();
-        });
-
-        // Snapshot bone WORLD quaternions at load time, in FBX-local space (before fbx.rotation.y
-        // is set and before adding to fbxGroup). These include the 'root' node's coordinate-
-        // system correction (Z-up→Y-up) but not any display transforms.
-        fbx.updateWorldMatrix(true, true);
-        const loadTimeWQ: Record<string, THREE.Quaternion> = {};
-        const _wqLoad = new THREE.Quaternion();
-        fbx.traverse((o) => {
-          if (FBX_BONE_TO_VRM[o.name]) {
-            o.getWorldQuaternion(_wqLoad);
-            loadTimeWQ[o.name] = _wqLoad.clone();
-          }
-        });
-
-        // FBXLoader's coordinate-system correction (e.g. Z-up→Y-up for UE4), captured before
-        // we overwrite fbx.rotation.y with our display flip.  For Y-up FBX (Mixamo) this is
-        // identity, so conjugating the world-space delta by it is a no-op for Mixamo.
-
-        // FBX skeleton display
-        if (fbxGroupRef.current) {
-          fbxGroupRef.current.clear();
-          fbx.scale.setScalar(0.01);
-          fbx.rotation.y = Math.PI;
-          fbxGroupRef.current.position.x = 2;
-          fbxGroupRef.current.add(fbx);
-          // addBoneAxes(fbx, 5)
-          fbxGroupRef.current.visible =
-            useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
-        }
-        if (fbxHelperRef.current) {
-          fbxHelperRef.current.clear();
-          const helper = new THREE.SkeletonHelper(fbx);
-          (helper.material as THREE.LineBasicMaterial).color.set(0x00ff88);
-          (helper.material as THREE.LineBasicMaterial).depthTest = false;
-          fbxHelperRef.current.add(helper);
-          fbxHelperRef.current.visible =
-            useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
-        }
-
-        // Collect FBX bone world Qs via getWorldQuaternion — same as what SkeletonHelper reads.
-        // updateWorldMatrix(true,true) propagates from parents down so world matrices are current.
-        fbxGroupRef.current?.updateWorldMatrix(true, true);
-        const fbxBoneWorldQ: Record<string, THREE.Quaternion> = {};
-        const _wqTmp = new THREE.Quaternion();
-        fbx.traverse((o) => {
-          if (FBX_BONE_TO_VRM[o.name]) {
-            o.getWorldQuaternion(_wqTmp);
-            fbxBoneWorldQ[o.name] = _wqTmp.clone();
-          }
-        });
-        // Log intermediate nodes between fbx root and pelvis to find hidden transforms
-        {
-          let cur: THREE.Object3D | null = null;
-          fbx.traverse((o) => {
-            if (o.name === 'pelvis' && !cur) cur = o as THREE.Object3D;
-          });
-          const path: string[] = [];
-          let n = cur as THREE.Object3D | null;
-          while (n && n !== fbx) {
-            const q = n.quaternion;
-            path.unshift(
-              `${n.name || '?'} q=(${q.x.toFixed(3)},${q.y.toFixed(3)},${q.z.toFixed(3)},${q.w.toFixed(3)})`
+      new FBXLoader().load(
+        url,
+        (fbx) => {
+          if (cancelled) return;
+          const clip = fbx.animations[0];
+          if (!clip) {
+            reportLoadError(
+              node.id,
+              'animation',
+              url,
+              new Error('the file contains no animation')
             );
-            n = n.parent as THREE.Object3D | null;
+            return;
           }
-          console.log('[fbxChain] fbx→pelvis:', path.join(' → '));
-        }
+          reportLoadError(node.id, 'animation', null, null);
+          const vrm = vrmRef.current;
+          if (!vrm) return;
 
-        const baked = bakeRetargetedClip(
-          fbx,
-          clip,
-          vrm,
-          frontYawRef.current,
-          loadTimeQ
-        );
-        const { vrmTracks, allTimes, outQVals, newCorrAxes, VRM_TO_FBX } =
-          baked;
-        corrAxesRef.current = newCorrAxes;
+          // Swap point: the outgoing clip in THIS slot is stopped in the same
+          // synchronous callback that bakes and installs the incoming one (see the
+          // teardownSlot call below), so the two never straddle a rendered frame.
+          // Other slots are untouched. (Guards above return early without tearing
+          // down, so a failed/empty load leaves the current clip playing.)
 
-        // FBX display mixer — clipAction() captures node.quaternion as the PropertyMixer
-        // origValue (what REST restores to). We create it here, after retargeting baked,
-        // so play/update never runs during Phase 1.
-        const fbxMixer = new THREE.AnimationMixer(fbx);
-        fbxMixerRef.current = fbxMixer;
-        const fbxAction = fbxMixer.clipAction(clip);
-        fbxAction.reset().play();
+          // Snapshot bone local quaternions at load time (A-pose / bind pose for animation-only FBX).
+          const loadTimeQ: Record<string, THREE.Quaternion> = {};
+          fbx.traverse((o) => {
+            if (FBX_BONE_TO_VRM[o.name])
+              loadTimeQ[o.name] = o.quaternion.clone();
+          });
 
-        // Clamp duration. If the last keyframe value duplicates the first (a "closed loop"
-        // where t=0 and t=lastKey hold the same pose), shorten to the second-to-last keyframe
-        // so the loop wraps cleanly without a single-frame discontinuity at the boundary.
-        let lastKeyTime =
-          allTimes.length > 0 ? allTimes[allTimes.length - 1] : clip.duration;
-        const lastIdx = allTimes.length - 1;
-        if (lastIdx >= 1) {
-          // Compare first and last baked quaternion for a representative bone (hips)
-          const hipsVn = FBX_BONE_TO_VRM[VRM_TO_FBX.hips ?? ''] as
-            | VRMHumanBoneName
-            | undefined;
-          const arr = hipsVn ? outQVals[hipsVn] : undefined;
-          if (arr) {
-            const dx = arr[0] - arr[lastIdx * 4];
-            const dy = arr[1] - arr[lastIdx * 4 + 1];
-            const dz = arr[2] - arr[lastIdx * 4 + 2];
-            const dw = arr[3] - arr[lastIdx * 4 + 3];
-            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz + dw * dw);
-            if (dist < 1e-3) {
-              lastKeyTime = allTimes[lastIdx - 1];
-              console.log(
-                `[clipDur] first==last detected (dist=${dist.toExponential(2)}), trimming duration to ${lastKeyTime.toFixed(3)}`
+          // Snapshot bone WORLD quaternions at load time, in FBX-local space (before fbx.rotation.y
+          // is set and before adding to fbxGroup). These include the 'root' node's coordinate-
+          // system correction (Z-up→Y-up) but not any display transforms.
+          fbx.updateWorldMatrix(true, true);
+          const loadTimeWQ: Record<string, THREE.Quaternion> = {};
+          const _wqLoad = new THREE.Quaternion();
+          fbx.traverse((o) => {
+            if (FBX_BONE_TO_VRM[o.name]) {
+              o.getWorldQuaternion(_wqLoad);
+              loadTimeWQ[o.name] = _wqLoad.clone();
+            }
+          });
+
+          // FBXLoader's coordinate-system correction (e.g. Z-up→Y-up for UE4), captured before
+          // we overwrite fbx.rotation.y with our display flip.  For Y-up FBX (Mixamo) this is
+          // identity, so conjugating the world-space delta by it is a no-op for Mixamo.
+
+          // FBX skeleton display
+          if (fbxGroupRef.current) {
+            fbxGroupRef.current.clear();
+            fbx.scale.setScalar(0.01);
+            fbx.rotation.y = Math.PI;
+            fbxGroupRef.current.position.x = 2;
+            fbxGroupRef.current.add(fbx);
+            // addBoneAxes(fbx, 5)
+            fbxGroupRef.current.visible =
+              useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
+          }
+          if (fbxHelperRef.current) {
+            fbxHelperRef.current.clear();
+            const helper = new THREE.SkeletonHelper(fbx);
+            (helper.material as THREE.LineBasicMaterial).color.set(0x00ff88);
+            (helper.material as THREE.LineBasicMaterial).depthTest = false;
+            fbxHelperRef.current.add(helper);
+            fbxHelperRef.current.visible =
+              useEditorStore.getState().fbxDebugVisible[node.id] ?? false;
+          }
+
+          // Collect FBX bone world Qs via getWorldQuaternion — same as what SkeletonHelper reads.
+          // updateWorldMatrix(true,true) propagates from parents down so world matrices are current.
+          fbxGroupRef.current?.updateWorldMatrix(true, true);
+          const fbxBoneWorldQ: Record<string, THREE.Quaternion> = {};
+          const _wqTmp = new THREE.Quaternion();
+          fbx.traverse((o) => {
+            if (FBX_BONE_TO_VRM[o.name]) {
+              o.getWorldQuaternion(_wqTmp);
+              fbxBoneWorldQ[o.name] = _wqTmp.clone();
+            }
+          });
+          // Log intermediate nodes between fbx root and pelvis to find hidden transforms
+          {
+            let cur: THREE.Object3D | null = null;
+            fbx.traverse((o) => {
+              if (o.name === 'pelvis' && !cur) cur = o as THREE.Object3D;
+            });
+            const path: string[] = [];
+            let n = cur as THREE.Object3D | null;
+            while (n && n !== fbx) {
+              const q = n.quaternion;
+              path.unshift(
+                `${n.name || '?'} q=(${q.x.toFixed(3)},${q.y.toFixed(3)},${q.z.toFixed(3)},${q.w.toFixed(3)})`
+              );
+              n = n.parent as THREE.Object3D | null;
+            }
+            console.log('[fbxChain] fbx→pelvis:', path.join(' → '));
+          }
+
+          const baked = bakeRetargetedClip(
+            fbx,
+            clip,
+            vrm,
+            frontYawRef.current,
+            loadTimeQ
+          );
+          const { vrmTracks, allTimes, outQVals, newCorrAxes, VRM_TO_FBX } =
+            baked;
+          corrAxesRef.current = newCorrAxes;
+
+          // FBX display mixer — clipAction() captures node.quaternion as the PropertyMixer
+          // origValue (what REST restores to). We create it here, after retargeting baked,
+          // so play/update never runs during Phase 1.
+          const fbxMixer = new THREE.AnimationMixer(fbx);
+          fbxMixerRef.current = fbxMixer;
+          const fbxAction = fbxMixer.clipAction(clip);
+          fbxAction.reset().play();
+
+          // Clamp duration. If the last keyframe value duplicates the first (a "closed loop"
+          // where t=0 and t=lastKey hold the same pose), shorten to the second-to-last keyframe
+          // so the loop wraps cleanly without a single-frame discontinuity at the boundary.
+          let lastKeyTime =
+            allTimes.length > 0 ? allTimes[allTimes.length - 1] : clip.duration;
+          const lastIdx = allTimes.length - 1;
+          if (lastIdx >= 1) {
+            // Compare first and last baked quaternion for a representative bone (hips)
+            const hipsVn = FBX_BONE_TO_VRM[VRM_TO_FBX.hips ?? ''] as
+              | VRMHumanBoneName
+              | undefined;
+            const arr = hipsVn ? outQVals[hipsVn] : undefined;
+            if (arr) {
+              const dx = arr[0] - arr[lastIdx * 4];
+              const dy = arr[1] - arr[lastIdx * 4 + 1];
+              const dz = arr[2] - arr[lastIdx * 4 + 2];
+              const dw = arr[3] - arr[lastIdx * 4 + 3];
+              const dist = Math.sqrt(dx * dx + dy * dy + dz * dz + dw * dw);
+              if (dist < 1e-3) {
+                lastKeyTime = allTimes[lastIdx - 1];
+                console.log(
+                  `[clipDur] first==last detected (dist=${dist.toExponential(2)}), trimming duration to ${lastKeyTime.toFixed(3)}`
+                );
+              }
+            }
+          }
+          const vrmDuration = Math.min(clip.duration, lastKeyTime);
+          // Diagnostics: per-track time ranges to spot mismatches
+          let minStart = Infinity,
+            maxEnd = -Infinity;
+          const trackTails: string[] = [];
+          for (const t of clip.tracks) {
+            const ts = t.times;
+            if (ts.length < 2) continue;
+            if (ts[0] < minStart) minStart = ts[0];
+            if (ts[ts.length - 1] > maxEnd) maxEnd = ts[ts.length - 1];
+            // Flag tracks whose end deviates from the consensus
+            if (Math.abs(ts[ts.length - 1] - lastKeyTime) > 0.001) {
+              trackTails.push(
+                `${t.name}@[${ts[0].toFixed(3)}…${ts[ts.length - 1].toFixed(3)},n=${ts.length}]`
               );
             }
           }
-        }
-        const vrmDuration = Math.min(clip.duration, lastKeyTime);
-        // Diagnostics: per-track time ranges to spot mismatches
-        let minStart = Infinity,
-          maxEnd = -Infinity;
-        const trackTails: string[] = [];
-        for (const t of clip.tracks) {
-          const ts = t.times;
-          if (ts.length < 2) continue;
-          if (ts[0] < minStart) minStart = ts[0];
-          if (ts[ts.length - 1] > maxEnd) maxEnd = ts[ts.length - 1];
-          // Flag tracks whose end deviates from the consensus
-          if (Math.abs(ts[ts.length - 1] - lastKeyTime) > 0.001) {
-            trackTails.push(
-              `${t.name}@[${ts[0].toFixed(3)}…${ts[ts.length - 1].toFixed(3)},n=${ts.length}]`
+          console.log(
+            `[clipDur] orig=${clip.duration.toFixed(3)} consensusEnd=${lastKeyTime.toFixed(3)} actualSpan=[${minStart.toFixed(3)}…${maxEnd.toFixed(3)}] outliers:`,
+            trackTails.slice(0, 10)
+          );
+          const vrmClip = new THREE.AnimationClip(
+            clip.name,
+            vrmDuration,
+            vrmTracks
+          );
+          // Bind the clip mixer to a SHADOW skeleton, not `vrm.scene`. The mixer then
+          // owns its write target exclusively, so the animation pose can never be
+          // overwritten by (nor read back from) the composed pose on the real
+          // skeleton. See ShadowSkeleton for the failure this prevents.
+          const shadow = new ShadowSkeleton(
+            vrm,
+            VRM_BONE_NAMES as unknown as VRMHumanBoneName[]
+          );
+          // Fail loudly rather than silently rendering rest: if the baked tracks
+          // don't resolve against the shadow hierarchy, every bone would sit at its
+          // seeded rest pose and look like "the animation does nothing".
+          const shadowNames = new Set(shadow.boneNames());
+          const unresolved = vrmTracks
+            .map((t) => t.name.split('.')[0])
+            .filter((n) => !shadowNames.has(n));
+          if (unresolved.length > 0) {
+            console.error(
+              `[anim] ${unresolved.length}/${vrmTracks.length} baked tracks do not ` +
+                `resolve against the shadow skeleton (${shadow.size} bones) — the ` +
+                `animation would render as rest. Unresolved: ${unresolved.slice(0, 8).join(', ')}`
             );
           }
-        }
-        console.log(
-          `[clipDur] orig=${clip.duration.toFixed(3)} consensusEnd=${lastKeyTime.toFixed(3)} actualSpan=[${minStart.toFixed(3)}…${maxEnd.toFixed(3)}] outliers:`,
-          trackTails.slice(0, 10)
-        );
-        const vrmClip = new THREE.AnimationClip(
-          clip.name,
-          vrmDuration,
-          vrmTracks
-        );
-        // Bind the clip mixer to a SHADOW skeleton, not `vrm.scene`. The mixer then
-        // owns its write target exclusively, so the animation pose can never be
-        // overwritten by (nor read back from) the composed pose on the real
-        // skeleton. See ShadowSkeleton for the failure this prevents.
-        const shadow = new ShadowSkeleton(
-          vrm,
-          VRM_BONE_NAMES as unknown as VRMHumanBoneName[]
-        );
-        // Fail loudly rather than silently rendering rest: if the baked tracks
-        // don't resolve against the shadow hierarchy, every bone would sit at its
-        // seeded rest pose and look like "the animation does nothing".
-        const shadowNames = new Set(shadow.boneNames());
-        const unresolved = vrmTracks
-          .map((t) => t.name.split('.')[0])
-          .filter((n) => !shadowNames.has(n));
-        if (unresolved.length > 0) {
-          console.error(
-            `[anim] ${unresolved.length}/${vrmTracks.length} baked tracks do not ` +
-              `resolve against the shadow skeleton (${shadow.size} bones) — the ` +
-              `animation would render as rest. Unresolved: ${unresolved.slice(0, 8).join(', ')}`
-          );
-        }
-        const vrmMixer = new THREE.AnimationMixer(shadow.root);
-        vrmMixerRef.current = vrmMixer;
-        const vrmAction = vrmMixer.clipAction(vrmClip);
-        vrmAction.reset().play();
-        // No initial seek here: the per-frame anchored drive (useFrame) sets
-        // action.time from the active layer's startEpoch against the synced clock,
-        // so the playhead is phase-accurate on the very first frame regardless of
-        // this client's (possibly seconds-long) load latency. timeScale stays 1 —
-        // speed is baked into the anchored time, and the mixer is stepped with
-        // update(0) so it never free-runs out of phase.
+          const vrmMixer = new THREE.AnimationMixer(shadow.root);
+          vrmMixerRef.current = vrmMixer;
+          const vrmAction = vrmMixer.clipAction(vrmClip);
+          vrmAction.reset().play();
+          // No initial seek here: the per-frame anchored drive (useFrame) sets
+          // action.time from the active layer's startEpoch against the synced clock,
+          // so the playhead is phase-accurate on the very first frame regardless of
+          // this client's (possibly seconds-long) load latency. timeScale stays 1 —
+          // speed is baked into the anchored time, and the mixer is stepped with
+          // update(0) so it never free-runs out of phase.
 
-        animEntryRef.current = {
-          action: vrmAction,
-          mixer: vrmMixer,
-          vrmDuration,
-          fbxAction,
-          fbxMixer,
-          fbxScene: fbx,
-          duration: clip.duration,
-        };
+          animEntryRef.current = {
+            action: vrmAction,
+            mixer: vrmMixer,
+            vrmDuration,
+            fbxAction,
+            fbxMixer,
+            fbxScene: fbx,
+            duration: clip.duration,
+          };
 
-        // Install as an independent slot. Replacing an existing slot stops only
-        // that slot's mixer, so the other source keeps playing across the swap.
-        teardownSlot(slot);
-        slotsRef.current[slot] = {
-          url,
-          shadow,
-          mixer: vrmMixer,
-          action: vrmAction,
-          vrmDuration,
-          duration: clip.duration,
-        };
-      });
+          // Install as an independent slot. Replacing an existing slot stops only
+          // that slot's mixer, so the other source keeps playing across the swap.
+          teardownSlot(slot);
+          slotsRef.current[slot] = {
+            url,
+            shadow,
+            mixer: vrmMixer,
+            action: vrmAction,
+            vrmDuration,
+            duration: clip.duration,
+          };
+        },
+        undefined,
+        (err) => {
+          if (!cancelled) reportLoadError(node.id, 'animation', url, err);
+        }
+      );
 
       // Only cancel the in-flight load. Tearing the live clip down here is what
       // caused the rest-pose flash: it ran the instant the url changed, before
@@ -5606,13 +5644,23 @@ function ModelNode({
     if (!isGlb) return;
     let cancelled = false;
     const loader = new GLTFLoader();
-    loader.load(node.filePath!, (gltf) => {
-      if (cancelled || !innerRef.current) return;
-      innerRef.current.clear();
-      innerRef.current.add(gltf.scene);
-    });
+    const modelUrl = node.filePath!;
+    reportLoadError(node.id, 'model', null, null);
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        if (cancelled || !innerRef.current) return;
+        innerRef.current.clear();
+        innerRef.current.add(gltf.scene);
+      },
+      undefined,
+      (err) => {
+        if (!cancelled) reportLoadError(node.id, 'model', modelUrl, err);
+      }
+    );
     return () => {
       cancelled = true;
+      reportLoadError(node.id, 'model', null, null);
     };
   }, [node.filePath, isGlb]);
 

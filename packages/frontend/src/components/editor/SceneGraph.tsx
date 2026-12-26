@@ -81,7 +81,9 @@ import {
   SquareCheck,
   Clapperboard,
   ExternalLink,
+  TriangleAlert,
 } from 'lucide-react';
+import { useLoadErrorStore } from '../../store/loadErrorStore';
 import {
   dissolveComposite,
   isCompositeRoot,
@@ -2439,6 +2441,8 @@ function LogicListPanel() {
 // ---------- Main SceneGraph ----------
 export function SceneGraph() {
   const { t } = useTranslation('sceneGraph');
+  // Models / animations that failed to load in the viewport, by node id.
+  const loadErrors = useLoadErrorStore((s) => s.errors);
   const { projectId } = useParams<{ projectId: string }>();
   const confirm = useConfirm();
   const prompt = usePrompt();
@@ -3165,6 +3169,32 @@ export function SceneGraph() {
               >
                 {node.name}
               </span>
+              {loadErrors[node.id] && (
+                <span
+                  className="vs-node-load-error-badge"
+                  title={(['model', 'animation'] as const)
+                    .map((slot) => {
+                      const e = loadErrors[node.id]?.[slot];
+                      return e
+                        ? t(`properties:avatar.loadError.${slot}.${e.code}`, {
+                            file: decodeURIComponent(
+                              e.url.split('/').pop() ?? e.url
+                            ),
+                          })
+                        : null;
+                    })
+                    .filter(Boolean)
+                    .join('\n')}
+                  style={{
+                    flexShrink: 0,
+                    color: '#f87171',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  <TriangleAlert size={12} />
+                </span>
+              )}
               {isCompositeRoot('scene_node', node.id) && <CompositeTag />}
               {/* Opaque container for a peer's shared object: editable
                   placement, but its contents live on the owner's server
