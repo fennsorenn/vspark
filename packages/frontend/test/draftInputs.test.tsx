@@ -6,7 +6,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { withPx } from '@vspark/shared/composites';
-import { DraftText } from '../src/components/editor/actions/draftInputs';
+import {
+  DraftNumber,
+  DraftText,
+} from '../src/components/editor/actions/draftInputs';
 
 describe('DraftText normalize', () => {
   it('commits and shows the normalized entry', () => {
@@ -41,5 +44,30 @@ describe('DraftText normalize', () => {
     fireEvent.blur(input);
     expect(onCommit).not.toHaveBeenCalled();
     expect(input.value).toBe('30px');
+  });
+});
+
+describe('DraftNumber', () => {
+  it('Escape reverts the draft; below min reverts on blur', () => {
+    const onCommit = vi.fn();
+    const { container } = render(
+      <DraftNumber className="vs-x" value={2} min={0.1} onCommit={onCommit} />
+    );
+    const input = container.querySelector('input')!;
+    fireEvent.change(input, { target: { value: '5' } });
+    const ev = fireEvent.keyDown(input, { key: 'Escape' });
+    expect(ev).toBe(false); // handled: the window around it stays open
+    expect(input.value).toBe('2');
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: '0' } });
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(input.value).toBe('2');
+
+    fireEvent.change(input, { target: { value: '0.5' } });
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledWith(0.5);
   });
 });
