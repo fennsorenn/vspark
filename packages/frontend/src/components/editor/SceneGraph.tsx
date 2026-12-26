@@ -1955,16 +1955,6 @@ function LogicListPanel() {
     }
   };
 
-  const handleRename = async (g: LogicRecord) => {
-    const name = await prompt({
-      title: t('logic.promptRename'),
-      defaultValue: g.name,
-      confirmLabel: t('common:actions.rename'),
-    });
-    if (!name?.trim() || name.trim() === g.name) return;
-    commitLogicPath(g.id, 'name', name.trim());
-  };
-
   const handleToggleEnabled = (g: LogicRecord) => {
     commitLogicPath(g.id, 'enabled', !g.enabled);
   };
@@ -2439,18 +2429,7 @@ function LogicListPanel() {
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={logicSel.menuFor(
-            ctxMenu.graph.id,
-            ctxMenu.graph.ownerKind === 'project'
-              ? [
-                  {
-                    kind: 'item',
-                    label: t('logic.ctxRename'),
-                    onClick: () => handleRename(ctxMenu.graph),
-                  },
-                ]
-              : []
-          )}
+          items={logicSel.menuFor(ctxMenu.graph.id)}
         />
       )}
     </div>

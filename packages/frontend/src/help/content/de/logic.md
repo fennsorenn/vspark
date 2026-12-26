@@ -14,6 +14,7 @@ Eine **Automatisierung** ist ein einzelnes Logik-Setup: eine Arbeitsfläche aus
 verbundenen Knoten, die eine Aufgabe erfüllt. Du kannst mehrere Automatisierungen
 haben, von denen jede ein anderes Szenario behandelt. Automatisierungen können
 zum gesamten Projekt, zu einem Szenenknoten oder zu einer Ebene gehören.
+Zum Umbenennen rechtsklickst du sie und wählst **Umbenennen…**.
 
 ### Mehrere Graphen auf einmal {#select-several}
 

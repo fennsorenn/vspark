@@ -12,6 +12,7 @@ canvas.
 An **automation** is a single logic setup: a canvas of connected nodes that does
 one job. You can have several automations, each handling a different scenario.
 Automations can belong to the whole project, to one scene node, or to a layer.
+To rename one, right-click it and choose **Rename…**.
 
 ### Several graphs at once {#select-several}
 

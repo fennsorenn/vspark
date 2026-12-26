@@ -8,7 +8,7 @@
  * not selectable (they come and go with their owner). A plain click keeps
  * opening the graph; Ctrl/Shift select. The menu on a selected row acts on
  * all of them: copy (the clipboard holds several), enable / disable, delete
- * (asks once; one undo step).
+ * (asks once; one undo step). A single graph's menu also offers Rename….
  */
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ import { useEditorStore } from '../store/editorStore';
 import { useLogicRecords } from '../mesh/hooks';
 import { commitLogicDelete, commitLogicPatch } from '../mesh/logicWrites';
 import { meshBatch } from '../mesh/peer';
-import { useConfirm } from '../components/DialogProvider';
+import { useConfirm, usePrompt } from '../components/DialogProvider';
 import { clipboardOf, copyToClipboard, type OwnerKind } from '../clipboard';
 import type { LogicRecord } from '../api/client';
 import type { ContextMenuItem } from '../components/editor/ContextMenu';
@@ -39,7 +39,7 @@ export interface LogicSelectionApi {
   /** Before a row's menu opens: select it unless it is already selected. */
   onRowMenu: (id: string) => void;
   /** The menu for a row: for several, the bulk entries; for one, the usual
-   *  ones with `single` (e.g. Rename) after Copy. */
+   *  ones (Copy, Rename…) followed by `single`. */
   menuFor: (id: string, single?: ContextMenuItem[]) => ContextMenuItem[];
   /** Delete the selected graphs (the Delete key). */
   deleteSelected: () => void;
@@ -50,6 +50,7 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
   const sel = useListSelection('logic', order);
   const all = useLogicRecords();
   const confirm = useConfirm();
+  const prompt = usePrompt();
   const setClipboard = useEditorStore((s) => s.setClipboard);
   const pruneSelection = useEditorStore((s) => s.pruneSelection);
   // Rows live in several lists (one per owner); drop only graphs that are gone.
@@ -79,6 +80,15 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
       for (const g of list)
         if (g.enabled !== enabled) commitLogicPatch(g.id, { enabled });
     });
+  const rename = async (g: LogicRecord) => {
+    const name = await prompt({
+      title: t('sceneGraph:logic.promptRename'),
+      defaultValue: g.name,
+      confirmLabel: t('common:actions.rename'),
+    });
+    if (!name?.trim() || name.trim() === g.name) return;
+    commitLogicPatch(g.id, { name: name.trim() });
+  };
   const remove = async (list: LogicRecord[]) => {
     if (list.length === 0) return;
     const ok = await confirm({
@@ -120,6 +130,11 @@ export function useLogicSelection(order: readonly string[]): LogicSelectionApi {
             kind: 'item',
             label: t('logic.ctxCopy'),
             onClick: () => copy(list),
+          },
+          {
+            kind: 'item',
+            label: t('sceneGraph:logic.ctxRename'),
+            onClick: () => void rename(g),
           },
           ...single,
           {
