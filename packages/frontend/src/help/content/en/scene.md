@@ -113,3 +113,6 @@ The **↶** and **↷** buttons in the top bar (or **Ctrl+Z** / **Ctrl+Shift+Z**
 action — one press reverses one change. In a shared session, undo only affects
 *your own* edits, and it steps aside safely if a collaborator has changed the
 same thing in the meantime, so it never quietly overwrites their work.
+
+Deleting is an action like any other: one undo brings back a deleted node or
+a whole deleted scene, with its children, behaviors and logic graphs.

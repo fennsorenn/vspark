@@ -129,3 +129,7 @@ Rückgängig arbeitet pro Aktion — ein Druck macht eine Änderung rückgängig
 einer geteilten Sitzung betrifft Rückgängig nur *deine eigenen* Änderungen, und
 es tritt sicher zurück, wenn eine andere Person dasselbe zwischenzeitlich
 geändert hat, sodass niemandes Arbeit unbemerkt überschrieben wird.
+
+Löschen ist eine Aktion wie jede andere: Ein Rückgängig holt einen gelöschten
+Knoten oder eine ganze gelöschte Szene zurück, mit Unterknoten, Behaviors und
+Logikgraphen.
