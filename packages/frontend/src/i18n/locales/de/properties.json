@@ -331,7 +331,8 @@
   "scene": {
     "header": "Szenen-Einstellungen",
     "broadcastRate": "Sende-Taktrate (Hz)",
-    "broadcastHint": "Wie oft der Server Pose- und Blendshape-Quellen zusammenführt und einen Frame sendet. Standard 60. Niedrigere Werte reduzieren die Bandbreite auf Kosten der Flüssigkeit."
+    "broadcastHint": "Wie oft der Server Pose- und Blendshape-Quellen zusammenführt und einen Frame sendet. Standard 60. Niedrigere Werte reduzieren die Bandbreite auf Kosten der Flüssigkeit.",
+    "name": "Name"
   },
   "emptyState": {
     "selectNode": "Wähle einen Knoten aus, um seine Eigenschaften zu bearbeiten.",

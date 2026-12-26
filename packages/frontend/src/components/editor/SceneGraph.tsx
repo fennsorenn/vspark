@@ -24,6 +24,7 @@ import {
   commitNodePatch,
   commitSceneCreate,
   commitSceneDelete,
+  commitSceneRename,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
 import { ActionsPanel } from './actions/ActionsPanel';
@@ -513,6 +514,7 @@ function SceneContextMenu({
   x,
   y,
   onClose,
+  onRename,
   onAddNode,
   onPasteNode,
   onPasteLogic,
@@ -523,6 +525,7 @@ function SceneContextMenu({
   x: number;
   y: number;
   onClose: () => void;
+  onRename: () => void;
   onAddNode: (type: (typeof NODE_TYPES)[number]) => void;
   onPasteNode: () => void;
   onPasteLogic: () => void;
@@ -573,6 +576,25 @@ function SceneContextMenu({
         overflow: 'visible',
       }}
     >
+      <div
+        className="vs-scene-rename"
+        style={itemStyle}
+        onMouseEnter={(e) => {
+          (e.currentTarget as HTMLDivElement).style.background = '#2a2a2a';
+          setShowAddNode(false);
+          setShowShare(false);
+        }}
+        onMouseLeave={(e) =>
+          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
+        }
+        onClick={() => {
+          onClose();
+          onRename();
+        }}
+      >
+        {t('context.renameScene')}
+      </div>
+
       {/* Add node submenu — create a node at the scene's top level. */}
       <div
         style={itemStyle}
@@ -2578,6 +2600,16 @@ export function SceneGraph() {
       return n;
     });
 
+  const handleRenameScene = async (sceneId: string) => {
+    const current = scenes.find((sc) => sc.id === sceneId)?.name ?? '';
+    const name = await prompt({
+      title: t('scenes.promptRename'),
+      defaultValue: current,
+      confirmLabel: t('common:actions.rename'),
+    });
+    if (name != null) commitSceneRename(sceneId, name);
+  };
+
   const handleNewScene = async () => {
     if (!projectId) return;
     const name = await prompt({
@@ -3933,6 +3965,7 @@ export function SceneGraph() {
               x={sceneCtxMenu.x}
               y={sceneCtxMenu.y}
               onClose={() => setSceneCtxMenu(null)}
+              onRename={() => void handleRenameScene(sceneCtxMenu.sceneId)}
               onAddNode={(type) =>
                 void handleAdd(type, null, sceneCtxMenu.sceneId)
               }

@@ -222,6 +222,15 @@ export async function commitSceneCreate(name: string): Promise<string> {
   return id;
 }
 
+/** Rename a scene (its root node's `name`). One undo step; an empty or
+ *  unchanged name is ignored. */
+export function commitSceneRename(sceneId: string, name: string): void {
+  const trimmed = name.trim();
+  const doc = collectionOf<StageObject>(RTYPE).get(sceneId);
+  if (!doc || !trimmed || trimmed === doc.name) return;
+  commitNodePath(sceneId, 'name', trimmed);
+}
+
 /** Mount a scene another server shares with ours into the open project: a
  *  `kind: 'scene'` document of ours whose `components.remoteRef` names the
  *  shared root. One undo step. Our server subscribes to the share while a

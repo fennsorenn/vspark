@@ -4,6 +4,10 @@ Die **Szene** ist deine 3D-Welt, die auf dem **Stage**-Tab angezeigt wird. Alles
 was dein Publikum sieht, befindet sich hier: dein [Avatar](topic:avatar), die
 Kamera, die ihn einrahmt, Lichter sowie Requisiten oder Effekte.
 
+Um eine Szene umzubenennen, klicke sie in der Szenenliste mit der rechten
+Maustaste an und wähle **Umbenennen…**, oder klicke die Szene an und ändere
+rechts in ihren Einstellungen den **Namen**.
+
 ## Knoten {#nodes}
 
 Jedes Element einer Szene ist ein **Knoten**. Gängige Arten sind:

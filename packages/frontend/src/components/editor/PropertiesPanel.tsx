@@ -74,7 +74,11 @@ import type { Live2dParamMap, ParamMapEntry } from '../../lib/live2dParamMap';
 import { MicCapture, type VowelTemplates } from '../../media/MicCapture';
 import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
 import { useMeshField } from '../../hooks/useMeshField';
-import { previewNodePath, previewNodeTransform } from '../../mesh/writes';
+import {
+  commitSceneRename,
+  previewNodePath,
+  previewNodeTransform,
+} from '../../mesh/writes';
 import { commitNodePatch, commitNodePath } from '../../mesh/multiEdit';
 import { MultiSelectionProperties } from './MultiSelectionProperties';
 import { MixedMark } from './mixedValues';
@@ -6805,6 +6809,17 @@ function SceneSettings({
   useEffect(() => {
     setLocal(String(broadcastTickHz));
   }, [sceneId, broadcastTickHz]);
+  const [name, setName] = useState(sceneName);
+  useEffect(() => {
+    setName(sceneName);
+  }, [sceneId, sceneName]);
+  const commitName = () => {
+    if (!name.trim()) {
+      setName(sceneName);
+      return;
+    }
+    commitSceneRename(sceneId, name);
+  };
 
   const commit = () => {
     const parsed = Number.parseFloat(local);
@@ -6834,10 +6849,42 @@ function SceneSettings({
           <div style={{ fontSize: 13, fontWeight: 600, color: '#e0e0e0' }}>
             {t('scene.header')}
           </div>
-          <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-            {sceneName}
-          </div>
         </div>
+      </div>
+      <div style={{ marginBottom: 10 }}>
+        <label
+          htmlFor={`scene-name-${sceneId}`}
+          style={{
+            display: 'block',
+            fontSize: 11,
+            color: '#aaa',
+            marginBottom: 4,
+          }}
+        >
+          {t('scene.name')}
+        </label>
+        <input
+          id={`scene-name-${sceneId}`}
+          className="vs-scene-name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+            if (e.key === 'Escape') setName(sceneName);
+          }}
+          style={{
+            width: '100%',
+            background: '#1c1c1c',
+            border: '1px solid #2a2a2a',
+            borderRadius: 3,
+            padding: '6px 8px',
+            color: '#e0e0e0',
+            fontSize: 12,
+            fontFamily: 'inherit',
+          }}
+        />
       </div>
       <div style={{ marginBottom: 10 }}>
         <div style={{ fontSize: 11, color: '#aaa', marginBottom: 4 }}>
