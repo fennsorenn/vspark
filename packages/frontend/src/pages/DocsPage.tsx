@@ -35,6 +35,18 @@ export function DocsPage() {
     [navigate]
   );
 
+  // Opened from the app (the help window's pop-out): go back to that window
+  // and close this one, instead of loading a second vspark in here.
+  const backToApp = () => {
+    const opener = window.opener as Window | null;
+    if (opener && !opener.closed) {
+      opener.focus();
+      window.close();
+      return;
+    }
+    navigate('/');
+  };
+
   return (
     <div
       style={{
@@ -61,7 +73,8 @@ export function DocsPage() {
         <strong style={{ color: '#e8e8e8' }}>{t('window.title')}</strong>
         <span style={{ color: '#444' }}>|</span>
         <button
-          onClick={() => navigate('/')}
+          className="vs-docs-back"
+          onClick={backToApp}
           style={{
             background: 'none',
             border: 'none',
