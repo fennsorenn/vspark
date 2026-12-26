@@ -44,6 +44,7 @@
     "buttonTitle": "Settings: video, audio, accounts, updates, plugins",
     "title": "Settings",
     "close": "Close settings",
+    "busy": "An update is downloading and installs when it is done: wait until then",
     "help": "What the settings tabs hold",
     "tab": {
       "video": "Video",
