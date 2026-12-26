@@ -7672,7 +7672,9 @@ export function PropertiesPanel({
                   gap: 6,
                 }}
               >
-                {selectedCompType.label}
+                {t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                  defaultValue: selectedCompType.label,
+                })}
                 {selectedBehavior.kind === 'breathing' && (
                   <HelpButton
                     topic="behaviors"
@@ -7703,14 +7705,18 @@ export function PropertiesPanel({
                 )}
               </div>
               <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                {selectedCompType.description}
+                {t(`kinds:behavior.${selectedCompType.kind}.description`, {
+                  defaultValue: selectedCompType.description,
+                })}
               </div>
             </div>
           </div>
           {selectedCompType.hasGraph && (
             <BehaviorGraphBar
               behavior={selectedBehavior}
-              label={selectedCompType.label}
+              label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                defaultValue: selectedCompType.label,
+              })}
             />
           )}
           <BehaviorProps comp={selectedBehavior} />
@@ -11403,7 +11409,9 @@ export function PropertiesPanel({
                       gap: 6,
                     }}
                   >
-                    {selectedCompType.label}
+                    {t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                      defaultValue: selectedCompType.label,
+                    })}
                     {selectedBehavior.kind === 'breathing' && (
                       <HelpButton
                         topic="behaviors"
@@ -11413,14 +11421,18 @@ export function PropertiesPanel({
                     )}
                   </div>
                   <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                    {selectedCompType.description}
+                    {t(`kinds:behavior.${selectedCompType.kind}.description`, {
+                      defaultValue: selectedCompType.description,
+                    })}
                   </div>
                 </div>
               </div>
               {selectedCompType.hasGraph && (
                 <BehaviorGraphBar
                   behavior={selectedBehavior}
-                  label={selectedCompType.label}
+                  label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                    defaultValue: selectedCompType.label,
+                  })}
                 />
               )}
               <BehaviorProps comp={selectedBehavior} />

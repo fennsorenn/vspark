@@ -201,7 +201,9 @@ function MergedSections({
           label: t('sections.behaviors'),
           items: compatible.map((ct) => ({
             kind: 'item',
-            label: ct.label,
+            label: t(`kinds:behavior.${ct.kind}.label`, {
+              defaultValue: ct.label,
+            }),
             onClick: () => void addBehaviorKind(ct),
           })),
         });
@@ -215,7 +217,9 @@ function MergedSections({
         label: t('sections.effects'),
         items: avail.map((ek) => ({
           kind: 'item',
-          label: ek.label,
+          label: t(`kinds:effect.${ek.kind}.label`, {
+            defaultValue: ek.label,
+          }),
           onClick: () => void addEffectKind(ek),
         })),
       });
@@ -1196,7 +1200,9 @@ function BehaviorsSection({
                 color: comp.enabled ? (isSelected ? '#fff' : '#ccc') : '#555',
               }}
             >
-              {ct?.label ?? comp.kind}
+              {t(`kinds:behavior.${comp.kind}.label`, {
+                defaultValue: ct?.label ?? comp.kind,
+              })}
             </span>
             {hasConnection && (
               <span
@@ -1358,11 +1364,17 @@ function BehaviorsSection({
                   >
                     <BehaviorIcon kind={ct.kind} size={16} />
                     <div>
-                      <div style={{ fontWeight: 500 }}>{ct.label}</div>
+                      <div style={{ fontWeight: 500 }}>
+                        {t(`kinds:behavior.${ct.kind}.label`, {
+                          defaultValue: ct.label,
+                        })}
+                      </div>
                       <div
                         style={{ fontSize: 10, color: '#666', marginTop: 1 }}
                       >
-                        {ct.description}
+                        {t(`kinds:behavior.${ct.kind}.description`, {
+                          defaultValue: ct.description,
+                        })}
                       </div>
                     </div>
                   </div>

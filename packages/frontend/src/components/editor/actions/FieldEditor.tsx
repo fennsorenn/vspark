@@ -211,11 +211,14 @@ export function useBehaviorOptions(): { value: string; label: string }[] {
   const nodes = useSceneNodes();
   const projectId = useEditorStore((s) => s.projectId);
   const kinds = useEditorStore((s) => s.behaviorKinds);
+  const { t } = useTranslation('kinds');
   const out: { value: string; label: string }[] = [];
   for (const b of behaviors) {
     const node = nodes.find((n) => n.id === b.nodeId);
     if (!node || node.projectId !== projectId) continue;
-    const kind = kinds.find((k) => k.kind === b.kind)?.label ?? b.kind;
+    const kind = t(`behavior.${b.kind}.label`, {
+      defaultValue: kinds.find((k) => k.kind === b.kind)?.label ?? b.kind,
+    });
     out.push({ value: b.id, label: `${node.name || node.id} — ${kind}` });
   }
   return out;
