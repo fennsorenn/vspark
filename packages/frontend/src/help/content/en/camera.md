@@ -47,7 +47,7 @@ If part of your scene unexpectedly disappears, check that it falls between these
 
 ## Environment intensity {#env}
 
-Environment intensity is a multiplier (0–2) that scales the contribution of the environment map (the HDRI background or ambient cube) to the lighting of PBR and MToon materials in the scene.
+Environment intensity is a multiplier (0–2) that scales the contribution of the environment map (the HDRI background or ambient cube) to the lighting of PBR materials in the scene. MToon, the toon look most VRM avatars use, ignores it: switch an avatar's material to PBR in its [material settings](topic:avatar#materials) if it should react to the environment.
 
 - **1.0** — the environment lights the scene at full strength. Default.
 - **Below 1.0** — the environment contribution is dimmed. Materials receive less fill light from indirect directions, increasing contrast and making scene lights more dominant.
