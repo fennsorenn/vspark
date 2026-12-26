@@ -81,9 +81,11 @@ vspark im Hintergrund ist und eine andere App im Vordergrund läuft. Ideal für
 freihändige Momente während des Streamens: per Tastendruck eine Animation
 abspielen, einen Ausdruck wechseln oder ein Overlay einblenden.
 
-Lege die **Taste** fest (ihren Namen, z. B. `F8`, `A` oder `SPACE`) und setze
-bei Bedarf die Häkchen für die Zusatztasten — **ctrl**, **shift**, **alt**,
-**meta** (die Windows-/Command-Taste). Die Übereinstimmung ist exakt: Ein
+Klicke im Knoten auf **Tastenkürzel festlegen…** und drücke die gewünschten
+Tasten, zum Beispiel `Strg + F8` (**Escape** bricht ab). Die Häkchen für die
+Zusatztasten — **ctrl**, **shift**, **alt**, **meta** (die
+Windows-/Command-Taste) — folgen dem, was du gedrückt hast; du kannst sie auch
+von Hand setzen oder entfernen. Die Übereinstimmung ist exakt: Ein
 Kürzel `Strg + S` löst nicht bei `Strg + Umschalt + S` aus. Verbinde den
 Ereignisausgang des Knotens mit einer Aktion, um darauf zu reagieren.
 

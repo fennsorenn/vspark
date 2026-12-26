@@ -16,6 +16,9 @@ import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
 import { SuggestionList } from '../actions/draftInputs';
 import { paramPathsFor, type ParamTargetKind } from '@vspark/shared/paramPaths';
 import { CHAT_RANKS } from '@vspark/shared/actions';
+import { ShortcutRecorder } from '../actions/ShortcutRecorder';
+import type { HotkeyCombo } from '../actions/keymap';
+import { meshBatch } from '../../../mesh/peer';
 import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
 
 export interface SignalNodeData extends Record<string, unknown> {
@@ -147,17 +150,22 @@ interface NameCtx {
   /** A property setter (Set Object / Layer Property): what its `paramPath`
    *  can name — `targetId` the entity picked on the card, null when wired. */
   paramTarget?: { targetKind: ParamTargetKind; targetId: string | null };
+  /** A System Hotkey: its combo, recorded on the `key` input. */
+  hotkey?: HotkeyCombo;
 }
 
 function StaticInput({
   port,
   configValue,
   onChange,
+  onChangeMany,
   nameCtx,
 }: {
   port: NodePortMeta;
   configValue: unknown;
   onChange: (value: unknown) => void;
+  /** Set several inputs at once (one undo step). */
+  onChangeMany: (values: Record<string, unknown>) => void;
   nameCtx: NameCtx;
 }) {
   const listId = useId();
@@ -190,6 +198,20 @@ function StaticInput({
         configValue={configValue}
         onChange={onChange}
       />
+    );
+  }
+  if (nameCtx.hotkey && port.name === 'key') {
+    return (
+      <span
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <ShortcutRecorder
+          className="vs-graph-hotkey-record"
+          combo={nameCtx.hotkey}
+          onChange={(c) => onChangeMany({ ...c })}
+        />
+      </span>
     );
   }
   if (nameCtx.kind === 'chat_rank' && port.name === 'minRank') {
@@ -556,6 +578,12 @@ function PortRow({
             port={port}
             configValue={configValue}
             onChange={(v) => onStaticChange(port.name, v)}
+            onChangeMany={(values) =>
+              meshBatch(() => {
+                for (const [k, v] of Object.entries(values))
+                  onStaticChange(k, v);
+              })
+            }
             nameCtx={nameCtx}
           />
         </div>
@@ -701,6 +729,17 @@ export function SignalNodeCard({
               configRecord.targetId
                 ? configRecord.targetId
                 : null,
+          },
+        }
+      : {}),
+    ...(kind === 'system_hotkey'
+      ? {
+          hotkey: {
+            key: typeof configRecord.key === 'string' ? configRecord.key : '',
+            ctrl: configRecord.ctrl === true,
+            shift: configRecord.shift === true,
+            alt: configRecord.alt === true,
+            meta: configRecord.meta === true,
           },
         }
       : {}),
