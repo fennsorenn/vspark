@@ -853,14 +853,6 @@ export function AssetManager() {
     }
   };
 
-  const handleDelete = async (asset: AssetFile) => {
-    try {
-      await deleteAssets([asset.id]);
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.deleteFailed'));
-    }
-  };
-
   const handleAddBehavior = async (kind: string) => {
     if (!selectedNode) return;
     const ct = behaviorKinds.find((c) => c.kind === kind);
@@ -2072,8 +2064,9 @@ export function AssetManager() {
                         fontSize: 14,
                         padding: '0 2px',
                       }}
-                      onClick={() => handleDelete(asset)}
+                      onClick={() => void deleteFiles([asset.id])}
                       title={t('card.remove')}
+                      aria-label={t('card.remove')}
                     >
                       ×
                     </button>

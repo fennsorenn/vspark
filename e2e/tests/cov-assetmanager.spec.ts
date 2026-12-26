@@ -249,6 +249,8 @@ test('AssetManager: search filters the list; delete removes an asset', async ({
 
   // Delete the first visible asset — exercises vs-asset-delete.
   await page.locator('.vs-asset-delete').first().click();
+  // The × asks first (U133), like the menu and the Delete key.
+  await page.locator('.vs-dialog-confirm').click();
 
   // Confirm the deletion propagated to the backend.
   await expect

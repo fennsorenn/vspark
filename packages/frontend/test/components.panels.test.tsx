@@ -158,8 +158,9 @@ vi.mock('../src/components/editor/dnd', () => ({
 }));
 
 // DialogProvider hooks — SceneGraph calls useConfirm / usePrompt / useChoose
+const confirmMock = vi.hoisted(() => vi.fn().mockResolvedValue(false));
 vi.mock('../src/components/DialogProvider', () => ({
-  useConfirm: () => vi.fn().mockResolvedValue(false),
+  useConfirm: () => confirmMock,
   usePrompt: () => vi.fn().mockResolvedValue(''),
   useChoose: () => vi.fn().mockResolvedValue(null),
   DialogProvider: ({ children }: { children: React.ReactNode }) => (
@@ -635,6 +636,26 @@ describe('AssetManager', () => {
 
     await waitFor(() => {
       expect(useEditorStore.getState().bottomTab).toBe('images');
+    });
+  });
+
+  it('the card × asks before deleting the file (U133)', async () => {
+    const user = userEvent.setup();
+    confirmMock.mockClear();
+    seedEditor({
+      bottomTab: 'models',
+      assets: [
+        { id: 'a1', name: 'Hero.vrm', kind: 'model', url: '/assets/hero.vrm' },
+      ],
+    });
+    const { container } = renderWithProviders(<AssetManager />);
+    const x = container.querySelector<HTMLButtonElement>('.vs-asset-delete');
+    expect(x?.title).toBe('Delete file…');
+    await user.click(x!);
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+    expect(confirmMock.mock.calls[0][0]).toMatchObject({
+      danger: true,
+      message: expect.stringContaining('Hero.vrm'),
     });
   });
 
