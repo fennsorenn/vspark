@@ -2,7 +2,7 @@
  * The Properties panel for several selected scene nodes or compose layers
  * (multi-select step 8, user design 2026-12-18): the basic fields every item
  * has (nodes: position, rotation, scale; layers: position, size, rotation),
- * then the kinds in the selection with their counts ("3 Image · 4 Feed").
+ * then the kinds in the selection with their counts ("3 Images · 4 Feeds").
  * Clicking a kind opens that kind's ordinary panel, filled from one of its
  * items, where every edit goes to all items of the kind (mesh/multiEdit.ts).
  * With one kind it is open from the start. Fields where the items differ
@@ -95,9 +95,14 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
   }, [rtype, groupKey, representative]);
 
   // Kept free of createKinds (it pulls in the remote-edit wiring).
+  const kindNs = rtype === 'compose_layer' ? 'layer' : 'node';
   const kindLabel = (kind: string) =>
-    tk(`${rtype === 'compose_layer' ? 'layer' : 'node'}.${kind}`, {
-      defaultValue: kind,
+    tk(`${kindNs}.${kind}`, { defaultValue: kind });
+  /** "3 Cameras" — the count with the kind's plural form. */
+  const kindCount = (kind: string, count: number) =>
+    tk(`count.${kindNs}.${kind}`, {
+      count,
+      defaultValue: `${count} ${kindLabel(kind)}`,
     });
 
   const shown = docs.find((d) => d.id === primary) ?? docs[0];
@@ -250,7 +255,7 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
                 cursor: 'pointer',
               }}
             >
-              {g.ids.length} {kindLabel(g.kind)}
+              {kindCount(g.kind, g.ids.length)}
             </button>
           );
         })}
@@ -275,7 +280,7 @@ export function MultiSelectionProperties({ rtype }: { rtype: MultiRtype }) {
             <div style={{ fontSize: 11, color: '#9cc4ee', margin: '6px 0' }}>
               {t('selection.editingKind', {
                 count: group.ids.length,
-                kind: kindLabel(group.kind),
+                items: kindCount(group.kind, group.ids.length),
               })}
             </div>
             {rtype === 'scene_node' ? (
