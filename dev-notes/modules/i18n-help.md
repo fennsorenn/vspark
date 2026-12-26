@@ -155,6 +155,22 @@ The audio-output rows (*Tonausgabe*, *Tonseite*, *Ausgabefenster*, *Ausgabegerä
 
 *Emotionsüberlappung* (Emotion overlap) was chosen by Claude on `bugfix/expression-limits` (2026-12-13) and is not yet confirmed by the user.
 
+#### Tab labels
+
+Help pages and hints name tabs by the label the UI shows in that locale
+(`sceneGraph:tabs`, `assets:tabs`, `topbar:settings.tab`). In German prose write
+"der Tab **Bühne**", not "der **Stage**-Tab".
+
+| Where | English | Deutsch |
+|-------|---------|---------|
+| Left dock | Stage / Compose / Logic / Actions | Bühne / Komposition / Logik / Aktionen |
+| Bottom dock | Create / Models / Animations / Images / Videos / Audio | Erstellen / Modelle / Animationen / Bilder / Videos / Audio |
+| Bottom dock | Behaviors / Effects / Timeline / Presets / Looks | Verhalten / Effekte / Timeline / Vorlagen / Designs |
+| Settings window | Video / Audio / Accounts / Updates / Plugins | Video / Audio / Konten / Updates / Plugins |
+
+Avatar and Behaviors are not tabs of their own: they are worked on inside
+Stage. The track clip editor is the **Timeline** tab, not "Clips".
+
 When you introduce a new recurring domain term, add it here so future
 translations stay consistent.
 

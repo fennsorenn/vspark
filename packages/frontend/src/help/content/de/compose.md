@@ -8,7 +8,7 @@ einen Stapel transparenter Folien vor, die vor deiner Kamera liegen.
 
 ## Übersicht {#overview}
 
-Öffne den **Compose**-Tab, um den Ebenenbaum links und eine Echtzeit-Vorschau
+Öffne den Tab **Komposition**, um den Ebenenbaum links und eine Echtzeit-Vorschau
 der Ausgabe in der Mitte zu sehen. Jede **Compose-Szene** ist ein benanntes
 Layout, zwischen dem du wechseln kannst — zum Beispiel ein Layout für die
 Gesichtskamera und ein anderes für eine Ganzkörperaufnahme. Ebenen innerhalb

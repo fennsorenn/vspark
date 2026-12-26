@@ -1,6 +1,6 @@
 # Szene {#scene}
 
-Die **Szene** ist deine 3D-Welt, die auf dem **Stage**-Tab angezeigt wird. Alles,
+Die **Szene** ist deine 3D-Welt, die auf dem Tab **Bühne** angezeigt wird. Alles,
 was dein Publikum sieht, befindet sich hier: dein [Avatar](topic:avatar), die
 Kamera, die ihn einrahmt, Lichter sowie Requisiten oder Effekte.
 

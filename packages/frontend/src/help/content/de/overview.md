@@ -12,24 +12,29 @@ die ausführliche Erklärung.
 
 ## Die wichtigsten Bereiche {#pieces}
 
-vspark ist in einige Bereiche unterteilt. Die Tabs auf der linken Seite wechseln
-zwischen ihnen.
+vspark ist in vier Bereiche unterteilt. Die Tabs auf der linken Seite wechseln
+zwischen ihnen:
 
-- **[Stage](topic:scene)** — die 3D-Welt. Dein Avatar, die Kameras und die
+- **[Bühne](topic:scene)** — die 3D-Welt. Dein Avatar, die Kameras und die
   Lichter befinden sich hier. Das ist es, was deinem Publikum gezeigt wird.
-- **[Avatar](topic:avatar)** — die Figur selbst: wie sie geladen wird, sich
-  bewegt, Mimik zeigt und aussieht.
-- **[Verhalten](topic:behaviors)** — die „Antriebe“, die Dinge bewegen, etwa das
-  Auslesen deiner Webcam oder deines Mikrofons.
+  Darin arbeitest du mit:
+  - deinem **[Avatar](topic:avatar)** — der Figur selbst: wie sie geladen
+    wird, sich bewegt, Mimik zeigt und aussieht;
+  - **[Verhalten](topic:behaviors)** — den „Antrieben“, die an einem Knoten
+    hängen und Dinge bewegen, etwa das Auslesen deiner Webcam oder deines
+    Mikrofons.
+- **[Komposition](topic:compose)** — eine 2D-Ebenen-Anordnung über der 3D-Szene
+  (Overlays, Bilder, Webcam-Rahmen) für dein fertiges Stream-Layout.
 - **[Logik](topic:logic)** — optionale Automatisierung: lass Dinge als Reaktion
   auf Ereignisse geschehen (zum Beispiel eine Chat-Nachricht oder eine
   Kanal-Belohnung).
-- **Compose** — eine 2D-Ebenen-Anordnung über der 3D-Szene (Overlays, Bilder,
-  Webcam-Rahmen) für dein fertiges Stream-Layout.
+- **[Aktionen](topic:actions)** — fertige Automatisierungen für typische
+  Stream-Momente, per Formular statt durch Verbinden von Knoten eingerichtet:
+  ein Hotkey, der einen Clip abspielt, ein Chat-Befehl, der antwortet.
 
 ## Eine typische erste Sitzung {#first-session}
 
-1. Füge der Stage einen **Avatar** hinzu und lade eine `.vrm`-Figurendatei.
+1. Füge auf der Bühne einen **Avatar** hinzu und lade eine `.vrm`-Figurendatei.
 2. Hänge ein **Verhalten** an, das deine Bewegung erfasst (Webcam-Tracking oder
    VMC).
 3. Sieh zu, wie dein Avatar in der Ansicht zum Leben erwacht.
@@ -112,7 +117,7 @@ keine Farbe gesetzt ist. Ein Klick auf das Muster öffnet die Farbauswahl:
 - Ziehe im großen Feld und auf dem Farbton-Balken, um die Farbe zu wählen. Die
   Änderung wird gespeichert, sobald du loslässt.
 - Wo eine Farbe **transparent** sein kann (Text, Rahmen und Hintergründe auf
-  der 2D-Bühne, Feed-Knoten in der 3D-Szene, die meisten Look-Farben von
+  der Komposition, Feed-Knoten in der 3D-Szene, die meisten Look-Farben von
   Overlays), stellt ein dritter Balken die Transparenz ein. Eine solche Farbe
   wird als achtstelliger Code gespeichert, etwa `#ff880080` für halb
   durchsichtiges Orange. Farben der 3D-Szene (Lichter, Materialien, Partikel,

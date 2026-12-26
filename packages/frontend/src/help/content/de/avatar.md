@@ -2,7 +2,7 @@
 
 Ein **Avatar** ist die 3D-Figur, die du steuerst. vspark nutzt das offene
 **VRM**-Format, sodass jede `.vrm`-Datei funktioniert — egal ob selbst erstellt
-oder heruntergeladen. Sobald ein Avatar auf der [Stage](topic:scene) ist,
+oder heruntergeladen. Sobald ein Avatar auf der [Bühne](topic:scene) ist,
 treiben ihn Verhalten und Bewegungsdaten in Echtzeit an.
 
 ## Eine Figur laden {#loading}

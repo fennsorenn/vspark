@@ -325,7 +325,7 @@ hinzufügt.
 ## Konto {#account}
 
 Chat- und Einlösungs-Auslöser hören auf einem Streaming-**Konto** aus den Konten
-des Projekts (**Konten** in der Werkzeugleiste), und *Im Chat antworten* sendet
+des Projekts (**Einstellungen** in der oberen Leiste → **Konten**), und *Im Chat antworten* sendet
 mit einem. *Standardkonto* ist das Standardkonto des Projekts; wähle ein
 anderes, wenn du mehrere hast.
 

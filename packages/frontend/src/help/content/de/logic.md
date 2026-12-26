@@ -17,7 +17,7 @@ zum gesamten Projekt, zu einem Szenenknoten oder zu einer Ebene gehören.
 
 ### Mehrere Graphen auf einmal {#select-several}
 
-Im Reiter Graphen oder unter einem Element im Baum wählst du mit
+In der Graphenliste des Tabs **Logik** oder unter einem Element im Baum wählst du mit
 **Strg**-Klick (**⌘** auf dem Mac) mehrere Graphen aus – auch von
 verschiedenen Elementen –, mit **Umschalt**-Klick einen Bereich. Rechtsklicke
 einen davon, um alle zu **kopieren**, zu **aktivieren**, zu **deaktivieren**

@@ -79,7 +79,7 @@
     "noProject": "Kein Projekt geladen.",
     "noScene": "Keine aktive Szene. Zuerst eine Szene auswählen oder erstellen.",
     "noSceneShort": "Keine aktive Szene.",
-    "noComposeScene": "Keine aktive Compose-Szene. Compose-Tab öffnen und eine Compose-Szene auswählen.",
+    "noComposeScene": "Keine aktive Compose-Szene. Tab Komposition öffnen und eine Compose-Szene auswählen.",
     "uploadFailed": "Hochladen fehlgeschlagen",
     "uploadFailedFiles": "Hochladen fehlgeschlagen: {{files}}",
     "addSceneFailed": "Zur Szene hinzufügen fehlgeschlagen",

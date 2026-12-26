@@ -10,18 +10,21 @@ the app: hover for a quick hint, click for the full explanation.
 
 ## The main pieces {#pieces}
 
-vspark is organised into a few areas. The tabs on the left switch between them.
+vspark is organised into four areas. The tabs on the left switch between them:
 
 - **[Stage](topic:scene)** — the 3D world. Your avatar, cameras, and lights all
-  live here. This is what gets shown to your audience.
-- **[Avatar](topic:avatar)** — the character itself: how it loads, moves,
-  shows expressions, and looks.
-- **[Behaviors](topic:behaviors)** — the "drivers" that make things move, such
-  as reading your webcam or your microphone.
+  live here. This is what gets shown to your audience. Inside it you work with:
+  - your **[avatar](topic:avatar)** — the character itself: how it loads,
+    moves, shows expressions, and looks;
+  - **[behaviors](topic:behaviors)** — the "drivers" attached to a node that
+    make things move, such as reading your webcam or your microphone.
+- **[Compose](topic:compose)** — a 2D layer layout on top of the 3D scene
+  (overlays, images, webcam frames) for your final stream look.
 - **[Logic](topic:logic)** — optional automation: make things happen in
   response to events (for example, a chat message or a channel reward).
-- **Compose** — a 2D layer layout on top of the 3D scene (overlays, images,
-  webcam frames) for your final stream look.
+- **[Actions](topic:actions)** — ready-made automations for common stream
+  moments, set up with a form instead of wiring nodes: a hotkey that plays a
+  clip, a chat command that replies.
 
 ## A typical first session {#first-session}
 

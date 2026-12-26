@@ -185,8 +185,8 @@
     "addLayerTo": "Ebene hinzufügen zu",
     "addTo": "Hinzufügen zu",
     "scene": "Szene",
-    "noComposeScene": "Keine Compose-Szene ausgewählt. Im Compose-Tab erstellen oder auswählen.",
-    "noScene": "Keine Szene ausgewählt. Im Szenen-Tab erstellen oder auswählen.",
+    "noComposeScene": "Keine Compose-Szene ausgewählt. Im Tab Komposition erstellen oder auswählen.",
+    "noScene": "Keine Szene ausgewählt. Im Tab Bühne erstellen oder auswählen.",
     "failCreate": "Knoten konnte nicht erstellt werden"
   },
   "help": {

@@ -15,7 +15,7 @@ Automations can belong to the whole project, to one scene node, or to a layer.
 
 ### Several graphs at once {#select-several}
 
-In the Graphs tab or under an element in the tree, **Ctrl**-click (**⌘** on a
+In the graph list of the **Logic** tab or under an element in the tree, **Ctrl**-click (**⌘** on a
 Mac) graphs to select several — also from different elements — and
 **Shift**-click for a range. Right-click one of them to **Copy**, **Enable**,
 **Disable** or **Delete** them all. Pasting copied graphs adds them all to
