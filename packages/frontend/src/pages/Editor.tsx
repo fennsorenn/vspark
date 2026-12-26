@@ -1,3 +1,4 @@
+import { isDeleteKey } from '../lib/keys';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { elementRoots } from '../store/listSelection';
 import { duplicateElements } from '../mesh/duplicateElements';
@@ -147,7 +148,7 @@ export function Editor() {
       .catch(() => {});
   }, [projectId, setPresets]);
 
-  // Del to remove the selected element; Ctrl+C / Ctrl+V for element copy/paste.
+  // Del / Backspace to remove the selected element; Ctrl+C / Ctrl+V for element copy/paste.
   const handleKeyDown = useCallback(
     async (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -176,8 +177,8 @@ export function Editor() {
         }
       }
 
-      // Delete key removes the selected element (no modifier).
-      if (e.key === 'Delete') {
+      // Delete or Backspace removes the selected element (no modifier).
+      if (isDeleteKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
         e.preventDefault();
         await deleteSelected();

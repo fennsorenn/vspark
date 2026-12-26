@@ -14,6 +14,7 @@
  * opens it in the main view (ActionEditor). All writes go through the mesh
  * (mesh/actions.ts).
  */
+import { isDeleteKey } from '../../../lib/keys';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -481,7 +482,7 @@ export function ActionsPanel({
           } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
             e.preventDefault();
             sel.selectAll();
-          } else if (e.key === 'Delete' && sel.ids.length) {
+          } else if (isDeleteKey(e) && sel.ids.length) {
             // The actions, not the selected scene element.
             e.preventDefault();
             e.stopPropagation();

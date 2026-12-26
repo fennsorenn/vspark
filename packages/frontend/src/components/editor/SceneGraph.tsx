@@ -1,3 +1,4 @@
+import { isDeleteKey } from '../../lib/keys';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -1655,7 +1656,7 @@ function LogicListPanel() {
         } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
           e.preventDefault();
           logicSel.sel.selectAll();
-        } else if (e.key === 'Delete' && ids.length) {
+        } else if (isDeleteKey(e) && ids.length) {
           // The graphs, not the selected scene element.
           e.preventDefault();
           e.stopPropagation();
