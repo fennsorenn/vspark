@@ -5,9 +5,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
+  siblingSnapTargets,
   snapLayerMove,
   snapResizeBox,
 } from '../src/components/editor/composeLayerInteractions';
+import type { ComposeLayerRecord } from '../src/store/editorStore';
 
 // Parent box (e.g. the 1920×1080 viewport for a top-level layer).
 const FW = 1920;
@@ -151,5 +153,111 @@ describe('snapResizeBox', () => {
     );
     expect(r.left).toBe(4); // not snapped — west isn't the grabbed edge
     expect(r.vx).toEqual([]);
+  });
+});
+
+/** A layer record with the fields the sibling targets read. */
+function rec(
+  id: string,
+  over: Partial<ComposeLayerRecord> = {}
+): ComposeLayerRecord {
+  return {
+    id,
+    kind: 'image',
+    parentId: null,
+    rootComposeSceneId: 'scene',
+    anchorH: 'left',
+    anchorV: 'top',
+    x: 0,
+    y: 0,
+    width: 100,
+    height: 100,
+    rotation: 0,
+    visible: true,
+    config: {},
+    ...over,
+  } as ComposeLayerRecord;
+}
+
+describe('siblingSnapTargets (same-level layers)', () => {
+  const me = rec('me', { x: 10, y: 10 });
+
+  it('gives the edges and centres of the other layers at the same level', () => {
+    const t = siblingSnapTargets(
+      me,
+      [me, rec('a', { x: 300, y: 200, width: 200, height: 100 })],
+      FW,
+      FH
+    );
+    expect(t.x).toEqual([300, 400, 500]);
+    expect(t.y).toEqual([200, 250, 300]);
+  });
+
+  it('leaves out hidden layers, other groups, other scenes and the scene row', () => {
+    const t = siblingSnapTargets(
+      me,
+      [
+        rec('hidden', { visible: false, x: 300 }),
+        rec('child', { parentId: 'group', x: 300 }),
+        rec('elsewhere', { rootComposeSceneId: 'other', x: 300 }),
+        rec('scene', { kind: 'compose_scene' }),
+      ],
+      FW,
+      FH
+    );
+    expect(t).toEqual({ x: [], y: [] });
+  });
+
+  it('reads the anchor and % units like the drawing does', () => {
+    const t = siblingSnapTargets(
+      me,
+      [
+        rec('r', {
+          anchorH: 'right',
+          x: 10,
+          width: 10,
+          config: { widthUnit: '%' },
+        }),
+      ],
+      FW,
+      FH
+    );
+    // 10 % of 1920 = 192 wide, 10 px from the right edge.
+    expect(t.x).toEqual([FW - 10 - 192, FW - 10 - 96, FW - 10]);
+  });
+
+  it('a rotated layer counts by its bounding box', () => {
+    const t = siblingSnapTargets(
+      me,
+      [rec('rot', { x: 400, y: 400, width: 200, height: 100, rotation: 90 })],
+      FW,
+      FH
+    );
+    // Centre (500, 450); turned a quarter, 100 wide and 200 high.
+    expect(t.x.map((v) => Math.round(v))).toEqual([450, 500, 550]);
+    expect(t.y.map((v) => Math.round(v))).toEqual([350, 450, 550]);
+  });
+
+  it('a move snaps to a sibling edge, and a resize to its centre', () => {
+    const extra = siblingSnapTargets(
+      me,
+      [rec('a', { x: 300, y: 600, width: 200, height: 100 })],
+      FW,
+      FH
+    );
+    // The dragged layer's right edge (x + 200) lands 4 px short of the sibling's left edge (300).
+    const r = snapLayerMove(96, 40, layer, FW, FH, THRESH, extra);
+    expect(r.x).toBe(100);
+    expect(r.vx).toEqual([300]);
+    const box = snapResizeBox(
+      { left: 0, right: 395, top: 0, bottom: 100 },
+      { e: true, w: false, n: false, s: false },
+      FW,
+      FH,
+      THRESH,
+      extra
+    );
+    expect(box.right).toBe(400);
+    expect(box.vx).toEqual([400]);
   });
 });

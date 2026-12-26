@@ -5,11 +5,15 @@ import { previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';
 import { setSnapGuides, clearSnapGuides } from './composeSnap';
 import { anchorFromEdge, edgeFromAnchor } from './composeAnchor';
+import { composeLayersNow } from '../../mesh/compose';
+import { effectiveLayersNow } from './composeGeometry';
+import { layerShownNow } from './composeHitTest';
 
 const PREVIEW_INTERVAL_MS = 33; // ~30 Hz cap on outgoing layer previews
 
-// Snap the dragged layer's edges/centre to the parent box's edges/centre when
-// within this many SCREEN px (converted to canonical px via the stage scale, so
+// Snap the dragged layer's edges/centre to the parent box's edges/centre, and
+// to the edges/centres of the layers next to it (same parent), when within
+// this many SCREEN px (converted to canonical px via the stage scale, so
 // the pull feels constant regardless of zoom). Hold Alt to drag freely.
 const SNAP_SCREEN_PX = 6;
 
@@ -46,6 +50,77 @@ function bestSnap(
   return best ? { delta: best.delta, guide: best.guide } : null;
 }
 
+/** More lines to snap to, in the parent box's local px: vertical lines (`x`)
+ *  and horizontal ones (`y`). */
+export interface SnapTargets {
+  x: number[];
+  y: number[];
+}
+
+/** The left / centre / right and top / centre / bottom lines of the layers
+ *  next to `layer` (same scene, same parent), in the parent box's local px
+ *  (`fw` × `fh`). A rotated layer counts by its bounding box. `shown` decides
+ *  which layers count (hidden ones don't). **Decided** (user, 2026-12-26):
+ *  dragging and resizing snap to same-level layers as well as the parent;
+ *  hidden layers are ignored, rotated ones count by their bounding box.
+ *  Pure — unit-tested in composeSnap.test.ts. */
+export function siblingSnapTargets(
+  layer: Pick<ComposeLayerRecord, 'id' | 'parentId' | 'rootComposeSceneId'>,
+  layers: readonly ComposeLayerRecord[],
+  fw: number,
+  fh: number,
+  shown: (l: ComposeLayerRecord) => boolean = (l) => l.visible
+): SnapTargets {
+  const x: number[] = [];
+  const y: number[] = [];
+  if (fw <= 0 || fh <= 0) return { x, y };
+  const parent = layer.parentId ?? null;
+  for (const l of layers) {
+    if (l.id === layer.id || l.kind === 'compose_scene') continue;
+    if (l.rootComposeSceneId !== layer.rootComposeSceneId) continue;
+    if ((l.parentId ?? null) !== parent) continue;
+    if (!shown(l)) continue;
+    const cfg = l.config;
+    const w = toPxBasis(l.width, cfg, 'widthUnit', fw);
+    const h = toPxBasis(l.height, cfg, 'heightUnit', fh);
+    const left = edgeFromAnchor(
+      l.anchorH,
+      toPxBasis(l.x, cfg, 'xUnit', fw),
+      w,
+      fw
+    );
+    const top = edgeFromAnchor(
+      l.anchorV,
+      toPxBasis(l.y, cfg, 'yUnit', fh),
+      h,
+      fh
+    );
+    const cx = left + w / 2;
+    const cy = top + h / 2;
+    const r = (l.rotation * Math.PI) / 180;
+    const c = Math.abs(Math.cos(r));
+    const sn = Math.abs(Math.sin(r));
+    const hw = (w / 2) * c + (h / 2) * sn;
+    const hh = (w / 2) * sn + (h / 2) * c;
+    x.push(cx - hw, cx, cx + hw);
+    y.push(cy - hh, cy, cy + hh);
+  }
+  return { x, y };
+}
+
+/** {@link siblingSnapTargets} for a layer right now: the live replica, with
+ *  clip and graph overrides applied and hidden layers (or ones in a hidden
+ *  group) left out, as they are drawn. */
+function siblingSnapTargetsNow(
+  layer: ComposeLayerRecord,
+  fw: number,
+  fh: number
+): SnapTargets {
+  const all = effectiveLayersNow(composeLayersNow());
+  const byId = new Map(all.map((l) => [l.id, l]));
+  return siblingSnapTargets(layer, all, fw, fh, (l) => layerShownNow(l, byId));
+}
+
 /** Snap a proposed move (in the layer's stored units) so the layer's left /
  *  centre / right and top / centre / bottom pull onto the parent box's edges +
  *  centre when within `thresh` (canonical px). `fw`/`fh` are the parent box size
@@ -61,7 +136,8 @@ export function snapLayerMove(
   >,
   fw: number,
   fh: number,
-  thresh: number
+  thresh: number,
+  extra: SnapTargets = { x: [], y: [] }
 ): { x: number; y: number; vx: number[]; hy: number[] } {
   if (fw <= 0 || fh <= 0) return { x: xVal, y: yVal, vx: [], hy: [] };
   const cfg = layer.config;
@@ -76,7 +152,7 @@ export function snapLayerMove(
   const left = edgeFromAnchor(layer.anchorH, xPx, wPx, fw);
   const sX = bestSnap(
     [left, left + wPx / 2, left + wPx],
-    [0, fw / 2, fw],
+    [0, fw / 2, fw, ...extra.x],
     thresh
   );
   if (sX) {
@@ -88,7 +164,11 @@ export function snapLayerMove(
 
   let yPx = toPxBasis(yVal, cfg, 'yUnit', fh);
   const top = edgeFromAnchor(layer.anchorV, yPx, hPx, fh);
-  const sY = bestSnap([top, top + hPx / 2, top + hPx], [0, fh / 2, fh], thresh);
+  const sY = bestSnap(
+    [top, top + hPx / 2, top + hPx],
+    [0, fh / 2, fh, ...extra.y],
+    thresh
+  );
   if (sY) {
     const newTop = top + sY.delta;
     yPx = anchorFromEdge(layer.anchorV, newTop, hPx, fh);
@@ -109,7 +189,8 @@ export function snapResizeBox(
   moving: { e: boolean; w: boolean; n: boolean; s: boolean },
   fw: number,
   fh: number,
-  thresh: number
+  thresh: number,
+  extra: SnapTargets = { x: [], y: [] }
 ): {
   left: number;
   right: number;
@@ -121,8 +202,8 @@ export function snapResizeBox(
   let { left, right, top, bottom } = box;
   const vx: number[] = [];
   const hy: number[] = [];
-  const xTargets = [0, fw / 2, fw];
-  const yTargets = [0, fh / 2, fh];
+  const xTargets = [0, fw / 2, fw, ...extra.x];
+  const yTargets = [0, fh / 2, fh, ...extra.y];
 
   if (moving.e) {
     const s = bestSnap([right], xTargets, thresh);
@@ -240,6 +321,8 @@ export function startDrag(
   const sinP = Math.sin(pa);
   const scale = frame?.scale ?? 1;
   let last: Partial<ComposeLayerRecord> | null = null;
+  // The other layers stay put during the drag: their lines once, at the start.
+  const targets = siblingSnapTargetsNow(layer, fw, fh);
 
   const move = (ev: PointerEvent) => {
     const dxs = (ev.clientX - start.x) / scale;
@@ -250,11 +333,19 @@ export function startDrag(
     const yVal = start.ly + deltaInUnit(dy * sy, layer.config, 'yUnit', fh);
 
     // Snap the layer's edges/centre to the parent box's edges/centre (the
-    // viewport, for a top-level layer). Off when the toggle is disabled or Alt
-    // is held.
+    // viewport, for a top-level layer) and to the layers next to it. Off when
+    // the toggle is disabled or Alt is held.
     const snapOn = useEditorStore.getState().composeSnapEnabled && !ev.altKey;
     const snapped = snapOn
-      ? snapLayerMove(xVal, yVal, layer, fw, fh, SNAP_SCREEN_PX / (scale || 1))
+      ? snapLayerMove(
+          xVal,
+          yVal,
+          layer,
+          fw,
+          fh,
+          SNAP_SCREEN_PX / (scale || 1),
+          targets
+        )
       : { x: xVal, y: yVal, vx: [], hy: [] };
     setSnapGuides({ vx: snapped.vx, hy: snapped.hy });
 
@@ -387,6 +478,7 @@ export function startResize(
   const startHpx = toPxBasis(start.h, layer.config, 'heightUnit', fh);
   const startXpx = toPxBasis(start.lx, layer.config, 'xUnit', fw);
   const startYpx = toPxBasis(start.ly, layer.config, 'yUnit', fh);
+  const targets = siblingSnapTargetsNow(layer, fw, fh);
 
   const move = (ev: PointerEvent) => {
     const dxs = (ev.clientX - start.x) / scale;
@@ -420,8 +512,8 @@ export function startResize(
       if (touchesSouth) box.bottom = Math.max(box.top, box.bottom + dys);
       else if (touchesNorth) box.top = Math.min(box.bottom, box.top + dys);
 
-      // Snap the moving edge(s) to the parent box's edges + centre. Off when
-      // the toggle is disabled or Alt held.
+      // Snap the moving edge(s) to the parent box's edges + centre and the
+      // layers next to it. Off when the toggle is disabled or Alt held.
       if (!ev.altKey && useEditorStore.getState().composeSnapEnabled) {
         const snapped = snapResizeBox(
           box,
@@ -433,7 +525,8 @@ export function startResize(
           },
           fw,
           fh,
-          SNAP_SCREEN_PX / (scale || 1)
+          SNAP_SCREEN_PX / (scale || 1),
+          targets
         );
         guides = { vx: snapped.vx, hy: snapped.hy };
         box = snapped;

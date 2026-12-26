@@ -158,7 +158,10 @@ sie an der Mitte und den Kanten ihres übergeordneten Elements ein (bei einer Eb
 der obersten Ebene die gesamte Leinwand): Die Kanten und die Mitte der Ebene — oder
 die Kante, deren Größe du änderst — ziehen sich zu den Kanten und der Mitte des
 übergeordneten Elements, und eine rosa Hilfslinie zeigt jede aktive Einrastung.
-Halte beim Ziehen **Alt** gedrückt, um frei ohne Einrasten zu verschieben, oder
+Sie rastet auch an den anderen Ebenen auf derselben Stufe ein (in derselben
+Gruppe oder an den anderen Ebenen der obersten Stufe): Deren Kanten und Mitten
+richten sich mit deinen aus. Ausgeblendete Ebenen zählen nicht; eine gedrehte
+Ebene zählt mit dem Rahmen um sie herum. Halte beim Ziehen **Alt** gedrückt, um frei ohne Einrasten zu verschieben, oder
 schalte das Einrasten mit der Magnet-Schaltfläche in der Compose-Symbolleiste
 (oben rechts) ganz aus.
 

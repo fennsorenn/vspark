@@ -139,7 +139,10 @@ numbers change.
 When you drag **or resize** a layer in the preview it **snaps** to the centre and
 edges of its parent (the whole canvas, for a top-level layer): the layer's own
 edges and centre — or the edge you're resizing — pull onto the parent's edges and
-centre, and a pink guide line shows each active snap. Hold **Alt** while dragging
+centre, and a pink guide line shows each active snap. It also snaps to the other
+layers at the same level (in the same group, or other top-level layers): their
+edges and centres line up with yours. Hidden layers don't count; a rotated layer
+counts by the box around it. Hold **Alt** while dragging
 to move freely without snapping, or toggle snapping off entirely with the magnet
 button in the compose toolbar (top-right).
 
