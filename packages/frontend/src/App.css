@@ -10,6 +10,12 @@ html, body, #root {
   overflow: hidden;
 }
 
+/* One UI font everywhere, so text without its own font never falls back
+   to the browser's serif default. */
+body {
+  font-family: system-ui, sans-serif;
+}
+
 .app {
   width: 100%;
   height: 100%;
