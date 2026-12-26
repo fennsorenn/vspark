@@ -28,12 +28,14 @@ diese folgen ihrem übergeordneten Knoten: Bewegst oder drehst du den
 übergeordneten Knoten, kommt alles darunter mit. So befestigst du eine Requisite
 an einer Hand oder bewegst ein ganzes Set auf einmal.
 
-Du kannst die Szenenliste per Ziehen umordnen. Lässt du einen Knoten **auf**
-einem anderen Knoten (oder irgendwo zwischen dessen Unterknoten) fallen, wird er
-zu dessen Unterknoten; lässt du ihn **zwischen** zwei Zeilen — oder ganz oben
-oder unten in einer Ebene — fallen, wird er dort als Geschwisterknoten platziert.
-Eine blaue Linie zeigt die Zielposition; eine hervorgehobene Zeile bedeutet, dass
-er darin verschachtelt wird. Du kannst einen Knoten auf eine **andere Szene** (ihre
+Du kannst die Szenenliste per Ziehen umordnen. Lässt du einen Knoten auf der
+**Mitte** eines anderen Knotens (oder irgendwo zwischen dessen Unterknoten) fallen,
+wird er zu dessen Unterknoten; eine hervorgehobene Zeile zeigt, dass er darin
+verschachtelt wird. Lässt du ihn am **oberen oder unteren Rand** einer Zeile
+fallen — das zeigt eine grüne Linie —, wandert er auf die Ebene dieser Zeile, in
+dieselbe Gruppe. Die Liste hat keine eigene Reihenfolge: Der Knoten kommt auf
+diese Ebene, bleibt aber nicht genau an der Stelle zwischen den beiden Zeilen.
+Du kannst einen Knoten auf eine **andere Szene** (ihre
 Zeile oder ihre Knotenliste) ziehen, um ihn dorthin zu verschieben. Halte beim
 Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens eine
 **Kopie** abzulegen — die Kopie umfasst den gesamten Unterbaum des Knotens, seine
@@ -68,8 +70,8 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
   behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
   Widgets bleiben, wo sie sind.
 - **Ziehe** einen der ausgewählten Knoten auf einen anderen Knoten, um alle
-  zu dessen Unterknoten zu machen, oder zwischen zwei Zeilen, um alle auf
-  diese Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
+  zu dessen Unterknoten zu machen, oder auf den Rand einer Zeile, um alle auf
+  deren Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
   in einem Schritt rückgängig.
 - **Kopiere** mehrere Knoten auf einmal: mit **Strg+C**, mit **N Knoten
   kopieren** im Rechtsklick-Menü oder durch Ziehen mit gedrückter
