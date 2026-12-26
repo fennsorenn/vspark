@@ -40,7 +40,13 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 /** Small consumer that triggers confirm() and shows the resolved value. */
-function ConfirmConsumer({ message }: { message: string }) {
+function ConfirmConsumer({
+  message,
+  danger,
+}: {
+  message: string;
+  danger?: boolean;
+}) {
   const confirm = useConfirm();
   const [result, setResult] = useState<boolean | null>(null);
 
@@ -48,7 +54,7 @@ function ConfirmConsumer({ message }: { message: string }) {
     <>
       <button
         onClick={async () => {
-          const v = await confirm({ message });
+          const v = await confirm({ message, danger });
           setResult(v);
         }}
       >
@@ -147,6 +153,92 @@ describe('DialogProvider + useConfirm', () => {
     await waitFor(() => {
       expect(screen.queryByText('Nope?')).toBeFalsy();
     });
+  });
+});
+
+describe('DialogProvider keyboard safety (U8)', () => {
+  it('marks the dialog as a modal alertdialog labelled by its message', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(
+      <DialogProvider>
+        <ConfirmConsumer message="Delete it?" danger />
+      </DialogProvider>
+    );
+    await user.click(within(container).getByRole('button', { name: 'open dialog' }));
+    const dlg = screen.getByRole('alertdialog');
+    expect(dlg.getAttribute('aria-modal')).toBe('true');
+    expect(dlg.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('focuses Cancel in a danger confirm, so Enter cancels', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(
+      <DialogProvider>
+        <ConfirmConsumer message="Delete it?" danger />
+      </DialogProvider>
+    );
+    await user.click(within(container).getByRole('button', { name: 'open dialog' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /cancel/i })
+    );
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(screen.getByTestId('result').textContent).toBe('false');
+    });
+  });
+
+  it('focuses the confirm button in a non-danger confirm', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(
+      <DialogProvider>
+        <ConfirmConsumer message="Continue?" />
+      </DialogProvider>
+    );
+    await user.click(within(container).getByRole('button', { name: 'open dialog' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: /ok/i })
+    );
+  });
+
+  it('keeps Tab inside the dialog', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(
+      <DialogProvider>
+        <ConfirmConsumer message="Delete it?" danger />
+      </DialogProvider>
+    );
+    await user.click(within(container).getByRole('button', { name: 'open dialog' }));
+    const dlg = screen.getByRole('alertdialog');
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      expect(dlg.contains(document.activeElement)).toBe(true);
+    }
+  });
+
+  it('pauses page keyboard shortcuts while open, and Escape cancels', async () => {
+    const pageKeys: string[] = [];
+    const onKey = (e: KeyboardEvent) => pageKeys.push(e.key);
+    document.addEventListener('keydown', onKey);
+    try {
+      const user = userEvent.setup();
+      const { container } = renderWithProviders(
+        <DialogProvider>
+          <ConfirmConsumer message="Delete it?" danger />
+        </DialogProvider>
+      );
+      await user.click(within(container).getByRole('button', { name: 'open dialog' }));
+      pageKeys.length = 0;
+      await user.keyboard('{Delete}');
+      await user.keyboard('{Control>}z{/Control}');
+      expect(pageKeys).toEqual([]);
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.getByTestId('result').textContent).toBe('false');
+      });
+      expect(pageKeys).toEqual([]);
+    } finally {
+      document.removeEventListener('keydown', onKey);
+    }
   });
 });
 

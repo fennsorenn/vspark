@@ -3,11 +3,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEscapeKey } from '../hooks/useEscapeKey';
 
 /**
  * App-wide styled replacements for the jarring native `window.confirm` /
@@ -19,7 +19,16 @@ import { useEscapeKey } from '../hooks/useEscapeKey';
  *
  * A single dialog is shown at a time; the provider is mounted once near the app
  * root so every page/editor surface shares it.
+ *
+ * While a dialog is open it is modal for the keyboard too: Tab stays inside it,
+ * Escape cancels only the dialog, and no key reaches the page behind it, so
+ * editor shortcuts (Delete, Ctrl+Z, …) are paused. A `danger` confirm (or a
+ * choice list with a danger choice) focuses Cancel, so a stray Enter does not
+ * run the destructive action.
  */
+
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface ConfirmOptions {
   title?: string;
@@ -92,27 +101,35 @@ export function useChoose() {
 
 export function DialogProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<DialogState>(null);
+  // Each dialog gets a fresh host (focus, prompt value), even when one opens
+  // in the same render that closes the previous one.
+  const [hostKey, setHostKey] = useState(0);
+
+  const open = useCallback((next: NonNullable<DialogState>) => {
+    setHostKey((k) => k + 1);
+    setState(next);
+  }, []);
 
   const confirm = useCallback(
     (opts: ConfirmOptions) =>
       new Promise<boolean>((resolve) =>
-        setState({ kind: 'confirm', opts, resolve })
+        open({ kind: 'confirm', opts, resolve })
       ),
-    []
+    [open]
   );
   const prompt = useCallback(
     (opts: PromptOptions) =>
       new Promise<string | null>((resolve) =>
-        setState({ kind: 'prompt', opts, resolve })
+        open({ kind: 'prompt', opts, resolve })
       ),
-    []
+    [open]
   );
   const choose = useCallback(
     (opts: ChooseOptions) =>
       new Promise<string | null>((resolve) =>
-        setState({ kind: 'choose', opts, resolve })
+        open({ kind: 'choose', opts, resolve })
       ),
-    []
+    [open]
   );
 
   const close = useCallback((value: boolean | string | null) => {
@@ -125,7 +142,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
   return (
     <DialogContext.Provider value={{ confirm, prompt, choose }}>
       {children}
-      {state && <DialogHost state={state} onClose={close} />}
+      {state && <DialogHost key={hostKey} state={state} onClose={close} />}
     </DialogContext.Provider>
   );
 }
@@ -145,21 +162,84 @@ function DialogHost({
     isPrompt ? ((opts as PromptOptions).defaultValue ?? '') : ''
   );
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const messageId = useId();
 
   const cancel = () => onClose(isPrompt || isChoose ? null : false);
   const accept = () => onClose(isPrompt ? value : true);
 
-  // Esc cancels; backdrop click cancels too.
-  useEscapeKey(cancel);
+  const danger = state.kind === 'confirm' && state.opts.danger;
+  const chooseHasDanger =
+    isChoose && (opts as ChooseOptions).choices.some((c) => c.danger);
+  // Destructive dialogs start on Cancel so Enter does not confirm them.
+  const focusCancel = danger || chooseHasDanger;
+
+  // Keyboard modality, in the capture phase so it runs before page listeners:
+  // Esc cancels (and stops there, so an underlying panel does not close too),
+  // Tab wraps inside the dialog, and keys aimed outside it are swallowed.
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cancelRef.current();
+        return;
+      }
+      const inside = panel.contains(e.target as Node);
+      if (e.key === 'Tab') {
+        const items = Array.from(
+          panel.querySelectorAll<HTMLElement>(FOCUSABLE)
+        );
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (!inside || (e.shiftKey && active === first)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      if (!inside) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  // Give focus back to whatever had it when the dialog closes.
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
 
   useEffect(() => {
     if (isPrompt) {
       inputRef.current?.focus();
       inputRef.current?.select();
+      return;
     }
-  }, [isPrompt]);
-
-  const danger = state.kind === 'confirm' && state.opts.danger;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const target = focusCancel
+      ? panel.querySelector<HTMLElement>('.vs-dialog-cancel')
+      : panel.querySelector<HTMLElement>(
+          isChoose ? '.vs-dialog-choices button' : '.vs-dialog-confirm'
+        );
+    target?.focus();
+  }, [isPrompt, isChoose, focusCancel]);
   const confirmLabel =
     (state.kind === 'confirm' || state.kind === 'prompt'
       ? state.opts.confirmLabel
@@ -183,6 +263,14 @@ function DialogHost({
       }}
     >
       <div
+        ref={panelRef}
+        role={state.kind === 'prompt' ? 'dialog' : 'alertdialog'}
+        aria-modal="true"
+        aria-labelledby={opts.title ? titleId : undefined}
+        aria-describedby={opts.message ? messageId : undefined}
+        // Keys pressed inside the dialog stop here, so document-level editor
+        // shortcuts (e.g. Delete on a focused button) never see them.
+        onKeyDown={(e) => e.stopPropagation()}
         style={{
           background: '#1e1e1e',
           border: '1px solid #333',
@@ -194,12 +282,16 @@ function DialogHost({
         }}
       >
         {opts.title && (
-          <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 10 }}>
+          <div
+            id={titleId}
+            style={{ fontWeight: 600, fontSize: 15, marginBottom: 10 }}
+          >
             {opts.title}
           </div>
         )}
         {opts.message && (
           <div
+            id={messageId}
             style={{
               fontSize: 13,
               lineHeight: 1.5,
@@ -296,7 +388,6 @@ function DialogHost({
             <button
               className="vs-dialog-confirm"
               onClick={accept}
-              autoFocus={!isPrompt}
               style={{
                 background: danger ? '#7a2a2a' : '#2563eb',
                 color: danger ? '#f88' : '#fff',
