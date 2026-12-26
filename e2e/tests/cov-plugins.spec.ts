@@ -46,8 +46,10 @@ test('Plugins window lists the running dev plugin and edits registries', async (
   await page.locator('.vs-dialog-confirm').click();
   await expect(win.locator('.vs-plugins-registry-trusted').first()).toBeChecked();
   await win.locator('.vs-plugins-registry-remove').last().click();
+  await page.locator('.vs-dialog-confirm').click();
   await expect(win.locator('.vs-plugins-registry')).toHaveCount(1);
   await win.locator('.vs-plugins-registry-reset').click();
+  await page.locator('.vs-dialog-confirm').click();
   await expect(win.locator('.vs-plugins-registry').first()).toContainText('raw.githubusercontent.com');
   await page.locator('.vs-settings-close').click();
   await expect(page.locator('.vs-settings-window')).toHaveCount(0);
