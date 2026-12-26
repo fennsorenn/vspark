@@ -37,5 +37,11 @@
     "kinds": "Kinds",
     "pickKind": "Click a kind to edit its settings for all of them.",
     "editingKind": "Changes here go to all {{count}} × {{kind}}."
+  },
+  "shortcuts": {
+    "copy": "Ctrl+C",
+    "duplicate": "Ctrl+D",
+    "paste": "Ctrl+V",
+    "delete": "Del"
   }
 }

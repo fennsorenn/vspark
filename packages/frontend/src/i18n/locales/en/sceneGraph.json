@@ -128,9 +128,9 @@
     "notConnected": "Not connected"
   },
   "context": {
-    "addChild": "Add Child",
+    "addChild": "Add child",
     "addNode": "Add node",
-    "moveInto": "Move Into",
+    "moveInto": "Move into",
     "unparent": "Unparent",
     "copyNode": "Copy node",
     "pasteNodeAsChild": "Paste node as child",

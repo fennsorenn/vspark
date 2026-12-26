@@ -37,5 +37,11 @@
     "kinds": "Arten",
     "pickKind": "Klicke auf eine Art, um ihre Einstellungen für alle zu bearbeiten.",
     "editingKind": "Änderungen hier gelten für alle {{count}} × {{kind}}."
+  },
+  "shortcuts": {
+    "copy": "Strg+C",
+    "duplicate": "Strg+D",
+    "paste": "Strg+V",
+    "delete": "Entf"
   }
 }

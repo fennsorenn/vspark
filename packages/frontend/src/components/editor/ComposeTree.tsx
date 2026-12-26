@@ -492,17 +492,20 @@ function LayerRow({
         {
           kind: 'item',
           label: t('tree.multi.ctxCopy', { count: current.length }),
+          shortcut: t('common:shortcuts.copy'),
           onClick: () => void handleCopyLayers(current),
         },
         {
           kind: 'item',
           label: t('tree.multi.ctxDuplicate', { count: current.length }),
+          shortcut: t('common:shortcuts.duplicate'),
           onClick: () => void duplicateElements('compose_layer', current),
         },
         { kind: 'divider' },
         {
           kind: 'item',
           label: t('tree.multi.ctxDelete', { count: current.length }),
+          shortcut: t('common:shortcuts.delete'),
           onClick: () => void deleteComposeLayers(current),
           danger: true,
         },
@@ -513,11 +516,13 @@ function LayerRow({
       {
         kind: 'item',
         label: t('tree.ctx.copyLayer'),
+        shortcut: t('common:shortcuts.copy'),
         onClick: () => void handleCopyLayer(),
       },
       {
         kind: 'item',
         label: t('tree.ctx.duplicateLayer'),
+        shortcut: t('common:shortcuts.duplicate'),
         onClick: () => void duplicateElements('compose_layer', [layer.id]),
       },
     ];
@@ -589,6 +594,7 @@ function LayerRow({
       {
         kind: 'item',
         label: t('tree.ctx.delete'),
+        shortcut: t('common:shortcuts.delete'),
         onClick: () => void handleDelete(),
         danger: true,
       }
