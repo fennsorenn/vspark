@@ -80,7 +80,8 @@
     "allRequired": "All fields are required.",
     "createFailed": "Failed to create app credential",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "copyRedirect": "Copy the redirect URL"
   },
   "registerSe": {
     "title": "Add StreamElements Account",

@@ -80,7 +80,8 @@
     "allRequired": "Alle Felder sind Pflichtfelder.",
     "createFailed": "App-Zugangsdaten konnten nicht erstellt werden",
     "cancel": "Abbrechen",
-    "save": "Speichern"
+    "save": "Speichern",
+    "copyRedirect": "Weiterleitungs-URL kopieren"
   },
   "registerSe": {
     "title": "StreamElements-Konto hinzufügen",

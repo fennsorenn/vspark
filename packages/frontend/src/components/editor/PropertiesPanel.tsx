@@ -80,6 +80,7 @@ import {
   previewNodeTransform,
 } from '../../mesh/writes';
 import { commitNodePatch, commitNodePath } from '../../mesh/multiEdit';
+import { CopyButton } from '../CopyButton';
 import { MultiSelectionProperties } from './MultiSelectionProperties';
 import { MixedMark } from './mixedValues';
 import { LiveMark } from './liveMark';
@@ -8802,9 +8803,10 @@ export function PropertiesPanel({
                       cursor: 'default',
                     }}
                   />
-                  <button
+                  <CopyButton
+                    className="vs-camera-viewer-copy"
+                    text={url}
                     title={t('camera.viewerCopy')}
-                    onClick={() => navigator.clipboard.writeText(url)}
                     style={{
                       background: '#2a2a2a',
                       border: '1px solid #3a3a3a',
@@ -8815,9 +8817,7 @@ export function PropertiesPanel({
                       fontSize: 14,
                       flexShrink: 0,
                     }}
-                  >
-                    ⎘
-                  </button>
+                  />
                   <a
                     href={url}
                     target="_blank"

@@ -13,6 +13,7 @@
  * Future Features → Multi-user usage.
  */
 import { useEffect, useState } from 'react';
+import { CopyButton } from '../CopyButton';
 import { PluginAccountsSection } from './PluginAccountsSection';
 import { Circle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
@@ -909,7 +910,22 @@ function RegisterAppDialog({
             {t('registerApp.instructions.step2Set')}{' '}
             <strong>{t('registerApp.instructions.step2Field')}</strong>{' '}
             {t('registerApp.instructions.step2To')}{' '}
-            <code style={codeStyle}>{redirectUri}</code>
+            <code style={codeStyle}>{redirectUri}</code>{' '}
+            <CopyButton
+              className="vs-twitch-redirect-copy"
+              text={redirectUri}
+              label={t('common:actions.copy')}
+              title={t('registerApp.copyRedirect')}
+              style={{
+                background: '#2a2a2a',
+                border: '1px solid #3a3a3a',
+                color: '#ccc',
+                borderRadius: 4,
+                padding: '1px 8px',
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            />
           </li>
           <li>
             {t('registerApp.instructions.step3Choose')}{' '}
