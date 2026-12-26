@@ -15,7 +15,7 @@
     "emptyHasApp": "No accounts connected yet. Click + Twitch to authenticate, or + StreamElements to paste a JWT.",
     "emptyGeneral": "No accounts connected yet.",
     "default": "default",
-    "defaultTitle": "Default account — overlive nodes with no account picked fall back to this one",
+    "defaultTitle": "Default account — Logic nodes and Actions with no account picked use this one",
     "reconnect": "Reconnect",
     "removeTitle": "Remove account"
   },
@@ -25,7 +25,7 @@
     "reconnecting": "Reconnecting…",
     "disconnected": "Disconnected",
     "error": "Error",
-    "needs_reauth": "Needs Reauth"
+    "needs_reauth": "Sign in again"
   },
   "footer": "Credentials are stored locally in your project database.",
   "alerts": {
@@ -84,11 +84,11 @@
   },
   "registerSe": {
     "title": "Add StreamElements Account",
-    "hint": "Get your JWT and channel ID from",
+    "hint": "The JWT token is the long secret key on your StreamElements channel page. Find it and your channel ID at",
     "hintLink": "streamelements.com/dashboard/account/channels",
     "fields": {
       "label": "Label",
-      "jwt": "JWT",
+      "jwt": "JWT token",
       "channelId": "Channel ID"
     },
     "allRequired": "All fields are required.",
@@ -163,5 +163,13 @@
     "noAccountYet": "No account yet.",
     "defaultAccount": "Default account",
     "missingAccount": "(removed account)"
+  },
+  "reasons": {
+    "token_expired": "The sign-in has expired — click Reconnect.",
+    "token_revoked": "The sign-in was revoked — click Reconnect to sign in again.",
+    "scope_missing": "The account is missing a permission vspark needs — click Reconnect and allow everything.",
+    "network": "Cannot reach the service — check your internet connection.",
+    "subscription_failed": "Some events could not be subscribed to; others still arrive.",
+    "unknown": "Something went wrong with this connection."
   }
 }
