@@ -46,8 +46,7 @@
   },
   "page": {
     "pageLabel": "vspark · media input",
-    "loading": "Loading…",
-    "loadError": "Failed to load project: {{message}}"
+    "loading": "Loading…"
   },
   "fileDrop": {
     "dropPrompt": "Drop .vrm / .glb files here",

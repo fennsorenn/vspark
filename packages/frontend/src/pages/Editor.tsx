@@ -29,7 +29,8 @@ import {
 import { usePrompt } from '../components/DialogProvider';
 import { startMeshProjection } from '../sync/meshProjection';
 import { TopBar } from '../components/editor/TopBar';
-import { useProjectDoc } from '../mesh/projects';
+import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
+import { NotFound } from '../components/NotFound';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
@@ -273,6 +274,10 @@ export function Editor() {
   useEffect(() => {
     if (projectDoc) setProject(projectDoc.id, projectDoc.name);
   }, [projectDoc?.id, projectDoc?.name, setProject]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A stale bookmark, or a project deleted in another tab.
+  const projectsLoaded = useProjectsLoaded();
+  if (projectsLoaded && !projectDoc) return <NotFound what="project" />;
 
   return (
     <div

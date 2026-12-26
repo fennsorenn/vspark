@@ -6,10 +6,11 @@
  * on or off is not an edit inside the project, and the tab's undo stack spans
  * pages — Ctrl+Z in an editor must not delete the project it was opened from.
  */
+import { useSyncExternalStore } from 'react';
 import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
 import { randomUUID } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
-import { getMeshHandles } from './peer';
+import { getMeshHandles, onProjectsLoaded, projectsLoaded } from './peer';
 import { actionLabel, reportRejected, watch } from './writeFeedback';
 
 export interface ProjectDoc {
@@ -40,6 +41,12 @@ export function useProjectDoc(
   id: string | null | undefined
 ): ProjectDoc | undefined {
   return useMeshDoc(useCollection<ProjectDoc>('project'), id ?? '');
+}
+
+/** True once this tab has the server's project list, so a project that is
+ *  not in it does not exist (rather than not having arrived yet). */
+export function useProjectsLoaded(): boolean {
+  return useSyncExternalStore(onProjectsLoaded, projectsLoaded);
 }
 
 /** Create a project; resolves with it once the backend accepted it, throws

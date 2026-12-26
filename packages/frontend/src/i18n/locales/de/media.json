@@ -46,8 +46,7 @@
   },
   "page": {
     "pageLabel": "vspark · Medieneingabe",
-    "loading": "Wird geladen…",
-    "loadError": "Projekt konnte nicht geladen werden: {{message}}"
+    "loading": "Wird geladen…"
   },
   "fileDrop": {
     "dropPrompt": "VRM- / GLB-Dateien hier ablegen",

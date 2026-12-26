@@ -37,5 +37,11 @@
     "kinds": "Arten",
     "pickKind": "Klicke auf eine Art, um ihre Einstellungen für alle zu bearbeiten.",
     "editingKind": "Änderungen hier gelten für alle {{count}} × {{kind}}."
+  },
+  "notFound": {
+    "title": "Nicht gefunden",
+    "project": "Dieses Projekt gibt es nicht (mehr). Vielleicht wurde es gelöscht.",
+    "page": "Unter dieser Adresse gibt es keine Seite.",
+    "home": "Zurück zu den Projekten"
   }
 }

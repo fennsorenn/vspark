@@ -5,6 +5,8 @@ import { MediaInputWindow } from '../components/MediaInputWindow';
 import { useEditorStore } from '../store/editorStore';
 import { HelpButton } from '../help/HelpButton';
 import { useScenes } from '../mesh/nodes';
+import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
+import { NotFound } from '../components/NotFound';
 
 /**
  * Standalone page for the Media Input window — can be opened in a separate tab
@@ -27,8 +29,9 @@ export function MediaInputPage() {
   useEffect(() => {
     if (firstSceneId) setActiveScene(firstSceneId);
   }, [firstSceneId, setActiveScene]);
-  const ready = !!projectId;
-  const error: string | null = null;
+  const projectDoc = useProjectDoc(projectId);
+  const projectsLoaded = useProjectsLoaded();
+  const ready = !!projectId && !!projectDoc;
 
   const style: React.CSSProperties = {
     background: '#111',
@@ -41,14 +44,7 @@ export function MediaInputPage() {
     color: '#ccc',
   };
 
-  if (error)
-    return (
-      <div style={style}>
-        <div style={{ color: '#f87171', padding: 24 }}>
-          {t('page.loadError', { message: error })}
-        </div>
-      </div>
-    );
+  if (projectsLoaded && !projectDoc) return <NotFound what="project" />;
 
   if (!ready)
     return (

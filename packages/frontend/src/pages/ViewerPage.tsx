@@ -26,7 +26,8 @@ import {
   useSceneNodes,
   useScenes,
 } from '../mesh/nodes';
-import { useProjectDoc } from '../mesh/projects';
+import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
+import { NotFound } from '../components/NotFound';
 import { useAssets } from '../mesh/assets';
 
 /** The output page (OBS window / browser source): rendering may take more of
@@ -136,6 +137,10 @@ function ViewerContent() {
     selectComposeScene,
     setActiveScene,
   ]);
+
+  // A stale browser-source URL, or a deleted project.
+  const projectsLoaded = useProjectsLoaded();
+  if (projectsLoaded && !projectDoc) return <NotFound what="project" />;
 
   // ── Compose-scene mode: stream a whole compose scene (its layer stack,
   //    including camera_view 3D). The broadcast IS the compose output. ──
