@@ -1,6 +1,30 @@
 {
   "canvas": {
-    "connectionRefused": "Connection refused: {{reason}}"
+    "connectionRefused": "Can’t connect: {{reason}}",
+    "dismiss": "Dismiss",
+    "refused": {
+      "mismatch": "this output sends {{from}}, but this input expects {{to}}.",
+      "downstream": "the new value would not fit a wire further along this chain.",
+      "other": "these two ports can’t be wired together."
+    },
+    "type": {
+      "Float": "a number",
+      "Bool": "a yes/no value",
+      "String": "text",
+      "Trigger": "a trigger (a moment, no value)",
+      "SceneNode": "a scene node",
+      "ComposeLayer": "a compose layer",
+      "SceneEntity": "a node or layer",
+      "BoneRotations": "bone rotations",
+      "Blendshapes": "expression weights",
+      "ArkitBlendshapes": "face-tracking weights",
+      "PoseFrame": "a pose",
+      "Quaternion": "a rotation",
+      "event": "a moment carrying {{payload}}",
+      "list": "a list of {{element}}",
+      "record": "a group of fields",
+      "any": "anything"
+    }
   },
   "nodeCard": {
     "never": "never",

@@ -31,6 +31,7 @@ import type {
   GraphEdgeDescriptor,
 } from '@vspark/shared/signal';
 import { InferGraph } from '@vspark/shared/inference';
+import { refusalText } from './connectRefusal';
 import { inferForKind } from '@vspark/shared/infer_nodes';
 import {
   transportOf,
@@ -418,7 +419,10 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
     undefined
   );
   // Transient banner shown when a drag connection is refused by type inference.
-  const [rejectMsg, setRejectMsg] = useState<string | null>(null);
+  const [rejectMsg, setRejectMsg] = useState<{
+    text: string;
+    raw: string;
+  } | null>(null);
 
   const writableRef = useRef(false);
   // The rendered descriptor, for the change handlers: React Flow hands back ids
@@ -447,21 +451,23 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
   );
   descriptorRef.current = descriptor;
 
-  // Show + auto-dismiss the connection-rejected banner (fired by handleConnect).
+  // Show the connection-rejected banner (fired by handleConnect). It stays
+  // until the next action on the canvas (a press anywhere on it, or its ×):
+  // a reason that vanishes while being read teaches nothing.
   useEffect(() => {
     const onReject = (e: Event) => {
-      const reason = (e as CustomEvent<{ reason: string }>).detail?.reason;
-      if (reason) setRejectMsg(reason);
+      const detail = (e as CustomEvent<{ reason: string; text?: string }>)
+        .detail;
+      if (detail?.reason)
+        setRejectMsg({
+          text: detail.text ?? detail.reason,
+          raw: detail.reason,
+        });
     };
     window.addEventListener('vspark:graph-connect-rejected', onReject);
     return () =>
       window.removeEventListener('vspark:graph-connect-rejected', onReject);
   }, []);
-  useEffect(() => {
-    if (!rejectMsg) return;
-    const t = setTimeout(() => setRejectMsg(null), 3500);
-    return () => clearTimeout(t);
-  }, [rejectMsg]);
 
   // A logic graph is READ FROM THE REPLICA, which the mesh keeps current:
   // another tab's edit — a moved node, a new edge — lands here without a
@@ -718,7 +724,15 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
           // Surface the reason; reject the drop (no descriptor mutation).
           window.dispatchEvent(
             new CustomEvent('vspark:graph-connect-rejected', {
-              detail: { reason: res.reason },
+              detail: {
+                reason: res.reason,
+                text: refusalText(
+                  mirror.outputType(conn.source, fromPort),
+                  mirror.inputType(conn.target, toPort),
+                  res.reason,
+                  t
+                ),
+              },
             })
           );
           console.warn(`[SignalGraphCanvas] connection refused: ${res.reason}`);
@@ -748,7 +762,7 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       // re-drawing the same connection writes the same path.
       commitGraphEdge(graphId, edge);
     },
-    [graphId, mirror]
+    [graphId, mirror, t]
   );
 
   /**
@@ -982,6 +996,9 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       onDragOver={handleDragOver}
       onDrop={handleDrop}
       onMouseEnter={() => wrapperRef.current?.focus()}
+      // The next press on the canvas is the next action: the refusal banner
+      // has been seen by then.
+      onPointerDownCapture={() => setRejectMsg(null)}
     >
       <div
         style={{
@@ -995,6 +1012,9 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
       </div>
       {rejectMsg && (
         <div
+          className="vs-graph-connect-refused"
+          role="alert"
+          title={rejectMsg.raw}
           style={{
             position: 'absolute',
             top: 10,
@@ -1007,16 +1027,33 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
             borderRadius: 6,
             padding: '6px 12px',
             fontSize: 12,
-            fontFamily: 'monospace',
             maxWidth: '80%',
-            pointerEvents: 'none',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 6,
           }}
         >
-          <TriangleAlert
-            size={14}
-            style={{ verticalAlign: '-2px', marginRight: 4 }}
-          />
-          {t('canvas.connectionRefused', { reason: rejectMsg })}
+          <TriangleAlert size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+          <span>
+            {t('canvas.connectionRefused', { reason: rejectMsg.text })}
+          </span>
+          <button
+            className="vs-graph-connect-refused-dismiss"
+            aria-label={t('canvas.dismiss')}
+            title={t('canvas.dismiss')}
+            onClick={() => setRejectMsg(null)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#f0b0b0',
+              cursor: 'pointer',
+              padding: 0,
+              lineHeight: 1,
+              fontSize: 14,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
       <ReactFlow
