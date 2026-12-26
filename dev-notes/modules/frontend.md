@@ -268,6 +268,12 @@ Polls mic analysis at ~30fps (33ms throttle). Reads `mic.getVisemes()` and sends
 ### `hooks/useTrackingUplink.ts`
 Wires MediaPipe camera result callback. On each frame, sends `{ kind: 'tracking_input', behaviorId, ...result }` over WS. Rate is set by MediaPipe's native output (~30fps).
 
+## Shared UI helpers
+
+- **`components/CopyButton.tsx`** — copies `text` and shows ✓ (copied) or ✕ (the browser refused) for a moment, with a matching tooltip. Props: `text`, `className` (the `vs-` handle), `label` (default ⎘), `title` (default "Copy"; give a specific one, e.g. "Copy the redirect URL", when other Copy buttons are near), `style`.
+- **`hooks/useDocumentTitle(...parts)`** — sets the browser tab title to the parts, most specific first, then the app name ("My Project — Editor — vspark"), so several vspark tabs tell apart. Home, Editor, viewer, media input, audio and docs pages call it; a new page can too.
+- **Toast action** — `pushToast(kind, message, action?)` (`store/toastStore.ts`) takes an optional `{ label, run }`; the toast shows a button that runs it and dismisses the toast. Send to 3D (`composeSendTo3D.ts`) uses it: the toast says which scene the new node went to, and "Show in 3D" switches to that scene on the Stage tab and selects the node.
+
 ## 3D Viewport — `components/editor/Viewport.tsx`
 
 React Three Fiber canvas. Responsible for the entire 3D scene.
@@ -531,6 +537,8 @@ colour inputs, with transparency.
 
 ### `signal/SignalGraphCanvas.tsx`
 Visual graph editor. Renders `SignalNodeCard` components connected by bezier edges. Node palette via `NodePalette`. Supports node drag, edge drawing, and live port value display (via `/api/signal/graphs/:id/node-states` polling).
+
+**Kind-specific input editors** (`SignalNodeCard.tsx` `StaticInput`): a few kinds get their own editor for one input instead of the typed default — the System Hotkey's `key` uses the Actions' `ShortcutRecorder` (writing the combo's inputs at once via `onChangeMany`, one undo step), Chat Rank's `minRank` a dropdown of `CHAT_RANKS` (an unknown stored value stays visible, marked). Further ones are added as `nameCtx.kind` / `port.name` branches there.
 
 **Node card warnings** (`signal/nodeWarnings.tsx`): a per-kind registry of warning hooks; `SignalNodeCard` renders warning rows only for kinds that register one. To add one, add a hook for the kind to the `WARNERS` map; it returns `NodeWarning` rows (`key` under `signalGraph` `nodeWarnings.*`, en + de, and a `help` topic/anchor for the row's `HelpButton`). A wired input is judged by the last value the node received on it. First user: Spawn Clip's looping-clip-without-timeout warning — see [spawn.md](spawn.md). Test: `packages/frontend/test/nodeWarnings.test.tsx`.
 

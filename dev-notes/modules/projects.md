@@ -80,8 +80,10 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 - **Decided** (user, 2026-12-14): project writes (create, delete, the active
   switch) are not undoable (`undo: false`) — they are not edits inside a
   project, and the tab's undo stack spans pages.
-- Home (`pages/Home.tsx`) lists, creates and deletes projects through the
-  collection; each card has an Active checkbox (`vs-project-active`).
+- Home (`pages/Home.tsx`) lists, creates, edits and deletes projects through the
+  collection; a card's edit form renames the project and changes its
+  description (`updateProject(id, { name?, description? })`, an empty name is
+  ignored, not undoable like the other project writes); each card has an Active checkbox (`vs-project-active`).
 - Editor: `components/editor/InactiveProjectBanner.tsx`
   (`vs-inactive-project-banner`, `vs-project-activate`).
 - i18n: home `card.active` / `card.inactive` / `card.activeHint`, `help.active`;

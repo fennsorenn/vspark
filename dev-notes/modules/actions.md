@@ -589,7 +589,8 @@ kickers: Trigger card (the trigger's form — `TRIGGER_FORMS` from
 (rank and per-user cooldown only when the trigger declares `rank` / provides
 `username`; cooldown; counter) → Steps (step mode select; per step block:
 *Remove step*, `StepInputs` (one `TemplateInput` per input, above the step's
-form), `StepForm`; *Add step*). Then Open graph, Reset (confirmed), delete.
+form), `StepForm`, and with more than one step ↑ / ↓ to move it (`vs-action-step-up` /
+`-down`; the reordered list is written back as the `steps` setting); *Add step*). Then Open graph, Reset (confirmed), delete.
 `useSetSetting` (exported) confirms a shape edit on a modified graph before
 committing.
 
