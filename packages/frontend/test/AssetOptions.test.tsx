@@ -1,16 +1,16 @@
 /**
  * File pickers grouped by theme (theme assets): the project's own files
- * first, then a heading per theme in theme order; suggestion lists keep the
- * order and name the theme in the label.
+ * first, then a heading per theme in theme order; file fields show a file's
+ * name (theme files name their theme) and commit its URL.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Theme } from '@vspark/shared/looks';
 import type { AssetFile } from '../src/api/client';
 import {
   AssetOptions,
-  AssetSuggestions,
+  AssetUrlInput,
 } from '../src/components/editor/AssetOptions';
-import { renderWithProviders } from './helpers/render';
+import { fireEvent, renderWithProviders } from './helpers/render';
 import { seedEditor } from './helpers/mesh';
 
 const theme = (
@@ -59,21 +59,51 @@ describe('AssetOptions', () => {
     ]);
   });
 
-  it('suggestions: same order, theme files labelled with their theme', () => {
+  it('a file field shows the file name, the path as tooltip', () => {
     seedEditor({ projectId: 'p', themes: [theme('a', 'a0', { y: true })] });
     const { container } = renderWithProviders(
-      <datalist>
-        <AssetSuggestions assets={files} />
-      </datalist>
+      <AssetUrlInput
+        listId="l"
+        assets={files}
+        value="/u/x.svg"
+        onCommit={() => {}}
+      />
     );
-    const opts = [...container.querySelectorAll('option')].map((o) => [
-      o.getAttribute('value'),
-      o.getAttribute('label'),
-    ]);
-    expect(opts).toEqual([
-      ['/u/x.svg', 'x.svg'],
-      ['/u/w.svg', 'w.svg'],
-      ['/u/y.svg', 'y.svg (A)'],
-    ]);
+    const input = container.querySelector('input')!;
+    expect(input.value).toBe('x.svg');
+    expect(input.title).toBe('/u/x.svg');
+    // Suggestions keep the picker order; a theme's file names its theme.
+    const opts = [...container.querySelectorAll('option')].map((o) =>
+      o.getAttribute('value')
+    );
+    expect(opts).toEqual(['x.svg', 'w.svg', 'y.svg (A)']);
+  });
+
+  it('a picked name commits its URL; other text commits as typed', () => {
+    seedEditor({ projectId: 'p', themes: [theme('a', 'a0', { y: true })] });
+    const onCommit = vi.fn();
+    const { container } = renderWithProviders(
+      <AssetUrlInput listId="l" assets={files} value="" onCommit={onCommit} />
+    );
+    const input = container.querySelector('input')!;
+    fireEvent.change(input, { target: { value: 'y.svg (A)' } });
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenLastCalledWith('/u/y.svg');
+    fireEvent.change(input, { target: { value: 'https://e.com/a.png' } });
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenLastCalledWith('https://e.com/a.png');
+  });
+
+  it('an unknown URL is shown as is', () => {
+    seedEditor({ projectId: 'p', themes: [] });
+    const { container } = renderWithProviders(
+      <AssetUrlInput
+        listId="l"
+        assets={files}
+        value="https://e.com/a.png"
+        onCommit={() => {}}
+      />
+    );
+    expect(container.querySelector('input')!.value).toBe('https://e.com/a.png');
   });
 });

@@ -153,7 +153,7 @@ import {
   CompositeSettings,
 } from './composites/CompositeSettings';
 import { useAssets } from '../../mesh/assets';
-import { AssetOptions, AssetSuggestions } from './AssetOptions';
+import { AssetOptions, AssetUrlInput } from './AssetOptions';
 import { GraphWireProperties } from './signal/GraphWireProperties';
 
 interface Transform {
@@ -8728,17 +8728,14 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="cam-bg-list">
-                    <AssetSuggestions assets={bgAssets} />
-                  </datalist>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      list="cam-bg-list"
+                    <AssetUrlInput
+                      listId="cam-bg-list"
+                      assets={bgAssets}
                       style={{ ...textInput, flex: 1 }}
                       placeholder={t('camera.bgPlaceholder')}
-                      defaultValue={(cam.backgroundImage as string) ?? ''}
-                      key={node.id + '-bg'}
-                      onBlur={(e) => saveBgImage(e.target.value.trim() || null)}
+                      value={cam.backgroundImage as string | null}
+                      onCommit={(url) => saveBgImage(url || null)}
                     />
                     {!!cam.backgroundImage && (
                       <button
@@ -9094,20 +9091,15 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="billboard-img-list">
-                    <AssetSuggestions assets={imageAssets} />
-                  </datalist>
                   {row(
                     t('billboard.image'),
-                    <input
-                      list="billboard-img-list"
+                    <AssetUrlInput
+                      listId="billboard-img-list"
+                      assets={imageAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('billboard.imagePlaceholder')}
-                      defaultValue={(bc.textureUrl as string) ?? ''}
-                      key={node.id + '-bbtex'}
-                      onBlur={(e) =>
-                        saveBc({ textureUrl: e.target.value.trim() || null })
-                      }
+                      value={bc.textureUrl as string | null}
+                      onCommit={(url) => saveBc({ textureUrl: url || null })}
                     />
                   )}
                   {bc.textureUrl ? (
@@ -9223,20 +9215,15 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="video-src-list">
-                    <AssetSuggestions assets={videoAssets} />
-                  </datalist>
                   {row(
                     t('video.source'),
-                    <input
-                      list="video-src-list"
+                    <AssetUrlInput
+                      listId="video-src-list"
+                      assets={videoAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('video.sourcePlaceholder')}
-                      defaultValue={(vc.sourceUrl as string) ?? ''}
-                      key={node.id + '-vidsrc'}
-                      onBlur={(e) =>
-                        saveVc({ sourceUrl: e.target.value.trim() || null })
-                      }
+                      value={vc.sourceUrl as string | null}
+                      onCommit={(url) => saveVc({ sourceUrl: url || null })}
                     />
                   )}
                 </div>
@@ -9562,20 +9549,15 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="audio-src-list">
-                    <AssetSuggestions assets={audioAssets} />
-                  </datalist>
                   {row(
                     t('audio.source'),
-                    <input
-                      list="audio-src-list"
+                    <AssetUrlInput
+                      listId="audio-src-list"
+                      assets={audioAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('audio.sourcePlaceholder')}
-                      defaultValue={(ac.sourceUrl as string) ?? ''}
-                      key={node.id + '-audsrc'}
-                      onBlur={(e) =>
-                        saveAc({ sourceUrl: e.target.value.trim() || null })
-                      }
+                      value={ac.sourceUrl as string | null}
+                      onCommit={(url) => saveAc({ sourceUrl: url || null })}
                     />
                   )}
                   <div
@@ -10240,20 +10222,15 @@ export function PropertiesPanel({
                     </button>
                   </div>
                   {/* Custom image asset or URL */}
-                  <datalist id="particle-img-list">
-                    <AssetSuggestions assets={imageAssets} />
-                  </datalist>
                   {row(
                     t('particle.textureCustom'),
-                    <input
-                      list="particle-img-list"
+                    <AssetUrlInput
+                      listId="particle-img-list"
+                      assets={imageAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('particle.texturePlaceholder')}
-                      defaultValue={(pc.textureUrl as string) ?? ''}
-                      key={node.id + '-tex'}
-                      onBlur={(e) =>
-                        savePc({ textureUrl: e.target.value.trim() || null })
-                      }
+                      value={pc.textureUrl as string | null}
+                      onCommit={(url) => savePc({ textureUrl: url || null })}
                     />
                   )}
                 </div>
@@ -11114,25 +11091,20 @@ export function PropertiesPanel({
               )}
               <PickButton onClick={() => flashBottomTab('models')} />
             </div>
-            <datalist id="model-list">
-              <AssetSuggestions assets={modelAssets} />
-            </datalist>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                list="model-list"
+              <AssetUrlInput
+                listId="model-list"
+                assets={modelAssets}
                 style={{ ...textInput, flex: 1 }}
                 placeholder={
                   modelAssets.length
                     ? t('avatar.modelPlaceholder')
                     : t('avatar.modelNoAssets')
                 }
-                defaultValue={node.filePath ?? ''}
-                key={node.id + ':model'}
-                onBlur={(e) => {
-                  // '' (not null) is the cleared value: REST's field-presence
-                  // merge drops a null, so the fallback would never clear it.
-                  commitNodePath(node.id, 'filePath', e.target.value.trim());
-                }}
+                value={node.filePath}
+                // '' (not null) is the cleared value: REST's field-presence
+                // merge drops a null, so the fallback would never clear it.
+                onCommit={(url) => commitNodePath(node.id, 'filePath', url)}
               />
               {node.filePath && (
                 <button
@@ -11212,23 +11184,18 @@ export function PropertiesPanel({
             <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
               {t('avatar.idleAnimation')}
             </div>
-            <datalist id="anim-list">
-              <AssetSuggestions assets={animAssets} />
-            </datalist>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                list="anim-list"
+              <AssetUrlInput
+                listId="anim-list"
+                assets={animAssets}
                 style={{ ...textInput, flex: 1 }}
                 placeholder={
                   animAssets.length
                     ? t('avatar.animPlaceholder')
                     : t('avatar.animNoAssets')
                 }
-                defaultValue={idleUrlDisplay}
-                key={`${node.id}-${idleUrlDisplay}`}
-                onBlur={(e) => {
-                  writeIdle(e.target.value.trim() || null, idleSpeedDisplay);
-                }}
+                value={idleUrlDisplay}
+                onCommit={(url) => writeIdle(url || null, idleSpeedDisplay)}
               />
               {idleUrlDisplay && (
                 <button
@@ -11305,23 +11272,18 @@ export function PropertiesPanel({
                   />
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input
+                  <AssetUrlInput
                     className="vs-base-anim-url"
-                    list="anim-list"
+                    listId="anim-base-list"
+                    assets={animAssets}
                     style={{ ...textInput, flex: 1 }}
                     placeholder={
                       animAssets.length
                         ? t('avatar.animPlaceholder')
                         : t('avatar.animNoAssets')
                     }
-                    defaultValue={baseUrlDisplay}
-                    key={`${node.id}-base-${baseUrlDisplay}`}
-                    onBlur={(e) => {
-                      writeBase(
-                        e.target.value.trim() || null,
-                        baseSpeedDisplay
-                      );
-                    }}
+                    value={baseUrlDisplay}
+                    onCommit={(url) => writeBase(url || null, baseSpeedDisplay)}
                   />
                   {baseUrlDisplay && (
                     <button
@@ -11379,19 +11341,25 @@ export function PropertiesPanel({
           </>
         )}
 
-        {/* File Path */}
-        {node.filePath && (
-          <>
-            <div style={{ ...sectionHeader, marginTop: 16 }}>
-              {t('file.header')}
-            </div>
-            <div
-              style={{ fontSize: 11, color: '#666', wordBreak: 'break-all' }}
-            >
-              {node.filePath}
-            </div>
-          </>
-        )}
+        {/* File — only where no field above already shows it (the model
+            field of avatars/models, the Live2D model picker). */}
+        {node.filePath &&
+          node.kind !== 'avatar' &&
+          node.kind !== 'model' &&
+          node.kind !== 'live2d' && (
+            <>
+              <div style={{ ...sectionHeader, marginTop: 16 }}>
+                {t('file.header')}
+              </div>
+              <div
+                style={{ fontSize: 11, color: '#666', wordBreak: 'break-all' }}
+                title={node.filePath}
+              >
+                {assets.find((a) => a.url === node.filePath)?.name ??
+                  node.filePath}
+              </div>
+            </>
+          )}
 
         {/* Selected component properties */}
         {selectedBehavior && selectedCompType && (
