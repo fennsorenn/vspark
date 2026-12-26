@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { useEditorStore, type StageObject } from '../../store/editorStore';
 import { commitNodeCreate } from '../../mesh/writes';
 import { commitLayerCreate, commitLayerPath } from '../../mesh/layerWrites';
@@ -108,7 +109,10 @@ export function nextNodeName(def: NodeKindDef, sceneId: string): string {
       .filter((n) => n.rootSceneNodeId === root)
       .map((n) => n.name)
   );
-  return uniqueName(def.label, taken);
+  const base = i18n.t(`kinds:node.${def.i18nKey}`, {
+    defaultValue: def.label,
+  });
+  return uniqueName(base, taken);
 }
 
 /** Build the default component bag for a node kind and create it via the API,
@@ -373,11 +377,9 @@ export async function createLayer(
 ): Promise<void> {
   const baseName = opts.name
     ? opts.name
-    : kind === 'camera_view'
-      ? 'Camera View'
-      : kind === 'scene_include'
-        ? 'Included Scene'
-        : kind[0].toUpperCase() + kind.slice(1) + ' Layer';
+    : i18n.t(`kinds:layerName.${kind}`, {
+        defaultValue: kind[0].toUpperCase() + kind.slice(1) + ' Layer',
+      });
 
   // Camera views default to the first available camera; reassign in properties.
   let cameraNodeId: string | null = null;

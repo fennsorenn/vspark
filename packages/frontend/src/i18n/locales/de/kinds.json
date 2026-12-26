@@ -163,5 +163,18 @@
       "label": "Emotionserkennung",
       "description": "Steuert die Emotionsausdrücke des Avatars aus dem Gesichtstracking, kalibriert auf dein eigenes Gesicht: Nimm von jeder Emotion ein paar Sekunden auf, und der Avatar zeigt sie so stark wie du. Ersetzt, solange es an ist, die festen Emotionszeilen der Mimik-Zuordnung des Trackers."
     }
+  },
+  "layerName": {
+    "camera_view": "Kameraansicht",
+    "scene_include": "Eingebundene Szene",
+    "image": "Bildebene",
+    "video": "Videoebene",
+    "audio": "Audioebene",
+    "browser": "Browserebene",
+    "text": "Textebene",
+    "feed": "Feed-Ebene",
+    "frame": "Rahmenebene",
+    "cutout": "Ausschnitt-Ebene",
+    "group": "Gruppenebene"
   }
 }

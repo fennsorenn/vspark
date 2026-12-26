@@ -163,5 +163,18 @@
       "label": "Emotion Detection",
       "description": "Drives the avatar's emotion expressions from the face tracking, calibrated on your own face: record a few seconds of each emotion, and the avatar shows them as strongly as you do. Replaces the fixed emotion rows of the tracker's expression mapping while it is on."
     }
+  },
+  "layerName": {
+    "camera_view": "Camera View",
+    "scene_include": "Included Scene",
+    "image": "Image Layer",
+    "video": "Video Layer",
+    "audio": "Audio Layer",
+    "browser": "Browser Layer",
+    "text": "Text Layer",
+    "feed": "Feed Layer",
+    "frame": "Frame Layer",
+    "cutout": "Cut-out Layer",
+    "group": "Group Layer"
   }
 }
