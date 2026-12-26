@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { notifyError } from '../../lib/notify';
+import { pushToast } from '../../store/toastStore';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -199,9 +201,10 @@ export function PresetLibrary() {
     setInstantiating(id);
     try {
       const data = await getBuiltinPreset(id);
-      await instantiatePayload(data.payload);
+      if (!(await instantiatePayload(data.payload)))
+        notifyError(t('errors.noTarget'));
     } catch (e) {
-      console.error('Failed to instantiate builtin preset:', e);
+      notifyError(t('errors.useFailed'), e);
     } finally {
       setInstantiating(null);
     }
@@ -227,15 +230,25 @@ export function PresetLibrary() {
     try {
       for (const f of from) await placePreset(f, to, copy);
     } catch (e) {
-      console.error('Failed to move preset:', e);
+      notifyError(t('errors.moveFailed'), e);
     }
     await loadPresets();
   };
 
   /** Instantiate a preset payload, routing it to the 3D scene or the compose
    *  scene depending on the preset's rootKind. */
-  const instantiatePayload = (rawPayload: unknown) =>
-    instantiatePresetAtSelection(rawPayload);
+  const instantiatePayload = async (rawPayload: unknown) => {
+    const result = await instantiatePresetAtSelection(rawPayload);
+    // The objects are placed, but some of the files they use did not come
+    // along — say which, or they arrive half-built without a word.
+    if (result && result.missingAssets.length > 0)
+      pushToast(
+        'error',
+        t('errors.missingAssets', { count: result.missingAssets.length }),
+        { detail: result.missingAssets.join('\n') }
+      );
+    return result;
+  };
 
   const handleSave = async () => {
     if (!projectId || !name.trim()) return;
@@ -259,7 +272,7 @@ export function PresetLibrary() {
       setDescription('');
       setShowSaveForm(false);
     } catch (e) {
-      console.error('Failed to save preset:', e);
+      notifyError(t('errors.saveFailed'), e);
     } finally {
       setSaving(false);
     }
@@ -271,11 +284,9 @@ export function PresetLibrary() {
     try {
       const presetData = await getPreset(presetId);
       const result = await instantiatePayload(presetData.payload);
-      if (result && result.missingAssets.length > 0) {
-        console.warn('Missing assets:', result.missingAssets);
-      }
+      if (!result) notifyError(t('errors.noTarget'));
     } catch (e) {
-      console.error('Failed to instantiate preset:', e);
+      notifyError(t('errors.useFailed'), e);
     } finally {
       setInstantiating(null);
     }
@@ -310,7 +321,7 @@ export function PresetLibrary() {
           });
       });
     } catch (e) {
-      console.error('Failed to add preset to theme:', e);
+      notifyError(t('errors.addToThemeFailed'), e);
     }
   };
 
@@ -319,7 +330,7 @@ export function PresetLibrary() {
       await deletePreset(presetId);
       removePreset(presetId);
     } catch (e) {
-      console.error('Failed to delete preset:', e);
+      notifyError(t('errors.deleteFailed'), e);
     }
   };
 
@@ -328,7 +339,7 @@ export function PresetLibrary() {
       const presetData = await getPreset(presetId);
       download(presetData.name, presetData.payload);
     } catch (e) {
-      console.error('Failed to export preset:', e);
+      notifyError(t('errors.exportFailed'), e);
     }
   };
 
@@ -340,7 +351,7 @@ export function PresetLibrary() {
       for (const p of ps)
         await instantiatePayload((await contentOf(p)).payload);
     } catch (e) {
-      console.error('Failed to use presets:', e);
+      notifyError(t('errors.useFailed'), e);
     } finally {
       setInstantiating(null);
     }
@@ -353,7 +364,7 @@ export function PresetLibrary() {
         download(c.name, c.payload);
       }
     } catch (e) {
-      console.error('Failed to export presets:', e);
+      notifyError(t('errors.exportFailed'), e);
     }
   };
   /** Delete the cards' presets after asking once (built-ins are skipped).
@@ -455,15 +466,9 @@ export function PresetLibrary() {
       const text = await file.text();
       const payload = JSON.parse(text);
       const result = await instantiatePayload(payload);
-      if (!result) {
-        console.error('Invalid or non-instantiable preset');
-        return;
-      }
-      if (result.missingAssets.length > 0) {
-        console.warn('Missing assets:', result.missingAssets);
-      }
+      if (!result) notifyError(t('errors.importInvalid', { file: file.name }));
     } catch (e) {
-      console.error('Failed to import preset:', e);
+      notifyError(t('errors.importFailed', { file: file.name }), e);
     }
   };
 
@@ -481,7 +486,7 @@ export function PresetLibrary() {
         useEditorStore.getState().setClipboard
       );
     } catch (e) {
-      console.error('Failed to copy:', e);
+      notifyError(t('errors.copyFailed'), e);
     }
   };
 
@@ -495,7 +500,7 @@ export function PresetLibrary() {
       );
       if (preset) await instantiatePayload(preset);
     } catch (e) {
-      console.error('Failed to paste:', e);
+      notifyError(t('errors.pasteFailed'), e);
     }
   };
 
@@ -734,7 +739,7 @@ export function PresetLibrary() {
                         try {
                           await instantiatePayload(p.payload);
                         } catch (e) {
-                          console.error('Failed to use theme preset:', e);
+                          notifyError(t('errors.useFailed'), e);
                         } finally {
                           setInstantiating(null);
                         }
