@@ -195,7 +195,7 @@ test('overlive: StreamElements sub-dialog renders and can be cancelled', async (
   await expect(seTitle).toBeVisible({ timeout: 5_000 });
 
   // JWT and Channel ID inputs must be present
-  await expect(page.getByText('JWT', { exact: true })).toBeVisible();
+  await expect(page.getByText('JWT token', { exact: true })).toBeVisible();
   await expect(page.getByText('Channel ID', { exact: true })).toBeVisible();
 
   // Cancel

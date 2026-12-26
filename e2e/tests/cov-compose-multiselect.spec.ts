@@ -103,7 +103,7 @@ test('cov-compose-multiselect: select, move, delete and undo several layers', as
   await row('Mid').click({ modifiers: ['ControlOrMeta'] });
   await expect(selected).toHaveCount(2);
   await expect(page.getByRole('status')).toContainText('2 selected');
-  await expect(page.locator('.vs-multi-kind')).toHaveText('2 Group');
+  await expect(page.locator('.vs-multi-kind')).toHaveText('2 Groups');
 
   // ── Drag the selection behind Back, keeping its order; one undo ──
   await dragRow(page, 'Mid', 'Back', 0.9);
