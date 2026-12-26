@@ -397,7 +397,7 @@ export function PresetLibrary() {
     const out: ContextMenuItem[] = [
       {
         kind: 'item',
-        label: n > 1 ? t('selection.useN', { count: n }) : t('card.use'),
+        label: n > 1 ? t('selection.useN', { count: n }) : t('card.useOne'),
         disabled: instantiating !== null,
         onClick: () => void insertMany(ps),
       },

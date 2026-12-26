@@ -18,7 +18,7 @@
     "theme": "Theme: {{name}}"
   },
   "card": {
-    "use": "Add to scene",
+    "use": "Add",
     "useCompose": "Add to the current compose scene",
     "use3d": "Add to the current 3D scene",
     "export": "Export",
@@ -26,7 +26,8 @@
     "delete": "Del",
     "deleteTitle": "Delete preset",
     "needCompose": "Open a compose scene first",
-    "need3d": "Open a 3D scene first"
+    "need3d": "Open a 3D scene first",
+    "useOne": "Add to scene"
   },
   "empty": {
     "noPresets": "No presets saved yet.",

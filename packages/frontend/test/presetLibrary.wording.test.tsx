@@ -1,6 +1,6 @@
 /**
  * Preset library wording (U150, U151): the file button says it inserts into
- * the scene, a preset's button says "Add to scene", and when it can't (no
+ * the scene, a preset's button says "Add" (tooltip: to which scene), and when it can't (no
  * scene of its kind is open) its tooltip says why.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ describe('preset library wording', () => {
     ).toBeTruthy();
   });
 
-  it('a disabled Add to scene says which scene to open', () => {
+  it('a disabled Add says which scene to open', () => {
     seedEditor({
       projectId: 'p1',
       activeSceneId: null,
@@ -51,7 +51,7 @@ describe('preset library wording', () => {
     const [three, compose] = [
       ...container.querySelectorAll<HTMLButtonElement>('.vs-preset-use'),
     ];
-    expect(three!.textContent).toBe('Add to scene');
+    expect(three!.textContent).toBe('Add');
     expect(three!.disabled).toBe(true);
     expect(three!.title).toBe('Open a 3D scene first');
     expect(compose!.title).toBe('Open a compose scene first');

@@ -32,8 +32,8 @@ as a one-off transfer without saving a named preset.
 
 ## Adding a preset to your project {#using}
 
-To drop a preset into the scene, click **Add to scene** on any preset card in
-the library. The button stays greyed out until a scene of the right kind is
+To drop a preset into the scene, click **Add** on any preset card in the
+library. The button stays greyed out until a scene of the right kind is
 open (a 3D scene for scene node presets, a compose scene for Compose presets).
 vspark places it:
 
@@ -42,7 +42,7 @@ vspark places it:
 - as a new layer under the currently selected layer, if it's a **Compose**
   preset.
 
-Built-in presets work the same way — just click **Add to scene** on the card.
+Built-in presets work the same way — just click **Add** on the card.
 
 You can also add the contents of a `.json` file exported from another vspark
 project with **Insert from file…**, or **Paste** one you copied to the

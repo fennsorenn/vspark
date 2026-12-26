@@ -26,7 +26,8 @@
     "delete": "Löschen",
     "deleteTitle": "Vorlage löschen",
     "needCompose": "Öffne zuerst eine Compose-Szene",
-    "need3d": "Öffne zuerst eine 3D-Szene"
+    "need3d": "Öffne zuerst eine 3D-Szene",
+    "useOne": "In die Szene einsetzen"
   },
   "empty": {
     "noPresets": "Noch keine Vorlagen gespeichert.",

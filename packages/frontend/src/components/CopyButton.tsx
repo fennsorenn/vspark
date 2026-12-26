@@ -19,7 +19,9 @@ export function CopyButton({
   className: string;
   /** Shown when idle; defaults to ⎘. */
   label?: string;
-  /** Tooltip / accessible name when idle; defaults to "Copy". */
+  /** Tooltip and accessible name when idle; defaults to "Copy". Make it
+   *  specific ("Copy the redirect URL") when other Copy buttons are near, and
+   *  keep the visible label's words in it. */
   title?: string;
   style?: CSSProperties;
 }) {
@@ -54,7 +56,7 @@ export function CopyButton({
       className={className}
       onClick={copy}
       title={name}
-      aria-label={label ? undefined : name}
+      aria-label={name}
       style={{
         ...style,
         ...(state === 'copied' ? { color: '#7fd17f' } : {}),
