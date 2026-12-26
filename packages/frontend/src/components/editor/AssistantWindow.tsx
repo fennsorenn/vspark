@@ -178,13 +178,37 @@ export function AssistantWindow() {
                 {e.text}
               </div>
             );
-          // tool entry
+          // tool entry: a phrase for what the assistant did (the tool's
+          // own name stays in the tooltip), and why it failed.
+          const reason =
+            e.ok === false && e.result
+              ? e.result.split('\n')[0]!.slice(0, 160)
+              : null;
           return (
-            <div key={e.id} style={toolRow}>
-              <span style={{ color: e.ok === false ? '#f87171' : '#4ade80' }}>
-                {e.ok === undefined ? '…' : e.ok ? '✓' : '✗'}
-              </span>
-              <code style={{ color: '#9aa', fontSize: 11 }}>{e.toolName}</code>
+            <div key={e.id} style={{ margin: '2px 0' }}>
+              <div style={toolRow} title={e.toolName}>
+                <span
+                  style={{ color: e.ok === false ? '#f87171' : '#4ade80' }}
+                >
+                  {e.ok === undefined ? '…' : e.ok ? '✓' : '✗'}
+                </span>
+                <span style={{ color: '#9aa', fontSize: 11 }}>
+                  {t(`tools.${e.toolName}`, {
+                    defaultValue: (e.toolName ?? '').replace(/_/g, ' '),
+                  })}
+                </span>
+              </div>
+              {reason && (
+                <div
+                  style={{
+                    color: '#c88',
+                    fontSize: 11,
+                    padding: '0 6px 0 22px',
+                  }}
+                >
+                  {t('toolFailed', { reason })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -369,5 +393,4 @@ const toolRow: React.CSSProperties = {
   alignItems: 'center',
   gap: 6,
   padding: '2px 6px',
-  margin: '2px 0',
 };
