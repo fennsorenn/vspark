@@ -25,6 +25,14 @@ export interface Toast {
    *  raised from a non-component module (the write helpers), where the `t`
    *  binding is not in scope, so callers translate at the raise site. */
   message: string;
+  /** An optional button on the toast (already-translated label); clicking it
+   *  runs `run` and dismisses the toast. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 /** How long a toast lives. Errors linger: they carry a reason the user may need
@@ -38,14 +46,14 @@ const MAX = 4;
 interface ToastState {
   toasts: Toast[];
   /** Raise a notice. Returns its id so a caller can dismiss it early. */
-  push: (kind: ToastKind, message: string) => string;
+  push: (kind: ToastKind, message: string, action?: ToastAction) => string;
   dismiss: (id: string) => void;
   clear: () => void;
 }
 
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
-  push: (kind, message) => {
+  push: (kind, message, action) => {
     const id = randomUUID();
     set((s) => {
       // Collapse an identical message already on screen rather than stacking
@@ -55,7 +63,12 @@ export const useToastStore = create<ToastState>((set) => ({
         (t) => t.message === message && t.kind === kind
       );
       if (dup) return s;
-      return { toasts: [...s.toasts, { id, kind, message }].slice(-MAX) };
+      return {
+        toasts: [
+          ...s.toasts,
+          { id, kind, message, ...(action ? { action } : {}) },
+        ].slice(-MAX),
+      };
     });
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
@@ -68,5 +81,8 @@ export const useToastStore = create<ToastState>((set) => ({
 }));
 
 /** Raise a toast from outside React (the mesh write helpers). */
-export const pushToast = (kind: ToastKind, message: string): string =>
-  useToastStore.getState().push(kind, message);
+export const pushToast = (
+  kind: ToastKind,
+  message: string,
+  action?: ToastAction
+): string => useToastStore.getState().push(kind, message, action);

@@ -173,7 +173,10 @@ Kamera erstellt — so positioniert und skaliert, dass es genau dort sitzt, wo d
 2D-Ebene in der Kameraansicht lag — und die flache 2D-Ebene anschließend entfernt;
 das neue 3D-Objekt erscheint an ihrer Stelle durch die Kameraansicht. Praktisch, um
 ein flaches Overlay in die 3D-Szene zu übernehmen, wo es wie jedes andere Objekt
-verschachtelt, animiert oder beleuchtet werden kann. Du bleibst in der Compose-Ansicht.
+verschachtelt, animiert oder beleuchtet werden kann. Du bleibst in der Compose-Ansicht;
+ein Hinweis nennt das neue Objekt und seine Szene, und sein Knopf **In 3D zeigen**
+öffnet diese Szene auf dem Stage-Tab mit dem Objekt ausgewählt. **Strg+Z** macht
+das Ganze rückgängig.
 
 ## 3D-Objekte in einer Kameraansicht bearbeiten {#camera-view-editing}
 

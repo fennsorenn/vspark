@@ -152,7 +152,10 @@ matching billboard (or video plane) inside that camera's 3D scene, positioned an
 sized so it lines up with where the 2D layer sat in the camera's view, then
 removes the flat 2D layer — the new 3D object shows through the camera view in its
 place. Handy for promoting a flat overlay into the 3D scene so it can be parented,
-animated, or lit like any other object. You stay in the compose view.
+animated, or lit like any other object. You stay in the compose view; a notice
+names the new object and its scene, and its **Show in 3D** button opens that
+scene on the Stage tab with the object selected. **Ctrl+Z** undoes the whole
+move.
 
 ## Editing 3D objects in a camera view {#camera-view-editing}
 
