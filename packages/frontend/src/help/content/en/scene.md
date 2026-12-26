@@ -24,7 +24,8 @@ _A node’s children follow its transform: move or rotate the parent and everyth
 
 Nodes are arranged in a tree. A node can have children, and children follow
 their parent: move or rotate the parent and everything under it comes along.
-This is how you attach a prop to a hand, or move a whole set at once.
+This is how you move a whole set at once; to make a prop follow a hand, attach
+it to a [bone](#attach-bone).
 
 You can rearrange the scene list by dragging. Drop a node **onto** the middle of
 another node (or anywhere among its children) to make it a child of that node; a
@@ -39,6 +40,28 @@ logic.
 
 Right-click a **scene** row to add a node, or paste a copied node or logic graph,
 at the scene's top level.
+
+## Attach to a bone {#attach-bone}
+
+A hat on the head, a sword in a hand: attach a node to one of an avatar's
+**bones** and it follows that bone as the avatar moves.
+
+In the scene list, an avatar row has a small **bone button** (once its model is
+loaded). Click it to show all of the avatar's bones as rows under it; click it
+again to hide the bones that hold nothing. Then:
+
+- **Drag** a node onto a bone row (for example *Head* or *Right Hand*) to
+  attach it there. Hold **Ctrl** (**⌘** on Mac) while you drop to attach a
+  copy instead.
+- Or copy a node, **right-click** a bone row and confirm to paste it onto that
+  bone.
+
+An attached node is listed under its bone. Its Transform is then measured from
+the bone, so adjust its position and rotation to sit right on the body part. To
+detach it, drag it onto another node or onto the scene.
+
+You can also attach in a **camera view** in Compose, by dropping an object
+onto the body part you want — see [Attach to a bone](topic:compose#attach-bone).
 
 ## Selecting several nodes {#select-nodes}
 

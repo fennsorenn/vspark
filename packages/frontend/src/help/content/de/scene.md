@@ -25,8 +25,9 @@ _Die Unterknoten eines Knotens folgen seiner Transformation: Bewegst oder drehst
 
 Knoten sind in einem Baum angeordnet. Ein Knoten kann Unterknoten haben, und
 diese folgen ihrem übergeordneten Knoten: Bewegst oder drehst du den
-übergeordneten Knoten, kommt alles darunter mit. So befestigst du eine Requisite
-an einer Hand oder bewegst ein ganzes Set auf einmal.
+übergeordneten Knoten, kommt alles darunter mit. So bewegst du ein ganzes Set auf
+einmal; damit eine Requisite einer Hand folgt, befestige sie an einem
+[Knochen](#attach-bone).
 
 Du kannst die Szenenliste per Ziehen umordnen. Lässt du einen Knoten auf der
 **Mitte** eines anderen Knotens (oder irgendwo zwischen dessen Unterknoten) fallen,
@@ -43,6 +44,32 @@ Behaviors und seine Logik.
 
 Rechtsklicke eine **Szenen**-Zeile, um auf der obersten Ebene der Szene einen
 Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
+
+## An einem Knochen befestigen {#attach-bone}
+
+Ein Hut auf dem Kopf, ein Schwert in der Hand: Befestige einen Knoten an einem
+**Knochen** eines Avatars, und er folgt diesem Knochen, wenn sich der Avatar
+bewegt.
+
+In der Szenenliste hat eine Avatar-Zeile eine kleine **Knochen-Schaltfläche**
+(sobald das Modell geladen ist). Klicke sie an, um alle Knochen des Avatars als
+Zeilen darunter zu zeigen; ein weiterer Klick blendet die Knochen aus, an denen
+nichts hängt. Dann:
+
+- **Ziehe** einen Knoten auf eine Knochen-Zeile (zum Beispiel *Head* oder
+  *Right Hand*), um ihn dort zu befestigen. Halte beim Loslassen **Strg**
+  (**⌘** auf dem Mac) gedrückt, um stattdessen eine Kopie zu befestigen.
+- Oder kopiere einen Knoten, **rechtsklicke** eine Knochen-Zeile und bestätige,
+  um ihn an diesem Knochen einzufügen.
+
+Ein befestigter Knoten steht unter seinem Knochen. Seine Transformation wird
+dann vom Knochen aus gemessen; passe Position und Drehung also so an, dass er
+richtig am Körperteil sitzt. Zum Lösen ziehst du ihn auf einen anderen Knoten
+oder auf die Szene.
+
+Du kannst auch in einer **Kameraansicht** in der Komposition befestigen, indem
+du ein Objekt auf das gewünschte Körperteil fallen lässt — siehe
+[An einen Knochen anheften](topic:compose#attach-bone).
 
 ## Mehrere Knoten auswählen {#select-nodes}
 

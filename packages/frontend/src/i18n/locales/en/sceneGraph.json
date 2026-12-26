@@ -68,7 +68,8 @@
   "bones": {
     "expand": "Expand all bones",
     "collapse": "Collapse empty bones",
-    "pasteConfirm": "Paste node onto bone \"{{bone}}\"?"
+    "pasteConfirm": "Paste node onto bone \"{{bone}}\"?",
+    "help": "How to attach an object to a bone"
   },
   "behaviors": {
     "empty": "No behaviors",

@@ -68,7 +68,8 @@
   "bones": {
     "expand": "Alle Knochen einblenden",
     "collapse": "Leere Knochen ausblenden",
-    "pasteConfirm": "Knoten an Knochen „{{bone}}“ einfügen?"
+    "pasteConfirm": "Knoten an Knochen „{{bone}}“ einfügen?",
+    "help": "So befestigst du ein Objekt an einem Knochen"
   },
   "behaviors": {
     "empty": "Keine Verhalten",
