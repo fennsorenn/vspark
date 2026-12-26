@@ -163,6 +163,9 @@ example to switch scenes or show an alert.
 
 A running timer keeps going after a restart of vspark.
 
+While time is left, the **Restart** and **Reset** buttons ask first and show
+how much would be lost: undo can't bring it back. The triggers act at once.
+
 ### Subathon timer {#subathon}
 
 A timer that support adds time to.

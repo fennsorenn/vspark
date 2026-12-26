@@ -279,7 +279,12 @@
     "running": "läuft",
     "paused": "pausiert",
     "idle": "nicht gestartet",
-    "finished": "abgelaufen"
+    "finished": "abgelaufen",
+    "confirm": {
+      "restartTitle": "Timer neu starten?",
+      "resetTitle": "Timer zurücksetzen?",
+      "lost": "Die verbleibende Zeit von {{time}} geht verloren. Das lässt sich nicht rückgängig machen."
+    }
   },
   "stages": {
     "noPlan": "Gib einen geplanten Start ein, um zu sehen, wann jede Stufe erreicht wird.",

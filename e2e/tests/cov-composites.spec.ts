@@ -319,6 +319,8 @@ test('cov-composites: stream widgets — timer buttons, stages, goal by hand, li
   await page.locator('.vs-composite-timer-resume').click();
   await expect(settings).toContainText('running');
   await page.locator('.vs-composite-timer-reset').click();
+  // Time is left, so Reset asks first (U135).
+  await page.locator('.vs-dialog-confirm').click();
   await expect(settings).toContainText('not started');
 
   // A second countdown gets control triggers of its own.

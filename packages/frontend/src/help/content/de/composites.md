@@ -185,6 +185,10 @@ wenn er abläuft, etwa um die Szene zu wechseln oder einen Alert zu zeigen.
 
 Ein laufender Timer läuft nach einem Neustart von vspark weiter.
 
+Solange noch Zeit übrig ist, fragen die Schaltflächen **Neu starten** und
+**Zurücksetzen** vorher nach und zeigen, wie viel verloren ginge: Rückgängig
+holt sie nicht zurück. Die Auslöser wirken sofort.
+
 ### Subathon-Timer {#subathon}
 
 Ein Timer, dem Unterstützung Zeit hinzufügt.

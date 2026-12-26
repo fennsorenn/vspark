@@ -12,6 +12,7 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import {
@@ -47,6 +48,7 @@ import {
   type DeadlineState,
 } from '@vspark/shared/variables';
 import i18n from '../src/i18n';
+import { DialogProvider } from '../src/components/DialogProvider';
 
 type Doc = Record<string, unknown>;
 const layers = () =>
@@ -680,10 +682,12 @@ describe('widget controls', () => {
         })
       );
 
-  it('Start / Pause / Resume / Reset write the timer state into its variable', () => {
+  it('Start / Pause / Resume / Reset write the timer state into its variable', async () => {
     render(
       <MeshProvider peer={testPeer()}>
-        <CompositeSettings rtype="compose_layer" rootId="cd" />
+        <DialogProvider>
+          <CompositeSettings rtype="compose_layer" rootId="cd" />
+        </DialogProvider>
       </MeshProvider>
     );
     act(() => {
@@ -699,10 +703,33 @@ describe('widget controls', () => {
       fireEvent.click(document.querySelector('.vs-composite-timer-resume')!);
     });
     expect(timerDoc()?.value.running).toBe(true);
+    // Reset with time left asks first (U135), naming the time; Cancel keeps it.
     act(() => {
       fireEvent.click(document.querySelector('.vs-composite-timer-reset')!);
     });
-    expect(timerDoc()?.value).toMatchObject({ running: false, remaining: 0 });
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toMatch(/4:59|5:00/);
+    act(() => {
+      fireEvent.click(document.querySelector('.vs-dialog-cancel')!);
+    });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(timerDoc()?.value.running).toBe(true);
+    act(() => {
+      fireEvent.click(document.querySelector('.vs-composite-timer-reset')!);
+    });
+    await screen.findByRole('alertdialog');
+    act(() => {
+      fireEvent.click(document.querySelector('.vs-dialog-confirm')!);
+    });
+    await waitFor(() =>
+      expect(timerDoc()?.value).toMatchObject({ running: false, remaining: 0 })
+    );
+    // With nothing left, Start acts at once.
+    act(() => {
+      fireEvent.click(document.querySelector('.vs-composite-timer-start')!);
+    });
+    await waitFor(() => expect(timerDoc()?.value.running).toBe(true));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     // Not undoable: runtime state, not an edit.
     expect(testPeer().undo()).toBe(false);
   });
@@ -710,7 +737,9 @@ describe('widget controls', () => {
   it('the mode toggles the until-edge and the length is a duration', () => {
     render(
       <MeshProvider peer={testPeer()}>
-        <CompositeSettings rtype="compose_layer" rootId="cd" />
+        <DialogProvider>
+          <CompositeSettings rtype="compose_layer" rootId="cd" />
+        </DialogProvider>
       </MeshProvider>
     );
     const length = document.querySelector(
