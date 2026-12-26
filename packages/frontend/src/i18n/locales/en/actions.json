@@ -49,7 +49,9 @@
     "expressionHint": "A number or a calculation, e.g. ${message} - 1",
     "placeholderUnknown": "Not available in this text: {{list}}",
     "changeTriggerTip": "Show the triggers in the drawer below — “Use as trigger” replaces this one",
-    "addStepTip": "Show the steps in the drawer below — “Add step” adds one to this action"
+    "addStepTip": "Show the steps in the drawer below — “Add step” adds one to this action",
+    "moveStepUp": "Move step up (runs earlier)",
+    "moveStepDown": "Move step down (runs later)"
   },
   "badge": {
     "modified": "Modified",

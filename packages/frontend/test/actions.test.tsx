@@ -480,6 +480,21 @@ describe('Action editor', () => {
     expect(settingsOf('a1').stepMode).toBe('cycle');
     expect(graphOf('a1').nodes.some((n) => n.id === 'cycle')).toBe(true);
 
+    // Steps can be reordered: down on the first, then up on the (new) second.
+    const types = () =>
+      Object.entries<any>(settingsOf('a1').steps)
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([, s]) => s.type);
+    const before = types();
+    expect(
+      (container.querySelectorAll('.vs-action-step-up')[0] as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    await user.click(container.querySelectorAll('.vs-action-step-down')[0]!);
+    await waitFor(() => expect(types()).toEqual([...before].reverse()));
+    await user.click(container.querySelectorAll('.vs-action-step-up')[1]!);
+    await waitFor(() => expect(types()).toEqual(before));
+
     await user.click(container.querySelectorAll('.vs-action-remove-step')[0]!);
     await waitFor(() =>
       expect(
