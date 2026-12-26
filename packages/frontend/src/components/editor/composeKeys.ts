@@ -1,0 +1,142 @@
+/**
+ * Compose view keys: Arrow nudges the selected layers 1 px (Shift: 10 px),
+ * Escape clears the layer selection. A gesture in progress takes Escape
+ * itself (composeLayerInteractions cancels it), so this only sees Escape when
+ * nothing is being dragged.
+ */
+import { useEffect } from 'react';
+import {
+  useEditorStore,
+  type ComposeLayerRecord,
+} from '../../store/editorStore';
+import { composeLayersNow } from '../../mesh/compose';
+import { commitLayerPatch, previewLayerFields } from '../../mesh/layerWrites';
+import { meshBatch } from '../../mesh/peer';
+import { topmostIds } from '../../store/listSelection';
+import { isTypingTarget } from '../../lib/keys';
+import { overlayOpen } from '../../hooks/useEscapeKey';
+import {
+  movedLayerPosition,
+  type ComposeFrame,
+} from './composeLayerInteractions';
+
+/** Idle time after the last arrow press before the nudges are written: a
+ *  burst of presses is one write, one undo step. */
+export const NUDGE_COMMIT_MS = 500;
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** Whether a view-wide key should be left to whatever has focus. */
+function keyBelongsElsewhere(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return true;
+  if (isTypingTarget(e.target) || overlayOpen()) return true;
+  const el = e.target as HTMLElement | null;
+  // Menus, list boxes and the logic graph canvas use the arrows themselves.
+  return !!el?.closest?.('[role="menu"], [role="listbox"], .react-flow');
+}
+
+/** The layers a nudge moves: the selection (only the outermost of nested
+ *  ones, so a child doesn't move twice), else the one selected layer; locked
+ *  layers stay. */
+function nudgeTargets(): ComposeLayerRecord[] {
+  const st = useEditorStore.getState();
+  const all = composeLayersNow();
+  const byId = new Map(all.map((l) => [l.id, l]));
+  const many = st.selections.compose_layer?.ids ?? [];
+  const ids = many.length
+    ? topmostIds(many, (id) => byId.get(id)?.parentId ?? null)
+    : st.selectedComposeLayerId
+      ? [st.selectedComposeLayerId]
+      : [];
+  return ids
+    .map((id) => byId.get(id))
+    .filter((l): l is ComposeLayerRecord => !!l && l.config.locked !== true);
+}
+
+/** Collects a burst of nudges and writes them as one step. `frameFor` gives a
+ *  layer's parent frame (its size for % units and its rotation). */
+export function createNudger(
+  frameFor: (layer: ComposeLayerRecord) => ComposeFrame | undefined
+) {
+  const pending = new Map<string, { x: number; y: number }>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (!pending.size) return;
+    const writes = [...pending];
+    pending.clear();
+    meshBatch(() => {
+      for (const [id, pos] of writes) commitLayerPatch(id, pos);
+    });
+    const st = useEditorStore.getState();
+    for (const [id] of writes) st.setLiveLayer(id, null);
+  };
+
+  /** Move the targets by (dx, dy) stage px on screen. */
+  const nudge = (dx: number, dy: number): boolean => {
+    const layers = nudgeTargets();
+    if (!layers.length) return false;
+    const st = useEditorStore.getState();
+    for (const layer of layers) {
+      const base = pending.get(layer.id) ?? { x: layer.x, y: layer.y };
+      const frame = frameFor(layer);
+      // Arrow steps are stage px, not screen px: no stage scale.
+      const pos = movedLayerPosition(
+        { ...layer, ...base },
+        frame ? { ...frame, scale: 1 } : undefined,
+        dx,
+        dy
+      );
+      st.suppressOverride('compose_layer', layer.id, 'x');
+      st.suppressOverride('compose_layer', layer.id, 'y');
+      pending.set(layer.id, pos);
+      st.setLiveLayer(layer.id, pos);
+      previewLayerFields(layer.id, pos);
+    }
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(flush, NUDGE_COMMIT_MS);
+    return true;
+  };
+
+  return { nudge, flush };
+}
+
+/** Installs the compose view's keys while the view is mounted. */
+export function useComposeKeys(
+  frameFor: (layer: ComposeLayerRecord) => ComposeFrame | undefined
+): void {
+  useEffect(() => {
+    const nudger = createNudger(frameFor);
+    const onKey = (e: KeyboardEvent) => {
+      if (keyBelongsElsewhere(e)) return;
+      const dir = ARROWS[e.key];
+      if (dir) {
+        const step = e.shiftKey ? 10 : 1;
+        if (nudger.nudge(dir[0] * step, dir[1] * step)) e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape') {
+        const st = useEditorStore.getState();
+        if (
+          st.selectedComposeLayerId ||
+          st.selections.compose_layer?.ids.length
+        ) {
+          e.preventDefault();
+          st.clearSelection('compose_layer');
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      nudger.flush();
+    };
+  }, [frameFor]);
+}

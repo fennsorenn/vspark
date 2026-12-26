@@ -46,3 +46,9 @@ export function useEscapeKey(handler: () => void, enabled = true): void {
     };
   }, [enabled]);
 }
+
+/** True while any overlay using {@link useEscapeKey} is open: view-wide key
+ *  handlers (the compose view's Escape and arrows) leave the keys to it. */
+export function overlayOpen(): boolean {
+  return stack.length > 0;
+}

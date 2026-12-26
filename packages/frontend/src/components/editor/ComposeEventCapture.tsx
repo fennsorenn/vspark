@@ -23,6 +23,7 @@ import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
+import { useComposeKeys } from './composeKeys';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -52,6 +53,8 @@ interface ComposeEventCaptureProps {
 export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
   const { t } = useTranslation('compose');
   const captureRef = useRef<HTMLDivElement>(null);
+  // Arrow nudges the selected layers, Escape clears the selection.
+  useComposeKeys(parentFrameFor);
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
