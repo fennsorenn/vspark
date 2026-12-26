@@ -13,11 +13,18 @@ einrichten:
 1. Öffne in OBS **Werkzeuge → WebSocket-Servereinstellungen** und aktiviere den
    Server.
 2. Übertrage den dort angezeigten **Server-Port** und das **Server-Passwort**.
-3. Trage beides in vspark unter **Konten → OBS-Verbindungen** ein. Da vspark auf
-   demselben Rechner wie OBS läuft, bleibt der Host `localhost`.
+3. Öffne in vspark **Einstellungen → Konten → OBS-Verbindungen**, klicke
+   **+ OBS hinzufügen** und trage beides ein. Läuft OBS auf dem Rechner, auf
+   dem vspark läuft (der übliche Fall), bleibt der Host `localhost`.
+
+**OBS auf einem anderen Rechner:** Trage dessen Adresse als **Host** ein (und
+gib den Port in dessen Firewall frei). Die OBS-Knoten unten funktionieren über
+so eine Verbindung, aber [Zu OBS hinzufügen](topic:compose#add-to-obs) und die
+OBS-Fensteraufnahme brauchen OBS auf dem Rechner, auf dem vspark läuft: Die
+Quellen, die sie anlegen, zeigen auf diesen Rechner.
 
 Die Verbindung liegt im Backend und stellt sich automatisch wieder her. Ihr
-Status wird als Punkt neben der Verbindung im Konten-Panel angezeigt, und der
+Status wird als Punkt neben der Verbindung unter Einstellungen → Konten angezeigt, und der
 Knoten **OBS Verbindungsstatus** lässt deinen Graphen reagieren, wenn die
 Verbindung abbricht oder zurückkehrt.
 

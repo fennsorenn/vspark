@@ -25,6 +25,7 @@ vi.mock('../src/mesh/obsCommands', () => ({
 
 import { sendObsCommand } from '../src/mesh/obsCommands';
 import { AddToObsSection } from '../src/components/editor/AddToObsSection';
+import { useEditorStore } from '../src/store/editorStore';
 
 const tc = (key: string, opts?: Record<string, unknown>) =>
   i18n.t(key, { ns: 'compose', ...opts });
@@ -66,6 +67,16 @@ describe('AddToObsSection', () => {
     obsStatus('p1', 'connected');
     expect(button().disabled).toBe(false);
     expect(screen.getByText(tc('addToObs.asBrowser'))).toBeTruthy();
+  });
+
+  it('links to the OBS connections in Settings → Accounts while not connected', () => {
+    renderWithProviders(<AddToObsSection scene={scene()} headerStyle={{}} />);
+    fireEvent.click(screen.getByText(tc('addToObs.setupLink')));
+    const s = useEditorStore.getState();
+    expect(s.settingsOpen).toBe(true);
+    expect(s.settingsTab).toBe('accounts');
+    obsStatus('p1', 'connected');
+    expect(screen.queryByText(tc('addToObs.setupLink'))).toBeNull();
   });
 
   it('says it adds a Window Capture source when window capture is on', () => {

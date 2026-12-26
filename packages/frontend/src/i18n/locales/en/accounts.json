@@ -108,7 +108,7 @@
     "edit": "Edit",
     "addTitle": "Add OBS Connection",
     "editTitle": "Edit OBS Connection",
-    "hint": "In OBS: Tools → WebSocket Server Settings. Use the same port and password shown there. OBS must run on this machine.",
+    "hint": "In OBS: Tools → WebSocket Server Settings. Use the same port and password shown there. Keep Host at localhost when OBS runs on the computer that runs vspark. For OBS on another computer enter its address: the OBS nodes work then, but Add to OBS and window capture need OBS on the vspark computer.",
     "fields": {
       "label": "Label",
       "host": "Host",

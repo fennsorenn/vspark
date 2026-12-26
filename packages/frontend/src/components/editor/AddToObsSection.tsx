@@ -34,6 +34,16 @@ const button: CSSProperties = {
   cursor: 'pointer',
 };
 
+const linkButton: CSSProperties = {
+  background: 'none',
+  border: 'none',
+  color: '#7cb7ff',
+  cursor: 'pointer',
+  padding: 0,
+  textDecoration: 'underline',
+  fontSize: 'inherit',
+};
+
 /** True while the project has an OBS connection that is up. */
 export function useObsConnected(projectId: string | null): boolean {
   const statuses = useServerStatuses('obs_connection');
@@ -52,6 +62,7 @@ export function AddToObsSection({
   const { t } = useTranslation('compose');
   const projectId = useEditorStore((s) => s.projectId);
   const connected = useObsConnected(projectId);
+  const openAccounts = useEditorStore((s) => s.openAccounts);
   const windowMode = scene.config?.obsWindowCapture === true;
   const [target, setTarget] = useState<'current' | 'new'>('current');
   const [sceneName, setSceneName] = useState<string | null>(null);
@@ -108,9 +119,21 @@ export function AddToObsSection({
       <div
         style={{ fontSize: 10, color: '#666', lineHeight: 1.4, marginBottom: 6 }}
       >
-        {connected
-          ? t(windowMode ? 'addToObs.asWindow' : 'addToObs.asBrowser')
-          : t('addToObs.notConnected')}
+        {connected ? (
+          t(windowMode ? 'addToObs.asWindow' : 'addToObs.asBrowser')
+        ) : (
+          <>
+            <span>{t('addToObs.notConnected')}</span>{' '}
+            <button
+              type="button"
+              className="vs-compose-add-to-obs-setup"
+              onClick={() => openAccounts()}
+              style={linkButton}
+            >
+              {t('addToObs.setupLink')}
+            </button>
+          </>
+        )}
       </div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
         <select

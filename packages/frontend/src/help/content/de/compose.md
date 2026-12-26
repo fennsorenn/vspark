@@ -396,7 +396,7 @@ nicht in jeder Szene brauchst.
 
 ## Zu OBS hinzufügen {#add-to-obs}
 
-Sobald OBS verbunden ist (**Konten → OBS-Verbindungen**), können die
+Sobald OBS verbunden ist (**Einstellungen → Konten → OBS-Verbindungen**; der Link **OBS-Verbindung einrichten** öffnet sie), können die
 Einstellungen der Compose-Szene die Szene für dich in OBS einfügen — ohne Links
 zu kopieren oder Fenster von Hand auszuwählen.
 

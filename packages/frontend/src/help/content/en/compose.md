@@ -353,7 +353,7 @@ source when not visible** on Browser Sources you don't need in every scene.
 
 ## Add to OBS {#add-to-obs}
 
-Once OBS is connected (**Accounts → OBS Connections**), the compose scene's
+Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the compose scene's
 settings can put the scene into OBS for you — no copying links or picking
 windows by hand.
 

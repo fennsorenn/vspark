@@ -10,11 +10,18 @@ All of this runs over **obs-websocket**, which ships with OBS. Turn it on once:
 
 1. In OBS, open **Tools → WebSocket Server Settings** and enable the server.
 2. Copy the **Server Port** and **Server Password** shown there.
-3. In vspark, open **Accounts → OBS Connections** and paste them in. Because
-   vspark runs on the same machine as OBS, the host stays `localhost`.
+3. In vspark, open **Settings → Accounts → OBS Connections**, click **+ Add
+   OBS** and paste them in. When OBS runs on the computer that runs vspark
+   (the usual setup), the host stays `localhost`.
+
+**OBS on another computer:** enter that computer's address as the **Host**
+(and allow the port through its firewall). The OBS nodes below work over such
+a connection, but [Add to OBS](topic:compose#add-to-obs) and OBS window
+capture need OBS on the computer that runs vspark: the sources they add point
+at that computer.
 
 The connection lives on the backend and reconnects on its own. Its state is
-shown as a pill next to the connection in the Accounts panel, and the **OBS
+shown as a pill next to the connection in Settings → Accounts, and the **OBS
 Connection State** node lets your graph react when the link drops or returns.
 
 Without a connection, the OBS nodes below do nothing — and say so in the
