@@ -400,5 +400,6 @@
     "confirmOne": "Delete “{{name}}”?",
     "confirmMany": "Delete {{count}} actions?",
     "confirmLabel": "Delete"
-  }
+  },
+  "rankUnknown": "Unknown rank “{{value}}” (lets no one through)"
 }

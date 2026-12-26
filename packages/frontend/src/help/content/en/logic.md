@@ -90,9 +90,10 @@ say:
 - **If / Else** passes an event on to its **then** output when its condition is
   true, and to **else** otherwise. Wire any yes/no value into the condition.
 - **Equals** tells you whether two values are the same (text is case-sensitive).
-- **Chat Rank** checks whether a chatter is at least a subscriber, moderator or
-  the broadcaster — wire in the matching outputs of a chat trigger and pick the
-  minimum rank (`everyone`, `sub`, `mod`, `broadcaster`).
+- **Chat Rank** checks whether a chatter is at least a subscriber, VIP,
+  moderator or the broadcaster — wire in the matching outputs of a chat trigger
+  and pick the minimum rank from its list (if you wire text into it instead,
+  use `everyone`, `sub`, `vip`, `mod` or `broadcaster`).
 - **Regex Match** checks text against a pattern and pulls pieces out of it. Name
   a part of the pattern, like `(?<user>\w+)`, and it gets its own output, so a
   command such as `!so bob` can hand `bob` to the next node.

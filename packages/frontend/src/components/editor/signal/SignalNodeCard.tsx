@@ -15,6 +15,7 @@ import { useSceneNodes } from '../../../mesh/nodes';
 import { nodePortNameSpec, useNameSuggestions } from '../../../mesh/names';
 import { SuggestionList } from '../actions/draftInputs';
 import { paramPathsFor, type ParamTargetKind } from '@vspark/shared/paramPaths';
+import { CHAT_RANKS } from '@vspark/shared/actions';
 import { NodeWarnings, kindHasWarnings } from './nodeWarnings';
 
 export interface SignalNodeData extends Record<string, unknown> {
@@ -191,6 +192,9 @@ function StaticInput({
       />
     );
   }
+  if (nameCtx.kind === 'chat_rank' && port.name === 'minRank') {
+    return <ChatRankSelect configValue={configValue} onChange={onChange} />;
+  }
   if (port.name === 'paramPath' && nameCtx.paramTarget) {
     return (
       <ParamPathInput
@@ -245,6 +249,43 @@ function StaticInput({
       />
       {suggestions && <SuggestionList id={listId} suggestions={suggestions} />}
     </>
+  );
+}
+
+/**
+ * Chat Rank's `minRank`: the ranks as a dropdown with the Actions' labels,
+ * instead of free text where a typo silently blocks everyone. A stored value
+ * that is not a rank stays visible, marked as unknown.
+ */
+function ChatRankSelect({
+  configValue,
+  onChange,
+}: {
+  configValue: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { t } = useTranslation('actions');
+  const raw = typeof configValue === 'string' ? configValue.trim() : '';
+  const current = raw === '' ? 'everyone' : raw.toLowerCase();
+  const known = (CHAT_RANKS as readonly string[]).includes(current);
+  return (
+    <select
+      className="vs-graph-chat-rank"
+      value={current}
+      style={{ ...staticInputStyle, width: 140 }}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {!known && (
+        <option value={current}>{t('rankUnknown', { value: raw })}</option>
+      )}
+      {CHAT_RANKS.map((r) => (
+        <option key={r} value={r}>
+          {t(`rank.${r}`)}
+        </option>
+      ))}
+    </select>
   );
 }
 

@@ -400,5 +400,6 @@
     "confirmOne": "„{{name}}“ löschen?",
     "confirmMany": "{{count}} Aktionen löschen?",
     "confirmLabel": "Löschen"
-  }
+  },
+  "rankUnknown": "Unbekannter Rang „{{value}}“ (lässt niemanden durch)"
 }

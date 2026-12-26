@@ -102,9 +102,11 @@ Ein paar kleine Knoten helfen dir zu entscheiden, *ob* etwas passieren soll und
   mit der Bedingung.
 - **Equals** sagt dir, ob zwei Werte gleich sind (bei Text zählt
   Groß-/Kleinschreibung).
-- **Chat Rank** prüft, ob jemand im Chat mindestens Abonnent, Moderator oder
-  der Streamer selbst ist — verbinde die passenden Ausgänge eines Chat-Auslösers
-  und wähle den Mindestrang (`everyone`, `sub`, `mod`, `broadcaster`).
+- **Chat Rank** prüft, ob jemand im Chat mindestens Abonnent, VIP, Moderator
+  oder der Streamer selbst ist — verbinde die passenden Ausgänge eines
+  Chat-Auslösers und wähle den Mindestrang aus der Liste (verbindest du
+  stattdessen einen Text, nutze `everyone`, `sub`, `vip`, `mod` oder
+  `broadcaster`).
 - **Regex Match** prüft Text gegen ein Muster und zieht Teile daraus heraus.
   Gib einem Teil des Musters einen Namen, etwa `(?<user>\w+)`, dann bekommt er
   einen eigenen Ausgang — so kann ein Befehl wie `!so bob` den Namen `bob` an
