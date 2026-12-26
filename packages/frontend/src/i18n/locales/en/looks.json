@@ -169,6 +169,12 @@
     "copyName": "{{name}} (copy)",
     "deleteLook": "Delete look",
     "deleteTheme": "Delete theme",
+    "deleteThemeConfirm": {
+      "title": "Delete theme?",
+      "message_zero": "Delete theme “{{name}}”? Undo brings it back.",
+      "message_one": "Delete theme “{{name}}” and its look? Undo brings it back.",
+      "message_other": "Delete theme “{{name}}” and its {{count}} looks? Undo brings them back."
+    },
     "close": "Close",
     "gone": "This theme or look no longer exists",
     "foundInCode": "Used in the code, not declared:",

@@ -169,6 +169,12 @@
     "copyName": "{{name}} (Kopie)",
     "deleteLook": "Design löschen",
     "deleteTheme": "Theme löschen",
+    "deleteThemeConfirm": {
+      "title": "Theme löschen?",
+      "message_zero": "Theme „{{name}}“ löschen? Rückgängig holt es zurück.",
+      "message_one": "Theme „{{name}}“ und sein Design löschen? Rückgängig holt es zurück.",
+      "message_other": "Theme „{{name}}“ und seine {{count}} Designs löschen? Rückgängig holt sie zurück."
+    },
     "close": "Schließen",
     "gone": "Dieses Theme oder Design gibt es nicht mehr",
     "foundInCode": "Im Code verwendet, nicht deklariert:",

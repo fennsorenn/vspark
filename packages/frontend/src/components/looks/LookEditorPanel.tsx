@@ -470,6 +470,23 @@ function ThemeEditor({ theme }: { theme: Theme }) {
             const contents = themeContents(theme, assets);
             const release = await chooseRelease(theme, contents);
             if (release === null) return;
+            // Nothing else asked (no files, presets or elements in use):
+            // confirm like the dock's delete does.
+            const own = looks.filter((l) => l.themeId === theme.id);
+            if (
+              release === '' &&
+              elementsUsingLooks(new Set(own.map((l) => l.id))).length === 0 &&
+              !(await confirm({
+                title: t('editor.deleteThemeConfirm.title'),
+                message: t('editor.deleteThemeConfirm.message', {
+                  name: theme.name,
+                  count: own.length,
+                }),
+                confirmLabel: t('editor.deleteTheme'),
+                danger: true,
+              }))
+            )
+              return;
             if (
               !(await removeLooksWithUses({ themeId: theme.id }, removeChooser))
             )
@@ -772,6 +789,7 @@ function LookEditor({ look }: { look: Look }) {
   const lookName = useLookName();
   const kindLabel = useKindLabel();
   const removeChooser = useRemoveChooser();
+  const confirm = useConfirm();
   const [showDecls, setShowDecls] = useState(false);
   const builtin = !look.themeId;
   const theme = themes.find((th) => th.id === look.themeId);
@@ -928,6 +946,18 @@ function LookEditor({ look }: { look: Look }) {
             type="button"
             className="vs-look-delete"
             onClick={async () => {
+              // Without elements using it nothing else asks: confirm like
+              // the dock's delete does.
+              if (
+                uses === 0 &&
+                !(await confirm({
+                  title: t('selection.confirmTitle'),
+                  message: t('selection.confirmOne', { name: lookName(look) }),
+                  confirmLabel: t('selection.confirmLabel'),
+                  danger: true,
+                }))
+              )
+                return;
               if (await removeLooksWithUses({ lookId: look.id }, removeChooser))
                 editLook(null);
             }}
