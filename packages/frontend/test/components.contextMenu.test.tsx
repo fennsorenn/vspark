@@ -118,6 +118,8 @@ describe('ContextMenu keyboard', () => {
       },
     ]);
     expect(screen.getByText('Ctrl+C')).toBeTruthy();
+    // The hint is not part of the item's accessible name.
+    expect(screen.getByRole('menuitem', { name: 'Copy' })).toBeTruthy();
     key(menu, 'ArrowDown');
     key(menu, 'Enter');
     expect(toggle).toHaveBeenCalled();

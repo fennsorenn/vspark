@@ -317,6 +317,7 @@ function MenuList({
             key={i}
             role="menuitem"
             aria-disabled={it.disabled || undefined}
+            aria-keyshortcuts={it.shortcut}
             className={it.className}
             style={{
               ...itemStyle,
@@ -334,7 +335,11 @@ function MenuList({
             {it.shortcut ? (
               <>
                 <span>{it.label}</span>
-                <span style={shortcutStyle}>{it.shortcut}</span>
+                {/* Not part of the item's name: screen readers get it as
+                    aria-keyshortcuts, and "Delete" stays "Delete". */}
+                <span aria-hidden style={shortcutStyle}>
+                  {it.shortcut}
+                </span>
               </>
             ) : (
               it.label
