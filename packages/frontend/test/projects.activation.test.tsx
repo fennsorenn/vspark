@@ -3,7 +3,7 @@
  * active switch per card, the editor shows a banner with Activate while the
  * open project is off, and project writes stay off the undo stack.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders, screen, userEvent, act } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
@@ -73,6 +73,50 @@ describe('Home', () => {
 
     await userEvent.click(switches[0]);
     expect(projects().get('new')?.active).toBe(true);
+  });
+});
+
+describe('Home: new project form keys', () => {
+  const open = async () => {
+    renderWithProviders(
+      <DialogProvider>
+        <Home />
+      </DialogProvider>
+    );
+    await userEvent.click(
+      document.querySelector<HTMLButtonElement>('.vs-new-project-button')!
+    );
+  };
+
+  it('Escape cancels the form', async () => {
+    await open();
+    await userEvent.type(
+      document.querySelector<HTMLInputElement>('.vs-new-project-name')!,
+      'Draft{Escape}'
+    );
+    expect(document.querySelector('.vs-new-project-name')).toBeNull();
+  });
+
+  it('Enter in the description field creates the project', async () => {
+    await open();
+    await userEvent.type(
+      document.querySelector<HTMLInputElement>('.vs-new-project-name')!,
+      'From desc'
+    );
+    const desc =
+      document.querySelectorAll<HTMLInputElement>('input')[
+        [...document.querySelectorAll('input')].findIndex((i) =>
+          i.classList.contains('vs-new-project-name')
+        ) + 1
+      ]!;
+    await userEvent.type(desc, 'about{Enter}');
+    await vi.waitFor(() =>
+      expect(
+        projects()
+          .all()
+          .some((p) => p.name === 'From desc')
+      ).toBe(true)
+    );
   });
 });
 
