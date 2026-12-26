@@ -14,7 +14,9 @@
     "doubleClickEdit": "Doppelklick zum Bearbeiten"
   },
   "toast": {
-    "dismiss": "Schließen"
+    "dismiss": "Schließen",
+    "showDetails": "Details",
+    "hideDetails": "Details ausblenden"
   },
   "write": {
     "subject": {
@@ -34,6 +36,19 @@
     "reason": {
       "crossHome": "Diese Änderungen betreffen Dokumente verschiedener Server und wurden deshalb nicht übernommen.",
       "authorityOffline": "Der Server, der darüber entscheidet, ist nicht erreichbar."
+    }
+  },
+  "errors": {
+    "withReason": "{{headline}} – {{reason}}",
+    "reason": {
+      "notFound": "Es existiert nicht mehr; vielleicht wurde es gelöscht.",
+      "invalid": "Der Server hat die Eingabe nicht angenommen.",
+      "notReady": "vspark startet noch. Versuche es gleich noch einmal.",
+      "missingFile": "Die Datei fehlt im Projektordner.",
+      "tooLarge": "Die Datei ist zu groß (höchstens etwa 110 MB).",
+      "multiplayerDisabled": "Multiplayer ist für dieses Projekt ausgeschaltet.",
+      "server": "Auf dem Server ist etwas schiefgelaufen.",
+      "offline": "Der vspark-Server ist nicht erreichbar. Prüfe, ob er läuft."
     }
   },
   "mixed": "gemischt",

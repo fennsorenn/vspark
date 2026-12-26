@@ -14,7 +14,9 @@
     "doubleClickEdit": "Double-click to edit"
   },
   "toast": {
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "showDetails": "Details",
+    "hideDetails": "Hide details"
   },
   "write": {
     "subject": {
@@ -34,6 +36,19 @@
     "reason": {
       "crossHome": "These changes touch documents that belong to different servers, so they were not made.",
       "authorityOffline": "The server that decides this is not reachable."
+    }
+  },
+  "errors": {
+    "withReason": "{{headline}} — {{reason}}",
+    "reason": {
+      "notFound": "It no longer exists; it may have been deleted.",
+      "invalid": "The server did not accept the input.",
+      "notReady": "vspark is still starting. Try again in a moment.",
+      "missingFile": "The file is missing from the project folder.",
+      "tooLarge": "The file is too large (about 110 MB at most).",
+      "multiplayerDisabled": "Multiplayer is turned off for this project.",
+      "server": "Something went wrong on the server.",
+      "offline": "vspark’s server could not be reached. Check that it is running."
     }
   },
   "mixed": "mixed",
