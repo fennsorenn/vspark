@@ -95,7 +95,7 @@ describe('plugin accounts section', () => {
     );
     const user = userEvent.setup();
     vi.spyOn(window, 'open').mockReturnValue(null);
-    const { container, getByRole } = render();
+    const { container } = render();
     const rows = container.querySelectorAll('.vs-plugin-account-row');
     expect(rows).toHaveLength(2);
     expect(rows[1]!.textContent).toContain('expired');
@@ -110,7 +110,8 @@ describe('plugin accounts section', () => {
     await waitFor(() => expect(col('plugin_account').get('a1')).toMatchObject({ label: 'Main' }));
 
     await user.click(rows[0]!.querySelector('.vs-plugin-account-remove')!);
-    await user.click(getByRole('button', { name: /ok|confirm|yes|delete|remove|bestätigen/i }));
+    // The row's × is also named "Remove" now: confirm in the dialog itself.
+    await user.click(document.querySelector('.vs-dialog-confirm')!);
     await waitFor(() => expect(col('plugin_account').get('a1')).toBeUndefined());
   });
 
