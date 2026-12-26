@@ -45,6 +45,12 @@ generated speech. Viewers always play audio, whatever the button says.
 Use the language selector in the top bar to switch between **English** and
 **Deutsch**. Your choice is remembered the next time you open vspark.
 
+## Renaming a project {#rename}
+
+Click **Rename…** on a project's card on the start page to change its name and
+description. Press **Enter** or click **Save** to keep the change, **Escape** or
+**Cancel** to leave it as it was.
+
 ## Active and inactive projects {#active}
 
 Each project on the start page has an **Active** switch. Any number of projects

@@ -70,6 +70,23 @@ export function setProjectActive(id: string, active: boolean): void {
   watch(col().set(id, 'active', active, OPTS).ack, actionLabel('project'));
 }
 
+/** Rename a project and/or change its description. Empty names are
+ *  ignored (the server refuses a project without one). */
+export function updateProject(
+  id: string,
+  changes: { name?: string; description?: string }
+): void {
+  if (!col().get(id)) return;
+  const name = changes.name?.trim();
+  if (name)
+    watch(col().set(id, 'name', name, OPTS).ack, actionLabel('project'));
+  if (changes.description !== undefined)
+    watch(
+      col().set(id, 'description', changes.description.trim(), OPTS).ack,
+      actionLabel('project')
+    );
+}
+
 /** Delete a project and everything in it. Resolves false when refused. */
 export async function deleteProject(id: string): Promise<boolean> {
   if (!col().get(id)) return false;

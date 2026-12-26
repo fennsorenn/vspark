@@ -54,6 +54,13 @@ Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
 **Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
 gespeichert.
 
+## Ein Projekt umbenennen {#rename}
+
+Klicke auf der Startseite in der Karte eines Projekts auf **Umbenennen…**, um
+seinen Namen und seine Beschreibung zu ändern. Mit **Enter** oder **Speichern**
+übernimmst du die Änderung, mit **Escape** oder **Abbrechen** bleibt alles, wie
+es war.
+
 ## Aktive und inaktive Projekte {#active}
 
 Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Es können

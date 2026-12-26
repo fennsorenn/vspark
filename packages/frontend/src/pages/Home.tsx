@@ -7,6 +7,7 @@ import {
   createProject,
   deleteProject,
   setProjectActive,
+  updateProject,
   useProjects,
 } from '../mesh/projects';
 import { HelpButton } from '../help/HelpButton';
@@ -32,6 +33,21 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+
+  const startEdit = (id: string, name: string, description: string) => {
+    setEditing(id);
+    setEditName(name);
+    setEditDesc(description);
+  };
+
+  const saveEdit = () => {
+    if (!editing || !editName.trim()) return;
+    updateProject(editing, { name: editName, description: editDesc });
+    setEditing(null);
+  };
 
   const handleCreate = async () => {
     if (!newName.trim()) return;
@@ -191,6 +207,8 @@ export function Home() {
             <button
               className="vs-project-notice-dismiss"
               onClick={() => setNotice(null)}
+              aria-label={t('common:actions.dismiss')}
+              title={t('common:actions.dismiss')}
               style={{
                 background: 'none',
                 border: 'none',
@@ -326,10 +344,64 @@ export function Home() {
                     size={12}
                   />
                 </div>
-                {p.description && (
-                  <div style={{ fontSize: 13, color: '#888', lineHeight: 1.5 }}>
-                    {p.description}
+                {editing === p.id ? (
+                  <div
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+                  >
+                    <input
+                      style={inputStyle}
+                      aria-label={t('edit.name')}
+                      placeholder={t('form.namePlaceholder')}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveEdit();
+                        if (e.key === 'Escape') setEditing(null);
+                      }}
+                      autoFocus
+                      className="vs-project-edit-name"
+                    />
+                    <textarea
+                      style={{
+                        ...inputStyle,
+                        resize: 'vertical',
+                        minHeight: 56,
+                      }}
+                      aria-label={t('edit.description')}
+                      placeholder={t('form.descPlaceholder')}
+                      value={editDesc}
+                      onChange={(e) => setEditDesc(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setEditing(null);
+                      }}
+                      className="vs-project-edit-description"
+                    />
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        style={btnStyle}
+                        onClick={saveEdit}
+                        disabled={!editName.trim()}
+                        className="vs-project-edit-save"
+                      >
+                        {t('edit.save')}
+                      </button>
+                      <button
+                        style={{ ...btnStyle, background: '#2a2a2a' }}
+                        onClick={() => setEditing(null)}
+                        className="vs-project-edit-cancel"
+                      >
+                        {t('form.cancel')}
+                      </button>
+                    </div>
                   </div>
+                ) : (
+                  p.description && (
+                    <div
+                      style={{ fontSize: 13, color: '#888', lineHeight: 1.5 }}
+                    >
+                      {p.description}
+                    </div>
+                  )
                 )}
                 <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>
                   {p.createdAt &&
@@ -353,6 +425,14 @@ export function Home() {
                     className="vs-project-export"
                   >
                     {t('card.export')}
+                  </button>
+                  <button
+                    style={{ ...btnStyle, background: '#2a2a2a' }}
+                    onClick={() => startEdit(p.id, p.name, p.description)}
+                    disabled={editing === p.id}
+                    className="vs-project-rename"
+                  >
+                    {t('card.rename')}
                   </button>
                   <button
                     style={{

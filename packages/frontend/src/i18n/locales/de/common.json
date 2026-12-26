@@ -9,7 +9,11 @@
     "rename": "Umbenennen",
     "add": "Hinzufügen",
     "remove": "Entfernen",
-    "ok": "OK"
+    "ok": "OK",
+    "dismiss": "Ausblenden",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen"
   },
   "connecting": "Verbindung zum vspark-Server wird hergestellt …",
   "staleTab": {
