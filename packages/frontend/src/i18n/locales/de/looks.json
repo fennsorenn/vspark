@@ -306,7 +306,8 @@
       "unknown-function": "Unbekannte Funktion: {{detail}}()",
       "value": "Kein gültiger Wert: {{detail}}"
     },
-    "help": "So funktionieren Farbformeln"
+    "help": "So funktionieren Farbformeln",
+    "waiting": "Folgt {{names}} – dort ist noch keine Farbe gesetzt. Setze sie, um diese zu sehen."
   },
   "colorSlot": {
     "backdrop": "Kulisse",

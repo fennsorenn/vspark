@@ -358,6 +358,27 @@ export function themeDefines(theme: Pick<Theme, 'vars'>, key: string): boolean {
   return !!slotDecl(key) && !themeColor(theme, key).error;
 }
 
+/** For the theme editor: a formula that only lacks an unset base slot
+ *  (`var(--frame)` in a theme without a frame colour) is not broken, it
+ *  waits for that colour — no error, no value. Other errors stay. */
+function editorRowColor(
+  theme: Pick<Theme, 'vars'>,
+  c: { value: VarValue; formula?: string; error?: ColorError }
+): { value: VarValue; formula?: string; error?: ColorError } {
+  const e = c.error;
+  if (
+    e?.code === 'unknown-name' &&
+    e.detail &&
+    SLOT_BY_KEY.has(e.detail) &&
+    !SLOT_BY_KEY.get(e.detail)!.formula &&
+    themeRaw(theme, e.detail) == null
+  ) {
+    const { error: _e, ...rest } = c;
+    return rest;
+  }
+  return c;
+}
+
 /** A theme's own values as editor rows, colour formulas computed; then
  *  the colour slots it does not set (`source: 'default'` for a derived
  *  slot's formula, `'fallback'` for a base slot without a value). A slot
@@ -366,7 +387,7 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
   const own = orderedVars(theme.vars).map(([key, decl]): ResolvedVar => {
     const c =
       decl.type === 'color'
-        ? themeColor(theme, key)
+        ? editorRowColor(theme, themeColor(theme, key))
         : { value: decl.default ?? null };
     const slot = slotDecl(key);
     const unset = { vars: { ...theme.vars, [key]: null } };
@@ -392,7 +413,9 @@ export function resolveThemeVars(theme: Theme): ResolvedVar[] {
         labelKey: `looks:colorSlot.${s.key}`,
         ...(s.formula ? { default: s.formula } : {}),
       };
-      const c = s.formula ? themeColor(theme, s.key) : { value: null };
+      const c = s.formula
+        ? editorRowColor(theme, themeColor(theme, s.key))
+        : { value: null };
       return {
         key: s.key,
         decl,

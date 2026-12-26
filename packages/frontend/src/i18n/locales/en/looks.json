@@ -306,7 +306,8 @@
       "unknown-function": "Unknown function: {{detail}}()",
       "value": "Not a valid value: {{detail}}"
     },
-    "help": "How colour formulas work"
+    "help": "How colour formulas work",
+    "waiting": "Follows {{names}}, which has no colour yet — set it to see this one."
   },
   "colorSlot": {
     "backdrop": "Backdrop",

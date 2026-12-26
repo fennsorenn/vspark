@@ -54,6 +54,21 @@ describe('colour formulas in the editor', () => {
     expect(screen.getByText(/Unknown value: nope/)).toBeTruthy();
   });
 
+  it('a formula over a value with no colour yet waits instead of failing (U201)', () => {
+    const resolved = [
+      c('frame', null, { source: 'fallback' }),
+      c('frame-text', null, {
+        source: 'default',
+        formula: 'contrast-color(var(--frame))',
+      }),
+    ];
+    const { container } = renderWithProviders(
+      <LookVarsEditor resolved={resolved} level="theme" {...props()} />
+    );
+    expect(container.querySelector('.vs-look-var-error')).toBeNull();
+    expect(screen.getByText(/which has no colour yet/)).toBeTruthy();
+  });
+
   it('the adjust helper writes a formula over the values in scope', () => {
     const p = props();
     const resolved = [

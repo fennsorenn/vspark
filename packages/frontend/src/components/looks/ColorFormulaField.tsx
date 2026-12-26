@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal, Sigma } from 'lucide-react';
 import {
   adjustFormula,
+  formulaNames,
   NO_ADJUST,
   readAdjust,
   type ColorAdjust,
@@ -117,6 +118,18 @@ export function ColorFormulaField({
     );
 
   const formula = r.formula ?? shown;
+  // A formula over a value that has no colour yet (a new theme's frame):
+  // not an error, it shows once that value is set.
+  const waitingFor =
+    !r.error && !shown && r.formula
+      ? formulaNames(r.formula)
+          .map((k) => scope.find((e) => e.key === k))
+          .filter(
+            (e): e is ColorScopeEntry =>
+              !!e && (e.value === null || e.value === undefined)
+          )
+          .map((e) => e.label)
+      : [];
   const inline = (
     <>
       <span
@@ -130,7 +143,9 @@ export function ColorFormulaField({
           border: `1px solid ${r.error ? '#c55' : '#555'}`,
           background: r.error
             ? '#3a2222'
-            : `linear-gradient(${shown}, ${shown}), ${CHECKER}`,
+            : shown
+              ? `linear-gradient(${shown}, ${shown}), ${CHECKER}`
+              : CHECKER,
         }}
       />
       <span style={{ flex: 1 }} />
@@ -177,6 +192,11 @@ export function ColorFormulaField({
           style={{ color: '#e88', fontSize: 11 }}
         >
           {t(`formula.error.${r.error.code}`, { detail: r.error.detail ?? '' })}
+        </div>
+      )}
+      {waitingFor.length > 0 && (
+        <div style={{ color: '#999', fontSize: 11 }}>
+          {t('formula.waiting', { names: waitingFor.join(', ') })}
         </div>
       )}
       {adjusting && (
