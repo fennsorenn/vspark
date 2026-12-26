@@ -194,11 +194,30 @@ erstellten Zustand zurücksetzen.
 
 ## Kalibrierung {#calibration}
 
-Die Kalibrierung gleicht Unterschiede zwischen deinem Körper und den Proportionen
-des Avatars aus, damit die Bewegung natürlich passt — zum Beispiel die Anpassung
-deiner Armlänge an die der Figur. Die meisten Tracking-Verhalten enthalten einen
-Kalibrierungsschritt; folge der Anweisung auf dem Bildschirm, während du in einer
-neutralen Pose stehst.
+Die Kalibrierung gleicht deine erfasste Bewegung an den Avatar an. Die
+Tracking-Behaviors zeigen in ihren Einstellungen einen Block **Kalibrierung**.
+Starte zuerst das Tracking: Eine Erfassung nimmt die Haltung, die gerade
+ankommt. Ein Punkt neben jedem Schritt leuchtet auf, sobald er erfasst ist.
+
+- **Kopf** — schau geradeaus, entspanne den Nacken und klicke **Erfassen**.
+  Deine entspannte Haltung wird zu geradem Kopf und Rücken des Avatars, sodass
+  eine gewohnte Schräghaltung nicht zu sehen ist.
+- **Linker Arm** / **Rechter Arm** (VMC-Empfänger und gelerntes Tracking) —
+  tippe mit dem Zeigefinger an die äußere Augenecke dieser Seite, halte still
+  und klicke mit der anderen Hand **Erfassen**. vspark skaliert und verschiebt
+  den Arm dann so, dass deine Fingerspitze an der Augenecke des Avatars landet;
+  so passt deine Reichweite zu den Proportionen des Avatars. Erfasse jede Seite
+  einzeln.
+- Der **iFacialMocap-Empfänger** hat nur den Kopf-Schritt: schau entspannt
+  gerade auf das Telefon und erfasse dann.
+- **Kamera-Tracking** hat **Kopf erfassen** (entspannt und neutral stehen) und
+  **Finger erfassen**: Halte eine Hand in der Finger-Ruhepose des Avatars hoch
+  (bei VRoid-Modellen: gerade Finger, Daumen entspannt nach außen). Die höhere
+  Hand zählt; die andere Seite wird von ihr gespiegelt.
+
+**Gesamte Kalibrierung zurücksetzen** (beim Kamera-Tracking: die
+**Zurücksetzen**-Schaltflächen) vergisst die Erfassungen, und der Avatar folgt
+wieder dem rohen Tracking.
 
 ## Unterarm-Drehung {#twist}
 

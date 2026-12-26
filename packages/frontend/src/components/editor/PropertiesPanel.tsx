@@ -1392,9 +1392,17 @@ function CalibrationSection({
           color: '#555',
           textTransform: 'uppercase',
           letterSpacing: 0.5,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
         }}
       >
         {t('calibration.header')}
+        <HelpButton
+          topic="avatar"
+          anchor="calibration"
+          tip={t('help.calibration')}
+        />
       </div>
 
       {flash && (
@@ -4013,9 +4021,17 @@ function MediapipeTrackerProps({ comp }: { comp: Behavior }) {
             color: '#666',
             textTransform: 'uppercase',
             marginBottom: 4,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
           }}
         >
           {t('mediapipe.calibrationHeader')}
+          <HelpButton
+            topic="avatar"
+            anchor="calibration"
+            tip={t('help.calibration')}
+          />
         </div>
         <div style={{ fontSize: 10, color: '#777', marginBottom: 2 }}>
           {t('mediapipe.headTorsoHint')}
@@ -7812,7 +7828,17 @@ export function PropertiesPanel({
         {/* Transform — the multi-selection panel has its own. */}
         {!embedded && (
           <>
-            <div style={sectionHeader}>{t('transform.header')}</div>
+            <div
+              style={{
+                ...sectionHeader,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              {t('transform.header')}
+              <HelpButton topic="transform" tip={t('help.transform')} />
+            </div>
 
             <VecInput
               className="vs-transform-position"

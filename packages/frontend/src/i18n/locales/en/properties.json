@@ -902,6 +902,7 @@
     "materials": "Learn how to override avatar materials and shaders",
     "animation": "Learn about idle animations and blend timing",
     "trackingGracePeriod": "Learn how brief tracking dropouts are ridden out before the avatar returns to idle",
+    "calibration": "How to calibrate your posture and arm reach",
     "poseFilter": "How the motion filter shapes tracked movement",
     "camera": "Learn about camera properties and projections",
     "light": "Learn about light types and shadow settings",

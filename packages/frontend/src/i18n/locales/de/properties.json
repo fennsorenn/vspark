@@ -902,6 +902,7 @@
     "materials": "Avatar-Materialien und Shader anpassen",
     "animation": "Leerlauf-Animationen und Überblendzeiten verstehen",
     "trackingGracePeriod": "Verstehen, wie kurze Tracking-Aussetzer überbrückt werden, bevor der Avatar in den Leerlauf zurückkehrt",
+    "calibration": "So kalibrierst du deine Haltung und Armreichweite",
     "poseFilter": "Wie der Bewegungsfilter getrackte Bewegung formt",
     "camera": "Kamera-Eigenschaften und Projektionen erkunden",
     "light": "Lichttypen und Schatteneinstellungen erkunden",
