@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useEditorStore } from '../store/editorStore';
+import { useEditorStore, type LeftDockTab } from '../store/editorStore';
+import { hasOwnClipboardKeys } from '../clipboard';
 import { useConfirm, useChoose } from '../components/DialogProvider';
 import { commitNodeDelete, commitNodeDeleteKeepChildren } from '../mesh/writes';
 import {
@@ -14,6 +15,20 @@ import {
 import { composeLayersNow } from '../mesh/compose';
 import { sceneNodesNow } from '../mesh/nodes';
 import { partDeleteBlocked } from '../mesh/composites';
+
+/** Whether the editor-wide Delete key deletes the selected scene element or
+ *  layer: only while the Stage or Compose view shows, and not from inside a
+ *  canvas that handles its own keys. The Logic canvas and the Actions tab
+ *  delete their own items; the selection behind them stays. */
+export function deleteKeyDeletesElement(
+  leftTab: LeftDockTab,
+  target: EventTarget | null
+): boolean {
+  return (
+    (leftTab === 'scene' || leftTab === 'compose') &&
+    !hasOwnClipboardKeys(target)
+  );
+}
 
 /**
  * Shared "delete this element" flow used by the scene tree, the compose tree and

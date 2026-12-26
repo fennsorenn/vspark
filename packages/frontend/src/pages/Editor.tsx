@@ -16,7 +16,10 @@ import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
 import { useWsSync } from '../hooks/useWsSync';
-import { useDeleteElement } from '../hooks/useDeleteElement';
+import {
+  deleteKeyDeletesElement,
+  useDeleteElement,
+} from '../hooks/useDeleteElement';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
 import { useSharedSubscriptions } from '../hooks/useSharedSubscriptions';
 import { useClientMesh } from '../hooks/useClientMesh';
@@ -179,6 +182,7 @@ export function Editor() {
 
       // Delete key removes the selected element (no modifier).
       if (e.key === 'Delete') {
+        if (!deleteKeyDeletesElement(state.leftTab, target)) return;
         if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
         e.preventDefault();
         await deleteSelected();
