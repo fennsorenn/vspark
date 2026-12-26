@@ -29,8 +29,8 @@
     "live2dZipTitle": "Ein gezipptes Live2D-Modell hochladen — vspark entpackt es für dich"
   },
   "empty": {
-    "noAssets": "Noch keine {{tab}}. Oben hochladen.",
-    "noMatch": "Keine {{tab}} entsprechen „{{query}}“.",
+    "noAssets": "Noch keine Dateien unter „{{tab}}“. Lade oben welche hoch.",
+    "noMatch": "Keine Dateien unter „{{tab}}“ passen zu „{{query}}“.",
     "selectNode": "Objekt in der Szene auswählen, um Verhalten hinzuzufügen.",
     "selectCamera": "Kameraknoten auswählen, um Effekte hinzuzufügen.",
     "selectAvatar": "Zuerst einen Avatar auswählen",
@@ -100,7 +100,7 @@
     "addLive2dFailed": "Live2D-Modell konnte nicht hinzugefügt werden"
   },
   "resize": {
-    "dragTitle": "Ziehen zum Vergrößern"
+    "dragTitle": "Ziehen, um die Größe zu ändern"
   },
   "help": {
     "animations": "Erfahre, wie du Animationsclips auf deinen Avatar lädst und anwendest.",

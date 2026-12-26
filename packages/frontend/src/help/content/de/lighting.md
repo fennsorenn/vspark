@@ -30,7 +30,7 @@ Steuert, ob dieses Licht Schatten berechnet und auf die Szene wirft. Dieser Absc
 
 **Schatten werfen** (Kontrollkästchen) — aktiviert die Schattenberechnung für dieses Licht. Schatten sind standardmäßig deaktiviert. Schatten erscheinen in der Ausgabe nur, wenn auch die aktive Kamera ihre eigene Schatteneinstellung aktiviert hat (siehe Kamera-Eigenschaften). Bei aktivierten Schatten werden drei Unteroptionen angezeigt:
 
-- **Kartengröße** — die Auflösung der Schattentextur in Pixeln (quadratisch). Optionen: 512, 1024 (Standard), 2048, 4096. Höhere Werte erzeugen schärfere Schattenkanten auf Kosten von GPU-Speicher. Für die meisten Stream-Anwendungsfälle ist 1024 ausreichend; verwende 2048, wenn Schattenkanten zu grob wirken.
+- **Schattenauflösung** — die Auflösung der Schattentextur in Pixeln (quadratisch). Optionen: 512, 1024 (Standard), 2048, 4096. Höhere Werte erzeugen schärfere Schattenkanten auf Kosten von GPU-Speicher. Für die meisten Stream-Anwendungsfälle ist 1024 ausreichend; verwende 2048, wenn Schattenkanten zu grob wirken.
 - **Versatz (Bias)** — ein kleiner Tiefenversatz beim Schatten-Lookup, um „Shadow Acne" (dunkle Wellenartefakte auf beleuchteten Flächen) zu reduzieren. Standard ist `-0,0005`. Bei Acne den Wert etwas negativer setzen (z. B. `-0,001`). Bei „Peter-Panning" (Schatten lösen sich von Objekten) den Wert näher an null verschieben.
 - **Schattenbereich** (nur Directional-Lichter) — die halbe Ausdehnung des orthografischen Schattenfrustums in Welteinheiten. Standard `10`. Alles innerhalb dieses Quadrats, zentriert auf die Position des Lichts und in seine Richtung ausgerichtet, kann Schatten empfangen. Falls entfernte Objekte keinen Schatten haben, den Wert erhöhen; falls die Schattendetails grob wirken, den Wert verringern.
 

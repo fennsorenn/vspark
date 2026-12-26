@@ -35,8 +35,8 @@ Wenn beides aktiv ist, überblendet vspark sie, damit der Übergang sanft wirkt
 statt zu springen. Die Überblendzeit lässt sich pro Avatar einstellen.
 
 Tracking ist selten perfekt: Das Signal kann kurz einfrieren oder ein paar Pakete
-können ausbleiben, ohne dass die Verbindung tatsächlich abbricht. **Leerlauf
-nach** legt fest, wie lange eine solche Lücke toleriert wird, bevor der Avatar
+können ausbleiben, ohne dass die Verbindung tatsächlich abbricht. **Zurück zum
+Leerlauf nach** legt fest, wie lange eine solche Lücke toleriert wird, bevor der Avatar
 aufgibt und in seine Leerlauf-Animation zurückkehrt. Erhöhe den Wert, wenn dein
 Avatar bei kurzen Aussetzern in den Leerlauf fällt; verringere ihn, wenn er nach
 dem Ende des Trackings zu lange in einer eingefrorenen Pose verharrt. Der Wert
@@ -205,7 +205,7 @@ neutralen Pose stehst.
 Wenn der Avatar das Handgelenk dreht (Pronation/Supination), hat ein
 Standard-VRM nur einen Unterarmknochen, sodass die gesamte Drehung am Ellbogen
 landet — der Unterarm sieht aus wie ein ausgewrungenes Tuch. **Drehknochen
-erzwingen** fügt jedem Unterarm einen versteckten Hilfsknochen hinzu und
+ergänzen** fügt jedem Unterarm einen versteckten Hilfsknochen hinzu und
 gewichtet den Unterarm neu, damit sich die Drehung gleichmäßig vom Ellbogen zum
 Handgelenk verteilt, wie bei einem echten Arm. Die Hand behält exakt dieselbe
 Ausrichtung; nur die Fläche dazwischen wird geglättet.

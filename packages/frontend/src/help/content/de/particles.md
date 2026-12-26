@@ -48,7 +48,7 @@ Ein Partikelemitter spawnt einen Pool aus kleinen texturierten Sprites und simul
 - `fade-out` — beginnt beim vollen Alpha-Wert und blendet bis auf null aus. Standard. Der natürlichste Look für Feuer, Rauch und Staub.
 - `fade-in-out` — blendet in der ersten Lebenshälfte ein und in der zweiten aus. Gut für funkelnde Effekte.
 
-**Emissive Intensität** — Multiplikator, der im Shader zusätzlich auf die Partikelfarbe angewendet wird. Standard: 1. Werte über 1 lassen Partikel heller erscheinen als ihre reine Farbe, was bei additivem Mischen nützlich ist, um leuchtende Glut oder lichtaussendende Funken zu simulieren. Bei normalem Mischen hat dieser Wert keinen sichtbaren Effekt.
+**Leuchtstärke** — Multiplikator, der im Shader zusätzlich auf die Partikelfarbe angewendet wird. Standard: 1. Werte über 1 lassen Partikel heller erscheinen als ihre reine Farbe, was bei additivem Mischen nützlich ist, um leuchtende Glut oder lichtaussendende Funken zu simulieren. Bei normalem Mischen hat dieser Wert keinen sichtbaren Effekt.
 
 ## Richtung & Geschwindigkeit {#direction}
 

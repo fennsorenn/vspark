@@ -2,7 +2,7 @@
   "look": "Design",
   "picker": {
     "custom": "Eigenes (eigener Code)",
-    "none": "Keiner",
+    "none": "Ohne",
     "builtin": "Mitgeliefert",
     "fromLook": "Vom Design",
     "fromLookNamed": "{{frame}} (vom Design)"
@@ -31,7 +31,7 @@
   "var": {
     "color": "Farbe",
     "color2": "Zweite Farbe",
-    "thickness": "Stärke",
+    "thickness": "Dicke",
     "radius": "Ecken",
     "image": "Bild",
     "slice": "Ränder (O R U L)",
@@ -41,7 +41,7 @@
     "title": "Titel",
     "letter-spacing": "Zeichenabstand",
     "line-height": "Zeilenhöhe",
-    "weight": "Stärke",
+    "weight": "Schriftstärke",
     "uppercase": "Großbuchstaben",
     "panel": "Hintergrundfarbe",
     "panel-pad": "Innenabstand",
@@ -103,7 +103,7 @@
     "up": "Nach oben",
     "down": "Nach unten",
     "newLook": "Design",
-    "newLookName": "Neuer {{kind}}",
+    "newLookName": "{{kind}} (neu)",
     "lookTip": "{{kind}}-Design — klicken zum Bearbeiten, auf ein Element ziehen, um es zu verwenden",
     "ownThemeName": "Meine Designs",
     "newLookTip": "Diesem Theme ein Design einer Art hinzufügen",
@@ -205,11 +205,11 @@
   "saveAsLookTip": "Speichert, was dieses Element zeigt, als neues Design im eigenen Theme deines Projekts und verwendet es hier",
   "group": {
     "text": "Text",
-    "panel": "Hintergrund",
+    "panel": "Fläche",
     "image": "Bild",
     "outline": "Kontur",
     "shadow": "Schatten",
-    "lettering": "Schrift"
+    "lettering": "Beschriftung"
   },
   "files": {
     "ok": "OK",
@@ -309,7 +309,7 @@
     "help": "So funktionieren Farbformeln"
   },
   "colorSlot": {
-    "backdrop": "Hintergrund",
+    "backdrop": "Kulisse",
     "surface": "Fläche",
     "row": "Zeile",
     "frame": "Rahmen",

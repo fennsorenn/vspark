@@ -128,12 +128,12 @@
     "notConnected": "Nicht verbunden"
   },
   "context": {
-    "addChild": "Kind hinzufügen",
+    "addChild": "Unterelement hinzufügen",
     "addNode": "Knoten hinzufügen",
-    "moveInto": "Hineinbewegen",
-    "unparent": "Übergeordnet aufheben",
+    "moveInto": "Verschieben in",
+    "unparent": "Aus Elternelement lösen",
     "copyNode": "Knoten kopieren",
-    "pasteNodeAsChild": "Knoten als Kind einfügen",
+    "pasteNodeAsChild": "Knoten als Unterelement einfügen",
     "pasteNodeAtRoot": "Knoten auf oberster Ebene einfügen",
     "pasteLogicHere": "Logik hier einfügen",
     "shareWith": "Teilen mit",
@@ -186,7 +186,7 @@
     "addTo": "Hinzufügen zu",
     "scene": "Szene",
     "noComposeScene": "Keine Compose-Szene ausgewählt. Im Compose-Tab erstellen oder auswählen.",
-    "noScene": "Keine Szene ausgewählt. Im Szenen-Tab erstellen oder auswählen.",
+    "noScene": "Keine Szene ausgewählt. Im Tab „Bühne“ erstellen oder auswählen.",
     "failCreate": "Knoten konnte nicht erstellt werden"
   },
   "help": {

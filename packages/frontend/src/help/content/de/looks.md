@@ -10,7 +10,7 @@ einer Akzentfarbe oder einer Schrift.
 Ein Element mit Designs zeigt sein **Design** in seinen Einstellungen als
 kleine Vorschau mit dem Namen des Designs. Ein Klick darauf öffnet
 Vorschau-Kacheln zur Auswahl: zuerst Möglichkeiten wie **Eigenes** oder
-**Keiner**, dann die Designs aus den Themes deines Projekts in der
+**Ohne**, dann die Designs aus den Themes deines Projekts in der
 Reihenfolge deiner Theme-Liste, dann die mitgelieferten. Tippe ins
 Suchfeld, um die Kacheln einzugrenzen; **Esc** schließt, ohne etwas zu
 ändern. **Eigenes** heißt, dass das Element statt eines Designs seinen
@@ -330,7 +330,7 @@ Ein Theme hat einen Namen, **Theme-Werte** und **Standards**:
     um jedes neue *Letzte Ereignis*. 3D-Widgets haben keinen Rahmen. Widgets
     aus einem Plugin stehen unter dem Namen des Plugins.
 
-  **Keine Vorgabe** überlässt es dem nächsten Theme in der Liste; **Keiner**
+  **Keine Vorgabe** überlässt es dem nächsten Theme in der Liste; **Ohne**
   heißt: kein Design (kein Rahmen). Der Rahmen eines Widgets kommt nur aus
   seiner eigenen Zeile, nicht vom Rahmen für einfache Feeds.
 
@@ -354,7 +354,7 @@ seine **Variablen** und seinen **Code**, mit einer Vorschau oben.
   Typ fest und lässt eine Variable **einem Theme-Wert folgen**.
 - **CSS** und **Template** funktionieren wie unter *Eigener Code* beschrieben.
 - **Rahmen** (nicht bei Rahmen-Designs) nennt den Rahmen, für den das Design
-  gemacht ist: **Keine Vorgabe**, **Keiner** (das Design ist dafür gemacht,
+  gemacht ist: **Keine Vorgabe**, **Ohne** (das Design ist dafür gemacht,
   ohne Rahmen zu stehen) oder ein Rahmen-Design. Darunter füllst du die Werte
   dieses Rahmens für das Design aus – zum Beispiel den Fenstertitel. Elemente,
   deren Rahmen **Vom Design** ist, tragen ihn; siehe *Rahmen an Elementen* in
