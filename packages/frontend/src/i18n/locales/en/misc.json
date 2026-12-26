@@ -11,7 +11,7 @@
     "setKeyframe": "Set keyframe at playhead",
     "setKeyframeAll": "Set keyframe at playhead (all components)",
     "setGroupBtn": "◆ set group",
-    "doubleClickEdit": "Double-click to edit"
+    "clickEdit": "Click to type a value"
   },
   "toast": {
     "dismiss": "Dismiss"

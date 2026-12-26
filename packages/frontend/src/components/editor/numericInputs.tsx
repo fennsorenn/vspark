@@ -6,13 +6,15 @@
  *                  inline ◆ keyframe button, drag-to-scrub + wheel-to-scrub
  *                  (wheel only while the field has focus).
  *                  Fires `onChange` live (drag / typing) and `onCommit` on
- *                  blur / Enter / drag-release / wheel-idle.
+ *                  blur / Enter / drag-release / wheel-idle. Escape puts back
+ *                  the value the field had when it got focus.
  *
  *   VecInput     — variadic group of NumInputs sharing a row. Common case:
  *                  Vec3 transforms with X/Y/Z labels and a group keyframe button.
  *
  *   SliderInput  — range slider with the numeric value overlaid in the middle.
- *                  Frameless until focused; click the value to edit it directly.
+ *                  Frameless until focused; click the value to edit it directly
+ *                  (Enter or blur commits, Escape cancels).
  *                  Optional inline keyframe button.
  */
 import {
@@ -196,11 +198,19 @@ export function NumInput({
     disabledRef.current = disabled;
   }, [disabled]);
 
+  // Escape: the value the field had when it got focus, whether anything was
+  // committed since (arrow keys / wheel commit while focused), and a flag so
+  // the blur that follows doesn't commit the reverted text again.
+  const focusValueRef = useRef(value);
+  const committedSinceFocus = useRef(false);
+  const skipBlurCommit = useRef(false);
+
   const wheelCommitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scheduleWheelCommit = () => {
     if (wheelCommitTimer.current) clearTimeout(wheelCommitTimer.current);
     wheelCommitTimer.current = setTimeout(() => {
       onCommitRef.current?.(valueRef.current);
+      committedSinceFocus.current = true;
       wheelCommitTimer.current = null;
     }, WHEEL_COMMIT_DEBOUNCE_MS);
   };
@@ -310,6 +320,28 @@ export function NumInput({
     }
   };
 
+  /** Escape: put back the value from when the field got focus. Returns false
+   *  when there was nothing to undo, so Escape can close the window instead. */
+  const revert = (input: HTMLInputElement): boolean => {
+    const orig = focusValueRef.current;
+    const touched =
+      committedSinceFocus.current ||
+      valueRef.current !== orig ||
+      text !== formatValue(orig, precision);
+    if (wheelCommitTimer.current) {
+      clearTimeout(wheelCommitTimer.current);
+      wheelCommitTimer.current = null;
+    }
+    if (touched) {
+      if (valueRef.current !== orig) onChangeRef.current?.(orig);
+      if (committedSinceFocus.current) onCommitRef.current?.(orig);
+    }
+    setText(formatValue(orig, precision));
+    skipBlurCommit.current = true;
+    input.blur();
+    return touched;
+  };
+
   const showKfBtn = onSetKeyframe != null && (canRecord ?? true);
 
   return (
@@ -360,17 +392,23 @@ export function NumInput({
         }}
         onFocus={() => {
           setFocused(true);
+          focusValueRef.current = valueRef.current;
+          committedSinceFocus.current = false;
           // A mixed field starts empty: leaving it untouched must not write
           // one item's value to all of them (an empty field commits nothing).
           if (mixed) setText('');
         }}
         onBlur={() => {
           setFocused(false);
-          commit();
+          if (skipBlurCommit.current) skipBlurCommit.current = false;
+          else commit();
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             (e.target as HTMLInputElement).blur();
+          } else if (e.key === 'Escape') {
+            // A field with nothing to undo lets Escape close its window.
+            if (revert(e.target as HTMLInputElement)) e.preventDefault();
           } else if (e.key === 'ArrowUp') {
             e.preventDefault();
             setValue(parseFloat((valueRef.current + step).toFixed(10)));
@@ -656,6 +694,8 @@ export function SliderInput({
   useEffect(() => {
     if (!editing) setText(formatValue(value, precision));
   }, [value, editing, precision]);
+  // Escape leaves the editor without committing what was typed.
+  const cancelled = useRef(false);
 
   const showKfBtn = onSetKeyframe != null && (canRecord ?? true);
 
@@ -764,6 +804,11 @@ export function SliderInput({
               onChange={(e) => setText(e.target.value)}
               onBlur={() => {
                 setEditing(false);
+                if (cancelled.current) {
+                  cancelled.current = false;
+                  setText(formatValue(value, precision));
+                  return;
+                }
                 const parsed = parseFloat(text);
                 if (Number.isFinite(parsed)) {
                   const clamped = Math.max(min, Math.min(max, parsed));
@@ -775,6 +820,11 @@ export function SliderInput({
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  cancelled.current = true;
+                  (e.target as HTMLInputElement).blur();
+                }
               }}
               style={{
                 pointerEvents: 'auto',
@@ -789,14 +839,14 @@ export function SliderInput({
             />
           ) : (
             <span
-              onDoubleClick={() => setEditing(true)}
+              onClick={() => setEditing(true)}
               style={{
                 pointerEvents: 'auto',
                 cursor: 'text',
                 padding: '0 6px',
                 userSelect: 'none',
               }}
-              title={t('numericInputs.doubleClickEdit')}
+              title={t('numericInputs.clickEdit')}
             >
               {formatValue(value, precision)}
               {suffix ?? ''}

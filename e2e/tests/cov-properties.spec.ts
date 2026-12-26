@@ -204,7 +204,7 @@ test('cov-properties: opacity slider persists via REST', async ({
   // unreliable headless; the click-to-edit input commits a precise value).
   const opacity = page.locator('.vs-transform-opacity');
   await expect(opacity).toBeVisible({ timeout: 10_000 });
-  await opacity.getByText('1', { exact: true }).dblclick();
+  await opacity.getByText('1', { exact: true }).click();
   const editor = opacity.locator('input[type="text"]');
   await expect(editor).toBeVisible({ timeout: 5_000 });
   await editor.fill('0.5');
