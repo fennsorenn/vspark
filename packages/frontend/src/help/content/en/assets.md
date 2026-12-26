@@ -31,8 +31,11 @@ There are two ways to add files to the Assets dock:
    then click the upload button in the top-right corner of the dock. A file
    picker opens so you can choose the file.
 
-A progress indicator appears while the file is uploading. If a file fails to
-upload, a message will tell you which file could not be added.
+While files upload, the upload buttons read **Uploading…** — with several
+files, **Uploading 2 of 5…** shows how far along the batch is. There is no
+per-file percentage, so a large model or video can sit on one file for a
+while. If a file fails to upload, a message names it and says why; click
+**Details** in the message for the technical reason.
 
 Files you copy into the project's folder inside vspark's `uploads` folder (for
 example `uploads/<project>/audio/`) show up in the Assets dock by themselves
