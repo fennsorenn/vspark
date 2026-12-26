@@ -35,6 +35,11 @@ the per-node blendshape/pose broadcast bus already routes to a node's id.
   can be topped up in place. See *Getting a bundle in* below.
 - **A lone `.model3.json` uploads successfully** via the single-file endpoint and
   produces an asset classified as `live2d` that can never load.
+- **Scale, Auto blink and Auto breath are shown but not used.** The Properties
+  panel shows and saves them (translated on `bugfix/ux-a5-ui-names`, help
+  `live2d.md#settings`), but the renderer does not read them (reported on that
+  branch; auto blink / breath are also listed under *Extending* as not wired).
+  **Open question (to the user):** wire them up, or hide them until they are.
 
 ## Key decisions
 
