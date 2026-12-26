@@ -951,7 +951,8 @@
     "ifmFirewall": "Warum die App „verbunden“ melden kann, ohne dass etwas bei vspark ankommt",
     "expressionLimits": "Erfahren, wie Mimik-Begrenzungen übertriebene oder kaputte Gesichter verhindern",
     "emotionDetection": "Erfahren, wie du Emotionen auf dein eigenes Gesicht kalibrierst",
-    "behaviorGraph": "Erfahre, wie du den Graphen eines Verhaltens bearbeitest und was „Geändert“ und „Zurücksetzen“ bedeuten"
+    "behaviorGraph": "Erfahre, wie du den Graphen eines Verhaltens bearbeitest und was „Geändert“ und „Zurücksetzen“ bedeuten",
+    "live2dSettings": "Mehr zu den Live2D-Modelleinstellungen und der Parameter-Zuordnung"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -965,5 +966,37 @@
     "templateUpdateTip": "Die Vorlage erzeugt inzwischen einen anderen Graphen. Zurücksetzen, um ihn zu übernehmen (verwirft deine Änderungen am Graphen).",
     "missing": "Kein Graph",
     "missingTip": "Dieses Verhalten hat keinen gespeicherten Graphen und läuft mit seiner Vorlage. Zurücksetzen speichert ihn, damit du ihn bearbeiten kannst."
+  },
+  "live2d": {
+    "header": "Live2D",
+    "model": "Modell",
+    "noModel": "— keins —",
+    "uploadHint": "Live2D-Modelle lädst du im Tab „Modelle“ des Asset-Docks hoch.",
+    "scale": "Skalierung",
+    "width": "Breite (m)",
+    "height": "Höhe (m)",
+    "facing": "Ausrichtung",
+    "facingScreen": "Bildschirm (immer zur Kamera)",
+    "facingWorld": "Welt (feste Rotation)",
+    "autoBlink": "Automatisch blinzeln",
+    "autoBreath": "Automatisch atmen",
+    "licenseText": "Die Live2D-Darstellung nutzt den proprietären Cubism Core, der beim ersten Einsatz von Live2D heruntergeladen wird und nicht Teil von vspark ist. Mit dem Akzeptieren stimmst du den Lizenzen von Live2D zu:",
+    "licenseProprietary": "Proprietary Software License",
+    "licenseOpen": "Open Software License",
+    "licenseAccept": "Live2D-Lizenz akzeptieren",
+    "licenseSaving": "Wird gespeichert…",
+    "licenseAccepted": "✓ Live2D-Lizenz akzeptiert — Cubism Core wird beim ersten Einsatz geladen.",
+    "paramMapping": "Parameter-Zuordnung",
+    "paramNoModel": "Lade ein Modell, um seine Parameter zu sehen. Augen, Mund, Brauen und Kopfneigung folgen bereits den Tracking-Verhalten dieses Objekts; hier kannst du einzelne Parameter überschreiben.",
+    "paramNoOverrides_one": "Keine Überschreibungen — der einzige Parameter des Modells nutzt den Standardwert.",
+    "paramNoOverrides_other": "Keine Überschreibungen — alle {{count}} Parameter des Modells nutzen die Standardwerte.",
+    "paramSource": "Quelle",
+    "paramSourceTip": "Tracking-Wert (Blendshape), der diesen Parameter steuert",
+    "paramGainTip": "Verstärkung: multipliziert den Tracking-Wert",
+    "paramInvert": "inv.",
+    "paramInvertTip": "Umkehren (Ausgabe = 1 − Wert)",
+    "paramRemoveTip": "Überschreibung entfernen",
+    "paramAdd": "+ Parameter überschreiben…",
+    "paramFooter": "Die Parameter werden von den Tracking-Verhalten dieses Objekts gesteuert (Gesichtstracking, Lippensynchronisation)."
   }
 }

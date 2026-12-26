@@ -951,7 +951,8 @@
     "ifmFirewall": "Why the app can say “connected” while nothing reaches vspark",
     "expressionLimits": "Learn how expression limits stop exaggerated or broken faces",
     "emotionDetection": "Learn how to calibrate emotions on your own face",
-    "behaviorGraph": "Learn how to edit a behavior's graph, and what Modified and Reset mean"
+    "behaviorGraph": "Learn how to edit a behavior's graph, and what Modified and Reset mean",
+    "live2dSettings": "Learn about the Live2D model settings and parameter mapping"
   },
   "behaviorGraph": {
     "title": "Graph",
@@ -965,5 +966,37 @@
     "templateUpdateTip": "The template now generates a different graph. Reset to use it (discards your edits to the graph).",
     "missing": "No graph",
     "missingTip": "This behavior has no stored graph and runs its template. Reset stores it so you can edit it."
+  },
+  "live2d": {
+    "header": "Live2D",
+    "model": "Model",
+    "noModel": "— none —",
+    "uploadHint": "Upload Live2D models in the Models tab of the asset dock.",
+    "scale": "Scale",
+    "width": "Width (m)",
+    "height": "Height (m)",
+    "facing": "Facing",
+    "facingScreen": "Screen (always faces camera)",
+    "facingWorld": "World (fixed rotation)",
+    "autoBlink": "Auto blink",
+    "autoBreath": "Auto breath",
+    "licenseText": "Live2D rendering uses the proprietary Cubism Core, which is downloaded from Live2D when first used and is not part of vspark. Accepting agrees to Live2D's licenses:",
+    "licenseProprietary": "Proprietary Software License",
+    "licenseOpen": "Open Software License",
+    "licenseAccept": "Accept Live2D license",
+    "licenseSaving": "Saving…",
+    "licenseAccepted": "✓ Live2D license accepted — Cubism Core loads on first use.",
+    "paramMapping": "Parameter mapping",
+    "paramNoModel": "Load a model to list its parameters. Eyes, mouth, brows and head angle already follow this object's tracking behaviors; add per-parameter overrides here.",
+    "paramNoOverrides_one": "No overrides — the model's {{count}} parameter uses the defaults.",
+    "paramNoOverrides_other": "No overrides — all {{count}} model parameters use the defaults.",
+    "paramSource": "source",
+    "paramSourceTip": "Tracking value (blendshape) that drives this parameter",
+    "paramGainTip": "Gain: multiplies the tracking value",
+    "paramInvert": "inv",
+    "paramInvertTip": "Invert (output = 1 − value)",
+    "paramRemoveTip": "Remove override",
+    "paramAdd": "+ add parameter override…",
+    "paramFooter": "Parameters are driven by this object's tracking behaviors (face tracking, lip sync)."
   }
 }

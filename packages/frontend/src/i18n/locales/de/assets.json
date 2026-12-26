@@ -96,7 +96,8 @@
     "live2dUploadFailed": "Live2D-Upload fehlgeschlagen",
     "live2dZipFailed": "Dieses Zip-Archiv konnte nicht gelesen werden.",
     "live2dZipNoManifest": "Dieses Zip enthält kein Live2D-Modell (keine *.model3.json darin).",
-    "copyFailed": "Die Datei konnte nicht kopiert werden."
+    "copyFailed": "Die Datei konnte nicht kopiert werden.",
+    "addLive2dFailed": "Live2D-Modell konnte nicht hinzugefügt werden"
   },
   "resize": {
     "dragTitle": "Ziehen zum Vergrößern"

@@ -6903,6 +6903,7 @@ const LIVE2D_SOURCE_SUGGESTIONS = [
  *  can own hooks (license state, param-map editor) — the panel renders the
  *  other node kinds via inline IIFEs that cannot host hooks. */
 function Live2DProperties({ node }: { node: StageObject }) {
+  const { t } = useTranslation('properties');
   const { live2dParamsByNode } = useEditorStore();
   const assets = useAssets();
   const [licenseAccepted, setLicenseAccepted] = useState<boolean | null>(null);
@@ -6996,24 +6997,38 @@ function Live2DProperties({ node }: { node: StageObject }) {
 
   return (
     <>
-      <div style={sectionHeader}>Live2D</div>
+      <div
+        style={{
+          ...sectionHeader,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        {t('live2d.header')}
+        <HelpButton
+          topic="live2d"
+          anchor="settings"
+          tip={t('help.live2dSettings')}
+        />
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {row(
-          'Model',
+          t('live2d.model'),
           <select
             style={sel}
             value={(lc.modelUrl as string) ?? ''}
             onChange={(e) => saveLc({ modelUrl: e.target.value || null })}
           >
-            <option value="">— none —</option>
+            <option value="">{t('live2d.noModel')}</option>
             <AssetOptions assets={live2dAssets} optionValue={(a) => a.url} />
           </select>
         )}
         <span style={{ fontSize: 11, color: '#666' }}>
-          Upload Live2D models in the Models tab of the asset dock.
+          {t('live2d.uploadHint')}
         </span>
         <EffectRow
-          label="Scale"
+          label={t('live2d.scale')}
           cfg={lc}
           field="scale"
           step={0.05}
@@ -7021,7 +7036,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
           onSave={saveLc}
         />
         <EffectRow
-          label="Width (m)"
+          label={t('live2d.width')}
           cfg={lc}
           field="width"
           step={0.1}
@@ -7029,7 +7044,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
           onSave={saveLc}
         />
         <EffectRow
-          label="Height (m)"
+          label={t('live2d.height')}
           cfg={lc}
           field="height"
           step={0.1}
@@ -7037,18 +7052,18 @@ function Live2DProperties({ node }: { node: StageObject }) {
           onSave={saveLc}
         />
         {row(
-          'Facing',
+          t('live2d.facing'),
           <select
             style={sel}
             value={(lc.facing as string) ?? 'screen'}
             onChange={(e) => saveLc({ facing: e.target.value })}
           >
-            <option value="screen">Screen</option>
-            <option value="world">World</option>
+            <option value="screen">{t('live2d.facingScreen')}</option>
+            <option value="world">{t('live2d.facingWorld')}</option>
           </select>
         )}
         {row(
-          'Auto blink',
+          t('live2d.autoBlink'),
           <input
             type="checkbox"
             checked={Boolean(lc.autoBlink)}
@@ -7056,7 +7071,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
           />
         )}
         {row(
-          'Auto breath',
+          t('live2d.autoBreath'),
           <input
             type="checkbox"
             checked={Boolean(lc.autoBreath)}
@@ -7077,27 +7092,24 @@ function Live2DProperties({ node }: { node: StageObject }) {
             }}
           >
             <span style={{ fontSize: 11, color: '#d9b873' }}>
-              Live2D rendering uses the proprietary Cubism Core, fetched at
-              runtime from Live2D&apos;s CDN (never bundled). Accepting agrees
-              to the{' '}
+              {t('live2d.licenseText')}{' '}
               <a
                 href="https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html"
                 target="_blank"
                 rel="noreferrer"
                 style={{ color: '#e0c080' }}
               >
-                Proprietary Software License
-              </a>{' '}
-              and{' '}
+                {t('live2d.licenseProprietary')}
+              </a>
+              {' · '}
               <a
                 href="https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html"
                 target="_blank"
                 rel="noreferrer"
                 style={{ color: '#e0c080' }}
               >
-                Open Software License
+                {t('live2d.licenseOpen')}
               </a>
-              .
             </span>
             <button
               disabled={licenseBusy}
@@ -7109,22 +7121,22 @@ function Live2DProperties({ node }: { node: StageObject }) {
                 borderColor: '#6a5a2a',
               }}
             >
-              {licenseBusy ? 'Saving…' : 'Accept Live2D license'}
+              {licenseBusy
+                ? t('live2d.licenseSaving')
+                : t('live2d.licenseAccept')}
             </button>
           </div>
         )}
         {licenseAccepted === true && (
           <span style={{ fontSize: 11, color: '#5a9e5a' }}>
-            ✓ Live2D license accepted — Cubism Core loads on first use.
+            {t('live2d.licenseAccepted')}
           </span>
         )}
 
-        <div style={sectionHeader}>Parameter mapping</div>
+        <div style={sectionHeader}>{t('live2d.paramMapping')}</div>
         {modelParams.length === 0 ? (
           <span style={{ fontSize: 11, color: '#666' }}>
-            Load a model to list its parameters. Defaults already drive eyes,
-            mouth, brows and head angle from this node&apos;s tracking
-            behaviors; add per-parameter overrides here.
+            {t('live2d.paramNoModel')}
           </span>
         ) : (
           <>
@@ -7135,8 +7147,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
             </datalist>
             {mappedIds.length === 0 && (
               <span style={{ fontSize: 11, color: '#666' }}>
-                No overrides — {modelParams.length} model parameters using
-                defaults.
+                {t('live2d.paramNoOverrides', { count: modelParams.length })}
               </span>
             )}
             {mappedIds.map((pid) => {
@@ -7163,8 +7174,8 @@ function Live2DProperties({ node }: { node: StageObject }) {
                     list="live2d-src-suggest"
                     style={{ ...sel, width: 84 }}
                     value={e.source}
-                    placeholder="source"
-                    title="source blendshape field"
+                    placeholder={t('live2d.paramSource')}
+                    title={t('live2d.paramSourceTip')}
                     onChange={(ev) =>
                       setEntry(pid, { ...e, source: ev.target.value })
                     }
@@ -7174,7 +7185,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
                     step={0.1}
                     style={{ ...sel, width: 46 }}
                     value={e.gain ?? 1}
-                    title="gain"
+                    title={t('live2d.paramGainTip')}
                     onChange={(ev) =>
                       setEntry(pid, { ...e, gain: Number(ev.target.value) })
                     }
@@ -7187,7 +7198,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
                       alignItems: 'center',
                       gap: 2,
                     }}
-                    title="invert (output = 1 − value)"
+                    title={t('live2d.paramInvertTip')}
                   >
                     <input
                       type="checkbox"
@@ -7196,11 +7207,11 @@ function Live2DProperties({ node }: { node: StageObject }) {
                         setEntry(pid, { ...e, invert: ev.target.checked })
                       }
                     />
-                    inv
+                    {t('live2d.paramInvert')}
                   </label>
                   <button
                     style={removeBtn}
-                    title="remove override"
+                    title={t('live2d.paramRemoveTip')}
                     onClick={() => setEntry(pid, null)}
                   >
                     ×
@@ -7217,7 +7228,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
                     setEntry(ev.target.value, { source: '' });
                 }}
               >
-                <option value="">+ add parameter override…</option>
+                <option value="">{t('live2d.paramAdd')}</option>
                 {unmapped.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -7229,8 +7240,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
         )}
 
         <span style={{ fontSize: 11, color: '#666' }}>
-          Parameters are driven by this node&apos;s tracking behaviors
-          (face/lip-sync). Rendering needs in-browser verification.
+          {t('live2d.paramFooter')}
         </span>
       </div>
     </>

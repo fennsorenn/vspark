@@ -802,3 +802,20 @@ describe('PropertiesPanel — presets stay live in both editors', () => {
     expect(Object.keys(rig)).not.toContain('neck');
   });
 });
+
+describe('PropertiesPanel — Live2D section (U46)', () => {
+  it('renders its labels in German and drops the dev note', async () => {
+    const node = makeNode({ kind: 'live2d', name: 'Puppet' });
+    seed({ nodes: [node], selectedNodeId: node.id });
+    await i18n.changeLanguage('de');
+    try {
+      const { container } = renderWithProviders(<PropertiesPanel />);
+      expect(screen.getByText('Ausrichtung')).toBeTruthy();
+      expect(screen.getByText('Parameter-Zuordnung')).toBeTruthy();
+      expect(container.textContent).not.toContain('Facing');
+      expect(container.textContent).not.toContain('in-browser verification');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+});

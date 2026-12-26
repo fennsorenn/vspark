@@ -96,7 +96,8 @@
     "live2dUploadFailed": "Live2D upload failed",
     "live2dZipFailed": "Could not read that zip archive.",
     "live2dZipNoManifest": "That zip does not contain a Live2D model (no *.model3.json inside).",
-    "copyFailed": "Could not copy the file."
+    "copyFailed": "Could not copy the file.",
+    "addLive2dFailed": "Failed to add Live2D model"
   },
   "resize": {
     "dragTitle": "Drag to resize"

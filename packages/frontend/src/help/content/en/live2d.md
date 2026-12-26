@@ -127,6 +127,32 @@ valid JSON, it has no file list, or it points somewhere outside its own folder.
 Supplying more files will not help here. Re-export the model from Cubism, or
 download it again from its source.
 
+## Model settings and parameter mapping {#settings}
+
+Select a Live2D object to see its settings in the Properties panel.
+
+- **Model** — which uploaded Live2D model this object shows.
+- **Width (m)** and **Height (m)** — the size of the flat panel the model is
+  drawn on, in metres.
+- **Facing** — *Screen* keeps the model turned towards the camera at all times;
+  *World* keeps the rotation you give the object.
+
+**Parameter mapping.** A Live2D model moves through named *parameters*
+(`ParamEyeLOpen`, `ParamAngleX` and so on). Eyes, mouth, brows and head angle are
+already connected to this object's tracking behaviors (face tracking, lip sync),
+so most models work without any mapping. When a parameter does not move, or
+moves the wrong way, add an override:
+
+- **+ add parameter override…** lists the model's parameters that have no
+  override yet.
+- **Source** is the tracking value that drives the parameter, for example a
+  blendshape such as `jawOpen` or `eyeBlinkLeft`. Start typing for suggestions.
+- The number next to it is the **gain**: it multiplies the tracking value, so
+  `2` doubles the movement and `0.5` halves it.
+- **inv** inverts the value (`1 − value`), for parameters that run the other way
+  round.
+- **×** removes the override, and the parameter goes back to its default.
+
 ## Licensing {#licensing}
 
 Live2D rendering needs the proprietary **Cubism Core** runtime, which vspark does
