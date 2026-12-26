@@ -126,6 +126,24 @@ keine Farbe gesetzt ist. Ein Klick auf das Muster öffnet die Farbauswahl:
 
 Ein Klick neben die Farbauswahl oder Escape schließt sie.
 
+## Tastatur {#keyboard}
+
+- **Esc** schließt das oberste Fenster oder Menü, eines nach dem anderen:
+  Eine Rückfrage in den Einstellungen schließt sich, die Einstellungen
+  bleiben offen. In einem Feld, das du gerade geändert hast, setzt **Esc**
+  zuerst den alten Wert zurück.
+- **Rechtsklick-Menüs** lassen sich auch mit der Tastatur bedienen: Die
+  **Pfeiltasten** wechseln zwischen den Einträgen, **Enter** führt einen aus,
+  **→** öffnet ein Untermenü und **←** schließt es, **Esc** schließt das
+  Menü. Hat ein Eintrag eine eigene Taste (**Strg+C**, **Strg+D**,
+  **Entf**), zeigt das Menü sie rechts an.
+- **Zahlenfelder** übernehmen einen Wert mit **Enter** oder einem Klick
+  daneben; **Esc** setzt den alten Wert zurück. Bei einem Schieberegler
+  klickst du auf die Zahl, um einen Wert einzutippen.
+- In den Listen des Editors (Objekte, Ebenen, Dateien, Vorlagen, Aktionen,
+  Designs, Logik) entfernen **Entf** oder die **Rücktaste** die ausgewählten
+  Einträge.
+
 ## Einstellungen {#settings}
 
 **Einstellungen** in der oberen Leiste öffnet ein Fenster mit einem Tab je Bereich:

@@ -110,6 +110,21 @@ is set yet. Click the swatch to open the colour picker:
 
 Click outside the picker or press Escape to close it.
 
+## Keyboard {#keyboard}
+
+- **Esc** closes the window or menu on top, one at a time: a question asked
+  inside Settings closes and Settings stays open. In a field you have just
+  changed, **Esc** first puts the old value back.
+- **Right-click menus** work with the keyboard too: the **arrow keys** move
+  through the entries, **Enter** runs one, **→** opens a submenu and **←**
+  closes it, **Esc** closes the menu. Where an entry has a key of its own
+  (**Ctrl+C**, **Ctrl+D**, **Del**), the menu shows it on the right.
+- **Number fields** keep a value when you press **Enter** or click
+  elsewhere; **Esc** puts the old value back. On a slider, click the number
+  to type a value.
+- In the lists of the editor (objects, layers, files, presets, actions,
+  looks, logic), **Delete** or **Backspace** removes the selected entries.
+
 ## Settings {#settings}
 
 **Settings** in the top bar opens one window with a tab for each area:

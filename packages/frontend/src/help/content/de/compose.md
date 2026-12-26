@@ -70,7 +70,8 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   (**⌘-Klick** auf dem Mac) fügst du eine Ebene hinzu oder nimmst sie wieder
   heraus; **Umschalt-Klick** wählt alle Ebenen zwischen der zuletzt
   angeklickten und dieser aus, so wie die Liste sie zeigt. **Strg+A** wählt
-  alle Ebenen dieser Compose-Szene aus, **Esc** hebt die Auswahl auf.
+  alle Ebenen dieser Compose-Szene aus, **Esc** (in der Liste oder der
+  Vorschau) hebt die Auswahl auf.
 - Die Vorschau umrandet jede ausgewählte Ebene und zeichnet einen
   gestrichelten Rahmen um alle. Ziehen in der Vorschau verschiebt alle
   gemeinsam (gesperrte Ebenen bleiben, wo sie sind), und **Strg+Z** macht es
@@ -85,7 +86,7 @@ Vorschau ziehen; die neue Ebene erscheint dort, wo du sie ablegst.
   Art ausgewählt, sind ihre Einstellungen gleich offen. Ein Feld zeigt
   **gemischt**, wenn die Ebenen darin unterschiedliche Werte haben. Der Name
   bleibt je Ebene.
-- **Löschen** (die Taste oder das Rechtsklick-Menü) entfernt alle
+- **Löschen** (die Entf- oder Rücktaste oder das Rechtsklick-Menü) entfernt alle
   ausgewählten Ebenen nach einer einzigen Rückfrage – und wenn einige davon
   andere Ebenen enthalten, entscheidest du einmal für alle: diese mitlöschen
   oder behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
@@ -165,6 +166,17 @@ schalte das Einrasten mit der Magnet-Schaltfläche in der Compose-Symbolleiste
 Du kannst eine Ebene in 2D sperren, damit sie in der Vorschau nicht versehentlich
 verschoben wird, oder die 3D-Interaktion sperren, falls sie den 3D-Viewport
 überlappt.
+
+### Tasten beim Platzieren von Ebenen {#layer-keys}
+
+- Die **Pfeiltasten** verschieben die ausgewählten Ebenen um ein Pixel der
+  Leinwand, **Umschalt+Pfeil** um zehn. Mehrere schnelle Tastendrücke
+  machst du in einem Schritt rückgängig.
+- Halte die **Umschalttaste** gedrückt, um eine Ebene beim Ziehen nur entlang
+  einer Achse zu verschieben, beim Skalieren ihre Proportionen zu behalten und
+  beim Drehen in 15°-Schritten zu drehen.
+- **Esc** während des Ziehens, Skalierens oder Drehens bricht ab: Die Ebene
+  kehrt an ihren Platz zurück.
 
 Wenn eine Bild- oder Videoebene eine **Kameraansicht**-Ebene überlappt, bietet ein
 Rechtsklick darauf (in der Ebenenliste **oder** in der Vorschau) **In 3D senden**:

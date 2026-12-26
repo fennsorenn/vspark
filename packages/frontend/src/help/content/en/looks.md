@@ -10,7 +10,9 @@ An element that has looks shows its **Look** in its settings as a small
 preview with the look's name. Click it to pick another from preview tiles:
 choices like **Custom** or **None** first, then the looks of your project's
 themes in the order of your theme list, then the built-in ones. Type in the
-search field to narrow the tiles; **Esc** closes without changing anything.
+search field to narrow the tiles, and **Enter** takes the first one; the
+**arrow keys** move between the tiles and **Enter** picks the one in focus.
+**Esc** closes without changing anything.
 **Custom** means the element uses its own code instead of a look. Frames,
 a theme's defaults and colour sets are picked the same way.
 
