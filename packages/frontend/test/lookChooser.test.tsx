@@ -73,4 +73,42 @@ describe('LookChooser', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onPick).toHaveBeenCalledTimes(1);
   });
+
+  it('Enter in the search picks the first match; arrows move between tiles', () => {
+    const onPick = vi.fn();
+    renderWithProviders(
+      <LookChooser
+        className="vs-test"
+        title="Pick a frame"
+        items={ITEMS}
+        value="wood"
+        onPick={onPick}
+      />
+    );
+    const button = screen.getByRole('button', { name: 'Pick a frame' });
+    fireEvent.click(button);
+    let dialog = screen.getByRole('dialog');
+    const search = dialog.querySelector('.vs-look-chooser-search')!;
+    fireEvent.change(search, { target: { value: 'o' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    // "None", "Wood", "Moss", "Solid" all contain an o: the first shown wins.
+    expect(onPick).toHaveBeenLastCalledWith('__none');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(button);
+    dialog = screen.getByRole('dialog');
+    const tiles = [
+      ...dialog.querySelectorAll<HTMLButtonElement>('.vs-look-chooser-tile'),
+    ];
+    // Roving focus: only the current choice is a tab stop.
+    expect(tiles.map((t) => t.tabIndex)).toEqual([-1, 0, -1, -1]);
+    fireEvent.keyDown(dialog.querySelector('.vs-look-chooser-search')!, {
+      key: 'ArrowDown',
+    });
+    expect(document.activeElement).toBe(tiles[0]);
+    fireEvent.keyDown(tiles[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(tiles[1]);
+    fireEvent.keyDown(tiles[1]!, { key: 'End' });
+    expect(document.activeElement).toBe(tiles[3]);
+  });
 });
