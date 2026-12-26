@@ -131,10 +131,11 @@ vspark checks for updates automatically in the background. When a new version
 is available, a notification appears in the top bar. Click it, or open
 **Settings → Updates**, to see what has changed and install the update.
 
-**How it works.** vspark downloads the new version in the background while you
-keep working. When the download is complete, click **Update Now** to apply it.
-vspark restarts automatically and your projects are preserved — no manual
-file-moving is needed.
+**How it works.** Click **Update Now**. vspark asks first, then downloads the
+new version while you keep working and restarts on its own as soon as the
+download is complete. Your projects are preserved — no manual file-moving is
+needed. While vspark restarts, output pages and OBS browser sources lose the
+picture until it is back, so avoid updating during a live stream.
 
 **Release channels.** You can choose how cutting-edge your updates are:
 

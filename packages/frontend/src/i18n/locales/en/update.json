@@ -18,6 +18,10 @@
     "withTotal": "{{pct}}% — {{downloaded}} / {{total}}",
     "downloaded": "{{downloaded}} downloaded"
   },
+  "confirm": {
+    "title": "Update and restart vspark?",
+    "message": "vspark downloads the update and then restarts on its own. While it restarts, output pages, OBS browser sources and anyone watching them lose the picture until vspark is back. Your projects are kept.\n\nAvoid updating during a live stream."
+  },
   "actions": {
     "updateNow": "Update Now",
     "downloadingPct": "Downloading {{pct}}%",

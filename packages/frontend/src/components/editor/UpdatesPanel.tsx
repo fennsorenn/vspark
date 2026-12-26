@@ -4,6 +4,7 @@ import { useEditorStore } from '../../store/editorStore';
 import { api } from '../../api/client';
 import type { UpdateChannel } from '@vspark/shared';
 import { HelpButton } from '../../help/HelpButton';
+import { useConfirm } from '../DialogProvider';
 
 const CHANNELS: UpdateChannel[] = ['stable', 'recent', 'experimental'];
 
@@ -31,6 +32,7 @@ export function UpdatesPanel({ onBusyChange }: Props) {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const confirm = useConfirm();
 
   useEffect(() => {
     onBusyChange?.(downloading);
@@ -68,6 +70,15 @@ export function UpdatesPanel({ onBusyChange }: Props) {
   };
 
   const handleUpdate = async () => {
+    // The finished download is applied at once, which restarts the server:
+    // say what drops before starting.
+    const ok = await confirm({
+      title: t('confirm.title'),
+      message: t('confirm.message'),
+      confirmLabel: t('actions.updateNow'),
+      danger: true,
+    });
+    if (!ok) return;
     setDownloading(true);
     setProgress({ downloaded: 0, total: null });
     setError(null);
