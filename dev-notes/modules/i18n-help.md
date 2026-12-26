@@ -282,6 +282,11 @@ they describe. Treat the following as part of "done" for any frontend change:
   `HelpButton` that targeted it, so grep for the anchor before deleting it.
 - **New recurring domain term** → add it to the vocabulary table above.
 
+`packages/frontend/test/i18n.keysResolve.test.ts` (part of `pnpm test`) fails
+when a literal `t('…')` key is missing from EN or DE — something EN/DE
+parity alone cannot catch, since both can lack the same key. Keys built at run
+time (`` t(`kind.${k}`) ``) are outside its reach; check those by hand.
+
 When a task touches the UI, spawn the `doc-updater` agent (per the root
 `CLAUDE.md`) with enough context to refresh both this module doc and the help
 content. The agent maintains docs; it does not write the German translations or

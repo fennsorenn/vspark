@@ -13,6 +13,9 @@ React + React Three Fiber application. Entry: `packages/frontend/src/`.
 | `/media-input/:projectId` | MediaInput | Mic + camera capture page |
 | `/docs`, `/docs/:topic` | DocsPage | The help pages as a full page |
 | `/audio/:projectId` | AudioPage | Audio-only page of a project (audio modes `web` / `app`); see [audio-output.md](audio-output.md) |
+| `*` | NotFound | Any unknown address: "not found" with a link home (`components/NotFound.tsx`, `what="page"`) |
+
+A project id that does not exist (a stale bookmark, a project deleted in another tab) also shows `NotFound` (`what="project"`): the Editor, viewer and media-input pages check `useProjectsLoaded()` ([projects.md](projects.md#frontend)) first, so a project that has not arrived yet in the replica is not mistaken for a missing one. Home creates a project and then navigates straight into its editor; the page itself is a scroll container.
 
 ## State — `store/editorStore.ts`
 
@@ -384,7 +387,7 @@ The **Audio** tab came with step 2 of [plans/setup-session-fixes.md](../plans/se
 
 Store (`editorStore.ts`): `settingsOpen`, `settingsTab: SettingsTab` (`'video' | 'audio' | 'accounts' | 'updates' | 'plugins'`, initial `'accounts'`), `openSettings(tab?)` (no tab keeps the last one), `setSettingsTab`, `closeSettings()` (also clears `accountsFocus`). `openAccounts(provider)` opens the Accounts tab scrolled to a provider. These replace the former `accountsModalOpen` / `pluginsModalOpen` / `updateDialogOpen` flags. The plugin badge (`usePluginBadge()`, exported from `SettingsWindow.tsx`) shows on both the top-bar Settings button and the Plugins tab.
 
-Esc / backdrop close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted.
+Esc / backdrop / × close the window, except while `UpdatesPanel` reports busy via `onBusyChange` (an update is downloading): the panel polls and applies the download, so it stays mounted. While busy the × and the other tabs are disabled too (tooltip `settings.busy`), since leaving the Updates tab would also unmount the panel.
 
 Assistant / MCP: the `open_window` names `video` / `audio` / `accounts` / `update` / `plugins` map to the tabs; closing one of them closes the window only while that tab is showing. The backend `UI_CONTROLS` list has a `settings` group with the tab handles; prompts refer to "Settings → Accounts". See [mcp-assistant.md](mcp-assistant.md). Help: `overview.md` `{#settings}` (en/de).
 
@@ -398,12 +401,14 @@ Tests: `packages/frontend/test/settingsWindow.test.tsx`, `plugins.panel.test.tsx
 ## Editor panels
 
 ### `SceneGraph.tsx`
-Node hierarchy tree. Context menu: Add Child, Move Into, Unparent, Delete. Expandable bone list per avatar node with VRM expression/bone visualization. Hidden node toggle.
+Node hierarchy tree. Context menu: Add Child, Move Into, Unparent, Delete. The Move Into submenu lists `moveIntoTargets()` (`components/editor/moveIntoTargets.ts`): nodes of the same scene that are not the node itself, its current parent or one of its descendants, each with its ancestor path so same-named nodes tell apart. Expandable bone list per avatar node with VRM expression/bone visualization. Hidden node toggle.
 
 ### Main view ↔ tab binding
 The center view is bound strictly to the left-dock tab (`leftTab`, `Editor.tsx`): **Scene** → 3D `Viewport` (kept mounted, just hidden under other tabs, to preserve the WebGL context), **Logic** (the tab labelled "Logic"; `leftTab` value is still `'graphs'`) → `SignalGraphCanvas` (or a placeholder when no logic is open), **Compose** → `ComposeView`. The bottom dock shows the signal `NodePalette` on the Logic tab and the `AssetManager` otherwise. Opening any logic routes through `setActiveLogic`, which also switches `leftTab` to `'graphs'` (see [project-graphs.md](project-graphs.md)).
 
 The right-hand `PropertiesPanel` is likewise tab-scoped: **Scene** targets 3D scene nodes (and their behaviors / camera effects / scene settings) only, **Compose** targets compose layers, **Logic** shows a placeholder (signal nodes are edited inline on the canvas). A leftover selection from another tab never leaks into the inspector.
+
+The editor-wide Delete key (`Editor.tsx`) deletes the selected scene element or compose layer only while the Scene or Compose tab shows and the key did not come from an element with its own keys (`deleteKeyDeletesElement(leftTab, target)` in `hooks/useDeleteElement.ts`, built on `hasOwnClipboardKeys`, see [clipboard.md](clipboard.md#keyboard-and-menus)). The Logic canvas and the Actions tab delete their own items, and the selection behind them stays.
 
 ### Left dock — Compose tab
 Second tab in the editor's left dock alongside Scene Graph (and Logic). `leftTab` state (`'scene' | 'compose' | 'graphs'`; the `'graphs'` value drives the "Logic" tab) lives in the store. The tab is disabled until at least one camera node exists. Selecting it swaps the centre viewport to `ComposeView`, which renders the chosen camera's output: 3D canvas sandwiched between two `ComposeLayerStack` DOM stacks (behind / in front), reusing `<SceneNodes>` + `<CameraEffects>` so it matches `ViewerPage`. The same `ComposeLayerStack` runs in `ViewerPage` (in `mode='viewer'`) so the streamed output matches the editor preview. Per-layer fields are edited via `ComposeLayerProperties` in `PropertiesPanel`. See [compose.md](compose.md) for the data model, ordering scheme, and anchor-aware drag/resize math.

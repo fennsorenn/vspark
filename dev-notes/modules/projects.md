@@ -76,7 +76,13 @@ start-up query on active projects (`isProjectActive` / `activeProjectIds` /
 ## Frontend
 
 - `frontend/src/mesh/projects.ts`: `useProjects`, `useProjectDoc`,
-  `createProject`, `setProjectActive`, `deleteProject`.
+  `useProjectsLoaded`, `createProject`, `setProjectActive`, `deleteProject`.
+- `useProjectsLoaded()` is true once the tab's `project` subscription has had
+  its first snapshot (`projectsLoaded()` / `onProjectsLoaded()` in
+  `mesh/peer.ts`). Before that, a project missing from the replica is not known
+  to be missing; pages that show "project not found" (`components/NotFound.tsx`)
+  wait for it. A new page that resolves a project id from the URL can use the
+  same check.
 - **Decided** (user, 2026-12-14): project writes (create, delete, the active
   switch) are not undoable (`undo: false`) — they are not edits inside a
   project, and the tab's undo stack spans pages.
