@@ -878,7 +878,7 @@ export function PresetLibrary() {
                       padding: '2px 5px',
                       color: '#a55',
                     }}
-                    onClick={() => handleDelete(p.id)}
+                    onClick={() => void deleteMany([it])}
                     title={t('card.deleteTitle')}
                   >
                     {t('card.delete')}

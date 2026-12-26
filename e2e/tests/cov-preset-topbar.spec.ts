@@ -246,11 +246,8 @@ test('preset: save via vs-preset-save-form-confirm, delete via vs-dialog-confirm
   await expect(deleteBtn).toBeVisible();
   await deleteBtn.click();
 
-  // A confirm dialog appears (DialogProvider) — click Cancel (vs-dialog-cancel)
-  // to verify cancel works, then click delete again and confirm.
-  // The delete doesn't go through a DialogProvider confirm dialog by default —
-  // it directly calls the API. Let's verify the preset card disappears.
-  // (The node-lifecycle spec covers the vs-dialog-confirm path via right-click delete)
+  // The card's Delete asks first (U134), like the menu and the Delete key.
+  await page.locator('.vs-dialog-confirm').click();
   await expect(
     page.getByText(presetName, { exact: false })
   ).not.toBeVisible({ timeout: 10_000 });
