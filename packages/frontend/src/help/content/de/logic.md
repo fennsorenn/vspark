@@ -31,7 +31,7 @@ Verhalten.
 
 ![Ereignis- und Wertverbindungen](/help/diagrams/logic-wire.svg)
 
-*Knoten werden Ausgang → Eingang verbunden. Orange Verbindungen tragen Ereignisse (ein Moment, fließt → mit dem Pfeil); blaue Verbindungen tragen Werte (Daten, die bei Bedarf gelesen werden).*
+*Knoten werden Ausgang → Eingang verbunden. Eine durchgezogene Verbindung mit eckigen Enden trägt Ereignisse (einen Moment); eine gestrichelte Verbindung mit Rauten-Enden trägt Werte (Daten, die bei Bedarf gelesen werden). Die Farbe zeigt die Art der Daten.*
 
 Eine Logik-Arbeitsfläche besteht aus **Knoten** (den Kästchen), die durch
 **Verbindungen** (den Linien dazwischen) verknüpft sind. Jeder Knoten erledigt
@@ -54,8 +54,18 @@ Verbindungen tragen zwei Arten von Informationen:
 - **Werte** sind Daten — eine Zahl, etwas Text, ein Name. Knoten lesen Werte,
   wenn sie sie brauchen.
 
-Übereinstimmende Farben und Formen an den Verbindungspunkten zeigen dir, was
-womit verbunden werden kann.
+Auf der Arbeitsfläche unterscheidest du sie an der Form:
+
+- **Ereignisse** haben eine **durchgezogene** Verbindung und **gefüllte,
+  eckige** Verbindungspunkte. Eine Verbindung leuchtet kurz auf, wenn ein
+  Ereignis durch sie läuft.
+- **Werte** haben eine **gestrichelte** Verbindung und **hohle Rauten** als
+  Verbindungspunkte.
+
+Die **Farbe** einer Verbindung und ihrer Punkte zeigt die Art der Daten, nicht
+ob es ein Ereignis oder ein Wert ist: zum Beispiel Grau für eine Zahl oder
+einen einfachen Auslöser, Rot für an/aus, Türkis für Text. Übereinstimmende
+Farben und Formen zeigen dir, was womit verbunden werden kann.
 
 ## Stream-Auslöser {#triggers}
 

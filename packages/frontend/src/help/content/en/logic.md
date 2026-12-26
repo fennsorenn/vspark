@@ -27,7 +27,7 @@ be selected — they go with their action or behavior.
 
 ![Event and value wires](/help/diagrams/logic-wire.svg)
 
-*Nodes are wired output → input. Orange wires carry events (a moment, flowing → with the arrow); blue wires carry values (data read when needed).*
+*Nodes are wired output → input. A solid wire with square ends carries events (a moment); a dashed wire with diamond ends carries values (data read when needed). The colour shows the kind of data.*
 
 A logic canvas is built from **nodes** (the boxes) joined by **wires** (the
 lines between them). Each node does a small thing — wait for an event, pick a
@@ -48,8 +48,16 @@ Wires carry two kinds of information:
 - **Values** are data — a number, some text, a name. Nodes read values when they
   need them.
 
-Matching colours and shapes on the connection points tell you what can plug into
-what.
+You can tell them apart on the canvas by shape:
+
+- **Events** use a **solid** wire and **filled square** connection points. A
+  wire lights up briefly when an event passes through it.
+- **Values** use a **dashed** wire and **hollow diamond** connection points.
+
+The **colour** of a wire and its connection points shows the kind of data, not
+whether it is an event or a value: for example grey for a number or a plain
+trigger, red for on/off, teal for text. Matching colours and shapes tell you
+what can plug into what.
 
 ## Stream triggers {#triggers}
 
