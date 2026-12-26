@@ -44,8 +44,16 @@ export function Home() {
       // empty, because furnishing one is a separate act from creating it.
       // Best-effort: the project is still usable if this fails.
       try {
-        await api.createScene(project.id, t('defaultSceneName'), {
+        const sceneName = t('defaultSceneName');
+        await api.createScene(project.id, sceneName, {
           populate: true,
+          seedNames: {
+            camera: t('seedNames.camera'),
+            keyLight: t('seedNames.keyLight'),
+            fillLight: t('seedNames.fillLight'),
+            output: t('seedNames.output', { scene: sceneName }),
+            cameraView: t('seedNames.cameraView'),
+          },
         });
       } catch {
         /* non-fatal */

@@ -52,6 +52,38 @@ describe('scenes API → mesh store write-through', () => {
     expect(layerKinds).toEqual(['camera_view', 'compose_scene']);
   });
 
+  it('names the seeded objects from seedNames (U205)', async () => {
+    const projectId = await newProject();
+    const create = await request(app)
+      .post(`/api/projects/${projectId}/scenes`)
+      .send({
+        name: 'Hauptszene',
+        populate: true,
+        seedNames: {
+          camera: 'Kamera',
+          keyLight: 'Hauptlicht',
+          fillLight: 'Fülllicht',
+          output: 'Hauptszene – Ausgabe',
+          cameraView: 'Kameraansicht',
+        },
+      });
+    const sceneId = create.body.data.id as string;
+    const nodeNames = getMeshCollection('scene_node')!
+      .all()
+      .filter(
+        (n) => (n as { rootSceneNodeId?: string }).rootSceneNodeId === sceneId
+      )
+      .map((n) => (n as { name?: string }).name)
+      .sort();
+    expect(nodeNames).toEqual(['Fülllicht', 'Hauptlicht', 'Hauptszene', 'Kamera']);
+    const layerNames = getMeshCollection('compose_layer')!
+      .all()
+      .filter((l) => (l as { projectId?: string }).projectId === projectId)
+      .map((l) => (l as { name?: string }).name)
+      .sort();
+    expect(layerNames).toEqual(['Hauptszene – Ausgabe', 'Kameraansicht']);
+  });
+
   it('scene settings PUT re-syncs the scene node through the store', async () => {
     const projectId = await newProject();
     const create = await request(app)
