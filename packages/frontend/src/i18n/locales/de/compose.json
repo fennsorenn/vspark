@@ -60,6 +60,15 @@
       "ctxDelete": "{{count}} Ebenen löschen",
       "ctxCopy": "{{count}} Ebenen kopieren",
       "ctxDuplicate": "{{count}} Ebenen duplizieren"
+    },
+    "arrange": {
+      "label": "Anordnen",
+      "gapsH": "Horizontal gleichmäßig verteilen",
+      "gapsV": "Vertikal gleichmäßig verteilen",
+      "centresH": "Mitten horizontal gleichmäßig",
+      "centresV": "Mitten vertikal gleichmäßig",
+      "sameWidth": "Gleiche Breite (Durchschnitt)",
+      "sameHeight": "Gleiche Höhe (Durchschnitt)"
     }
   },
   "view": {

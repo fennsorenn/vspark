@@ -24,6 +24,7 @@ import type { ComposeLayerKind } from '../../api/client';
 import { ClipsSection } from './ClipsSection';
 import { LogicSection } from './LogicSection';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
+import { arrangeMenu } from './composeArrange';
 import {
   copyToClipboard,
   pasteFromClipboard,
@@ -499,6 +500,7 @@ function LayerRow({
           label: t('tree.multi.ctxDuplicate', { count: current.length }),
           onClick: () => void duplicateElements('compose_layer', current),
         },
+        arrangeMenu(t, current),
         { kind: 'divider' },
         {
           kind: 'item',
