@@ -940,3 +940,112 @@ describe('PropertiesPanel — light fields follow the document', () => {
     expect(lightOf('lamp-1')).toMatchObject({ intensity: 5, color: '#0000ff' });
   });
 });
+
+describe('PropertiesPanel — transform fields follow the document', () => {
+  const transformOf = (id: string) =>
+    docsOf<{ id: string; components: { transform?: Record<string, unknown> } }>(
+      'scene_node'
+    ).find((d) => d.id === id)?.components.transform ?? {};
+
+  it('a Y changed elsewhere while X is being typed survives the X commit', () => {
+    const node = makeNode({
+      id: 'tf-1',
+      components: { transform: { type: 'transform', x: 1, y: 0, z: 0 } },
+    });
+    seed({ projectId: 'proj-1', nodes: [node], selectedNodeId: node.id });
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    const [x, y] = Array.from(
+      container.querySelectorAll('.vs-transform-position input')
+    ) as HTMLInputElement[];
+
+    fireEvent.focus(x!);
+    fireEvent.change(x!, { target: { value: '2' } });
+    act(() => {
+      testPeer()
+        .collection('scene_node')
+        .set(node.id, 'components.transform.y', 7);
+    });
+    expect(y!.value).toBe('7');
+    fireEvent.keyDown(x!, { key: 'Enter' });
+    fireEvent.blur(x!);
+
+    expect(transformOf(node.id)).toMatchObject({ x: 2, y: 7, z: 0 });
+  });
+});
+
+describe('PropertiesPanel — receiver and lipsync fields follow the document', () => {
+  const kind = (k: string) => ({
+    kind: k,
+    label: k,
+    icon: '',
+    description: '',
+    applicableTo: ['avatar'],
+    defaultConfig: {},
+  });
+  const seedBehavior = (id: string, k: string, config: object) =>
+    seed({
+      projectId: 'proj-1',
+      behaviors: [{ id, nodeId: 'node-1', kind: k, enabled: true, config }],
+      behaviorKinds: [kind(k)],
+      selectedBehaviorId: id,
+    });
+  const configOf = (id: string) =>
+    (docsOf<{ id: string; config?: Record<string, unknown> }>('behavior').find(
+      (d) => d.id === id
+    )?.config ?? {}) as Record<string, any>;
+  const external = (id: string, path: string, value: unknown) =>
+    act(() => {
+      testPeer().collection('behavior').set(id, path, value);
+    });
+  const NODE_CONFIG = {
+    arkit_fcl_cfg: { enabled: true, mapping: null },
+    arkit_expr_cfg: { enabled: false, mapping: null },
+    arkit_pass_cfg: { enabled: false, mapping: null },
+  };
+
+  it('a mapper switch writes only its own field', () => {
+    seedBehavior('vmc-1', 'vmc_receiver', { nodeConfig: NODE_CONFIG });
+    renderWithProviders(<PropertiesPanel />);
+
+    external('vmc-1', 'config.nodeConfig.arkit_pass_cfg.enabled', true);
+    const fcl = screen.getByText('VRoid Blendshapes')
+      .previousElementSibling as HTMLInputElement;
+    fireEvent.click(fcl);
+
+    expect(configOf('vmc-1').nodeConfig).toMatchObject({
+      arkit_fcl_cfg: { enabled: false },
+      arkit_pass_cfg: { enabled: true },
+    });
+  });
+
+  it('the host field shows a host set elsewhere and a blur keeps it', () => {
+    seedBehavior('vmc-2', 'vmc_receiver', {
+      host: '0.0.0.0',
+      nodeConfig: NODE_CONFIG,
+    });
+    renderWithProviders(<PropertiesPanel />);
+
+    external('vmc-2', 'config.host', '192.168.1.5');
+    const host = screen.getByPlaceholderText('0.0.0.0') as HTMLInputElement;
+    expect(host.value).toBe('192.168.1.5');
+    fireEvent.focus(host);
+    fireEvent.blur(host);
+
+    expect(configOf('vmc-2').host).toBe('192.168.1.5');
+  });
+
+  it('lipsync sensitivity shows a value set elsewhere and a blur keeps it', () => {
+    seedBehavior('lip-1', 'lipsync_processor', { sensitivity: 1 });
+    const { container } = renderWithProviders(<PropertiesPanel />);
+
+    external('lip-1', 'config.sensitivity', 2);
+    const input = container.querySelector(
+      'input[type="number"][step="0.05"]'
+    ) as HTMLInputElement;
+    expect(input.value).toBe('2');
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+
+    expect(configOf('lip-1').sensitivity).toBe(2);
+  });
+});

@@ -7,7 +7,7 @@
  * authors the writes so they land on its undo stack; the REST endpoints stay
  * for outside services.
  */
-import { createDoc, patchDoc, removeDoc, setField } from './docs';
+import { createDoc, patchDoc, previewField, removeDoc, setField } from './docs';
 import type { Behavior } from '../store/editorStore';
 
 import { randomUUID } from '@fennsorenn/mesh';
@@ -18,6 +18,13 @@ export const commitBehaviorPath = (
   path: string,
   value: unknown
 ): void => void setField(RTYPE, id, path, value);
+
+/** An in-flight value (a drag), on the preview channel: shown, not saved. */
+export const previewBehaviorPath = (
+  id: string,
+  path: string,
+  value: unknown
+): void => previewField(RTYPE, id, path, value);
 
 export const commitBehaviorPatch = (
   id: string,
