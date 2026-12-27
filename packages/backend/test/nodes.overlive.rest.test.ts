@@ -124,7 +124,7 @@ describe('overlive_gift_bomb', () => {
 describe('overlive_raid', () => {
   const raid = {
     data: {
-      from: { username: 'cara', displayName: 'Cara' },
+      from: { username: 'cara', displayName: 'Cara', userId: '123' },
       viewerCount: 42,
     },
   };
@@ -135,8 +135,17 @@ describe('overlive_raid', () => {
     expect(n.state()).toMatchObject({
       fromUsername: 'cara',
       fromDisplayName: 'Cara',
+      fromUserId: '123',
       viewerCount: 42,
     });
+  });
+
+  it('a raid without a user id gives an empty one', () => {
+    const n = loneNode('overlive_raid');
+    n.deliver('event', {
+      data: { from: { username: 'cara', displayName: 'Cara' }, viewerCount: 1 },
+    });
+    expect(pullValue('overlive_raid', 'fromUserId', {}, n.state())).toBe('');
   });
 
   it('hands the raid over as one data record, with displayName aliases', () => {
@@ -145,6 +154,7 @@ describe('overlive_raid', () => {
     expect(pullValue('overlive_raid', 'data', {}, n.state())).toEqual({
       fromUsername: 'cara',
       fromDisplayName: 'Cara',
+      fromUserId: '123',
       viewerCount: 42,
       username: 'cara',
       displayName: 'Cara',

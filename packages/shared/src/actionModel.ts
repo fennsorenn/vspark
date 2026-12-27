@@ -831,6 +831,37 @@ addTrigger({
 });
 
 addTrigger({
+  type: 'raid',
+  category: 'stream',
+  label: 'Incoming raid',
+  icon: '🚀',
+  fields: [
+    { name: 'user', type: 'text' },
+    { name: 'username', type: 'text' },
+    { name: 'userId', type: 'text' },
+    { name: 'viewers', type: 'number' },
+  ],
+  defaults: () => ({ account: '' }),
+  normalize(raw) {
+    const src = isObj(raw) ? raw : {};
+    return { ...src, account: strOf(src.account) };
+  },
+  build(b) {
+    chatSource(b, 'overlive_raid');
+    return {
+      fire: ['trigger', 'event'],
+      fields: {
+        user: ['trigger', 'fromDisplayName'],
+        username: ['trigger', 'fromUsername'],
+        userId: ['trigger', 'fromUserId'],
+        viewers: ['trigger', 'viewerCount'],
+      },
+    };
+  },
+  preview: () => [noun('preview.anyRaid')],
+});
+
+addTrigger({
   type: 'named_trigger',
   category: 'automation',
   label: 'Named trigger',
@@ -979,6 +1010,56 @@ addStep({
   },
 });
 
+/** The longest a queued shoutout may wait, in minutes (Twitch allows the
+ *  same channel once an hour). */
+export const SHOUTOUT_MAX_WAIT_LIMIT = 120;
+
+addStep({
+  type: 'shoutout',
+  category: 'chat',
+  label: 'Shoutout',
+  icon: '📣',
+  defaultTrigger: 'raid',
+  inputs: [
+    {
+      name: 'user',
+      type: 'text',
+      required: true,
+      label: 'input.shoutoutUser',
+      default: '${username}',
+    },
+  ],
+  defaults: () => ({ account: '', queue: true, maxWait: 30 }),
+  normalize(raw) {
+    const src = isObj(raw) ? raw : {};
+    return {
+      ...src,
+      account: strOf(src.account),
+      queue: boolOf(src.queue, true),
+      maxWait: numOf(src.maxWait, 30, 0, SHOUTOUT_MAX_WAIT_LIMIT),
+    };
+  },
+  build(b, _shape, ctx) {
+    // An empty channel name sends nothing. With `queue` on, a shoutout
+    // Twitch refuses as too soon waits for the next allowed time (see
+    // backend overlive/shoutoutQueue.ts).
+    b.node('shout', 'overlive_shoutout_user', 560, 0);
+    for (const f of ctx.fire) b.wire(f[0], f[1], 'shout', 'fire');
+    b.wire(ctx.inputs.user![0], ctx.inputs.user![1], 'shout', 'user');
+    b.setting('account', 'shout', 'account', 280, 360);
+    b.setting('queue', 'shout', 'queue', 280, 430);
+    b.setting('maxWait', 'shout', 'maxWait', 280, 500);
+  },
+  preview(s) {
+    const u = strOf(isObj(s.inputs) ? s.inputs.user : '').trim();
+    const out: PreviewToken[] = [
+      u ? { t: 'text', text: u } : noun('preview.noShoutoutUser'),
+    ];
+    if (s.queue !== false) out.push(noun('preview.shoutoutQueued'));
+    return out;
+  },
+});
+
 /** One payload row of "Send named trigger": a key and its template. */
 export interface PayloadRow {
   key: string;
@@ -1071,6 +1152,14 @@ for (const p of [
     icon: '✱',
     trigger: { type: 'chat_message' },
     steps: [{ type: 'reply' }],
+  },
+  {
+    id: 'raid_shoutout',
+    label: 'Raid shoutout',
+    icon: '🚀',
+    trigger: { type: 'raid' },
+    steps: [{ type: 'shoutout' }],
+    category: 'stream',
   },
   {
     id: 'trigger_clip',

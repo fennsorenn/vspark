@@ -224,6 +224,10 @@ function RedemptionTrigger({ settings: s, onSetting }: PartFormProps) {
   );
 }
 
+function RaidTrigger({ settings: s, onSetting }: PartFormProps) {
+  return <AccountField value={s.account} onSetting={onSetting} />;
+}
+
 function NamedTriggerTrigger({ settings: s, onSetting }: PartFormProps) {
   const { t } = useTranslation('actions');
   const triggers = useTriggerNames();
@@ -252,5 +256,6 @@ export const TRIGGER_FORMS: Record<string, (p: PartFormProps) => JSX.Element> =
     chat_keyword: ChatKeywordTrigger,
     keyword_combo: KeywordComboTrigger,
     redemption: RedemptionTrigger,
+    raid: RaidTrigger,
     named_trigger: NamedTriggerTrigger,
   };

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const m = {
   sendAnnouncement: vi.fn(async () => {}),
   sendShoutout: vi.fn(async () => {}),
+  shoutoutUser: vi.fn(async () => {}),
   updateChatColor: vi.fn(async () => {}),
   updateChannel: vi.fn(async () => {}),
   createStreamMarker: vi.fn(async () => {}),
@@ -45,6 +46,26 @@ describe('overlive action nodes', () => {
   it('announce forwards account/message/color', () => {
     loneNode('overlive_announce', { account: 'a1', message: 'hello', color: 'purple' }).deliver('fire', undefined);
     expect(m.sendAnnouncement).toHaveBeenCalledWith('a1', 'hello', 'purple');
+  });
+
+  it('shoutout by name: queue and max wait reach the manager', () => {
+    loneNode('overlive_shoutout_user', { account: 'a1' }).deliver('fire', undefined);
+    expect(m.shoutoutUser).not.toHaveBeenCalled();
+    loneNode('overlive_shoutout_user', { account: 'a1', user: ' @Cara ' }).deliver('fire', undefined);
+    expect(m.shoutoutUser).toHaveBeenLastCalledWith('a1', '@Cara', {
+      queue: true,
+      maxWaitMs: 30 * 60_000,
+    });
+    loneNode('overlive_shoutout_user', {
+      account: 'a1',
+      user: 'cara',
+      queue: false,
+      maxWait: 0,
+    }).deliver('fire', undefined);
+    expect(m.shoutoutUser).toHaveBeenLastCalledWith('a1', 'cara', {
+      queue: false,
+      maxWaitMs: 0,
+    });
   });
 
   it('shoutout guards on missing target', () => {

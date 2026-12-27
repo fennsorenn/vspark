@@ -6,12 +6,15 @@ import type { RaidEvent } from '@overlive/core';
 interface RaidOut {
   fromUsername: string;
   fromDisplayName: string;
+  /** The raider's Twitch user id (empty when the platform gives none). */
+  fromUserId: string;
   viewerCount: number;
 }
 
 const EMPTY: RaidOut = {
   fromUsername: '',
   fromDisplayName: '',
+  fromUserId: '',
   viewerCount: 0,
 };
 
@@ -32,6 +35,7 @@ export class OverliveRaid extends Node {
 
   @valueOut('fromUsername', 'String') fromUsername = (): string => this._out().fromUsername;
   @valueOut('fromDisplayName', 'String') fromDisplayName = (): string => this._out().fromDisplayName;
+  @valueOut('fromUserId', 'String') fromUserId = (): string => this._out().fromUserId;
   @valueOut('viewerCount', 'Float') viewerCount = (): number => this._out().viewerCount;
   /** Every output above as one record (e.g. a Format Text node's values, or
    *  a `send_trigger` payload), plus `username` / `displayName` aliases of the
@@ -55,6 +59,7 @@ export class OverliveRaid extends Node {
     this.setState({
       fromUsername: payload.data.from.username,
       fromDisplayName: payload.data.from.displayName,
+      fromUserId: payload.data.from.userId ?? '',
       viewerCount: payload.data.viewerCount,
     } satisfies RaidOut);
     this.event.emit(undefined);

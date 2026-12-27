@@ -204,6 +204,22 @@ describe('other triggers', () => {
 });
 
 describe('steps', () => {
+  it('shoutout: queue and maximum wait are value writes; the wait hides without the queue', async () => {
+    seed('a1', { type: 'raid' }, [{ type: 'shoutout' }]);
+    const fp = fpOf('a1');
+    const user = userEvent.setup();
+    const { container } = renderPanel();
+    await open(user, container);
+    expect(container.querySelector('.vs-action-preview')!.textContent).toContain('${username}');
+    const wait = q(container, '.vs-action-shoutout-max-wait');
+    await commitText(user, wait, '45');
+    expect(settingsOf('a1').steps['0']).toMatchObject({ queue: true, maxWait: 45 });
+    await user.click(q(container, '.vs-action-shoutout-queue'));
+    expect(settingsOf('a1').steps['0'].queue).toBe(false);
+    expect(container.querySelector('.vs-action-shoutout-max-wait')).toBeNull();
+    expect(fpOf('a1')).toBe(fp);
+  });
+
   it('reply: message template and account; the chips are what the trigger provides', async () => {
     seed('r1', { type: 'redemption' }, [{ type: 'reply' }]);
     const user = userEvent.setup();

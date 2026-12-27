@@ -220,6 +220,14 @@ Kanalpunkte-Belohnungen einlöst.
   die Berechtigung des Kontos, Einlösungen zu verwalten, und funktioniert nur für
   Belohnungen, die von derselben App angelegt wurden.
 
+## Eingehender Raid {#raid}
+
+Ein **Eingehender Raid** startet die Aktion, wenn ein anderer Kanal deinen
+raidet. Der Raider ist `${user}` (Anzeigename) und `${username}` (Login),
+`${viewers}` ist die Zahl der Zuschauer, die mitkamen. Zusammen mit dem Schritt
+[Shoutout](#shoutout) bekommt jeder Raider einen Shoutout (Vorlage
+**Raid-Shoutout**).
+
 ## Benannter Auslöser {#named_trigger}
 
 Ein **Benannter Auslöser** startet die Aktion, wenn ein Auslöser mit einem
@@ -237,6 +245,27 @@ Der Schritt **Im Chat antworten** sendet eine Chat-Nachricht. Die **Nachricht**
 ist eine [Eingabe](#inputs) — schreib sie mit [Platzhaltern](#placeholders) für
 das, was der Auslöser liefert. Leer gelassen wird nichts gesendet. **Konto**
 legt fest, wer sie sendet (siehe [Konto](#account)).
+
+## Shoutout {#shoutout}
+
+Der Schritt **Shoutout** gibt einem Kanal einen Twitch-Shoutout. **Kanal** ist
+eine [Eingabe](#inputs), standardmäßig `${username}`: der Raider bei einem
+[Eingehenden Raid](#raid) oder zum Beispiel `${args}` bei einem Chat-Befehl wie
+`!so jemand` (ein `@` am Anfang wird ignoriert).
+
+Twitch erlaubt einen Shoutout alle 2 Minuten, denselben Kanal einmal pro
+Stunde, und nur, während du live bist. Mit **Wenn es zu früh ist, warten und
+erneut versuchen** (Standard) wartet ein Shoutout, den Twitch als zu früh
+ablehnt, und wird gesendet, sobald er erlaubt ist. Mehrere wartende Shoutouts
+gehen nacheinander raus, und ein Kanal, der schon wartet, kommt nicht doppelt
+dazu. Sie verfallen, wenn dein Stream endet, oder nach **Höchstens warten**
+Minuten (0: bis der Stream endet). Ausgeschaltet wird ein zu früher Shoutout
+übersprungen.
+
+vspark kennt nur die Shoutouts, die es selbst gesendet hat. Nach einem, den du
+von Hand im Chat gegeben hast, versucht es alle 2 Minuten erneut, bis Twitch
+ihn annimmt. Wartende Shoutouts gehen bei einem Neustart von vspark verloren.
+Das Konto braucht die Twitch-Berechtigung, Shoutouts zu verwalten.
 
 ## Benannten Auslöser senden {#trigger}
 
@@ -269,6 +298,8 @@ Welche es gibt, hängt vom Auslöser ab:
 | `${message}` | Der Text des Auslösers: alles nach dem Befehl, die Chat-Nachricht oder der beim Einlösen eingegebene Text |
 | `${args}` | Alles nach dem Befehl (Chat-Befehl) |
 | `${reward}` | Der Titel der Belohnung (Einlösung) |
+| `${userId}` | Die Twitch-Nutzer-ID des Raiders (eingehender Raid) |
+| `${viewers}` | Wie viele Zuschauer mit dem Raid kamen (eingehender Raid) |
 | `${combo}` | Die Zählung einer Stichwort-Combo |
 | `${count}` | Der Wert des Zählers nach dem Zählen (siehe [Zähler](#counter)) — jede Aktion hat ihn |
 | `${groups.…}` | Eine *benannte Gruppe* eines Musters, z. B. `${groups.quote}` für `(?<quote>…)` |

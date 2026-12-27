@@ -17,7 +17,8 @@
     "behavior": "Turning behaviors on and off",
     "namedTrigger": "Which trigger starts this action",
     "add": "How to add an action",
-    "steps": "Steps: what the action does, in order or in turn"
+    "steps": "Steps: what the action does, in order or in turn",
+    "shoutout": "Twitch limits how often you can give shoutouts"
   },
   "row": {
     "enabled": "Enable / disable this action",
@@ -127,7 +128,10 @@
       "help": "How lists of entries work"
     },
     "counterPerUser": "Count each viewer separately",
-    "counterPerUserHint": "Each viewer gets their own count; ${count} shows theirs."
+    "counterPerUserHint": "Each viewer gets their own count; ${count} shows theirs.",
+    "shoutoutQueue": "If it is too soon, wait and try again",
+    "shoutoutMaxWait": "Wait at most (minutes)",
+    "shoutoutMaxWaitHint": "0: wait until the stream ends."
   },
   "mode": {
     "single": "Single",
@@ -176,7 +180,10 @@
     "noStep": "No step",
     "userCooldown": "⏱ {{s}} s per viewer",
     "counterPerUser": "# {{name}} per viewer",
-    "counterOwnPerUser": "# counted per viewer"
+    "counterOwnPerUser": "# counted per viewer",
+    "anyRaid": "any raid",
+    "noShoutoutUser": "No channel",
+    "shoutoutQueued": "waits if too soon"
   },
   "responses": {
     "play_clip": "Play clip",
@@ -281,6 +288,10 @@
     "named_trigger": {
       "label": "Named trigger",
       "description": "A named trigger sent by another action, a Logic graph, a widget or a plugin."
+    },
+    "raid": {
+      "label": "Incoming raid",
+      "description": "Another channel raids yours. Gives the raider and how many viewers came along."
     }
   },
   "steps": {
@@ -318,6 +329,10 @@
     "send_trigger": {
       "label": "Send named trigger",
       "description": "Send a named trigger other actions and Logic graphs can react to."
+    },
+    "shoutout": {
+      "label": "Shoutout",
+      "description": "Give a channel a Twitch shoutout. Can wait and try again if the last one was too recent."
     }
   },
   "presets": {
@@ -348,6 +363,10 @@
     "trigger_clip": {
       "label": "Named trigger clip",
       "description": "A named trigger that plays a clip."
+    },
+    "raid_shoutout": {
+      "label": "Raid shoutout",
+      "description": "Shout out whoever raids you."
     }
   },
   "stepMode": {
@@ -355,7 +374,8 @@
     "cycle": "One per run, in turn"
   },
   "input": {
-    "reply": "Message"
+    "reply": "Message",
+    "shoutoutUser": "Channel"
   },
   "group": {
     "by": "Group the list",

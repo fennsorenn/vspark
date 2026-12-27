@@ -197,6 +197,44 @@ describe('steps', () => {
   });
 });
 
+describe('raid shoutout', () => {
+  it('the preset shouts out the raider, queued, at most 30 minutes', () => {
+    const preset = ACTION_PRESETS.find((p) => p.id === 'raid_shoutout')!;
+    const s = settingsFromPreset(preset);
+    const step = (s.steps as Record<string, Record<string, unknown>>)['0']!;
+    expect(step).toMatchObject({ type: 'shoutout', queue: true, maxWait: 30, inputs: { user: '${username}' } });
+    expect(unmetInputs(s)).toEqual([]);
+    const g = expectValid(s);
+    expect(g.nodes.find((n) => n.id === 'trigger')?.kind).toBe('overlive_raid');
+    expect(edgesInto(s, 's0_shout')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fromNodeId: 's0_fmt0', fromPort: 'text', toPort: 'user' }),
+        expect.objectContaining({ fromNodeId: 'cfg_steps_0_queue', toPort: 'queue' }),
+        expect.objectContaining({ fromNodeId: 'cfg_steps_0_maxWait', toPort: 'maxWait' }),
+      ])
+    );
+    // The raider's name, id and viewer count are placeholders.
+    expect(edgesInto(s, 's0_fmt0')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'fromUsername', toPort: 'username' }),
+        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'fromUserId', toPort: 'userId' }),
+        expect.objectContaining({ fromNodeId: 'trigger', fromPort: 'viewerCount', toPort: 'viewers' }),
+      ])
+    );
+  });
+
+  it('a new Shoutout step starts with an Incoming raid; the wait is clamped', () => {
+    expect((settingsFromStep('shoutout').trigger as { type: string }).type).toBe('raid');
+    const s = normalizeActionSettings({
+      trigger: { type: 'raid' },
+      steps: [{ type: 'shoutout', queue: false, maxWait: 9999 }],
+    });
+    expect((s.steps as Record<string, Record<string, unknown>>)['0']).toMatchObject({ queue: false, maxWait: 120 });
+    // Queue and wait are values: editing them doesn't rebuild the graph.
+    expect(changesShape(ACTION_KIND, s, { ...s, steps: { '0': { type: 'shoutout', queue: true, maxWait: 5 } } })).toBe(false);
+  });
+});
+
 describe('converting the former kinds', () => {
   it('chat command → Chat command → Reply in chat, options kept', () => {
     const s = convertLegacyAction('chat_command', {

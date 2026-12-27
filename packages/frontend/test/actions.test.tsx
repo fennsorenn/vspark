@@ -380,7 +380,7 @@ describe('Action drawer', () => {
     );
     const cards = () => container.querySelectorAll('.vs-action-card').length;
     const all = cards();
-    expect(all).toBe(7);
+    expect(all).toBe(8);
     // One tab per category: chat, stream, input, automation.
     const tabs = Array.from(
       container.querySelectorAll('.vs-action-drawer-tab')
