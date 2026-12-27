@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { MicCapture, type VowelTemplates } from '../media/MicCapture';
-import { CameraCapture } from '../media/CameraCapture';
+import { CameraCapture, CAMERA_ENDED } from '../media/CameraCapture';
 import { useLipsyncUplink } from '../hooks/useLipsyncUplink';
 import { editorWsRef } from '../hooks/useWsSync';
 import { HelpButton } from '../help/HelpButton';
@@ -10,6 +11,21 @@ import { useSceneNodes } from '../mesh/nodes';
 import { useFold } from '../lib/folds';
 
 // ── Styles ───────────────────────────────────────────────────────────────────
+
+/** A plain reason for a camera/microphone failure: the browser's
+ *  `getUserMedia` errors by name, a disconnected camera, else the raw text. */
+function deviceErrorReason(e: unknown, t: (key: string) => string): string {
+  const name = (e as { name?: string } | null)?.name;
+  const message = e instanceof Error ? e.message : String(e);
+  if (message === CAMERA_ENDED) return t('errors.reason.ended');
+  if (name === 'NotAllowedError' || name === 'SecurityError')
+    return t('errors.reason.denied');
+  if (name === 'NotFoundError' || name === 'OverconstrainedError')
+    return t('errors.reason.notFound');
+  if (name === 'NotReadableError' || name === 'AbortError')
+    return t('errors.reason.busy');
+  return message;
+}
 
 const S = {
   window: (x: number, y: number): React.CSSProperties => ({
@@ -264,6 +280,9 @@ export function MediaInputWindow({
   const [camDevices, setCamDevices] = useState<MediaDeviceInfo[]>([]);
   const [camDeviceId, setCamDeviceId] = useState<string | undefined>();
   const [trackingActive, setTrackingActive] = useState(false);
+  /** Why tracking is not running when it should be (failed to start, or
+   *  stopped on its own) — shown in the Tracking section with a retry. */
+  const [trackingError, setTrackingError] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(true);
   const [enableFace, setEnableFace] = useState(true);
   const [enablePose, setEnablePose] = useState(true);
@@ -343,7 +362,10 @@ export function MediaInputWindow({
         micRef.current = mic;
         setLipsyncActive(true);
       } catch (e) {
-        alert(t('errors.micError', { message: (e as Error).message }));
+        notifyError(
+          t('errors.micFailed', { reason: deviceErrorReason(e, t) }),
+          e
+        );
       }
     }
   }, [lipsyncActive, micDeviceId, behaviors, resolvedLipsyncId]);
@@ -381,10 +403,18 @@ export function MediaInputWindow({
       cameraRef.current = null;
       setTrackingActive(false);
     } else {
+      setTrackingError(null);
       const cam = new CameraCapture();
       cam.onError = (e) => {
         console.error('[CameraCapture]', e);
+        // Stop the camera too: leaving it running behind a "Start" button
+        // would keep sending frames, and a retry would open a second one.
+        if (cameraRef.current === cam) cameraRef.current = null;
+        void cam.stop();
         setTrackingActive(false);
+        setTrackingError(
+          t('errors.trackingStopped', { reason: deviceErrorReason(e, t) })
+        );
       };
       // WS uplink via onResult (receives the filtered TrackingResult)
       cam.onResult = (result) => {
@@ -432,7 +462,10 @@ export function MediaInputWindow({
         cameraRef.current = cam;
         setTrackingActive(true);
       } catch (e) {
-        alert(t('errors.cameraError', { message: (e as Error).message }));
+        void cam.stop();
+        setTrackingError(
+          t('errors.cameraFailed', { reason: deviceErrorReason(e, t) })
+        );
       }
     }
   }, [
@@ -523,6 +556,15 @@ export function MediaInputWindow({
             {t('status.tracking')}
           </span>
         )}
+        {!trackingActive && trackingError && (
+          <span
+            className="vs-tracking-error-badge"
+            style={{ fontSize: 10, color: '#f87171' }}
+            title={trackingError}
+          >
+            {t('status.trackingStopped')}
+          </span>
+        )}
         {!alwaysExpanded && (
           <button
             style={S.iconBtn}
@@ -603,6 +645,33 @@ export function MediaInputWindow({
                 size={12}
               />
             </div>
+            {!trackingActive && trackingError && (
+              <div
+                className="vs-tracking-error"
+                role="alert"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  margin: '4px 0',
+                  padding: '6px 8px',
+                  borderRadius: 4,
+                  background: '#3b1d1d',
+                  border: '1px solid #7f1d1d',
+                  color: '#fca5a5',
+                  fontSize: 11,
+                }}
+              >
+                <span style={{ flex: 1 }}>{trackingError}</span>
+                <button
+                  className="vs-tracking-retry"
+                  style={S.btn(false)}
+                  onClick={toggleTracking}
+                >
+                  {t('tracking.retryBtn')}
+                </button>
+              </div>
+            )}
             <div style={S.row}>
               <span style={S.label}>{t('tracking.deviceLabel')}</span>
               <select

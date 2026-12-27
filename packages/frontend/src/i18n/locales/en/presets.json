@@ -68,5 +68,20 @@
     "confirmMany": "Delete {{count}} presets?",
     "noUndo": "Presets saved in the project can’t be brought back with undo.",
     "confirmLabel": "Delete"
+  },
+  "errors": {
+    "saveFailed": "Failed to save the preset",
+    "useFailed": "Failed to place the preset",
+    "noTarget": "Nothing to place it in: open a scene (or, for a 2D preset, a compose scene) first.",
+    "moveFailed": "Failed to move the preset",
+    "addToThemeFailed": "Failed to add the preset to the theme",
+    "deleteFailed": "Failed to delete the preset",
+    "exportFailed": "Failed to export the preset",
+    "importFailed": "Failed to import {{file}}",
+    "importInvalid": "Couldn’t import {{file}}: it is not a vspark preset, or no scene is open to place it in.",
+    "copyFailed": "Failed to copy",
+    "pasteFailed": "Failed to paste",
+    "missingAssets_one": "Placed, but {{count}} file it uses is missing. See Details.",
+    "missingAssets_other": "Placed, but {{count}} files it uses are missing. See Details."
   }
 }

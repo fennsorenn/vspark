@@ -29,7 +29,7 @@
   },
   "footer": "Zugangsdaten werden lokal in deiner Projektdatenbank gespeichert.",
   "alerts": {
-    "oauthFailed": "Twitch-Anmeldung fehlgeschlagen: {{message}}",
+    "oauthFailedTitle": "Twitch-Anmeldung fehlgeschlagen",
     "popupBlocked": "Popup konnte nicht geöffnet werden — bitte deaktiviere den Popup-Blocker für diese Seite.",
     "oauthError": "OAuth konnte nicht gestartet werden",
     "noAppCredential": "Dieses Konto hat keine App-Zugangsdaten — bitte neu anlegen.",
@@ -105,6 +105,16 @@
     "add": "+ OBS hinzufügen",
     "empty": "Keine OBS-Verbindung. Aktiviere den obs-websocket-Server in OBS (Werkzeuge → WebSocket-Servereinstellungen) und trage hier Adresse und Passwort ein.",
     "test": "Testen",
+    "testing": "Teste…",
+    "testOk": "Mit OBS verbunden.",
+    "testFailed": "Keine Verbindung: {{reason}}",
+    "testFailedPlain": "Der Test konnte nicht gestartet werden",
+    "testReason": {
+      "refused": "OBS läuft nicht, oder sein WebSocket-Server ist aus (in OBS: Werkzeuge → WebSocket-Servereinstellungen).",
+      "hostNotFound": "Der Hostname wurde nicht gefunden.",
+      "closed": "OBS hat die Verbindung geschlossen. Prüfe das Passwort.",
+      "noAnswer": "OBS hat nicht geantwortet."
+    },
     "edit": "Bearbeiten",
     "addTitle": "OBS-Verbindung hinzufügen",
     "editTitle": "OBS-Verbindung bearbeiten",

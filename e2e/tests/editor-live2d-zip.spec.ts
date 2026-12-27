@@ -206,17 +206,13 @@ test('live2d zip: an archive with no manifest is refused as a model', async ({
   const { projectId } = await seedProjectScene(request);
   await openModelsTab(page, projectId);
 
-  const dialogs: string[] = [];
-  page.on('dialog', (d) => {
-    dialogs.push(d.message());
-    d.dismiss();
-  });
-
   await zipInput(page).setInputFiles(
     makeZip('notamodel', { 'notes/readme.txt': 'hello' })
   );
 
-  await expect.poll(() => dialogs.length, { timeout: 20_000 }).toBe(1);
-  expect(dialogs[0]).toContain('model3.json');
+  // Reported as an error toast (no native alert any more).
+  await expect(page.locator('.vs-toast-error')).toContainText('model3.json', {
+    timeout: 20_000,
+  });
   expect(await listAssets(request, projectId)).toEqual([]);
 });

@@ -53,6 +53,19 @@ export function reasonText(reason: string): string {
   return key ? tr(key) : reason;
 }
 
+/** An error whose refusal has already been shown to the user (see
+ *  `reportRejected`). Helpers that toast and then throw throw this, so a
+ *  caller's catch can re-use `notifyError` without a second toast for the
+ *  same gesture (see {@link ../lib/notify}). */
+export class ReportedError extends Error {
+  readonly reported = true;
+}
+
+/** Whether `err` has already been reported to the user. */
+export function isReported(err: unknown): boolean {
+  return err instanceof ReportedError;
+}
+
 /** Report a refusal. `reason` is usually the authority's own words (a guard's
  *  throw message), which is often the only specific thing we can tell the
  *  user; a mesh reason code is translated first (see `reasonText`). */

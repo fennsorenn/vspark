@@ -11,7 +11,12 @@
  */
 import type { Collection, WriteHandle } from '@fennsorenn/mesh';
 import { getMeshHandles } from './peer';
-import { actionLabel, reportRejected, watch } from './writeFeedback';
+import {
+  actionLabel,
+  reportRejected,
+  ReportedError,
+  watch,
+} from './writeFeedback';
 
 type Doc = { id: string };
 
@@ -92,7 +97,7 @@ export async function createDoc<T extends Doc>(
   const outcome = await collectionOf<T>(rtype).create(doc).ack;
   if (outcome.status === 'rejected') {
     reportRejected(actionLabel(rtype), outcome.reason);
-    throw new Error(outcome.reason ?? `${rtype} create refused`);
+    throw new ReportedError(outcome.reason ?? `${rtype} create refused`);
   }
   return doc;
 }

@@ -1,5 +1,7 @@
 import { isDeleteKey } from '../../lib/keys';
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { describeError, notifyError } from '../../lib/notify';
+import { pushToast } from '../../store/toastStore';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { commitEffectCreate } from '../../mesh/effectWrites';
@@ -141,6 +143,14 @@ export function AssetManager() {
   const bottomDockHeight = useEditorStore((s) => s.bottomDockHeight);
   const bottomTabFlash = useEditorStore((s) => s.bottomTabFlash);
   const [uploading, setUploading] = useState(false);
+  /** Which file of a multi-file upload is on its way (null for one file). */
+  const [uploadCount, setUploadCount] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
+  const uploadingLabel = uploadCount
+    ? t('upload.uploadingCount', uploadCount)
+    : t('upload.uploading');
   const [assetQuery, setAssetQuery] = useState('');
 
   // Tabs worth highlighting for the current selection. Non-destructive — every
@@ -298,7 +308,7 @@ export function AssetManager() {
     });
     if (!ok) return;
     deleteAssets(ids).catch((e: unknown) =>
-      alert(e instanceof Error ? e.message : t('alerts.deleteFailed'))
+      notifyError(t('alerts.deleteFailed'), e)
     );
   };
 
@@ -319,7 +329,7 @@ export function AssetManager() {
   /** Post a bundle, then route the outcome to the report window. */
   const uploadBundle = async (files: BundleFileInput[], rootName: string) => {
     if (!projectId) {
-      alert(t('alerts.noProject'));
+      notifyError(t('alerts.noProject'));
       return;
     }
     setUploading(true);
@@ -370,8 +380,7 @@ export function AssetManager() {
           relocations,
           ambiguousRelocations: ambiguous,
         });
-      } else
-        alert(e instanceof Error ? e.message : t('alerts.live2dUploadFailed'));
+      } else notifyError(t('alerts.live2dUploadFailed'), e);
     } finally {
       setUploading(false);
     }
@@ -412,12 +421,15 @@ export function AssetManager() {
       expanded = await expandZip(file);
     } catch (e) {
       setUploading(false);
-      alert(e instanceof ZipError ? e.message : t('alerts.live2dZipFailed'));
+      notifyError(
+        t('alerts.live2dZipFailed'),
+        e instanceof ZipError ? e : undefined
+      );
       return;
     }
     setUploading(false);
     if (findManifests(expanded).length === 0) {
-      alert(t('alerts.live2dZipNoManifest'));
+      notifyError(t('alerts.live2dZipNoManifest'));
       return;
     }
     await ingestLive2dBundle(expanded, file.name.replace(/\.zip$/i, ''));
@@ -437,26 +449,50 @@ export function AssetManager() {
 
   const handleUploadFiles = async (files: FileList | File[]) => {
     if (!projectId) {
-      alert(t('alerts.noProject'));
+      notifyError(t('alerts.noProject'));
       return;
     }
     const list = Array.from(files);
     if (list.length === 0) return;
     setUploading(true);
     let firstKind: string | null = null;
-    const failures: string[] = [];
-    for (const file of list) {
+    const failures: { name: string; err: unknown }[] = [];
+    for (const [i, file] of list.entries()) {
+      // Files go up one at a time; with several, say which one is on its way
+      // so a large batch doesn't look hung.
+      if (list.length > 1)
+        setUploadCount({ current: i + 1, total: list.length });
       try {
         const asset = await api.uploadAsset(projectId, file);
         if (firstKind == null) firstKind = asset.kind;
-      } catch {
-        failures.push(file.name);
+      } catch (err) {
+        failures.push({ name: file.name, err });
       }
     }
     setUploading(false);
+    setUploadCount(null);
     if (firstKind && KIND_TO_TAB[firstKind]) setTab(KIND_TO_TAB[firstKind]);
-    if (failures.length > 0)
-      alert(t('alerts.uploadFailedFiles', { files: failures.join(', ') }));
+    if (failures.length === 1)
+      notifyError(
+        t('alerts.uploadFailedOne', { file: failures[0].name }),
+        failures[0].err
+      );
+    else if (failures.length > 1)
+      // One toast for the batch, each file's own reason behind "Details".
+      pushToast(
+        'error',
+        t('alerts.uploadFailedFiles', {
+          files: failures.map((f) => f.name).join(', '),
+        }),
+        {
+          detail: failures
+            .map((f) => {
+              const d = describeError(f.err);
+              return `${f.name}: ${d.reason ?? d.detail ?? ''}`;
+            })
+            .join('\n'),
+        }
+      );
   };
 
   // Only react to OS file drags (dataTransfer carries "Files"); internal asset/
@@ -505,7 +541,7 @@ export function AssetManager() {
 
   const handleAddToScene = async (asset: AssetFile) => {
     if (!activeSceneId) {
-      alert(t('alerts.noScene'));
+      notifyError(t('alerts.noScene'));
       return;
     }
     const ext = asset.name.split('.').pop()?.toLowerCase();
@@ -532,13 +568,13 @@ export function AssetManager() {
         },
       });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.addSceneFailed'));
+      notifyError(t('alerts.addSceneFailed'), e);
     }
   };
 
   const handleAddAsBillboard = async (asset: AssetFile) => {
     if (!activeSceneId) {
-      alert(t('alerts.noSceneShort'));
+      notifyError(t('alerts.noSceneShort'));
       return;
     }
     try {
@@ -571,7 +607,7 @@ export function AssetManager() {
         },
       });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.addBillboardFailed'));
+      notifyError(t('alerts.addBillboardFailed'), e);
     }
   };
 
@@ -590,7 +626,7 @@ export function AssetManager() {
 
   const handleAddAsVideo = async (asset: AssetFile) => {
     if (!activeSceneId) {
-      alert(t('alerts.noSceneShort'));
+      notifyError(t('alerts.noSceneShort'));
       return;
     }
     try {
@@ -619,13 +655,13 @@ export function AssetManager() {
         },
       });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.addVideoFailed'));
+      notifyError(t('alerts.addVideoFailed'), e);
     }
   };
 
   const handleAddAsAudio = async (asset: AssetFile) => {
     if (!activeSceneId) {
-      alert(t('alerts.noSceneShort'));
+      notifyError(t('alerts.noSceneShort'));
       return;
     }
     try {
@@ -656,19 +692,19 @@ export function AssetManager() {
         },
       });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.addAudioFailed'));
+      notifyError(t('alerts.addAudioFailed'), e);
     }
   };
 
   const handleAddAsLive2d = async (asset: AssetFile) => {
     if (!activeSceneId) {
-      alert('No active scene.');
+      notifyError(t('alerts.noSceneShort'));
       return;
     }
     try {
       await createNodeFromLive2dAsset(asset, activeSceneId);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Failed to add Live2D model');
+      notifyError(t('alerts.addLive2dFailed'), e);
     }
   };
 
@@ -685,7 +721,7 @@ export function AssetManager() {
     try {
       commitNodePatch(selectedNode.id, { components, filePath: asset.url });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Failed to set Live2D model');
+      notifyError(t('alerts.applyLive2dFailed'), e);
     }
   };
 
@@ -695,7 +731,7 @@ export function AssetManager() {
     kind: 'image' | 'video'
   ) => {
     if (!activeComposeSceneId) {
-      alert(t('alerts.noComposeScene'));
+      notifyError(t('alerts.noComposeScene'));
       return;
     }
     const config: Record<string, unknown> =
@@ -718,7 +754,7 @@ export function AssetManager() {
       });
       selectComposeLayer(created.id);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.addLayerFailed'));
+      notifyError(t('alerts.addLayerFailed'), e);
     }
   };
 
@@ -738,7 +774,7 @@ export function AssetManager() {
     try {
       commitNodePatch(selectedNode.id, { components, filePath: asset.url });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyMediaFailed'));
+      notifyError(t('alerts.applyMediaFailed'), e);
     }
   };
 
@@ -751,7 +787,7 @@ export function AssetManager() {
       if (layer.kind === 'frame') applyFrameImage(layer.id, asset.id);
       else commitLayerPath(layer.id, 'assetId', asset.id);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyMediaFailed'));
+      notifyError(t('alerts.applyMediaFailed'), e);
     }
   };
 
@@ -769,7 +805,7 @@ export function AssetManager() {
     try {
       commitNodePath(selectedNode.id, 'components', components);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyTextureFailed'));
+      notifyError(t('alerts.applyTextureFailed'), e);
     }
   };
 
@@ -786,7 +822,7 @@ export function AssetManager() {
     try {
       commitNodePath(selectedNode.id, 'components', components);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyCameraBgFailed'));
+      notifyError(t('alerts.applyCameraBgFailed'), e);
     }
   };
 
@@ -795,7 +831,7 @@ export function AssetManager() {
     try {
       commitNodePath(selectedNode.id, 'filePath', asset.url);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyModelFailed'));
+      notifyError(t('alerts.applyModelFailed'), e);
     }
   };
 
@@ -827,7 +863,7 @@ export function AssetManager() {
     try {
       commitNodePatch(selectedNode.id, { components, properties });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyAnimFailed'));
+      notifyError(t('alerts.applyAnimFailed'), e);
     }
   };
 
@@ -850,7 +886,7 @@ export function AssetManager() {
     try {
       commitNodePath(selectedNode.id, 'properties', properties);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : t('alerts.applyAnimFailed'));
+      notifyError(t('alerts.applyAnimFailed'), e);
     }
   };
 
@@ -1231,7 +1267,7 @@ export function AssetManager() {
               disabled={uploading}
               onClick={() => modelInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.model')}
+              {uploading ? uploadingLabel : t('upload.model')}
             </button>
             <input
               ref={modelInputRef}
@@ -1251,7 +1287,7 @@ export function AssetManager() {
               title={t('upload.live2dTitle')}
               onClick={() => live2dInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.live2d')}
+              {uploading ? uploadingLabel : t('upload.live2d')}
             </button>
             <input
               ref={live2dInputRef}
@@ -1274,7 +1310,7 @@ export function AssetManager() {
               title={t('upload.live2dZipTitle')}
               onClick={() => live2dZipInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.live2dZip')}
+              {uploading ? uploadingLabel : t('upload.live2dZip')}
             </button>
             <input
               ref={live2dZipInputRef}
@@ -1296,7 +1332,7 @@ export function AssetManager() {
               disabled={uploading}
               onClick={() => animInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.animation')}
+              {uploading ? uploadingLabel : t('upload.animation')}
             </button>
             <input
               ref={animInputRef}
@@ -1318,7 +1354,7 @@ export function AssetManager() {
               disabled={uploading}
               onClick={() => imageInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.image')}
+              {uploading ? uploadingLabel : t('upload.image')}
             </button>
             <input
               ref={imageInputRef}
@@ -1340,7 +1376,7 @@ export function AssetManager() {
               disabled={uploading}
               onClick={() => videoInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.video')}
+              {uploading ? uploadingLabel : t('upload.video')}
             </button>
             <input
               ref={videoInputRef}
@@ -1362,7 +1398,7 @@ export function AssetManager() {
               disabled={uploading}
               onClick={() => audioInputRef.current?.click()}
             >
-              {uploading ? t('upload.uploading') : t('upload.audio')}
+              {uploading ? uploadingLabel : t('upload.audio')}
             </button>
             <input
               ref={audioInputRef}
@@ -2081,9 +2117,7 @@ export function AssetManager() {
               ) => {
                 if (copy)
                   copyAssets(ids, to).catch((e: unknown) =>
-                    alert(
-                      e instanceof Error ? e.message : t('alerts.copyFailed')
-                    )
+                    notifyError(t('alerts.copyFailed'), e)
                   );
                 else moveAssets(ids, to);
               };

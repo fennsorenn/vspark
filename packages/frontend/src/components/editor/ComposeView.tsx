@@ -6,6 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react';
+import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
 import {
   useEditorStore,
@@ -435,7 +436,7 @@ export function ComposeView() {
       }
       if (lastId) selectComposeLayer(lastId);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Upload failed');
+      notifyError(t('tree.errors.dropFailed'), err);
     } finally {
       setIsDropping(false);
     }

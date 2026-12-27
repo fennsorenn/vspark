@@ -11,7 +11,12 @@ import { useCollection, useMeshAll, useMeshDoc } from '@fennsorenn/mesh-react';
 import { randomUUID } from '@fennsorenn/mesh';
 import { collectionOf } from './docs';
 import { getMeshHandles, onProjectsLoaded, projectsLoaded } from './peer';
-import { actionLabel, reportRejected, watch } from './writeFeedback';
+import {
+  actionLabel,
+  reportRejected,
+  ReportedError,
+  watch,
+} from './writeFeedback';
 
 export interface ProjectDoc {
   id: string;
@@ -66,7 +71,7 @@ export async function createProject(
   const outcome = await col().set(doc.id, '', doc, OPTS).ack;
   if (outcome.status === 'rejected') {
     reportRejected(actionLabel('project'), outcome.reason);
-    throw new Error(outcome.reason ?? 'project create refused');
+    throw new ReportedError(outcome.reason ?? 'project create refused');
   }
   return doc;
 }

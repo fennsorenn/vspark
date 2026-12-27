@@ -1,4 +1,5 @@
 import i18n from 'i18next';
+import { notifyError } from '../../lib/notify';
 import { useEditorStore } from '../../store/editorStore';
 import { api } from '../../api/client';
 import { commitNodePath } from '../../mesh/writes';
@@ -42,7 +43,7 @@ export async function handleSceneFileDrop(
       const node = await createBillboardFromImageAsset(asset, sceneId, null);
       lastId = node.id;
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to upload image');
+      notifyError(i18n.t('sceneGraph:nodes.failUploadImage'), err);
     }
   }
   if (lastId) {
@@ -135,7 +136,7 @@ export async function handleSceneNodeDrop(
       store.setSceneSelected(false);
       store.requestFocusName();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create node');
+      notifyError(i18n.t('sceneGraph:nodes.failCreate'), err);
     }
     return true;
   }
@@ -154,7 +155,7 @@ export async function handleSceneNodeDrop(
       ? sceneNodesNow().find((n) => n.id === parentId)
       : null;
     if (dropTarget && isWritableRemoteNode(dropTarget)) {
-      alert(i18n.t('sceneGraph:remote.assetBlocked'));
+      notifyError(i18n.t('sceneGraph:remote.assetBlocked'));
       return true;
     }
 
@@ -178,7 +179,7 @@ export async function handleSceneNodeDrop(
         store.selectNode(target.id);
         store.setSceneSelected(false);
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Failed to set animation');
+        notifyError(i18n.t('sceneGraph:nodes.failSetAnimation'), err);
       }
       return true;
     }
@@ -193,7 +194,7 @@ export async function handleSceneNodeDrop(
       store.selectNode(node.id);
       store.setSceneSelected(false);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to add asset');
+      notifyError(i18n.t('sceneGraph:nodes.failAddAsset'), err);
     }
     return true;
   }

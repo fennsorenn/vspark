@@ -50,8 +50,11 @@
     "failCreate": "Knoten konnte nicht erstellt werden",
     "failDelete": "Knoten konnte nicht gelöscht werden",
     "failMove": "Knoten konnte nicht verschoben werden",
-    "failCopy": "Knoten konnte nicht kopiert werden (Serialisierung)",
+    "failCopy": "Knoten konnte nicht kopiert werden",
     "failPaste": "Knoten konnte nicht eingefügt werden",
+    "failUploadImage": "Das Bild konnte nicht hochgeladen werden",
+    "failSetAnimation": "Die Animation konnte nicht gesetzt werden",
+    "failAddAsset": "Das Asset konnte nicht hinzugefügt werden",
     "multi": {
       "deleteTitle": "{{count}} Knoten löschen",
       "deleteConfirm_one": "{{count}} Knoten löschen?",
@@ -62,7 +65,8 @@
       "skippedParts_other": "{{count}} ausgewählte Knoten gehören zu einem Widget und bleiben erhalten.",
       "ctxDelete": "{{count}} Knoten löschen",
       "ctxCopy": "{{count}} Knoten kopieren",
-      "ctxDuplicate": "{{count}} Knoten duplizieren"
+      "ctxDuplicate": "{{count}} Knoten duplizieren",
+      "failDelete": "Die Knoten konnten nicht gelöscht werden"
     }
   },
   "bones": {

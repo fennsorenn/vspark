@@ -48,7 +48,12 @@
       "pasteGraphFailed": "Failed to paste graph",
       "createFailed": "Failed to create compose scene",
       "transferFailed": "Transfer failed",
-      "duplicateFailed": "Failed to duplicate scene"
+      "duplicateFailed": "Failed to duplicate scene",
+      "noCameras": "There are no cameras yet. Add a camera to a 3D scene first.",
+      "noOtherScene": "There is no other compose scene to include. Create another one first.",
+      "addLayerFailed": "Failed to add the layer",
+      "dropFailed": "Failed to add the dropped files",
+      "sendTo3DFailed": "Failed to send the layer to 3D"
     },
     "framed": "Frame: {{look}}",
     "multi": {
@@ -61,7 +66,8 @@
       "skippedParts_other": "{{count}} selected layers are parts of a composite and stay.",
       "ctxDelete": "Delete {{count}} layers",
       "ctxCopy": "Copy {{count}} layers",
-      "ctxDuplicate": "Duplicate {{count}} layers"
+      "ctxDuplicate": "Duplicate {{count}} layers",
+      "failDelete": "Failed to delete the layers"
     },
     "arrange": {
       "label": "Arrange",

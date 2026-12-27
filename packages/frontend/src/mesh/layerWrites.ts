@@ -20,7 +20,7 @@ import {
 import { topmostIds } from '../store/listSelection';
 import { commitElementsDelete, elementsDeletePlan } from './elementBatch';
 import { meshBatch } from './peer';
-import { actionLabel, reportRejected } from './writeFeedback';
+import { actionLabel, reportRejected, ReportedError } from './writeFeedback';
 import {
   collectionOf,
   createDoc,
@@ -283,7 +283,7 @@ export async function commitPromoteLayerToNode(
   layerId: string
 ): Promise<StageObject> {
   // Promoting removes the layer; a composite's part stays where it is.
-  if (refusePartMove(RTYPE, layerId)) throw new Error('composite part');
+  if (refusePartMove(RTYPE, layerId)) throw new ReportedError('composite part');
   const nodeCol = collectionOf('scene_node');
   const layerCol = collectionOf(RTYPE);
   const subtree = [
@@ -298,7 +298,7 @@ export async function commitPromoteLayerToNode(
   const bad = outcomes.find((o) => o.status === 'rejected');
   if (bad && bad.status === 'rejected') {
     reportRejected(actionLabel(RTYPE), bad.reason);
-    throw new Error(bad.reason ?? 'promote refused');
+    throw new ReportedError(bad.reason ?? 'promote refused');
   }
   return node;
 }

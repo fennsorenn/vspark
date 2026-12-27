@@ -279,7 +279,17 @@
     "animSpeed": "Speed",
     "twistHeader": "Forearm twist",
     "twistForce": "Force twist bone",
-    "twistExcludeSleeves": "Exclude sleeves"
+    "twistExcludeSleeves": "Exclude sleeves",
+    "loadError": {
+      "model": {
+        "notFound": "Model file not found: {{file}}. It may have been deleted or moved.",
+        "unreadable": "Couldn’t load {{file}}: it is not a readable VRM or glTF model."
+      },
+      "animation": {
+        "notFound": "Animation file not found: {{file}}.",
+        "unreadable": "Couldn’t play the animation {{file}}. Only FBX animations play on a model."
+      }
+    }
   },
   "eyeRange": {
     "header": "Gaze",
@@ -396,7 +406,8 @@
     "iridescenceIor": "Iridescence IOR",
     "anisotropy": "Anisotropy",
     "reset": "Reset",
-    "resetTip": "Drop overrides and rebuild this material from the VRM file"
+    "resetTip": "Drop overrides and rebuild this material from the VRM file",
+    "modelFailed": "The model failed to load (see Model above)."
   },
   "calibration": {
     "header": "Calibration",

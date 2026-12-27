@@ -25,6 +25,16 @@ export interface Toast {
    *  raised from a non-component module (the write helpers), where the `t`
    *  binding is not in scope, so callers translate at the raise site. */
   message: string;
+  /** Technical text behind a "Details" toggle — the raw reason a server or
+   *  loader gave. Kept out of `message` so the headline stays readable. */
+  detail?: string;
+  /** Stays until dismissed by hand (no timer). */
+  sticky?: boolean;
+}
+
+export interface ToastOptions {
+  detail?: string;
+  sticky?: boolean;
 }
 
 /** How long a toast lives. Errors linger: they carry a reason the user may need
@@ -38,35 +48,72 @@ const MAX = 4;
 interface ToastState {
   toasts: Toast[];
   /** Raise a notice. Returns its id so a caller can dismiss it early. */
-  push: (kind: ToastKind, message: string) => string;
+  push: (kind: ToastKind, message: string, opts?: ToastOptions) => string;
+  /** Stop a toast's timer, so it stays until dismissed — used once the user
+   *  opens its details: a notice must not vanish while it is being read. */
+  pin: (id: string) => void;
   dismiss: (id: string) => void;
   clear: () => void;
 }
 
-export const useToastStore = create<ToastState>((set) => ({
+/** Auto-dismiss timers by toast id, so `pin` can cancel one. */
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function clearTimer(id: string): void {
+  const h = timers.get(id);
+  if (h !== undefined) clearTimeout(h);
+  timers.delete(id);
+}
+
+export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
-  push: (kind, message) => {
+  push: (kind, message, opts) => {
+    // Collapse an identical message already on screen rather than stacking
+    // duplicates: one failing gesture often produces several writes, and the
+    // user learns nothing from the third copy.
+    const dup = get().toasts.find(
+      (t) => t.message === message && t.kind === kind
+    );
+    if (dup) return dup.id;
     const id = randomUUID();
+    const toast: Toast = { id, kind, message };
+    if (opts?.detail) toast.detail = opts.detail;
+    if (opts?.sticky) toast.sticky = true;
     set((s) => {
-      // Collapse an identical message already on screen rather than stacking
-      // duplicates: one failing gesture often produces several writes, and the
-      // user learns nothing from the third copy.
-      const dup = s.toasts.find(
-        (t) => t.message === message && t.kind === kind
-      );
-      if (dup) return s;
-      return { toasts: [...s.toasts, { id, kind, message }].slice(-MAX) };
+      const next = [...s.toasts, toast];
+      for (const old of next.slice(0, -MAX)) clearTimer(old.id);
+      return { toasts: next.slice(-MAX) };
     });
-    setTimeout(() => {
-      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-    }, TTL_MS[kind]);
+    if (!opts?.sticky) {
+      timers.set(
+        id,
+        setTimeout(() => {
+          timers.delete(id);
+          set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+        }, TTL_MS[kind])
+      );
+    }
     return id;
   },
-  dismiss: (id) =>
-    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  clear: () => set({ toasts: [] }),
+  pin: (id) => {
+    clearTimer(id);
+    set((s) => ({
+      toasts: s.toasts.map((t) => (t.id === id ? { ...t, sticky: true } : t)),
+    }));
+  },
+  dismiss: (id) => {
+    clearTimer(id);
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+  },
+  clear: () => {
+    for (const id of [...timers.keys()]) clearTimer(id);
+    set({ toasts: [] });
+  },
 }));
 
 /** Raise a toast from outside React (the mesh write helpers). */
-export const pushToast = (kind: ToastKind, message: string): string =>
-  useToastStore.getState().push(kind, message);
+export const pushToast = (
+  kind: ToastKind,
+  message: string,
+  opts?: ToastOptions
+): string => useToastStore.getState().push(kind, message, opts);

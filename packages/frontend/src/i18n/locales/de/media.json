@@ -5,7 +5,8 @@
   "status": {
     "lipsync": "Lippensynchronisation",
     "noComponent": "Keine Komponente",
-    "tracking": "Tracking"
+    "tracking": "Tracking",
+    "trackingStopped": "Tracking angehalten"
   },
   "titleBar": {
     "collapse": "Einklappen",
@@ -38,11 +39,19 @@
       "leftHand": "Hand L",
       "rightHand": "Hand R"
     },
-    "noComponent": "Keine mediapipe_tracker-Komponente auf einem Knoten gefunden."
+    "noComponent": "Keine mediapipe_tracker-Komponente auf einem Knoten gefunden.",
+    "retryBtn": "Erneut versuchen"
   },
   "errors": {
-    "micError": "Mikrofon-Fehler: {{message}}",
-    "cameraError": "Kamera-Fehler: {{message}}"
+    "micFailed": "Das Mikrofon konnte nicht gestartet werden: {{reason}}",
+    "cameraFailed": "Die Kamera konnte nicht gestartet werden: {{reason}}",
+    "trackingStopped": "Tracking angehalten: {{reason}}",
+    "reason": {
+      "denied": "Der Zugriff wurde blockiert. Erlaube ihn in den Website-Einstellungen des Browsers.",
+      "notFound": "Kein Gerät gefunden, oder das gewählte ist nicht mehr da.",
+      "busy": "Das Gerät wird von einer anderen App benutzt.",
+      "ended": "Die Kamera wurde getrennt."
+    }
   },
   "page": {
     "pageLabel": "vspark · Medieneingabe",

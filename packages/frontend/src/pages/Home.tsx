@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { notifyError } from '../lib/notify';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
@@ -29,7 +30,6 @@ export function Home() {
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // A notice may point at a project (an import): it then offers to open it.
   const [notice, setNotice] = useState<{
     message: string;
@@ -71,7 +71,7 @@ export function Home() {
       // Creating a project is the first step of working in it: open it.
       navigate(`/editor/${project.id}`);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('error.createFailed'));
+      notifyError(t('error.createFailed'), e);
     } finally {
       setCreating(false);
     }
@@ -87,9 +87,10 @@ export function Home() {
     )
       return;
     try {
-      if (!(await deleteProject(id))) setError(t('error.deleteFailed'));
+      // A refusal is already reported by deleteProject (as a toast).
+      await deleteProject(id);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('error.deleteFailed'));
+      notifyError(t('error.deleteFailed'), e);
     }
   };
 
@@ -180,21 +181,6 @@ export function Home() {
       </div>
 
       <div style={{ padding: '32px' }}>
-        {error && (
-          <div
-            style={{
-              background: '#3a1a1a',
-              border: '1px solid #7a2a2a',
-              borderRadius: 6,
-              padding: '10px 16px',
-              color: '#f88',
-              marginBottom: 24,
-            }}
-          >
-            {error}
-          </div>
-        )}
-
         {notice && (
           <div
             className="vs-project-notice"

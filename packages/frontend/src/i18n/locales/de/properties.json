@@ -279,7 +279,17 @@
     "animSpeed": "Geschwindigkeit",
     "twistHeader": "Unterarm-Drehung",
     "twistForce": "Drehknochen erzwingen",
-    "twistExcludeSleeves": "Ärmel ausschließen"
+    "twistExcludeSleeves": "Ärmel ausschließen",
+    "loadError": {
+      "model": {
+        "notFound": "Modelldatei nicht gefunden: {{file}}. Vielleicht wurde sie gelöscht oder verschoben.",
+        "unreadable": "{{file}} konnte nicht geladen werden: Es ist kein lesbares VRM- oder glTF-Modell."
+      },
+      "animation": {
+        "notFound": "Animationsdatei nicht gefunden: {{file}}.",
+        "unreadable": "Die Animation {{file}} kann nicht abgespielt werden. Nur FBX-Animationen laufen auf einem Modell."
+      }
+    }
   },
   "eyeRange": {
     "header": "Blick",
@@ -396,7 +406,8 @@
     "iridescenceIor": "Irideszenz-Brechungsindex",
     "anisotropy": "Anisotropie",
     "reset": "Zurücksetzen",
-    "resetTip": "Überschreibungen verwerfen und dieses Material aus der VRM-Datei neu aufbauen"
+    "resetTip": "Überschreibungen verwerfen und dieses Material aus der VRM-Datei neu aufbauen",
+    "modelFailed": "Das Modell konnte nicht geladen werden (siehe Modell oben)."
   },
   "calibration": {
     "header": "Kalibrierung",

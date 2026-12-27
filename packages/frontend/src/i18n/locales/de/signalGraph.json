@@ -1,6 +1,30 @@
 {
   "canvas": {
-    "connectionRefused": "Verbindung abgelehnt: {{reason}}"
+    "connectionRefused": "Keine Verbindung möglich: {{reason}}",
+    "dismiss": "Schließen",
+    "refused": {
+      "mismatch": "Dieser Ausgang sendet {{from}}, aber dieser Eingang erwartet {{to}}.",
+      "downstream": "Der neue Wert würde nicht zu einer Verbindung weiter hinten in dieser Kette passen.",
+      "other": "Diese beiden Anschlüsse lassen sich nicht verbinden."
+    },
+    "type": {
+      "Float": "eine Zahl",
+      "Bool": "einen Ja/Nein-Wert",
+      "String": "Text",
+      "Trigger": "einen Auslöser (einen Moment, ohne Wert)",
+      "SceneNode": "einen Szenen-Knoten",
+      "ComposeLayer": "eine Compose-Ebene",
+      "SceneEntity": "einen Knoten oder eine Ebene",
+      "BoneRotations": "Knochenrotationen",
+      "Blendshapes": "Ausdrucksgewichte",
+      "ArkitBlendshapes": "Face-Tracking-Gewichte",
+      "PoseFrame": "eine Pose",
+      "Quaternion": "eine Rotation",
+      "event": "einen Moment mit {{payload}}",
+      "list": "eine Liste von {{element}}",
+      "record": "eine Gruppe von Feldern",
+      "any": "irgendetwas"
+    }
   },
   "nodeCard": {
     "never": "nie",

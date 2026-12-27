@@ -50,8 +50,11 @@
     "failCreate": "Failed to create node",
     "failDelete": "Failed to delete node",
     "failMove": "Failed to move node",
-    "failCopy": "Failed to copy node (serialize)",
+    "failCopy": "Failed to copy node",
     "failPaste": "Failed to paste node",
+    "failUploadImage": "Failed to upload the image",
+    "failSetAnimation": "Failed to set the animation",
+    "failAddAsset": "Failed to add the asset",
     "multi": {
       "deleteTitle": "Delete {{count}} nodes",
       "deleteConfirm_one": "Delete {{count}} node?",
@@ -62,7 +65,8 @@
       "skippedParts_other": "{{count}} selected nodes are parts of a composite and stay.",
       "ctxDelete": "Delete {{count}} nodes",
       "ctxCopy": "Copy {{count}} nodes",
-      "ctxDuplicate": "Duplicate {{count}} nodes"
+      "ctxDuplicate": "Duplicate {{count}} nodes",
+      "failDelete": "Failed to delete the nodes"
     }
   },
   "bones": {

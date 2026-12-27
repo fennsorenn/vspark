@@ -68,5 +68,20 @@
     "confirmMany": "{{count}} Vorlagen löschen?",
     "noUndo": "Im Projekt gespeicherte Vorlagen lassen sich nicht mit Rückgängig zurückholen.",
     "confirmLabel": "Löschen"
+  },
+  "errors": {
+    "saveFailed": "Die Vorlage konnte nicht gespeichert werden",
+    "useFailed": "Die Vorlage konnte nicht eingesetzt werden",
+    "noTarget": "Kein Ziel zum Einsetzen: Öffne zuerst eine Szene (bei einer 2D-Vorlage eine Compose-Szene).",
+    "moveFailed": "Die Vorlage konnte nicht verschoben werden",
+    "addToThemeFailed": "Die Vorlage konnte nicht zum Theme hinzugefügt werden",
+    "deleteFailed": "Die Vorlage konnte nicht gelöscht werden",
+    "exportFailed": "Die Vorlage konnte nicht exportiert werden",
+    "importFailed": "{{file}} konnte nicht importiert werden",
+    "importInvalid": "{{file}} konnte nicht importiert werden: Es ist keine vspark-Vorlage, oder es ist keine Szene zum Einsetzen geöffnet.",
+    "copyFailed": "Kopieren fehlgeschlagen",
+    "pasteFailed": "Einfügen fehlgeschlagen",
+    "missingAssets_one": "Eingesetzt, aber {{count}} verwendete Datei fehlt. Siehe Details.",
+    "missingAssets_other": "Eingesetzt, aber {{count}} verwendete Dateien fehlen. Siehe Details."
   }
 }

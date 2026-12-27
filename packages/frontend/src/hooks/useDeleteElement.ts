@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { notifyError } from '../lib/notify';
 import { useTranslation } from 'react-i18next';
 import { useEditorStore, type LeftDockTab } from '../store/editorStore';
 import { hasOwnClipboardKeys } from '../clipboard';
@@ -147,7 +148,7 @@ export function useDeleteElement() {
         if (!choice) return;
         await commitElementsDelete(rtype, plan.ids, choice === 'without');
       } catch (e: unknown) {
-        alert(e instanceof Error ? e.message : String(e));
+        notifyError(t(`${ns}.failDelete`), e);
       }
     },
     [confirm, choose, t]
@@ -211,9 +212,7 @@ export function useDeleteElement() {
           await commitNodeDeleteKeepChildren(id, node.parentId ?? null);
         }
       } catch (e: unknown) {
-        alert(
-          e instanceof Error ? e.message : t('sceneGraph:nodes.failDelete')
-        );
+        notifyError(t('sceneGraph:nodes.failDelete'), e);
       }
     },
     [confirm, choose, t]

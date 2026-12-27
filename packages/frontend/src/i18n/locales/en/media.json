@@ -5,7 +5,8 @@
   "status": {
     "lipsync": "Lipsync",
     "noComponent": "No component",
-    "tracking": "Tracking"
+    "tracking": "Tracking",
+    "trackingStopped": "Tracking stopped"
   },
   "titleBar": {
     "collapse": "Collapse",
@@ -38,11 +39,19 @@
       "leftHand": "L hand",
       "rightHand": "R hand"
     },
-    "noComponent": "No mediapipe_tracker component found on any node."
+    "noComponent": "No mediapipe_tracker component found on any node.",
+    "retryBtn": "Retry"
   },
   "errors": {
-    "micError": "Mic error: {{message}}",
-    "cameraError": "Camera error: {{message}}"
+    "micFailed": "Couldn’t start the microphone: {{reason}}",
+    "cameraFailed": "Couldn’t start the camera: {{reason}}",
+    "trackingStopped": "Tracking stopped: {{reason}}",
+    "reason": {
+      "denied": "access was blocked. Allow it in the browser’s site settings.",
+      "notFound": "no device found, or the selected one is gone.",
+      "busy": "the device is in use by another app.",
+      "ended": "the camera was disconnected."
+    }
   },
   "page": {
     "pageLabel": "vspark · media input",

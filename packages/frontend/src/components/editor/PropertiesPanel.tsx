@@ -154,6 +154,7 @@ import { useAssets } from '../../mesh/assets';
 import { AssetOptions, AssetSuggestions } from './AssetOptions';
 import { GraphWireProperties } from './signal/GraphWireProperties';
 import { useFold } from '../../lib/folds';
+import { useLoadErrorStore } from '../../store/loadErrorStore';
 
 interface Transform {
   x: number;
@@ -1274,6 +1275,34 @@ function MaterialRow({
   );
 }
 
+/** The node's model or animation failed to load in the viewport: say which
+ *  file and why (the loader's own message as a tooltip). */
+function NodeLoadErrors({ nodeId }: { nodeId: string }) {
+  const { t } = useTranslation('properties');
+  const errors = useLoadErrorStore((s) => s.errors[nodeId]);
+  if (!errors) return null;
+  return (
+    <>
+      {(['model', 'animation'] as const).map((slot) => {
+        const e = errors[slot];
+        if (!e) return null;
+        const file = decodeURIComponent(e.url.split('/').pop() ?? e.url);
+        return (
+          <div
+            key={slot}
+            className="vs-node-load-error"
+            role="alert"
+            title={e.detail}
+            style={{ marginTop: 4, fontSize: 11, color: '#f87171' }}
+          >
+            {t(`avatar.loadError.${slot}.${e.code}`, { file })}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 /** Lists every material on the loaded VRM with per-material shader controls. */
 function MaterialSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
@@ -1281,12 +1310,13 @@ function MaterialSection({ node }: { node: StageObject }) {
   // Viewport load path (after registerVrm), so when this fires the registry
   // read below is guaranteed populated — the fix for the empty-until-reload bug.
   const loadedMaterials = useEditorStore((s) => s.vrmMaterialsByNode[node.id]);
+  const modelFailed = useLoadErrorStore((s) => !!s.errors[node.id]?.model);
   const vrm = getVrm(node.id);
   if (!vrm || !loadedMaterials) {
     return (
       <CollapsibleSection fold="material.header" title={t('material.header')}>
         <div style={{ fontSize: 11, color: '#555' }}>
-          {t('material.noModel')}
+          {modelFailed ? t('material.modelFailed') : t('material.noModel')}
         </div>
       </CollapsibleSection>
     );
@@ -11154,6 +11184,7 @@ export function PropertiesPanel({
                 </button>
               )}
             </div>
+            <NodeLoadErrors nodeId={node.id} />
             {modelAssets.length > 0 && (
               <div
                 style={{

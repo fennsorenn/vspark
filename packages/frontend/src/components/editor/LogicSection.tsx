@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { notifyError } from '../../lib/notify';
 import { useTranslation } from 'react-i18next';
 import {
   commitLogicCreate,
@@ -82,7 +83,7 @@ export function LogicSection({
       );
       openLogic(created.id);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failCreate'));
+      notifyError(t('logic.failCreate'), e);
     }
   };
 
@@ -99,7 +100,7 @@ export function LogicSection({
     try {
       commitLogicPatch(g.id, { enabled: !g.enabled });
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failToggle'));
+      notifyError(t('logic.failToggle'), e);
     }
   };
 
@@ -124,7 +125,7 @@ export function LogicSection({
       );
       if (created.length === 1) openLogic(created[0]!.id);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('logic.failPaste'));
+      notifyError(t('logic.failPaste'), e);
     }
   };
 

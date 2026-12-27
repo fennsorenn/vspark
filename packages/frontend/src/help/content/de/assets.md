@@ -34,9 +34,12 @@ Es gibt zwei Wege, Dateien in den Assets-Bereich zu laden:
    **Modelle**) und klicke auf die Upload-Schaltfläche oben rechts im Bereich.
    Es öffnet sich ein Datei-Dialog, in dem du die Datei auswählen kannst.
 
-Während des Hochladens wird ein Fortschrittsindikator angezeigt. Falls eine
-Datei nicht hochgeladen werden konnte, erscheint eine Meldung mit dem Namen
-der betroffenen Datei.
+Während des Hochladens zeigen die Upload-Schaltflächen **Wird hochgeladen…** — bei
+mehreren Dateien zeigt **Lade 2 von 5 hoch…**, wie weit der Stapel ist. Einen
+Prozentwert pro Datei gibt es nicht; ein großes Modell oder Video kann also
+eine Weile bei einer Datei bleiben. Schlägt das Hochladen einer Datei fehl,
+nennt eine Meldung die Datei und den Grund; über **Details** in der Meldung
+siehst du die technische Ursache.
 
 Dateien, die du in den Ordner des Projekts im
 `uploads`-Ordner von vspark kopierst (zum Beispiel `uploads/<Projekt>/audio/`), erscheinen

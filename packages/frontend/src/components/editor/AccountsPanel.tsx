@@ -12,7 +12,8 @@
  * Storage caveat: credentials are stored plaintext today. See ARCHITECTURE.md →
  * Future Features → Multi-user usage.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { errorMessage, notifyError } from '../../lib/notify';
 import { PluginAccountsSection } from './PluginAccountsSection';
 import { Circle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
@@ -29,8 +30,15 @@ import type {
   ObsConnectionRecord,
   ObsConnectionStatus,
 } from '../../api/client';
-import { useServerStatuses, withLiveStatus } from '../../mesh/runtime';
+import {
+  useServerStatuses,
+  withLiveStatus,
+  type StatusDoc,
+} from '../../mesh/runtime';
 import { useProjects, type ProjectDoc } from '../../mesh/projects';
+
+/** How long an OBS Test waits for the reconnect to report back. */
+const OBS_TEST_TIMEOUT_MS = 12_000;
 
 export function AccountsPanel() {
   const { t } = useTranslation('accounts');
@@ -125,12 +133,9 @@ export function AccountsPanel() {
       if (d?.source !== 'overlive-oauth') return;
       if (d.payload?.ok) refresh();
       else
-        alert(
-          t('alerts.oauthFailed', {
-            message:
-              (d.payload as { message?: string } | undefined)?.message ??
-              'unknown error',
-          })
+        notifyError(
+          t('alerts.oauthFailedTitle'),
+          (d.payload as { message?: string } | undefined)?.message
         );
     };
     window.addEventListener('message', handler);
@@ -160,9 +165,9 @@ export function AccountsPanel() {
         'overlive-twitch-oauth',
         'width=600,height=720,popup=yes'
       );
-      if (!popup) alert(t('alerts.popupBlocked'));
+      if (!popup) notifyError(t('alerts.popupBlocked'));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.oauthError'));
+      notifyError(t('alerts.oauthError'), e);
     } finally {
       setBusy(false);
     }
@@ -183,7 +188,7 @@ export function AccountsPanel() {
   const handleReconnect = async (acc: OverliveAccountRecord) => {
     if (acc.platform !== 'twitch') return;
     if (!acc.appCredentialId) {
-      alert(t('alerts.noAppCredential'));
+      notifyError(t('alerts.noAppCredential'));
       return;
     }
     await startTwitchOAuthFor(acc.appCredentialId, acc.id);
@@ -202,7 +207,7 @@ export function AccountsPanel() {
       await api.deleteOverliveAccount(acc.id);
       setAccounts((prev) => prev.filter((x) => x.id !== acc.id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.removeAccountFailed'));
+      notifyError(t('alerts.removeAccountFailed'), e);
     }
   };
 
@@ -216,7 +221,7 @@ export function AccountsPanel() {
         prev.map((x) => ({ ...x, isDefault: x.id === acc.id }))
       );
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.setDefaultFailed'));
+      notifyError(t('alerts.setDefaultFailed'), e);
     }
   };
 
@@ -240,18 +245,83 @@ export function AccountsPanel() {
       }
       setObsForm(null);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('obs.saveFailed'));
+      notifyError(t('obs.saveFailed'), e);
     }
   };
 
+  /** A Test in flight or its outcome, shown under the connection until the
+   *  next test. The backend reconnects and reports the result as a live
+   *  status document, so "testing" ends at the first status change after
+   *  the request (or after OBS_TEST_TIMEOUT_MS without one). */
+  const [obsTest, setObsTest] = useState<
+    | { id: string; phase: 'testing'; before: StatusDoc | undefined }
+    | { id: string; phase: 'ok' }
+    | { id: string; phase: 'fail'; message: string }
+    | null
+  >(null);
+  const obsStatusRef = useRef(obsStatus);
+  obsStatusRef.current = obsStatus;
+
+  /** A plain sentence for why the connection failed. */
+  const obsFailText = (reason?: unknown, message?: unknown): string => {
+    const raw = typeof message === 'string' ? message : '';
+    const why = /ECONNREFUSED/.test(raw)
+      ? t('obs.testReason.refused')
+      : /ENOTFOUND|EAI_AGAIN/.test(raw)
+        ? t('obs.testReason.hostNotFound')
+        : reason === 'closed' && !raw
+          ? t('obs.testReason.closed')
+          : raw || t('obs.testReason.noAnswer');
+    return t('obs.testFailed', { reason: why });
+  };
+
   const handleTestObs = async (conn: ObsConnectionRecord) => {
+    setObsTest({ id: conn.id, phase: 'testing', before: obsStatus[conn.id] });
     try {
       await api.testObsConnection(conn.id);
-      // Live status arrives as a server_status document.
-    } catch {
-      /* non-fatal — status pill reflects the outcome */
+    } catch (e) {
+      setObsTest({
+        id: conn.id,
+        phase: 'fail',
+        message: errorMessage(t('obs.testFailedPlain'), e).message,
+      });
     }
   };
+
+  // Settle a running test on the connection's next status change.
+  const testingId = obsTest?.phase === 'testing' ? obsTest.id : null;
+  useEffect(() => {
+    if (obsTest?.phase !== 'testing') return;
+    const doc = obsStatus[obsTest.id];
+    if (!doc || doc === obsTest.before) return;
+    if (doc.status === 'connected') setObsTest({ id: obsTest.id, phase: 'ok' });
+    else if (doc.status !== 'connecting')
+      setObsTest({
+        id: obsTest.id,
+        phase: 'fail',
+        message: obsFailText(doc.reason, doc.message),
+      });
+  }, [obsStatus, obsTest]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // No status change in time: judge by where the connection is now.
+  useEffect(() => {
+    if (!testingId) return;
+    const h = setTimeout(() => {
+      const doc = obsStatusRef.current[testingId];
+      setObsTest((cur) =>
+        cur?.phase !== 'testing' || cur.id !== testingId
+          ? cur
+          : doc?.status === 'connected'
+            ? { id: testingId, phase: 'ok' }
+            : {
+                id: testingId,
+                phase: 'fail',
+                message: obsFailText(doc?.reason, doc?.message),
+              }
+      );
+    }, OBS_TEST_TIMEOUT_MS);
+    return () => clearTimeout(h);
+  }, [testingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDeleteObs = async (conn: ObsConnectionRecord) => {
     if (
@@ -266,7 +336,7 @@ export function AccountsPanel() {
       await api.deleteObsConnection(conn.id);
       setObsConnections(obsConnections.filter((c) => c.id !== conn.id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('obs.removeFailed'));
+      notifyError(t('obs.removeFailed'), e);
     }
   };
 
@@ -290,7 +360,7 @@ export function AccountsPanel() {
       await api.deleteOverliveAppCredential(app.id);
       setApps((prev) => prev.filter((x) => x.id !== app.id));
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('alerts.removeAppFailed'));
+      notifyError(t('alerts.removeAppFailed'), e);
     }
   };
 
@@ -544,12 +614,30 @@ export function AccountsPanel() {
                     </span>
                   )}
                 </div>
+                {obsTest?.id === conn.id && obsTest.phase !== 'testing' && (
+                  <div
+                    className="vs-obs-test-result"
+                    role="status"
+                    style={{
+                      ...rowSubStyle,
+                      color: obsTest.phase === 'ok' ? '#4ade80' : '#f87171',
+                    }}
+                  >
+                    {obsTest.phase === 'ok' ? t('obs.testOk') : obsTest.message}
+                  </div>
+                )}
               </div>
               <button
+                className="vs-obs-test"
                 style={secondaryBtnStyle}
+                disabled={
+                  obsTest?.id === conn.id && obsTest.phase === 'testing'
+                }
                 onClick={() => handleTestObs(conn)}
               >
-                {t('obs.test')}
+                {obsTest?.id === conn.id && obsTest.phase === 'testing'
+                  ? t('obs.testing')
+                  : t('obs.test')}
               </button>
               <button
                 style={secondaryBtnStyle}
@@ -656,7 +744,7 @@ function ObsConnectionDialog({
 
   const handleSave = async () => {
     if (!label.trim() || !host.trim()) {
-      alert(t('obs.allRequired'));
+      notifyError(t('obs.allRequired'));
       return;
     }
     setBusy(true);
@@ -795,7 +883,7 @@ function RegisterAppDialog({
       !clientSecret.trim() ||
       !redirectUri.trim()
     ) {
-      alert(t('registerApp.allRequired'));
+      notifyError(t('registerApp.allRequired'));
       return;
     }
     setBusy(true);
@@ -808,7 +896,7 @@ function RegisterAppDialog({
       });
       onCreated(app);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('registerApp.createFailed'));
+      notifyError(t('registerApp.createFailed'), e);
     } finally {
       setBusy(false);
     }
@@ -822,10 +910,10 @@ function RegisterAppDialog({
         projectId,
         copySource
       );
-      if (rows.length === 0) alert(t('registerApp.copyEmpty'));
+      if (rows.length === 0) notifyError(t('registerApp.copyEmpty'));
       else onCopied(rows);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('registerApp.copyFailed'));
+      notifyError(t('registerApp.copyFailed'), e);
     } finally {
       setBusy(false);
     }
@@ -1021,7 +1109,7 @@ function RegisterSeAccountDialog({
 
   const handleSave = async () => {
     if (!label.trim() || !jwt.trim() || !channelId.trim()) {
-      alert(t('registerSe.allRequired'));
+      notifyError(t('registerSe.allRequired'));
       return;
     }
     setBusy(true);
@@ -1034,7 +1122,7 @@ function RegisterSeAccountDialog({
       });
       onCreated(acc);
     } catch (e) {
-      alert(e instanceof Error ? e.message : t('registerSe.saveFailed'));
+      notifyError(t('registerSe.saveFailed'), e);
     } finally {
       setBusy(false);
     }

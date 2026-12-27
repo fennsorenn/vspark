@@ -276,6 +276,19 @@ Receiver connected/tracking state is no longer a WS message: it arrives as `serv
 
 *Historical — deleted in mesh-store-surface step 3 (the replica is now the store):* **Mesh store feeder — `sync/meshStoreFeeder.ts`** (commits 0d21329, c4e4f04): four of five synced rtypes now feed the store via the tab's mesh replica rather than WS envelopes. The feeder calls `collection.observe('**')` on each collection and writes upserts/removes directly into the Zustand store slices. Migrated: `behavior`, `camera_effect`, `compose_layer` (incl. `compose_scene` kind branch), `track_clip`, and `scheduled_animation` (the avatar clip timeline → `scheduledAnimations` slice; see [animation.md](animation.md)). The remaining rtype (`scene_node`) stays on the legacy envelope until step 4 of the §11 plan. Foreign docs (placed-object subscriptions) are filtered by the parent node's `remote` flag. The feeder is started from both Editor.tsx and ViewerPage. See [sync.md](sync.md) and [mesh.md](mesh.md).
 
+## Error and notice feedback — `lib/notify.ts`
+
+No native `alert()` remains; failed UI actions go through `notifyError(headline, err?, { sticky? })` and notices through `notifyInfo(message)`, both raising toasts (`store/toastStore.ts`, `components/Toasts.tsx`).
+
+- **Headline + reason + detail.** The caller passes a translated headline ("Couldn't create the node"). `describeError(err)` adds a translated reason when it recognises the error — a known server / mesh code in `CODE_KEYS` (`NOT_FOUND`, `VALIDATION_ERROR`, `not_ready`, `missing_file`, `too_large`, …), HTTP 413 / 5xx, an unreachable server, a mesh refusal code via `reasonText` — and keeps the raw text as `detail`. A raw backend message is never the headline. To give a new error code a plain-language reason, add it to `CODE_KEYS` with a `misc:errors.reason.*` key (en + de). `errorMessage()` returns the same text for surfaces that show an error inline instead of as a toast.
+- **No double toasts.** Mesh helpers that report a refusal and then throw (`createDoc` in `mesh/docs.ts`, `createProject`) throw a `ReportedError` (`mesh/writeFeedback.ts`); `notifyError` skips errors for which `isReported(err)` is true, so a caller can always `catch (e) { notifyError(…, e) }` (see [mesh.md § Write outcomes are visible](mesh.md#write-outcomes-are-visible)).
+- **Toasts.** `pushToast(kind, message, { detail?, sticky? })`. A toast with `detail` shows a "Details" toggle (`vs-toast-details`); opening it calls `pin(id)`, which stops the auto-dismiss timer. `sticky` toasts have no timer. Identical messages on screen still collapse into one.
+- **Model / animation load errors** (`store/loadErrorStore.ts`). The viewport loaders record per-node, per-slot (`model` | `animation`) failures with `reportLoadError(nodeId, slot, url, err)` (`code` `notFound` for HTTP 404, else `unreadable`) and clear them on success. The Properties panel shows them under the Model field and the scene tree marks the row. Runtime-only state for this tab, not a document.
+- **Refused logic wires** (`components/editor/signal/connectRefusal.ts`). `refusalText()` turns the type-inference refusal ("Event<Float> is not assignable to Bool") into a sentence with plain type phrases (`typePhrase`, `signalGraph` namespace); the canvas shows it in a banner, with the raw reason as tooltip.
+- Other surfaces using it: the camera tracking window shows device errors inline (permission denied, not found, disconnected) with a Retry; the OBS connection Test shows "Testing…" and then the outcome from the next status document (timeout 12 s); batch uploads in the Assets dock show a count while uploading and name each failed file with its reason.
+
+Tests: `notify.test.tsx`, `loadErrorStore.test.ts`, `connectRefusal.test.ts`, `accounts.obsTest.test.tsx`.
+
 ## Browser uplinks
 
 ### `hooks/useLipsyncUplink.ts`
