@@ -626,6 +626,14 @@ Design: [plans/mesh-native-undo.md](../plans/mesh-native-undo.md).
   rather than undo the user's last edit. Transport state lives in its own
   collection with no undoable writes, so it does not hit the sharp edge where
   an `undo: false` write guards the document against its own earlier entries.
+  Second user: `fillBehaviorPath` (`frontend/src/mesh/behaviorWrites.ts`), the
+  Properties panel's fill-in of a missing VMC / iFacialMocap mapper config
+  (**Decided**, user 2026-12-27: not an undo step). That write does hit the sharp
+  edge: guarded undo compares the whole doc, so an `undo: false` write on a doc
+  with a fresh undo entry (a receiver just added) makes that undo a silent no-op.
+  This is why the receiver kinds carry the mapper defaults in `defaultConfig` —
+  the fill-in then finds nothing to write after a create. See
+  [frontend.md](frontend.md#multi-selection--storelistselectionts).
 - **Issue inside the batch, await afterwards.** Group membership is bound at
   issue time, so awaiting one write's ack before issuing the next puts them in
   different actions. `commitPromoteLayerToNode` in

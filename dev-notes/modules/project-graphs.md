@@ -134,12 +134,14 @@ The canvas (the signal-graph substrate editor, name kept) is writable for all lo
 
 | Edit | Path written |
 |---|---|
-| move a node (on release) | `descriptor.nodes.<nodeId>` |
-| drag a node (in flight) | same path, `preview` channel — no persistence, no undo entry |
+| move a node (on release) | `descriptor.nodes.<nodeId>.position` (`commitGraphNodePosition`) |
+| drag a node (in flight) | same path, `preview` channel (`previewGraphNodePosition`) — no persistence, no undo entry |
 | edit an inline literal | `descriptor.nodes.<nodeId>.defaultConfig.<port>` |
 | connect / disconnect | `descriptor.edges.<fromId:fromPort:toId:toPort>` |
 | delete a node | its path, plus every edge touching it, in one batch |
 | paste | one batch of node + edge writes |
+
+Only the position is written for a move, so an inline literal edited elsewhere during the drag is not written back (before 2026-12-28 the whole node was previewed and committed).
 
 So two people can work on one graph at once: moving a node and wiring an edge elsewhere no longer collide, and each settled edit is one undo step. The backend's `onCommitted` tap reconciles the running instance on every write.
 
