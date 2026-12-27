@@ -7,6 +7,7 @@ import { editorWsRef } from '../hooks/useWsSync';
 import { HelpButton } from '../help/HelpButton';
 import { useAllBehaviors } from '../mesh/hooks';
 import { useSceneNodes } from '../mesh/nodes';
+import { useFold } from '../lib/folds';
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 
@@ -247,7 +248,7 @@ export function MediaInputWindow({
   const { t } = useTranslation('media');
 
   // ── State ──────────────────────────────────────────────────────────────────
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useFold('mediaInput.window', true);
   const [pos, setPos] = useState({ x: 24, y: 72 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ mx: 0, my: 0, wx: 0, wy: 0 });

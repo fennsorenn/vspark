@@ -395,6 +395,32 @@ Assistant / MCP: the `open_window` names `video` / `audio` / `accounts` / `updat
 
 Tests: `packages/frontend/test/settingsWindow.test.tsx`, `plugins.panel.test.tsx` (renamed from `plugins.window.test.tsx`); e2e `cov-preset-topbar`, `editor-overlive`, `cov-plugins`.
 
+## Remembered open/closed state — `lib/folds.ts`
+
+Implemented on `feature/remember-collapse` (`1db9f319`).
+
+**Decided** (user, 2026-12-26): everything collapsible remembers whether it is open; the state is stored per browser (`localStorage`), not synced.
+
+Storage: two `localStorage` keys — `vspark.folds` (open/closed flags by key) and `vspark.foldSets` (named sets of ids). Only states that differ from the default are kept; at most 2000 entries, oldest dropped.
+
+API:
+- `useFold(key, default)` → `[open, setOpen]` — one collapsible control.
+- `useFoldMap(prefix)` → `{ isOpen(key, dflt), toggle(key, dflt) }` — many folds under one prefix (per-item lists).
+- `useFoldSet(name)` → `[ReadonlySet, updater]` — a set of open ids.
+- `foldOpen` / `setFoldOpen` / `foldsWithPrefix` — non-hook access; `editorStore`'s `boneListExpanded` is loaded from the `boneList:` folds.
+- `resetFoldsForTests` — called (with `localStorage` cleanup) in `packages/frontend/test/setup.ts` `afterEach`.
+
+Keying, as built (implementation choices, not user decisions):
+- Sections every object has are keyed by section, not by object: `CollapsibleSection` in `PropertiesPanel` takes a required `fold` prop (its i18n title key); the `ConnectionsWindow` `Collapsible` also takes `fold`.
+- Per-item folds are keyed by id: scene graph sets per project (`sceneGraph.scenes|nodes|bones|components:<projectId>`), `material:<node>:<slot>`, `mapper:<behavior>:<mapper>`, `calibration:` / `rigBone:<behavior>:<bone>`, `compose.scene:<id>`, `connections.member:<peer>`, `plugin.setup:<provider>`, `colourSet.single:<element>`, `lookVars.group:<group>`, `trackingMix:<tab>:<group>`.
+- Content-dependent defaults (e.g. open when there is something to show) apply until the user toggles that fold.
+
+Not converted: SchemaForm `RecordsEditor` (keyed by array index, which is not stable). The two older persisted folds keep their own storage: `editorStore` `collapsedSections` (`vspark.collapsedSections`) and LooksLibrary (`vspark.looksDock.collapsed`).
+
+*Extension point:* a new collapsible control uses `useFold` (or `useFoldMap` / `useFoldSet` for per-item lists) with a stable key instead of `useState`.
+
+Help: `overview#remembered` (`help/content/{en,de}/overview.md`).
+
 ## Editor panels
 
 ### `SceneGraph.tsx`
@@ -436,7 +462,7 @@ Inspector for the selected node. Sections:
 - **Expression / morph-target name lists come from persistent asset metadata.** The expression and morph-target name lists (and the VMC-receiver suggestion lists) now read from `AssetFile.metadata` keyed by `node.filePath`, falling back to the live VRM data only when the viewport hasn't loaded the avatar — via helpers `assetMetaForNode(node)` / `liveOrMetaList(...)`. This is the same **live-vs-metadata fallback pattern** the SceneGraph bone button uses (see [scene-graph.md](scene-graph.md)) and decouples these lists from the async GLTF load, so they populate for avatars in a non-active scene. **Material editing intentionally stays on the live VRM** (it mutates `THREE.Material`) and is NOT sourced from metadata.
 
 **Material section (implemented)**:
-- New **Material** section on VRM avatar nodes plus a reusable `CollapsibleSection` primitive (default collapsed); the **Default Expression** section is collapsible too. One collapsible row per material with a 3-way MToon/PBR/APBR shader toggle (APBR = `MeshPhysicalMaterial` advanced lobes under a nested **Advanced** disclosure), editable shader params (overlap + active-shader-only; PBR+APBR share roughness/metalness/envMapIntensity; normal scale only with a normal map, alpha cutoff only in mask mode, outline only when the material has one), and a per-material Reset. Overrides persist on `node.properties.materialOverrides` (same `node.properties` mechanism as `defaultExpressions`). The apply layer that mutates/swaps live three.js materials lives in `components/editor/materialOverrides.ts` and is invoked from `Viewport.tsx`. See [material-overrides.md](material-overrides.md).
+- New **Material** section on VRM avatar nodes plus a reusable `CollapsibleSection` primitive (default collapsed; open state remembered via a required `fold` prop — see [Remembered open/closed state](#remembered-openclosed-state--libfoldsts)); the **Default Expression** section is collapsible too. One collapsible row per material with a 3-way MToon/PBR/APBR shader toggle (APBR = `MeshPhysicalMaterial` advanced lobes under a nested **Advanced** disclosure), editable shader params (overlap + active-shader-only; PBR+APBR share roughness/metalness/envMapIntensity; normal scale only with a normal map, alpha cutoff only in mask mode, outline only when the material has one), and a per-material Reset. Overrides persist on `node.properties.materialOverrides` (same `node.properties` mechanism as `defaultExpressions`). The apply layer that mutates/swaps live three.js materials lives in `components/editor/materialOverrides.ts` and is invoked from `Viewport.tsx`. See [material-overrides.md](material-overrides.md).
 
 **Force twist bone toggle (implemented)**:
 - A **Force twist bone** checkbox on the avatar section writes the per-node `forceTwistBone` property (`SceneNodeProperties.forceTwistBone` on shared + Zod; mirrored on store + api-client `NodeProperties`), persisted via the same `node.properties` shallow-merge mechanism. When on, a forearm twist bone is synthesized for models that lack one (models with their own twist bone are driven regardless). i18n under `avatar.twistHeader`/`avatar.twistForce` + `help.twist`; `HelpButton topic="avatar" anchor="twist"` → `{#twist}` in `avatar.md`. See [twist-bones.md](twist-bones.md).

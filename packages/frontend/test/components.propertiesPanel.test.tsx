@@ -36,6 +36,19 @@ vi.mock('../src/particleTextures', () => ({
 
 import { PropertiesPanel } from '../src/components/editor/PropertiesPanel';
 import { docsOf, seedEditor } from './helpers/mesh';
+import { foldOpen } from '../src/lib/folds';
+
+/** Open the Stylized Tracking rig section unless it is open already (it
+ *  remembers its state between renders, lib/folds.ts). */
+function openRigSection(container: HTMLElement): HTMLElement {
+  if (!foldOpen('section:stylizedTracking.rigSection', false))
+    fireEvent.click(
+      screen.getByText(
+        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
+      )
+    );
+  return container;
+}
 
 const tp = (key: string) => i18n.t(key, { ns: 'properties' });
 
@@ -297,15 +310,12 @@ describe('PropertiesPanel — Stylized Tracking behavior', () => {
 });
 
 describe('PropertiesPanel — Stylized Tracking rig presets', () => {
-  const openRig = (container: HTMLElement) =>
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    ) && container;
+  const openRig = (container: HTMLElement) => openRigSection(container);
 
   const headYawField = (container: HTMLElement) => {
-    fireEvent.click(container.querySelector('.vs-stylize-bone-head')!);
+    // The bone row remembers that it is open (lib/folds.ts).
+    if (!container.querySelector('.vs-stylize-drv-head-headYaw'))
+      fireEvent.click(container.querySelector('.vs-stylize-bone-head')!);
     return container.querySelectorAll(
       '.vs-stylize-drv-head-headYaw input'
     )[1] as HTMLInputElement;
@@ -382,8 +392,11 @@ describe('PropertiesPanel — Stylized Tracking rig presets', () => {
 });
 
 describe('PropertiesPanel — presets that reach past the rig', () => {
-  const openResponse = () =>
-    fireEvent.click(screen.getByText(tp('stylizedTracking.responseSection')));
+  const openResponse = () => {
+    // The section remembers that it is open (lib/folds.ts).
+    if (!foldOpen('section:stylizedTracking.responseSection', false))
+      fireEvent.click(screen.getByText(tp('stylizedTracking.responseSection')));
+  };
 
   it('headOnly drops the body-driven bones from the rig editor', () => {
     seedStylizer({ preset: 'headOnly' });
@@ -571,14 +584,7 @@ describe('PropertiesPanel — contrapposto head-only preset', () => {
 });
 
 describe('PropertiesPanel — simplified rig editor', () => {
-  const openRig = (container: HTMLElement) => {
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
-    return container;
-  };
+  const openRig = (container: HTMLElement) => openRigSection(container);
   const cellInput = (container: HTMLElement, row: string, col: string) =>
     container.querySelector(
       `.vs-stylize-cell-${row}-${col} input`
@@ -746,12 +752,7 @@ describe('PropertiesPanel — simplified rig editor', () => {
 });
 
 describe('PropertiesPanel — presets stay live in both editors', () => {
-  const openRig = (container: HTMLElement) =>
-    fireEvent.click(
-      screen.getByText(
-        new RegExp(`^${tp('stylizedTracking.rigSection')} \\(\\d+\\)$`)
-      )
-    );
+  const openRig = (container: HTMLElement) => openRigSection(container);
   const cellInput = (container: HTMLElement, row: string, col: string) =>
     container.querySelector(
       `.vs-stylize-cell-${row}-${col} input`

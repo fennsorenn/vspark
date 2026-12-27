@@ -44,7 +44,14 @@ async function openWithClip(
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.click();
 
-  await page.locator('button[title="Show components"]').first().click();
+  // The components toggle is remembered per browser (lib/folds.ts): a second
+  // tab of the same browser opens with them already shown.
+  const toggle = page
+    .locator('button[title="Show components"], button[title="Hide components"]')
+    .first();
+  await expect(toggle).toBeVisible({ timeout: 15_000 });
+  if ((await toggle.getAttribute('title')) === 'Show components')
+    await toggle.click();
 
   const clipRow = page.locator('.vs-clip-row').first();
   await expect(clipRow).toBeVisible({ timeout: 15_000 });

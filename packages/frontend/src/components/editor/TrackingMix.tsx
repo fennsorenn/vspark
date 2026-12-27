@@ -50,6 +50,7 @@ import { commitNodePath } from '../../mesh/multiEdit';
 import { useEditorStore } from '../../store/editorStore';
 import type { Behavior, StageObject } from '../../store/editorStore';
 import { SliderInput } from './numericInputs';
+import { useFoldMap } from '../../lib/folds';
 
 // ── Sources ──────────────────────────────────────────────────────────────────
 
@@ -331,15 +332,15 @@ export function TrackingMixModal({
   const { t } = useTranslation('properties');
   const { mix, sources, faceGroups, write } = useTrackingMix(node);
   const [tab, setTab] = useState<Tab>('body');
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Remembered per tab and group (lib/folds.ts).
+  const folds = useFoldMap('trackingMix:');
   useEscapeKey(onClose);
 
   const bodySources = sources.filter((s) => s.bones);
   const faceSources = sources.filter((s) => s.blendshapes);
   const tracking = sources.filter((s) => s.id !== ANIMATION_SOURCE);
 
-  const toggle = (key: string) =>
-    setExpanded((e) => ({ ...e, [key]: !e[key] }));
+  const toggle = (key: string) => folds.toggle(key, false);
 
   const move = (id: string, dir: -1 | 1) => {
     // Order only matters for bones (blendshapes sum), so only bone sources
@@ -491,7 +492,7 @@ export function TrackingMixModal({
               <tbody>
                 {groups.map((g) => {
                   const key = `${tab}:${g.key}`;
-                  const isOpen = !!expanded[key];
+                  const isOpen = folds.isOpen(key, false);
                   return [
                     <tr key={key}>
                       <td style={groupLabelStyle}>

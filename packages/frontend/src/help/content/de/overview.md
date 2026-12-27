@@ -54,6 +54,14 @@ Nutze die Sprachauswahl in der oberen Leiste, um zwischen **English** und
 **Deutsch** zu wechseln. Deine Wahl wird beim nächsten Öffnen von vspark
 gespeichert.
 
+## Was sich der Editor merkt {#remembered}
+
+Der Editor merkt sich in diesem Browser, welche Abschnitte, Gruppen und Zweige
+im Baum du auf- oder zugeklappt hast: Nach einem Neuladen sehen sie genauso
+aus. Abschnitte, die jedes Objekt hat (zum Beispiel **Materialien**), merkt er
+sich einmal für alle Objekte; Zweige im Baum, Material-Slots und Knochen jeweils
+für sich. Ein anderer Browser oder Computer fängt mit seinen eigenen an.
+
 ## Aktive und inaktive Projekte {#active}
 
 Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Es können

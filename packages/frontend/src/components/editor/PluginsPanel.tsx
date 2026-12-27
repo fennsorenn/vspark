@@ -37,6 +37,7 @@ import {
   sectionHeaderStyle,
   sectionStyle,
 } from './AccountsPanel';
+import { useFold } from '../../lib/folds';
 
 type Tab = 'installed' | 'browse';
 
@@ -486,7 +487,7 @@ function Registries({
 }) {
   const { t } = useTranslation('plugins');
   const confirm = useConfirm();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFold('plugins.registries', false);
   const [url, setUrl] = useState('');
   const list = host?.registries ?? [];
   const save = (next: { url: string; trusted: boolean }[]) =>

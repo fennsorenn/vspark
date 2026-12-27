@@ -115,7 +115,7 @@ R3F/WebGL components cannot run under jsdom. Mock them:
 vi.mock('../components/editor/Viewport', () => ({ Viewport: () => null }));
 ```
 
-`packages/frontend/test/setup.ts` registers `afterEach(cleanup)` globally — no cleanup boilerplate needed per file.
+`packages/frontend/test/setup.ts` registers `afterEach(cleanup)` globally — no cleanup boilerplate needed per file. The same `afterEach` also clears `localStorage` and calls `resetFoldsForTests()` (`src/lib/folds.ts`), so remembered open/closed states do not leak between tests.
 
 ## Tier 4 — e2e functional (Playwright)
 
@@ -242,7 +242,7 @@ When a new feature touches a module that already has a `dev-notes/modules/<name>
 | `packages/backend/test/helpers/testDb.ts` | Lightweight DB reset (no Express) |
 | `packages/backend/test/helpers/nodeHarness.ts` | `buildGraph` / `pullValue` / `loneNode` |
 | `packages/frontend/test/helpers/render.tsx` | `renderWithProviders` (i18n + Router) |
-| `packages/frontend/test/setup.ts` | `afterEach(cleanup)` global |
+| `packages/frontend/test/setup.ts` | `afterEach(cleanup)` global; clears `localStorage` + resets folds |
 | `e2e/fixtures/seed.ts` | `seedProjectScene` / `seedNode` / etc. |
 | `e2e/fixtures/controlCoverage.ts` | Playwright fixture with coverage recorder |
 | `e2e/scripts/controls.mjs` | AST enumeration + bless/check/report |

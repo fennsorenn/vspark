@@ -1,6 +1,7 @@
 import { afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { resetTestPeer, testHandles, testPeer } from './helpers/mesh';
+import { resetFoldsForTests } from '../src/lib/folds';
 
 // vitest isn't run with `globals: true`, so React Testing Library's automatic
 // afterEach cleanup never registers — without this, mounted components from one
@@ -8,6 +9,14 @@ import { resetTestPeer, testHandles, testPeer } from './helpers/mesh';
 afterEach(() => {
   cleanup();
   resetTestPeer();
+  // Remembered folds (lib/folds.ts) start fresh in every test.
+  try {
+    localStorage.removeItem('vspark.folds');
+    localStorage.removeItem('vspark.foldSets');
+  } catch {
+    /* no storage in this environment */
+  }
+  resetFoldsForTests();
 });
 
 // The app creates its tab peer before rendering; tests get a local one (see

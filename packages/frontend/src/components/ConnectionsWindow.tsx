@@ -58,6 +58,7 @@ import {
   commitNodeDelete,
   commitSceneMount,
 } from '../mesh/writes';
+import { useFold } from '../lib/folds';
 
 const C = {
   bg: '#181818',
@@ -130,15 +131,18 @@ const S = {
 };
 
 function Collapsible({
+  fold,
   title,
   children,
   defaultOpen = false,
 }: {
+  /** The key its open / closed state is remembered under (lib/folds.ts). */
+  fold: string;
   title: string;
   children: React.ReactNode;
   defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useFold(fold, defaultOpen);
   return (
     <div>
       <div style={S.collapseHeader} onClick={() => setOpen((o) => !o)}>
@@ -164,7 +168,7 @@ function ConnectedMember({
   busy: boolean;
 }) {
   const { t } = useTranslation('connections');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFold(`connections.member:${peer.peerId}`, false);
   const offers = useOffers(peer.peerId);
   const setSubscribed = useConnectionsStore((s) => s.setSubscribed);
   const activeSceneId = useEditorStore((s) => s.activeSceneId);
@@ -755,7 +759,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
             <SharedByYou />
 
             {/* Pairing (collapsed) */}
-            <Collapsible title={t('pairing.label')}>
+            <Collapsible fold="connections.pairing" title={t('pairing.label')}>
               <div style={{ ...S.row, marginBottom: 6 }}>
                 <button
                   style={S.btn('primary')}
@@ -812,7 +816,10 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
             </Collapsible>
 
             {/* Contacts (collapsed) */}
-            <Collapsible title={`${t('contacts.label')} (${contacts.length})`}>
+            <Collapsible
+              fold="connections.contacts"
+              title={`${t('contacts.label')} (${contacts.length})`}
+            >
               {contacts.length === 0 && (
                 <div style={{ color: C.dim, padding: '2px 0' }}>
                   {t('contacts.empty')}

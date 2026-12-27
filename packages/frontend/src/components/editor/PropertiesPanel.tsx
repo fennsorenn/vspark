@@ -153,6 +153,7 @@ import {
 import { useAssets } from '../../mesh/assets';
 import { AssetOptions, AssetSuggestions } from './AssetOptions';
 import { GraphWireProperties } from './signal/GraphWireProperties';
+import { useFold } from '../../lib/folds';
 
 interface Transform {
   x: number;
@@ -314,7 +315,7 @@ const POSE_FILTER_PRESET_ORDER: PoseFilterPreset[] = [
  *  the values the preset had. */
 function PoseFilterSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
-  const [advanced, setAdvanced] = useState(false);
+  const [advanced, setAdvanced] = useFold('poseFilter.advanced', false);
   const cfg = resolvePoseFilter(node.properties?.poseFilter);
   const live = (next: PoseFilterConfig) =>
     previewNodePath(node.id, 'properties.poseFilter', next);
@@ -444,15 +445,18 @@ function PoseFilterSection({ node }: { node: StageObject }) {
 }
 
 /** A section header that toggles its children open/closed. Reuses the flat
- *  `sectionHeader` look with a disclosure caret. Collapse state is ephemeral
- *  (not persisted). */
+ *  `sectionHeader` look with a disclosure caret. Open / closed is remembered
+ *  per `fold` (lib/folds.ts), the same for every node. */
 function CollapsibleSection({
+  fold,
   title,
   count,
   defaultCollapsed = true,
   extra,
   children,
 }: {
+  /** The key its open / closed state is remembered under. */
+  fold: string;
   title: string;
   count?: number;
   defaultCollapsed?: boolean;
@@ -461,7 +465,7 @@ function CollapsibleSection({
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(!defaultCollapsed);
+  const [open, setOpen] = useFold(`section:${fold}`, !defaultCollapsed);
   return (
     <>
       <div
@@ -546,8 +550,12 @@ function MaterialRow({
   slot: ReturnType<typeof getMaterialSlots>[number];
 }) {
   const { t } = useTranslation('properties');
-  const [open, setOpen] = useState(false);
-  const [advOpen, setAdvOpen] = useState(false);
+  // Per material slot of this node.
+  const [open, setOpen] = useFold(`material:${node.id}:${slot.key}`, false);
+  const [advOpen, setAdvOpen] = useFold(
+    `material.advanced:${node.id}:${slot.key}`,
+    false
+  );
   const overrides = (node.properties?.materialOverrides ??
     {}) as MaterialOverrides;
   const ov = overrides[slot.key] as MaterialOverride | undefined;
@@ -1276,7 +1284,7 @@ function MaterialSection({ node }: { node: StageObject }) {
   const vrm = getVrm(node.id);
   if (!vrm || !loadedMaterials) {
     return (
-      <CollapsibleSection title={t('material.header')}>
+      <CollapsibleSection fold="material.header" title={t('material.header')}>
         <div style={{ fontSize: 11, color: '#555' }}>
           {t('material.noModel')}
         </div>
@@ -1286,7 +1294,11 @@ function MaterialSection({ node }: { node: StageObject }) {
   const slots = getMaterialSlots(vrm);
   if (slots.length === 0) return null;
   return (
-    <CollapsibleSection title={t('material.header')} count={slots.length}>
+    <CollapsibleSection
+      fold="material.header"
+      title={t('material.header')}
+      count={slots.length}
+    >
       <div
         style={{
           fontSize: 10,
@@ -1825,6 +1837,7 @@ const MAPPER_NODES: {
 ];
 
 function MapperSection({
+  fold,
   nodeId,
   label,
   builtinMapping,
@@ -1832,6 +1845,8 @@ function MapperSection({
   onSave,
   targetSuggestions,
 }: {
+  /** Where its open / closed state is remembered (behavior + mapper). */
+  fold: string;
   nodeId: string;
   label: string;
   builtinMapping: Record<string, [string, number][]> | null;
@@ -1861,7 +1876,7 @@ function MapperSection({
     }
   };
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFold(fold, false);
   const [mode, setMode] = useState<'visual' | 'json'>('visual');
   const [entries, setEntries] = useState<MappingEntry[]>(() =>
     parseCustom(customMapping)
@@ -2329,6 +2344,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
             key={id}
+            fold={`mapper:${comp.id}:${id}`}
             nodeId={id}
             label={label}
             builtinMapping={builtinMapping}
@@ -3360,6 +3376,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         {MAPPER_NODES.map(({ id, label, builtinMapping }, idx) => (
           <MapperSection
             key={id}
+            fold={`mapper:${comp.id}:${id}`}
             nodeId={id}
             label={label}
             builtinMapping={builtinMapping}
@@ -4419,19 +4436,22 @@ const resetBtnStyle: React.CSSProperties = {
 /** Compact, self-contained collapsible row for one bone (tight spacing — the
  *  generic CollapsibleSection's 16px header margins stack badly across 55 bones). */
 function BoneCalibRow({
+  fold,
   bone,
   cal,
   modified,
   onChange,
   onReset,
 }: {
+  /** Where its open / closed state is remembered (behavior + bone). */
+  fold: string;
   bone: string;
   cal: BoneCalibration;
   modified: boolean;
   onChange: (patch: BoneCalibration) => void;
   onReset: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFold(fold, false);
   const m = cal.multiplier ?? DEFAULT_MULTIPLIER;
   const o = cal.offset ?? DEFAULT_OFFSET;
   return (
@@ -4569,6 +4589,7 @@ function ManualCalibrationProps({ comp }: { comp: Behavior }) {
         {VRM_BONE_NAMES.map((bone) => (
           <BoneCalibRow
             key={bone}
+            fold={`calibration:${comp.id}:${bone}`}
             bone={bone}
             cal={calibrations[bone] ?? {}}
             modified={bone in calibrations}
@@ -4848,6 +4869,7 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
 
       {/* ── Exclusive groups ─────────────────────────────────────────────── */}
       <CollapsibleSection
+        fold="blendshapeLimits.groupsHeader"
         title={t('blendshapeLimits.groupsHeader')}
         count={groups.length}
         defaultCollapsed={false}
@@ -5015,6 +5037,7 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
 
       {/* ── Emotion overlap ──────────────────────────────────────────────── */}
       <CollapsibleSection
+        fold="blendshapeLimits.overlapHeader"
         title={t('blendshapeLimits.overlapHeader')}
         defaultCollapsed={false}
       >
@@ -5136,6 +5159,7 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
 
       {/* ── Clamp rules ──────────────────────────────────────────────────── */}
       <CollapsibleSection
+        fold="blendshapeLimits.clampsHeader"
         title={t('blendshapeLimits.clampsHeader')}
         count={clamps.length}
         defaultCollapsed={false}
@@ -5288,7 +5312,10 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
       </CollapsibleSection>
 
       {/* ── Raw JSON ─────────────────────────────────────────────────────── */}
-      <CollapsibleSection title={t('blendshapeLimits.jsonHeader')}>
+      <CollapsibleSection
+        fold="blendshapeLimits.jsonHeader"
+        title={t('blendshapeLimits.jsonHeader')}
+      >
         <div style={{ fontSize: 10, color: '#555', lineHeight: 1.4 }}>
           {t('blendshapeLimits.jsonHint')}
         </div>
@@ -5479,12 +5506,15 @@ const RESPONSE_FIELDS: Array<{
  * manual-calibration bone list, since the rig runs to a dozen bones.
  */
 function RigBoneRow({
+  fold,
   bone,
   entry,
   modified,
   onChange,
   onReset,
 }: {
+  /** Where its open / closed state is remembered (behavior + bone). */
+  fold: string;
   bone: string;
   entry: StyleBoneResponse;
   modified: boolean;
@@ -5492,7 +5522,7 @@ function RigBoneRow({
   onReset: () => void;
 }) {
   const { t } = useTranslation('properties');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFold(fold, false);
   const used = Object.keys(entry.drivers) as StyleDriverName[];
   const unused = STYLE_DRIVER_NAMES.filter((d) => !used.includes(d));
 
@@ -5811,7 +5841,10 @@ function StylizedTrackingProps({ comp }: { comp: Behavior }) {
         {t('stylizedTracking.restUnmapped')}
       </label>
 
-      <CollapsibleSection title={t('stylizedTracking.responseSection')}>
+      <CollapsibleSection
+        fold="stylizedTracking.responseSection"
+        title={t('stylizedTracking.responseSection')}
+      >
         <div
           style={{
             fontSize: 10,
@@ -5868,6 +5901,7 @@ function StylizedTrackingProps({ comp }: { comp: Behavior }) {
       </CollapsibleSection>
 
       <CollapsibleSection
+        fold="stylizedTracking.rigSection"
         title={t('stylizedTracking.rigSection')}
         count={rigBones.length}
       >
@@ -5943,6 +5977,7 @@ function StylizedTrackingProps({ comp }: { comp: Behavior }) {
               {rigBones.map((bone) => (
                 <RigBoneRow
                   key={bone}
+                  fold={`rigBone:${comp.id}:${bone}`}
                   bone={bone}
                   entry={effectiveEntry(bone)}
                   modified={bone in overrides}
@@ -10795,6 +10830,7 @@ export function PropertiesPanel({
                 )}
                 {exprs.length > 0 && (
                   <CollapsibleSection
+                    fold="avatar.defaultExpressionHeader"
                     title={t('avatar.defaultExpressionHeader')}
                     count={exprs.length}
                     extra={

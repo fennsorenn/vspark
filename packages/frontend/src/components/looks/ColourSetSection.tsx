@@ -4,7 +4,7 @@
  * group or scene, else the look's own or the theme's default) or one picked
  * here. A group's or scene's choice is what everything inside it inherits.
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   COLOURS_DEFAULT,
@@ -25,6 +25,7 @@ import { HelpButton } from '../../help/HelpButton';
 import { useLooks, useThemes } from '../../mesh/looks';
 import { colourChoiceOf, type ColourChoice } from './colourSets';
 import { label, row, sectionHeader } from '../editor/composePropStyles';
+import { useFold } from '../../lib/folds';
 
 /** The key of "Inherited" / "the theme's" in a colour set chooser. */
 export const SET_INHERITED = '__inherited';
@@ -153,7 +154,8 @@ function SingleColours({
   const looks = useLooks();
   const themes: Theme[] = useThemes();
   const changed = Object.keys(vars ?? {}).length;
-  const [open, setOpen] = useState(changed > 0);
+  // Remembered per element; open by default when it has single colours.
+  const [open, setOpen] = useFold(`colourSet.single:${id}`, changed > 0);
   const setLook = findLook(
     id || themeColourSetId(themes, COLOURS_DEFAULT),
     looks
