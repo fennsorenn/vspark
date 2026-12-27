@@ -248,7 +248,16 @@ hidden (those lists live in the trees); composite settings stay.
   doc is the only truth, and controls bind to fields. A follow-up audit lists further
   shadow copies / whole-object writes in `PropertiesPanel` (VMC `MapperSection` +
   `mapperConfigs`, lipsync sensitivity / pipewireSource / calibration draft, VMC / iFM
-  host fields, transform); pending the user's decision.
+  host fields, transform). **WIP** on `bugfix/panel-shadow-copies` (user asked
+  2026-12-27 to fix all of them): VMC `MapperSection` (entries / JSON text re-synced
+  only on mapper id) and VMC / iFacialMocap `mapperConfigs` (whole `nodeConfig` rebuilt
+  from a local copy); lipsync sensitivity / pipewireSource (seeded once, saved on every
+  blur) and `LipsyncCalibration` draft (whole `vowelTemplates` from a stale draft); VMC
+  host / iFM deviceHost (saved on every blur); display-only stale copies (VMC / iFM
+  port / blendMode / mirror / invert, LearnedTracker port / refineFx, Breathing chest /
+  shoulder); the transform section (`transformRef` + re-sync effect + whole-transform
+  writes). Approach: controls read the live doc and write single fields / commit only on
+  change, as in the light / camera fix above.
 - Known limitation (inferred by the implementing agent): if the representative lacks a
   component object that its peers have, a path write copies the whole object to them.
 
