@@ -1,5 +1,6 @@
 import { mkEvent } from '@vspark/shared/signal';
 import type { NormalizedPose, GraphDescriptor } from '@vspark/shared/signal';
+import { defaultArkitNodeConfig } from '@vspark/shared/arkit';
 import type { WSSync } from '../../ws/index.js';
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
@@ -57,7 +58,12 @@ export const VMC_MANAGER_KINDS = [
   description:
     'Receives motion capture data from RhyLive or any VMC-compatible app over UDP.',
   applicableTo: ['any'],
-  defaultConfig: { host: '0.0.0.0', port: 39539, mirror: false },
+  defaultConfig: {
+    host: '0.0.0.0',
+    port: 39539,
+    mirror: false,
+    nodeConfig: defaultArkitNodeConfig(),
+  },
 })
 @BehaviorKind({
   kind: 'vmc_receiver_2d',
@@ -66,7 +72,12 @@ export const VMC_MANAGER_KINDS = [
   description:
     'Drives a 2D puppet from VMC head pose + ARKit blendshapes. Same VMC ingest as the 3D receiver, minus the skeleton-based arm IK.',
   applicableTo: ['live2d'],
-  defaultConfig: { host: '0.0.0.0', port: 39539, mirror: false },
+  defaultConfig: {
+    host: '0.0.0.0',
+    port: 39539,
+    mirror: false,
+    nodeConfig: defaultArkitNodeConfig(),
+  },
 })
 @BehaviorKind({
   kind: 'learned_tracker',

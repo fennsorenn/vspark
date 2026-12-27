@@ -288,15 +288,60 @@ hidden (those lists live in the trees); composite settings stay.
   - Tests: `components.propertiesPanel.test.tsx` (transform with an outside change
     mid-edit, VMC mapper switch, VMC host, lipsync sensitivity), `nodeWrites.test.tsx`
     (projected nested patch).
-  - **Open, not yet raised with the user** (left unchanged): the VMC / iFM panels write
-    a default `nodeConfig` when they open; ManualCalibration `resetBone` goes through a
-    merge-patch and so likely never deletes the bone (not verified); lower-risk
-    whole-object writes from the audit — Live2D `saveLc` writes all components,
-    compose-canvas drags rewrite all components, components written whole with defaults
-    (billboard / video / audio / text / feed / particle / PoseFilter), other behavior
-    panels' whole-config saves, `ComposeLayerProperties` config spreads.
-- Known limitation (inferred by the implementing agent): if the representative lacks a
-  component object that its peers have, a path write copies the whole object to them.
+  - ManualCalibration `resetBone` (noted here as open after this pass) is fixed in the
+    follow-ups below: the bone map is written as one field.
+- **Follow-ups to the shadow-copy fixes (implemented on `bugfix/whole-object-writes`,
+  based on `dev` a5209837, 2026-12-28, commits 2751f9e1, 3f1a647d, 62185c42; e2e
+  pending).**
+  - **VMC / iFacialMocap default mapper settings.** `@vspark/shared/arkit`
+    (`arkit_tables.ts`) exports `ARKIT_MAPPER_DEFAULTS` / `defaultArkitNodeConfig()`,
+    the one source of the defaults. The `vmc_receiver`, `vmc_receiver_2d` and
+    `ifacialmocap_receiver` kinds carry `nodeConfig` in their `defaultConfig`, so a new
+    receiver gets the mapping in the same undo step as adding it. `PropertiesPanel`'s
+    `useMapperDefaults` still fills a missing `config.nodeConfig` — on open and when it
+    goes missing while the panel is open — through `fillBehaviorPath`
+    (`mesh/behaviorWrites.ts`), which writes with `undo: false`; `setField` in
+    `mesh/docs.ts` takes `opts.undo` for this. Reason for the creation defaults: mesh
+    guarded undo compares the whole doc, so an `undo: false` write right after adding a
+    receiver would make Ctrl+Z on "add behavior" a silent no-op (see
+    [mesh.md § Opting out](mesh.md#undo--redo-per-peer)).
+    **Decided** (user, 2026-12-27): the panel keeps writing the default mapping when it
+    is missing, so the mapping is explicit (this also covers a mapping the user removed),
+    and that write is not an undo step.
+  - **Multi-edit edge cases** (`mesh/multiEdit.ts`). `commitTyped(path, fn)`: a
+    `NumInput` with `mixedPath` wraps a typed commit in it, so a value typed into a
+    "mixed" field reaches every selected item even where it equals the
+    representative's value (an untouched mixed field still commits nothing; text drafts
+    keep the old rule). An object the representative lacks (first edit of a godray
+    caster or material slot, a layer without visibility) is diffed leaf by leaf, so the
+    other items keep their own fields.
+    **Known limit** (inferred by the implementing agent, not raised with the user): a key
+    *removed* inside a written map (a `TrackingMix` prune, a cleared colour in a colour
+    set) is not copied to the other items of a multi-edit, because the diff only sees
+    keys present in the new value.
+  - **Panels write only the fields they edit.** Helpers in `PropertiesPanel`:
+    `saveComponentFields` (one path per edited component field, no panel defaults
+    stored) and `NodeTextField` (text inputs bound to the doc, so blur no longer writes
+    stale text back). Used by text, feed, billboard, particle and Live2D (Live2D used to
+    re-send all components, committing an in-flight transform). Video / audio send only
+    the patch. Maps written as one path so removals work: Manual Calibration bones (fixes
+    `resetBone`), Stylized Tracking rig bake, blendshape limits, colour set
+    (`config.colours`). Effect, Mediapipe, Stylized, Emotion Detection and compose-layer
+    saves send only the patch (the whole config carried other tabs' previews). Compose
+    scene `previewBg` / `obsWindowCapture` write their own fields. `MaterialRow` reset
+    writes `null` to its slot (`MaterialOverrides` allows `null`), also in a multi-edit.
+    `VisibilitySection` commit takes a partial. The Emotion profile name binds via
+    mesh-react `useMeshField`. Compose canvas drag / wheel commits go through
+    `commitTransform` (a transform merge-patch; they used to set all of `components`
+    and dropped transform opacity / shadows) — see
+    [compose.md](compose.md#scene-side-module-handles). Graph node drag:
+    `commitGraphNodePosition` / `previewGraphNodePosition` in `mesh/logicWrites.ts`
+    (the whole-node `previewGraphNode` is removed) — see
+    [project-graphs.md](project-graphs.md#signalgraphcanvas--writable).
+  - Tests: `packages/frontend/test/wholeWrites.*.test.ts(x)` (multiEdit, propertiesPanel,
+    composeDrag, emotionDetection, visibility), `components.propertiesPanel.test.tsx`
+    (mapper defaults), `mixedNumInput.test.tsx`, `logicWrites.test.ts`, backend
+    `api.behaviors.test.ts`.
 
 i18n: `common:selection.{count,help,position,rotation,scale,size,kinds,pickKind,editingKind}`,
 `misc:{mixed,mixedTitle}`, `kinds` gained `node.light` / `node.audio` / `node.live2d`;

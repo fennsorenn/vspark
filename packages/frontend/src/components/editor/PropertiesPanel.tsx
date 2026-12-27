@@ -2,8 +2,10 @@ import { useState, useEffect, useRef } from 'react';
 import {
   commitBehaviorPatch,
   commitBehaviorPath,
+  fillBehaviorPath,
   previewBehaviorPath,
 } from '../../mesh/behaviorWrites';
+import { meshBatch } from '../../mesh/peer';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
 import { ColorPicker } from '../ColorPicker';
@@ -20,7 +22,13 @@ import {
   getBuiltinParticleTextures,
   builtinParticleTextureUrl,
 } from '../../particleTextures';
-import { ARKIT_TO_FCL, ARKIT_TO_VRM, ARKIT_SHAPES } from '@vspark/shared/arkit';
+import {
+  ARKIT_TO_FCL,
+  ARKIT_TO_VRM,
+  ARKIT_SHAPES,
+  ARKIT_MAPPER_DEFAULTS,
+  defaultArkitNodeConfig,
+} from '@vspark/shared/arkit';
 import {
   DEFAULT_OVERLAP_EMOTIONS,
   DEFAULT_SHIFT_PATTERNS,
@@ -83,7 +91,11 @@ import {
   previewNodePath,
   previewNodeTransform,
 } from '../../mesh/writes';
-import { commitNodePatch, commitNodePath } from '../../mesh/multiEdit';
+import {
+  commitNodePatch,
+  commitNodePath,
+  commitWithScope,
+} from '../../mesh/multiEdit';
 import { CopyButton } from '../CopyButton';
 import { MultiSelectionProperties } from './MultiSelectionProperties';
 import { MixedMark } from './mixedValues';
@@ -565,6 +577,59 @@ const SHADER_TIP_KEY: Record<ShaderKind, string> = {
   apbr: 'material.apbrTip',
 };
 
+/** Writes the given fields of one component, each as its own path, in one
+ *  undo step. A panel's display defaults are not stored with them, and the
+ *  node's other components are not re-sent. A component the node lacks gets
+ *  its `type` too. */
+function saveComponentFields(
+  node: StageObject,
+  key: string,
+  fields: Record<string, unknown>
+): void {
+  meshBatch(() => {
+    if (!(node.components as Record<string, unknown> | undefined)?.[key])
+      commitNodePath(node.id, `components.${key}.type`, key);
+    for (const [k, v] of Object.entries(fields))
+      commitNodePath(node.id, `components.${key}.${k}`, v);
+  });
+}
+
+/** A text field bound to one field of a scene node: it shows the document
+ *  (and follows changes made elsewhere while it isn't being edited), commits
+ *  on blur, and in a multi-selection the committed text goes to the other
+ *  nodes too. `livePreview: false` for text that is only valid once finished
+ *  (a feed template). */
+function NodeTextField({
+  nodeId,
+  path,
+  fallback,
+  livePreview = true,
+  multiline = false,
+  style,
+}: {
+  nodeId: string;
+  path: string;
+  fallback: string;
+  livePreview?: boolean;
+  multiline?: boolean;
+  style?: React.CSSProperties;
+}) {
+  const field = useMeshField<string>(nodeId, path, fallback, { livePreview });
+  const b = field.bind();
+  const props = {
+    style,
+    value: b.value,
+    onChange: b.onChange,
+    onBlur: () =>
+      commitWithScope('scene_node', nodeId, path, b.value, b.onBlur),
+  };
+  return multiline ? (
+    <textarea {...props} spellCheck={false} />
+  ) : (
+    <input {...props} />
+  );
+}
+
 /** One material's editor: shader toggle + collapsible param body + reset. */
 function MaterialRow({
   node,
@@ -592,10 +657,6 @@ function MaterialRow({
   const overridesPath = 'properties.materialOverrides';
   const slotPath = `${overridesPath}.${slot.key}`;
 
-  /** Whole-map replace — used by reset, which removes a slot entry. */
-  const writeOverrides = (next: MaterialOverrides, persist: boolean) =>
-    (persist ? commitNodePath : previewNodePath)(node.id, overridesPath, next);
-
   /** One field of this material. Path writes stamp exactly the field touched,
    *  so editing two materials (or two params) concurrently no longer clobbers.
    *  `persist: false` is the live gesture value; `true` commits one undo step. */
@@ -608,13 +669,9 @@ function MaterialRow({
       write(node.id, `${slotPath}.${k}`, v);
   };
 
-  const reset = () => {
-    const prev = (node.properties?.materialOverrides ??
-      {}) as MaterialOverrides;
-    const next = { ...prev };
-    delete next[slot.key];
-    writeOverrides(next, true);
-  };
+  /** Clears this slot only (a `null` entry reads as no override), so the
+   *  other slots stay as stored, here and on the other selected nodes. */
+  const reset = () => commitNodePath(node.id, slotPath, null);
 
   const val = <K extends keyof MaterialOverride>(
     key: K,
@@ -1878,22 +1935,42 @@ const MAPPER_NODES: {
   {
     id: 'arkit_fcl_cfg',
     label: 'VRoid Blendshapes',
-    defaultEnabled: true,
+    defaultEnabled: ARKIT_MAPPER_DEFAULTS.arkit_fcl_cfg.enabled,
     builtinMapping: ARKIT_TO_FCL as Record<string, [string, number][]>,
   },
   {
     id: 'arkit_expr_cfg',
     label: 'VRM Expressions',
-    defaultEnabled: false,
+    defaultEnabled: ARKIT_MAPPER_DEFAULTS.arkit_expr_cfg.enabled,
     builtinMapping: ARKIT_TO_VRM as Record<string, [string, number][]>,
   },
   {
     id: 'arkit_pass_cfg',
     label: 'Passthrough (ARKit)',
-    defaultEnabled: false,
+    defaultEnabled: ARKIT_MAPPER_DEFAULTS.arkit_pass_cfg.enabled,
     builtinMapping: null,
   },
 ];
+
+/** Keeps a receiver's mapper switches stored explicitly: writes the defaults
+ *  when `config.nodeConfig` is missing, on open or later while the panel is
+ *  open. New receivers get them at creation (the kind's `defaultConfig`), so
+ *  this only fills in older receivers or a mapping removed from outside.
+ *  **Decided (user, 2026-12-27):** this fill-in is not an undo step. */
+function useMapperDefaults(
+  behaviorId: string,
+  nodeConfig: StoredNodeConfig | undefined
+): void {
+  const missing = !nodeConfig;
+  useEffect(() => {
+    if (missing)
+      fillBehaviorPath(
+        behaviorId,
+        'config.nodeConfig',
+        defaultArkitNodeConfig()
+      );
+  }, [behaviorId, missing]);
+}
 
 function MapperSection({
   fold,
@@ -2263,19 +2340,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
 
   const mapperConfigs = mapperConfigsOf(cfg.nodeConfig);
 
-  useEffect(() => {
-    // Persist defaults immediately if nodeConfig is absent so the stored config
-    // is always explicit rather than relying on implicit fallbacks.
-    if (!cfg.nodeConfig) {
-      const defaultNodeConfig = Object.fromEntries(
-        MAPPER_NODES.map(({ id, defaultEnabled }) => [
-          id,
-          { enabled: defaultEnabled, mapping: null },
-        ])
-      );
-      save({ nodeConfig: defaultNodeConfig });
-    }
-  }, [comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMapperDefaults(comp.id, cfg.nodeConfig);
 
   useEffect(() => {
     api
@@ -3149,19 +3214,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
   const [localIps, setLocalIps] = useState<string[]>([]);
   const mapperConfigs = mapperConfigsOf(cfg.nodeConfig);
 
-  useEffect(() => {
-    // Persist mapper defaults immediately so the stored config is always
-    // explicit rather than relying on implicit fallbacks (mirrors the VMC panel).
-    if (!cfg.nodeConfig) {
-      const defaultNodeConfig = Object.fromEntries(
-        MAPPER_NODES.map(({ id, defaultEnabled }) => [
-          id,
-          { enabled: defaultEnabled, mapping: null },
-        ])
-      );
-      save({ nodeConfig: defaultNodeConfig });
-    }
-  }, [comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMapperDefaults(comp.id, cfg.nodeConfig);
 
   useEffect(() => {
     api
@@ -3952,10 +4005,10 @@ function MediapipeTrackerProps({ comp }: { comp: Behavior }) {
     },
   };
 
-  const save = (patch: Record<string, unknown>) => {
-    const config = { ...comp.config, ...patch };
-    commitBehaviorPatch(comp.id, { config });
-  };
+  // Only the fields edited: re-sending the rest would commit values other
+  // tabs are previewing.
+  const save = (patch: Record<string, unknown>) =>
+    commitBehaviorPatch(comp.id, { config: patch });
 
   const saveIk = (patch: Record<string, unknown>) => {
     save({ ikCalibration: { ...ikCfg, ...patch } });
@@ -4530,10 +4583,10 @@ function ManualCalibrationProps({ comp }: { comp: Behavior }) {
   };
   const calibrations = cfg.calibrations ?? {};
 
-  const saveCalibrations = (next: Record<string, BoneCalibration>) => {
-    const config = { ...comp.config, calibrations: next };
-    commitBehaviorPatch(comp.id, { config });
-  };
+  /** The whole map as one field: a bone left out is removed (a merge-patch
+   *  could not remove it), the rest of the config is not touched. */
+  const saveCalibrations = (next: Record<string, BoneCalibration>) =>
+    commitBehaviorPath(comp.id, 'config.calibrations', next);
 
   const setBone = (bone: string, patch: BoneCalibration) => {
     const merged: BoneCalibration = { ...calibrations[bone], ...patch };
@@ -4782,10 +4835,10 @@ function BlendshapeLimiterProps({ comp }: { comp: Behavior }) {
     overlap.emotions ??
     DEFAULT_OVERLAP_EMOTIONS.map((e) => ({ ...e, patterns: [...e.patterns] }));
 
-  const save = (next: BlendshapeLimitsConfig) => {
-    const config = { ...comp.config, limits: next };
-    commitBehaviorPatch(comp.id, { config });
-  };
+  // The limits as one field: a key the new limits lack (an imported file, a
+  // reset) is removed rather than kept by a merge.
+  const save = (next: BlendshapeLimitsConfig) =>
+    commitBehaviorPath(comp.id, 'config.limits', next);
   const patch = (p: Partial<BlendshapeLimitsConfig>) =>
     save({ ...limits, ...p });
 
@@ -5685,10 +5738,10 @@ function StylizedTrackingProps({ comp }: { comp: Behavior }) {
     // with nothing left to change. With no simplified edits this is empty, so the
     // preset stays completely live.
     const baked = diffStyleRig(baseRig, effectiveRig);
-    save({
-      rigMode: next,
-      rig: Object.keys(baked).length > 0 ? baked : null,
-      simpleRig: null,
+    // One undo step; the rig replaces any stored one rather than merging.
+    meshBatch(() => {
+      save({ rigMode: next, simpleRig: null });
+      saveRig(baked);
     });
   };
   // Response and follow-through layer defaults → the preset's own baseline → the
@@ -5699,10 +5752,10 @@ function StylizedTrackingProps({ comp }: { comp: Behavior }) {
   );
   const lag = cfg.lag ?? styleRigPresetLag(cfg.preset);
 
-  const save = (patch: Record<string, unknown>) => {
-    const config = { ...comp.config, ...patch };
-    commitBehaviorPatch(comp.id, { config });
-  };
+  // Only the fields edited: re-sending the rest would commit values other
+  // tabs are previewing.
+  const save = (patch: Record<string, unknown>) =>
+    commitBehaviorPatch(comp.id, { config: patch });
 
   // Bones the panel offers: everything the stock rig drives, plus anything the
   // user has added on top. The stored override holds ONLY the deltas.
@@ -5719,15 +5772,23 @@ function StylizedTrackingProps({ comp }: { comp: Behavior }) {
     };
   };
 
+  // The override map is written as one field, so a bone left out is removed
+  // (a merge-patch could not remove it).
+  const saveRig = (next: StyleRig) =>
+    commitBehaviorPath(
+      comp.id,
+      'config.rig',
+      Object.keys(next).length ? next : null
+    );
   const setBone = (bone: string, patch: Partial<StyleBoneResponse>) => {
     const next: StyleRig = { ...overrides };
     next[bone] = { ...effectiveEntry(bone), ...patch };
-    save({ rig: next });
+    saveRig(next);
   };
   const resetBone = (bone: string) => {
     const next: StyleRig = { ...overrides };
     delete next[bone];
-    save({ rig: Object.keys(next).length ? next : null });
+    saveRig(next);
   };
 
   const unusedBones = VRM_BONE_NAMES.filter((b) => !rigBones.includes(b));
@@ -6128,8 +6189,9 @@ function EffectPanel({ effectId, kind }: { effectId: string; kind: string }) {
 
   const save = (patch: Record<string, unknown>) => {
     // One committed write per settled edit, so one undo step — the helper
-    // applies locally too, so the panel still updates immediately.
-    commitEffectPatch(effectId, { config: { ...cfg, ...patch } });
+    // applies locally too, so the panel still updates immediately. Only the
+    // fields edited: `cfg` includes values other tabs are previewing.
+    commitEffectPatch(effectId, { config: patch });
   };
 
   const TONE_MAPPING_MODES: { label: string; value: number }[] = [
@@ -7016,13 +7078,16 @@ function Live2DProperties({ node }: { node: StageObject }) {
     autoBreath: true,
     ...((node.components?.live2d ?? {}) as Record<string, unknown>),
   };
-  const saveLc = (patch: Record<string, unknown>) => {
-    const components = {
-      ...node.components,
-      live2d: { type: 'live2d', ...lc, ...patch },
-    };
-    commitNodePath(node.id, 'components', components);
-  };
+  /** Writes only the fields edited, as one undo step. The panel's defaults
+   *  above are what it shows for an unset field; they are not stored, and the
+   *  node's other components (its transform mid-drag) are not re-sent. */
+  const saveLc = (patch: Record<string, unknown>) =>
+    meshBatch(() => {
+      if (!node.components?.live2d)
+        commitNodePath(node.id, 'components.live2d.type', 'live2d');
+      for (const [k, v] of Object.entries(patch))
+        commitNodePath(node.id, `components.live2d.${k}`, v);
+    });
 
   const paramMap = (lc.paramMap as Live2dParamMap | undefined) ?? {};
   const modelParams = live2dParamsByNode[node.id] ?? [];
@@ -8902,10 +8967,7 @@ export function PropertiesPanel({
               >),
             };
             const saveBc = (patch: Record<string, unknown>) =>
-              commitNodePath(node.id, 'components.billboard', {
-                ...bc,
-                ...patch,
-              });
+              saveComponentFields(node, 'billboard', patch);
             const imageAssets = assets.filter((a) => a.kind === 'image');
             const sel: React.CSSProperties = {
               background: '#2a2a2a',
@@ -9080,7 +9142,6 @@ export function PropertiesPanel({
               ...((node.components?.video ?? {}) as Record<string, unknown>),
             };
             const saveVc = (patch: Record<string, unknown>) => {
-              const next = { ...vc, ...patch };
               const filePatch =
                 'sourceUrl' in patch
                   ? { filePath: (patch.sourceUrl as string) ?? null }
@@ -9088,7 +9149,8 @@ export function PropertiesPanel({
               // One op, so swapping the source stays a single undo step even
               // though it touches both the component and the node's filePath.
               commitNodePatch(node.id, {
-                components: { video: next },
+                // Only the fields edited: the panel's defaults stay unstored.
+                components: { video: patch },
                 ...filePatch,
               } as Partial<StageObject>);
             };
@@ -9413,7 +9475,6 @@ export function PropertiesPanel({
               ...((node.components?.audio ?? {}) as Record<string, unknown>),
             };
             const saveAc = (patch: Record<string, unknown>) => {
-              const next = { ...ac, ...patch };
               const filePatch =
                 'sourceUrl' in patch
                   ? { filePath: (patch.sourceUrl as string) ?? null }
@@ -9421,7 +9482,8 @@ export function PropertiesPanel({
               // One op, so swapping the source stays a single undo step even
               // though it touches both the component and the node's filePath.
               commitNodePatch(node.id, {
-                components: { audio: next },
+                // Only the fields edited: the panel's defaults stay unstored.
+                components: { audio: patch },
                 ...filePatch,
               } as Partial<StageObject>);
             };
@@ -9662,16 +9724,13 @@ export function PropertiesPanel({
             const saveTc = (patch: Record<string, unknown>) => {
               // Keep facing + billboard in sync so the renderer (which reads
               // `billboard`) and the UI (which shows `facing`) never drift.
-              const merged: Record<string, unknown> = { ...tc, ...patch };
+              const fields: Record<string, unknown> = { ...patch };
               if ('facing' in patch) {
-                merged.billboard = patch.facing === 'screen';
+                fields.billboard = patch.facing === 'screen';
               } else if ('billboard' in patch) {
-                merged.facing = patch.billboard ? 'screen' : 'world';
+                fields.facing = patch.billboard ? 'screen' : 'world';
               }
-              commitNodePath(node.id, 'components.text', {
-                type: 'text',
-                ...merged,
-              });
+              saveComponentFields(node, 'text', fields);
             };
             const sel: React.CSSProperties = {
               background: '#2a2a2a',
@@ -9729,11 +9788,11 @@ export function PropertiesPanel({
                 >
                   {row(
                     t('text.content'),
-                    <input
+                    <NodeTextField
+                      nodeId={node.id}
+                      path="components.text.content"
+                      fallback="Text"
                       style={{ ...textInput, width: '100%' }}
-                      defaultValue={(tc.content as string) ?? ''}
-                      key={node.id + '-tc-content'}
-                      onBlur={(e) => saveTc({ content: e.target.value })}
                     />
                   )}
                   <LiveMark
@@ -9864,13 +9923,8 @@ export function PropertiesPanel({
               billboard: true,
               ...((node.components?.feed ?? {}) as Record<string, unknown>),
             };
-            const saveFc = (patch: Record<string, unknown>) => {
-              commitNodePath(node.id, 'components.feed', {
-                type: 'feed',
-                ...fc,
-                ...patch,
-              });
-            };
+            const saveFc = (patch: Record<string, unknown>) =>
+              saveComponentFields(node, 'feed', patch);
             const row = (label: string, children: React.ReactNode) => (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12, color: '#888', flex: '0 0 42%' }}>
@@ -9985,22 +10039,24 @@ export function PropertiesPanel({
                       <span style={{ fontSize: 12, color: '#888' }}>
                         {t('feed.template')}
                       </span>
-                      <textarea
+                      <NodeTextField
+                        multiline
+                        nodeId={node.id}
+                        path="components.feed.template"
+                        fallback=""
+                        livePreview={false}
                         style={{ ...area, minHeight: 120 }}
-                        defaultValue={(fc.template as string) ?? ''}
-                        key={node.id + '-feed-template'}
-                        spellCheck={false}
-                        onBlur={(e) => saveFc({ template: e.target.value })}
                       />
                       <span style={{ fontSize: 12, color: '#888' }}>
                         {t('feed.css')}
                       </span>
-                      <textarea
+                      <NodeTextField
+                        multiline
+                        nodeId={node.id}
+                        path="components.feed.css"
+                        fallback=""
+                        livePreview={false}
                         style={{ ...area, minHeight: 100 }}
-                        defaultValue={(fc.css as string) ?? ''}
-                        key={node.id + '-feed-css'}
-                        spellCheck={false}
-                        onBlur={(e) => saveFc({ css: e.target.value })}
                       />
                     </>
                   )}
@@ -10018,10 +10074,7 @@ export function PropertiesPanel({
               ...((node.components?.particle ?? {}) as Record<string, unknown>),
             };
             const savePc = (patch: Record<string, unknown>) =>
-              commitNodePath(node.id, 'components.particle', {
-                ...pc,
-                ...patch,
-              });
+              saveComponentFields(node, 'particle', patch);
             const imageAssets = assets.filter((a) => a.kind === 'image');
             const sel: React.CSSProperties = {
               background: '#2a2a2a',

@@ -1,5 +1,6 @@
 import { mkEvent } from '@vspark/shared/signal';
 import type { GraphDescriptor } from '@vspark/shared/signal';
+import { defaultArkitNodeConfig } from '@vspark/shared/arkit';
 import type { WSSync } from '../../ws/index.js';
 import { SignalGraph } from '../../signal/engine.js';
 import { NODE_REGISTRY } from '../../signal/registry.js';
@@ -39,6 +40,7 @@ import { noticeConfig } from '../configChange.js';
     invertPitch: false,
     invertYaw: false,
     invertRoll: false,
+    nodeConfig: defaultArkitNodeConfig(),
   },
 })
 export class IFacialMocapManager {

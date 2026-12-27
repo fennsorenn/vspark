@@ -11,7 +11,11 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCollection, useMeshAll } from '@fennsorenn/mesh-react';
+import {
+  useCollection,
+  useMeshAll,
+  useMeshField,
+} from '@fennsorenn/mesh-react';
 import {
   defaultEmotions,
   normalizeEmotions,
@@ -159,7 +163,7 @@ export function EmotionDetectionProps({
   const listId = `vs-emotion-names-${comp.id}`;
 
   const save = (p: Record<string, unknown>) =>
-    commitBehaviorPatch(comp.id, { config: { ...comp.config, ...p } });
+    commitBehaviorPatch(comp.id, { config: p });
   const saveEmotions = (next: EmotionDef[]) => save({ emotions: next });
   const patchEmotion = (idx: number, p: Partial<EmotionDef>) =>
     saveEmotions(emotions.map((e, i) => (i === idx ? { ...e, ...p } : e)));
@@ -188,14 +192,6 @@ export function EmotionDetectionProps({
     if (!ok) return;
     await removeDoc('emotion_profile', profile.id);
     save({ profileId: '' });
-  };
-  const renameProfile = (name: string) => {
-    if (profile && name !== profile.name)
-      collectionOf<EmotionProfileDoc>('emotion_profile').set(
-        profile.id,
-        'name',
-        name
-      );
   };
   const clearCapture = (slot: Slot) => {
     if (!profile) return;
@@ -366,12 +362,9 @@ export function EmotionDetectionProps({
         </div>
         {profile ? (
           <div style={row}>
-            <input
-              key={profile.id}
-              className="vs-emotion-profile-name"
+            <ProfileNameField
+              profileId={profile.id}
               style={{ ...input, flex: 1 }}
-              defaultValue={profile.name}
-              onBlur={(e) => renameProfile(e.target.value)}
             />
             <span style={hint}>
               {profile.source
@@ -641,5 +634,26 @@ export function EmotionDetectionProps({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The profile's name, bound to its document: it follows a rename made
+ *  elsewhere while it isn't being edited, and commits once on blur. */
+function ProfileNameField({
+  profileId,
+  style,
+}: {
+  profileId: string;
+  style: React.CSSProperties;
+}) {
+  const name = useMeshField(
+    useCollection<EmotionProfileDoc>('emotion_profile'),
+    profileId,
+    'name',
+    '',
+    { livePreview: false }
+  );
+  return (
+    <input className="vs-emotion-profile-name" style={style} {...name.bind()} />
   );
 }

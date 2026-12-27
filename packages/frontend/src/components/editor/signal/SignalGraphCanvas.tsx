@@ -44,10 +44,11 @@ import {
   commitGraphEdge,
   commitGraphEdgeDelete,
   commitGraphNode,
+  commitGraphNodePosition,
   commitGraphNodeConfig,
   commitGraphNodeDelete,
   commitGraphPaste,
-  previewGraphNode,
+  previewGraphNodePosition,
 } from '../../../mesh/logicWrites';
 import { SignalNodeCard } from './SignalNodeCard';
 import type { SignalNodeData } from './SignalNodeCard';
@@ -661,15 +662,14 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
         NodeChange & { id: string; position: { x: number; y: number } }
       >;
       const cur = descriptorRef.current;
-      for (const c of dragging) {
-        const node = cur?.nodes.find((n) => n.id === c.id);
-        if (node) previewGraphNode(graphId, { ...node, position: c.position });
-      }
+      const known = (id: string) => !!cur?.nodes.some((n) => n.id === id);
+      // Position only: re-sending the whole node would write back a literal
+      // another tab changed during the drag.
+      for (const c of dragging)
+        if (known(c.id)) previewGraphNodePosition(graphId, c.id, c.position);
       if (positionEnds.length === 0 && removals.length === 0) return;
-      for (const c of positionEnds) {
-        const node = cur?.nodes.find((n) => n.id === c.id);
-        if (node) commitGraphNode(graphId, { ...node, position: c.position });
-      }
+      for (const c of positionEnds)
+        if (known(c.id)) commitGraphNodePosition(graphId, c.id, c.position);
       if (removals.length > 0)
         commitGraphNodeDelete(
           graphId,

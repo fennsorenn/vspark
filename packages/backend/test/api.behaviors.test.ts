@@ -113,6 +113,21 @@ describe('behaviors API (mesh-backed)', () => {
     expect(parsed.limits.clamps).toHaveLength(2);
   });
 
+  it('a new VMC or iFacialMocap receiver starts with its mapper settings', async () => {
+    const expected = {
+      arkit_fcl_cfg: { enabled: true, mapping: null },
+      arkit_expr_cfg: { enabled: false, mapping: null },
+      arkit_pass_cfg: { enabled: false, mapping: null },
+    };
+    for (const kind of ['vmc_receiver', 'ifacialmocap_receiver']) {
+      const res = await request(app)
+        .post(`/api/scene-nodes/${nodeId}/behaviors`)
+        .send({ kind });
+      expect(res.status).toBe(201);
+      expect(res.body.data.config.nodeConfig).toEqual(expected);
+    }
+  });
+
   it('honours an explicitly supplied empty config over the kind default', async () => {
     const res = await request(app)
       .post(`/api/scene-nodes/${nodeId}/behaviors`)

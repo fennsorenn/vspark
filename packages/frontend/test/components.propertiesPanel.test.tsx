@@ -1003,6 +1003,24 @@ describe('PropertiesPanel — receiver and lipsync fields follow the document', 
     arkit_pass_cfg: { enabled: false, mapping: null },
   };
 
+  it('a receiver without mapper settings gets the defaults, not as an undo step', () => {
+    seedBehavior('vmc-0', 'vmc_receiver', { port: 39539 });
+    testPeer().clearUndoHistory();
+    renderWithProviders(<PropertiesPanel />);
+
+    expect(configOf('vmc-0').nodeConfig).toEqual(NODE_CONFIG);
+    expect(testPeer().undoStatus().canUndo).toBe(false);
+  });
+
+  it('mapper settings removed while the panel is open are filled in again', () => {
+    seedBehavior('ifm-0', 'ifacialmocap_receiver', { nodeConfig: NODE_CONFIG });
+    renderWithProviders(<PropertiesPanel />);
+
+    external('ifm-0', 'config.nodeConfig', null);
+
+    expect(configOf('ifm-0').nodeConfig).toEqual(NODE_CONFIG);
+  });
+
   it('a mapper switch writes only its own field', () => {
     seedBehavior('vmc-1', 'vmc_receiver', { nodeConfig: NODE_CONFIG });
     renderWithProviders(<PropertiesPanel />);

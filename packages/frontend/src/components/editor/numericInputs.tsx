@@ -26,6 +26,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMixed } from './mixedValues';
+import { commitTyped } from '../../mesh/multiEdit';
 import { HelpButton } from '../../help/HelpButton';
 
 /** Field-level help: a doc topic/anchor + an explanatory hover tooltip. */
@@ -312,7 +313,11 @@ export function NumInput({
     if (Number.isFinite(parsed)) {
       const clamped = clamp(parsed);
       if (clamped !== valueRef.current) onChangeRef.current?.(clamped);
-      onCommitRef.current?.(clamped);
+      // A value typed into a "mixed" field goes to every selected item, even
+      // the ones that already hold it (mesh/multiEdit.commitTyped).
+      if (mixed && mixedPath)
+        commitTyped(mixedPath, () => onCommitRef.current?.(clamped));
+      else onCommitRef.current?.(clamped);
       setText(formatValue(clamped, precision));
     } else {
       // Reset to current external value on bad input.

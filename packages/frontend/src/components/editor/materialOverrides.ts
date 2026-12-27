@@ -116,7 +116,7 @@ export interface MaterialOverride {
   anisotropy?: number;
 }
 
-export type MaterialOverrides = Record<MaterialKey, MaterialOverride>;
+export type MaterialOverrides = Record<MaterialKey, MaterialOverride | null>;
 
 /** As-authored values for a material, used as UI fall-backs and for Reset. */
 export interface MaterialDefaults {
@@ -733,7 +733,7 @@ export function applyMaterialOverrides(
 ): void {
   const reg = getRegistry(vrm);
   for (const slot of reg.slots.values()) {
-    const ov = overrides?.[slot.key];
+    const ov = overrides?.[slot.key] ?? undefined; // a reset slot is null
     let shader: ShaderKind = ov?.shader ?? slot.nativeShader;
     // Native-PBR materials can't become MToon (no MToon source to restore).
     if (shader === 'mtoon' && !isMToon(slot.source)) shader = 'pbr';
