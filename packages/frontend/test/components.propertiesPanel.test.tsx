@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DialogProvider } from '../src/components/DialogProvider';
-import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
+import {
+  renderWithProviders,
+  screen,
+  fireEvent,
+  act,
+  i18n,
+} from './helpers/render';
 import { useEditorStore, type StageObject } from '../src/store/editorStore';
 
 // PropertiesPanel pulls in network + media + 3D-adjacent modules; stub the ones
@@ -36,7 +42,7 @@ vi.mock('../src/particleTextures', () => ({
 }));
 
 import { PropertiesPanel } from '../src/components/editor/PropertiesPanel';
-import { docsOf, seedEditor } from './helpers/mesh';
+import { docsOf, seedEditor, testPeer } from './helpers/mesh';
 import { foldOpen } from '../src/lib/folds';
 
 /** Open the Stylized Tracking rig section unless it is open already (it
@@ -885,5 +891,52 @@ describe('PropertiesPanel — kind badge (U51)', () => {
     );
     expect(screen.getByText('Plain Text')).toBeTruthy();
     expect(container.textContent).not.toContain('text_troika');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Light / camera fields bind to the document (no local copy)
+// ---------------------------------------------------------------------------
+
+describe('PropertiesPanel — light fields follow the document', () => {
+  const lamp = (id: string, light?: Record<string, unknown>) =>
+    makeNode({
+      id,
+      name: 'Lamp',
+      kind: 'light',
+      components: light ? { light: { type: 'light', ...light } } : {},
+    });
+  const lightOf = (id: string) =>
+    docsOf<{ id: string; components: { light?: Record<string, unknown> } }>(
+      'scene_node'
+    ).find((d) => d.id === id)?.components.light ?? {};
+  const commitIntensity = (value: string) => {
+    const input = document.querySelector(
+      '.vs-light-intensity input'
+    ) as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.blur(input);
+  };
+
+  it('an intensity edit keeps a colour changed elsewhere after the panel opened', () => {
+    const node = lamp('lamp-1', {
+      lightType: 'point',
+      intensity: 1,
+      color: '#ff0000',
+    });
+    seed({ projectId: 'proj-1', nodes: [node], selectedNodeId: node.id });
+    renderWithProviders(<PropertiesPanel />);
+
+    // Another tab (or undo) changes the colour while the panel is open.
+    act(() => {
+      testPeer()
+        .collection('scene_node')
+        .set(node.id, 'components.light.color', '#0000ff');
+    });
+    commitIntensity('5');
+
+    expect(lightOf('lamp-1')).toMatchObject({ intensity: 5, color: '#0000ff' });
   });
 });

@@ -204,13 +204,18 @@ hidden (those lists live in the trees); composite settings stay.
   `ComposeLayerProperties`, `TextLookSection`, `ImageLookSection`,
   `Text3dLookSection`, `TrackingMix`). A write to the representative also writes the
   changed leaves (`changedLeaves` / `pathLeaves`, a diff against the representative's
-  current doc) to the other ids, in one `meshBatch`. Own fields (`id`, `name`, `kind`,
+  committed doc, `committedDoc(rtype, id)` in `mesh/docs.ts` = `peer.store().get`, with
+  previews left out) to the other ids, in one `meshBatch`. Own fields (`id`, `name`, `kind`,
   `parentId`, `boneAttachment`, `orderKey`, `rootSceneNodeId`, `rootComposeSceneId`)
   are never copied. `commitWithScope` covers text drafts bound with `useLayerField`
   (url / content / template / css): copied on blur only if the value changed. Previews
-  (a drag in flight) show only on the representative. Why a leaf diff: panels write
-  whole objects such as `config: {...layer.config, opacity}`; copying the object would
-  copy the representative's other settings too.
+  (a drag in flight) show only on the representative. Why a leaf diff: some panels
+  still write whole objects such as `config: {...layer.config, opacity}`; copying the
+  object would copy the representative's other settings too. Light and camera now write
+  single fields, so for them the diff is just that one leaf. Why the committed doc:
+  controls preview a value while it is typed or dragged, so the replica already shows
+  the new value at commit time; a diff against `collectionOf().get` found no change and
+  copied nothing to the other items. `commitWithScope` diffs the same way.
 - [components/editor/mixedValues.tsx](../../packages/frontend/src/components/editor/mixedValues.tsx)
   — `MixedValuesProvider` (the docs), `isMixed` (JSON compare of `getPath`; a missing
   value counts as its own value), `useMixed`, `MixedMark` badge (`vs-mixed-mark`).
@@ -222,6 +227,28 @@ hidden (those lists live in the trees); composite settings stay.
   mapSize / bias / area, camera projection / fov / size / shadow quality / env intensity
   / background, transform opacity. Untagged fields still edit all items but show the
   representative's value.
+- **Light and camera controls bind to doc fields (implemented on
+  `bugfix/multi-light-colour-reset`, 2026-12-27).** Before, `PropertiesPanel`'s light and
+  camera sections held a local React copy of `components.light` / `components.camera`,
+  seeded only on a node-id change, and wrote the whole object back on every edit. That
+  reverted outside changes (another tab, REST, undo), and in multi-edit stale fields (for
+  example colour `#ffffff`) went to every selected light. Now `light =
+  getLightProps(node)` / `camera = getCameraProps(node)` are derived from the live doc
+  each render (defaults fill missing fields). Commits go through `setLightField` /
+  `setCameraField` → `multiEdit.commitNodePath('components.light.<key>')` (camera
+  likewise); `NumInput` `onChange` (typing / drag) and the colour picker's `onPreview` go
+  through `previewLightField` / `previewCameraField` → `previewNodePath` on the same
+  path. There is no whole-component fallback: light nodes are created with the component
+  (`createKinds.ts`) and the renderer (`Viewport`) defaults every field. The transform
+  section still uses the old local copy + re-sync pattern (known, not changed). Tests:
+  `components.propertiesPanel.test.tsx` "light fields follow the document",
+  `multiEdit.test.ts` "a value previewed before its commit is still copied", e2e
+  `cov-multi-properties.spec.ts` "a light edit keeps a colour changed elsewhere".
+  **Decided** (user, 2026-12-27): panels keep no local shadow copies of mesh docs — the
+  doc is the only truth, and controls bind to fields. A follow-up audit lists further
+  shadow copies / whole-object writes in `PropertiesPanel` (VMC `MapperSection` +
+  `mapperConfigs`, lipsync sensitivity / pipewireSource / calibration draft, VMC / iFM
+  host fields, transform); pending the user's decision.
 - Known limitation (inferred by the implementing agent): if the representative lacks a
   component object that its peers have, a path write copies the whole object to them.
 

@@ -21,7 +21,7 @@ import {
   commitLayerPatch as layerPatch,
   commitLayerPath as layerPath,
 } from './layerWrites';
-import { collectionOf } from './docs';
+import { committedDoc } from './docs';
 import { meshBatch } from './peer';
 import type { StageObject } from '../store/editorStore';
 import type { ComposeLayerRecord } from '../api/client';
@@ -124,7 +124,10 @@ function fanOut(
   });
 }
 
-const docOf = (rtype: MultiRtype, id: string) => collectionOf(rtype).get(id);
+// The diff is against the committed document: a control previews its value
+// while it is being typed or dragged, so the replica already shows the new
+// value when the commit comes, and diffing against it would copy nothing.
+const docOf = (rtype: MultiRtype, id: string) => committedDoc(rtype, id);
 
 export function commitNodePath(
   nodeId: string,

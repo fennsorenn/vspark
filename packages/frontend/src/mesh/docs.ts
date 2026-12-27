@@ -37,6 +37,17 @@ export function readDoc<T extends object>(
   return collectionOf<T>(rtype).get(id);
 }
 
+/** One document as committed: without the previews laid over it (a drag or
+ *  a typed value in flight shows in `readDoc`, not here). */
+export function committedDoc<T extends object>(
+  rtype: string,
+  id: string
+): T | undefined {
+  const handles = getMeshHandles();
+  if (!handles) throw new Error('mesh: the tab peer is not up');
+  return handles.peer.store().get<T>(rtype, id);
+}
+
 /** Edit one field (a dotted path) — one undo step. */
 export function setField(
   rtype: string,

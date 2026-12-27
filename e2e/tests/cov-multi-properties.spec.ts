@@ -67,9 +67,7 @@ test('cov-multi-properties: edit two lights through the kind list', async ({
   ).toBeVisible();
 
   await kinds.filter({ hasText: 'Light' }).click();
-  await expect(
-    page.getByText('Changes here go to all 2 Lights')
-  ).toBeVisible();
+  await expect(page.getByText('Changes here go to all 2 Lights')).toBeVisible();
   const intensity = page.locator('.vs-light-intensity input');
   await expect(intensity).toHaveAttribute('placeholder', 'mixed');
   await intensity.fill('5');
@@ -82,4 +80,61 @@ test('cov-multi-properties: edit two lights through the kind list', async ({
   await expect
     .poll(() => lights(request, sceneId))
     .toEqual({ 'Lamp A': [1, '#ff0000'], 'Lamp B': [2, '#00ff00'] });
+});
+
+test('cov-multi-properties: a light edit keeps a colour changed elsewhere', async ({
+  page,
+  request,
+}) => {
+  // The panel shows the document and writes only the edited field: a colour
+  // changed after the panel opened (another tab, a script, undo) survives the
+  // next intensity edit.
+  const { projectId, sceneId } = await seedProjectScene(request);
+  const id = (
+    await (
+      await request.post(`/api/scenes/${sceneId}/nodes`, {
+        data: {
+          name: 'Lamp C',
+          kind: 'light',
+          components: {
+            light: {
+              type: 'light',
+              lightType: 'point',
+              intensity: 1,
+              color: '#ff0000',
+            },
+          },
+        },
+      })
+    ).json()
+  ).data.id as string;
+
+  await page.goto(`/editor/${projectId}`);
+  const row = page.locator('.vs-node-row[data-attach-name="Lamp C"]');
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  const intensity = page.locator('.vs-light-intensity input');
+  await expect(intensity).toHaveValue('1');
+
+  await request.put(`/api/scene-nodes/${id}`, {
+    data: {
+      components: {
+        light: {
+          type: 'light',
+          lightType: 'point',
+          intensity: 1,
+          color: '#0000ff',
+        },
+      },
+    },
+  });
+  await expect
+    .poll(() => lights(request, sceneId))
+    .toEqual({ 'Lamp C': [1, '#0000ff'] });
+
+  await intensity.fill('5');
+  await intensity.press('Enter');
+  await expect
+    .poll(() => lights(request, sceneId))
+    .toEqual({ 'Lamp C': [5, '#0000ff'] });
 });

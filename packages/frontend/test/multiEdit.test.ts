@@ -14,8 +14,13 @@ vi.mock('../src/mesh/peer', () => ({
     return fn();
   },
 }));
+/** What the replica shows: the committed docs, with previews laid over. */
+const previewed: Record<string, Record<string, unknown>> = {};
 vi.mock('../src/mesh/docs', () => ({
-  collectionOf: () => ({ get: (id: string) => docs[id] }),
+  collectionOf: () => ({
+    get: (id: string) => previewed[id] ?? docs[id],
+  }),
+  committedDoc: (_rtype: string, id: string) => docs[id],
 }));
 vi.mock('../src/mesh/writes', () => ({
   commitNodePath: (...a: unknown[]) => writes.push(['path', ...a]),
@@ -41,6 +46,7 @@ beforeEach(() => {
   writes.length = 0;
   batches = 0;
   setMultiEditScope(null);
+  for (const k of Object.keys(previewed)) delete previewed[k];
   docs.a = {
     name: 'A',
     config: { opacity: 1, color: 'red' },
@@ -101,6 +107,24 @@ describe('scoped writes', () => {
     commitNodePath('a', 'components.light', { intensity: 3, color: '#fff' });
     expect(writes).toEqual([
       ['path', 'a', 'components.light', { intensity: 3, color: '#fff' }],
+    ]);
+  });
+
+  test('a value previewed before its commit is still copied', () => {
+    setMultiEditScope({
+      rtype: 'scene_node',
+      ids: ['a', 'b'],
+      representativeId: 'a',
+    });
+    // The control previewed 5 while it was typed: the replica shows it.
+    previewed.a = {
+      ...docs.a,
+      components: { light: { intensity: 5, color: '#fff' } },
+    };
+    commitNodePath('a', 'components.light.intensity', 5);
+    expect(writes).toEqual([
+      ['path', 'a', 'components.light.intensity', 5],
+      ['path', 'b', 'components.light.intensity', 5],
     ]);
   });
 
