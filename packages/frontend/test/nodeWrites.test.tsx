@@ -78,6 +78,31 @@ describe('commitNodePath / commitNodePatch', () => {
     commitNodePath('r1', 'name', 'X');
     expect(api.updateNode).toHaveBeenCalledWith('r1', { name: 'X' });
   });
+
+  it('a nested patch to a projected node keeps its other fields (REST takes whole fields)', async () => {
+    const { api } = await import('../src/api/client');
+    useEditorStore.setState({
+      projectedNodes: [
+        {
+          ...node('r2'),
+          remote: true,
+          components: {
+            transform: { type: 'transform', x: 1, y: 0 },
+            light: { type: 'light', color: '#f00' },
+          },
+        } as never,
+      ],
+    });
+    commitNodePatch('r2', {
+      components: { transform: { y: 2 } },
+    } as never);
+    expect(api.updateNode).toHaveBeenCalledWith('r2', {
+      components: {
+        transform: { type: 'transform', x: 1, y: 2 },
+        light: { type: 'light', color: '#f00' },
+      },
+    });
+  });
 });
 
 describe('creating and deleting', () => {

@@ -121,11 +121,35 @@ export function commitNodePatch(
     partMoveBlocked(RTYPE, nodeId, patch.parentId ?? null)
   )
     return;
-  if (projected(nodeId)) {
-    void api.updateNode(nodeId, patch);
+  const node = projected(nodeId);
+  if (node) {
+    // REST takes whole top-level fields: merge the patch's nested fields into
+    // the node's, as the mesh's merge-patch would.
+    void api.updateNode(nodeId, mergeFields(node, patch));
     return;
   }
   patchDoc(RTYPE, nodeId, patch);
+}
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** `patch`'s top-level fields with their nested objects merged into the
+ *  node's. */
+function mergeFields(
+  node: StageObject,
+  patch: Partial<StageObject>
+): Partial<StageObject> {
+  const merge = (base: unknown, over: unknown): unknown => {
+    if (!isPlainObject(over) || !isPlainObject(base)) return over;
+    const out: Record<string, unknown> = { ...base };
+    for (const [k, v] of Object.entries(over)) out[k] = merge(base[k], v);
+    return out;
+  };
+  const cur = node as unknown as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(patch).map(([k, v]) => [k, merge(cur[k], v)])
+  ) as Partial<StageObject>;
 }
 
 /** Delete a node and everything contained in it, as one undo action. */
