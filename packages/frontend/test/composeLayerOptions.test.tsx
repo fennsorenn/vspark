@@ -3,6 +3,7 @@
  * language instead of showing raw CSS values (U95).
  */
 import { describe, it, expect, vi } from 'vitest';
+import { DialogProvider } from '../src/components/DialogProvider';
 import { renderWithProviders, i18n } from './helpers/render';
 import type { ComposeLayerRecord } from '../src/api/client';
 
@@ -49,7 +50,9 @@ describe('compose layer dropdown options', () => {
     await i18n.changeLanguage('de');
     try {
       const { container } = renderWithProviders(
-        <ComposeLayerProperties layer={layer('image')} />
+        <DialogProvider>
+          <ComposeLayerProperties layer={layer('image')} />
+        </DialogProvider>
       );
       const blend = optionTexts(container.querySelector('.vs-layer-blend'));
       expect(blend).toContain('Hartes Licht');
@@ -71,7 +74,9 @@ describe('compose layer dropdown options', () => {
     await i18n.changeLanguage('de');
     try {
       const { container } = renderWithProviders(
-        <ComposeLayerProperties layer={layer('text', { text: 'Hi' })} />
+        <DialogProvider>
+          <ComposeLayerProperties layer={layer('text', { text: 'Hi' })} />
+        </DialogProvider>
       );
       expect(optionTexts(container.querySelector('.vs-text-weight'))).toEqual([
         'Normal',

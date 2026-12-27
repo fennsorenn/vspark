@@ -676,12 +676,18 @@ function SceneNodeContextMenu({
               kind: 'item',
               label: (
                 <span
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
                 >
                   <KindIcon kind={n.kind} size={13} />
                   <span>
                     {path.length > 0 && (
-                      <span style={{ color: '#777' }}>{path.join(' / ')} / </span>
+                      <span style={{ color: '#777' }}>
+                        {path.join(' / ')} /{' '}
+                      </span>
                     )}
                     {n.name}
                   </span>

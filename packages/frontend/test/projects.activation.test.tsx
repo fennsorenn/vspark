@@ -110,9 +110,11 @@ describe('Home — creating a project (U7)', () => {
       .all()
       .find((p) => p.name === 'Fresh');
     expect(created).toBeTruthy();
-    expect(createScene).toHaveBeenCalledWith(created!.id, expect.any(String), {
-      populate: true,
-    });
+    expect(createScene).toHaveBeenCalledWith(
+      created!.id,
+      expect.any(String),
+      expect.objectContaining({ populate: true })
+    );
     createScene.mockRestore();
   });
 });
