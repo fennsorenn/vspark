@@ -1,6 +1,6 @@
 # Plan: Stream widgets (2D composites, batch 2)
 
-> **Status:** shipped on `feature/stream-widgets` (not yet merged to `dev`) — see [`../modules/composites.md`](../modules/composites.md)
+> **Status:** shipped on `feature/stream-widgets` (merged into `dev` with `545225be`, 2026-11-26) — see [`../modules/composites.md`](../modules/composites.md)
 
 > Branch: `feature/stream-widgets` (vspark, off `dev` after the composites merge 405d4ff);
 > `feature/goals` in `~/projects/overlive`.

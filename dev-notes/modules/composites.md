@@ -647,7 +647,7 @@ only the event-driven feed fields (spread `live` fields you want to keep).
 ## Widget states
 
 **Status:** implemented on `feature/element-visibility` (2026-12-21, commit
-9f1f57c5), not yet merged into `dev`.
+9f1f57c5), merged into `dev` at `12af3b80`.
 
 **Decided (user, 2026-12-21):** a widget type says by default what counts as idle
 and as a change, for the element's Visibility setting

@@ -1,6 +1,6 @@
 # Spawn Manager
 
-**Status: Implemented.** Spawned copies are runtime `spawn` documents (branch `bugfix/r2-spawn-docs`, 2026-12-22). They replaced the `/ws` broadcasts, which no tab had handled since `719e720b` (2026-10-04).
+**Status: Implemented.** Spawned copies are runtime `spawn` documents (branch `bugfix/r2-spawn-docs`, 2026-12-22; merged into `dev` at `7bbe8fbe`). End conditions, the timeout and the Spawn Clip warning came in audit rounds 3 and 4 (merged into `dev` at `e90848d6`). They replaced the `/ws` broadcasts, which no tab had handled since `719e720b` (2026-10-04).
 
 Lets a signal graph show a *copy* of a node or layer with one of its clips playing on it. The copy disappears when the clip ends, when its timeout runs out, when the clip is stopped, or when the project is switched off (see [Ending a spawn](#ending-a-spawn)). Nothing is written to SQLite. Designed for stream-overlay flows: a chat message spawns a flying billboard, plays a position-animation clip, and the copy goes away when the clip completes.
 
