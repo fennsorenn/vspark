@@ -1,7 +1,7 @@
 /**
  * vs-preset-card multi-select (plan: dev-notes/plans/multi-select.md, step 9):
- * Ctrl-click three project presets, "Use 3 presets" from the card menu places
- * all three, Esc clears, Ctrl+A selects all, "Delete 3 presets" asks once and
+ * Ctrl-click three project presets, "Add 3 presets to the scene" from the card
+ * menu places all three, Esc clears, Ctrl+A selects all, "Delete 3 presets" asks once and
  * deletes them. Seeded and read back over REST.
  */
 import { test, expect } from '../fixtures/controlCoverage';
@@ -44,7 +44,7 @@ test('cov-preset-multiselect: use and delete several presets', async ({
     await expect(card(n)).toHaveAttribute('aria-selected', 'true');
 
   await card('Beta').click({ button: 'right' });
-  await page.getByText('Use 3 presets').click();
+  await page.getByText('Add 3 presets to the scene').click();
   await expect
     .poll(
       async () =>

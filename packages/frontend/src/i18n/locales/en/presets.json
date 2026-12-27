@@ -8,8 +8,9 @@
     "copyTitle": "Copy selected to clipboard",
     "paste": "Paste",
     "pasteTitle": "Paste from clipboard",
-    "import": "Import",
-    "importTitle": "Import .json preset"
+    "import": "Insert from file…",
+    "importTitle": "Add the objects of a .json preset file to the current scene (does not save it as a preset)",
+    "importFailed": "This file is not a vspark preset, or it could not be inserted."
   },
   "groups": {
     "builtin": "Built-in",
@@ -17,14 +18,16 @@
     "theme": "Theme: {{name}}"
   },
   "card": {
-    "useTitle": "Instantiate into the current scene",
-    "use": "Use",
-    "useCompose": "Instantiate into current compose scene",
-    "use3d": "Instantiate into current 3D scene",
+    "use": "Add",
+    "useCompose": "Add to the current compose scene",
+    "use3d": "Add to the current 3D scene",
     "export": "Export",
     "exportTitle": "Export as .json",
     "delete": "Delete",
-    "deleteTitle": "Delete preset"
+    "deleteTitle": "Delete preset",
+    "needCompose": "Open a compose scene first",
+    "need3d": "Open a 3D scene first",
+    "useOne": "Add to scene"
   },
   "empty": {
     "noPresets": "No presets saved yet.",
@@ -57,7 +60,7 @@
     "emptyTheme": "Drag presets here to move them into this theme — hold Ctrl to copy instead."
   },
   "selection": {
-    "useN": "Use {{count}} presets",
+    "useN": "Add {{count}} presets to the scene",
     "exportN": "Export {{count}} presets",
     "addToTheme": "Add to theme",
     "addToThemeN": "Add {{count}} to a theme",

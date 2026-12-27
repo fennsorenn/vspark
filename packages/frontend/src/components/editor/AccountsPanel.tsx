@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, notifyError } from '../../lib/notify';
+import { CopyButton } from '../CopyButton';
 import { PluginAccountsSection } from './PluginAccountsSection';
 import { Circle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
@@ -776,7 +777,12 @@ function ObsConnectionDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {existing ? t('obs.editTitle') : t('obs.addTitle')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>
@@ -934,7 +940,12 @@ function RegisterAppDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {t('registerApp.title')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>
@@ -1003,7 +1014,22 @@ function RegisterAppDialog({
             {t('registerApp.instructions.step2Set')}{' '}
             <strong>{t('registerApp.instructions.step2Field')}</strong>{' '}
             {t('registerApp.instructions.step2To')}{' '}
-            <code style={codeStyle}>{redirectUri}</code>
+            <code style={codeStyle}>{redirectUri}</code>{' '}
+            <CopyButton
+              className="vs-twitch-redirect-copy"
+              text={redirectUri}
+              label={t('common:actions.copy')}
+              title={t('registerApp.copyRedirect')}
+              style={{
+                background: '#2a2a2a',
+                border: '1px solid #3a3a3a',
+                color: '#ccc',
+                borderRadius: 4,
+                padding: '1px 8px',
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            />
           </li>
           <li>
             {t('registerApp.instructions.step3Choose')}{' '}
@@ -1143,7 +1169,12 @@ function RegisterSeAccountDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {t('registerSe.title')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>
@@ -1242,7 +1273,12 @@ function PickAppDialog({
           <h3 style={{ margin: 0, fontSize: 15, color: '#fff' }}>
             {t('pickApp.title')}
           </h3>
-          <button style={closeBtnStyle} onClick={onCancel}>
+          <button
+            style={closeBtnStyle}
+            onClick={onCancel}
+            aria-label={t('common:actions.close')}
+            title={t('common:actions.close')}
+          >
             ×
           </button>
         </div>

@@ -57,6 +57,7 @@ Eine **Automatisierung** ist ein einzelnes Logik-Setup: eine Arbeitsfläche aus
 verbundenen Knoten, die eine Aufgabe erfüllt. Du kannst mehrere Automatisierungen
 haben, von denen jede ein anderes Szenario behandelt. Automatisierungen können
 zum gesamten Projekt, zu einem Szenenknoten oder zu einer Ebene gehören.
+Zum Umbenennen rechtsklickst du sie und wählst **Umbenennen…**.
 
 ### Mehrere Graphen auf einmal {#select-several}
 
@@ -133,9 +134,11 @@ vspark im Hintergrund ist und eine andere App im Vordergrund läuft. Ideal für
 freihändige Momente während des Streamens: per Tastendruck eine Animation
 abspielen, einen Ausdruck wechseln oder ein Overlay einblenden.
 
-Lege die **Taste** fest (ihren Namen, z. B. `F8`, `A` oder `SPACE`) und setze
-bei Bedarf die Häkchen für die Zusatztasten — **ctrl**, **shift**, **alt**,
-**meta** (die Windows-/Command-Taste). Die Übereinstimmung ist exakt: Ein
+Klicke im Knoten auf **Tastenkürzel festlegen…** und drücke die gewünschten
+Tasten, zum Beispiel `Strg + F8` (**Escape** bricht ab). Die Häkchen für die
+Zusatztasten — **ctrl**, **shift**, **alt**, **meta** (die
+Windows-/Command-Taste) — folgen dem, was du gedrückt hast; du kannst sie auch
+von Hand setzen oder entfernen. Die Übereinstimmung ist exakt: Ein
 Kürzel `Strg + S` löst nicht bei `Strg + Umschalt + S` aus. Verbinde den
 Ereignisausgang des Knotens mit einer Aktion, um darauf zu reagieren.
 
@@ -154,9 +157,11 @@ Ein paar kleine Knoten helfen dir zu entscheiden, *ob* etwas passieren soll und
   mit der Bedingung.
 - **Equals** sagt dir, ob zwei Werte gleich sind (bei Text zählt
   Groß-/Kleinschreibung).
-- **Chat Rank** prüft, ob jemand im Chat mindestens Abonnent, Moderator oder
-  der Streamer selbst ist — verbinde die passenden Ausgänge eines Chat-Auslösers
-  und wähle den Mindestrang (`everyone`, `sub`, `mod`, `broadcaster`).
+- **Chat Rank** prüft, ob jemand im Chat mindestens Abonnent, VIP, Moderator
+  oder der Streamer selbst ist — verbinde die passenden Ausgänge eines
+  Chat-Auslösers und wähle den Mindestrang aus der Liste (verbindest du
+  stattdessen einen Text, nutze `everyone`, `sub`, `vip`, `mod` oder
+  `broadcaster`).
 - **Regex Match** prüft Text gegen ein Muster und zieht Teile daraus heraus.
   Gib einem Teil des Musters einen Namen, etwa `(?<user>\w+)`, dann bekommt er
   einen eigenen Ausgang — so kann ein Befehl wie `!so bob` den Namen `bob` an

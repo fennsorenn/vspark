@@ -9,7 +9,11 @@
     "rename": "Rename",
     "add": "Add",
     "remove": "Remove",
-    "ok": "OK"
+    "ok": "OK",
+    "dismiss": "Dismiss",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy"
   },
   "connecting": "Connecting to the vspark server…",
   "staleTab": {
@@ -50,5 +54,11 @@
     "duplicate": "Ctrl+D",
     "paste": "Ctrl+V",
     "delete": "Del"
+  },
+  "titles": {
+    "editor": "Editor",
+    "viewer": "Viewer",
+    "mediaInput": "Media input",
+    "audio": "Audio output"
   }
 }

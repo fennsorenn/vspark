@@ -525,6 +525,8 @@ export function EmotionDetectionProps({
                   }
                 />
                 <button
+                  aria-label={t('common:actions.remove')}
+                  title={t('common:actions.remove')}
                   className="vs-emotion-target-remove"
                   style={btn}
                   onClick={() =>

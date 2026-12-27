@@ -35,6 +35,7 @@ import { startMeshProjection } from '../sync/meshProjection';
 import { TopBar } from '../components/editor/TopBar';
 import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
 import { NotFound } from '../components/NotFound';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
@@ -276,6 +277,7 @@ export function Editor() {
 
   // The project's name, live from its document (renames follow).
   const projectDoc = useProjectDoc(projectId);
+  useDocumentTitle(projectDoc?.name, t('common:titles.editor'));
   useEffect(() => {
     if (projectDoc) setProject(projectDoc.id, projectDoc.name);
   }, [projectDoc?.id, projectDoc?.name, setProject]); // eslint-disable-line react-hooks/exhaustive-deps

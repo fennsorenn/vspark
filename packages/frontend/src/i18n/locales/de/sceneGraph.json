@@ -35,7 +35,8 @@
     "failCreate": "Szene konnte nicht erstellt werden",
     "failDelete": "Szene konnte nicht gelöscht werden",
     "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie. Rückgängig holt sie zurück, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
-    "removeMounted": "Entfernen"
+    "removeMounted": "Entfernen",
+    "promptRename": "Szene umbenennen:"
   },
   "nodes": {
     "addNodeTitle": "Knoten hinzufügen — öffnet die Erstell-Palette",
@@ -149,7 +150,8 @@
     "shareNobody": "Niemand verbunden",
     "shareDisabled": "Multiplayer ist aus",
     "delete": "Löschen",
-    "duplicateNode": "Knoten duplizieren"
+    "duplicateNode": "Knoten duplizieren",
+    "renameScene": "Umbenennen…"
   },
   "remote": {
     "tip": "Geteiltes Objekt von einem verbundenen Partner. Du kannst diesen Container bewegen und platzieren; sein Inhalt gehört dessen Server und wird von dort live aktualisiert.",

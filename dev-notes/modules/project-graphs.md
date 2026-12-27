@@ -116,8 +116,9 @@ behavior graphs are not. Rows `vs-logic-row`; the Graphs tab list (`vs-logic-lis
 handles Esc / Ctrl+A / Delete and shows "N selected" (`role=status`, string
 `sceneGraph` `logic.selectSeveral`, `9c9d9097`) with a `HelpButton` to `logic.md`
 `{#select-several}`. Menu with several: **Copy N / Enable N / Disable N /
-Delete N** (confirm once); the single-row menu is unchanged (the Graphs tab keeps Rename
-for project graphs).
+Delete N** (confirm once). The single-row menu offers **Rename…** (a prompt, then
+`commitLogicPatch`) for every selectable graph — scene node and layer graphs as well as
+project graphs — since it moved into the shared row menu (`useLogicSelection`).
 
 Copy N puts several `graph` items on the clipboard
 ([clipboard.md](clipboard.md#several-items)). Every graph paste site (`LogicSection`,

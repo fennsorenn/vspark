@@ -4,6 +4,9 @@ The **scene** is your 3D world, shown on the **Stage** tab. Everything your
 audience sees lives here: your [avatar](topic:avatar), the camera that frames
 it, lights, and any props or effects.
 
+To rename a scene, right-click it in the scene list and choose **Rename…**, or
+click the scene and change **Name** in its settings on the right.
+
 ## Nodes {#nodes}
 
 Every item in a scene is a **node**. Common kinds include:

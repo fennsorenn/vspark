@@ -11,7 +11,12 @@ import { effectiveLayersNow } from './composeGeometry';
 import { commitPromoteLayerToNode } from '../../mesh/layerWrites';
 import { DEFAULT_COMPOSE_WIDTH, DEFAULT_COMPOSE_HEIGHT } from './ComposeView';
 import { composeLayersNow, composeScenesNow } from '../../mesh/compose';
-import { sceneNodesNow } from '../../mesh/nodes';
+import {
+  sceneIdsForContentRoot,
+  sceneNodesNow,
+  scenesNow,
+} from '../../mesh/nodes';
+import { pushToast } from '../../store/toastStore';
 import { nodeWorldMatrixNow } from './nodeTransform';
 
 import { randomUUID } from '@fennsorenn/mesh';
@@ -185,7 +190,8 @@ export function canSendTo3D(source: ComposeLayerRecord): boolean {
 
 /** Create a screen-facing billboard (image) or video node in the overlapped
  *  camera's scene, matched to the 2D layer's position/size in that camera's
- *  view. Switches to that scene and selects the new node. No-op if the layer
+ *  view, and say where it went: a toast whose "Show in 3D" switches to that
+ *  scene on the Stage tab and selects the new node. No-op if the layer
  *  doesn't overlap a usable camera-view. */
 export async function sendComposeLayerTo3D(
   source: ComposeLayerRecord
@@ -291,6 +297,28 @@ export async function sendComposeLayerTo3D(
     if (store.selectedComposeLayerId === source.id)
       store.selectComposeLayer(null);
     await commitPromoteLayerToNode(node, source.id);
+    const sceneItem = scenesNow().find(
+      (sc) => sc.id === sceneIdsForContentRoot(scenesNow(), sceneId)[0]
+    );
+    const nodeId = node.id;
+    pushToast(
+      'info',
+      i18n.t('compose:sendTo3d.done', {
+        name: node.name,
+        scene: sceneItem?.name ?? '',
+      }),
+      {
+        action: {
+          label: i18n.t('compose:sendTo3d.show'),
+          run: () => {
+            const st = useEditorStore.getState();
+            if (sceneItem) st.setActiveScene(sceneItem.id);
+            st.setLeftTab('scene');
+            st.selectNode(nodeId);
+          },
+        },
+      }
+    );
   } catch (err) {
     notifyError(i18n.t('compose:tree.errors.sendTo3DFailed'), err);
   }

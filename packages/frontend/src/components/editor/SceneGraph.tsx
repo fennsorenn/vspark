@@ -27,6 +27,7 @@ import {
   commitNodePatch,
   commitSceneCreate,
   commitSceneDelete,
+  commitSceneRename,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
 import { moveIntoTargets } from './moveIntoTargets';
@@ -509,6 +510,7 @@ function SceneContextMenu({
   x,
   y,
   onClose,
+  onRename,
   onAddNode,
   onPasteNode,
   onPasteLogic,
@@ -519,6 +521,7 @@ function SceneContextMenu({
   x: number;
   y: number;
   onClose: () => void;
+  onRename: () => void;
   onAddNode: (type: (typeof NODE_TYPES)[number]) => void;
   onPasteNode: () => void;
   onPasteLogic: () => void;
@@ -530,6 +533,12 @@ function SceneContextMenu({
   const shareItem = useShareWithItem(sceneId, 'scene', mpEnabled);
 
   const items: ContextMenuItem[] = [
+    {
+      kind: 'item',
+      className: 'vs-scene-rename',
+      label: t('context.renameScene'),
+      onClick: onRename,
+    },
     // Add node submenu — create a node at the scene's top level.
     {
       kind: 'submenu',
@@ -1653,16 +1662,6 @@ function LogicListPanel() {
     }
   };
 
-  const handleRename = async (g: LogicRecord) => {
-    const name = await prompt({
-      title: t('logic.promptRename'),
-      defaultValue: g.name,
-      confirmLabel: t('common:actions.rename'),
-    });
-    if (!name?.trim() || name.trim() === g.name) return;
-    commitLogicPath(g.id, 'name', name.trim());
-  };
-
   const handleToggleEnabled = (g: LogicRecord) => {
     commitLogicPath(g.id, 'enabled', !g.enabled);
   };
@@ -2137,18 +2136,7 @@ function LogicListPanel() {
           x={ctxMenu.x}
           y={ctxMenu.y}
           onClose={() => setCtxMenu(null)}
-          items={logicSel.menuFor(
-            ctxMenu.graph.id,
-            ctxMenu.graph.ownerKind === 'project'
-              ? [
-                  {
-                    kind: 'item',
-                    label: t('logic.ctxRename'),
-                    onClick: () => handleRename(ctxMenu.graph),
-                  },
-                ]
-              : []
-          )}
+          items={logicSel.menuFor(ctxMenu.graph.id)}
         />
       )}
     </div>
@@ -2305,6 +2293,16 @@ export function SceneGraph() {
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
+
+  const handleRenameScene = async (sceneId: string) => {
+    const current = scenes.find((sc) => sc.id === sceneId)?.name ?? '';
+    const name = await prompt({
+      title: t('scenes.promptRename'),
+      defaultValue: current,
+      confirmLabel: t('common:actions.rename'),
+    });
+    if (name != null) commitSceneRename(sceneId, name);
+  };
 
   const handleNewScene = async () => {
     if (!projectId) return;
@@ -3699,6 +3697,7 @@ export function SceneGraph() {
               x={sceneCtxMenu.x}
               y={sceneCtxMenu.y}
               onClose={() => setSceneCtxMenu(null)}
+              onRename={() => void handleRenameScene(sceneCtxMenu.sceneId)}
               onAddNode={(type) =>
                 void handleAdd(type, null, sceneCtxMenu.sceneId)
               }

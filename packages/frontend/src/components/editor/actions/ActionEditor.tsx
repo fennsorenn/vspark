@@ -194,6 +194,17 @@ function ComposedForm({
       )
     );
 
+  const moveStep = (i: number, to: number) => {
+    if (to < 0 || to >= steps.length) return;
+    const next = [...steps];
+    const [moved] = next.splice(i, 1);
+    next.splice(to, 0, moved!);
+    onSetting(
+      'steps',
+      Object.fromEntries(next.map((st, j) => [String(j), st]))
+    );
+  };
+
   return (
     <>
       <Section
@@ -370,6 +381,30 @@ function ComposedForm({
                       : t('editor.noStepType')}
                 </span>
                 <span style={{ flex: 1 }} />
+                {steps.length > 1 && (
+                  <>
+                    <button
+                      className="vs-action-step-up"
+                      style={buttonStyle}
+                      disabled={i === 0}
+                      title={t('editor.moveStepUp')}
+                      aria-label={t('editor.moveStepUp')}
+                      onClick={() => moveStep(i, i - 1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      className="vs-action-step-down"
+                      style={buttonStyle}
+                      disabled={i === steps.length - 1}
+                      title={t('editor.moveStepDown')}
+                      aria-label={t('editor.moveStepDown')}
+                      onClick={() => moveStep(i, i + 1)}
+                    >
+                      ↓
+                    </button>
+                  </>
+                )}
                 <button
                   className="vs-action-remove-step"
                   style={{ ...buttonStyle, color: '#c66' }}

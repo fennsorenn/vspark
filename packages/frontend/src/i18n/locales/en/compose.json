@@ -285,5 +285,9 @@
       "timeout": "OBS did not answer in time.",
       "unreachable": "The vspark server could not be reached."
     }
+  },
+  "sendTo3d": {
+    "done": "Moved “{{name}}” to 3D, into scene “{{scene}}”. Ctrl+Z undoes it.",
+    "show": "Show in 3D"
   }
 }

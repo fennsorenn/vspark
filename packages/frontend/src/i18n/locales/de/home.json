@@ -22,7 +22,8 @@
     "export": "Exportieren…",
     "active": "Aktiv",
     "inactive": "Inaktiv",
-    "activeHint": "Schaltet das Projekt ein oder aus. Ein inaktives Projekt behält seine Daten, aber nichts darin läuft."
+    "activeHint": "Schaltet das Projekt ein oder aus. Ein inaktives Projekt behält seine Daten, aber nichts darin läuft.",
+    "rename": "Umbenennen…"
   },
   "confirm": {
     "delete": "Projekt „{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden."
@@ -80,5 +81,10 @@
     "fillLight": "Fülllicht",
     "output": "{{scene}} – Ausgabe",
     "cameraView": "Kameraansicht"
+  },
+  "edit": {
+    "name": "Projektname",
+    "description": "Projektbeschreibung",
+    "save": "Speichern"
   }
 }

@@ -132,3 +132,122 @@ describe('the property box of Set Object Property', () => {
     expect(card({ targetId: 'L1' }, ['targetId'])).toContain('text.content');
   });
 });
+
+describe('the minimum rank of Chat Rank', () => {
+  const card = (config: Record<string, unknown>) => {
+    const data = {
+      nodeId: 'n',
+      graphId: 'g',
+      kind: 'chat_rank',
+      missing: false,
+      display: { label: 'Chat Rank', tags: [], color: '#333' },
+      inputPorts: [
+        {
+          name: 'minRank',
+          typeTag: 'String',
+          transport: 'value',
+          resolved: { kind: 'value', of: 'String' },
+        },
+      ],
+      outputPorts: [],
+      connectedInputPorts: [],
+      readonly: false,
+      lastExecutedAt: null,
+      portValues: {},
+      config,
+    } as unknown as SignalNodeData;
+    const { container } = renderWithProviders(
+      <ReactFlowProvider>
+        <SignalNodeCard {...({ id: 'n', data, selected: false } as never)} />
+      </ReactFlowProvider>
+    );
+    return container.querySelector<HTMLSelectElement>('.vs-graph-chat-rank')!;
+  };
+
+  it('is a dropdown of the ranks; empty means everyone', () => {
+    const select = card({});
+    expect(select.value).toBe('everyone');
+    expect([...select.options].map((o) => o.value)).toEqual([
+      'everyone',
+      'sub',
+      'vip',
+      'mod',
+      'broadcaster',
+    ]);
+  });
+
+  it('keeps a typo visible and marks it unknown', () => {
+    const select = card({ minRank: 'Mods' });
+    expect(select.value).toBe('mods');
+    expect(select.options[0]!.textContent).toMatch(/Unknown rank/);
+  });
+
+  it('picking a rank writes it', () => {
+    const seen: unknown[] = [];
+    const on = (e: Event) =>
+      seen.push((e as CustomEvent).detail);
+    window.addEventListener('vspark:project-graph-literal', on);
+    const select = card({ minRank: 'sub' });
+    fireEvent.change(select, { target: { value: 'mod' } });
+    window.removeEventListener('vspark:project-graph-literal', on);
+    expect(seen).toEqual([
+      { graphId: 'g', nodeId: 'n', portName: 'minRank', value: 'mod' },
+    ]);
+  });
+});
+
+describe('the System Hotkey card', () => {
+  const port = (name: string, typeTag: string) => ({
+    name,
+    typeTag,
+    transport: 'value',
+    resolved: { kind: 'value', of: typeTag },
+  });
+  it('records the combo with the shortcut recorder', () => {
+    const data = {
+      nodeId: 'n',
+      graphId: 'g',
+      kind: 'system_hotkey',
+      missing: false,
+      display: { label: 'System Hotkey', tags: [], color: '#333' },
+      inputPorts: [
+        port('key', 'String'),
+        port('ctrl', 'Bool'),
+        port('shift', 'Bool'),
+        port('alt', 'Bool'),
+        port('meta', 'Bool'),
+      ],
+      outputPorts: [],
+      connectedInputPorts: [],
+      readonly: false,
+      lastExecutedAt: null,
+      portValues: {},
+      config: { key: 'F8', ctrl: false },
+    } as unknown as SignalNodeData;
+    const { container } = renderWithProviders(
+      <ReactFlowProvider>
+        <SignalNodeCard {...({ id: 'n', data, selected: false } as never)} />
+      </ReactFlowProvider>
+    );
+    const button = container.querySelector<HTMLButtonElement>(
+      '.vs-graph-hotkey-record'
+    )!;
+    expect(button.textContent).toBe('F8');
+    const seen: Record<string, unknown> = {};
+    const on = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      seen[d.portName] = d.value;
+    };
+    window.addEventListener('vspark:project-graph-literal', on);
+    fireEvent.click(button);
+    fireEvent.keyDown(window, { code: 'KeyA', ctrlKey: true, shiftKey: true });
+    window.removeEventListener('vspark:project-graph-literal', on);
+    expect(seen).toEqual({
+      key: 'A',
+      ctrl: true,
+      shift: true,
+      alt: false,
+      meta: false,
+    });
+  });
+});

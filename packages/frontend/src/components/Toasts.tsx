@@ -112,6 +112,27 @@ function ToastCard({ toast }: { toast: Toast }) {
           </div>
         )}
       </div>
+      {toast.action && (
+        <button
+          className="vs-toast-action"
+          onClick={() => {
+            toast.action!.run();
+            dismiss(toast.id);
+          }}
+          style={{
+            background: 'none',
+            border: '1px solid #4b5563',
+            borderRadius: 4,
+            color: '#93c5fd',
+            cursor: 'pointer',
+            padding: '1px 8px',
+            fontSize: 12,
+            flexShrink: 0,
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         className="vs-toast-dismiss"
         title={t('toast.dismiss')}

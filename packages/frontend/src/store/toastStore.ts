@@ -30,11 +30,20 @@ export interface Toast {
   detail?: string;
   /** Stays until dismissed by hand (no timer). */
   sticky?: boolean;
+  /** An optional button on the toast (already-translated label); clicking it
+   *  runs `run` and dismisses the toast. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 export interface ToastOptions {
   detail?: string;
   sticky?: boolean;
+  action?: ToastAction;
 }
 
 /** How long a toast lives. Errors linger: they carry a reason the user may need
@@ -79,6 +88,7 @@ export const useToastStore = create<ToastState>((set, get) => ({
     const toast: Toast = { id, kind, message };
     if (opts?.detail) toast.detail = opts.detail;
     if (opts?.sticky) toast.sticky = true;
+    if (opts?.action) toast.action = opts.action;
     set((s) => {
       const next = [...s.toasts, toast];
       for (const old of next.slice(0, -MAX)) clearTimer(old.id);

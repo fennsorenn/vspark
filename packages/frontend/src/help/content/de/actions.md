@@ -85,9 +85,8 @@ Die Einstellungen einer Aktion haben drei Teile:
   dort weder Rang noch Abklingzeit pro Zuschauer.
 - **Schritte**: was die Aktion tut. **Schritt hinzufügen** schaltet den Bereich
   unten auf *Schritte*; **Schritt hinzufügen** auf einer Karte hängt ihn am Ende
-  an. **Entfernen** löscht einen — um einen Schritt zu tauschen, füge den neuen
-  hinzu und entferne den alten. Bei mehreren
-  Schritten wählst du, wie sie laufen:
+  an. **↑** und **↓** verschieben einen Schritt nach vorn oder hinten,
+  **Entfernen** löscht einen. Bei mehreren Schritten wählst du, wie sie laufen:
   - *Alle der Reihe nach* — jeder Lauf führt jeden Schritt aus.
   - *Einer pro Lauf, abwechselnd* — jeder Lauf führt den nächsten Schritt aus,
     danach geht es von vorne los. Zwei Schritte ergeben einen Ein/Aus-Schalter.

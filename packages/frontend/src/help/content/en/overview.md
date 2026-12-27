@@ -56,6 +56,12 @@ every object has (for example **Materials**) are remembered once for all
 objects; tree branches, material slots and bones each for themselves. A
 different browser or computer starts with its own.
 
+## Renaming a project {#rename}
+
+Click **Rename…** on a project's card on the start page to change its name and
+description. Press **Enter** or click **Save** to keep the change, **Escape** or
+**Cancel** to leave it as it was.
+
 ## Active and inactive projects {#active}
 
 Each project on the start page has an **Active** switch. Any number of projects

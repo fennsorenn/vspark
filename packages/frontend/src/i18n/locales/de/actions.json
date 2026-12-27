@@ -50,7 +50,9 @@
     "expressionHint": "Eine Zahl oder eine Rechnung, z. B. ${message} - 1",
     "placeholderUnknown": "In diesem Text nicht verfügbar: {{list}}",
     "changeTriggerTip": "Zeigt die Auslöser im Bereich unten – „Als Auslöser“ ersetzt diesen",
-    "addStepTip": "Zeigt die Schritte im Bereich unten – „Schritt hinzufügen“ fügt dieser Aktion einen hinzu"
+    "addStepTip": "Zeigt die Schritte im Bereich unten – „Schritt hinzufügen“ fügt dieser Aktion einen hinzu",
+    "moveStepUp": "Schritt nach oben (läuft früher)",
+    "moveStepDown": "Schritt nach unten (läuft später)"
   },
   "badge": {
     "modified": "Geändert",
@@ -418,5 +420,6 @@
     "confirmOne": "„{{name}}“ löschen?",
     "confirmMany": "{{count}} Aktionen löschen?",
     "confirmLabel": "Löschen"
-  }
+  },
+  "rankUnknown": "Unbekannter Rang „{{value}}“ (lässt niemanden durch)"
 }

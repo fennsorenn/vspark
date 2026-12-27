@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { DocViewer } from '../help/DocViewer';
 import { listDocTopics } from '../help/docs';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
@@ -23,9 +24,7 @@ export function DocsPage() {
   );
 
   // Keep the document title in sync for a nicer popped-out tab.
-  useEffect(() => {
-    document.title = `${t('window.title')} — vspark`;
-  }, [t]);
+  useDocumentTitle(t('window.title'));
 
   const onNavigate = useCallback(
     (tgt: string, tgtAnchor?: string | null) => {
@@ -35,6 +34,18 @@ export function DocsPage() {
     },
     [navigate]
   );
+
+  // Opened from the app (the help window's pop-out): go back to that window
+  // and close this one, instead of loading a second vspark in here.
+  const backToApp = () => {
+    const opener = window.opener as Window | null;
+    if (opener && !opener.closed) {
+      opener.focus();
+      window.close();
+      return;
+    }
+    navigate('/');
+  };
 
   return (
     <div
@@ -62,7 +73,8 @@ export function DocsPage() {
         <strong style={{ color: '#e8e8e8' }}>{t('window.title')}</strong>
         <span style={{ color: '#444' }}>|</span>
         <button
-          onClick={() => navigate('/')}
+          className="vs-docs-back"
+          onClick={backToApp}
           style={{
             background: 'none',
             border: 'none',

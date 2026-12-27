@@ -15,6 +15,7 @@ import {
   createProject,
   deleteProject,
   setProjectActive,
+  updateProject,
   type ProjectDoc,
 } from '../src/mesh/projects';
 
@@ -176,5 +177,41 @@ describe('InactiveProjectBanner', () => {
     expect(screen.queryByRole('status')).toBeNull();
     act(() => setProjectActive('p2', false));
     expect(screen.getByRole('status')).toBeTruthy();
+  });
+});
+
+describe('renaming a project', () => {
+  it('updateProject changes name and description, off the undo stack', () => {
+    seed({ id: 'r1', name: 'Old', description: 'a' });
+    updateProject('r1', { name: '  New  ', description: 'b' });
+    expect(projects().get('r1')).toMatchObject({
+      name: 'New',
+      description: 'b',
+    });
+    updateProject('r1', { name: '   ' });
+    expect(projects().get('r1')?.name).toBe('New');
+    expect(testPeer().undo()).toBe(false);
+  });
+
+  it('Rename… on the card edits name and description', async () => {
+    seed({ id: 'r2', name: 'Typo', description: 'old desc' });
+    renderWithProviders(
+      <DialogProvider>
+        <Home />
+      </DialogProvider>
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Rename…' }));
+    const name = screen.getByLabelText('Project name');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Fixed');
+    const desc = screen.getByLabelText('Project description');
+    await userEvent.clear(desc);
+    await userEvent.type(desc, 'new desc');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(projects().get('r2')).toMatchObject({
+      name: 'Fixed',
+      description: 'new desc',
+    });
+    expect(screen.queryByLabelText('Project name')).toBeNull();
   });
 });

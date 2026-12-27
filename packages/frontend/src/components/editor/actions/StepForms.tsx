@@ -210,6 +210,8 @@ function SendTriggerStep({ settings, trigger, onSetting }: StepFormProps) {
             }
           />
           <button
+            aria-label={t('common:actions.remove')}
+            title={t('common:actions.remove')}
             type="button"
             className="vs-action-payload-remove"
             style={{ ...buttonStyle, color: '#c66' }}

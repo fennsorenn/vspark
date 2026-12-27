@@ -37,19 +37,23 @@ Vorlage zu speichern.
 
 ## Eine Vorlage zum Projekt hinzufügen {#using}
 
-Um eine Vorlage in die Szene einzufügen, klicke auf **Verwenden** in der
-entsprechenden Kachel der Bibliothek. vspark platziert sie:
+Um eine Vorlage in die Szene einzufügen, klicke auf **Einsetzen** in der
+entsprechenden Kachel der Bibliothek. Der Knopf bleibt ausgegraut, bis eine
+passende Szene geöffnet ist (eine 3D-Szene für Szene-Knoten-Vorlagen, eine
+Compose-Szene für Compose-Vorlagen). vspark platziert sie:
 
 - als neuen Knoten unterhalb des aktuell gewählten Knotens, wenn es sich um
   eine **Szene-Knoten**-Vorlage handelt.
 - als neue Ebene unterhalb der aktuell gewählten Ebene, wenn es sich um eine
   **Compose**-Vorlage handelt.
 
-Integrierte Vorlagen funktionieren genauso — klicke einfach auf **Verwenden**.
+Integrierte Vorlagen funktionieren genauso — klicke einfach auf **Einsetzen**.
 
-Du kannst außerdem eine `.json`-Datei **importieren**, die aus einem anderen
-vspark-Projekt exportiert wurde, oder eine in die Zwischenablage kopierte
-Vorlage **einfügen**.
+Mit **Aus Datei einfügen…** holst du außerdem den Inhalt einer `.json`-Datei,
+die aus einem anderen vspark-Projekt exportiert wurde, und mit **Einfügen**
+eine in die Zwischenablage kopierte Vorlage. Beides setzt die Objekte direkt
+in die aktuelle Szene; eine Kachel in der Bibliothek entsteht dabei nicht —
+um sie zu behalten, wähle das Eingefügte aus und klicke auf **Speichern**.
 
 ## Vorlagen in Themes {#themes}
 
@@ -68,7 +72,8 @@ einen Bereich. **Strg+A** wählt alle aus, **Esc** hebt die Auswahl auf.
 
 Ein Rechtsklick auf eine ausgewählte Kachel bietet Aktionen für alle:
 
-- **Verwenden** fügt jede ausgewählte Vorlage ein, eine nach der anderen.
+- **… Vorlagen einsetzen** fügt jede ausgewählte Vorlage ein, eine nach der
+  anderen.
 - **Exportieren** lädt jede als eigene `.json`-Datei herunter.
 - **Zu Theme hinzufügen** kopiert die ausgewählten Projekt-Vorlagen in ein
   Theme.

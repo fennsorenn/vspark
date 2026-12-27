@@ -51,6 +51,7 @@ wire **else** into a second **Set Expression** with weight `0`.
 An **automation** is a single logic setup: a canvas of connected nodes that does
 one job. You can have several automations, each handling a different scenario.
 Automations can belong to the whole project, to one scene node, or to a layer.
+To rename one, right-click it and choose **Rename…**.
 
 ### Several graphs at once {#select-several}
 
@@ -118,9 +119,10 @@ on the computer running vspark — even when vspark is in the background and
 another app is focused. It's perfect for hands-free moments while you stream:
 hit a key to play an animation, swap an expression, or show an overlay.
 
-Set the **key** (its name, e.g. `F8`, `A`, or `SPACE`) and tick any of the
-modifier boxes — **ctrl**, **shift**, **alt**, **meta** (the Windows/Command
-key) — to require them. The match is exact: a `Ctrl + S` hotkey won't fire on
+Click **Set shortcut…** on the node and press the keys you want, for example
+`Ctrl + F8` (**Escape** cancels). The modifier boxes — **ctrl**, **shift**,
+**alt**, **meta** (the Windows/Command key) — follow what you pressed; you can
+also tick or untick them by hand. The match is exact: a `Ctrl + S` hotkey won't fire on
 `Ctrl + Shift + S`. Wire the node's event output into an action to react.
 
 Because it watches the keyboard system-wide, this only works when the server
@@ -136,9 +138,10 @@ say:
 - **If / Else** passes an event on to its **then** output when its condition is
   true, and to **else** otherwise. Wire any yes/no value into the condition.
 - **Equals** tells you whether two values are the same (text is case-sensitive).
-- **Chat Rank** checks whether a chatter is at least a subscriber, moderator or
-  the broadcaster — wire in the matching outputs of a chat trigger and pick the
-  minimum rank (`everyone`, `sub`, `mod`, `broadcaster`).
+- **Chat Rank** checks whether a chatter is at least a subscriber, VIP,
+  moderator or the broadcaster — wire in the matching outputs of a chat trigger
+  and pick the minimum rank from its list (if you wire text into it instead,
+  use `everyone`, `sub`, `vip`, `mod` or `broadcaster`).
 - **Regex Match** checks text against a pattern and pulls pieces out of it. Name
   a part of the pattern, like `(?<user>\w+)`, and it gets its own output, so a
   command such as `!so bob` can hand `bob` to the next node.

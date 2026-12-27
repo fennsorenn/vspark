@@ -22,7 +22,8 @@
     "export": "Export…",
     "active": "Active",
     "inactive": "Inactive",
-    "activeHint": "Switch the project on or off. An inactive project keeps its data, but nothing in it runs."
+    "activeHint": "Switch the project on or off. An inactive project keeps its data, but nothing in it runs.",
+    "rename": "Rename…"
   },
   "confirm": {
     "delete": "Delete project \"{{name}}\"? This cannot be undone."
@@ -80,5 +81,10 @@
     "fillLight": "Fill Light",
     "output": "{{scene}} Output",
     "cameraView": "Camera View"
+  },
+  "edit": {
+    "name": "Project name",
+    "description": "Project description",
+    "save": "Save"
   }
 }

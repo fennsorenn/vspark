@@ -21,6 +21,9 @@ import { useSoundCues } from '../mesh/soundCues';
 import { useComposeLayers } from '../mesh/compose';
 import { useWithSpawns } from '../mesh/spawns';
 import { useSceneNodes } from '../mesh/nodes';
+import { useProjectDoc } from '../mesh/projects';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useTranslation } from 'react-i18next';
 import { useWsSync } from '../hooks/useWsSync';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
 import type { ComposeLayerRecord } from '../api/client';
@@ -166,6 +169,9 @@ export function AudioPage() {
   useAudioOutput(projectId, 'audio', null);
   const { media, cues } = useEditorStore((s) => s.outputAudio);
   useSoundCues(projectId, cues);
+  const { t } = useTranslation('common');
+  const projectName = useProjectDoc(projectId)?.name;
+  useDocumentTitle(t('titles.audio'), projectName);
 
   useEffect(() => {
     // Nothing to see: transparent in OBS and in the output window.

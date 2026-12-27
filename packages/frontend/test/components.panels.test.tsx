@@ -160,9 +160,10 @@ vi.mock('../src/components/editor/dnd', () => ({
 
 // DialogProvider hooks — SceneGraph calls useConfirm / usePrompt / useChoose
 const confirmMock = vi.hoisted(() => vi.fn().mockResolvedValue(false));
+const promptMock = vi.hoisted(() => vi.fn());
 vi.mock('../src/components/DialogProvider', () => ({
   useConfirm: () => confirmMock,
-  usePrompt: () => vi.fn().mockResolvedValue(''),
+  usePrompt: () => promptMock,
   useChoose: () => vi.fn().mockResolvedValue(null),
   DialogProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
@@ -288,6 +289,7 @@ function makeNode(overrides: Partial<StageObject> = {}): StageObject {
 }
 
 beforeEach(() => {
+  promptMock.mockReset().mockResolvedValue('');
   seedEditor(INITIAL_STATE);
 });
 
@@ -323,6 +325,27 @@ describe('SceneGraph', () => {
     });
     const { container } = renderWithProviders(<SceneGraph />);
     expect(container.textContent).toContain('Main Scene');
+  });
+
+  it('renames a scene from its right-click menu', async () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'New Scene' })],
+      activeSceneId: 'scene-1',
+    });
+    promptMock.mockResolvedValueOnce('Studio');
+    renderWithProviders(<SceneGraph />);
+    fireEvent.contextMenu(screen.getByText('New Scene'));
+    fireEvent.click(document.querySelector('.vs-scene-rename')!);
+    await waitFor(() =>
+      expect(
+        docsOf<{ id: string; name: string }>('scene_node').find(
+          (d) => d.id === 'scene-1'
+        )?.name
+      ).toBe('Studio')
+    );
+    expect(promptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultValue: 'New Scene' })
+    );
   });
 
   it('renders multiple seeded scenes', () => {

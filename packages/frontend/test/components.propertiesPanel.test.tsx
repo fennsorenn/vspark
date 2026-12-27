@@ -86,6 +86,42 @@ beforeEach(() => {
   seed({});
 });
 
+describe('PropertiesPanel — scene settings', () => {
+  it('renames the selected scene from its Name field', () => {
+    seed({
+      projectId: 'proj-1',
+      sceneSelected: true,
+      activeSceneId: 'scene-1',
+      scenes: [{ id: 'scene-1', name: 'New Scene' }],
+    });
+    renderWithProviders(<PropertiesPanel />);
+    const input = screen.getByLabelText(tp('scene.name')) as HTMLInputElement;
+    expect(input.value).toBe('New Scene');
+    fireEvent.change(input, { target: { value: '  Stage A ' } });
+    fireEvent.blur(input);
+    expect(
+      docsOf<{ id: string; name: string }>('scene_node').find(
+        (d) => d.id === 'scene-1'
+      )?.name
+    ).toBe('Stage A');
+  });
+
+  it('puts the old name back when the field is emptied', () => {
+    seed({
+      projectId: 'proj-1',
+      sceneSelected: true,
+      activeSceneId: 'scene-1',
+      scenes: [{ id: 'scene-1', name: 'Keep' }],
+    });
+    renderWithProviders(<PropertiesPanel />);
+    const input = screen.getByLabelText(tp('scene.name')) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('Keep');
+    expect(docsOf<{ name: string }>('scene_node')[0].name).toBe('Keep');
+  });
+});
+
 describe('PropertiesPanel — selection branches', () => {
   it('shows the graphs-tab empty state when the graphs tab is active', () => {
     seed({ leftTab: 'graphs', activeLogicId: null });

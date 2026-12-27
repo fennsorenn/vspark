@@ -67,6 +67,13 @@ aus. Abschnitte, die jedes Objekt hat (zum Beispiel **Materialien**), merkt er
 sich einmal für alle Objekte; Zweige im Baum, Material-Slots und Knochen jeweils
 für sich. Ein anderer Browser oder Computer fängt mit seinen eigenen an.
 
+## Ein Projekt umbenennen {#rename}
+
+Klicke auf der Startseite in der Karte eines Projekts auf **Umbenennen…**, um
+seinen Namen und seine Beschreibung zu ändern. Mit **Enter** oder **Speichern**
+übernimmst du die Änderung, mit **Escape** oder **Abbrechen** bleibt alles, wie
+es war.
+
 ## Aktive und inaktive Projekte {#active}
 
 Jedes Projekt auf der Startseite hat einen Schalter **Aktiv**. Es können

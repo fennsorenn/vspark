@@ -341,7 +341,8 @@
   "scene": {
     "header": "Scene Settings",
     "broadcastRate": "Broadcast Tick Rate (Hz)",
-    "broadcastHint": "How often the server merges pose + blendshape sources and broadcasts a frame. Default 60. Lower values reduce bandwidth at the cost of smoothness."
+    "broadcastHint": "How often the server merges pose + blendshape sources and broadcasts a frame. Default 60. Lower values reduce bandwidth at the cost of smoothness.",
+    "name": "Name"
   },
   "emptyState": {
     "selectNode": "Select a node to edit its properties.",

@@ -8,8 +8,9 @@
     "copyTitle": "Auswahl in Zwischenablage kopieren",
     "paste": "Einfügen",
     "pasteTitle": "Aus Zwischenablage einfügen",
-    "import": "Importieren",
-    "importTitle": "JSON-Vorlage importieren"
+    "import": "Aus Datei einfügen…",
+    "importTitle": "Die Objekte einer .json-Vorlagendatei in die aktuelle Szene einfügen (speichert sie nicht als Vorlage)",
+    "importFailed": "Diese Datei ist keine vspark-Vorlage, oder sie ließ sich nicht einfügen."
   },
   "groups": {
     "builtin": "Integriert",
@@ -17,14 +18,16 @@
     "theme": "Theme: {{name}}"
   },
   "card": {
-    "useTitle": "In die aktuelle Szene einfügen",
-    "use": "Verwenden",
-    "useCompose": "In die aktuelle Compose-Szene einfügen",
-    "use3d": "In die aktuelle 3D-Szene einfügen",
+    "use": "Einsetzen",
+    "useCompose": "In die aktuelle Compose-Szene einsetzen",
+    "use3d": "In die aktuelle 3D-Szene einsetzen",
     "export": "Exportieren",
     "exportTitle": "Als JSON exportieren",
     "delete": "Löschen",
-    "deleteTitle": "Vorlage löschen"
+    "deleteTitle": "Vorlage löschen",
+    "needCompose": "Öffne zuerst eine Compose-Szene",
+    "need3d": "Öffne zuerst eine 3D-Szene",
+    "useOne": "In die Szene einsetzen"
   },
   "empty": {
     "noPresets": "Noch keine Vorlagen gespeichert.",
@@ -57,7 +60,7 @@
     "emptyTheme": "Vorlagen hierher ziehen, um sie in dieses Theme zu verschieben – mit gedrückter Strg-Taste werden sie kopiert."
   },
   "selection": {
-    "useN": "{{count}} Vorlagen verwenden",
+    "useN": "{{count}} Vorlagen einsetzen",
     "exportN": "{{count}} Vorlagen exportieren",
     "addToTheme": "Zu Theme hinzufügen",
     "addToThemeN": "{{count}} zu einem Theme hinzufügen",

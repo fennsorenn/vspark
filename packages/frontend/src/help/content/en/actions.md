@@ -75,10 +75,9 @@ An action's settings have three parts:
   Only the options the trigger supports are shown: a hotkey has no viewer, so
   it has no rank or per-viewer cooldown.
 - **Steps**: what the action does. **Add step** switches the drawer to
-  *Steps*; click **Add step** on a card to add it at the end. **Remove** deletes
-  one — to swap a step, add the new one and remove the old. With more than one
-  step you choose how
-  they run:
+  *Steps*; click **Add step** on a card to add it at the end. **↑** and **↓**
+  move a step earlier or later, **Remove** deletes one. With more than one step
+  you choose how they run:
   - *Run all, in order* — every run does every step.
   - *One per run, in turn* — each run does the next step, then starts over.
     Two steps make an on/off toggle.
