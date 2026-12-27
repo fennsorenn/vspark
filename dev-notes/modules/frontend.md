@@ -620,6 +620,21 @@ State lives in a **standalone** `store/assistantStore.ts` (Zustand, mirroring `h
 
 Help: `overview.md` `{#keyboard}`, `compose.md` `{#layer-keys}` (en/de). Tests: `components.contextMenu.test.tsx`, `hooks.test.ts`, `keys.test.ts`, `numericInputs.keys.test.tsx`, `draftInputs.test.tsx`, `signal.inlineFields.test.tsx`, `lookChooser.test.tsx`, `composeKeys.test.ts`.
 
+## In-place rename
+
+Logic graph, scene and Home project card names (and the project description) are edited where they are shown, not in a prompt dialog (branch `feature/ux-inline-rename`, 2026-12-27; decisions in [ARCHITECTURE.md](../ARCHITECTURE.md)).
+
+- **`components/EditableName.tsx`** — the shared field. Shows the text until `editing` is true, then an input (a textarea with `multiline`) with the text selected. Enter or blur saves the trimmed value; an empty or unchanged value saves nothing, except that a `multiline` field may be emptied. Escape cancels. In the textarea Enter adds a line and Ctrl+Enter saves. Its `keydown` calls `stopPropagation`, so editor shortcuts and the window-level Escape stack do not see keys typed into it.
+- **`store/renameStore.ts`** — a zustand store holding the key of the name being edited (`renameKey.logic(id)`, `renameKey.scene(id)`). `startRename(key)` lets a context menu or F2 start editing a row from outside it.
+- **`components/editor/RowNames.tsx`** — `LogicRowName` and `SceneRowName` wrap `EditableName` for tree rows. A single plain click (`detail === 1`, no Ctrl / Shift) on the name of the *open* row starts editing and stops the row's own click (so the open logic graph does not toggle closed). "Open" means the graph shown in the canvas, or the scene that is both active and selected (first click selects, second renames). Used in `SceneGraph`'s project and scoped logic lists, `LogicSection` and the scene rows. Action-graph rows show the action's name and are not renamable there.
+- **Menus** — the logic row menu (`useLogicSelection`) and the scene menu Rename… call `startRename` and show F2 as their shortcut hint (`common:shortcuts.rename`).
+- **F2** — `pages/Editor.tsx` keydown: F2 without modifiers renames the open logic graph on the Logic tab, or the selected scene on the Stage tab.
+- **Home card** — name and description are `EditableName`s (description `multiline`; "Add a description" when empty); the card's Rename… starts the name edit. See [projects.md](projects.md#frontend).
+
+**Extending:** to make another row's name renamable, add a `renameKey` kind, render the name through `EditableName` (or a `RowNames`-style wrapper that decides when a click starts editing), and call `startRename` from its menu and, if wanted, the F2 handler.
+
+i18n: `sceneGraph` `logic.nameLabel` / `logic.renameHint`, `scenes.nameLabel` / `scenes.renameHint`; home `edit.nameHint` / `edit.descriptionHint` / `edit.addDescription`; common `shortcuts.rename` (removed: `logic.promptRename`, `scenes.promptRename`, home `edit.save`). Help: `logic.md`, `scene.md`, `overview.md` `{#rename}` and `{#keyboard}` (en/de). Tests: `editableName.test.tsx`, `logicRename.test.tsx`, `components.panels` (scene rename), `projects.activation` (Home card); e2e `cov-inline-rename.spec.ts`.
+
 ## VRM loading
 
 VRM files are loaded in Viewport using `@pixiv/three-vrm` with a GLTF loader plugin. On load, bone and expression names are extracted and written into the store (`vrmBonesByNode`, `vrmExpressionsByNode`). The `vrm/skeleton.ts` backend module mirrors this extraction server-side for use by `arm_ik_calibration`.
