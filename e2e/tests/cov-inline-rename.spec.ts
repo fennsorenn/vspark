@@ -92,7 +92,12 @@ test('cov-inline-rename: the Home card edits name and description in place', asy
   const name = `Card ${Date.now()}`;
   const { projectId } = await seedProjectScene(request, { projectName: name });
   await page.goto('/');
-  const card = page.locator('.vs-project-card', { hasText: name });
+  // Pin the card by position: while its name is a field, the card no longer
+  // contains the name as text.
+  const cards = page.locator('.vs-project-card');
+  await expect(cards.filter({ hasText: name })).toHaveCount(1);
+  const texts = await cards.allTextContents();
+  const card = cards.nth(texts.findIndex((t) => t.includes(name)));
   await card.locator('.vs-project-name').click();
   const field = card.locator('.vs-project-edit-name');
   await field.fill(`${name} renamed`);
