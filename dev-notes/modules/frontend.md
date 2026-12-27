@@ -288,15 +288,31 @@ hidden (those lists live in the trees); composite settings stay.
   - Tests: `components.propertiesPanel.test.tsx` (transform with an outside change
     mid-edit, VMC mapper switch, VMC host, lipsync sensitivity), `nodeWrites.test.tsx`
     (projected nested patch).
-  - **Open, not yet raised with the user** (left unchanged): the VMC / iFM panels write
-    a default `nodeConfig` when they open; ManualCalibration `resetBone` goes through a
-    merge-patch and so likely never deletes the bone (not verified); lower-risk
-    whole-object writes from the audit — Live2D `saveLc` writes all components,
-    compose-canvas drags rewrite all components, components written whole with defaults
-    (billboard / video / audio / text / feed / particle / PoseFilter), other behavior
-    panels' whole-config saves, `ComposeLayerProperties` config spreads.
-- Known limitation (inferred by the implementing agent): if the representative lacks a
-  component object that its peers have, a path write copies the whole object to them.
+  - **Open, not yet raised with the user** (left unchanged): ManualCalibration
+    `resetBone` goes through a merge-patch and so likely never deletes the bone (not
+    verified).
+- **Follow-ups to the shadow-copy fixes (WIP on `bugfix/whole-object-writes`, based on
+  `dev` a5209837, 2026-12-27).**
+  - VMC / iFacialMocap default mapper settings (WIP): the default `config.nodeConfig`
+    moves into the behavior kinds' `defaultConfig`, so a new receiver gets it in the
+    same undo step as adding it. The panel's write on open stays as a fallback for
+    receivers without a mapping; it now skips undo (`undo: false`) and also fires when
+    the mapping goes missing while the panel is open. Reason for the creation defaults:
+    mesh guarded undo compares the whole doc, so an `undo: false` write right after
+    creation would make Ctrl+Z on "add behavior" a silent no-op.
+    **Decided** (user, 2026-12-27): the panel keeps writing the default mapping when it
+    is missing, so the mapping is explicit, and that write is not an undo step.
+  - Lower-risk whole-object writes (WIP; the user asked to test them and fix the
+    problematic ones): Live2D `saveLc` writes all components, compose-canvas drags
+    rewrite all components, components written whole with defaults (billboard / video /
+    audio / text / feed / particle / PoseFilter), other behavior panels' whole-config
+    saves, `ComposeLayerProperties` config spreads, `EffectPanel`, `TrackingMix`,
+    `SignalGraphCanvas`, `VisibilitySection`, `MaterialRow` reset.
+  - Multi-edit edge cases (WIP, same request): a mixed field set to the
+    representative's value is not copied to the other selected items; if the
+    representative lacks a component object that its peers have, a path write copies
+    the whole object to them (first noted as a known limitation, inferred by the
+    implementing agent).
 
 i18n: `common:selection.{count,help,position,rotation,scale,size,kinds,pickKind,editingKind}`,
 `misc:{mixed,mixedTitle}`, `kinds` gained `node.light` / `node.audio` / `node.live2d`;
