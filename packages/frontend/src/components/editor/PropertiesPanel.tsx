@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import {
   commitBehaviorPatch,
   commitBehaviorPath,
+  fillBehaviorPath,
   previewBehaviorPath,
 } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,13 @@ import {
   getBuiltinParticleTextures,
   builtinParticleTextureUrl,
 } from '../../particleTextures';
-import { ARKIT_TO_FCL, ARKIT_TO_VRM, ARKIT_SHAPES } from '@vspark/shared/arkit';
+import {
+  ARKIT_TO_FCL,
+  ARKIT_TO_VRM,
+  ARKIT_SHAPES,
+  ARKIT_MAPPER_DEFAULTS,
+  defaultArkitNodeConfig,
+} from '@vspark/shared/arkit';
 import {
   DEFAULT_OVERLAP_EMOTIONS,
   DEFAULT_SHIFT_PATTERNS,
@@ -1878,22 +1885,42 @@ const MAPPER_NODES: {
   {
     id: 'arkit_fcl_cfg',
     label: 'VRoid Blendshapes',
-    defaultEnabled: true,
+    defaultEnabled: ARKIT_MAPPER_DEFAULTS.arkit_fcl_cfg.enabled,
     builtinMapping: ARKIT_TO_FCL as Record<string, [string, number][]>,
   },
   {
     id: 'arkit_expr_cfg',
     label: 'VRM Expressions',
-    defaultEnabled: false,
+    defaultEnabled: ARKIT_MAPPER_DEFAULTS.arkit_expr_cfg.enabled,
     builtinMapping: ARKIT_TO_VRM as Record<string, [string, number][]>,
   },
   {
     id: 'arkit_pass_cfg',
     label: 'Passthrough (ARKit)',
-    defaultEnabled: false,
+    defaultEnabled: ARKIT_MAPPER_DEFAULTS.arkit_pass_cfg.enabled,
     builtinMapping: null,
   },
 ];
+
+/** Keeps a receiver's mapper switches stored explicitly: writes the defaults
+ *  when `config.nodeConfig` is missing, on open or later while the panel is
+ *  open. New receivers get them at creation (the kind's `defaultConfig`), so
+ *  this only fills in older receivers or a mapping removed from outside.
+ *  **Decided (user, 2026-12-27):** this fill-in is not an undo step. */
+function useMapperDefaults(
+  behaviorId: string,
+  nodeConfig: StoredNodeConfig | undefined
+): void {
+  const missing = !nodeConfig;
+  useEffect(() => {
+    if (missing)
+      fillBehaviorPath(
+        behaviorId,
+        'config.nodeConfig',
+        defaultArkitNodeConfig()
+      );
+  }, [behaviorId, missing]);
+}
 
 function MapperSection({
   fold,
@@ -2263,19 +2290,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
 
   const mapperConfigs = mapperConfigsOf(cfg.nodeConfig);
 
-  useEffect(() => {
-    // Persist defaults immediately if nodeConfig is absent so the stored config
-    // is always explicit rather than relying on implicit fallbacks.
-    if (!cfg.nodeConfig) {
-      const defaultNodeConfig = Object.fromEntries(
-        MAPPER_NODES.map(({ id, defaultEnabled }) => [
-          id,
-          { enabled: defaultEnabled, mapping: null },
-        ])
-      );
-      save({ nodeConfig: defaultNodeConfig });
-    }
-  }, [comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMapperDefaults(comp.id, cfg.nodeConfig);
 
   useEffect(() => {
     api
@@ -3149,19 +3164,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
   const [localIps, setLocalIps] = useState<string[]>([]);
   const mapperConfigs = mapperConfigsOf(cfg.nodeConfig);
 
-  useEffect(() => {
-    // Persist mapper defaults immediately so the stored config is always
-    // explicit rather than relying on implicit fallbacks (mirrors the VMC panel).
-    if (!cfg.nodeConfig) {
-      const defaultNodeConfig = Object.fromEntries(
-        MAPPER_NODES.map(({ id, defaultEnabled }) => [
-          id,
-          { enabled: defaultEnabled, mapping: null },
-        ])
-      );
-      save({ nodeConfig: defaultNodeConfig });
-    }
-  }, [comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useMapperDefaults(comp.id, cfg.nodeConfig);
 
   useEffect(() => {
     api

@@ -114,3 +114,23 @@ export const ARKIT_TO_FCL: ArkitMapping = {
   cheekSquintLeft: [['Fcl_EYE_Joy_L', 0.3]],
   cheekSquintRight: [['Fcl_EYE_Joy_R', 0.3]],
 };
+
+/** The ARKit mapper switches a VMC or iFacialMocap receiver stores under
+ *  `config.nodeConfig`, keyed by the settings-node id prefix the receiver
+ *  graphs read (`nodeConfig.<id>.enabled` / `.mapping`). A `null` mapping
+ *  means the built-in table. These match the graphs' `defaultValue`s. */
+export const ARKIT_MAPPER_DEFAULTS = {
+  arkit_fcl_cfg: { enabled: true, mapping: null },
+  arkit_expr_cfg: { enabled: false, mapping: null },
+  arkit_pass_cfg: { enabled: false, mapping: null },
+} as const;
+
+/** A fresh copy of {@link ARKIT_MAPPER_DEFAULTS}, safe to store and edit. */
+export function defaultArkitNodeConfig(): Record<
+  string,
+  { enabled: boolean; mapping: ArkitMapping | null }
+> {
+  return Object.fromEntries(
+    Object.entries(ARKIT_MAPPER_DEFAULTS).map(([id, v]) => [id, { ...v }])
+  );
+}

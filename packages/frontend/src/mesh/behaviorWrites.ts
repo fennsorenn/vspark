@@ -19,6 +19,19 @@ export const commitBehaviorPath = (
   value: unknown
 ): void => void setField(RTYPE, id, path, value);
 
+/** A field the editor fills in by itself (a stored default), not a user edit:
+ *  replicated and saved, but kept off the undo stack.
+ *
+ *  Mesh undo is guarded on the whole document, so a write like this makes the
+ *  user's earlier undo entries on the same behavior refuse to apply. Use it
+ *  only where that cannot hit a fresh entry (see the receivers' mapper
+ *  defaults in PropertiesPanel). */
+export const fillBehaviorPath = (
+  id: string,
+  path: string,
+  value: unknown
+): void => void setField(RTYPE, id, path, value, { undo: false });
+
 /** An in-flight value (a drag), on the preview channel: shown, not saved. */
 export const previewBehaviorPath = (
   id: string,

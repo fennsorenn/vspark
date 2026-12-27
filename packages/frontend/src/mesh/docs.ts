@@ -48,16 +48,18 @@ export function committedDoc<T extends object>(
   return handles.peer.store().get<T>(rtype, id);
 }
 
-/** Edit one field (a dotted path) — one undo step. */
+/** Edit one field (a dotted path) — one undo step, unless `opts.undo` is
+ *  `false`. */
 export function setField(
   rtype: string,
   id: string,
   path: string,
-  value: unknown
+  value: unknown,
+  opts?: { undo?: boolean }
 ): WriteHandle | undefined {
   const col = collectionOf(rtype);
   if (!col.get(id)) return undefined;
-  const h = col.set(id, path, value);
+  const h = opts ? col.set(id, path, value, opts) : col.set(id, path, value);
   watch(h.ack, actionLabel(rtype));
   return h;
 }
