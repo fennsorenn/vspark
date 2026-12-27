@@ -175,9 +175,21 @@ vi.mock('../src/help/HelpButton', () => ({
   HelpButton: () => <span data-testid="mock-help-button" />,
 }));
 
-// ContextMenu
+// ContextMenu — top-level items only, as plain rows with their handles.
 vi.mock('../src/components/editor/ContextMenu', () => ({
-  ContextMenu: () => null,
+  ContextMenu: ({
+    items,
+  }: {
+    items: { kind: string; className?: string; onClick?: () => void }[];
+  }) => (
+    <div>
+      {items.map((it, i) =>
+        it.kind === 'item' ? (
+          <div key={i} className={it.className} onClick={it.onClick} />
+        ) : null
+      )}
+    </div>
+  ),
 }));
 
 // ── AssetManager child mocks ──────────────────────────────────────────────────

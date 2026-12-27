@@ -780,7 +780,10 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
             <SharedByYou />
 
             {/* Pairing (collapsed) */}
-            <Collapsible fold="connections.pairing" title={t('pairingPeer.label')}>
+            <Collapsible
+              fold="connections.pairing"
+              title={t('pairingPeer.label')}
+            >
               <div style={{ ...S.row, marginBottom: 6 }}>
                 <button
                   style={S.btn('primary')}

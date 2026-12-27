@@ -69,7 +69,17 @@ const NS_DECL =
 // `t('key')` / `t("key", { …options })`: group 2 the key, group 3 the options.
 const T_CALL = /\bt\(\s*(['"])((?:(?!\1)[^\\\n])+)\1\s*(,\s*\{[^}]*\})?/g;
 
-function fileNamespaces(text: string): string[] {
+// Modules that are handed `t` by their caller name no namespace themselves;
+// these are the namespaces their callers bind (notify.ts: its doc example).
+const PASSED_T_NAMESPACES: Record<string, string[]> = {
+  'components/editor/composeArrange.ts': ['compose'],
+  'components/editor/signal/connectRefusal.ts': ['signalGraph'],
+  'lib/notify.ts': ['sceneGraph'],
+};
+
+function fileNamespaces(text: string, file: string): string[] {
+  const passed = PASSED_T_NAMESPACES[relative(srcDir, file)];
+  if (passed) return passed;
   const found = new Set<string>();
   for (const m of text.matchAll(NS_DECL)) {
     for (const s of m[1].matchAll(/['"]([\w-]+)['"]/g)) found.add(s[1]);
@@ -92,7 +102,7 @@ function findMisses(): { misses: Miss[]; checked: number } {
   for (const file of sourceFiles(srcDir)) {
     const text = readFileSync(file, 'utf-8');
     if (!/\bt\(/.test(text)) continue;
-    const fileNs = fileNamespaces(text);
+    const fileNs = fileNamespaces(text, file);
     for (const m of text.matchAll(T_CALL)) {
       const raw = m[2];
       const opts = m[3] ?? '';

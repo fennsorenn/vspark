@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DialogProvider } from '../src/components/DialogProvider';
 import { renderWithProviders, screen, fireEvent, i18n } from './helpers/render';
 import { useEditorStore, type StageObject } from '../src/store/editorStore';
 
@@ -877,7 +878,11 @@ describe('PropertiesPanel — kind badge (U51)', () => {
   it('shows a friendly name, not the kind id', () => {
     const node = makeNode({ kind: 'text_troika', name: 'Title' });
     seed({ nodes: [node], selectedNodeId: node.id });
-    const { container } = renderWithProviders(<PropertiesPanel />);
+    const { container } = renderWithProviders(
+      <DialogProvider>
+        <PropertiesPanel />
+      </DialogProvider>
+    );
     expect(screen.getByText('Plain Text')).toBeTruthy();
     expect(container.textContent).not.toContain('text_troika');
   });
