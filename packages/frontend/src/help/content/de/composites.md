@@ -58,7 +58,7 @@ Gruppen: **Text** (Zeichenabstand, Zeilenhöhe, Stärke, Großbuchstaben) und
 **Hintergrund** – eine Fläche hinter dem ganzen Overlay mit Innenabstand,
 Ecken, Rand und Schatten. Unberührt ändern sie nichts.
 
-**Code bearbeiten** macht das Design des Overlays zu eigenem Code
+**Lösen und Code bearbeiten …** macht das Design des Overlays zu eigenem Code
 (**Eigenes**), ausgehend von Template und CSS des Designs. Die Änderungen
 gelten, sobald du aus dem Feld klickst. Seine Werte (Schrift, Farben, …)
 bleiben einstellbar: Es sind CSS-Variablen, die am Overlay gesetzt werden –
@@ -184,6 +184,10 @@ Aktionen, Tastenkürzel und andere Logik ihn steuern können. **Bei null Auslös
 wenn er abläuft, etwa um die Szene zu wechseln oder einen Alert zu zeigen.
 
 Ein laufender Timer läuft nach einem Neustart von vspark weiter.
+
+Solange noch Zeit übrig ist, fragen die Schaltflächen **Neu starten** und
+**Zurücksetzen** vorher nach und zeigen, wie viel verloren ginge: Rückgängig
+holt sie nicht zurück. Die Auslöser wirken sofort.
 
 ### Subathon-Timer {#subathon}
 

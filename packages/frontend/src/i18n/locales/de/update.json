@@ -18,6 +18,10 @@
     "withTotal": "{{pct}} % — {{downloaded}} / {{total}}",
     "downloaded": "{{downloaded}} geladen"
   },
+  "confirm": {
+    "title": "Aktualisieren und vspark neu starten?",
+    "message": "vspark lädt das Update herunter und startet danach von selbst neu. Während des Neustarts verlieren Ausgabeseiten, OBS-Browserquellen und alle, die sie sehen, das Bild, bis vspark wieder läuft. Deine Projekte bleiben erhalten.\n\nAktualisiere besser nicht während eines Livestreams."
+  },
   "actions": {
     "updateNow": "Jetzt aktualisieren",
     "downloadingPct": "Wird geladen {{pct}} %",

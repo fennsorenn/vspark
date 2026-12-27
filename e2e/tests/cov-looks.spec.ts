@@ -193,6 +193,8 @@ test('cov-looks: themes, looks, defaults and removal', async ({
   // ── Deleting an unused look, closing the editor ──
   await page.locator('.vs-looks-look', { hasText: 'Wood' }).click();
   await page.locator('.vs-look-delete').click();
+  // Nothing uses it, so a plain confirm asks first (U116).
+  await page.locator('.vs-dialog-confirm').click();
   await expect(page.locator('.vs-looks-look', { hasText: 'Wood' })).toHaveCount(
     0
   );

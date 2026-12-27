@@ -159,11 +159,13 @@ verfügbar ist, erscheint eine Benachrichtigung in der oberen Leiste. Klicke dar
 oder öffne **Einstellungen → Updates**, um die Änderungen einzusehen und das
 Update zu installieren.
 
-**Wie es funktioniert.** vspark lädt die neue Version im Hintergrund herunter,
-während du weiterarbeitest. Wenn der Download abgeschlossen ist, klicke auf
-**Jetzt aktualisieren**, um das Update anzuwenden. vspark startet automatisch
-neu und deine Projekte bleiben erhalten — kein manuelles Verschieben von
-Dateien ist nötig.
+**Wie es funktioniert.** Klicke auf **Jetzt aktualisieren**. vspark fragt
+vorher nach, lädt dann die neue Version herunter, während du weiterarbeitest,
+und startet von selbst neu, sobald der Download abgeschlossen ist. Deine
+Projekte bleiben erhalten — kein manuelles Verschieben von Dateien ist nötig.
+Während des Neustarts verlieren Ausgabeseiten und OBS-Browserquellen das Bild,
+bis vspark wieder läuft; aktualisiere also besser nicht während eines
+Livestreams.
 
 **Release-Kanäle.** Du kannst wählen, wie aktuell deine Updates sind:
 

@@ -245,6 +245,19 @@ Tests: `packages/frontend/test/listSelection.test.ts`, `packages/frontend/test/n
 keep their own colours, one undo), `cov-compose-group-edit.spec.ts` (shared X "mixed",
 then a typed value), `cov-compose-multiselect.spec.ts`.
 
+## Dialogs — `components/DialogProvider.tsx`
+
+App-wide replacements for `window.confirm` / `prompt`: `useConfirm()`, `usePrompt()`, `useChoose()` return promise-based functions; the provider is mounted once in `App.tsx` and shows one dialog at a time (`vs-dialog-confirm`, `vs-dialog-cancel`, `vs-dialog-choices`). Options: `title`, `message`, `confirmLabel`, `cancelLabel`, and `danger` (confirm) or a per-choice `danger` (choose).
+
+Keyboard and accessibility behaviour:
+
+- The panel is `role="alertdialog"` (`dialog` for a prompt) with `aria-modal`, labelled by its title and described by its message.
+- A `danger` confirm, or a choose dialog with a danger choice, starts with focus on Cancel, so Enter does not run the destructive action; otherwise the confirm button (or first choice) has focus, and a prompt focuses its input. Focus returns to the previous element on close.
+- A capture-phase `keydown` listener makes the dialog modal for the keyboard: Tab wraps inside it, Escape cancels only the dialog (it stops propagation, so a panel underneath does not close too), and keys aimed outside are swallowed, which pauses editor shortcuts (Delete, Ctrl+Z, …) while a dialog is open.
+- Each dialog gets a fresh host (`key`), so one opened in the same render that closes another starts clean.
+
+Destructive actions that ask first through it include deleting an asset (×), a project preset, a look or theme from the look editor, a compose scene; timer Reset / Restart while time is left; unsharing an object; removing a plugin registry; "Detach and edit code…" when leaving a look; and Update Now (it downloads and restarts vspark). Tests: `components.ui.test.tsx` covers the dialog behaviour.
+
 ## WebSocket sync — `hooks/useWsSync.ts`
 
 Maintains a persistent WS connection to `/ws` (auto-selects `wss` on HTTPS). Auto-reconnects every 3 seconds.

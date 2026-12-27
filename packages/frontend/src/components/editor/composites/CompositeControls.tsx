@@ -26,6 +26,7 @@ import {
   deadlineOps,
   deadlineStateOf,
   parseDateTime,
+  remainingOf,
   runtimeVariableId,
   variableRef,
   type VariableRef,
@@ -38,6 +39,7 @@ import { DraftNumber, DraftText } from '../actions/draftInputs';
 import { inputStyle } from '../actions/styles';
 import { HelpButton } from '../../../help/HelpButton';
 import { useFold } from '../../../lib/folds';
+import { useConfirm } from '../../DialogProvider';
 
 type Doc = Record<string, unknown>;
 
@@ -163,12 +165,22 @@ export function TimerControl({
   setting: CompositeSetting;
 }) {
   const { t } = useTranslation('composites');
+  const confirm = useConfirm();
   const nv = useNodeVariable(view, def, setting);
   const raw = useVariable(nv?.ref ?? null);
   if (!nv?.ref)
     return <span style={{ color: '#666' }}>{t('unavailable')}</span>;
   const ref = nv.ref;
   const state = deadlineStateOf(raw);
+  /** Restart and Reset throw away the time left, off the undo stack: while
+   *  there is any, they ask first, naming how much. */
+  const askLose = (action: 'restart' | 'reset', left: number) =>
+    confirm({
+      title: t(`timer.confirm.${action}Title`),
+      message: t('timer.confirm.lost', { time: formatCountdown(left) }),
+      confirmLabel: t(`timer.${action}`),
+      danger: true,
+    });
   const persistent = nv.cfg.persistent === true;
   const put = (next: unknown) => writeVariable(ref, next, persistent);
 
@@ -210,9 +222,12 @@ export function TimerControl({
           type="button"
           className="vs-composite-timer-start"
           style={buttonStyle}
-          onClick={() => {
+          onClick={async () => {
             const s = startSeconds();
-            if (s !== null) put(deadlineOps.start(s));
+            if (s === null) return;
+            const left = remainingOf(state);
+            if (left > 0 && !(await askLose('restart', left))) return;
+            put(deadlineOps.start(s));
           }}
         >
           {state.running || state.remaining > 0
@@ -243,7 +258,11 @@ export function TimerControl({
           type="button"
           className="vs-composite-timer-reset"
           style={buttonStyle}
-          onClick={() => put(deadlineOps.reset())}
+          onClick={async () => {
+            const left = remainingOf(state);
+            if (left > 0 && !(await askLose('reset', left))) return;
+            put(deadlineOps.reset());
+          }}
         >
           {t('timer.reset')}
         </button>

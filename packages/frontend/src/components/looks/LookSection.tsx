@@ -12,11 +12,12 @@ import type {
   ResolvedVar,
   VarValue,
 } from '@vspark/shared/looks';
-import { LookPicker, type LookPickerFromLook } from './LookPicker';
+import { LookPicker, useLookName, type LookPickerFromLook } from './LookPicker';
 import { LookVarsEditor } from './LookVarsEditor';
 import { useEffectiveLook } from './LookView';
 import { HelpButton } from '../../help/HelpButton';
 import { useFold } from '../../lib/folds';
+import { useConfirm } from '../DialogProvider';
 
 const area: React.CSSProperties = {
   width: '100%',
@@ -107,6 +108,23 @@ export function LookSection({
   const custom = !eff.look && !none;
   const [codeOpen, setCodeOpen] = useFold('lookSection.code', false);
   const setVar = (key: string, v: VarValue) => onWrite(`look.vars.${key}`, v);
+  const confirm = useConfirm();
+  const lookName = useLookName();
+  /** Switch to own code (Custom) and open it. Leaving a look asks first:
+   *  the element stops following it. */
+  const detach = async () => {
+    if (
+      eff.look &&
+      !(await confirm({
+        title: t('detach.title'),
+        message: t('detach.message', { look: lookName(eff.look) }),
+        confirmLabel: t('detach.confirm'),
+      }))
+    )
+      return;
+    onPick(null);
+    setCodeOpen(true);
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -117,7 +135,7 @@ export function LookSection({
           kind={kind}
           className={`${vsPrefix}-look`}
           value={lookRef?.id ?? null}
-          onPick={onPick}
+          onPick={(id) => (id === null ? void detach() : onPick(id))}
           none={none}
           onNone={onNone}
           fromLook={fromLook}
@@ -139,10 +157,7 @@ export function LookSection({
           type="button"
           className={`vs-look-edit-code ${vsPrefix}-edit-code`}
           title={t('editCodeTip')}
-          onClick={() => {
-            onPick(null);
-            setCodeOpen(true);
-          }}
+          onClick={() => void detach()}
           style={{
             alignSelf: 'flex-start',
             background: '#2a2a2a',

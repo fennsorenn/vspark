@@ -82,7 +82,12 @@
   },
   "lengthTip": "A size: a plain number gets px added; em, %, rem and other units work too.",
   "noImage": "(no image)",
-  "editCode": "Edit code",
+  "editCode": "Detach and edit code…",
+  "detach": {
+    "title": "Detach from the look?",
+    "message": "This element stops following “{{look}}” and gets its own copy of the code (Custom), so changes to the look no longer reach it. Undo, or picking the look again, attaches it again.",
+    "confirm": "Detach"
+  },
   "editCodeTip": "Turn this into your own code (Custom), starting from the look's code. The element then no longer follows the look.",
   "showCode": "Show code",
   "hideCode": "Hide code",
@@ -169,6 +174,12 @@
     "copyName": "{{name}} (copy)",
     "deleteLook": "Delete look",
     "deleteTheme": "Delete theme",
+    "deleteThemeConfirm": {
+      "title": "Delete theme?",
+      "message_zero": "Delete theme “{{name}}”? Undo brings it back.",
+      "message_one": "Delete theme “{{name}}” and its look? Undo brings it back.",
+      "message_other": "Delete theme “{{name}}” and its {{count}} looks? Undo brings them back."
+    },
     "close": "Close",
     "gone": "This theme or look no longer exists",
     "foundInCode": "Used in the code, not declared:",

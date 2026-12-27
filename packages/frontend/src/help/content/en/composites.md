@@ -53,7 +53,7 @@ Besides its own values, every built-in look has two folded groups: **Text**
 background behind the whole overlay with padding, corners, a border and a
 shadow. Left alone they change nothing.
 
-**Edit code** turns the overlay's look into its own code (**Custom**),
+**Detach and edit code…** turns the overlay's look into its own code (**Custom**),
 starting from the look's template and CSS. The changes apply when you click out
 of the field. Its values (font, colours, …) stay editable: they are CSS
 custom properties set on the overlay — use them as `var(--w-accent)`.
@@ -162,6 +162,9 @@ hotkeys and other logic can control it. **At zero, send trigger** sends a named 
 example to switch scenes or show an alert.
 
 A running timer keeps going after a restart of vspark.
+
+While time is left, the **Restart** and **Reset** buttons ask first and show
+how much would be lost: undo can't bring it back. The triggers act at once.
 
 ### Subathon timer {#subathon}
 

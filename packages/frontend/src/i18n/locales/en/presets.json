@@ -23,7 +23,7 @@
     "use3d": "Instantiate into current 3D scene",
     "export": "Export",
     "exportTitle": "Export as .json",
-    "delete": "Del",
+    "delete": "Delete",
     "deleteTitle": "Delete preset"
   },
   "empty": {

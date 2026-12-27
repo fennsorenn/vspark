@@ -14,11 +14,15 @@ import {
 } from './helpers/render';
 import { seedEditor, seedShare, testPeer } from './helpers/mesh';
 import { ConnectionsWindow } from '../src/components/ConnectionsWindow';
+import { DialogProvider } from '../src/components/DialogProvider';
+import type { SharedByMe } from '../src/api/client';
 import { useEditorStore } from '../src/store/editorStore';
 import { useConnectionsStore } from '../src/store/connectionsStore';
 
 const AUTHOR = 'author-peer';
 const peerUnsubscribe = vi.fn(async () => ({}));
+const unshareAll = vi.fn(async () => ({}));
+let sharedByMe: SharedByMe[] = [];
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),
   getConnectionStatus: async () => ({
@@ -31,7 +35,9 @@ vi.mock('../src/api/client', async (importOriginal) => ({
     { peerId: AUTHOR, connected: true, displayName: 'Alex' },
   ],
   getConnectionDisplayName: async () => ({ displayName: 'Me' }),
-  getSharedByMe: async () => [],
+  getSharedByMe: async () => sharedByMe,
+  unshareAllObject: (...a: unknown[]) =>
+    (unshareAll as (...x: unknown[]) => Promise<unknown>)(...a),
   getCollabScenes: async () => [],
   peerUnsubscribe: (...a: unknown[]) =>
     (peerUnsubscribe as (...x: unknown[]) => Promise<unknown>)(...a),
@@ -45,7 +51,11 @@ type Node = { id: string; kind: string; components?: Record<string, unknown> };
 const nodes = () => testPeer().collection<Node>('scene_node');
 
 async function openShared() {
-  renderWithProviders(<ConnectionsWindow visible />);
+  renderWithProviders(
+    <DialogProvider>
+      <ConnectionsWindow visible />
+    </DialogProvider>
+  );
   const toggle = await screen.findByText(/Shared with you/);
   fireEvent.click(toggle);
 }
@@ -53,6 +63,8 @@ async function openShared() {
 describe('Connections — Shared with you', () => {
   beforeEach(() => {
     peerUnsubscribe.mockClear();
+    unshareAll.mockClear();
+    sharedByMe = [];
     useConnectionsStore.setState({ enabled: false, peers: [] });
     seedEditor({
       projectId: 'p1',
@@ -163,5 +175,48 @@ describe('Connections — Shared with you', () => {
         .all()
         .filter((n) => n.kind === 'remote_object')
     ).toHaveLength(0);
+  });
+});
+
+describe('Connections — Shared by you', () => {
+  beforeEach(() => {
+    unshareAll.mockClear();
+    useConnectionsStore.setState({
+      enabled: false,
+      peers: [],
+      nameById: { [AUTHOR]: 'Alex' },
+    });
+    seedEditor({ projectId: 'p1' });
+  });
+
+  it('Unshare asks first, naming who loses access (U166)', async () => {
+    sharedByMe = [
+      { objectId: 'S', name: 'Stage', shareKind: 'scene', grantees: [AUTHOR] },
+    ];
+    renderWithProviders(
+      <DialogProvider>
+        <ConnectionsWindow visible />
+      </DialogProvider>
+    );
+    const btn = await waitFor(() => {
+      const el = document.querySelector('.vs-share-unshare') as HTMLElement;
+      expect(el).toBeTruthy();
+      return el;
+    });
+    act(() => btn.click());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog.textContent).toContain('Stop sharing “Stage”?');
+    expect(dialog.textContent).toContain('Alex will lose access');
+    act(() =>
+      (document.querySelector('.vs-dialog-cancel') as HTMLElement).click()
+    );
+    expect(unshareAll).not.toHaveBeenCalled();
+
+    act(() => btn.click());
+    await screen.findByRole('alertdialog');
+    act(() =>
+      (document.querySelector('.vs-dialog-confirm') as HTMLElement).click()
+    );
+    await waitFor(() => expect(unshareAll).toHaveBeenCalledWith('S'));
   });
 });

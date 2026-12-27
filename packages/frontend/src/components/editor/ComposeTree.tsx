@@ -1006,8 +1006,17 @@ function ComposeSceneRoot({
   );
   const sceneSel = useListSelection('compose_layer', order);
 
+  const confirm = useConfirm();
   const handleDeleteScene = async () => {
-    if (!confirm(t('tree.deleteSceneConfirm', { name: scene.name }))) return;
+    const ok = await confirm({
+      message: t('tree.deleteSceneConfirm', {
+        name: scene.name,
+        count: sceneLayers.filter((l) => l.id !== scene.id).length,
+      }),
+      confirmLabel: t('tree.deleteSceneTitle'),
+      danger: true,
+    });
+    if (!ok) return;
     // A compose scene is itself a compose_layer row, so this is a subtree
     // delete: its layers are removed explicitly and come back on one undo.
     await commitLayerDelete(scene.id);

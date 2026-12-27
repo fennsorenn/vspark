@@ -55,7 +55,10 @@
     "empty": "You're not sharing anything.",
     "unshare": "Unshare",
     "sounds": "Play this project's sounds for {{name}}",
-    "soundsTip": "Sounds for the people who mount your scenes"
+    "soundsTip": "Sounds for the people who mount your scenes",
+    "confirmTitle": "Stop sharing?",
+    "confirmScene": "Stop sharing “{{name}}”? {{who}} will lose access, and the scene leaves their projects.",
+    "confirmObject": "Stop sharing “{{name}}”? {{who}} will lose access."
   },
   "pairing": {
     "title": "Connect this browser",

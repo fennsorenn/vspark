@@ -105,6 +105,8 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
     .toBe('9px');
 
   await page.locator('.vs-element-frame-edit-code').click();
+  // Leaving the look asks first (U115).
+  await page.locator('.vs-dialog-confirm').click();
   await expect.poll(async () => (await frameOf(imgId))?.id).toBeNull();
   expect((await frameOf(imgId))?.css).toContain('dashed');
   const css = page.locator('.vs-element-frame-css');

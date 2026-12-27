@@ -279,7 +279,12 @@
     "running": "running",
     "paused": "paused",
     "idle": "not started",
-    "finished": "finished"
+    "finished": "finished",
+    "confirm": {
+      "restartTitle": "Restart the timer?",
+      "resetTitle": "Reset the timer?",
+      "lost": "{{time}} left on the timer will be lost. This can’t be undone."
+    }
   },
   "stages": {
     "noPlan": "Enter a planned start to see when each stage is reached.",
