@@ -131,6 +131,7 @@
     "addChild": "Add Child",
     "addNode": "Add node",
     "moveInto": "Move Into",
+    "moveIntoNone": "No other element in this scene",
     "unparent": "Unparent",
     "copyNode": "Copy node",
     "pasteNodeAsChild": "Paste node as child",

@@ -68,6 +68,18 @@ export function pluginsSubscribed(): Promise<void> {
   return _pluginsSubscribed;
 }
 
+/** Whether the `project` subscription has had its first snapshot: until then
+ *  a project missing from the replica is not known to be missing. */
+let _projectsLoaded = false;
+const _projectsLoadedObservers = new Set<() => void>();
+export function projectsLoaded(): boolean {
+  return _projectsLoaded;
+}
+export function onProjectsLoaded(cb: () => void): () => void {
+  _projectsLoadedObservers.add(cb);
+  return () => _projectsLoadedObservers.delete(cb);
+}
+
 function tabUuid(): string {
   return (_tabUuid ??= randomUUID());
 }
@@ -285,6 +297,11 @@ async function doInit(): Promise<MeshHandles> {
   for (const rtype of RTYPES) {
     const sub = peer.subscribe({ types: [rtype] });
     if (rtype === 'plugin') _pluginsSubscribed = sub.then(() => undefined);
+    if (rtype === 'project')
+      void sub.then(() => {
+        _projectsLoaded = true;
+        for (const cb of _projectsLoadedObservers) cb();
+      });
   }
 
   // The app renders only once this resolves (main.tsx), so everything reads a

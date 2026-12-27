@@ -16,7 +16,10 @@ import { useEditorStore } from '../store/editorStore';
 import { useSoundCues } from '../mesh/soundCues';
 import { setLive2dConsent } from '../lib/puppet2d/live2d/coreLoader';
 import { useWsSync } from '../hooks/useWsSync';
-import { useDeleteElement } from '../hooks/useDeleteElement';
+import {
+  deleteKeyDeletesElement,
+  useDeleteElement,
+} from '../hooks/useDeleteElement';
 import { useTrackClipEvaluator } from '../hooks/useTrackClipEvaluator';
 import { useSharedSubscriptions } from '../hooks/useSharedSubscriptions';
 import { useClientMesh } from '../hooks/useClientMesh';
@@ -29,7 +32,8 @@ import {
 import { usePrompt } from '../components/DialogProvider';
 import { startMeshProjection } from '../sync/meshProjection';
 import { TopBar } from '../components/editor/TopBar';
-import { useProjectDoc } from '../mesh/projects';
+import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
+import { NotFound } from '../components/NotFound';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
@@ -178,6 +182,7 @@ export function Editor() {
 
       // Delete key removes the selected element (no modifier).
       if (e.key === 'Delete') {
+        if (!deleteKeyDeletesElement(state.leftTab, target)) return;
         if (!state.selectedComposeLayerId && !state.selectedNodeId) return;
         e.preventDefault();
         await deleteSelected();
@@ -273,6 +278,10 @@ export function Editor() {
   useEffect(() => {
     if (projectDoc) setProject(projectDoc.id, projectDoc.name);
   }, [projectDoc?.id, projectDoc?.name, setProject]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A stale bookmark, or a project deleted in another tab.
+  const projectsLoaded = useProjectsLoaded();
+  if (projectsLoaded && !projectDoc) return <NotFound what="project" />;
 
   return (
     <div

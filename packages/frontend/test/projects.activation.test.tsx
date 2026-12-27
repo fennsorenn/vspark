@@ -3,7 +3,9 @@
  * active switch per card, the editor shows a banner with Activate while the
  * open project is off, and project writes stay off the undo stack.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Route, Routes } from 'react-router-dom';
+import { api } from '../src/api/client';
 import { renderWithProviders, screen, userEvent, act } from './helpers/render';
 import { testPeer } from './helpers/mesh';
 import { DialogProvider } from '../src/components/DialogProvider';
@@ -73,6 +75,44 @@ describe('Home', () => {
 
     await userEvent.click(switches[0]);
     expect(projects().get('new')?.active).toBe(true);
+  });
+});
+
+describe('Home — creating a project (U7)', () => {
+  it('opens the new project in the editor', async () => {
+    const createScene = vi
+      .spyOn(api, 'createScene')
+      .mockResolvedValue({} as Awaited<ReturnType<typeof api.createScene>>);
+    renderWithProviders(
+      <DialogProvider>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route
+            path="/editor/:projectId"
+            element={<div className="editor-probe">editor</div>}
+          />
+        </Routes>
+      </DialogProvider>
+    );
+    await userEvent.click(
+      document.querySelector<HTMLElement>('.vs-new-project-button')!
+    );
+    await userEvent.type(
+      document.querySelector<HTMLElement>('.vs-new-project-name')!,
+      'Fresh'
+    );
+    await userEvent.click(
+      document.querySelector<HTMLElement>('.vs-new-project-create')!
+    );
+    expect(await screen.findByText('editor')).toBeTruthy();
+    const created = projects()
+      .all()
+      .find((p) => p.name === 'Fresh');
+    expect(created).toBeTruthy();
+    expect(createScene).toHaveBeenCalledWith(created!.id, expect.any(String), {
+      populate: true,
+    });
+    createScene.mockRestore();
   });
 });
 

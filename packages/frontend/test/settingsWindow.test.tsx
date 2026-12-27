@@ -66,6 +66,21 @@ describe('Settings window', () => {
     expect(useEditorStore.getState().settingsOpen).toBe(true);
   });
 
+  it('keeps × and the other tabs off while an update downloads (U3)', async () => {
+    act(() => useEditorStore.getState().openSettings('updates'));
+    renderWithProviders(<SettingsWindow />);
+    await userEvent.click(screen.getByText('updates-panel')); // busy
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Close settings' })
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Plugins' }));
+    expect(useEditorStore.getState()).toMatchObject({
+      settingsOpen: true,
+      settingsTab: 'updates',
+    });
+    expect(screen.getByText('updates-panel')).toBeTruthy();
+  });
+
   it('closes on Escape and clears the accounts focus', () => {
     act(() => useEditorStore.getState().openAccounts('demo:none'));
     renderWithProviders(<SettingsWindow />);

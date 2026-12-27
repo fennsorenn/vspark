@@ -117,6 +117,8 @@ vi.mock('../components/editor/Viewport', () => ({ Viewport: () => null }));
 
 `packages/frontend/test/setup.ts` registers `afterEach(cleanup)` globally — no cleanup boilerplate needed per file. The same `afterEach` also clears `localStorage` and calls `resetFoldsForTests()` (`src/lib/folds.ts`), so remembered open/closed states do not leak between tests.
 
+**i18n key check.** `test/i18n.keysResolve.test.ts` scans `src/` for `t('key')` / `t('ns:key')` calls with a literal key and asserts each resolves in both EN and DE (namespace from the prefix, the `ns` option, or the file's `useTranslation(…)` / `getFixedT(…)`; plural `_one` / `_other` forms and object keys count). Keys built at run time are not checked. A floor on the number of checked keys guards against a broken pattern passing vacuously. See [i18n-help.md](i18n-help.md#keeping-i18n--help-in-sync-with-the-app).
+
 ## Tier 4 — e2e functional (Playwright)
 
 Specs live in `e2e/tests/`. Each spec seeds state via REST (`e2e/fixtures/seed.ts`) and drives the browser, asserting via DOM and REST read-back — never hardcoded visible strings (use `vs-` handles or ARIA role + accessible name).

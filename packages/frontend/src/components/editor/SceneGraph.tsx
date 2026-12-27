@@ -26,6 +26,7 @@ import {
   commitSceneDelete,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
+import { moveIntoTargets } from './moveIntoTargets';
 import { ActionsPanel } from './actions/ActionsPanel';
 import { ClipsSection } from './ClipsSection';
 import { LogicSection } from './LogicSection';
@@ -722,6 +723,10 @@ function SceneNodeContextMenu({
   const node = nodes.find((n) => n.id === menu.nodeId)!;
   const [showAddChild, setShowAddChild] = useState(false);
   const [showMoveInto, setShowMoveInto] = useState(false);
+  const moveTargets = useMemo(
+    () => moveIntoTargets(nodes, menu.nodeId),
+    [nodes, menu.nodeId]
+  );
   const [showShare, setShowShare] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -864,28 +869,35 @@ function SceneNodeContextMenu({
               boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
             }}
           >
-            {nodes
-              .filter((n) => n.id !== menu.nodeId && n.id !== node.parentId)
-              .map((n) => (
-                <div
-                  key={n.id}
-                  style={itemStyle}
-                  onMouseEnter={(e) =>
-                    ((e.currentTarget as HTMLDivElement).style.background =
-                      '#2a2a2a')
-                  }
-                  onMouseLeave={(e) =>
-                    ((e.currentTarget as HTMLDivElement).style.background =
-                      'transparent')
-                  }
-                  onClick={() => {
-                    onReparent(menu.nodeId, n.id);
-                    onClose();
-                  }}
-                >
-                  <KindIcon kind={n.kind} size={13} /> {n.name}
-                </div>
-              ))}
+            {moveTargets.length === 0 && (
+              <div style={{ ...itemStyle, color: '#777', cursor: 'default' }}>
+                {t('context.moveIntoNone')}
+              </div>
+            )}
+            {moveTargets.map(({ node: n, path }) => (
+              <div
+                key={n.id}
+                style={itemStyle}
+                onMouseEnter={(e) =>
+                  ((e.currentTarget as HTMLDivElement).style.background =
+                    '#2a2a2a')
+                }
+                onMouseLeave={(e) =>
+                  ((e.currentTarget as HTMLDivElement).style.background =
+                    'transparent')
+                }
+                onClick={() => {
+                  onReparent(menu.nodeId, n.id);
+                  onClose();
+                }}
+              >
+                <KindIcon kind={n.kind} size={13} />{' '}
+                {path.length > 0 && (
+                  <span style={{ color: '#777' }}>{path.join(' / ')} / </span>
+                )}
+                {n.name}
+              </div>
+            ))}
           </div>
         )}
       </div>

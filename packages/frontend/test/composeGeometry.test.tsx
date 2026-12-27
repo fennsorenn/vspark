@@ -132,4 +132,37 @@ describe('selection overlay', () => {
       globalThis.ResizeObserver = RO;
     }
   });
+
+  it('outlines a right-anchored group in stage space at any zoom (U110)', () => {
+    const g = L('g', { kind: 'group', anchorH: 'right' });
+    const a = L('a', { parentId: 'g' });
+    seedEditor({ projectId: 'p1', composeLayers: [g, a] });
+    const el = document.createElement('div');
+    // On screen at half size: the canonical stage is 800×800.
+    el.getBoundingClientRect = () => rect;
+    const ref = createRef<HTMLElement>() as { current: HTMLElement };
+    ref.current = el;
+    const RO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const { container } = renderWithProviders(
+        <ComposeSelectionOverlay viewportRef={ref} layer={a} scale={0.5} />
+      );
+      const outlines = [...container.querySelectorAll('polygon')].map((p) =>
+        p.getAttribute('points')
+      );
+      // The group's dashed outline sits where the group is: around the
+      // layer it holds, not where a 400-px-wide stage would put it.
+      expect(outlines).toEqual([
+        '700,0 800,0 800,100 700,100',
+        '700,0 800,0 800,100 700,100',
+      ]);
+    } finally {
+      globalThis.ResizeObserver = RO;
+    }
+  });
 });

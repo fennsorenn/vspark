@@ -30,7 +30,11 @@ export function Home() {
   const [newDesc, setNewDesc] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A notice may point at a project (an import): it then offers to open it.
+  const [notice, setNotice] = useState<{
+    message: string;
+    projectId?: string;
+  } | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
 
   const handleCreate = async () => {
@@ -53,6 +57,8 @@ export function Home() {
       setShowNewForm(false);
       setNewName('');
       setNewDesc('');
+      // Creating a project is the first step of working in it: open it.
+      navigate(`/editor/${project.id}`);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t('error.createFailed'));
     } finally {
@@ -113,7 +119,10 @@ export function Home() {
     <div
       style={{
         background: '#0f0f0f',
-        minHeight: '100vh',
+        // The app shell clips overflow (the editor fills the window), so the
+        // project list scrolls in its own container.
+        height: '100vh',
+        overflowY: 'auto',
         color: '#e0e0e0',
         fontFamily: 'system-ui, sans-serif',
       }}
@@ -145,7 +154,9 @@ export function Home() {
           <LanguageSwitcher />
           <ImportProjectButton
             projects={projects}
-            onImported={(_reply, message) => setNotice(message)}
+            onImported={(reply, message) =>
+              setNotice({ message, projectId: reply.projectId })
+            }
           />
           <button
             style={btnStyle}
@@ -187,19 +198,30 @@ export function Home() {
               justifyContent: 'space-between',
             }}
           >
-            <span>{notice}</span>
-            <button
-              className="vs-project-notice-dismiss"
-              onClick={() => setNotice(null)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#8e8',
-                cursor: 'pointer',
-              }}
-            >
-              ×
-            </button>
+            <span>{notice.message}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {notice.projectId && (
+                <button
+                  className="vs-project-notice-open"
+                  style={btnStyle}
+                  onClick={() => navigate(`/editor/${notice.projectId}`)}
+                >
+                  {t('card.open')}
+                </button>
+              )}
+              <button
+                className="vs-project-notice-dismiss"
+                onClick={() => setNotice(null)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#8e8',
+                  cursor: 'pointer',
+                }}
+              >
+                ×
+              </button>
+            </span>
           </div>
         )}
 

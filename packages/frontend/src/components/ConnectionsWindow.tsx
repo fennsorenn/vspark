@@ -759,7 +759,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
             <SharedByYou />
 
             {/* Pairing (collapsed) */}
-            <Collapsible fold="connections.pairing" title={t('pairing.label')}>
+            <Collapsible fold="connections.pairing" title={t('pairingPeer.label')}>
               <div style={{ ...S.row, marginBottom: 6 }}>
                 <button
                   style={S.btn('primary')}
@@ -768,7 +768,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
                     run(async () => setCode((await pairCreate()).code))
                   }
                 >
-                  {t('pairing.create')}
+                  {t('pairingPeer.create')}
                 </button>
                 {code && (
                   <>
@@ -786,9 +786,9 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
                     <button
                       style={S.btn()}
                       onClick={() => navigator.clipboard?.writeText(code)}
-                      title={t('pairing.copyCode')}
+                      title={t('pairingPeer.copyCode')}
                     >
-                      {t('pairing.copyCode')}
+                      {t('pairingPeer.copyCode')}
                     </button>
                   </>
                 )}
@@ -796,7 +796,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
               <div style={S.row}>
                 <input
                   style={S.input}
-                  placeholder={t('pairing.codePlaceholder')}
+                  placeholder={t('pairingPeer.codePlaceholder')}
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                 />
@@ -810,7 +810,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
                     })
                   }
                 >
-                  {t('pairing.join')}
+                  {t('pairingPeer.join')}
                 </button>
               </div>
             </Collapsible>

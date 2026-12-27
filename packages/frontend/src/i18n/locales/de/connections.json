@@ -62,6 +62,13 @@
     "message": "Dieser Browser läuft nicht auf dem Computer, auf dem vspark läuft. Gib den 6-stelligen Gerätecode ein, den vspark im Konsolenfenster oder auf diesem Computer unter Verbindungen anzeigt.",
     "confirm": "Verbinden"
   },
+  "pairingPeer": {
+    "label": "Kopplung",
+    "create": "Code erstellen",
+    "copyCode": "Kopieren",
+    "codePlaceholder": "Kopplungscode eingeben",
+    "join": "Beitreten"
+  },
   "contacts": {
     "label": "Kontakte",
     "empty": "Noch keine Kontakte – kopple dich unter „Kopplung“.",

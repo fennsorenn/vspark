@@ -45,8 +45,8 @@ export function SettingsWindow() {
   const close = useEditorStore((s) => s.closeSettings);
   const updateOffered = useEditorStore((s) => s.updateAvailable);
   const pluginBadge = usePluginBadge();
-  // While an update downloads, Esc and a click beside the window don't close
-  // it: the Updates tab polls the download and applies it when done.
+  // While an update downloads, nothing closes the window or leaves the
+  // Updates tab: the tab polls the download and applies it when done.
   const [busy, setBusy] = useState(false);
   const onBusyChange = useCallback((b: boolean) => setBusy(b), []);
   useEscapeKey(close, !busy);
@@ -73,10 +73,11 @@ export function SettingsWindow() {
           <div style={{ flex: 1 }} />
           <button
             className="vs-settings-close"
-            style={closeBtn}
+            style={{ ...closeBtn, ...(busy ? disabledBtn : null) }}
             onClick={close}
+            disabled={busy}
             aria-label={t('settings.close')}
-            title={t('settings.close')}
+            title={busy ? t('settings.busy') : t('settings.close')}
           >
             ×
           </button>
@@ -88,8 +89,13 @@ export function SettingsWindow() {
               role="tab"
               aria-selected={tab === k}
               className={`vs-settings-tab vs-settings-tab-${k}`}
-              style={tabBtn(tab === k)}
+              style={{
+                ...tabBtn(tab === k),
+                ...(busy && tab !== k ? disabledBtn : null),
+              }}
               onClick={() => setTab(k)}
+              disabled={busy && tab !== k}
+              title={busy && tab !== k ? t('settings.busy') : undefined}
             >
               {t(`settings.tab.${k}`)}
               {badge(k) && (
@@ -110,6 +116,10 @@ export function SettingsWindow() {
   );
 }
 
+const disabledBtn: React.CSSProperties = {
+  opacity: 0.4,
+  cursor: 'not-allowed',
+};
 const overlay: React.CSSProperties = {
   position: 'fixed',
   inset: 0,

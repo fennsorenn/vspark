@@ -6,6 +6,7 @@ import { Editor } from './pages/Editor';
 import { ViewerPage } from './pages/ViewerPage';
 import { MediaInputPage } from './pages/MediaInputPage';
 import { DocsPage } from './pages/DocsPage';
+import { NotFound } from './components/NotFound';
 import { DialogProvider } from './components/DialogProvider';
 import { Toasts } from './components/Toasts';
 
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/audio/:projectId" element={<AudioPage />} />
           <Route path="/docs" element={<DocsPage />} />
           <Route path="/docs/:topic" element={<DocsPage />} />
+          <Route path="*" element={<NotFound what="page" />} />
         </Routes>
         {/* One stack for every route — a refused write can land on any of
             them, and the notice must not be scoped to the editor. */}

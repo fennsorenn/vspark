@@ -131,6 +131,7 @@
     "addChild": "Kind hinzufügen",
     "addNode": "Knoten hinzufügen",
     "moveInto": "Hineinbewegen",
+    "moveIntoNone": "Kein anderes Element in dieser Szene",
     "unparent": "Übergeordnet aufheben",
     "copyNode": "Knoten kopieren",
     "pasteNodeAsChild": "Knoten als Kind einfügen",

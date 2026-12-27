@@ -167,7 +167,7 @@ export function ComposeSelectionOverlay({
       : undefined;
     while (cur && !guard.has(cur.id) && cur.kind !== 'compose_scene') {
       guard.add(cur.id);
-      const af = layerFrame(viewportRect, cur, byId);
+      const af = layerFrame(canonViewport, cur, byId);
       ancestorOutlines.push([
         pointAt(af, -1, -1),
         pointAt(af, 1, -1),

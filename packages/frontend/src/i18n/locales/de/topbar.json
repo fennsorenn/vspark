@@ -44,6 +44,7 @@
     "buttonTitle": "Einstellungen: Video, Audio, Konten, Updates, Plugins",
     "title": "Einstellungen",
     "close": "Einstellungen schließen",
+    "busy": "Ein Update wird heruntergeladen und nach dem Download installiert: Warte bis dahin",
     "help": "Was die Einstellungs-Tabs enthalten",
     "tab": {
       "video": "Video",
