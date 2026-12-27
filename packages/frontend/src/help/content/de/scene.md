@@ -1,6 +1,6 @@
 # Szene {#scene}
 
-Die **Szene** ist deine 3D-Welt, die auf dem **Stage**-Tab angezeigt wird. Alles,
+Die **Szene** ist deine 3D-Welt, die auf dem Tab **Bühne** angezeigt wird. Alles,
 was dein Publikum sieht, befindet sich hier: dein [Avatar](topic:avatar), die
 Kamera, die ihn einrahmt, Lichter sowie Requisiten oder Effekte.
 
@@ -25,15 +25,18 @@ _Die Unterknoten eines Knotens folgen seiner Transformation: Bewegst oder drehst
 
 Knoten sind in einem Baum angeordnet. Ein Knoten kann Unterknoten haben, und
 diese folgen ihrem übergeordneten Knoten: Bewegst oder drehst du den
-übergeordneten Knoten, kommt alles darunter mit. So befestigst du eine Requisite
-an einer Hand oder bewegst ein ganzes Set auf einmal.
+übergeordneten Knoten, kommt alles darunter mit. So bewegst du ein ganzes Set auf
+einmal; damit eine Requisite einer Hand folgt, befestige sie an einem
+[Knochen](#attach-bone).
 
-Du kannst die Szenenliste per Ziehen umordnen. Lässt du einen Knoten **auf**
-einem anderen Knoten (oder irgendwo zwischen dessen Unterknoten) fallen, wird er
-zu dessen Unterknoten; lässt du ihn **zwischen** zwei Zeilen — oder ganz oben
-oder unten in einer Ebene — fallen, wird er dort als Geschwisterknoten platziert.
-Eine blaue Linie zeigt die Zielposition; eine hervorgehobene Zeile bedeutet, dass
-er darin verschachtelt wird. Du kannst einen Knoten auf eine **andere Szene** (ihre
+Du kannst die Szenenliste per Ziehen umordnen. Lässt du einen Knoten auf der
+**Mitte** eines anderen Knotens (oder irgendwo zwischen dessen Unterknoten) fallen,
+wird er zu dessen Unterknoten; eine hervorgehobene Zeile zeigt, dass er darin
+verschachtelt wird. Lässt du ihn am **oberen oder unteren Rand** einer Zeile
+fallen — das zeigt eine grüne Linie —, wandert er auf die Ebene dieser Zeile, in
+dieselbe Gruppe. Die Liste hat keine eigene Reihenfolge: Der Knoten kommt auf
+diese Ebene, bleibt aber nicht genau an der Stelle zwischen den beiden Zeilen.
+Du kannst einen Knoten auf eine **andere Szene** (ihre
 Zeile oder ihre Knotenliste) ziehen, um ihn dorthin zu verschieben. Halte beim
 Loslassen **Strg** (**⌘** auf dem Mac) gedrückt, um statt des Verschiebens eine
 **Kopie** abzulegen — die Kopie umfasst den gesamten Unterbaum des Knotens, seine
@@ -41,6 +44,32 @@ Behaviors und seine Logik.
 
 Rechtsklicke eine **Szenen**-Zeile, um auf der obersten Ebene der Szene einen
 Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
+
+## An einem Knochen befestigen {#attach-bone}
+
+Ein Hut auf dem Kopf, ein Schwert in der Hand: Befestige einen Knoten an einem
+**Knochen** eines Avatars, und er folgt diesem Knochen, wenn sich der Avatar
+bewegt.
+
+In der Szenenliste hat eine Avatar-Zeile eine kleine **Knochen-Schaltfläche**
+(sobald das Modell geladen ist). Klicke sie an, um alle Knochen des Avatars als
+Zeilen darunter zu zeigen; ein weiterer Klick blendet die Knochen aus, an denen
+nichts hängt. Dann:
+
+- **Ziehe** einen Knoten auf eine Knochen-Zeile (zum Beispiel *Head* oder
+  *Right Hand*), um ihn dort zu befestigen. Halte beim Loslassen **Strg**
+  (**⌘** auf dem Mac) gedrückt, um stattdessen eine Kopie zu befestigen.
+- Oder kopiere einen Knoten, **rechtsklicke** eine Knochen-Zeile und bestätige,
+  um ihn an diesem Knochen einzufügen.
+
+Ein befestigter Knoten steht unter seinem Knochen. Seine Transformation wird
+dann vom Knochen aus gemessen; passe Position und Drehung also so an, dass er
+richtig am Körperteil sitzt. Zum Lösen ziehst du ihn auf einen anderen Knoten
+oder auf die Szene.
+
+Du kannst auch in einer **Kameraansicht** in der Komposition befestigen, indem
+du ein Objekt auf das gewünschte Körperteil fallen lässt — siehe
+[An einen Knochen anheften](topic:compose#attach-bone).
 
 ## Mehrere Knoten auswählen {#select-nodes}
 
@@ -68,8 +97,8 @@ Knoten hinzuzufügen oder einen kopierten Knoten bzw. Logikgraphen einzufügen.
   behalten. **Strg+Z** holt alles in einem Schritt zurück. Teile eines
   Widgets bleiben, wo sie sind.
 - **Ziehe** einen der ausgewählten Knoten auf einen anderen Knoten, um alle
-  zu dessen Unterknoten zu machen, oder zwischen zwei Zeilen, um alle auf
-  diese Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
+  zu dessen Unterknoten zu machen, oder auf den Rand einer Zeile, um alle auf
+  deren Ebene zu verschieben – innerhalb derselben Szene. **Strg+Z** macht es
   in einem Schritt rückgängig.
 - **Kopiere** mehrere Knoten auf einmal: mit **Strg+C**, mit **N Knoten
   kopieren** im Rechtsklick-Menü oder durch Ziehen mit gedrückter
@@ -127,3 +156,7 @@ Rückgängig arbeitet pro Aktion — ein Druck macht eine Änderung rückgängig
 einer geteilten Sitzung betrifft Rückgängig nur *deine eigenen* Änderungen, und
 es tritt sicher zurück, wenn eine andere Person dasselbe zwischenzeitlich
 geändert hat, sodass niemandes Arbeit unbemerkt überschrieben wird.
+
+Löschen ist eine Aktion wie jede andere: Ein Rückgängig holt einen gelöschten
+Knoten oder eine ganze gelöschte Szene zurück, mit Unterknoten, Behaviors und
+Logikgraphen.

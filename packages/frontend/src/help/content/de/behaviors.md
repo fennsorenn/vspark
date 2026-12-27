@@ -112,7 +112,8 @@ Körperhaltung zu schätzen — keine spezielle Hardware nötig. Es läuft in de
 Browser und sendet das Ergebnis an deinen Avatar.
 
 Das ist der einfachste Einstieg: hänge das Tracking-Verhalten an, erlaube den
-Kamerazugriff und kalibriere einmal, während du in einer neutralen Pose stehst.
+Kamerazugriff und [kalibriere](topic:avatar#calibration) einmal, während du in
+einer entspannten, neutralen Pose stehst.
 
 Die Schalter **Gesicht**, **Pose** und **Hände** bestimmen, welche Teile erfasst
 werden. **HD-Gesicht** steuert, wie der Gesichtsausdruck geschätzt wird: aus (die
@@ -574,10 +575,10 @@ aktuelle Sitzung gespeichert. Hast du die Berechtigung versehentlich abgelehnt,
 öffne die Website-Einstellungen deines Browsers für vspark, setze die
 Berechtigung zurück und lade die Seite neu.
 
-**Kalibrieren.** Nachdem du das Tracking gestartet hast, nimm eine entspannte,
-neutrale Haltung ein und klicke auf **Kalibrieren** (sofern angezeigt). Damit
-lernt vspark deine Standard-Stehhaltung kennen, sodass Abstände und
-Proportionen korrekt auf den Avatar übertragen werden. Bei der
+**Kalibrieren.** Nachdem du das Tracking gestartet hast, nutze den Block
+**Kalibrierung** des Behaviors (siehe [Kalibrierung](topic:avatar#calibration)):
+Damit lernt vspark deine neutrale Haltung und bei den Armen deine Reichweite,
+sodass der Avatar passt. Bei der
 Lippensynchronisation hilft es, einige Vokale zu sprechen, während der
 Pegelanzeiger sichtbar ist, damit das System deine Stimmstärke erlernt.
 

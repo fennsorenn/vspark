@@ -24,12 +24,15 @@ _A node’s children follow its transform: move or rotate the parent and everyth
 
 Nodes are arranged in a tree. A node can have children, and children follow
 their parent: move or rotate the parent and everything under it comes along.
-This is how you attach a prop to a hand, or move a whole set at once.
+This is how you move a whole set at once; to make a prop follow a hand, attach
+it to a [bone](#attach-bone).
 
-You can rearrange the scene list by dragging. Drop a node **onto** another node
-(or anywhere among its children) to make it a child of that node; drop it **between**
-two rows — or at the very top or bottom of a level — to place it there as a sibling.
-A blue line shows where it will land; a highlighted row means it will nest inside.
+You can rearrange the scene list by dragging. Drop a node **onto** the middle of
+another node (or anywhere among its children) to make it a child of that node; a
+highlighted row means it will nest inside. Drop it on the **upper or lower edge** of
+a row — a green line shows this — to move it to that row's level, into the same
+group as that row. The list keeps no custom order, so the node joins that level
+but does not stay at the exact spot between the two rows.
 You can drag a node onto **another scene** (its row, or its node list) to move it
 there. Hold **Ctrl** (**⌘** on Mac) while you drop to drop a **copy** instead of
 moving the original — the copy includes the node's whole subtree, behaviors, and
@@ -37,6 +40,28 @@ logic.
 
 Right-click a **scene** row to add a node, or paste a copied node or logic graph,
 at the scene's top level.
+
+## Attach to a bone {#attach-bone}
+
+A hat on the head, a sword in a hand: attach a node to one of an avatar's
+**bones** and it follows that bone as the avatar moves.
+
+In the scene list, an avatar row has a small **bone button** (once its model is
+loaded). Click it to show all of the avatar's bones as rows under it; click it
+again to hide the bones that hold nothing. Then:
+
+- **Drag** a node onto a bone row (for example *Head* or *Right Hand*) to
+  attach it there. Hold **Ctrl** (**⌘** on Mac) while you drop to attach a
+  copy instead.
+- Or copy a node, **right-click** a bone row and confirm to paste it onto that
+  bone.
+
+An attached node is listed under its bone. Its Transform is then measured from
+the bone, so adjust its position and rotation to sit right on the body part. To
+detach it, drag it onto another node or onto the scene.
+
+You can also attach in a **camera view** in Compose, by dropping an object
+onto the body part you want — see [Attach to a bone](topic:compose#attach-bone).
 
 ## Selecting several nodes {#select-nodes}
 
@@ -60,7 +85,7 @@ at the scene's top level.
   all: delete those too, or keep them. **Ctrl+Z** brings everything back in
   one step. Parts of a composite stay where they are.
 - **Drag** one of the selected nodes onto another node to make them all its
-  children, or between rows to move them all to that level — within the same
+  children, or onto the edge of a row to move them all to that row's level — within the same
   scene. **Ctrl+Z** undoes it in one step.
 - **Copy** several nodes at once: **Ctrl+C**, **Copy N nodes** in the
   right-click menu, or a drag with **Ctrl** held (dragging them onto another
@@ -111,3 +136,6 @@ The **↶** and **↷** buttons in the top bar (or **Ctrl+Z** / **Ctrl+Shift+Z**
 action — one press reverses one change. In a shared session, undo only affects
 *your own* edits, and it steps aside safely if a collaborator has changed the
 same thing in the meantime, so it never quietly overwrites their work.
+
+Deleting is an action like any other: one undo brings back a deleted node or
+a whole deleted scene, with its children, behaviors and logic graphs.

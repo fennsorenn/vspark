@@ -208,7 +208,7 @@
     "coloursSingle_one": "Einzelne Farben ändern (1 geändert)",
     "coloursSingle_other": "Einzelne Farben ändern ({{count}} geändert)",
     "coloursSingleHide": "Einzelne Farben ausblenden",
-    "colourSetInheritedHint": "Von seiner Gruppe oder Szene, sonst das eigene des Designs oder das Standard-Set des Themes",
+    "colourSetInheritedHint": "Das Set, das sein Design nennt, sonst das seiner Gruppe oder Szene, sonst das Standard-Set des Themes",
     "blendModes": {
       "normal": "Normal",
       "multiply": "Multiplizieren (dunkler)",
@@ -263,7 +263,8 @@
     "header": "Zu OBS hinzufügen",
     "asBrowser": "Fügt diese Szene als Browserquelle zu OBS hinzu.",
     "asWindow": "OBS-Fensteraufnahme ist an: fügt diese Szene als Fensteraufnahme-Quelle zu OBS hinzu.",
-    "notConnected": "Verbinde zuerst OBS (Konten → OBS-Verbindungen), um diese Szene von hier aus zu OBS hinzuzufügen.",
+    "notConnected": "Verbinde zuerst OBS (Einstellungen → Konten → OBS-Verbindungen), um diese Szene von hier aus zu OBS hinzuzufügen.",
+    "setupLink": "OBS-Verbindung einrichten",
     "targetCurrent": "In die aktuelle OBS-Szene",
     "targetNew": "In eine neue OBS-Szene",
     "sceneNamePlaceholder": "Name der neuen OBS-Szene",

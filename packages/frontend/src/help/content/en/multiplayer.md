@@ -13,8 +13,9 @@ each other.
 ## Your server ID {#identity}
 
 Each server has a permanent **ID** (a cryptographic fingerprint). It's how
-contacts recognise you even when your IP changes. Share it freely — it's safe to
-publish. Use **Copy** to put it on your clipboard.
+contacts recognise you even when your IP changes. You don't have to handle it
+yourself: pairing exchanges the IDs, and Connections shows people by their
+name.
 
 ## Pairing {#pairing}
 
@@ -65,9 +66,10 @@ manually clears that trust, so they're prompted again next time.
 
 ## Contacts {#contacts}
 
-Your saved contacts, with a dot showing whether you're currently connected.
-**Connect** opens a live link; **Disconnect** closes it; **✕** removes the
-contact entirely (they'll need to pair again to reconnect).
+Your saved contacts. **Connect** opens a live link; the person then shows
+under **Connected** (above the contacts), with a green dot and **Disconnect** to close the
+link again. **✕** removes the contact entirely after you confirm **Unpair?**
+(you'll need to pair again to reconnect).
 
 ## Connected members {#connected}
 

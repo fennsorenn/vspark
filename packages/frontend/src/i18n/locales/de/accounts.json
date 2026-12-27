@@ -118,7 +118,7 @@
     "edit": "Bearbeiten",
     "addTitle": "OBS-Verbindung hinzufügen",
     "editTitle": "OBS-Verbindung bearbeiten",
-    "hint": "In OBS: Werkzeuge → WebSocket-Servereinstellungen. Verwende denselben Port und dasselbe Passwort, die dort angezeigt werden. OBS muss auf diesem Rechner laufen.",
+    "hint": "In OBS: Werkzeuge → WebSocket-Servereinstellungen. Verwende denselben Port und dasselbe Passwort, die dort angezeigt werden. Lass den Host auf localhost, wenn OBS auf dem Rechner läuft, auf dem vspark läuft. Für OBS auf einem anderen Rechner trage dessen Adresse ein: Die OBS-Knoten funktionieren dann, „Zu OBS hinzufügen“ und die Fensteraufnahme brauchen aber OBS auf dem vspark-Rechner.",
     "fields": {
       "label": "Bezeichnung",
       "host": "Host",

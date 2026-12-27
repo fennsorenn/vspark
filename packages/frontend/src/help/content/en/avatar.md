@@ -180,10 +180,28 @@ at any time.
 
 ## Calibration {#calibration}
 
-Calibration corrects differences between your body and the avatar's proportions
-so the motion lines up naturally — for example matching your arm length to the
-character's. Most tracking behaviors include a calibration step; follow the
-on-screen prompt while standing in a neutral pose.
+Calibration lines your tracked movement up with the avatar. The tracking
+behaviors show a **Calibration** block in their settings. Start tracking first:
+a capture takes the pose that is arriving right now. A dot next to each step
+lights up once it is captured.
+
+- **Head** — look straight ahead, relax your neck and click **Capture**. Your
+  relaxed posture becomes the avatar's straight head and spine, so a habitual
+  tilt doesn't show.
+- **Left arm** / **Right arm** (VMC receiver and learned tracking) — touch your
+  index finger to the outer corner of your eye on that side, hold still and
+  click **Capture** with the other hand. vspark then scales and shifts the arm
+  so your fingertip lands on the avatar's eye corner, which matches your reach
+  to the avatar's proportions. Capture each side on its own.
+- The **iFacialMocap receiver** only has the head step: look straight at the
+  phone in a relaxed posture, then capture.
+- **Camera tracking** has **Capture head** (stand relaxed and neutral) and
+  **Capture fingers**: hold one hand up in the avatar's finger rest pose (for
+  VRoid models: straight fingers, thumb relaxed outwards). The higher hand
+  counts; the other side is mirrored from it.
+
+**Reset all calibration** (camera tracking: the **Reset** buttons) forgets the
+captures, and the avatar follows the raw tracking again.
 
 ## Forearm twist {#twist}
 

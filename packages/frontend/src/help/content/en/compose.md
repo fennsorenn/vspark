@@ -117,7 +117,7 @@ group), a rotated layer by the box around it. Locked layers are left out.
 
 ![Layer stacking order](/help/diagrams/compose-order.svg)
 
-_Layers stack in front of or behind the 3D render (highlighted) relative to the viewer on the right._
+_The 3D render (highlighted) is a layer like the others: layers above it in the list are in front of it, layers below it behind._
 
 Layers are arranged in a list from top (front) to bottom (back). Drag a layer
 **between** two rows (or to the top or bottom of a level) to reorder it there, or
@@ -125,16 +125,16 @@ drop it **onto** another layer to nest it as a child — a blue line shows a
 reorder, a highlighted row shows nesting. Drop onto the empty area of a compose
 scene to move a layer back to its top level, or onto **another** compose scene to
 move it there. Hold **Ctrl** (**⌘** on Mac) while dropping to drop a **copy**
-instead of moving. In addition, each layer has a **stack order** number that
-controls whether it appears in front of or behind the 3D scene:
+instead of moving.
 
-- A negative stack order puts the layer **in front of** the 3D render.
-- Zero places it at the same level as the 3D scene.
-- A positive stack order sends it **behind** the 3D render.
+The **Stack order** buttons in a layer's Properties do the same without
+dragging: **Front** and **Back** move it to the top or bottom of its level,
+**Forward** and **Backward** one step.
 
-Layers can also be scoped: a **scene-wide** layer appears across every camera,
-while a **camera** layer is specific to one [Camera](topic:scene#cameras) and
-only shows when that camera is active.
+The 3D scene is not a fixed backdrop: it reaches the output through a
+**Camera View** layer, which sorts like any other layer. Put an overlay above
+the Camera View layer to show it in front of the 3D render, below it to show it
+behind.
 
 ## Positioning layers {#positioning}
 
@@ -312,7 +312,7 @@ caption takes it too when the alert is placed.
 
 The layer's own **font**, **colour** and **weight** are its values of the
 look: set one and it overrides the look; click its source icon to follow the
-look again. Pick **None** to draw the text as before looks. Size, alignment
+look again. Pick **None** to draw the text with no styling. Size, alignment
 and HTML stay settings of the layer.
 
 ## Image looks {#image-looks}
@@ -326,7 +326,7 @@ An image layer can use an **image look**. Two are built in:
   icons. Use an image with a transparent background (an SVG or PNG).
 
 Set the colour on the layer to override the theme; click its source icon to
-follow the theme again. **None** draws the image as before looks. New image
+follow the theme again. **None** draws the image with no styling. New image
 layers start with the look your themes name for **Image layers** (by default
 none). In a look's own code the image is available as `var(--image)` (a CSS
 url) and its fit as `var(--image-size)`.
@@ -387,7 +387,7 @@ source when not visible** on Browser Sources you don't need in every scene.
 
 ## Add to OBS {#add-to-obs}
 
-Once OBS is connected (**Accounts → OBS Connections**), the compose scene's
+Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the compose scene's
 settings can put the scene into OBS for you — no copying links or picking
 windows by hand.
 

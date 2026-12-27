@@ -1,7 +1,7 @@
 # Looks & themes {#looks}
 
-A **look** is a reusable design for one kind of element — today frames; chat
-overlays, widgets and text styles follow. A **theme** is a named set of looks
+A **look** is a reusable design for one kind of element: frames, text,
+images, and plugin elements such as chat overlays and widgets. A **theme** is a named set of looks
 of your project, with shared values such as an accent colour or a font.
 
 ## Picking a look {#picking}
@@ -100,8 +100,7 @@ reset button next to one brings the formula back.
 
 A **colour set** gives the [standard colours](#colour-slots) their values.
 Every theme has one as its default; looks follow it, so changing the set
-recolours everything of the theme, frames included. Add one with **+ New
-look → Colour set** in the Looks dock; its card shows its colours.
+recolours everything of the theme, frames included. Add one with **+ Look → Colour set** under a theme in the Looks dock; its card shows its colours.
 
 A set picks its colours one of three ways (**Colours**):
 

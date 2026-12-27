@@ -31,7 +31,7 @@
     "emptyScene": "Leere Szene",
     "promptName": "Szenenname:",
     "promptDefault": "Neue Szene",
-    "confirmDelete": "Szene „{{name}}“ und alle Knoten löschen? Dies kann nicht rückgängig gemacht werden.",
+    "confirmDelete": "Szene „{{name}}“ und alle Knoten löschen? Rückgängig (Strg+Z) holt alles zurück.",
     "failCreate": "Szene konnte nicht erstellt werden",
     "failDelete": "Szene konnte nicht gelöscht werden",
     "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie. Rückgängig holt sie zurück, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
@@ -72,7 +72,8 @@
   "bones": {
     "expand": "Alle Knochen einblenden",
     "collapse": "Leere Knochen ausblenden",
-    "pasteConfirm": "Knoten an Knochen „{{bone}}“ einfügen?"
+    "pasteConfirm": "Knoten an Knochen „{{bone}}“ einfügen?",
+    "help": "So befestigst du ein Objekt an einem Knochen"
   },
   "behaviors": {
     "empty": "Keine Verhalten",
@@ -190,8 +191,8 @@
     "addLayerTo": "Ebene hinzufügen zu",
     "addTo": "Hinzufügen zu",
     "scene": "Szene",
-    "noComposeScene": "Keine Compose-Szene ausgewählt. Im Compose-Tab erstellen oder auswählen.",
-    "noScene": "Keine Szene ausgewählt. Im Tab „Bühne“ erstellen oder auswählen.",
+    "noComposeScene": "Keine Compose-Szene ausgewählt. Im Tab Komposition erstellen oder auswählen.",
+    "noScene": "Keine Szene ausgewählt. Im Tab Bühne erstellen oder auswählen.",
     "failCreate": "Knoten konnte nicht erstellt werden"
   },
   "help": {

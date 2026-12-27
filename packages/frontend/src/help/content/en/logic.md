@@ -7,6 +7,45 @@ you build interactive moments, like reacting to your chat or a channel reward.
 You work with Logic on the **Logic** tab, by connecting boxes together on a
 canvas.
 
+## Actions or Logic? {#actions-or-logic}
+
+Start with an [action](topic:actions) when your idea fits "when *this*
+happens, do *these steps*" and the Actions drawer offers both: a hotkey, a
+chat command, a keyword or a channel reward that plays a clip, sets an
+expression, replies in chat and so on. You fill in a form and you are done.
+
+Use Logic when an action can't say it, for example:
+
+- reacting to something the Actions drawer has no trigger for, such as OBS
+  switching scenes or a stream going live;
+- deciding with a condition, or remembering something between events in a
+  variable;
+- driving a value all the time rather than once, such as a light that pulses.
+
+Every action is a Logic graph underneath: **Open graph** on an action takes you
+to it, so you can start with an action and grow it here later.
+
+### Example: a sleepy face on the BRB scene
+
+When OBS switches to a scene named *BRB*, the avatar looks relaxed. (This needs
+an [OBS connection](topic:obs#obs-websocket).)
+
+1. On the **Logic** tab, click **+** next to **Global Logic** and name the
+   graph.
+2. From the palette, drag **OBS Scene Changed**, **Regex Match**, **If / Else**
+   and **Set Expression** onto the canvas.
+3. Wire **OBS Scene Changed**'s **name** into **Regex Match**'s **text**, and
+   type `^BRB$` into its **pattern**.
+4. Wire **Regex Match**'s **matched** into **If / Else**'s **condition**.
+5. Wire **OBS Scene Changed**'s **event** into **If / Else**'s **in**, and
+   **then** into **Set Expression**'s **fire**.
+6. On **Set Expression**, pick your avatar in **nodeId**, type `relaxed` into
+   **expression** and `1` into **weight**.
+
+Switch OBS to *BRB*: the event runs along the solid wires, and **If / Else**
+reads the dashed value wires to decide. To clear the face when you come back,
+wire **else** into a second **Set Expression** with weight `0`.
+
 ## Automations {#automations}
 
 An **automation** is a single logic setup: a canvas of connected nodes that does
@@ -15,7 +54,7 @@ Automations can belong to the whole project, to one scene node, or to a layer.
 
 ### Several graphs at once {#select-several}
 
-In the Graphs tab or under an element in the tree, **Ctrl**-click (**⌘** on a
+In the graph list of the **Logic** tab or under an element in the tree, **Ctrl**-click (**⌘** on a
 Mac) graphs to select several — also from different elements — and
 **Shift**-click for a range. Right-click one of them to **Copy**, **Enable**,
 **Disable** or **Delete** them all. Pasting copied graphs adds them all to
@@ -27,7 +66,7 @@ be selected — they go with their action or behavior.
 
 ![Event and value wires](/help/diagrams/logic-wire.svg)
 
-*Nodes are wired output → input. Orange wires carry events (a moment, flowing → with the arrow); blue wires carry values (data read when needed).*
+*Nodes are wired output → input. A solid wire with square ends carries events (a moment); a dashed wire with diamond ends carries values (data read when needed). The colour shows the kind of data.*
 
 A logic canvas is built from **nodes** (the boxes) joined by **wires** (the
 lines between them). Each node does a small thing — wait for an event, pick a
@@ -48,8 +87,16 @@ Wires carry two kinds of information:
 - **Values** are data — a number, some text, a name. Nodes read values when they
   need them.
 
-Matching colours and shapes on the connection points tell you what can plug into
-what.
+You can tell them apart on the canvas by shape:
+
+- **Events** use a **solid** wire and **filled square** connection points. A
+  wire lights up briefly when an event passes through it.
+- **Values** use a **dashed** wire and **hollow diamond** connection points.
+
+The **colour** of a wire and its connection points shows the kind of data, not
+whether it is an event or a value: for example grey for a number or a plain
+trigger, red for on/off, teal for text. Matching colours and shapes tell you
+what can plug into what.
 
 ## Stream triggers {#triggers}
 

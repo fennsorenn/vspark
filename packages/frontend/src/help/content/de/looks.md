@@ -1,7 +1,7 @@
 # Designs & Themes {#looks}
 
-Ein **Design** ist eine wiederverwendbare Gestaltung für eine Art von Element –
-derzeit Rahmen; Chat-Overlays, Widgets und Textstile folgen. Ein **Theme** ist
+Ein **Design** ist eine wiederverwendbare Gestaltung für eine Art von Element:
+Rahmen, Text, Bilder und Plugin-Elemente wie Chat-Overlays und Widgets. Ein **Theme** ist
 eine benannte Sammlung von Designs deines Projekts mit gemeinsamen Werten, etwa
 einer Akzentfarbe oder einer Schrift.
 
@@ -106,8 +106,7 @@ einen Wert gibst; der Zurücksetzen-Knopf daneben holt die Formel zurück.
 
 Ein **Farbset** gibt den [Standardfarben](#colour-slots) ihre Werte. Jedes
 Theme hat eins als Standard; Designs folgen ihm, sodass ein anderes Set
-alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Neues
-Design → Farbset** im Looks-Dock; seine Karte zeigt seine Farben.
+alles im Theme umfärbt, Rahmen eingeschlossen. Neu anlegen mit **+ Design → Farbset** unter einem Theme im Designs-Dock; seine Karte zeigt seine Farben.
 
 Ein Set wählt seine Farben auf eine von drei Arten (**Farben**):
 
@@ -148,7 +147,7 @@ anderen aus Farben, die wirklich im Bild vorkommen, und deine Regler
 bestimmen weiter, wie hell und kräftig jeder Teil ist. Ein neues Bild wird
 in etwa einer Sekunde eingeblendet. Solange es kein Bild gibt (kein Song
 läuft, das Plugin ist nicht installiert), nutzt das Set sein Set **Ohne
-Bild**, sonst das **Ersatzset** des Themes. Im Looks-Dock und bei der
+Bild**, sonst das **Ersatzset** des Themes. Im Designs-Dock und bei der
 Auswahl eines Sets tragen dynamische Sets die Markierung **Dynamisch**;
 eines, das dem Bild eines Plugins folgt, zeigt die Farben, die es gerade
 hat.

@@ -3,15 +3,16 @@
 A **Track Clip** is a short recorded animation you attach to an avatar, scene
 node, or compose layer. When you play a clip, vspark smoothly moves or fades
 the target according to the keyframes you placed — no live motion-capture needed.
-Clips live in the **Clips** tab in the bottom dock and are created from the
-node's or layer's Clips section in the left dock.
+You create a clip with **+ Add… → New clip** on a node or layer in the left
+dock; it is listed under that node or layer and edited in the **Timeline** tab
+of the bottom dock.
 
 ## What are Track Clips? {#what}
 
 Think of a Track Clip like a short loop of choreography you save and replay
 whenever you like. Inside each clip there are one or more **lanes** (tracks),
 each driving a single property of your avatar or scene — for example the
-X position of a camera or the opacity of a compose layer. The clip has a fixed
+X position of a camera or the rotation of a compose layer. The clip has a fixed
 **duration** (in seconds), and you scatter **keyframes** along the timeline to
 describe how that property changes over time.
 
@@ -50,15 +51,19 @@ according to the **easing** you choose:
 | **step** | Jumps instantly to the new value with no interpolation. |
 | **bezier** | Smooth, organic curve you shape by dragging the handles. |
 
-**To add a keyframe** drag the playhead (the vertical line) to the time you
-want, then click on a lane's timeline area. **To move a keyframe** drag it left
-or right along the lane. **To delete a keyframe** right-click it (it goes
-straight away; Ctrl+Z brings it back), or select it and press the Delete
-keyframe button in the inspector panel below the timeline.
+**To add a keyframe** click an empty spot in a lane's timeline area: a
+keyframe (bezier easing) is added at the time and value where you clicked —
+left to right is time, bottom to top the value. The playhead's position does
+not matter for this. Every click on an empty spot adds one, so press **Esc**
+rather than clicking into the lane to clear the selection; **Ctrl+Z** removes
+a keyframe you added by mistake. **To move a keyframe** drag it along the
+lane. **To delete a keyframe** right-click it (it goes straight away; Ctrl+Z
+brings it back), or select it and press the Delete keyframe button in the
+keyframe bar above the lanes.
 
-Click any keyframe to select it and reveal the inspector, where you can type
-an exact value, choose the easing mode, and drag the bezier handles to shape
-the curve.
+Click any keyframe to select it and show the keyframe bar above the lanes,
+where you can type an exact value, choose the easing mode, and drag the
+bezier handles to shape the curve.
 
 
 ## Selecting several keyframes or clips {#select-several}
@@ -101,8 +106,8 @@ The quickest way to add keyframes is to set the properties you want **while a
 clip is selected** and then mark them with the **diamond (◆) buttons** in the
 Properties panel:
 
-1. Select the clip in the Clips section of the left dock (the clip name turns
-   highlighted and the bottom dock switches to the Clips tab).
+1. Select the clip under its node or layer in the left dock (the clip name
+   turns highlighted and the bottom dock switches to the Timeline tab).
 2. Drag the playhead in the timeline to the moment you want to record.
 3. In the **Properties** panel on the right, adjust the value for the property
    you want (for example move the X position slider).

@@ -105,7 +105,8 @@ body pose — no special hardware required. It runs in your browser and sends th
 result to your avatar.
 
 This is the easiest way to get started: attach the tracking behavior, allow
-camera access, and calibrate once while standing in a neutral pose.
+camera access, and [calibrate](topic:avatar#calibration) once while standing
+in a relaxed, neutral pose.
 
 The **Face**, **Pose** and **Hands** toggles pick which parts are tracked.
 **HQ face** controls how facial expressions are estimated: off (the default)
@@ -531,9 +532,9 @@ the device will be remembered for the current session. If you accidentally
 denied permission, open your browser's site-settings page for vspark and reset
 the permission, then reload.
 
-**Calibration.** After starting tracking, stand in a relaxed, neutral pose and
-click **Calibrate** (where shown). This teaches vspark your default standing
-position so offsets and proportions map correctly to the avatar. For lip sync,
+**Calibration.** After starting tracking, use the behavior's **Calibration**
+block (see [Calibration](topic:avatar#calibration)): it teaches vspark your
+neutral posture and, for the arms, your reach, so the avatar lines up. For lip sync,
 speaking a few vowels while the meter is visible lets the system learn your
 voice levels.
 

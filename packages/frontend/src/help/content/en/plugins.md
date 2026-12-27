@@ -34,7 +34,7 @@ list.
 ## Plugin accounts {#accounts}
 
 A plugin that talks to an outside service adds its own block to the
-**Accounts** window. Accounts belong to a project, like Twitch accounts.
+**Accounts** tab of **Settings**. Accounts belong to a project, like Twitch accounts.
 
 1. Create an app at the service (the plugin's help page explains where) and
    register the **Redirect URI** shown in the block. It starts with
@@ -53,7 +53,7 @@ result as the account's status; **Check** runs that again. A saved key is not
 shown again: leave its field empty when editing to keep it.
 
 Where a node, an Action step or a widget setting needs such an account and the
-project has none yet, it shows **Set up in Accounts**, which opens this window
+project has none yet, it shows **Set up in Accounts**, which opens this tab
 at the right block.
 
 ## Status circles and buttons {#field-controls}

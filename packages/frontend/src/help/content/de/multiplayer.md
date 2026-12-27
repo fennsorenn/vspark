@@ -13,8 +13,9 @@ der Rendezvous-Server hilft ihnen nur, sich zu finden.
 ## Deine Server-ID {#identity}
 
 Jeder Server hat eine dauerhafte **ID** (ein kryptografischer Fingerabdruck).
-Damit erkennen dich Kontakte auch dann, wenn sich deine IP ändert. Du kannst sie
-bedenkenlos weitergeben. Mit **Kopieren** landet sie in der Zwischenablage.
+Damit erkennen dich Kontakte auch dann, wenn sich deine IP ändert. Du musst sie
+nicht selbst weitergeben: Die Kopplung tauscht die IDs aus, und die
+Verbindungen zeigen Personen mit ihrem Namen.
 
 ## Kopplung {#pairing}
 
@@ -67,10 +68,11 @@ Vertrauen auf – beim nächsten Mal wird wieder gefragt.
 
 ## Kontakte {#contacts}
 
-Deine gespeicherten Kontakte, mit einem Punkt, der anzeigt, ob du gerade
-verbunden bist. **Verbinden** öffnet eine Live-Verbindung; **Trennen** schließt
-sie; **✕** entfernt den Kontakt ganz (zum erneuten Verbinden ist eine neue
-Kopplung nötig).
+Deine gespeicherten Kontakte. **Verbinden** öffnet eine Live-Verbindung; die
+Person steht dann unter **Verbunden** (über den Kontakten), mit einem grünen Punkt und
+**Trennen**, um die Verbindung wieder zu schließen. **✕** entfernt den Kontakt
+ganz, nachdem du **Entkoppeln?** bestätigt hast (zum erneuten Verbinden ist
+eine neue Kopplung nötig).
 
 ## Verbundene Mitglieder {#connected}
 

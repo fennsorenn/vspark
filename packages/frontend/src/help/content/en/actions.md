@@ -330,7 +330,7 @@ a reply shows the number. **Step** is how much each use adds.
 ## Account {#account}
 
 Chat and redemption triggers listen on a streaming **account** from the
-project's accounts (**Accounts** in the toolbar), and *Reply in chat* sends
+project's accounts (**Settings** in the top bar → **Accounts**), and *Reply in chat* sends
 with one. *Default account* is the project's default; pick another one if you
 have several.
 

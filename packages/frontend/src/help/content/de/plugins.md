@@ -36,7 +36,7 @@ installieren. **Auf Standard zurücksetzen** kehrt zur offiziellen Liste zurück
 ## Plugin-Konten {#accounts}
 
 Ein Plugin, das mit einem Dienst spricht, bringt einen eigenen Block im
-Fenster **Konten** mit. Konten gehören zu einem Projekt, wie Twitch-Konten.
+Tab **Konten** der **Einstellungen** mit. Konten gehören zu einem Projekt, wie Twitch-Konten.
 
 1. Lege beim Dienst eine App an (die Hilfeseite des Plugins erklärt, wo) und
    trage die im Block angezeigte **Redirect-URI** ein. Sie beginnt mit
@@ -58,7 +58,7 @@ nicht wieder angezeigt: Lass sein Feld beim Bearbeiten leer, um ihn zu behalten.
 
 Braucht ein Knoten, ein Aktionsschritt oder eine Widget-Einstellung ein solches
 Konto und das Projekt hat noch keines, erscheint **Unter Konten einrichten**; das
-öffnet dieses Fenster beim passenden Block.
+öffnet diesen Tab beim passenden Block.
 
 ## Statuskreise und Schaltflächen {#field-controls}
 

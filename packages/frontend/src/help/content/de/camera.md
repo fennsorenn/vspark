@@ -47,7 +47,7 @@ Wenn ein Teil deiner Szene unerwartet verschwindet, prüfe, ob er zwischen diese
 
 ## Environment intensity {#env}
 
-Environment intensity ist ein Multiplikator (0–2), der den Beitrag der Umgebungskarte (das HDRI-Hintergrundbild oder der Ambiente-Würfel) zur Beleuchtung von PBR- und MToon-Materialien in der Szene skaliert.
+Environment intensity ist ein Multiplikator (0–2), der den Beitrag der Umgebungskarte (das HDRI-Hintergrundbild oder der Ambiente-Würfel) zur Beleuchtung von PBR-Materialien in der Szene skaliert. MToon, der Toon-Look der meisten VRM-Avatare, ignoriert ihn: Stelle das Material eines Avatars in seinen [Material-Einstellungen](topic:avatar#materials) auf PBR um, wenn es auf die Umgebung reagieren soll.
 
 - **1,0** — die Umgebung beleuchtet die Szene in voller Stärke. Standard.
 - **Unter 1,0** — der Beitrag der Umgebung wird abgedunkelt. Materialien erhalten weniger Fülllicht aus indirekten Richtungen, was den Kontrast erhöht und Szenenlichter dominanter macht.

@@ -5,8 +5,51 @@ lassen, ohne zu programmieren. Sie ist optional — viele Setups brauchen sie ni
 —, aber so baust du interaktive Momente, etwa Reaktionen auf deinen Chat oder
 eine Kanal-Belohnung.
 
-Du arbeitest mit Logik auf dem **Logik**-Tab, indem du Kästchen auf einer
+Du arbeitest mit Logik auf dem Tab **Logik**, indem du Kästchen auf einer
 Arbeitsfläche miteinander verbindest.
+
+## Aktionen oder Logik? {#actions-or-logic}
+
+Fang mit einer [Aktion](topic:actions) an, wenn deine Idee zu „wenn *das*
+passiert, tu *diese Schritte*“ passt und der Aktionen-Bereich beides anbietet:
+ein Hotkey, ein Chat-Befehl, ein Stichwort oder eine Kanal-Belohnung, die einen
+Clip abspielt, eine Mimik setzt, im Chat antwortet und so weiter. Du füllst ein
+Formular aus und bist fertig.
+
+Nimm Logik, wenn eine Aktion es nicht ausdrücken kann, zum Beispiel:
+
+- eine Reaktion auf etwas, für das der Aktionen-Bereich keinen Auslöser hat,
+  etwa ein Szenenwechsel in OBS oder der Start eines Streams;
+- eine Entscheidung mit einer Bedingung, oder etwas, das sich eine Variable
+  zwischen Ereignissen merkt;
+- einen Wert, der ständig gesteuert wird statt einmal, etwa ein pulsierendes
+  Licht.
+
+Jede Aktion ist darunter ein Logikgraph: **Graph öffnen** an einer Aktion bringt
+dich dorthin. Du kannst also mit einer Aktion anfangen und sie später hier
+erweitern.
+
+### Beispiel: ein müdes Gesicht in der BRB-Szene
+
+Wenn OBS zu einer Szene namens *BRB* wechselt, schaut der Avatar entspannt.
+(Dafür brauchst du eine [OBS-Verbindung](topic:obs#obs-websocket).)
+
+1. Klicke im Tab **Logik** auf **+** neben **Globale Logik** und gib dem Graphen
+   einen Namen.
+2. Ziehe aus der Palette **OBS Scene Changed**, **Regex Match**, **If / Else**
+   und **Set Expression** auf die Arbeitsfläche.
+3. Verbinde **name** von **OBS Scene Changed** mit **text** von **Regex Match**
+   und tippe `^BRB$` in dessen **pattern**.
+4. Verbinde **matched** von **Regex Match** mit **condition** von **If / Else**.
+5. Verbinde **event** von **OBS Scene Changed** mit **in** von **If / Else** und
+   **then** mit **fire** von **Set Expression**.
+6. Wähle bei **Set Expression** unter **nodeId** deinen Avatar, tippe `relaxed`
+   in **expression** und `1` in **weight**.
+
+Schalte OBS auf *BRB*: Das Ereignis läuft über die durchgezogenen Verbindungen,
+und **If / Else** liest zum Entscheiden die gestrichelten Wertverbindungen. Um
+das Gesicht bei deiner Rückkehr zurückzusetzen, verbinde **else** mit einem
+zweiten **Set Expression** mit Gewicht `0`.
 
 ## Automatisierungen {#automations}
 
@@ -17,7 +60,7 @@ zum gesamten Projekt, zu einem Szenenknoten oder zu einer Ebene gehören.
 
 ### Mehrere Graphen auf einmal {#select-several}
 
-Im Reiter Graphen oder unter einem Element im Baum wählst du mit
+In der Graphenliste des Tabs **Logik** oder unter einem Element im Baum wählst du mit
 **Strg**-Klick (**⌘** auf dem Mac) mehrere Graphen aus – auch von
 verschiedenen Elementen –, mit **Umschalt**-Klick einen Bereich. Rechtsklicke
 einen davon, um alle zu **kopieren**, zu **aktivieren**, zu **deaktivieren**
@@ -31,7 +74,7 @@ Verhalten.
 
 ![Ereignis- und Wertverbindungen](/help/diagrams/logic-wire.svg)
 
-*Knoten werden Ausgang → Eingang verbunden. Orange Verbindungen tragen Ereignisse (ein Moment, fließt → mit dem Pfeil); blaue Verbindungen tragen Werte (Daten, die bei Bedarf gelesen werden).*
+*Knoten werden Ausgang → Eingang verbunden. Eine durchgezogene Verbindung mit eckigen Enden trägt Ereignisse (einen Moment); eine gestrichelte Verbindung mit Rauten-Enden trägt Werte (Daten, die bei Bedarf gelesen werden). Die Farbe zeigt die Art der Daten.*
 
 Eine Logik-Arbeitsfläche besteht aus **Knoten** (den Kästchen), die durch
 **Verbindungen** (den Linien dazwischen) verknüpft sind. Jeder Knoten erledigt
@@ -54,8 +97,18 @@ Verbindungen tragen zwei Arten von Informationen:
 - **Werte** sind Daten — eine Zahl, etwas Text, ein Name. Knoten lesen Werte,
   wenn sie sie brauchen.
 
-Übereinstimmende Farben und Formen an den Verbindungspunkten zeigen dir, was
-womit verbunden werden kann.
+Auf der Arbeitsfläche unterscheidest du sie an der Form:
+
+- **Ereignisse** haben eine **durchgezogene** Verbindung und **gefüllte,
+  eckige** Verbindungspunkte. Eine Verbindung leuchtet kurz auf, wenn ein
+  Ereignis durch sie läuft.
+- **Werte** haben eine **gestrichelte** Verbindung und **hohle Rauten** als
+  Verbindungspunkte.
+
+Die **Farbe** einer Verbindung und ihrer Punkte zeigt die Art der Daten, nicht
+ob es ein Ereignis oder ein Wert ist: zum Beispiel Grau für eine Zahl oder
+einen einfachen Auslöser, Rot für an/aus, Türkis für Text. Übereinstimmende
+Farben und Formen zeigen dir, was womit verbunden werden kann.
 
 ## Stream-Auslöser {#triggers}
 

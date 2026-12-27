@@ -2963,6 +2963,14 @@ export function SceneGraph() {
                   <Bone size={13} />
                 </button>
               )}
+              {bones && (
+                <HelpButton
+                  topic="scene"
+                  anchor="attach-bone"
+                  tip={t('bones.help')}
+                  size={12}
+                />
+              )}
 
               {/* Components toggle */}
               <button
