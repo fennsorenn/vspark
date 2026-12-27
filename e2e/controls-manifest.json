@@ -3,6 +3,7 @@
   "components/ConnectionsWindow.tsx": "4138467f68ba",
   "components/CopyButton.tsx": "38c771dcd466",
   "components/DialogProvider.tsx": "1bbfc0a23f01",
+  "components/EditableName.tsx": "2cd35b7cae57",
   "components/editor/accounts/PluginAccountPicker.tsx": "bae555fb2fc0",
   "components/editor/AccountsPanel.tsx": "8740aad219b2",
   "components/editor/actions/ActionEditor.tsx": "ceb40565e002",
@@ -80,5 +81,5 @@
   "help/HelpWindow.tsx": "def345aefb39",
   "mesh/staleTab.tsx": "0de579f81bad",
   "pages/DocsPage.tsx": "d5d297475105",
-  "pages/Home.tsx": "a881b07982f9"
+  "pages/Home.tsx": "0b1ade3466ae"
 }

@@ -85,6 +85,8 @@
   "edit": {
     "name": "Projektname",
     "description": "Projektbeschreibung",
-    "save": "Speichern"
+    "nameHint": "Zum Umbenennen klicken",
+    "descriptionHint": "Zum Bearbeiten der Beschreibung klicken",
+    "addDescription": "Beschreibung hinzufügen"
   }
 }

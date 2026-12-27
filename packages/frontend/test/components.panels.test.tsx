@@ -339,15 +339,18 @@ describe('SceneGraph', () => {
     expect(container.textContent).toContain('Main Scene');
   });
 
-  it('renames a scene from its right-click menu', async () => {
+  it('renames a scene in its row from the right-click menu', async () => {
     seedEditor({
       scenes: [makeScene({ id: 'scene-1', name: 'New Scene' })],
       activeSceneId: 'scene-1',
     });
-    promptMock.mockResolvedValueOnce('Studio');
     renderWithProviders(<SceneGraph />);
     fireEvent.contextMenu(screen.getByText('New Scene'));
     fireEvent.click(document.querySelector('.vs-scene-rename')!);
+    const field = screen.getByLabelText('Scene name') as HTMLInputElement;
+    expect(field.value).toBe('New Scene');
+    fireEvent.change(field, { target: { value: 'Studio' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() =>
       expect(
         docsOf<{ id: string; name: string }>('scene_node').find(
@@ -355,9 +358,19 @@ describe('SceneGraph', () => {
         )?.name
       ).toBe('Studio')
     );
-    expect(promptMock).toHaveBeenCalledWith(
-      expect.objectContaining({ defaultValue: 'New Scene' })
-    );
+  });
+
+  it('a first click on a scene name selects it, a second renames it', () => {
+    seedEditor({
+      scenes: [makeScene({ id: 'scene-1', name: 'New Scene' })],
+      activeSceneId: 'scene-1',
+    });
+    renderWithProviders(<SceneGraph />);
+    fireEvent.click(screen.getByText('New Scene'), { detail: 1 });
+    expect(screen.queryByLabelText('Scene name')).toBeNull();
+    expect(useEditorStore.getState().sceneSelected).toBe(true);
+    fireEvent.click(screen.getByText('New Scene'), { detail: 1 });
+    expect(screen.getByLabelText('Scene name')).toBeTruthy();
   });
 
   it('renders multiple seeded scenes', () => {

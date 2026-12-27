@@ -36,6 +36,7 @@ import { TopBar } from '../components/editor/TopBar';
 import { useProjectDoc, useProjectsLoaded } from '../mesh/projects';
 import { NotFound } from '../components/NotFound';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { renameKey, startRename } from '../store/renameStore';
 import { InactiveProjectBanner } from '../components/editor/InactiveProjectBanner';
 import { SceneGraph } from '../components/editor/SceneGraph';
 import { Viewport } from '../components/editor/Viewport';
@@ -180,6 +181,25 @@ export function Editor() {
           meshRedo();
           return;
         }
+      }
+
+      // F2 renames, in its row, the open logic graph (Logic tab) or the
+      // selected scene (Stage tab).
+      if (
+        e.key === 'F2' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey
+      ) {
+        if (state.leftTab === 'graphs' && state.activeLogicId) {
+          e.preventDefault();
+          startRename(renameKey.logic(state.activeLogicId));
+        } else if (state.leftTab === 'scene' && state.sceneSelected) {
+          e.preventDefault();
+          startRename(renameKey.scene(state.activeSceneId));
+        }
+        return;
       }
 
       // Delete or Backspace removes the selected element (no modifier).
