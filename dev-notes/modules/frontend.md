@@ -222,6 +222,18 @@ hidden (those lists live in the trees); composite settings stay.
   mapSize / bias / area, camera projection / fov / size / shadow quality / env intensity
   / background, transform opacity. Untagged fields still edit all items but show the
   representative's value.
+- **WIP (`bugfix/multi-light-colour-reset`, 2026-12-27): light and camera controls bind
+  to doc fields.** Until this fix, `PropertiesPanel`'s light and camera sections held a
+  local React copy of `components.light` / `components.camera`, seeded only on a node-id
+  change, and wrote the whole object back on every edit. That reverted outside changes
+  (another tab, REST, undo), and in multi-edit `changedLeaves` diffed the stale copy
+  against the doc, so stale fields (for example colour `#ffffff`) went to every selected
+  light. The fix in progress reads those controls straight from the mesh doc and writes
+  single paths (`components.light.<field>`, `components.camera.<field>`) with
+  `commitNodePath`, as the compose layer panel's non-text controls already do.
+  **Decided** (user, 2026-12-27): panels keep no local shadow copies of mesh docs — the
+  doc is the only truth, and controls bind to fields. A follow-up audit lists the other
+  shadow copies for the user to decide on (not yet decided).
 - Known limitation (inferred by the implementing agent): if the representative lacks a
   component object that its peers have, a path write copies the whole object to them.
 
