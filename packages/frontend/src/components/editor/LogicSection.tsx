@@ -14,6 +14,7 @@ import { ContextMenu } from './ContextMenu';
 import { HelpButton } from '../../help/HelpButton';
 import { usePrompt } from '../DialogProvider';
 import { useLogicRecords } from '../../mesh/hooks';
+import { LogicRowName } from './RowNames';
 
 /** Inline, expandable list of standalone logic attached to a single scene
  *  node or compose layer — mirrors ClipsSection. Selecting a graph opens it
@@ -194,17 +195,19 @@ export function LogicSection({
             >
               ⊕
             </span>
-            <span
+            <LogicRowName
+              id={g.id}
+              name={g.name}
+              open={isActive}
               style={{
                 flex: 1,
+                minWidth: 0,
                 color: isActive ? '#fff' : g.enabled ? '#ccc' : '#666',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
               }}
-            >
-              {g.name}
-            </span>
+            />
             <button
               title={g.enabled ? t('logic.disable') : t('logic.enable')}
               style={{

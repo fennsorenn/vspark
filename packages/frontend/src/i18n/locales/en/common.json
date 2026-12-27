@@ -53,7 +53,8 @@
     "copy": "Ctrl+C",
     "duplicate": "Ctrl+D",
     "paste": "Ctrl+V",
-    "delete": "Del"
+    "delete": "Del",
+    "rename": "F2"
   },
   "titles": {
     "editor": "Editor",

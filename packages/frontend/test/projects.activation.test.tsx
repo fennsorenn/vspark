@@ -195,25 +195,28 @@ describe('renaming a project', () => {
     expect(testPeer().undo()).toBe(false);
   });
 
-  it('Rename… on the card edits name and description', async () => {
-    seed({ id: 'r2', name: 'Typo', description: 'old desc' });
+  it('the card’s name and description edit in place', async () => {
+    seed({ id: 'r2', name: 'Typo', description: '' });
     renderWithProviders(
       <DialogProvider>
         <Home />
       </DialogProvider>
     );
+    // Rename… (or a click on the name) turns the name into a field.
     await userEvent.click(screen.getByRole('button', { name: 'Rename…' }));
     const name = screen.getByLabelText('Project name');
     await userEvent.clear(name);
-    await userEvent.type(name, 'Fixed');
-    const desc = screen.getByLabelText('Project description');
-    await userEvent.clear(desc);
-    await userEvent.type(desc, 'new desc');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(projects().get('r2')).toMatchObject({
-      name: 'Fixed',
-      description: 'new desc',
-    });
+    await userEvent.type(name, 'Fixed{Enter}');
+    expect(projects().get('r2')?.name).toBe('Fixed');
     expect(screen.queryByLabelText('Project name')).toBeNull();
+    // An empty description offers to add one; Ctrl+Enter saves it.
+    await userEvent.click(screen.getByText('Add a description'));
+    const desc = screen.getByLabelText('Project description');
+    await userEvent.type(desc, 'new desc{Control>}{Enter}{/Control}');
+    expect(projects().get('r2')?.description).toBe('new desc');
+    // Escape keeps the old name.
+    await userEvent.click(screen.getByText('Fixed'));
+    await userEvent.type(screen.getByLabelText('Project name'), 'xx{Escape}');
+    expect(projects().get('r2')?.name).toBe('Fixed');
   });
 });

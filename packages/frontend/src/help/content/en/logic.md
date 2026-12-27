@@ -51,7 +51,9 @@ wire **else** into a second **Set Expression** with weight `0`.
 An **automation** is a single logic setup: a canvas of connected nodes that does
 one job. You can have several automations, each handling a different scenario.
 Automations can belong to the whole project, to one scene node, or to a layer.
-To rename one, right-click it and choose **Rename…**.
+To rename one, open it and click its name in the list, or press **F2**, or
+right-click it and choose **Rename…**. Type the new name and press **Enter**;
+**Esc** keeps the old one.
 
 ### Several graphs at once {#select-several}
 

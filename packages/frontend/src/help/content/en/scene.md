@@ -4,8 +4,10 @@ The **scene** is your 3D world, shown on the **Stage** tab. Everything your
 audience sees lives here: your [avatar](topic:avatar), the camera that frames
 it, lights, and any props or effects.
 
-To rename a scene, right-click it in the scene list and choose **Rename…**, or
-click the scene and change **Name** in its settings on the right.
+To rename a scene, click it in the scene list and then click its name again,
+or press **F2**, or right-click it and choose **Rename…**: the name becomes a
+field right there. **Enter** keeps the new name, **Esc** the old one. You can
+also change **Name** in the scene's settings on the right.
 
 ## Nodes {#nodes}
 

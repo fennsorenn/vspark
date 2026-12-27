@@ -85,6 +85,8 @@
   "edit": {
     "name": "Project name",
     "description": "Project description",
-    "save": "Save"
+    "nameHint": "Click to rename",
+    "descriptionHint": "Click to edit the description",
+    "addDescription": "Add a description"
   }
 }

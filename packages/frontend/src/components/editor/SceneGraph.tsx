@@ -27,9 +27,10 @@ import {
   commitNodePatch,
   commitSceneCreate,
   commitSceneDelete,
-  commitSceneRename,
 } from '../../mesh/writes';
 import { ComposeTree } from './ComposeTree';
+import { LogicRowName, SceneRowName } from './RowNames';
+import { renameKey, startRename } from '../../store/renameStore';
 import { moveIntoTargets } from './moveIntoTargets';
 import { ActionsPanel } from './actions/ActionsPanel';
 import { ClipsSection } from './ClipsSection';
@@ -537,6 +538,7 @@ function SceneContextMenu({
       kind: 'item',
       className: 'vs-scene-rename',
       label: t('context.renameScene'),
+      shortcut: t('common:shortcuts.rename'),
       onClick: onRename,
     },
     // Add node submenu — create a node at the scene's top level.
@@ -1826,16 +1828,17 @@ function LogicListPanel() {
                 <Hexagon size={13} />
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div
+                <LogicRowName
+                  id={g.id}
+                  name={g.name}
+                  open={active}
                   style={{
                     fontWeight: 500,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}
-                >
-                  {g.name}
-                </div>
+                />
                 <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
                   {t('logic.nodes', { count: g.descriptor.nodes.length })}{' '}
                   {g.enabled ? '' : t('logic.disabled')}
@@ -1924,16 +1927,17 @@ function LogicListPanel() {
               >
                 <span style={{ opacity: g.enabled ? 0.9 : 0.35 }}>⊕</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
+                  <LogicRowName
+                    id={g.id}
+                    name={g.name}
+                    open={active}
                     style={{
                       fontWeight: 500,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
                     }}
-                  >
-                    {g.name}
-                  </div>
+                  />
                   <div
                     style={{
                       fontSize: 10,
@@ -2299,16 +2303,6 @@ export function SceneGraph() {
       n.has(id) ? n.delete(id) : n.add(id);
       return n;
     });
-
-  const handleRenameScene = async (sceneId: string) => {
-    const current = scenes.find((sc) => sc.id === sceneId)?.name ?? '';
-    const name = await prompt({
-      title: t('scenes.promptRename'),
-      defaultValue: current,
-      confirmLabel: t('common:actions.rename'),
-    });
-    if (name != null) commitSceneRename(sceneId, name);
-  };
 
   const handleNewScene = async () => {
     if (!projectId) return;
@@ -3325,18 +3319,20 @@ export function SceneGraph() {
           >
             <Clapperboard size={14} />
           </span>
-          <span
+          <SceneRowName
+            id={scene.id}
+            name={scene.name}
+            open={isSelected}
             style={{
               flex: 1,
+              minWidth: 0,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
               fontWeight: 600,
               marginLeft: 4,
             }}
-          >
-            {scene.name}
-          </span>
+          />
           {/* Collab-scene chain badge: blue = I'm sharing it; a mount is green
               while its author is linked to our server, red while not or once
               it is no longer shared with us (its share is gone; the title
@@ -3703,7 +3699,9 @@ export function SceneGraph() {
               x={sceneCtxMenu.x}
               y={sceneCtxMenu.y}
               onClose={() => setSceneCtxMenu(null)}
-              onRename={() => void handleRenameScene(sceneCtxMenu.sceneId)}
+              onRename={() =>
+                startRename(renameKey.scene(sceneCtxMenu.sceneId))
+              }
               onAddNode={(type) =>
                 void handleAdd(type, null, sceneCtxMenu.sceneId)
               }

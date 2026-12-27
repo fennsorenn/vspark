@@ -58,9 +58,10 @@ different browser or computer starts with its own.
 
 ## Renaming a project {#rename}
 
-Click **Rename…** on a project's card on the start page to change its name and
-description. Press **Enter** or click **Save** to keep the change, **Escape** or
-**Cancel** to leave it as it was.
+On the start page, click a project's name on its card (or **Rename…**) and type
+the new name; **Enter** keeps it, **Esc** leaves it as it was. Click the
+description, or **Add a description** when there is none, to change it;
+**Ctrl+Enter** or clicking elsewhere keeps it.
 
 ## Active and inactive projects {#active}
 
@@ -141,6 +142,8 @@ Click outside the picker or press Escape to close it.
   to type a value.
 - In the lists of the editor (objects, layers, files, presets, actions,
   looks, logic), **Delete** or **Backspace** removes the selected entries.
+- **F2** renames the selected scene (Stage tab) or the open logic graph
+  (Logic tab) right in its row.
 
 ## Settings {#settings}
 

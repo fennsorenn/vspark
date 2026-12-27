@@ -36,7 +36,8 @@
     "failDelete": "Failed to delete scene",
     "confirmRemoveMounted": "Remove the shared scene \"{{name}}\" from this project? {{author}} keeps it. Undo puts it back, and you can add it again under \"Shared with you\" in Connections.",
     "removeMounted": "Remove",
-    "promptRename": "Rename scene:"
+    "nameLabel": "Scene name",
+    "renameHint": "Click to rename (or F2)"
   },
   "nodes": {
     "addNodeTitle": "Add node — opens the Create palette",
@@ -174,7 +175,6 @@
     "node": "node",
     "promptName": "New logic name:",
     "promptDefault": "Untitled Logic",
-    "promptRename": "Rename logic:",
     "confirmDelete": "Delete graph \"{{name}}\"?",
     "ctxCopy": "Copy logic",
     "ctxRename": "Rename…",
@@ -186,7 +186,9 @@
     "failToggle": "Failed to toggle logic",
     "failDelete": "Failed to delete logic",
     "failPaste": "Failed to paste logic",
-    "selectSeveral": "Select several graphs to copy, turn on or off, or delete them together."
+    "selectSeveral": "Select several graphs to copy, turn on or off, or delete them together.",
+    "nameLabel": "Logic graph name",
+    "renameHint": "Click to rename (or F2)"
   },
   "palette": {
     "tileTitle": "Click to add, or drag onto the scene / viewport",

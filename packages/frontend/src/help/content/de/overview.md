@@ -69,10 +69,11 @@ für sich. Ein anderer Browser oder Computer fängt mit seinen eigenen an.
 
 ## Ein Projekt umbenennen {#rename}
 
-Klicke auf der Startseite in der Karte eines Projekts auf **Umbenennen…**, um
-seinen Namen und seine Beschreibung zu ändern. Mit **Enter** oder **Speichern**
-übernimmst du die Änderung, mit **Escape** oder **Abbrechen** bleibt alles, wie
-es war.
+Klicke auf der Startseite in der Karte eines Projekts auf seinen Namen (oder auf
+**Umbenennen…**) und tippe den neuen Namen; **Enter** übernimmt ihn, mit **Esc**
+bleibt alles, wie es war. Klicke auf die Beschreibung, oder auf
+**Beschreibung hinzufügen**, wenn es noch keine gibt, um sie zu ändern;
+**Strg+Enter** oder ein Klick daneben übernimmt sie.
 
 ## Aktive und inaktive Projekte {#active}
 
@@ -163,6 +164,8 @@ Ein Klick neben die Farbauswahl oder Escape schließt sie.
 - In den Listen des Editors (Objekte, Ebenen, Dateien, Vorlagen, Aktionen,
   Designs, Logik) entfernen **Entf** oder die **Rücktaste** die ausgewählten
   Einträge.
+- **F2** benennt die ausgewählte Szene (Tab **Bühne**) oder den geöffneten
+  Logikgraphen (Tab **Logik**) direkt in seiner Zeile um.
 
 ## Einstellungen {#settings}
 

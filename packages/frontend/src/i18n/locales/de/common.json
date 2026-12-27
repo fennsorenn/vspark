@@ -53,7 +53,8 @@
     "copy": "Strg+C",
     "duplicate": "Strg+D",
     "paste": "Strg+V",
-    "delete": "Entf"
+    "delete": "Entf",
+    "rename": "F2"
   },
   "titles": {
     "editor": "Editor",
