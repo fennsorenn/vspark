@@ -718,7 +718,14 @@ when there are none, plain values untouched):
 - on error the value falls back to the declaration's plain default (or `null`) and
   carries `error`.
 
-`resolveThemeVars(theme)` gives the theme editor rows with computed colours.
+`resolveThemeVars(theme)` gives the theme editor rows with computed colours. A derived
+row whose formula fails only because it names a base slot that has no formula and no
+value in this theme (`unknown-name` on such a slot, `editorRowColor` in `shared/looks.ts`)
+carries no error and no value: the editor shows a neutral swatch and says which colour it
+waits for ("follows X, which has no colour yet"). Other errors stay. `themeColor` /
+`themeDefines` are unchanged, so looks still fall back to their own defaults. **Open
+question (to the user):** whether the base slots should get real default colours instead,
+so a new theme has no empty rows.
 
 **Editor — `components/looks/ColorFormulaField.tsx`.** A colour row shows the
 `ColorPicker` plus a Σ button (`vs-look-var-fx`). In formula mode the value line has the

@@ -127,7 +127,9 @@ import {
   BEHAVIOR_FALLBACK,
   CAMERA_EFFECT_ICON,
   CAMERA_EFFECT_FALLBACK,
+  NODE_KIND_ICON,
 } from '../icons';
+import { nodeKindI18nKey } from './nodeKindDefs';
 import { Check, Clapperboard } from 'lucide-react';
 import {
   getMaterialSlots,
@@ -151,7 +153,7 @@ import {
   CompositeSettings,
 } from './composites/CompositeSettings';
 import { useAssets } from '../../mesh/assets';
-import { AssetOptions, AssetSuggestions } from './AssetOptions';
+import { AssetOptions, AssetUrlInput } from './AssetOptions';
 import { GraphWireProperties } from './signal/GraphWireProperties';
 import { useFold } from '../../lib/folds';
 import { useLoadErrorStore } from '../../store/loadErrorStore';
@@ -542,6 +544,18 @@ type MatNumKey = {
     : never;
 }[keyof MaterialOverride];
 
+/** Shader names shown to the user; the technical name is the tooltip. */
+const SHADER_LABEL_KEY: Record<ShaderKind, string> = {
+  mtoon: 'material.shaderToon',
+  pbr: 'material.shaderPbr',
+  apbr: 'material.shaderApbr',
+};
+const SHADER_TIP_KEY: Record<ShaderKind, string> = {
+  mtoon: 'material.shaderToonTip',
+  pbr: 'material.shaderPbrTip',
+  apbr: 'material.apbrTip',
+};
+
 /** One material's editor: shader toggle + collapsible param body + reset. */
 function MaterialRow({
   node,
@@ -694,10 +708,9 @@ function MaterialRow({
             border: '1px solid #333',
             borderRadius: 3,
             padding: '1px 5px',
-            textTransform: 'uppercase',
           }}
         >
-          {shader}
+          {t(SHADER_LABEL_KEY[shader])}
         </span>
       </div>
       {open && (
@@ -736,7 +749,7 @@ function MaterialRow({
                   <button
                     key={s}
                     disabled={disabled}
-                    title={s === 'apbr' ? t('material.apbrTip') : undefined}
+                    title={t(SHADER_TIP_KEY[s])}
                     onClick={() => patch({ shader: s }, true)}
                     style={{
                       background: active ? '#1a3a5a' : '#1e1e1e',
@@ -745,7 +758,6 @@ function MaterialRow({
                       padding: '3px 10px',
                       fontSize: 11,
                       cursor: disabled ? 'not-allowed' : 'pointer',
-                      textTransform: 'uppercase',
                       borderRadius:
                         i === 0
                           ? '4px 0 0 4px'
@@ -755,7 +767,7 @@ function MaterialRow({
                       marginLeft: i === 0 ? 0 : -1,
                     }}
                   >
-                    {s}
+                    {t(SHADER_LABEL_KEY[s])}
                   </button>
                 );
               })}
@@ -6968,6 +6980,7 @@ const LIVE2D_SOURCE_SUGGESTIONS = [
  *  can own hooks (license state, param-map editor) — the panel renders the
  *  other node kinds via inline IIFEs that cannot host hooks. */
 function Live2DProperties({ node }: { node: StageObject }) {
+  const { t } = useTranslation('properties');
   const { live2dParamsByNode } = useEditorStore();
   const assets = useAssets();
   const [licenseAccepted, setLicenseAccepted] = useState<boolean | null>(null);
@@ -7061,24 +7074,38 @@ function Live2DProperties({ node }: { node: StageObject }) {
 
   return (
     <>
-      <div style={sectionHeader}>Live2D</div>
+      <div
+        style={{
+          ...sectionHeader,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        {t('live2d.header')}
+        <HelpButton
+          topic="live2d"
+          anchor="settings"
+          tip={t('help.live2dSettings')}
+        />
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {row(
-          'Model',
+          t('live2d.model'),
           <select
             style={sel}
             value={(lc.modelUrl as string) ?? ''}
             onChange={(e) => saveLc({ modelUrl: e.target.value || null })}
           >
-            <option value="">— none —</option>
+            <option value="">{t('live2d.noModel')}</option>
             <AssetOptions assets={live2dAssets} optionValue={(a) => a.url} />
           </select>
         )}
         <span style={{ fontSize: 11, color: '#666' }}>
-          Upload Live2D models in the Models tab of the asset dock.
+          {t('live2d.uploadHint')}
         </span>
         <EffectRow
-          label="Scale"
+          label={t('live2d.scale')}
           cfg={lc}
           field="scale"
           step={0.05}
@@ -7086,7 +7113,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
           onSave={saveLc}
         />
         <EffectRow
-          label="Width (m)"
+          label={t('live2d.width')}
           cfg={lc}
           field="width"
           step={0.1}
@@ -7094,7 +7121,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
           onSave={saveLc}
         />
         <EffectRow
-          label="Height (m)"
+          label={t('live2d.height')}
           cfg={lc}
           field="height"
           step={0.1}
@@ -7102,18 +7129,18 @@ function Live2DProperties({ node }: { node: StageObject }) {
           onSave={saveLc}
         />
         {row(
-          'Facing',
+          t('live2d.facing'),
           <select
             style={sel}
             value={(lc.facing as string) ?? 'screen'}
             onChange={(e) => saveLc({ facing: e.target.value })}
           >
-            <option value="screen">Screen</option>
-            <option value="world">World</option>
+            <option value="screen">{t('live2d.facingScreen')}</option>
+            <option value="world">{t('live2d.facingWorld')}</option>
           </select>
         )}
         {row(
-          'Auto blink',
+          t('live2d.autoBlink'),
           <input
             type="checkbox"
             checked={Boolean(lc.autoBlink)}
@@ -7121,7 +7148,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
           />
         )}
         {row(
-          'Auto breath',
+          t('live2d.autoBreath'),
           <input
             type="checkbox"
             checked={Boolean(lc.autoBreath)}
@@ -7142,27 +7169,24 @@ function Live2DProperties({ node }: { node: StageObject }) {
             }}
           >
             <span style={{ fontSize: 11, color: '#d9b873' }}>
-              Live2D rendering uses the proprietary Cubism Core, fetched at
-              runtime from Live2D&apos;s CDN (never bundled). Accepting agrees
-              to the{' '}
+              {t('live2d.licenseText')}{' '}
               <a
                 href="https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html"
                 target="_blank"
                 rel="noreferrer"
                 style={{ color: '#e0c080' }}
               >
-                Proprietary Software License
-              </a>{' '}
-              and{' '}
+                {t('live2d.licenseProprietary')}
+              </a>
+              {' · '}
               <a
                 href="https://www.live2d.com/eula/live2d-open-software-license-agreement_en.html"
                 target="_blank"
                 rel="noreferrer"
                 style={{ color: '#e0c080' }}
               >
-                Open Software License
+                {t('live2d.licenseOpen')}
               </a>
-              .
             </span>
             <button
               disabled={licenseBusy}
@@ -7174,22 +7198,22 @@ function Live2DProperties({ node }: { node: StageObject }) {
                 borderColor: '#6a5a2a',
               }}
             >
-              {licenseBusy ? 'Saving…' : 'Accept Live2D license'}
+              {licenseBusy
+                ? t('live2d.licenseSaving')
+                : t('live2d.licenseAccept')}
             </button>
           </div>
         )}
         {licenseAccepted === true && (
           <span style={{ fontSize: 11, color: '#5a9e5a' }}>
-            ✓ Live2D license accepted — Cubism Core loads on first use.
+            {t('live2d.licenseAccepted')}
           </span>
         )}
 
-        <div style={sectionHeader}>Parameter mapping</div>
+        <div style={sectionHeader}>{t('live2d.paramMapping')}</div>
         {modelParams.length === 0 ? (
           <span style={{ fontSize: 11, color: '#666' }}>
-            Load a model to list its parameters. Defaults already drive eyes,
-            mouth, brows and head angle from this node&apos;s tracking
-            behaviors; add per-parameter overrides here.
+            {t('live2d.paramNoModel')}
           </span>
         ) : (
           <>
@@ -7200,8 +7224,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
             </datalist>
             {mappedIds.length === 0 && (
               <span style={{ fontSize: 11, color: '#666' }}>
-                No overrides — {modelParams.length} model parameters using
-                defaults.
+                {t('live2d.paramNoOverrides', { count: modelParams.length })}
               </span>
             )}
             {mappedIds.map((pid) => {
@@ -7228,8 +7251,8 @@ function Live2DProperties({ node }: { node: StageObject }) {
                     list="live2d-src-suggest"
                     style={{ ...sel, width: 84 }}
                     value={e.source}
-                    placeholder="source"
-                    title="source blendshape field"
+                    placeholder={t('live2d.paramSource')}
+                    title={t('live2d.paramSourceTip')}
                     onChange={(ev) =>
                       setEntry(pid, { ...e, source: ev.target.value })
                     }
@@ -7239,7 +7262,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
                     step={0.1}
                     style={{ ...sel, width: 46 }}
                     value={e.gain ?? 1}
-                    title="gain"
+                    title={t('live2d.paramGainTip')}
                     onChange={(ev) =>
                       setEntry(pid, { ...e, gain: Number(ev.target.value) })
                     }
@@ -7252,7 +7275,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
                       alignItems: 'center',
                       gap: 2,
                     }}
-                    title="invert (output = 1 − value)"
+                    title={t('live2d.paramInvertTip')}
                   >
                     <input
                       type="checkbox"
@@ -7261,11 +7284,11 @@ function Live2DProperties({ node }: { node: StageObject }) {
                         setEntry(pid, { ...e, invert: ev.target.checked })
                       }
                     />
-                    inv
+                    {t('live2d.paramInvert')}
                   </label>
                   <button
                     style={removeBtn}
-                    title="remove override"
+                    title={t('live2d.paramRemoveTip')}
                     onClick={() => setEntry(pid, null)}
                   >
                     ×
@@ -7282,7 +7305,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
                     setEntry(ev.target.value, { source: '' });
                 }}
               >
-                <option value="">+ add parameter override…</option>
+                <option value="">{t('live2d.paramAdd')}</option>
                 {unmapped.map((p) => (
                   <option key={p} value={p}>
                     {p}
@@ -7294,8 +7317,7 @@ function Live2DProperties({ node }: { node: StageObject }) {
         )}
 
         <span style={{ fontSize: 11, color: '#666' }}>
-          Parameters are driven by this node&apos;s tracking behaviors
-          (face/lip-sync). Rendering needs in-browser verification.
+          {t('live2d.paramFooter')}
         </span>
       </div>
     </>
@@ -7727,7 +7749,9 @@ export function PropertiesPanel({
                   gap: 6,
                 }}
               >
-                {selectedCompType.label}
+                {t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                  defaultValue: selectedCompType.label,
+                })}
                 {selectedBehavior.kind === 'breathing' && (
                   <HelpButton
                     topic="behaviors"
@@ -7758,14 +7782,18 @@ export function PropertiesPanel({
                 )}
               </div>
               <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                {selectedCompType.description}
+                {t(`kinds:behavior.${selectedCompType.kind}.description`, {
+                  defaultValue: selectedCompType.description,
+                })}
               </div>
             </div>
           </div>
           {selectedCompType.hasGraph && (
             <BehaviorGraphBar
               behavior={selectedBehavior}
-              label={selectedCompType.label}
+              label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                defaultValue: selectedCompType.label,
+              })}
             />
           )}
           <BehaviorProps comp={selectedBehavior} />
@@ -7852,11 +7880,13 @@ export function PropertiesPanel({
           </>
         )}
 
-        {/* Kind badge */}
+        {/* Kind badge — the palette's icon and translated kind name */}
         <div style={{ marginTop: 10 }}>
           <span
             style={{
-              display: 'inline-block',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
               background: '#2a2a2a',
               border: '1px solid #3a3a3a',
               borderRadius: 4,
@@ -7865,7 +7895,13 @@ export function PropertiesPanel({
               color: '#aaa',
             }}
           >
-            {node.kind}
+            {(() => {
+              const KindIcon = NODE_KIND_ICON[node.kind];
+              return KindIcon ? <KindIcon size={12} /> : null;
+            })()}
+            {t(`kinds:node.${nodeKindI18nKey(node)}`, {
+              defaultValue: node.kind,
+            })}
           </span>
         </div>
 
@@ -8757,17 +8793,14 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="cam-bg-list">
-                    <AssetSuggestions assets={bgAssets} />
-                  </datalist>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      list="cam-bg-list"
+                    <AssetUrlInput
+                      listId="cam-bg-list"
+                      assets={bgAssets}
                       style={{ ...textInput, flex: 1 }}
                       placeholder={t('camera.bgPlaceholder')}
-                      defaultValue={(cam.backgroundImage as string) ?? ''}
-                      key={node.id + '-bg'}
-                      onBlur={(e) => saveBgImage(e.target.value.trim() || null)}
+                      value={cam.backgroundImage as string | null}
+                      onCommit={(url) => saveBgImage(url || null)}
                     />
                     {!!cam.backgroundImage && (
                       <button
@@ -9123,20 +9156,15 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="billboard-img-list">
-                    <AssetSuggestions assets={imageAssets} />
-                  </datalist>
                   {row(
                     t('billboard.image'),
-                    <input
-                      list="billboard-img-list"
+                    <AssetUrlInput
+                      listId="billboard-img-list"
+                      assets={imageAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('billboard.imagePlaceholder')}
-                      defaultValue={(bc.textureUrl as string) ?? ''}
-                      key={node.id + '-bbtex'}
-                      onBlur={(e) =>
-                        saveBc({ textureUrl: e.target.value.trim() || null })
-                      }
+                      value={bc.textureUrl as string | null}
+                      onCommit={(url) => saveBc({ textureUrl: url || null })}
                     />
                   )}
                   {bc.textureUrl ? (
@@ -9252,20 +9280,15 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="video-src-list">
-                    <AssetSuggestions assets={videoAssets} />
-                  </datalist>
                   {row(
                     t('video.source'),
-                    <input
-                      list="video-src-list"
+                    <AssetUrlInput
+                      listId="video-src-list"
+                      assets={videoAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('video.sourcePlaceholder')}
-                      defaultValue={(vc.sourceUrl as string) ?? ''}
-                      key={node.id + '-vidsrc'}
-                      onBlur={(e) =>
-                        saveVc({ sourceUrl: e.target.value.trim() || null })
-                      }
+                      value={vc.sourceUrl as string | null}
+                      onCommit={(url) => saveVc({ sourceUrl: url || null })}
                     />
                   )}
                 </div>
@@ -9591,20 +9614,15 @@ export function PropertiesPanel({
                 <div
                   style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <datalist id="audio-src-list">
-                    <AssetSuggestions assets={audioAssets} />
-                  </datalist>
                   {row(
                     t('audio.source'),
-                    <input
-                      list="audio-src-list"
+                    <AssetUrlInput
+                      listId="audio-src-list"
+                      assets={audioAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('audio.sourcePlaceholder')}
-                      defaultValue={(ac.sourceUrl as string) ?? ''}
-                      key={node.id + '-audsrc'}
-                      onBlur={(e) =>
-                        saveAc({ sourceUrl: e.target.value.trim() || null })
-                      }
+                      value={ac.sourceUrl as string | null}
+                      onCommit={(url) => saveAc({ sourceUrl: url || null })}
                     />
                   )}
                   <div
@@ -10269,20 +10287,15 @@ export function PropertiesPanel({
                     </button>
                   </div>
                   {/* Custom image asset or URL */}
-                  <datalist id="particle-img-list">
-                    <AssetSuggestions assets={imageAssets} />
-                  </datalist>
                   {row(
                     t('particle.textureCustom'),
-                    <input
-                      list="particle-img-list"
+                    <AssetUrlInput
+                      listId="particle-img-list"
+                      assets={imageAssets}
                       style={{ ...numInput, width: 120 }}
                       placeholder={t('particle.texturePlaceholder')}
-                      defaultValue={(pc.textureUrl as string) ?? ''}
-                      key={node.id + '-tex'}
-                      onBlur={(e) =>
-                        savePc({ textureUrl: e.target.value.trim() || null })
-                      }
+                      value={pc.textureUrl as string | null}
+                      onCommit={(url) => savePc({ textureUrl: url || null })}
                     />
                   )}
                 </div>
@@ -11144,25 +11157,20 @@ export function PropertiesPanel({
               )}
               <PickButton onClick={() => flashBottomTab('models')} />
             </div>
-            <datalist id="model-list">
-              <AssetSuggestions assets={modelAssets} />
-            </datalist>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                list="model-list"
+              <AssetUrlInput
+                listId="model-list"
+                assets={modelAssets}
                 style={{ ...textInput, flex: 1 }}
                 placeholder={
                   modelAssets.length
                     ? t('avatar.modelPlaceholder')
                     : t('avatar.modelNoAssets')
                 }
-                defaultValue={node.filePath ?? ''}
-                key={node.id + ':model'}
-                onBlur={(e) => {
-                  // '' (not null) is the cleared value: REST's field-presence
-                  // merge drops a null, so the fallback would never clear it.
-                  commitNodePath(node.id, 'filePath', e.target.value.trim());
-                }}
+                value={node.filePath}
+                // '' (not null) is the cleared value: REST's field-presence
+                // merge drops a null, so the fallback would never clear it.
+                onCommit={(url) => commitNodePath(node.id, 'filePath', url)}
               />
               {node.filePath && (
                 <button
@@ -11243,23 +11251,18 @@ export function PropertiesPanel({
             <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
               {t('avatar.idleAnimation')}
             </div>
-            <datalist id="anim-list">
-              <AssetSuggestions assets={animAssets} />
-            </datalist>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input
-                list="anim-list"
+              <AssetUrlInput
+                listId="anim-list"
+                assets={animAssets}
                 style={{ ...textInput, flex: 1 }}
                 placeholder={
                   animAssets.length
                     ? t('avatar.animPlaceholder')
                     : t('avatar.animNoAssets')
                 }
-                defaultValue={idleUrlDisplay}
-                key={`${node.id}-${idleUrlDisplay}`}
-                onBlur={(e) => {
-                  writeIdle(e.target.value.trim() || null, idleSpeedDisplay);
-                }}
+                value={idleUrlDisplay}
+                onCommit={(url) => writeIdle(url || null, idleSpeedDisplay)}
               />
               {idleUrlDisplay && (
                 <button
@@ -11336,23 +11339,18 @@ export function PropertiesPanel({
                   />
                 </div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input
+                  <AssetUrlInput
                     className="vs-base-anim-url"
-                    list="anim-list"
+                    listId="anim-base-list"
+                    assets={animAssets}
                     style={{ ...textInput, flex: 1 }}
                     placeholder={
                       animAssets.length
                         ? t('avatar.animPlaceholder')
                         : t('avatar.animNoAssets')
                     }
-                    defaultValue={baseUrlDisplay}
-                    key={`${node.id}-base-${baseUrlDisplay}`}
-                    onBlur={(e) => {
-                      writeBase(
-                        e.target.value.trim() || null,
-                        baseSpeedDisplay
-                      );
-                    }}
+                    value={baseUrlDisplay}
+                    onCommit={(url) => writeBase(url || null, baseSpeedDisplay)}
                   />
                   {baseUrlDisplay && (
                     <button
@@ -11410,19 +11408,25 @@ export function PropertiesPanel({
           </>
         )}
 
-        {/* File Path */}
-        {node.filePath && (
-          <>
-            <div style={{ ...sectionHeader, marginTop: 16 }}>
-              {t('file.header')}
-            </div>
-            <div
-              style={{ fontSize: 11, color: '#666', wordBreak: 'break-all' }}
-            >
-              {node.filePath}
-            </div>
-          </>
-        )}
+        {/* File — only where no field above already shows it (the model
+            field of avatars/models, the Live2D model picker). */}
+        {node.filePath &&
+          node.kind !== 'avatar' &&
+          node.kind !== 'model' &&
+          node.kind !== 'live2d' && (
+            <>
+              <div style={{ ...sectionHeader, marginTop: 16 }}>
+                {t('file.header')}
+              </div>
+              <div
+                style={{ fontSize: 11, color: '#666', wordBreak: 'break-all' }}
+                title={node.filePath}
+              >
+                {assets.find((a) => a.url === node.filePath)?.name ??
+                  node.filePath}
+              </div>
+            </>
+          )}
 
         {/* Selected component properties */}
         {selectedBehavior && selectedCompType && (
@@ -11460,7 +11464,9 @@ export function PropertiesPanel({
                       gap: 6,
                     }}
                   >
-                    {selectedCompType.label}
+                    {t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                      defaultValue: selectedCompType.label,
+                    })}
                     {selectedBehavior.kind === 'breathing' && (
                       <HelpButton
                         topic="behaviors"
@@ -11470,14 +11476,18 @@ export function PropertiesPanel({
                     )}
                   </div>
                   <div style={{ fontSize: 10, color: '#555', marginTop: 1 }}>
-                    {selectedCompType.description}
+                    {t(`kinds:behavior.${selectedCompType.kind}.description`, {
+                      defaultValue: selectedCompType.description,
+                    })}
                   </div>
                 </div>
               </div>
               {selectedCompType.hasGraph && (
                 <BehaviorGraphBar
                   behavior={selectedBehavior}
-                  label={selectedCompType.label}
+                  label={t(`kinds:behavior.${selectedCompType.kind}.label`, {
+                    defaultValue: selectedCompType.label,
+                  })}
                 />
               )}
               <BehaviorProps comp={selectedBehavior} />

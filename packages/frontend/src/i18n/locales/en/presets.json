@@ -83,5 +83,79 @@
     "pasteFailed": "Failed to paste",
     "missingAssets_one": "Placed, but {{count}} file it uses is missing. See Details.",
     "missingAssets_other": "Placed, but {{count}} files it uses are missing. See Details."
+  },
+  "builtin": {
+    "three-point-lighting": {
+      "name": "Three-Point Lighting",
+      "description": "Key / fill / rim light rig grouped under one node."
+    },
+    "organizer-group": {
+      "name": "Organizer Group",
+      "description": "An empty group scaffold with Avatars / Props / Effects subgroups."
+    },
+    "particles-rain": {
+      "name": "Rain",
+      "description": "Falling rain — fast vertical streaks over a wide area."
+    },
+    "particles-snow": {
+      "name": "Snow",
+      "description": "Gently drifting snowflakes with turbulent sway."
+    },
+    "particles-fire": {
+      "name": "Fire",
+      "description": "Rising flames — additive, fading from yellow to red."
+    },
+    "particles-magic-sparkles": {
+      "name": "Magic Sparkles",
+      "description": "Slow drifting magical motes — pulsing, glowing, multicoloured."
+    },
+    "particles-sparkler": {
+      "name": "Sparkler",
+      "description": "Handheld sparkler — bright sparks burst out in all directions and arc down."
+    },
+    "chat-overlay-layer": {
+      "name": "Chat Overlay (Layer)",
+      "description": "A 2D chat overlay layer fed by an Overlive account. Set the account on the overlive_chat_feed node in this layer’s graph."
+    },
+    "chat-overlay-3d": {
+      "name": "Chat Overlay (3D)",
+      "description": "An in-scene 3D chat panel fed by an Overlive account. Set the account on the overlive_chat_feed node in this node’s graph."
+    },
+    "scrolling-chat-3d": {
+      "name": "Scrolling Chat (3D)",
+      "description": "Chat messages fly across the scene from right to left at a random height/depth. Set the account on the overlive_chat_message node in the graph."
+    },
+    "alert-donation": {
+      "name": "Donation Alert",
+      "description": "Queued donation overlay: badge + donor name fade in/out with a sound. Wire to a channel-points / currency reward via overlive_redemption."
+    },
+    "alert-donation-video": {
+      "name": "Donation Alert (Video)",
+      "description": "Queued donation overlay: video + donor name fade in/out with a sound. Wire to a channel-points / currency reward via overlive_redemption."
+    },
+    "alert-tip": {
+      "name": "Tip Alert",
+      "description": "Queued tip overlay: badge + tipper name fade in/out with a sound. Wire to your tip currency via overlive_redemption."
+    },
+    "alert-tip-video": {
+      "name": "Tip Alert (Video)",
+      "description": "Queued tip overlay: video + tipper name fade in/out with a sound. Wire to your tip currency via overlive_redemption."
+    },
+    "alert-sub": {
+      "name": "Sub Alert",
+      "description": "Queued subscription overlay: badge + subscriber name fade in/out with a sound via overlive_subscription."
+    },
+    "alert-sub-video": {
+      "name": "Sub Alert (Video)",
+      "description": "Queued subscription overlay: video + subscriber name fade in/out with a sound via overlive_subscription."
+    },
+    "alert-raid": {
+      "name": "Raid Alert",
+      "description": "Queued raid overlay: badge + raider name fade in/out with a sound via overlive_raid."
+    },
+    "alert-raid-video": {
+      "name": "Raid Alert (Video)",
+      "description": "Queued raid overlay: video + raider name fade in/out with a sound via overlive_raid."
+    }
   }
 }

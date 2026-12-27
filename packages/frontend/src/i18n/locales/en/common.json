@@ -36,7 +36,8 @@
     "size": "Size",
     "kinds": "Kinds",
     "pickKind": "Click a kind to edit its settings for all of them.",
-    "editingKind": "Changes here go to all {{count}} × {{kind}}."
+    "editingKind_one": "Changes here go to {{items}}.",
+    "editingKind_other": "Changes here go to all {{items}}."
   },
   "notFound": {
     "title": "Not found",

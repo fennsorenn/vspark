@@ -4,13 +4,13 @@ Ein Material steuert, wie eine Oberfläche aussieht: ihre Farbe, Glanz, Transpar
 
 ## Material-Modus {#mode}
 
-Der **Shader**-Schalter (MToon / PBR / APBR) legt das Rendering-Modell für ein Material fest.
+Der **Shader**-Schalter (Toon / Realistisch / Erweitert) legt das Rendering-Modell für ein Material fest. Der Rest dieser Seite nutzt die technischen Namen aus dem Tooltip der Schaltflächen: Toon ist MToon, Realistisch ist PBR, Erweitert ist APBR.
 
-- **MToon** — Toon/Anime-Schattierung. Ignoriert die meisten Szenenlichter und Umgebungsreflexionen; stattdessen wird eine eingebaute Schattenfarbe verwendet, damit die Rückseite des Avatars nie vollständig schwarz wird. Dies ist der Standard für VRM-Dateien. Verwende diesen Modus, wenn du einen gezeichneten, illustrativen Look möchtest, der sich mit deinem Licht-Rig nicht verändert.
-- **PBR** — physikalisch basiertes Rendering (`MeshStandardMaterial`). Reagiert auf Szenenlichter und Umgebungsintensität. Eine Fläche, die von deinem Hauptlicht abgewandt ist, wird entsprechend dunkler. Verwende es, wenn du realistischen Lichtabfall, Schatten und Reflexionen möchtest. Hinweis: Ohne Lichter in Reichweite wirkt der Avatar sehr dunkel.
-- **APBR** — erweitertes physikalisches Rendering (`MeshPhysicalMaterial`). Eine strikte Obermenge von PBR. Rendert mit seinen Standardwerten identisch zu PBR und unterscheidet sich erst, wenn du einen seiner zusätzlichen Lobes (Clearcoat, Sheen, Transmission, Iridescence, Anisotropy) erhöhst. Verwende es, wenn PBR nicht ausreicht — für Glas, Stoffe, Metallic-Flake-Lack und ähnliche Effekte.
+- **Toon** (MToon) — Toon/Anime-Schattierung. Ignoriert die meisten Szenenlichter und Umgebungsreflexionen; stattdessen wird eine eingebaute Schattenfarbe verwendet, damit die Rückseite des Avatars nie vollständig schwarz wird. Dies ist der Standard für VRM-Dateien. Verwende diesen Modus, wenn du einen gezeichneten, illustrativen Look möchtest, der sich mit deinem Licht-Rig nicht verändert.
+- **Realistisch** (PBR) — physikalisch basiertes Rendering (`MeshStandardMaterial`). Reagiert auf Szenenlichter und Umgebungsintensität. Eine Fläche, die von deinem Hauptlicht abgewandt ist, wird entsprechend dunkler. Verwende es, wenn du realistischen Lichtabfall, Schatten und Reflexionen möchtest. Hinweis: Ohne Lichter in Reichweite wirkt der Avatar sehr dunkel.
+- **Erweitert** (APBR) — erweitertes physikalisches Rendering (`MeshPhysicalMaterial`). Eine strikte Obermenge von PBR. Rendert mit seinen Standardwerten identisch zu PBR und unterscheidet sich erst, wenn du einen seiner zusätzlichen Lobes (Clearcoat, Sheen, Transmission, Iridescence, Anisotropy) erhöhst. Verwende es, wenn PBR nicht ausreicht — für Glas, Stoffe, Metallic-Flake-Lack und ähnliche Effekte.
 
-Die MToon-Schaltfläche ist für Materialien deaktiviert, die ursprünglich nicht als MToon erstellt wurden (native PBR/Standard-Materialien können nicht in Toon-Shading umgewandelt werden).
+Die Toon-Schaltfläche ist für Materialien deaktiviert, die ursprünglich nicht als MToon erstellt wurden (native PBR/Standard-Materialien können nicht in Toon-Shading umgewandelt werden).
 
 ## Grundfarbe {#basecolor}
 
@@ -27,12 +27,12 @@ Verfügbar in den Modi **PBR und APBR**.
 - **Rauheit** (0–1, Standard `0,9`) — steuert, wie verschwommen oder scharf Oberflächenreflexionen sind. `0` ist eine spiegelglatte Oberfläche; `1` ist vollständig diffus ohne sichtbare Spiegellichter. Die meisten VRM-Modelle im Anime-Stil sehen zwischen `0,7` und `1,0` am besten aus. Niedrigere Werte lassen die Oberfläche sichtbar glänzend erscheinen.
 - **Metallizität** (0–1, Standard `0`) — steuert, ob die Oberfläche wie ein Leiter (Metall) oder ein Isolator (die meisten organischen Materialien) verhält. Bei `0` ist die Oberfläche nicht metallisch: Sie reflektiert mit weißem Ton und behält die Grundfarbe als Diffus. Bei `1` ist die Oberfläche vollständig metallisch: Sie reflektiert mit dem Grundfarb-Ton und hat keine Diffus-Komponente. Zwischenwerte sind generell nicht physikalisch korrekt; verwende in den meisten Fällen `0` oder `1`.
 
-## Emissiv {#emissive}
+## Leuchten (Emission) {#emissive}
 
 Verfügbar in **allen drei Modi**.
 
-- **Emissive Farbe** — die Farbe, mit der die Oberfläche leuchtet. Schwarz (Standard) bedeutet kein Leuchten. Setze eine Farbe, damit die Oberfläche unabhängig von der Lichtplatzierung selbst beleuchtet wirkt.
-- **Emissive Intensität** (0–5, Standard `0`) — multipliziert die emissive Farbe. Bei `0` hat die emissive Farbe keine Wirkung. Werte über `1` erzeugen ein helles, ausgebranntes Leuchten, wenn Bloom-Effekte an der Kamera aktiviert sind.
+- **Leuchtfarbe** — die Farbe, mit der die Oberfläche leuchtet. Schwarz (Standard) bedeutet kein Leuchten. Setze eine Farbe, damit die Oberfläche unabhängig von der Lichtplatzierung selbst beleuchtet wirkt.
+- **Leuchtstärke** (0–5, Standard `0`) — multipliziert die Leuchtfarbe. Bei `0` hat die Leuchtfarbe keine Wirkung. Werte über `1` erzeugen ein helles, ausgebranntes Leuchten, wenn Bloom-Effekte an der Kamera aktiviert sind.
 
 ## Erweiterte APBR-Lobes {#advanced}
 

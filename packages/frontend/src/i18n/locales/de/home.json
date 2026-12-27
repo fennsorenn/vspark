@@ -73,5 +73,12 @@
       "too_large": "Die Datei ist zu groß oder es ist nicht genug Speicherplatz frei.",
       "failed": "Etwas ist schiefgelaufen: {{message}}"
     }
+  },
+  "seedNames": {
+    "camera": "Kamera",
+    "keyLight": "Hauptlicht",
+    "fillLight": "Fülllicht",
+    "output": "{{scene}} – Ausgabe",
+    "cameraView": "Kameraansicht"
   }
 }

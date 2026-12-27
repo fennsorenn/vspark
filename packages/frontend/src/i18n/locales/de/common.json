@@ -36,7 +36,8 @@
     "size": "Größe",
     "kinds": "Arten",
     "pickKind": "Klicke auf eine Art, um ihre Einstellungen für alle zu bearbeiten.",
-    "editingKind": "Änderungen hier gelten für alle {{count}} × {{kind}}."
+    "editingKind_one": "Änderungen hier gelten für {{items}}.",
+    "editingKind_other": "Änderungen hier gelten für alle {{items}}."
   },
   "notFound": {
     "title": "Nicht gefunden",

@@ -374,7 +374,7 @@ describe('Tracking Mix modal', () => {
       (th) => th.textContent
     );
     expect(heads).toContain('Learned Tracking');
-    expect(heads.some((h) => h?.startsWith('api_controller'))).toBe(true);
+    expect(heads.some((h) => h?.startsWith('API Controller'))).toBe(true);
   });
 
   it('a graph edit that removes its broadcast node drops the column', () => {

@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { MeshProvider } from '@fennsorenn/mesh-react';
 import { testPeer, seedEditor } from './helpers/mesh';
 import { useBehaviorOptions } from '../src/components/editor/actions/FieldEditor';
+import i18n from '../src/i18n';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <MeshProvider peer={testPeer()}>{children}</MeshProvider>
@@ -50,5 +51,23 @@ describe('useBehaviorOptions', () => {
       // An unknown kind shows its id.
       { value: 'b2', label: 'Avatar — mystery_kind' },
     ]);
+  });
+
+  it('names the behavior kind in the UI language (U28)', async () => {
+    seedEditor({
+      projectId: 'p1',
+      behaviorKinds: [{ kind: 'breathing', label: 'Breathing' }],
+      nodes: [node('n1', 'Avatar')],
+      behaviors: [behavior('b1', 'n1', 'breathing')],
+    });
+    await i18n.changeLanguage('de');
+    try {
+      const { result } = renderHook(() => useBehaviorOptions(), { wrapper });
+      expect(result.current).toEqual([
+        { value: 'b1', label: 'Avatar — Atmung' },
+      ]);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

@@ -4,13 +4,13 @@ A material controls how a surface looks: its colour, shininess, transparency, an
 
 ## Material mode {#mode}
 
-The **shader** toggle (MToon / PBR / APBR) sets the rendering model for one material.
+The **shader** toggle (Toon / Realistic / Advanced) sets the rendering model for one material. The rest of this page uses the technical names shown in each button's tooltip: Toon is MToon, Realistic is PBR, Advanced is APBR.
 
-- **MToon** — toon/anime shading. Ignores most scene lights and environment reflections; instead uses a built-in shade colour so the avatar's backside never goes fully black. This is the default for VRM files. Use it when you want a drawn, illustrative look that doesn't change with your lighting rig.
-- **PBR** — physically based rendering (`MeshStandardMaterial`). Responds to scene lights and environment intensity. A surface facing away from your key light will darken accordingly. Use it when you want realistic light falloff, shadows, and reflections. Note: with no in-range lights the avatar will appear very dark.
-- **APBR** — advanced physical rendering (`MeshPhysicalMaterial`). A strict superset of PBR. Renders identically to PBR at its defaults and only differs when you dial up one of its extra lobes (clearcoat, sheen, transmission, iridescence, anisotropy). Use it when PBR is not enough — glass, fabric, metallic-flake paint, and similar effects.
+- **Toon** (MToon) — toon/anime shading. Ignores most scene lights and environment reflections; instead uses a built-in shade colour so the avatar's backside never goes fully black. This is the default for VRM files. Use it when you want a drawn, illustrative look that doesn't change with your lighting rig.
+- **Realistic** (PBR) — physically based rendering (`MeshStandardMaterial`). Responds to scene lights and environment intensity. A surface facing away from your key light will darken accordingly. Use it when you want realistic light falloff, shadows, and reflections. Note: with no in-range lights the avatar will appear very dark.
+- **Advanced** (APBR) — advanced physical rendering (`MeshPhysicalMaterial`). A strict superset of PBR. Renders identically to PBR at its defaults and only differs when you dial up one of its extra lobes (clearcoat, sheen, transmission, iridescence, anisotropy). Use it when PBR is not enough — glass, fabric, metallic-flake paint, and similar effects.
 
-The MToon button is disabled for materials that were not originally authored as MToon (native PBR/standard materials cannot be converted to toon shading).
+The Toon button is disabled for materials that were not originally authored as MToon (native PBR/standard materials cannot be converted to toon shading).
 
 ## Base color {#basecolor}
 

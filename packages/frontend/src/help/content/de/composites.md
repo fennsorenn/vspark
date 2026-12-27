@@ -54,8 +54,8 @@ Overlay kommt, und ein Theme kann festlegen, mit welchem Design neue Overlays
 einer Art starten.
 
 Neben seinen eigenen Werten hat jedes eingebaute Design zwei eingeklappte
-Gruppen: **Text** (Zeichenabstand, Zeilenhöhe, Stärke, Großbuchstaben) und
-**Hintergrund** – eine Fläche hinter dem ganzen Overlay mit Innenabstand,
+Gruppen: **Text** (Zeichenabstand, Zeilenhöhe, Schriftstärke, Großbuchstaben) und
+**Fläche** – eine Fläche hinter dem ganzen Overlay mit Innenabstand,
 Ecken, Rand und Schatten. Unberührt ändern sie nichts.
 
 **Lösen und Code bearbeiten …** macht das Design des Overlays zu eigenem Code

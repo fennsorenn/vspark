@@ -531,11 +531,20 @@ export const getScenes = (projectId: string) =>
 export const createScene = (
   projectId: string,
   name: string,
-  opts?: { populate?: boolean }
+  opts?: {
+    populate?: boolean;
+    /** Names of the seeded objects (camera, keyLight, fillLight, output,
+     *  cameraView), in the UI language. */
+    seedNames?: Record<string, string>;
+  }
 ) =>
   request<Record<string, unknown>>(`/projects/${projectId}/scenes`, {
     method: 'POST',
-    body: JSON.stringify({ name, populate: opts?.populate === true }),
+    body: JSON.stringify({
+      name,
+      populate: opts?.populate === true,
+      ...(opts?.seedNames ? { seedNames: opts.seedNames } : {}),
+    }),
   }).then(mapScene);
 
 export const updateScene = (

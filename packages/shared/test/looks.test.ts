@@ -560,7 +560,27 @@ describe('colour slots (colour-sources step 2)', () => {
     expect(rows.frame).toMatchObject({ source: 'fallback', value: null });
     expect(rows.muted).toMatchObject({ source: 'default' });
     expect(rows.muted!.formula).toContain('var(--text)');
-    expect(rows['frame-text']!.error?.code).toBe('unknown-name');
+    // frame-text waits for the unset frame colour: no error, no value (U201).
+    expect(rows['frame-text']!.error).toBeUndefined();
+    expect(rows['frame-text']!.value).toBeNull();
+  });
+
+  it('a brand-new theme shows no formula errors (U201)', () => {
+    const fresh = theme('n', 'n', {});
+    const rows = resolveThemeVars(fresh);
+    expect(rows.filter((r) => r.error)).toEqual([]);
+  });
+
+  it('a formula naming a value that is no slot stays an error', () => {
+    const t = theme('a', 'a', {
+      ...base.vars,
+      line: { type: 'color', default: 'var(--nowhere)' },
+    });
+    const rows = Object.fromEntries(resolveThemeVars(t).map((x) => [x.key, x]));
+    expect(rows.line!.error).toMatchObject({
+      code: 'unknown-name',
+      detail: 'nowhere',
+    });
   });
 
   it('built-in looks follow the slots', () => {

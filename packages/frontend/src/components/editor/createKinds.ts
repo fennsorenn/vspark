@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { useEditorStore, type StageObject } from '../../store/editorStore';
 import i18n from 'i18next';
 import { notifyError } from '../../lib/notify';
@@ -11,29 +12,24 @@ import {
   FEED_DEFAULT_CSS,
 } from '../../lib/feedTemplate';
 import {
-  AudioLines,
-  Baseline,
-  Box,
   Camera,
-  Drama,
   Film,
   Folder,
   Globe,
   Image,
   Layers,
-  Lightbulb,
-  PersonStanding,
   Rss,
-  Shapes,
-  Sparkles,
-  Sun,
-  SunMedium,
   Type,
   Volume2,
   type LucideIcon,
   Frame,
   SquareDashed,
 } from 'lucide-react';
+import {
+  NODE_KIND_DEFS,
+  nodeKindI18nKey,
+  type NodeKindDef,
+} from './nodeKindDefs';
 import {
   FRAME_LOOK_IDS,
   defaultLookFor,
@@ -53,82 +49,7 @@ import { sceneContentRoot, sceneNodesNow } from '../../mesh/nodes';
 // (AssetManager) so all three add things the exact same way.
 // ---------------------------------------------------------------------------
 
-export interface NodeKindDef {
-  /** English label; also the fallback if no translation is present. */
-  label: string;
-  /** Stable key into the `kinds:node.*` translation namespace. */
-  i18nKey: string;
-  kind: string;
-  /** Only meaningful for `kind === 'light'`. */
-  lightType?: string;
-  /** Only meaningful for `kind === 'audio'`: 'simple' | 'directional'. */
-  audioType?: string;
-  icon: LucideIcon;
-}
-
-export const NODE_KIND_DEFS: NodeKindDef[] = [
-  { label: 'Group', i18nKey: 'group', kind: 'group', icon: Folder },
-  { label: 'Avatar', i18nKey: 'avatar', kind: 'avatar', icon: PersonStanding },
-  { label: 'Model', i18nKey: 'model', kind: 'model', icon: Box },
-  { label: 'Prop', i18nKey: 'prop', kind: 'prop', icon: Shapes },
-  {
-    label: 'Point Light',
-    i18nKey: 'light_point',
-    kind: 'light',
-    lightType: 'point',
-    icon: Lightbulb,
-  },
-  {
-    label: 'Directional Light',
-    i18nKey: 'light_directional',
-    kind: 'light',
-    lightType: 'directional',
-    icon: SunMedium,
-  },
-  { label: 'Camera', i18nKey: 'camera', kind: 'camera', icon: Camera },
-  {
-    label: 'Light Rays',
-    i18nKey: 'godray_caster',
-    kind: 'godray_caster',
-    icon: Sun,
-  },
-  { label: 'Particle', i18nKey: 'particle', kind: 'particle', icon: Sparkles },
-  { label: 'Billboard', i18nKey: 'billboard', kind: 'billboard', icon: Image },
-  { label: 'Video', i18nKey: 'video', kind: 'video', icon: Film },
-  {
-    label: 'Audio (Simple)',
-    i18nKey: 'audio_simple',
-    kind: 'audio',
-    audioType: 'simple',
-    icon: Volume2,
-  },
-  {
-    label: 'Audio (Spatial)',
-    i18nKey: 'audio_directional',
-    kind: 'audio',
-    audioType: 'directional',
-    icon: AudioLines,
-  },
-  {
-    label: 'Plain Text',
-    i18nKey: 'text_troika',
-    kind: 'text_troika',
-    icon: Type,
-  },
-  {
-    label: 'Rich Text',
-    i18nKey: 'text_canvas',
-    kind: 'text_canvas',
-    icon: Baseline,
-  },
-  {
-    label: 'Feed (3D data overlay)',
-    i18nKey: 'feed',
-    kind: 'feed',
-    icon: Rss,
-  },
-  { label: 'Live2D Avatar', i18nKey: 'live2d', kind: 'live2d', icon: Drama },
-];
+export { NODE_KIND_DEFS, nodeKindI18nKey, type NodeKindDef };
 
 /** Default `components.live2d` bag for a Live2D scene node. */
 export const LIVE2D_DEFAULTS = {
@@ -190,7 +111,10 @@ export function nextNodeName(def: NodeKindDef, sceneId: string): string {
       .filter((n) => n.rootSceneNodeId === root)
       .map((n) => n.name)
   );
-  return uniqueName(def.label, taken);
+  const base = i18n.t(`kinds:node.${def.i18nKey}`, {
+    defaultValue: def.label,
+  });
+  return uniqueName(base, taken);
 }
 
 /** Build the default component bag for a node kind and create it via the API,
@@ -455,11 +379,9 @@ export async function createLayer(
 ): Promise<void> {
   const baseName = opts.name
     ? opts.name
-    : kind === 'camera_view'
-      ? 'Camera View'
-      : kind === 'scene_include'
-        ? 'Included Scene'
-        : kind[0].toUpperCase() + kind.slice(1) + ' Layer';
+    : i18n.t(`kinds:layerName.${kind}`, {
+        defaultValue: kind[0].toUpperCase() + kind.slice(1) + ' Layer',
+      });
 
   // Camera views default to the first available camera; reassign in properties.
   let cameraNodeId: string | null = null;

@@ -176,6 +176,13 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
   // opt-in and belongs to first-run onboarding — see Home.tsx, the only caller
   // that asks for it.
   const populate = req.body.populate === true;
+  // Names for the seeded objects, in the caller's UI language (Home passes
+  // them translated, as it does the scene name). English when absent.
+  const seed = (req.body.seedNames ?? {}) as Record<string, unknown>;
+  const seedName = (key: string, fallback: string) =>
+    typeof seed[key] === 'string' && (seed[key] as string).trim()
+      ? (seed[key] as string)
+      : fallback;
 
   // Every document is committed through the mesh store (the persistence tap
   // writes the rows), scene root first so the rest hangs off it in the
@@ -241,7 +248,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
         '',
         node({
           id: camId,
-          name: 'Camera',
+          name: seedName('camera', 'Camera'),
           kind: 'camera',
           components: {
             transform: transform(0, 1.3, 2),
@@ -260,8 +267,8 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
       )
     );
     for (const [lightName, pos, intensity] of [
-      ['Key Light', [2, 3, 1], 1],
-      ['Fill Light', [-2, 2, 1], 0.5],
+      [seedName('keyLight', 'Key Light'), [2, 3, 1], 1],
+      [seedName('fillLight', 'Fill Light'), [-2, 2, 1], 0.5],
     ] as const) {
       const lightId = randomUUID();
       writes.push(
@@ -294,7 +301,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
         '',
         layer({
           id: composeSceneId,
-          name: name + ' Output',
+          name: seedName('output', name + ' Output'),
           kind: 'compose_scene',
         })
       ),
@@ -305,7 +312,7 @@ router.post('/projects/:projectId/scenes', async (req, res) => {
           id: cameraViewId,
           rootComposeSceneId: composeSceneId,
           cameraNodeId: camId,
-          name: 'Camera View',
+          name: seedName('cameraView', 'Camera View'),
           kind: 'camera_view',
         })
       )

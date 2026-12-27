@@ -73,5 +73,12 @@
       "too_large": "The file is too large, or there is not enough free disk space.",
       "failed": "Something went wrong: {{message}}"
     }
+  },
+  "seedNames": {
+    "camera": "Camera",
+    "keyLight": "Key Light",
+    "fillLight": "Fill Light",
+    "output": "{{scene}} Output",
+    "cameraView": "Camera View"
   }
 }

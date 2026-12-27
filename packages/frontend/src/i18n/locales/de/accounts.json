@@ -15,7 +15,7 @@
     "emptyHasApp": "Noch keine Konten verbunden. Klicke auf + Twitch zum Anmelden oder auf + StreamElements, um ein JWT einzufügen.",
     "emptyGeneral": "Noch keine Konten verbunden.",
     "default": "Standard",
-    "defaultTitle": "Standard-Konto — Overlive-Knoten ohne ausgewähltes Konto verwenden dieses als Rückfallkonto",
+    "defaultTitle": "Standard-Konto — Logik-Knoten und Aktionen ohne ausgewähltes Konto verwenden dieses",
     "reconnect": "Erneut verbinden",
     "removeTitle": "Konto entfernen"
   },
@@ -25,7 +25,7 @@
     "reconnecting": "Verbinde erneut…",
     "disconnected": "Getrennt",
     "error": "Fehler",
-    "needs_reauth": "Erneute Anmeldung erforderlich"
+    "needs_reauth": "Neu anmelden"
   },
   "footer": "Zugangsdaten werden lokal in deiner Projektdatenbank gespeichert.",
   "alerts": {
@@ -84,11 +84,11 @@
   },
   "registerSe": {
     "title": "StreamElements-Konto hinzufügen",
-    "hint": "JWT und Kanal-ID findest du unter",
+    "hint": "Der JWT-Token ist der lange geheime Schlüssel auf deiner StreamElements-Kanalseite. Ihn und deine Kanal-ID findest du unter",
     "hintLink": "streamelements.com/dashboard/account/channels",
     "fields": {
       "label": "Bezeichnung",
-      "jwt": "JWT",
+      "jwt": "JWT-Token",
       "channelId": "Kanal-ID"
     },
     "allRequired": "Alle Felder sind Pflichtfelder.",
@@ -173,5 +173,13 @@
     "noAccountYet": "Noch kein Konto.",
     "defaultAccount": "Standardkonto",
     "missingAccount": "(entferntes Konto)"
+  },
+  "reasons": {
+    "token_expired": "Die Anmeldung ist abgelaufen — klicke auf „Erneut verbinden“.",
+    "token_revoked": "Die Anmeldung wurde widerrufen — klicke auf „Erneut verbinden“, um dich neu anzumelden.",
+    "scope_missing": "Dem Konto fehlt eine Berechtigung, die vspark braucht — klicke auf „Erneut verbinden“ und erlaube alles.",
+    "network": "Der Dienst ist nicht erreichbar — prüfe deine Internetverbindung.",
+    "subscription_failed": "Einige Ereignisse konnten nicht abonniert werden; andere kommen weiter an.",
+    "unknown": "Bei dieser Verbindung ist etwas schiefgelaufen."
   }
 }

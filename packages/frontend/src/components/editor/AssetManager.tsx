@@ -48,6 +48,7 @@ import {
   applyFrameImage,
   behaviorCompatibleWith,
   createNodeFromLive2dAsset,
+  nodeKindI18nKey,
 } from './createKinds';
 import { HelpButton } from '../../help/HelpButton';
 import { Live2dBundleReportWindow } from './Live2dBundleReportWindow';
@@ -1469,7 +1470,10 @@ export function AssetManager() {
                         <>
                           <div style={sectionLabel}>
                             {t('behaviors.otherBehaviors', {
-                              kind: selectedNode.kind,
+                              kind: t(
+                                `kinds:node.${nodeKindI18nKey(selectedNode)}`,
+                                { defaultValue: selectedNode.kind }
+                              ),
                             })}
                           </div>
                           <div style={cardGrid}>
@@ -1770,6 +1774,7 @@ export function AssetManager() {
                     )}
                     {asset.kind === 'live2d' && (
                       <button
+                        className="vs-asset-add-live2d"
                         style={{
                           background: '#1a3a5a',
                           border: 'none',
@@ -1781,11 +1786,12 @@ export function AssetManager() {
                         }}
                         onClick={() => handleAddAsLive2d(asset)}
                       >
-                        Add to Scene
+                        {t('actions.addToScene')}
                       </button>
                     )}
                     {asset.kind === 'live2d' && canApplyLive2d && (
                       <button
+                        className="vs-asset-apply-live2d"
                         style={{
                           background: '#1a3a2a',
                           border: 'none',
@@ -1795,10 +1801,14 @@ export function AssetManager() {
                           cursor: 'pointer',
                           fontSize: 11,
                         }}
-                        title={`Set as model for "${selectedNode!.name}"`}
+                        title={t('actions.applyToNodeTitle', {
+                          name: selectedNode!.name,
+                        })}
                         onClick={() => handleApplyLive2dModel(asset)}
                       >
-                        Apply to {selectedNode!.name}
+                        {t('actions.applyToNode', {
+                          name: selectedNode!.name,
+                        })}
                       </button>
                     )}
                     {asset.kind === 'animation' && canApplyAnim && (

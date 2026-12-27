@@ -523,11 +523,15 @@ formerly labelled "Components" and "Clips"). File upload sends base64 to
   `+` buttons no longer open their own dropdowns; they switch to this tab and
   pulse it via `flashBottomTab` (a timestamp the dock watches to run a one-shot
   CSS flash on the active tab).
-- **Shared kind registry** (`createKinds.ts`) — `NODE_KIND_DEFS` / `LAYER_KIND_DEFS`
+- **Shared kind registry** (`createKinds.ts`) — `NODE_KIND_DEFS` (defined in
+  `nodeKindDefs.ts` with `nodeKindI18nKey(node)`, re-exported here; kept apart so
+  naming a node's kind does not pull in the create / write paths) / `LAYER_KIND_DEFS`
   + `createSceneNode` / `createLayer` / `createNodeFromModelAsset` /
   `createBillboardFromImageAsset` / `nextNodeName` / `behaviorCompatibleWith`,
   consumed by the scene tree, compose tree, and Create palette so all three add
-  entities the same way. Creation auto-names (deduped), selects the new entity,
+  entities the same way. Creation auto-names (deduped) in the UI language —
+  `kinds:node.<i18nKey>` for nodes, `kinds:layerName.<kind>` for layers, the
+  English label as fallback — selects the new entity,
   and `requestFocusName()` focuses the Properties name field for inline rename.
 - **Drag-create** (`dnd.ts`) — Create tiles and asset cards are draggable onto
   the scene tree (root / node-as-child), the viewport (scene root), and — for

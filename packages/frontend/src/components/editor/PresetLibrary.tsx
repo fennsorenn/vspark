@@ -103,6 +103,16 @@ export function PresetLibrary() {
   const [embedAssets, setEmbedAssets] = useState(false);
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [builtins, setBuiltins] = useState<BuiltinPresetSummary[]>([]);
+  // Built-in presets come from the server in English; their shown name and
+  // description are looked up by id in presets:builtin.*.
+  const builtinKey = (b: BuiltinPresetSummary) =>
+    `builtin.${b.id.replace(/^builtin:/, '')}`;
+  const builtinName = (b: BuiltinPresetSummary) =>
+    t(`${builtinKey(b)}.name`, { defaultValue: b.name });
+  const builtinDescription = (b: BuiltinPresetSummary) =>
+    b.description
+      ? t(`${builtinKey(b)}.description`, { defaultValue: b.description })
+      : '';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const themes = useThemes();
   const looks = useLooks();
@@ -195,7 +205,7 @@ export function PresetLibrary() {
       return { name: d.name, payload: d.payload };
     }
     const d = await getBuiltinPreset(p.builtin.id);
-    return { name: p.builtin.name, payload: d.payload };
+    return { name: builtinName(p.builtin), payload: d.payload };
   };
 
   const handleInstantiateBuiltin = async (id: string) => {
@@ -1004,11 +1014,11 @@ export function PresetLibrary() {
                                   }}
                                 />
                               )}
-                              {b.name}
+                              {builtinName(b)}
                             </div>
                             {b.description && (
                               <div style={{ fontSize: 10, color: '#666' }}>
-                                {b.description}
+                                {builtinDescription(b)}
                               </div>
                             )}
                           </div>

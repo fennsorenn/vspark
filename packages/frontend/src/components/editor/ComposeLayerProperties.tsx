@@ -744,7 +744,7 @@ export function ComposeLayerProperties({
         >
           {CSS_BLEND_MODES.map((m) => (
             <option key={m} value={m}>
-              {m}
+              {t(`properties.blendModes.${m}`)}
             </option>
           ))}
         </select>
@@ -783,9 +783,9 @@ export function ComposeLayerProperties({
               }
               style={select}
             >
-              <option value="cover">cover</option>
-              <option value="contain">contain</option>
-              <option value="fill">fill</option>
+              <option value="cover">{t('properties.fitCover')}</option>
+              <option value="contain">{t('properties.fitContain')}</option>
+              <option value="fill">{t('properties.fitFill')}</option>
             </select>
           </div>
           {layer.kind === 'image' && <ImageLookSection layer={layer} />}
@@ -1196,8 +1196,8 @@ export function ComposeLayerProperties({
                 }
                 style={{ ...select, width: '100%' }}
               >
-                <option value="normal">Normal</option>
-                <option value="700">Bold</option>
+                <option value="normal">{t('properties.weightNormal')}</option>
+                <option value="700">{t('properties.weightBold')}</option>
               </select>
             </div>
           )}

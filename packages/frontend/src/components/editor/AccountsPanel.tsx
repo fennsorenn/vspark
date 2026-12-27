@@ -506,7 +506,10 @@ export function AccountsPanel() {
                     <span style={{ color: status.color }}>● {status.text}</span>
                     {acc.statusReason && (
                       <span style={{ color: '#888', marginLeft: 6 }}>
-                        · {acc.statusReason}
+                        ·{' '}
+                        {t(`reasons.${acc.statusReason}`, {
+                          defaultValue: t('reasons.unknown'),
+                        })}
                       </span>
                     )}
                   </div>

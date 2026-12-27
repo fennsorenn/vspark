@@ -191,7 +191,7 @@
     "addTo": "Add to",
     "scene": "scene",
     "noComposeScene": "No compose scene selected. Create or select one in the Compose tab.",
-    "noScene": "No scene selected. Create or select one in the Scene tab.",
+    "noScene": "No scene selected. Create or select one in the Stage tab.",
     "failCreate": "Failed to create node"
   },
   "help": {

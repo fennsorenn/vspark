@@ -39,6 +39,10 @@ The `plugins` namespace covers the Plugins tab of the Settings window (`componen
 
 The `assistant` namespace covers the in-app AI Assistant window; its help page (`help/content/{en,de}/assistant.md`, anchors `{#how-to-use}` `{#setup}` `{#capabilities}` `{#attach}` `{#limits}`, `'assistant'` in `TOPIC_ORDER`) documents the agent for end users; `{#attach}` covers the 📎 attach picker (attach editor elements so "this/that" resolves to a concrete id/url). See [mcp-assistant.md](mcp-assistant.md).
 
+The `kinds` namespace names the things the user creates or attaches, keyed by stable id so every surface shows the same name: `node.<i18nKey>` (scene node kinds, `nodeKindI18nKey(node)` in `components/editor/nodeKindDefs.ts`), `layer.<kind>` and `layerName.<kind>` (a new layer's default name), `behavior.<kind>.label|description`, `effect.<kind>.label|description`, `count.*` (pluralised multi-selection chips). Look up with the registry's English label as `defaultValue`, so a kind without a translation (a plugin's) still has a name. Built-in presets are translated the same way, by id: `presets:builtin.<id without "builtin:">.*`, with the backend's English name as fallback (`PresetLibrary.tsx`).
+
+Text the backend creates is named by the frontend where it can be: Home sends `seedNames` (camera, key / fill light, output, camera view) with the starter scene create (`POST` scenes, `routes/scenes.ts`), and the backend falls back to English for any it lacks.
+
 ### Language switcher — `components/LanguageSwitcher.tsx`
 
 An EN/DE toggle button rendered in both `TopBar` and the `Home` page header.
@@ -148,12 +152,28 @@ carried the original copy; this table is the durable source of truth.)
 | Output device | Ausgabegerät |
 | On air | Auf Sendung |
 | Emotion overlap (Expression Limits rule) | Emotionsüberlappung |
+| Child (in the tree; *Add Child*, *Paste as child*) | Unterelement |
+| Unparent | Aus Elternelement lösen |
+| Shadow map size | Schattenauflösung |
+| Emissive (colour / intensity / map) | Leuchten (Leuchtfarbe / Leuchtstärke / Leucht-Textur) |
+| Shader modes Toon / Realistic / Advanced (MToon / PBR / APBR) | Toon / Realistisch / Erweitert |
+| Blend mode | Mischmodus |
+| Font weight | Schriftstärke |
+| Thickness (frame) | Dicke |
+| Strength (colour set) | Stärke |
+| Backdrop (colour slot) | Kulisse |
+| Panel (look value group) | Fläche |
+| Lettering (look value group) | Beschriftung |
+| None (no look) | Ohne |
+| Installed (version) | Installiert |
 
 *Schritt* (Step) was chosen by Claude on `feature/action-triggers-steps` and is not yet confirmed by the user. So was *Design* for a widget's Template setting (chosen by Claude, 2026-12-06): *Vorlage* already means Preset, so it is not used here. *Design* for a Look and *Theme* for a Theme were chosen by Claude (2026-12-16, themes plan), extending that choice; not confirmed by the user. *Bilddesign* for an image layer's look (chosen by Claude, 2026-12-17) follows the same choice.
 
 The audio-output rows (*Tonausgabe*, *Tonseite*, *Ausgabefenster*, *Ausgabegerät*, *Auf Sendung*) were chosen by Claude on `feature/audio-output` and are not yet confirmed by the user.
 
 *Emotionsüberlappung* (Emotion overlap) was chosen by Claude on `bugfix/expression-limits` (2026-12-13) and is not yet confirmed by the user.
+
+The rows from *Unterelement* to *Installiert* were chosen by Claude on `bugfix/ux-a5-ui-names` (2026-12-26, UX audit findings U40, U51, U62, U95, U129, U17) and are not yet confirmed by the user. They split German words that named several things: *Stärke* (font weight, frame thickness, colour strength), *Hintergrund* (backdrop slot, panel group, background value) and *Schrift* (font, lettering) now each keep only the last meaning.
 
 When you introduce a new recurring domain term, add it here so future
 translations stay consistent.

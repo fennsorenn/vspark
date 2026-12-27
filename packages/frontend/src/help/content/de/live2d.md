@@ -133,6 +133,34 @@ kein gültiges JSON, enthält keine Dateiliste oder verweist aus seinem eigenen
 Ordner heraus. Zusätzliche Dateien helfen hier nicht. Exportiere das Modell
 erneut aus Cubism oder lade es neu von der Quelle herunter.
 
+## Modelleinstellungen und Parameter-Zuordnung {#settings}
+
+Wähle ein Live2D-Objekt aus, um seine Einstellungen im Eigenschaften-Panel zu
+sehen.
+
+- **Modell** — welches hochgeladene Live2D-Modell dieses Objekt zeigt.
+- **Breite (m)** und **Höhe (m)** — die Größe der flachen Fläche, auf die das
+  Modell gezeichnet wird, in Metern.
+- **Ausrichtung** — *Bildschirm* dreht das Modell immer zur Kamera; *Welt*
+  behält die Drehung, die du dem Objekt gibst.
+
+**Parameter-Zuordnung.** Ein Live2D-Modell bewegt sich über benannte
+*Parameter* (`ParamEyeLOpen`, `ParamAngleX` usw.). Augen, Mund, Brauen und
+Kopfneigung sind bereits mit den Tracking-Verhalten dieses Objekts verbunden
+(Gesichtstracking, Lippensynchronisation), deshalb funktionieren die meisten
+Modelle ohne eigene Zuordnung. Bewegt sich ein Parameter nicht oder in die
+falsche Richtung, füge eine Überschreibung hinzu:
+
+- **+ Parameter überschreiben…** listet die Parameter des Modells, die noch keine
+  Überschreibung haben.
+- **Quelle** ist der Tracking-Wert, der den Parameter steuert, zum Beispiel ein
+  Blendshape wie `jawOpen` oder `eyeBlinkLeft`. Beim Tippen erscheinen
+  Vorschläge.
+- Die Zahl daneben ist die **Verstärkung**: Sie multipliziert den Tracking-Wert,
+  `2` verdoppelt die Bewegung, `0.5` halbiert sie.
+- **inv.** kehrt den Wert um (`1 − Wert`), für Parameter, die andersherum laufen.
+- **×** entfernt die Überschreibung; der Parameter nutzt wieder den Standard.
+
 ## Lizenzen {#licensing}
 
 Für die Live2D-Darstellung wird die proprietäre **Cubism-Core**-Laufzeit

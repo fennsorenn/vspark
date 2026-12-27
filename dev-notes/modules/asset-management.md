@@ -279,12 +279,16 @@ Phase 2 of [../plans/multi-select.md](../plans/multi-select.md); the selection m
 
 - `AssetOptions` renders the `<option>`s of a `<select>`: the project's own files (in no
   theme) first, then one `<optgroup>` per theme in theme order.
-- `AssetSuggestions` does the same for a `<datalist>`; a datalist has no group headings,
-  so theme files are labelled `name (Theme)`.
+- `AssetUrlInput` is a file field that takes a picked file or a typed URL, backed by a
+  `<datalist>` (no group headings, so theme files are labelled `name (Theme)`). It shows
+  the file's name rather than its storage path (the path is the tooltip); typing or
+  picking a name commits that file's URL, anything else is taken as a URL; it commits on
+  blur, `''` when emptied. It replaced `AssetSuggestions` (which only offered the
+  datalist), so the field no longer shows storage paths.
 
 Both use `pickerGroups(items, themes)` from `mesh/themeAssets.ts`. Used in
 `LookVarsEditor`, `CompositeSettings`, `ComposeLayerProperties` (image / video / audio
-layers, compose background), `PropertiesPanel` (Live2D model select and seven datalists)
+layers, compose background), `PropertiesPanel` (Live2D model select and the `AssetUrlInput` file fields)
 and the actions `FieldEditor`.
 
 **Decided** (user, 2026-12-17): in pickers, themeless files come first, then the themes in

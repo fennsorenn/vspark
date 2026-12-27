@@ -173,7 +173,10 @@ function useTrackingMix(node: StageObject) {
       buildMixSources(
         behaviors,
         outputs,
-        (k) => behaviorKinds.find((c) => c.kind === k)?.label ?? k,
+        (k) =>
+          t(`kinds:behavior.${k}.label`, {
+            defaultValue: behaviorKinds.find((c) => c.kind === k)?.label ?? k,
+          }),
         t('trackingMix.animation'),
         mix
       ),

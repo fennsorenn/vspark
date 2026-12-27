@@ -268,7 +268,7 @@ Rahmen wird innerhalb des Kastens der Ebene gezeichnet.
 Wähle das **Design** des Rahmens: zuerst kommen die Designs aus den Themes
 deines Projekts, dann die mitgelieferten – **Durchgezogen**, **Gestrichelt**,
 **Doppelt**, **Leuchten**, **Verlauf** und **9-Slice-Bild**. Darunter stellst
-du seine Werte ein, etwa **Farbe**, **Stärke** und **Ecken** (ein
+du seine Werte ein, etwa **Farbe**, **Dicke** und **Ecken** (ein
 Verlaufsrahmen hat immer eckige Ecken). Das Symbol neben jedem Wert zeigt, woher
 er kommt; siehe „Designs & Themes“ — fahre mit der Maus darüber für Details,
 klicke es, um deine eigene Änderung zurückzunehmen.
@@ -347,9 +347,9 @@ Text-Ebenen starten mit dem Textdesign, das deine Themes als Standard für
 **Text** nennen (sonst **Schlicht**); die Beschriftung eines Alerts bekommt es
 beim Platzieren ebenfalls.
 
-**Schrift**, **Farbe** und **Stärke** der Ebene sind ihre Werte des Designs:
+**Schrift**, **Farbe** und **Schriftstärke** der Ebene sind ihre Werte des Designs:
 Setzt du einen, überschreibt er das Design; klicke sein Quellen-Symbol, um
-wieder dem Design zu folgen. **Keiner** zeichnet den Text wie vor den
+wieder dem Design zu folgen. **Ohne** zeichnet den Text wie vor den
 Designs. Größe, Ausrichtung und HTML bleiben Einstellungen der Ebene.
 
 ## Bilddesigns {#image-looks}

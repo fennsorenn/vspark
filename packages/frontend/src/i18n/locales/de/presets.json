@@ -83,5 +83,79 @@
     "pasteFailed": "Einfügen fehlgeschlagen",
     "missingAssets_one": "Eingesetzt, aber {{count}} verwendete Datei fehlt. Siehe Details.",
     "missingAssets_other": "Eingesetzt, aber {{count}} verwendete Dateien fehlen. Siehe Details."
+  },
+  "builtin": {
+    "three-point-lighting": {
+      "name": "Drei-Punkt-Beleuchtung",
+      "description": "Haupt-, Füll- und Kantenlicht, unter einem Knoten gruppiert."
+    },
+    "organizer-group": {
+      "name": "Ordnungsgruppe",
+      "description": "Ein leeres Gruppengerüst mit den Untergruppen Avatare / Requisiten / Effekte."
+    },
+    "particles-rain": {
+      "name": "Regen",
+      "description": "Fallender Regen — schnelle senkrechte Streifen über eine große Fläche."
+    },
+    "particles-snow": {
+      "name": "Schnee",
+      "description": "Sanft treibende Schneeflocken mit unruhigem Schwanken."
+    },
+    "particles-fire": {
+      "name": "Feuer",
+      "description": "Aufsteigende Flammen — additiv, von Gelb zu Rot verblassend."
+    },
+    "particles-magic-sparkles": {
+      "name": "Magisches Funkeln",
+      "description": "Langsam treibende magische Lichtpunkte — pulsierend, leuchtend, bunt."
+    },
+    "particles-sparkler": {
+      "name": "Wunderkerze",
+      "description": "Wunderkerze in der Hand — helle Funken sprühen in alle Richtungen und fallen im Bogen herab."
+    },
+    "chat-overlay-layer": {
+      "name": "Chat-Overlay (Ebene)",
+      "description": "Eine 2D-Chat-Overlay-Ebene, gespeist von einem Overlive-Konto. Das Konto stellst du am Knoten overlive_chat_feed im Graphen dieser Ebene ein."
+    },
+    "chat-overlay-3d": {
+      "name": "Chat-Overlay (3D)",
+      "description": "Ein 3D-Chatfenster in der Szene, gespeist von einem Overlive-Konto. Das Konto stellst du am Knoten overlive_chat_feed im Graphen dieses Knotens ein."
+    },
+    "scrolling-chat-3d": {
+      "name": "Laufender Chat (3D)",
+      "description": "Chatnachrichten fliegen von rechts nach links in zufälliger Höhe und Tiefe durch die Szene. Das Konto stellst du am Knoten overlive_chat_message im Graphen ein."
+    },
+    "alert-donation": {
+      "name": "Spenden-Alert",
+      "description": "Spenden-Overlay mit Warteschlange: Abzeichen und Name der spendenden Person blenden mit einem Sound ein und aus. Verbinde es über overlive_redemption mit einer Kanalpunkte- oder Währungs-Belohnung."
+    },
+    "alert-donation-video": {
+      "name": "Spenden-Alert (Video)",
+      "description": "Spenden-Overlay mit Warteschlange: Video und Name der spendenden Person blenden mit einem Sound ein und aus. Verbinde es über overlive_redemption mit einer Kanalpunkte- oder Währungs-Belohnung."
+    },
+    "alert-tip": {
+      "name": "Trinkgeld-Alert",
+      "description": "Trinkgeld-Overlay mit Warteschlange: Abzeichen und Name blenden mit einem Sound ein und aus. Verbinde es über overlive_redemption mit deiner Trinkgeld-Währung."
+    },
+    "alert-tip-video": {
+      "name": "Trinkgeld-Alert (Video)",
+      "description": "Trinkgeld-Overlay mit Warteschlange: Video und Name blenden mit einem Sound ein und aus. Verbinde es über overlive_redemption mit deiner Trinkgeld-Währung."
+    },
+    "alert-sub": {
+      "name": "Abo-Alert",
+      "description": "Abo-Overlay mit Warteschlange: Abzeichen und Name der abonnierenden Person blenden über overlive_subscription mit einem Sound ein und aus."
+    },
+    "alert-sub-video": {
+      "name": "Abo-Alert (Video)",
+      "description": "Abo-Overlay mit Warteschlange: Video und Name der abonnierenden Person blenden über overlive_subscription mit einem Sound ein und aus."
+    },
+    "alert-raid": {
+      "name": "Raid-Alert",
+      "description": "Raid-Overlay mit Warteschlange: Abzeichen und Name des Raiders blenden über overlive_raid mit einem Sound ein und aus."
+    },
+    "alert-raid-video": {
+      "name": "Raid-Alert (Video)",
+      "description": "Raid-Overlay mit Warteschlange: Video und Name des Raiders blenden über overlive_raid mit einem Sound ein und aus."
+    }
   }
 }
