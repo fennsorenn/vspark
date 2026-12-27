@@ -7502,29 +7502,12 @@ export function PropertiesPanel({
     receiveShadow: true,
   });
   const isEditingTransform = useRef(false);
-  const [light, setLight] = useState<LightProps>({
-    lightType: 'point',
-    color: '#ffffff',
-    intensity: 1,
-  });
-  const [camera, setCamera] = useState<CameraProps>({
-    projection: 'perspective',
-    fov: 50,
-    near: 0.1,
-    far: 1000,
-    orthoSize: 2,
-    shadowsEnabled: false,
-    shadowQuality: 'medium',
-    envIntensity: 1,
-  });
 
   useEffect(() => {
     if (!node) return;
     const t = getTransform(node);
     setTransform(t);
     transformRef.current = t;
-    if (node.kind === 'light') setLight(getLightProps(node));
-    if (node.kind === 'camera') setCamera(getCameraProps(node));
   }, [node?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Focus + select the name field on request (e.g. right after a node is
@@ -7888,19 +7871,19 @@ export function PropertiesPanel({
     });
   };
 
-  const saveLight = (l: LightProps) => {
-    commitNodePath(node.id, 'components.light', { type: 'light', ...l });
-  };
-
-  const saveCamera = (c: CameraProps) => {
-    // Merge over the existing camera component so fields not covered by
-    // CameraProps (e.g. backgroundImage) survive the write.
-    commitNodePath(node.id, 'components.camera', {
-      ...(node.components?.camera as object),
-      type: 'camera',
-      ...c,
-    });
-  };
+  // Light and camera controls show the document's values (with defaults for
+  // missing fields) and write only the field they edit (decided 2026-12-27: no
+  // local copies of mesh documents in panels).
+  const light = getLightProps(node);
+  const camera = getCameraProps(node);
+  const setLightField = (key: keyof LightProps, value: unknown) =>
+    commitNodePath(node.id, `components.light.${key}`, value);
+  const previewLightField = (key: keyof LightProps, value: unknown) =>
+    previewNodePath(node.id, `components.light.${key}`, value);
+  const setCameraField = (key: keyof CameraProps, value: unknown) =>
+    commitNodePath(node.id, `components.camera.${key}`, value);
+  const previewCameraField = (key: keyof CameraProps, value: unknown) =>
+    previewNodePath(node.id, `components.camera.${key}`, value);
 
   return (
     <div
@@ -8356,9 +8339,7 @@ export function PropertiesPanel({
                   style={{ ...textInput, width: 'auto', flex: 1 }}
                   value={light.lightType}
                   onChange={(e) => {
-                    const l = { ...light, lightType: e.target.value };
-                    setLight(l);
-                    saveLight(l);
+                    setLightField('lightType', e.target.value);
                   }}
                 >
                   <option value="point">{t('light.typePoint')}</option>
@@ -8378,13 +8359,10 @@ export function PropertiesPanel({
                   className="vs-light-color"
                   value={light.color}
                   onPreview={(v) => {
-                    setLight({ ...light, color: v });
-                    previewNodePath(node.id, 'components.light.color', v);
+                    previewLightField('color', v);
                   }}
                   onChange={(v) => {
-                    const l = { ...light, color: v };
-                    setLight(l);
-                    saveLight(l);
+                    setLightField('color', v);
                   }}
                   height={28}
                 />
@@ -8420,11 +8398,9 @@ export function PropertiesPanel({
                   step={0.1}
                   min={0}
                   style={{ flex: 1, minWidth: 0 }}
-                  onChange={(v) => setLight({ ...light, intensity: v })}
+                  onChange={(v) => previewLightField('intensity', v)}
                   onCommit={(v) => {
-                    const next = { ...light, intensity: v };
-                    setLight(next);
-                    saveLight(next);
+                    setLightField('intensity', v);
                   }}
                 />
               </div>
@@ -8453,9 +8429,7 @@ export function PropertiesPanel({
                       className="vs-light-cast-shadow"
                       checked={light.castShadow ?? false}
                       onChange={(e) => {
-                        const next = { ...light, castShadow: e.target.checked };
-                        setLight(next);
-                        saveLight(next);
+                        setLightField('castShadow', e.target.checked);
                       }}
                     />
                     {t('light.castShadow')}
@@ -8486,12 +8460,10 @@ export function PropertiesPanel({
                           style={{ ...textInput, width: 'auto', flex: 1 }}
                           value={String(light.shadowMapSize ?? 1024)}
                           onChange={(e) => {
-                            const next = {
-                              ...light,
-                              shadowMapSize: Number(e.target.value),
-                            };
-                            setLight(next);
-                            saveLight(next);
+                            setLightField(
+                              'shadowMapSize',
+                              Number(e.target.value)
+                            );
                           }}
                         >
                           <option value="512">{t('light.mapSize512')}</option>
@@ -8518,13 +8490,9 @@ export function PropertiesPanel({
                           value={light.shadowBias ?? -0.0005}
                           step={0.0001}
                           style={{ flex: 1, minWidth: 0 }}
-                          onChange={(v) =>
-                            setLight({ ...light, shadowBias: v })
-                          }
+                          onChange={(v) => previewLightField('shadowBias', v)}
                           onCommit={(v) => {
-                            const next = { ...light, shadowBias: v };
-                            setLight(next);
-                            saveLight(next);
+                            setLightField('shadowBias', v);
                           }}
                         />
                       </div>
@@ -8549,12 +8517,10 @@ export function PropertiesPanel({
                             min={1}
                             style={{ flex: 1, minWidth: 0 }}
                             onChange={(v) =>
-                              setLight({ ...light, shadowCameraSize: v })
+                              previewLightField('shadowCameraSize', v)
                             }
                             onCommit={(v) => {
-                              const next = { ...light, shadowCameraSize: v };
-                              setLight(next);
-                              saveLight(next);
+                              setLightField('shadowCameraSize', v);
                             }}
                           />
                         </div>
@@ -8596,12 +8562,10 @@ export function PropertiesPanel({
                   className="vs-camera-projection"
                   value={camera.projection}
                   onChange={(e) => {
-                    const next = {
-                      ...camera,
-                      projection: e.target.value as CameraProjection,
-                    };
-                    setCamera(next);
-                    saveCamera(next);
+                    setCameraField(
+                      'projection',
+                      e.target.value as CameraProjection
+                    );
                   }}
                   style={{ ...textInput, width: 'auto', flex: 1 }}
                 >
@@ -8640,11 +8604,9 @@ export function PropertiesPanel({
                     step={1}
                     suffix="°"
                     style={{ flex: 1, minWidth: 0 }}
-                    onChange={(v) => setCamera({ ...camera, fov: v })}
+                    onChange={(v) => previewCameraField('fov', v)}
                     onCommit={(v) => {
-                      const next = { ...camera, fov: v };
-                      setCamera(next);
-                      saveCamera(next);
+                      setCameraField('fov', v);
                     }}
                   />
                 </div>
@@ -8674,11 +8636,9 @@ export function PropertiesPanel({
                     value={camera.orthoSize}
                     step={0.1}
                     style={{ flex: 1, minWidth: 0 }}
-                    onChange={(v) => setCamera({ ...camera, orthoSize: v })}
+                    onChange={(v) => previewCameraField('orthoSize', v)}
                     onCommit={(v) => {
-                      const next = { ...camera, orthoSize: v };
-                      setCamera(next);
-                      saveCamera(next);
+                      setCameraField('orthoSize', v);
                     }}
                   />
                 </div>
@@ -8720,11 +8680,9 @@ export function PropertiesPanel({
                     value={camera[key]}
                     step={step}
                     style={{ flex: 1, minWidth: 0 }}
-                    onChange={(v) => setCamera({ ...camera, [key]: v })}
+                    onChange={(v) => previewCameraField(key, v)}
                     onCommit={(v) => {
-                      const next = { ...camera, [key]: v };
-                      setCamera(next);
-                      saveCamera(next);
+                      setCameraField(key, v);
                     }}
                   />
                 </div>
@@ -8748,12 +8706,7 @@ export function PropertiesPanel({
                   className="vs-camera-shadows-enable"
                   checked={camera.shadowsEnabled}
                   onChange={(e) => {
-                    const next = {
-                      ...camera,
-                      shadowsEnabled: e.target.checked,
-                    };
-                    setCamera(next);
-                    saveCamera(next);
+                    setCameraField('shadowsEnabled', e.target.checked);
                   }}
                 />
                 {t('camera.shadowsEnable')}
@@ -8768,12 +8721,10 @@ export function PropertiesPanel({
                     style={{ ...textInput, width: 'auto', flex: 1 }}
                     value={camera.shadowQuality}
                     onChange={(e) => {
-                      const next = {
-                        ...camera,
-                        shadowQuality: e.target.value as ShadowQuality,
-                      };
-                      setCamera(next);
-                      saveCamera(next);
+                      setCameraField(
+                        'shadowQuality',
+                        e.target.value as ShadowQuality
+                      );
                     }}
                   >
                     <option value="low">{t('camera.shadowLow')}</option>
@@ -8823,12 +8774,7 @@ export function PropertiesPanel({
                   value={camera.envIntensity}
                   style={{ flex: 1, accentColor: '#2563eb' }}
                   onChange={(e) => {
-                    const next = {
-                      ...camera,
-                      envIntensity: parseFloat(e.target.value),
-                    };
-                    setCamera(next);
-                    saveCamera(next);
+                    setCameraField('envIntensity', parseFloat(e.target.value));
                   }}
                 />
                 <span
