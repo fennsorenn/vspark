@@ -239,8 +239,8 @@ hidden (those lists live in the trees); composite settings stay.
   likewise); `NumInput` `onChange` (typing / drag) and the colour picker's `onPreview` go
   through `previewLightField` / `previewCameraField` → `previewNodePath` on the same
   path. There is no whole-component fallback: light nodes are created with the component
-  (`createKinds.ts`) and the renderer (`Viewport`) defaults every field. The transform
-  section still uses the old local copy + re-sync pattern (known, not changed). Tests:
+  (`createKinds.ts`) and the renderer (`Viewport`) defaults every field. (The transform
+  section was moved to the same pattern on `bugfix/panel-shadow-copies`, see below.) Tests:
   `components.propertiesPanel.test.tsx` "light fields follow the document",
   `multiEdit.test.ts` "a value previewed before its commit is still copied", e2e
   `cov-multi-properties.spec.ts` "a light edit keeps a colour changed elsewhere".
@@ -248,7 +248,53 @@ hidden (those lists live in the trees); composite settings stay.
   doc is the only truth, and controls bind to fields. A follow-up audit lists further
   shadow copies / whole-object writes in `PropertiesPanel` (VMC `MapperSection` +
   `mapperConfigs`, lipsync sensitivity / pipewireSource / calibration draft, VMC / iFM
-  host fields, transform); pending the user's decision.
+  host fields, transform).
+- **Remaining `PropertiesPanel` shadow copies removed (implemented on
+  `bugfix/panel-shadow-copies`, 2026-12-27, commits 295cdcc2, bb1164e1).** The user asked
+  to fix all of the audit's findings; same approach as light / camera — controls read the
+  live doc and write single fields, committing only on change.
+  - New helpers: `useBehaviorField(behaviorId, path, fallback, opts)` in
+    `hooks/useMeshField.ts` (mesh-react field binding on the behavior collection; commit
+    is a no-op when the value equals the committed one) and `previewBehaviorPath` in
+    `mesh/behaviorWrites.ts` (preview channel only). Previews never rebuild signal
+    graphs: the backend's behavior refresh re-reads DB rows after committed writes only.
+  - VMC / iFacialMocap mappers: shared `mapperConfigsOf(nodeConfig)` +
+    `writeMapperNode(behaviorId, nodeId, patch)`. A switch writes
+    `config.nodeConfig.<id>.enabled`; a mapping writes `config.nodeConfig.<id>.mapping`
+    as a path write, because mesh `set` on a path replaces the subtree while `update`
+    merge-patches and can never remove a key. An empty mapping is stored as `null`.
+    `MapperSection` derives its rows from the stored mapping; the JSON text is a draft
+    only while it is being edited.
+  - VMC host, iFM deviceHost, lipsync sensitivity / pipewireSource use
+    `useBehaviorField` (`livePreview: false`).
+  - VMC / iFM port / blend / mirror / invert, LearnedTracker port / refineFx, Breathing
+    amplitudes read from `config`; `NumInput` drags preview via `previewBehaviorPath`.
+  - The touched panels' `save(patch)` sends `{config: patch}` with only the changed keys,
+    instead of `{config: {...comp.config, ...patch}}` (which re-stamped every config
+    field).
+  - `LipsyncCalibration` keeps only the vowels recorded since the last save
+    (`recorded`), merged over the stored templates for display and save; it is keyed
+    `key={comp.id}`. Save / Reset write `config.vowelTemplates` by path; Reset stores
+    `null` (the backend falls back to defaults). Before, Reset wrote `undefined`, which
+    never reached the doc, so Reset did nothing.
+  - Transform: no local copy / ref / re-sync effects; `transform = getTransform(node)`
+    (`node` includes the `liveNodes` overlay). A drag previews only the edited axis —
+    previewing all three let the overlay mask a value another tab changed meanwhile.
+    Commit is `commitTransform({<axis>: v})` → `multiEdit.commitNodePatch`, a
+    merge-patch of that field.
+  - `mesh/writes.ts` `commitNodePatch`: for a projected remote node (REST takes whole
+    top-level fields) the patch's nested fields are deep-merged into the node first
+    (`mergeFields`); before, a nested patch replaced the node's whole `components`.
+  - Tests: `components.propertiesPanel.test.tsx` (transform with an outside change
+    mid-edit, VMC mapper switch, VMC host, lipsync sensitivity), `nodeWrites.test.tsx`
+    (projected nested patch).
+  - **Open, not yet raised with the user** (left unchanged): the VMC / iFM panels write
+    a default `nodeConfig` when they open; ManualCalibration `resetBone` goes through a
+    merge-patch and so likely never deletes the bone (not verified); lower-risk
+    whole-object writes from the audit — Live2D `saveLc` writes all components,
+    compose-canvas drags rewrite all components, components written whole with defaults
+    (billboard / video / audio / text / feed / particle / PoseFilter), other behavior
+    panels' whole-config saves, `ComposeLayerProperties` config spreads.
 - Known limitation (inferred by the implementing agent): if the representative lacks a
   component object that its peers have, a path write copies the whole object to them.
 

@@ -990,7 +990,9 @@ functions over a batch.
 
 **Forms** — `hooks/useMeshField.ts` wraps the generic mesh-react `useMeshField`:
 `useMeshField(nodeId, path, fallback, opts)` on `scene_node`, `useLayerField`
-on `compose_layer`. Preview while editing (33ms throttle), commit on release —
+on `compose_layer`, `useBehaviorField(behaviorId, path, fallback, opts)` on
+`behavior` (commit is a no-op when unchanged against the committed value;
+`previewBehaviorPath` in `behaviorWrites.ts` is the imperative preview). Preview while editing (33ms throttle), commit on release —
 one undo step per commit. `livePreview: false` (browser URL, feed
 template/CSS) keeps the edit local until blur.
 

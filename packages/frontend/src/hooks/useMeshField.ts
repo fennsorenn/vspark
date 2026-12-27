@@ -71,3 +71,19 @@ export function useLayerField<T>(
     opts
   ) as MeshField<T>;
 }
+
+/** Bind a control to one field of a behavior (e.g. `config.host`). */
+export function useBehaviorField<T>(
+  behaviorId: string,
+  path: string,
+  fallback: T,
+  opts: MeshFieldOptions<T> = {}
+): MeshField<T> {
+  return useDocumentField(
+    useCollection('behavior'),
+    behaviorId,
+    path,
+    fallback,
+    opts
+  ) as MeshField<T>;
+}

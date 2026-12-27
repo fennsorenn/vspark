@@ -1,5 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
+import {
+  commitBehaviorPatch,
+  commitBehaviorPath,
+  previewBehaviorPath,
+} from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
 import { HelpButton } from '../../help/HelpButton';
 import { ColorPicker } from '../ColorPicker';
@@ -73,7 +77,7 @@ import { setLive2dConsent } from '../../lib/puppet2d/live2d/coreLoader';
 import type { Live2dParamMap, ParamMapEntry } from '../../lib/live2dParamMap';
 import { MicCapture, type VowelTemplates } from '../../media/MicCapture';
 import { useTrackClipRecorder } from '../../hooks/useTrackClipRecorder';
-import { useMeshField } from '../../hooks/useMeshField';
+import { useBehaviorField, useMeshField } from '../../hooks/useMeshField';
 import {
   commitSceneRename,
   previewNodePath,
@@ -1933,39 +1937,31 @@ function MapperSection({
 
   const [open, setOpen] = useFold(fold, false);
   const [mode, setMode] = useState<'visual' | 'json'>('visual');
-  const [entries, setEntries] = useState<MappingEntry[]>(() =>
-    parseCustom(customMapping)
-  );
-  const [jsonText, setJsonText] = useState(customMapping || defaultJson);
+  // The rows and the JSON show the stored mapping. The JSON text is a draft
+  // only while it is being edited (null otherwise), and stays one while it
+  // does not parse.
+  const entries = parseCustom(customMapping);
+  const [jsonDraft, setJsonDraft] = useState<string | null>(null);
+  const jsonText = jsonDraft ?? (customMapping || defaultJson);
   const [jsonErr, setJsonErr] = useState(false);
 
-  useEffect(() => {
-    const parsed = parseCustom(customMapping);
-    setEntries(parsed);
-    setJsonText(customMapping || defaultJson);
-    setJsonErr(false);
-  }, [nodeId]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const commitEntries = (next: MappingEntry[]) => {
-    setEntries(next);
     const obj = entriesToMappingObj(next);
-    const text = JSON.stringify(obj, null, 2);
-    setJsonText(text);
-    onSave(nodeId, { customMapping: text });
+    onSave(nodeId, { customMapping: JSON.stringify(obj, null, 2) });
   };
 
   const commitJson = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || trimmed === '{}') {
       setJsonErr(false);
-      setEntries(defaultEntries);
+      setJsonDraft(null);
       onSave(nodeId, { customMapping: '' });
       return;
     }
     try {
-      const obj = JSON.parse(trimmed) as Record<string, [string, number][]>;
+      JSON.parse(trimmed);
       setJsonErr(false);
-      setEntries(parseMappingToEntries(obj));
+      setJsonDraft(null);
       onSave(nodeId, { customMapping: trimmed });
     } catch {
       setJsonErr(true);
@@ -1973,8 +1969,7 @@ function MapperSection({
   };
 
   const resetToDefault = () => {
-    setEntries(defaultEntries);
-    setJsonText(defaultJson);
+    setJsonDraft(null);
     setJsonErr(false);
     onSave(nodeId, { customMapping: '' });
   };
@@ -2097,10 +2092,12 @@ function MapperSection({
                   outline: 'none',
                 }}
                 onChange={(e) => {
-                  setJsonText(e.target.value);
+                  setJsonDraft(e.target.value);
                   setJsonErr(false);
                 }}
-                onBlur={(e) => commitJson(e.target.value)}
+                onBlur={(e) => {
+                  if (jsonDraft !== null) commitJson(e.target.value);
+                }}
               />
               {jsonErr && (
                 <div style={{ fontSize: 10, color: '#e55', marginTop: 3 }}>
@@ -2113,6 +2110,47 @@ function MapperSection({
       )}
     </div>
   );
+}
+
+type StoredNodeConfig = Record<
+  string,
+  { enabled?: boolean; mapping?: Record<string, [string, number][]> | null }
+>;
+
+/** The face mappers' settings of a VMC / iFacialMocap receiver, from its
+ *  stored nodeConfig with the defaults filled in. */
+function mapperConfigsOf(
+  nodeConfig: StoredNodeConfig | undefined
+): Record<string, MapperNodeConfig> {
+  return Object.fromEntries(
+    MAPPER_NODES.map(({ id, defaultEnabled }) => [
+      id,
+      {
+        enabled: nodeConfig?.[id]?.enabled ?? defaultEnabled,
+        customMapping: nodeConfig?.[id]?.mapping
+          ? JSON.stringify(nodeConfig[id]!.mapping, null, 2)
+          : '',
+      } satisfies MapperNodeConfig,
+    ])
+  );
+}
+
+/** One mapper's switch or mapping, written as that field alone (an empty
+ *  mapping is stored as null: the mapper's built-in one). */
+function writeMapperNode(
+  behaviorId: string,
+  nodeId: string,
+  patch: Partial<MapperNodeConfig>
+): void {
+  const base = `config.nodeConfig.${nodeId}`;
+  if (patch.enabled !== undefined)
+    commitBehaviorPath(behaviorId, `${base}.enabled`, patch.enabled);
+  if (patch.customMapping !== undefined)
+    commitBehaviorPath(
+      behaviorId,
+      `${base}.mapping`,
+      patch.customMapping.trim() ? JSON.parse(patch.customMapping) : null
+    );
 }
 
 const VRM_EXPR_PRESETS = [
@@ -2206,40 +2244,26 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
     port?: number;
     blendMode?: string;
     mirror?: boolean;
-    nodeConfig?: Record<
-      string,
-      { enabled?: boolean; mapping?: Record<string, [string, number][]> }
-    >;
+    nodeConfig?: StoredNodeConfig;
   };
-  const [host, setHost] = useState(cfg.host ?? '0.0.0.0');
-  const [port, setPort] = useState(cfg.port ?? 39539);
-  const [blendMode, setBlendMode] = useState(cfg.blendMode ?? 'override');
-  const [mirror, setMirror] = useState(cfg.mirror ?? false);
+  // Every control shows the stored config and writes the one field it edits.
+  const hostField = useBehaviorField<string>(
+    comp.id,
+    'config.host',
+    '0.0.0.0',
+    {
+      livePreview: false,
+    }
+  );
+  const host = hostField.value;
+  const port = cfg.port ?? 39539;
+  const blendMode = cfg.blendMode ?? 'override';
+  const mirror = cfg.mirror ?? false;
   const [localIps, setLocalIps] = useState<string[]>([]);
 
-  // Build mapper config state from stored nodeConfig, filling defaults.
-  const getMapperConfigs = () =>
-    Object.fromEntries(
-      MAPPER_NODES.map(({ id, defaultEnabled }) => [
-        id,
-        {
-          enabled: cfg.nodeConfig?.[id]?.enabled ?? defaultEnabled,
-          customMapping: cfg.nodeConfig?.[id]?.mapping
-            ? JSON.stringify(cfg.nodeConfig[id]!.mapping, null, 2)
-            : '',
-        } satisfies MapperNodeConfig,
-      ])
-    );
-  const [mapperConfigs, setMapperConfigs] =
-    useState<Record<string, MapperNodeConfig>>(getMapperConfigs);
+  const mapperConfigs = mapperConfigsOf(cfg.nodeConfig);
 
   useEffect(() => {
-    setHost(cfg.host ?? '0.0.0.0');
-    setPort(cfg.port ?? 39539);
-    setBlendMode(cfg.blendMode ?? 'override');
-    setMirror(cfg.mirror ?? false);
-    setMapperConfigs(getMapperConfigs());
-
     // Persist defaults immediately if nodeConfig is absent so the stored config
     // is always explicit rather than relying on implicit fallbacks.
     if (!cfg.nodeConfig) {
@@ -2260,31 +2284,12 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
       .catch(() => {});
   }, []);
 
-  const save = async (patch: Partial<Record<string, unknown>>) => {
-    const newConfig = { ...comp.config, ...patch };
-    commitBehaviorPatch(comp.id, { config: newConfig });
-  };
+  /** Write only the given config fields. */
+  const save = (patch: Partial<Record<string, unknown>>) =>
+    commitBehaviorPatch(comp.id, { config: patch });
 
-  const saveMapperNode = (nodeId: string, patch: Partial<MapperNodeConfig>) => {
-    const updated = {
-      ...mapperConfigs,
-      [nodeId]: { ...mapperConfigs[nodeId], ...patch },
-    };
-    setMapperConfigs(updated);
-    // Serialize to nodeConfig — strip empty mapping to keep the stored config clean.
-    const nodeConfig = Object.fromEntries(
-      Object.entries(updated).map(([id, mc]) => [
-        id,
-        {
-          enabled: mc.enabled,
-          ...(mc.customMapping.trim()
-            ? { mapping: JSON.parse(mc.customMapping) }
-            : {}),
-        },
-      ])
-    );
-    save({ nodeConfig });
-  };
+  const saveMapperNode = (nodeId: string, patch: Partial<MapperNodeConfig>) =>
+    writeMapperNode(comp.id, nodeId, patch);
 
   const inputStyle: React.CSSProperties = {
     flex: 1,
@@ -2303,13 +2308,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
         <span style={{ fontSize: 12, color: '#888', width: 72, flexShrink: 0 }}>
           {t('vmc.host')}
         </span>
-        <input
-          style={inputStyle}
-          value={host}
-          onChange={(e) => setHost(e.target.value)}
-          onBlur={() => save({ host })}
-          placeholder="0.0.0.0"
-        />
+        <input style={inputStyle} {...hostField.bind()} placeholder="0.0.0.0" />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, color: '#888', width: 72, flexShrink: 0 }}>
@@ -2322,12 +2321,10 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
           max={65535}
           precision={0}
           style={{ flex: 1 }}
-          onChange={(v) => setPort(Math.round(v))}
-          onCommit={(v) => {
-            const p = Math.round(v);
-            setPort(p);
-            save({ port: p });
-          }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
+          }
+          onCommit={(v) => save({ port: Math.round(v) })}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2337,10 +2334,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
         <select
           style={{ ...inputStyle, cursor: 'pointer' }}
           value={blendMode}
-          onChange={(e) => {
-            setBlendMode(e.target.value);
-            save({ blendMode: e.target.value });
-          }}
+          onChange={(e) => save({ blendMode: e.target.value })}
         >
           <option value="override">{t('vmc.blendOverride')}</option>
           <option value="additive">{t('vmc.blendAdditive')}</option>
@@ -2364,10 +2358,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
           <input
             type="checkbox"
             checked={mirror}
-            onChange={(e) => {
-              setMirror(e.target.checked);
-              save({ mirror: e.target.checked });
-            }}
+            onChange={(e) => save({ mirror: e.target.checked })}
             style={{ cursor: 'pointer' }}
           />
           {t('vmc.flipLR')}
@@ -2445,10 +2436,7 @@ function VmcReceiverProps({ comp }: { comp: Behavior }) {
                   cursor: 'pointer',
                   fontFamily: 'monospace',
                 }}
-                onClick={() => {
-                  setHost(ip);
-                  save({ host: ip });
-                }}
+                onClick={() => hostField.set(ip)}
               >
                 {ip}
               </button>
@@ -2518,8 +2506,8 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
     (s) => s.learnedPreviewBehavior === comp.id
   );
   const setPreview = useEditorStore((s) => s.setLearnedPreviewBehavior);
-  const [port, setPort] = useState(cfg.port ?? LEARNED_TRACKER_PORT);
-  const [refineFx, setRefineFx] = useState(cfg.refineFx ?? 1);
+  const port = cfg.port ?? LEARNED_TRACKER_PORT;
+  const refineFx = cfg.refineFx ?? 1;
   const [cameras, setCameras] = useState<LearnedCamera[]>([]);
   const [camState, setCamState] = useState<'loading' | 'ok' | 'error'>(
     'loading'
@@ -2583,13 +2571,13 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
   };
 
   useEffect(() => {
-    setPort(cfg.port ?? LEARNED_TRACKER_PORT);
     loadCameras();
     void loadRuntime();
   }, [comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Write only the given config fields. */
   const save = (patch: Partial<Record<string, unknown>>) =>
-    commitBehaviorPatch(comp.id, { config: { ...comp.config, ...patch } });
+    commitBehaviorPatch(comp.id, { config: patch });
 
   const inputStyle: React.CSSProperties = {
     flex: 1,
@@ -2700,12 +2688,10 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
           max={65535}
           precision={0}
           style={{ flex: 1 }}
-          onChange={(v) => setPort(Math.round(v))}
-          onCommit={(v) => {
-            const p = Math.round(v);
-            setPort(p);
-            save({ port: p });
-          }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
+          }
+          onCommit={(v) => save({ port: Math.round(v) })}
         />
       </div>
 
@@ -2804,12 +2790,12 @@ function LearnedTrackerProps({ comp }: { comp: Behavior }) {
                 max={10}
                 precision={2}
                 style={{ flex: 1 }}
-                onChange={(v) => setRefineFx(v)}
-                onCommit={(v) => {
-                  const fx = Math.min(10, Math.max(0.2, v));
-                  setRefineFx(fx);
-                  save({ refineFx: fx });
-                }}
+                onChange={(v) =>
+                  previewBehaviorPath(comp.id, 'config.refineFx', v)
+                }
+                onCommit={(v) =>
+                  save({ refineFx: Math.min(10, Math.max(0.2, v)) })
+                }
               />
             </div>
           )}
@@ -3151,45 +3137,19 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
     invertPitch?: boolean;
     invertYaw?: boolean;
     invertRoll?: boolean;
-    nodeConfig?: Record<
-      string,
-      { enabled?: boolean; mapping?: Record<string, [string, number][]> }
-    >;
+    nodeConfig?: StoredNodeConfig;
   };
-  const [deviceHost, setDeviceHost] = useState(cfg.deviceHost ?? '');
-  const [port, setPort] = useState(cfg.port ?? 49983);
-  const [blendMode, setBlendMode] = useState(cfg.blendMode ?? 'override');
-  const [mirror, setMirror] = useState(cfg.mirror ?? false);
-  const [invertPitch, setInvertPitch] = useState(cfg.invertPitch ?? false);
-  const [invertYaw, setInvertYaw] = useState(cfg.invertYaw ?? false);
-  const [invertRoll, setInvertRoll] = useState(cfg.invertRoll ?? false);
+  // Every control shows the stored config and writes the one field it edits.
+  const hostField = useBehaviorField<string>(comp.id, 'config.deviceHost', '', {
+    livePreview: false,
+  });
+  const port = cfg.port ?? 49983;
+  const blendMode = cfg.blendMode ?? 'override';
+  const mirror = cfg.mirror ?? false;
   const [localIps, setLocalIps] = useState<string[]>([]);
-
-  const getMapperConfigs = () =>
-    Object.fromEntries(
-      MAPPER_NODES.map(({ id, defaultEnabled }) => [
-        id,
-        {
-          enabled: cfg.nodeConfig?.[id]?.enabled ?? defaultEnabled,
-          customMapping: cfg.nodeConfig?.[id]?.mapping
-            ? JSON.stringify(cfg.nodeConfig[id]!.mapping, null, 2)
-            : '',
-        } satisfies MapperNodeConfig,
-      ])
-    );
-  const [mapperConfigs, setMapperConfigs] =
-    useState<Record<string, MapperNodeConfig>>(getMapperConfigs);
+  const mapperConfigs = mapperConfigsOf(cfg.nodeConfig);
 
   useEffect(() => {
-    setDeviceHost(cfg.deviceHost ?? '');
-    setPort(cfg.port ?? 49983);
-    setBlendMode(cfg.blendMode ?? 'override');
-    setMirror(cfg.mirror ?? false);
-    setInvertPitch(cfg.invertPitch ?? false);
-    setInvertYaw(cfg.invertYaw ?? false);
-    setInvertRoll(cfg.invertRoll ?? false);
-    setMapperConfigs(getMapperConfigs());
-
     // Persist mapper defaults immediately so the stored config is always
     // explicit rather than relying on implicit fallbacks (mirrors the VMC panel).
     if (!cfg.nodeConfig) {
@@ -3210,30 +3170,12 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
       .catch(() => {});
   }, []);
 
-  const save = async (patch: Partial<Record<string, unknown>>) => {
-    const newConfig = { ...comp.config, ...patch };
-    commitBehaviorPatch(comp.id, { config: newConfig });
-  };
+  /** Write only the given config fields. */
+  const save = (patch: Partial<Record<string, unknown>>) =>
+    commitBehaviorPatch(comp.id, { config: patch });
 
-  const saveMapperNode = (nodeId: string, patch: Partial<MapperNodeConfig>) => {
-    const updated = {
-      ...mapperConfigs,
-      [nodeId]: { ...mapperConfigs[nodeId], ...patch },
-    };
-    setMapperConfigs(updated);
-    const nodeConfig = Object.fromEntries(
-      Object.entries(updated).map(([id, mc]) => [
-        id,
-        {
-          enabled: mc.enabled,
-          ...(mc.customMapping.trim()
-            ? { mapping: JSON.parse(mc.customMapping) }
-            : {}),
-        },
-      ])
-    );
-    save({ nodeConfig });
-  };
+  const saveMapperNode = (nodeId: string, patch: Partial<MapperNodeConfig>) =>
+    writeMapperNode(comp.id, nodeId, patch);
 
   const inputStyle: React.CSSProperties = {
     flex: 1,
@@ -3264,25 +3206,21 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
     key: 'invertPitch' | 'invertYaw' | 'invertRoll';
     label: string;
     value: boolean;
-    set: (v: boolean) => void;
   }[] = [
     {
       key: 'invertPitch',
       label: t('ifm.invertPitch'),
-      value: invertPitch,
-      set: setInvertPitch,
+      value: cfg.invertPitch ?? false,
     },
     {
       key: 'invertYaw',
       label: t('ifm.invertYaw'),
-      value: invertYaw,
-      set: setInvertYaw,
+      value: cfg.invertYaw ?? false,
     },
     {
       key: 'invertRoll',
       label: t('ifm.invertRoll'),
-      value: invertRoll,
-      set: setInvertRoll,
+      value: cfg.invertRoll ?? false,
     },
   ];
 
@@ -3293,9 +3231,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         <input
           className="vs-ifm-device-host"
           style={inputStyle}
-          value={deviceHost}
-          onChange={(e) => setDeviceHost(e.target.value)}
-          onBlur={() => save({ deviceHost })}
+          {...hostField.bind()}
           placeholder={t('ifm.deviceHostPlaceholder')}
         />
       </div>
@@ -3309,12 +3245,10 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
           max={65535}
           precision={0}
           style={{ flex: 1 }}
-          onChange={(v) => setPort(Math.round(v))}
-          onCommit={(v) => {
-            const p = Math.round(v);
-            setPort(p);
-            save({ port: p });
-          }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.port', Math.round(v))
+          }
+          onCommit={(v) => save({ port: Math.round(v) })}
         />
       </div>
 
@@ -3352,10 +3286,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
           className="vs-ifm-blend-mode"
           style={{ ...inputStyle, cursor: 'pointer' }}
           value={blendMode}
-          onChange={(e) => {
-            setBlendMode(e.target.value);
-            save({ blendMode: e.target.value });
-          }}
+          onChange={(e) => save({ blendMode: e.target.value })}
         >
           <option value="override">{t('ifm.blendOverride')}</option>
           <option value="additive">{t('vmc.blendAdditive')}</option>
@@ -3369,10 +3300,7 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
             className="vs-ifm-mirror"
             type="checkbox"
             checked={mirror}
-            onChange={(e) => {
-              setMirror(e.target.checked);
-              save({ mirror: e.target.checked });
-            }}
+            onChange={(e) => save({ mirror: e.target.checked })}
             style={{ cursor: 'pointer' }}
           />
           {t('vmc.flipLR')}
@@ -3392,16 +3320,13 @@ function IFacialMocapReceiverProps({ comp }: { comp: Behavior }) {
         {t('ifm.axesHeader')}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {axisToggles.map(({ key, label, value, set }) => (
+        {axisToggles.map(({ key, label, value }) => (
           <label key={key} style={checkLabelStyle}>
             <input
               className={`vs-ifm-${key.toLowerCase()}`}
               type="checkbox"
               checked={value}
-              onChange={(e) => {
-                set(e.target.checked);
-                save({ [key]: e.target.checked });
-              }}
+              onChange={(e) => save({ [key]: e.target.checked })}
               style={{ cursor: 'pointer' }}
             />
             {label}
@@ -3510,10 +3435,19 @@ function LipsyncProcessorProps({ comp }: { comp: Behavior }) {
     inputMode?: 'browser' | 'pipewire';
     pipewireSource?: string;
   };
-  const [sensitivity, setSensitivity] = useState(cfg.sensitivity ?? 1.0);
+  // The fields show the stored config and commit only what was changed.
+  const sensitivityField = useBehaviorField<number>(
+    comp.id,
+    'config.sensitivity',
+    1.0,
+    { parse: Number, livePreview: false }
+  );
   const inputMode = cfg.inputMode === 'pipewire' ? 'pipewire' : 'browser';
-  const [pipewireSource, setPipewireSource] = useState(
-    cfg.pipewireSource ?? ''
+  const pipewireField = useBehaviorField<string>(
+    comp.id,
+    'config.pipewireSource',
+    '',
+    { livePreview: false }
   );
   // The PipeWire input is offered only where the server can capture (Linux
   // with parec). A behavior already set to it keeps the option, with a warning.
@@ -3522,10 +3456,9 @@ function LipsyncProcessorProps({ comp }: { comp: Behavior }) {
   const capture = useTrackingStatuses()[comp.id]?.capture;
   const savedSource = (cfg.pipewireSource ?? '').trim();
 
-  const save = (patch: Record<string, unknown>) => {
-    const config = { ...comp.config, ...patch };
-    commitBehaviorPatch(comp.id, { config });
-  };
+  /** Write only the given config fields. */
+  const save = (patch: Record<string, unknown>) =>
+    commitBehaviorPatch(comp.id, { config: patch });
 
   const captureColor: Record<string, string> = {
     capturing: '#4ade80',
@@ -3585,9 +3518,8 @@ function LipsyncProcessorProps({ comp }: { comp: Behavior }) {
             type="text"
             style={{ ...inputStyle, width: 160 }}
             placeholder={t('lipsync.pipewireSourcePlaceholder')}
-            value={pipewireSource}
-            onChange={(e) => setPipewireSource(e.target.value)}
-            onBlur={() => save({ pipewireSource: pipewireSource.trim() })}
+            {...pipewireField.bind()}
+            onBlur={() => pipewireField.commit(pipewireField.value.trim())}
           />
         </div>
       )}
@@ -3634,9 +3566,7 @@ function LipsyncProcessorProps({ comp }: { comp: Behavior }) {
           min={0.1}
           max={5}
           step={0.05}
-          value={sensitivity}
-          onChange={(e) => setSensitivity(Number(e.target.value))}
-          onBlur={() => save({ sensitivity })}
+          {...sensitivityField.bind()}
         />
       </div>
       {inputMode === 'browser' && (
@@ -3666,9 +3596,12 @@ function LipsyncProcessorProps({ comp }: { comp: Behavior }) {
         </div>
       )}
       <LipsyncCalibration
+        key={comp.id}
         templates={cfg.vowelTemplates}
-        onSave={(t) => save({ vowelTemplates: t })}
-        onReset={() => save({ vowelTemplates: undefined })}
+        onSave={(t) => commitBehaviorPath(comp.id, 'config.vowelTemplates', t)}
+        onReset={() =>
+          commitBehaviorPath(comp.id, 'config.vowelTemplates', null)
+        }
       />
     </div>
   );
@@ -3689,7 +3622,9 @@ function LipsyncCalibration({
   onReset: () => void;
 }) {
   const { t } = useTranslation('properties');
-  const [draft, setDraft] = useState<Partial<VowelTemplates>>(templates ?? {});
+  // Vowels recorded since the last save; the rest show the stored templates.
+  const [recorded, setRecorded] = useState<Partial<VowelTemplates>>({});
+  const draft: Partial<VowelTemplates> = { ...(templates ?? {}), ...recorded };
   const [holding, setHolding] = useState<string | null>(null);
   const [status, setStatus] = useState<CalibrationStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -3741,7 +3676,7 @@ function LipsyncCalibration({
     const avg = new Array<number>(dim).fill(0);
     for (const f of frames) for (let i = 0; i < dim; i++) avg[i] += f[i];
     for (let i = 0; i < dim; i++) avg[i] /= frames.length;
-    setDraft({ ...draft, [v]: avg });
+    setRecorded((r) => ({ ...r, [v]: avg }));
     setStatus('idle');
   };
 
@@ -3823,14 +3758,18 @@ function LipsyncCalibration({
         <button
           style={{ ...actionBtn, opacity: canSave ? 1 : 0.4 }}
           disabled={!canSave}
-          onClick={() => canSave && onSave(draft as VowelTemplates)}
+          onClick={() => {
+            if (!canSave) return;
+            onSave(draft as VowelTemplates);
+            setRecorded({});
+          }}
         >
           {t('lipsync.save')}
         </button>
         <button
           style={actionBtn}
           onClick={() => {
-            setDraft({});
+            setRecorded({});
             onReset();
           }}
         >
@@ -4405,18 +4344,12 @@ function BreathingProps({ comp }: { comp: Behavior }) {
     chestAmplitude?: number;
     shoulderAmplitude?: number;
   };
-  const [chest, setChest] = useState(cfg.chestAmplitude ?? 0.04);
-  const [shoulder, setShoulder] = useState(cfg.shoulderAmplitude ?? 0.02);
+  const chest = cfg.chestAmplitude ?? 0.04;
+  const shoulder = cfg.shoulderAmplitude ?? 0.02;
 
-  useEffect(() => {
-    setChest(cfg.chestAmplitude ?? 0.04);
-    setShoulder(cfg.shoulderAmplitude ?? 0.02);
-  }, [comp.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const save = (patch: Record<string, unknown>) => {
-    const config = { ...comp.config, ...patch };
-    commitBehaviorPatch(comp.id, { config });
-  };
+  /** Write only the given config fields. */
+  const save = (patch: Record<string, unknown>) =>
+    commitBehaviorPatch(comp.id, { config: patch });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -4432,11 +4365,10 @@ function BreathingProps({ comp }: { comp: Behavior }) {
           min={0}
           suffix="rad"
           style={{ width: 96 }}
-          onChange={(v) => setChest(v)}
-          onCommit={(v) => {
-            setChest(v);
-            save({ chestAmplitude: v });
-          }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.chestAmplitude', v)
+          }
+          onCommit={(v) => save({ chestAmplitude: v })}
         />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -4451,11 +4383,10 @@ function BreathingProps({ comp }: { comp: Behavior }) {
           min={0}
           suffix="rad"
           style={{ width: 96 }}
-          onChange={(v) => setShoulder(v)}
-          onCommit={(v) => {
-            setShoulder(v);
-            save({ shoulderAmplitude: v });
-          }}
+          onChange={(v) =>
+            previewBehaviorPath(comp.id, 'config.shoulderAmplitude', v)
+          }
+          onCommit={(v) => save({ shoulderAmplitude: v })}
         />
       </div>
     </div>
@@ -7472,43 +7403,6 @@ export function PropertiesPanel({
   const focusNameNonce = useEditorStore((s) => s.focusNameNonce);
   const lastFocusNonce = useRef(focusNameNonce);
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
-  const [transform, setTransform] = useState<Transform>({
-    x: 0,
-    y: 0,
-    z: 0,
-    rx: 0,
-    ry: 0,
-    rz: 0,
-    sx: 1,
-    sy: 1,
-    sz: 1,
-    opacity: 1,
-    castShadow: true,
-    receiveShadow: true,
-  });
-  // Ref always holds the latest transform — avoids stale closures in onBlur handlers
-  const transformRef = useRef<Transform>({
-    x: 0,
-    y: 0,
-    z: 0,
-    rx: 0,
-    ry: 0,
-    rz: 0,
-    sx: 1,
-    sy: 1,
-    sz: 1,
-    opacity: 1,
-    castShadow: true,
-    receiveShadow: true,
-  });
-  const isEditingTransform = useRef(false);
-
-  useEffect(() => {
-    if (!node) return;
-    const t = getTransform(node);
-    setTransform(t);
-    transformRef.current = t;
-  }, [node?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Focus + select the name field on request (e.g. right after a node is
   // created from the Create palette, so the user can rename immediately).
@@ -7523,17 +7417,6 @@ export function PropertiesPanel({
       el.select();
     });
   }, [focusNameNonce]);
-
-  // Sync transform inputs when gizmo updates the store (skip while user is typing)
-  const nodeTransformStr = node
-    ? JSON.stringify(node.components?.transform)
-    : null;
-  useEffect(() => {
-    if (!node || isEditingTransform.current) return;
-    const t = getTransform(node);
-    setTransform(t);
-    transformRef.current = t;
-  }, [nodeTransformStr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Idle animation, resolved across the legacy (components.animation.idleUrl)
   // and content-addressed (properties.animation.idle.clipId) shapes. Editing
@@ -7861,15 +7744,14 @@ export function PropertiesPanel({
   if (!embedded && multiNodes && leftTab !== 'compose')
     return panelShell(<MultiSelectionProperties rtype="scene_node" />);
 
-  // Called on blur: applies to Viewport + persists to DB in one shot.
-  // Uses the ref (not state) so the value is always current regardless of render timing.
-  const saveTransform = () => {
-    const t = transformRef.current;
-    commitNodePath(node.id, 'components.transform', {
-      type: 'transform',
-      ...t,
-    });
-  };
+  // The transform fields show the node as it is drawn: the document with a
+  // running gesture or tween laid over it (useSceneNode). A drag previews its
+  // fields; the commit writes only those fields.
+  const transform = getTransform(node);
+  const commitTransform = (fields: Partial<Transform>) =>
+    commitNodePatch(node.id, {
+      components: { transform: fields },
+    } as Partial<StageObject>);
 
   // Light and camera controls show the document's values (with defaults for
   // missing fields) and write only the field they edit (decided 2026-12-27: no
@@ -7985,19 +7867,14 @@ export function PropertiesPanel({
               labels={['X', 'Y', 'Z']}
               values={[transform.x, transform.y, transform.z]}
               onChange={(next, axis) => {
-                isEditingTransform.current = true;
-                const t = {
-                  ...transformRef.current,
-                  x: next[0],
-                  y: next[1],
-                  z: next[2],
-                };
-                transformRef.current = t;
-                setTransform(t);
                 // Live feedback while dragging: fan the in-flight value out on the
                 // mesh preview channel so the 3D viewport and every watching tab
-                // track the gesture. Committed on release by saveTransform.
-                previewNodeTransform(node.id, { x: t.x, y: t.y, z: t.z });
+                // track the gesture. Committed on release by commitTransform.
+                // Only the axis being edited: the others keep following the
+                // document.
+                previewNodeTransform(node.id, {
+                  [(['x', 'y', 'z'] as const)[axis]!]: next[axis]!,
+                });
                 // Suppress any active clip override for this axis so the user sees
                 // their typed value land; cleared on the next clip event.
                 const path =
@@ -8010,10 +7887,11 @@ export function PropertiesPanel({
                   .getState()
                   .suppressOverride('scene_node', node.id, path);
               }}
-              onCommit={() => {
-                isEditingTransform.current = false;
-                saveTransform();
-              }}
+              onCommit={(next, axis) =>
+                commitTransform({
+                  [(['x', 'y', 'z'] as const)[axis]!]: next[axis],
+                })
+              }
               canRecord={canRecord}
               onSetAxisKeyframe={(axis, value) => {
                 const path =
@@ -8035,19 +7913,19 @@ export function PropertiesPanel({
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'position.x',
-                    value: transformRef.current.x,
+                    value: transform.x,
                   },
                   {
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'position.y',
-                    value: transformRef.current.y,
+                    value: transform.y,
                   },
                   {
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'position.z',
-                    value: transformRef.current.z,
+                    value: transform.z,
                   },
                 ])
               }
@@ -8074,19 +7952,12 @@ export function PropertiesPanel({
               step={1}
               precision={2}
               onChange={(next, axis) => {
-                isEditingTransform.current = true;
-                const t = {
-                  ...transformRef.current,
-                  rx: next[0] * RAD,
-                  ry: next[1] * RAD,
-                  rz: next[2] * RAD,
-                };
-                transformRef.current = t;
-                setTransform(t);
                 // Live feedback while dragging: fan the in-flight value out on the
                 // mesh preview channel so the 3D viewport and every watching tab
-                // track the gesture. Committed on release by saveTransform.
-                previewNodeTransform(node.id, { rx: t.rx, ry: t.ry, rz: t.rz });
+                // track the gesture. Committed on release by commitTransform.
+                previewNodeTransform(node.id, {
+                  [(['rx', 'ry', 'rz'] as const)[axis]!]: next[axis]! * RAD,
+                });
                 const path =
                   axis === 0
                     ? 'rotation.x'
@@ -8097,18 +7968,19 @@ export function PropertiesPanel({
                   .getState()
                   .suppressOverride('scene_node', node.id, path);
               }}
-              onCommit={() => {
-                isEditingTransform.current = false;
-                saveTransform();
-              }}
+              onCommit={(next, axis) =>
+                commitTransform({
+                  [(['rx', 'ry', 'rz'] as const)[axis]!]: next[axis]! * RAD,
+                })
+              }
               canRecord={canRecord}
               onSetAxisKeyframe={(axis) => {
                 const [path, rad] =
                   axis === 0
-                    ? (['rotation.x', transformRef.current.rx] as const)
+                    ? (['rotation.x', transform.rx] as const)
                     : axis === 1
-                      ? (['rotation.y', transformRef.current.ry] as const)
-                      : (['rotation.z', transformRef.current.rz] as const);
+                      ? (['rotation.y', transform.ry] as const)
+                      : (['rotation.z', transform.rz] as const);
                 return recordKeyframe({
                   targetKind: 'scene_node',
                   targetId: node.id,
@@ -8122,19 +7994,19 @@ export function PropertiesPanel({
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'rotation.x',
-                    value: transformRef.current.rx,
+                    value: transform.rx,
                   },
                   {
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'rotation.y',
-                    value: transformRef.current.ry,
+                    value: transform.ry,
                   },
                   {
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'rotation.z',
-                    value: transformRef.current.rz,
+                    value: transform.rz,
                   },
                 ])
               }
@@ -8153,29 +8025,23 @@ export function PropertiesPanel({
               labels={['X', 'Y', 'Z']}
               values={[transform.sx, transform.sy, transform.sz]}
               onChange={(next, axis) => {
-                isEditingTransform.current = true;
-                const t = {
-                  ...transformRef.current,
-                  sx: next[0],
-                  sy: next[1],
-                  sz: next[2],
-                };
-                transformRef.current = t;
-                setTransform(t);
                 // Live feedback while dragging: fan the in-flight value out on the
                 // mesh preview channel so the 3D viewport and every watching tab
-                // track the gesture. Committed on release by saveTransform.
-                previewNodeTransform(node.id, { sx: t.sx, sy: t.sy, sz: t.sz });
+                // track the gesture. Committed on release by commitTransform.
+                previewNodeTransform(node.id, {
+                  [(['sx', 'sy', 'sz'] as const)[axis]!]: next[axis]!,
+                });
                 const path =
                   axis === 0 ? 'scale.x' : axis === 1 ? 'scale.y' : 'scale.z';
                 useEditorStore
                   .getState()
                   .suppressOverride('scene_node', node.id, path);
               }}
-              onCommit={() => {
-                isEditingTransform.current = false;
-                saveTransform();
-              }}
+              onCommit={(next, axis) =>
+                commitTransform({
+                  [(['sx', 'sy', 'sz'] as const)[axis]!]: next[axis],
+                })
+              }
               canRecord={canRecord}
               onSetAxisKeyframe={(axis, value) => {
                 const path =
@@ -8193,19 +8059,19 @@ export function PropertiesPanel({
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'scale.x',
-                    value: transformRef.current.sx,
+                    value: transform.sx,
                   },
                   {
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'scale.y',
-                    value: transformRef.current.sy,
+                    value: transform.sy,
                   },
                   {
                     targetKind: 'scene_node',
                     targetId: node.id,
                     paramPath: 'scale.z',
-                    value: transformRef.current.sz,
+                    value: transform.sz,
                   },
                 ])
               }
@@ -8229,22 +8095,15 @@ export function PropertiesPanel({
           max={1}
           step={0.01}
           onChange={(next) => {
-            isEditingTransform.current = true;
-            const t = { ...transformRef.current, opacity: next };
-            transformRef.current = t;
-            setTransform(t);
             // Live feedback while dragging: fan the in-flight value out on the
             // mesh preview channel so the 3D viewport and every watching tab
-            // track the gesture. Committed on release by saveTransform.
-            previewNodeTransform(node.id, { opacity: t.opacity });
+            // track the gesture. Committed on release by commitTransform.
+            previewNodeTransform(node.id, { opacity: next });
             useEditorStore
               .getState()
               .suppressOverride('scene_node', node.id, 'opacity');
           }}
-          onCommit={() => {
-            isEditingTransform.current = false;
-            saveTransform();
-          }}
+          onCommit={(v) => commitTransform({ opacity: v })}
           canRecord={canRecord}
           onSetKeyframe={(value) =>
             recordKeyframe({
@@ -8291,15 +8150,7 @@ export function PropertiesPanel({
                       : 'vs-transform-receive-shadow'
                   }
                   checked={transform[key]}
-                  onChange={(e) => {
-                    const t = {
-                      ...transformRef.current,
-                      [key]: e.target.checked,
-                    };
-                    transformRef.current = t;
-                    setTransform(t);
-                    saveTransform();
-                  }}
+                  onChange={(e) => commitTransform({ [key]: e.target.checked })}
                 />
                 {key === 'castShadow'
                   ? t('transform.castShadow')
