@@ -246,7 +246,7 @@ export function ComposeLayerProperties({
         : Math.round((value / 100) * basis);
     commit({
       [field]: converted,
-      config: { ...layer.config, [unitKey]: unit },
+      config: { [unitKey]: unit },
     } as Partial<ComposeLayerRecord>);
   };
 
@@ -260,7 +260,7 @@ export function ComposeLayerProperties({
     const { h } = layerPxSize(layer, composeLayers, frameW, frameH);
     if (h <= 0) return;
     const fontSize = convertFontSize(size, h, unit);
-    commit({ config: { ...layer.config, fontSize, fontSizeUnit: unit } });
+    commit({ config: { fontSize, fontSizeUnit: unit } });
   };
 
   // Compact unit toggle rendered inside a numeric field (right edge), so units
@@ -376,7 +376,7 @@ export function ComposeLayerProperties({
   const locked = layer.config.locked === true;
   const locked3d = layer.config.locked3d === true;
   const toggleLock = (key: 'locked' | 'locked3d') =>
-    commit({ config: { ...layer.config, [key]: !layer.config[key] } });
+    commit({ config: { [key]: !layer.config[key] } });
 
   return (
     <>
@@ -499,8 +499,7 @@ export function ComposeLayerProperties({
             onChange={(e) =>
               commit({
                 config: {
-                  ...layer.config,
-                  includeSceneId: e.target.value || undefined,
+                  includeSceneId: e.target.value || null,
                 },
               })
             }
@@ -700,7 +699,7 @@ export function ComposeLayerProperties({
             checked={layer.config.clipContents === true}
             onChange={(e) =>
               commit({
-                config: { ...layer.config, clipContents: e.target.checked },
+                config: { clipContents: e.target.checked },
               })
             }
           />
@@ -722,7 +721,7 @@ export function ComposeLayerProperties({
           max={1}
           step={0.01}
           precision={2}
-          onChange={(o) => commit({ config: { ...layer.config, opacity: o } })}
+          onChange={(o) => commit({ config: { opacity: o } })}
           style={{ flex: 1 }}
         />
       </div>
@@ -737,9 +736,7 @@ export function ComposeLayerProperties({
         <select
           className="vs-layer-blend"
           value={(layer.config.blendMode as string | undefined) ?? 'normal'}
-          onChange={(e) =>
-            commit({ config: { ...layer.config, blendMode: e.target.value } })
-          }
+          onChange={(e) => commit({ config: { blendMode: e.target.value } })}
           style={select}
         >
           {CSS_BLEND_MODES.map((m) => (
@@ -778,7 +775,7 @@ export function ComposeLayerProperties({
               value={(layer.config.objectFit as string | undefined) ?? 'cover'}
               onChange={(e) =>
                 commit({
-                  config: { ...layer.config, objectFit: e.target.value },
+                  config: { objectFit: e.target.value },
                 })
               }
               style={select}
@@ -805,7 +802,7 @@ export function ComposeLayerProperties({
               checked={layer.config.autoplay !== false}
               onChange={(e) =>
                 commit({
-                  config: { ...layer.config, autoplay: e.target.checked },
+                  config: { autoplay: e.target.checked },
                 })
               }
             />
@@ -820,7 +817,7 @@ export function ComposeLayerProperties({
               checked={layer.config.loop !== false}
               onChange={(e) =>
                 commit({
-                  config: { ...layer.config, loop: e.target.checked },
+                  config: { loop: e.target.checked },
                 })
               }
             />
@@ -834,7 +831,7 @@ export function ComposeLayerProperties({
               value={(layer.config.onEnd as string | undefined) ?? 'freeze'}
               onChange={(e) =>
                 commit({
-                  config: { ...layer.config, onEnd: e.target.value },
+                  config: { onEnd: e.target.value },
                 })
               }
               style={select}
@@ -853,7 +850,7 @@ export function ComposeLayerProperties({
               checked={layer.config.muted !== false}
               onChange={(e) =>
                 commit({
-                  config: { ...layer.config, muted: e.target.checked },
+                  config: { muted: e.target.checked },
                 })
               }
             />
@@ -876,7 +873,6 @@ export function ComposeLayerProperties({
               onChange={(e) =>
                 commit({
                   config: {
-                    ...layer.config,
                     volume: parseFloat(e.target.value),
                   },
                 })
@@ -891,8 +887,7 @@ export function ComposeLayerProperties({
             const saveCk = (p: Partial<typeof ck>) =>
               commit({
                 config: {
-                  ...layer.config,
-                  chromaKey: { ...ck, ...p },
+                  chromaKey: p,
                 },
               });
             return (
@@ -1001,7 +996,7 @@ export function ComposeLayerProperties({
               checked={layer.config.autoplay === true}
               onChange={(e) =>
                 commit({
-                  config: { ...layer.config, autoplay: e.target.checked },
+                  config: { autoplay: e.target.checked },
                 })
               }
             />
@@ -1014,9 +1009,7 @@ export function ComposeLayerProperties({
             <input
               type="checkbox"
               checked={layer.config.loop === true}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, loop: e.target.checked } })
-              }
+              onChange={(e) => commit({ config: { loop: e.target.checked } })}
             />
           </div>
           <div style={row}>
@@ -1027,9 +1020,7 @@ export function ComposeLayerProperties({
             <input
               type="checkbox"
               checked={layer.config.muted === true}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, muted: e.target.checked } })
-              }
+              onChange={(e) => commit({ config: { muted: e.target.checked } })}
             />
           </div>
           <div style={row}>
@@ -1050,7 +1041,6 @@ export function ComposeLayerProperties({
               onChange={(e) =>
                 commit({
                   config: {
-                    ...layer.config,
                     volume: parseFloat(e.target.value),
                   },
                 })
@@ -1121,9 +1111,7 @@ export function ComposeLayerProperties({
               min={1}
               step={1}
               precision={layer.config.fontSizeUnit === '%' ? 1 : 0}
-              onChange={(v) =>
-                commit({ config: { ...layer.config, fontSize: v } })
-              }
+              onChange={(v) => commit({ config: { fontSize: v } })}
               style={{ flex: 1, minWidth: 0 }}
             />
             <select
@@ -1153,9 +1141,7 @@ export function ComposeLayerProperties({
                   onPreview={(v) =>
                     previewLayerPath(layer.id, 'config.color', v)
                   }
-                  onChange={(v) =>
-                    commit({ config: { ...layer.config, color: v } })
-                  }
+                  onChange={(v) => commit({ config: { color: v } })}
                   alpha
                   height={26}
                 />
@@ -1170,9 +1156,7 @@ export function ComposeLayerProperties({
             <select
               className="vs-text-align"
               value={(layer.config.align as string | undefined) ?? 'left'}
-              onChange={(e) =>
-                commit({ config: { ...layer.config, align: e.target.value } })
-              }
+              onChange={(e) => commit({ config: { align: e.target.value } })}
               style={{ ...select, width: '100%' }}
             >
               <option value="left">{t('properties.alignLeft')}</option>
@@ -1191,7 +1175,7 @@ export function ComposeLayerProperties({
                 value={String(layer.config.weight ?? 'normal')}
                 onChange={(e) =>
                   commit({
-                    config: { ...layer.config, weight: e.target.value },
+                    config: { weight: e.target.value },
                   })
                 }
                 style={{ ...select, width: '100%' }}
@@ -1217,7 +1201,7 @@ export function ComposeLayerProperties({
                 checked={layer.config.allowHtml === true}
                 onChange={(e) =>
                   commit({
-                    config: { ...layer.config, allowHtml: e.target.checked },
+                    config: { allowHtml: e.target.checked },
                   })
                 }
               />
@@ -1297,14 +1281,18 @@ export function ComposeLayerProperties({
         layer.kind === 'compose_scene') && (
         <ColourSetSection
           layer={layer}
-          commit={(c) => commit({ config: { ...layer.config, colours: c } })}
+          // The colour set as one field: a colour cleared from it is removed
+          // (a merge-patch would keep it).
+          commit={(c) => commitLayerPath(layer.id, 'config.colours', c)}
         />
       )}
 
       {reportsState(layer.kind) && (
         <VisibilitySection
           layer={layer}
-          commit={(v) => commit({ config: { ...layer.config, visibility: v } })}
+          commit={(v) =>
+            commit({ config: { visibility: v } } as Partial<ComposeLayerRecord>)
+          }
         />
       )}
 
@@ -1377,19 +1365,19 @@ export function ComposeSceneProperties({
     const nh = Math.max(16, Math.round(values[1]));
     commitLayerPatch(scene.id, { width: nw, height: nh });
   };
-  const setPb = (patch: Partial<PreviewBg>) => {
-    const config = { ...scene.config, previewBg: { ...pb, ...patch } };
-    commitLayerPath(scene.id, 'config', config);
-  };
+  // Only the fields edited: rewriting all of `config` would drop keys added
+  // elsewhere and commit values other tabs are previewing.
+  const setPb = (patch: Partial<PreviewBg>) =>
+    commitLayerPatch(scene.id, {
+      config: { previewBg: patch },
+    } as Partial<ComposeLayerRecord>);
   const nameField = useLayerField<string>(scene.id, 'name', '');
   const obsWindow = scene.config?.obsWindowCapture === true;
   const runtime = useServerStatus('output_window', 'main') as
     | OutputWindowStatus
     | undefined;
-  const setObsWindow = (on: boolean) => {
-    const config = { ...scene.config, obsWindowCapture: on };
-    commitLayerPath(scene.id, 'config', config);
-  };
+  const setObsWindow = (on: boolean) =>
+    commitLayerPath(scene.id, 'config.obsWindowCapture', on);
 
   return (
     <div style={{ padding: '4px 2px' }}>

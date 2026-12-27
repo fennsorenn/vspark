@@ -20,11 +20,13 @@ export function VisibilitySection({
   commit,
 }: {
   layer: ComposeLayerRecord;
-  commit: (v: ElementVisibility) => void;
+  /** Writes only the fields given: the others stay as stored (or unset, and
+   *  so at their defaults), also on the other layers of a multi-selection. */
+  commit: (patch: Partial<ElementVisibility>) => void;
 }) {
   const { t } = useTranslation('compose');
   const v = visibilityOf(layer.config);
-  const set = (patch: Partial<ElementVisibility>) => commit({ ...v, ...patch });
+  const set = commit;
   const slider = (
     cls: string,
     text: string,

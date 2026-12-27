@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useEditorStore } from '../../store/editorStore';
-import {
-  commitNodePatch,
-  commitNodePath,
-  previewNodeTransform,
-} from '../../mesh/writes';
-import { mergedTransform } from './transformMerge';
+import { useEditorStore, type StageObject } from '../../store/editorStore';
+import { commitNodePatch, previewNodeTransform } from '../../mesh/writes';
 import {
   getNodeGroupForScene,
   getVrmForScene,
@@ -183,6 +178,15 @@ export function composeSceneApplyWheel(
  *  preserving scale fields from the stored components if present (drag/wheel only
  *  change position, so reading from the live group is safe — but we never overwrite
  *  scale unintentionally). */
+/** Commit a gesture's result: only the transform fields it sets, merged into
+ *  the stored transform, so its other fields (opacity, shadows) and the node's
+ *  other components stay as stored. */
+function commitTransform(nodeId: string, fields: Record<string, number>): void {
+  commitNodePatch(nodeId, {
+    components: { transform: fields },
+  } as unknown as Partial<StageObject>);
+}
+
 function transformPayload(
   group: THREE.Group,
   node: { components: Record<string, unknown> } | undefined,
@@ -402,7 +406,6 @@ export function ComposeSceneInteractions({
           parentId: bhit.nodeId,
           boneAttachment: humanoid.name as string,
           components: {
-            ...node.components,
             transform: {
               type: 'transform',
               ...worldToBoneLocalTransform(d.group, humanoid.node),
@@ -419,7 +422,6 @@ export function ComposeSceneInteractions({
           parentId: null,
           boneAttachment: null,
           components: {
-            ...node.components,
             transform: { type: 'transform', ...worldTransform(d.group) },
           },
         };
@@ -429,28 +431,7 @@ export function ComposeSceneInteractions({
       }
     }
 
-    const p = d.group.position;
-    const r = d.group.rotation;
-    const s = d.group.scale;
-    const existing = (node.components as Record<string, unknown>)?.transform as
-      | Record<string, unknown>
-      | undefined;
-    const components = {
-      ...node.components,
-      transform: {
-        type: 'transform',
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        rx: r.x,
-        ry: r.y,
-        rz: r.z,
-        sx: (existing?.sx as number | undefined) ?? s.x,
-        sy: (existing?.sy as number | undefined) ?? s.y,
-        sz: (existing?.sz as number | undefined) ?? s.z,
-      },
-    };
-    commitNodePath(d.nodeId, 'components', components);
+    commitTransform(d.nodeId, transformPayload(d.group, node));
     useEditorStore.getState().setLiveNode(d.nodeId, null);
   };
 
@@ -618,26 +599,7 @@ export function ComposeSceneInteractions({
       const node = sceneNodeNow(w.nodeId);
       wheelStateRef.current = null;
       if (!node) return;
-      const p = group.position,
-        r = group.rotation;
-      const existing = (node.components as Record<string, unknown>)
-        ?.transform as Record<string, unknown> | undefined;
-      const components = {
-        ...node.components,
-        transform: {
-          type: 'transform',
-          x: p.x,
-          y: p.y,
-          z: p.z,
-          rx: r.x,
-          ry: r.y,
-          rz: r.z,
-          sx: (existing?.sx as number | undefined) ?? group.scale.x,
-          sy: (existing?.sy as number | undefined) ?? group.scale.y,
-          sz: (existing?.sz as number | undefined) ?? group.scale.z,
-        },
-      };
-      commitNodePath(w.nodeId, 'components', components);
+      commitTransform(w.nodeId, transformPayload(group, node));
       useEditorStore.getState().setLiveNode(w.nodeId, null);
     }
   });
@@ -683,11 +645,7 @@ export function ComposeSceneInteractions({
       const node = sceneNodeNow(st.nodeId);
       scaleStateRef.current = null;
       if (!node) return;
-      const components = {
-        ...node.components,
-        transform: mergedTransform(node, transformPayload(group, node, true)),
-      };
-      commitNodePath(st.nodeId, 'components', components);
+      commitTransform(st.nodeId, transformPayload(group, node, true));
       useEditorStore.getState().setLiveNode(st.nodeId, null);
     }
   });
@@ -722,11 +680,7 @@ export function ComposeSceneInteractions({
       const node = sceneNodeNow(st.nodeId);
       rollStateRef.current = null;
       if (!node) return;
-      const components = {
-        ...node.components,
-        transform: mergedTransform(node, transformPayload(group, node)),
-      };
-      commitNodePath(st.nodeId, 'components', components);
+      commitTransform(st.nodeId, transformPayload(group, node));
       useEditorStore.getState().setLiveNode(st.nodeId, null);
     }
   });

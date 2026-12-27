@@ -230,17 +230,36 @@ describe('logic writes', () => {
     ]);
   });
 
-  it('drags a graph node on the preview channel', async () => {
+  it('drags a graph node on the preview channel, position only', async () => {
     await seed('g1');
-    const { previewGraphNode } = await import('../src/mesh/logicWrites');
+    const { previewGraphNodePosition } =
+      await import('../src/mesh/logicWrites');
 
-    previewGraphNode('g1', {
-      id: 'n1',
-      kind: 'clock',
-      position: { x: 1, y: 1 },
-    } as never);
+    previewGraphNodePosition('g1', 'n1', { x: 1, y: 1 });
 
-    expect(writes[0].channel).toBe('preview');
+    expect(writes[0]).toMatchObject({
+      path: 'descriptor.nodes.n1.position',
+      value: { x: 1, y: 1 },
+      channel: 'preview',
+    });
+  });
+
+  it('a released drag writes only the node position', async () => {
+    // Re-sending the whole node would write back a literal another tab
+    // changed during the drag.
+    await seed('g1');
+    const { commitGraphNodePosition } = await import('../src/mesh/logicWrites');
+
+    commitGraphNodePosition('g1', 'n1', { x: 3, y: 4 });
+
+    expect(writes).toEqual([
+      {
+        id: 'g1',
+        path: 'descriptor.nodes.n1.position',
+        value: { x: 3, y: 4 },
+        op: 'set',
+      },
+    ]);
   });
 
   it('keys an edge by its endpoints, so redrawing it converges', async () => {

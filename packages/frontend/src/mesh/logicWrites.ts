@@ -68,15 +68,27 @@ export const commitGraphNode = (
   node: GraphNodeDescriptor
 ): void => commitLogicPath(logicId, `descriptor.nodes.${node.id}`, node);
 
-/** In-flight node drag: an overlay on that node's path, so other tabs watch it
- *  move without it becoming model state or an undo entry. */
-export function previewGraphNode(
+/** A node moved (a drag released): only its position, so an inline literal
+ *  edited elsewhere during the drag is not written back. */
+export const commitGraphNodePosition = (
   logicId: string,
-  node: GraphNodeDescriptor
+  nodeId: string,
+  position: { x: number; y: number }
+): void =>
+  commitLogicPath(logicId, `descriptor.nodes.${nodeId}.position`, position);
+
+/** In-flight node drag: an overlay on that node's position, so other tabs
+ *  watch it move without it becoming model state or an undo entry. */
+export function previewGraphNodePosition(
+  logicId: string,
+  nodeId: string,
+  position: { x: number; y: number }
 ): void {
   const col = collectionOf(RTYPE);
   if (!col.get(logicId)) return;
-  col.set(logicId, `descriptor.nodes.${node.id}`, node, { channel: 'preview' });
+  col.set(logicId, `descriptor.nodes.${nodeId}.position`, position, {
+    channel: 'preview',
+  });
 }
 
 /** One inline literal on a node, without re-sending its siblings. */
