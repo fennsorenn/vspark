@@ -12,8 +12,9 @@ kleine Vorschau mit dem Namen des Designs. Ein Klick darauf öffnet
 Vorschau-Kacheln zur Auswahl: zuerst Möglichkeiten wie **Eigenes** oder
 **Keiner**, dann die Designs aus den Themes deines Projekts in der
 Reihenfolge deiner Theme-Liste, dann die mitgelieferten. Tippe ins
-Suchfeld, um die Kacheln einzugrenzen; **Esc** schließt, ohne etwas zu
-ändern. **Eigenes** heißt, dass das Element statt eines Designs seinen
+Suchfeld, um die Kacheln einzugrenzen, und **Enter** nimmt die erste; die
+**Pfeiltasten** wechseln zwischen den Kacheln, **Enter** wählt die gerade
+markierte. **Esc** schließt, ohne etwas zu ändern. **Eigenes** heißt, dass das Element statt eines Designs seinen
 eigenen Code verwendet. Rahmen, die Standards eines Themes und Farbsets
 wählst du genauso.
 

@@ -51,7 +51,7 @@ async function readMix(
 
 /** Type a value into a SliderInput via its click-to-edit readout. */
 async function setSlider(slider: Locator, value: string) {
-  await slider.getByText(/^\d+\.\d+$/).dblclick();
+  await slider.getByText(/^\d+\.\d+$/).click();
   const editor = slider.locator('input[type="text"]');
   await expect(editor).toBeVisible({ timeout: 5_000 });
   await editor.fill(value);

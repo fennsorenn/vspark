@@ -116,6 +116,50 @@ describe('Home — creating a project (U7)', () => {
   });
 });
 
+describe('Home: new project form keys', () => {
+  const open = async () => {
+    renderWithProviders(
+      <DialogProvider>
+        <Home />
+      </DialogProvider>
+    );
+    await userEvent.click(
+      document.querySelector<HTMLButtonElement>('.vs-new-project-button')!
+    );
+  };
+
+  it('Escape cancels the form', async () => {
+    await open();
+    await userEvent.type(
+      document.querySelector<HTMLInputElement>('.vs-new-project-name')!,
+      'Draft{Escape}'
+    );
+    expect(document.querySelector('.vs-new-project-name')).toBeNull();
+  });
+
+  it('Enter in the description field creates the project', async () => {
+    await open();
+    await userEvent.type(
+      document.querySelector<HTMLInputElement>('.vs-new-project-name')!,
+      'From desc'
+    );
+    const desc =
+      document.querySelectorAll<HTMLInputElement>('input')[
+        [...document.querySelectorAll('input')].findIndex((i) =>
+          i.classList.contains('vs-new-project-name')
+        ) + 1
+      ]!;
+    await userEvent.type(desc, 'about{Enter}');
+    await vi.waitFor(() =>
+      expect(
+        projects()
+          .all()
+          .some((p) => p.name === 'From desc')
+      ).toBe(true)
+    );
+  });
+});
+
 describe('InactiveProjectBanner', () => {
   it('shows only while the project is off, and Activate switches it on', async () => {
     seed({ id: 'p1', active: false });

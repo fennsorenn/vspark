@@ -43,5 +43,11 @@
     "project": "Dieses Projekt gibt es nicht (mehr). Vielleicht wurde es gelöscht.",
     "page": "Unter dieser Adresse gibt es keine Seite.",
     "home": "Zurück zu den Projekten"
+  },
+  "shortcuts": {
+    "copy": "Strg+C",
+    "duplicate": "Strg+D",
+    "paste": "Strg+V",
+    "delete": "Entf"
   }
 }

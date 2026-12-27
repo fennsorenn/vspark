@@ -207,7 +207,7 @@ test('expression limits: each emotion has its own strength, rows can be added an
   // Surprised (the last of the five default rows) down to 0.4, through the
   // slider's click-to-edit readout (a range drag is unreliable headless).
   const slider = page.locator('.vs-bslimits-overlap-emotion-strength').nth(4);
-  await slider.getByText('1.00', { exact: true }).dblclick();
+  await slider.getByText('1.00', { exact: true }).click();
   const editor = slider.locator('input[type="text"]');
   await expect(editor).toBeVisible({ timeout: 5_000 });
   await editor.fill('0.4');

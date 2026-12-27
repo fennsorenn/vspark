@@ -43,5 +43,11 @@
     "project": "This project doesn't exist (any more). It may have been deleted.",
     "page": "There is no page at this address.",
     "home": "Back to the projects"
+  },
+  "shortcuts": {
+    "copy": "Ctrl+C",
+    "duplicate": "Ctrl+D",
+    "paste": "Ctrl+V",
+    "delete": "Del"
   }
 }

@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -73,10 +74,13 @@ const tileStyle = (selected: boolean): CSSProperties => ({
 function Tile({
   item,
   selected,
+  tabStop,
   onPick,
 }: {
   item: ChooserItem;
   selected: boolean;
+  /** The one tile Tab lands on (roving focus); arrows reach the rest. */
+  tabStop: boolean;
   onPick: () => void;
 }) {
   return (
@@ -85,6 +89,7 @@ function Tile({
       className="vs-look-chooser-tile"
       aria-label={item.label}
       aria-selected={selected}
+      tabIndex={tabStop ? 0 : -1}
       title={item.hint ? `${item.label} — ${item.hint}` : item.label}
       onClick={onPick}
       style={tileStyle(selected)}
@@ -162,6 +167,55 @@ function ChooserWindow({
     }
     return out;
   }, [shown]);
+  // Tiles in the order they show; the current choice (else the first) is the
+  // tab stop.
+  const ordered = sections.flatMap((s) => s.items);
+  const tabKey = ordered.some((i) => i.key === value) ? value : ordered[0]?.key;
+  const grid = useRef<HTMLDivElement>(null);
+  const pick = (key: string) => {
+    onPick(key);
+    onClose();
+  };
+
+  // Arrow keys move between tiles by where they sit on screen (the rows wrap
+  // with the window width); Up from the top row goes back to the search.
+  const onGridKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const tiles = [
+      ...(grid.current?.querySelectorAll<HTMLButtonElement>(
+        '.vs-look-chooser-tile'
+      ) ?? []),
+    ];
+    const cur = tiles.indexOf(e.target as HTMLButtonElement);
+    if (cur < 0) return;
+    let next = -1;
+    if (e.key === 'ArrowRight') next = Math.min(cur + 1, tiles.length - 1);
+    else if (e.key === 'ArrowLeft') next = Math.max(cur - 1, 0);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tiles.length - 1;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const down = e.key === 'ArrowDown';
+      const r = tiles[cur]!.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      let best = Infinity;
+      tiles.forEach((t, i) => {
+        const q = t.getBoundingClientRect();
+        const dy = down ? q.top - r.top : r.top - q.top;
+        if (dy <= 1) return;
+        const score = dy * 10000 + Math.abs(q.left + q.width / 2 - cx);
+        if (score < best) {
+          best = score;
+          next = i;
+        }
+      });
+      if (next < 0 && !down) {
+        e.preventDefault();
+        search.current?.focus();
+        return;
+      }
+    } else return;
+    e.preventDefault();
+    if (next >= 0) tiles[next]!.focus();
+  };
   return createPortal(
     <div
       className="vs-look-chooser-backdrop"
@@ -212,6 +266,18 @@ function ChooserWindow({
             placeholder={t('chooser.search')}
             aria-label={t('chooser.search')}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter takes the first match; Down moves into the tiles.
+              if (e.key === 'Enter' && ordered[0]) {
+                e.preventDefault();
+                pick(ordered[0].key);
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                grid.current
+                  ?.querySelector<HTMLButtonElement>('.vs-look-chooser-tile')
+                  ?.focus();
+              }
+            }}
             style={{
               flex: 1,
               minWidth: 0,
@@ -240,7 +306,11 @@ function ChooserWindow({
             <X size={16} />
           </button>
         </div>
-        <div style={{ overflow: 'auto', padding: '4px 12px 12px' }}>
+        <div
+          ref={grid}
+          onKeyDown={onGridKey}
+          style={{ overflow: 'auto', padding: '4px 12px 12px' }}
+        >
           {sections.length === 0 && (
             <div style={{ color: '#777', padding: '12px 0' }}>
               {t('chooser.nothing')}
@@ -273,10 +343,8 @@ function ChooserWindow({
                     key={item.key}
                     item={item}
                     selected={item.key === value}
-                    onPick={() => {
-                      onPick(item.key);
-                      onClose();
-                    }}
+                    tabStop={item.key === tabKey}
+                    onPick={() => pick(item.key)}
                   />
                 ))}
               </div>

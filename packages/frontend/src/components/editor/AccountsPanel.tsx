@@ -21,6 +21,7 @@ import { api } from '../../api/client';
 import { useEditorStore } from '../../store/editorStore';
 import { HelpButton } from '../../help/HelpButton';
 import { useConfirm } from '../DialogProvider';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 import type {
   OverliveAppCredentialRecord,
   OverliveAccountRecord,
@@ -643,6 +644,7 @@ function ObsConnectionDialog({
   }) => void | Promise<void>;
 }) {
   const { t } = useTranslation('accounts');
+  useEscapeKey(onCancel);
   const [label, setLabel] = useState(existing?.label ?? 'OBS');
   const [host, setHost] = useState(existing?.host ?? 'localhost');
   const [port, setPort] = useState(String(existing?.port ?? 4455));
@@ -776,6 +778,7 @@ function RegisterAppDialog({
   onCopied: (rows: OverliveAppCredentialRecord[]) => void;
 }) {
   const { t } = useTranslation('accounts');
+  useEscapeKey(onCancel);
   const [label, setLabel] = useState(t('registerApp.fields.labelPlaceholder'));
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
@@ -1010,6 +1013,7 @@ function RegisterSeAccountDialog({
   onCreated: (acc: OverliveAccountRecord) => void;
 }) {
   const { t } = useTranslation('accounts');
+  useEscapeKey(onCancel);
   const [label, setLabel] = useState('StreamElements');
   const [jwt, setJwt] = useState('');
   const [channelId, setChannelId] = useState('');
@@ -1134,6 +1138,7 @@ function PickAppDialog({
   onPick: (id: string) => void;
 }) {
   const { t } = useTranslation('accounts');
+  useEscapeKey(onCancel);
   return (
     <div
       style={subOverlayStyle}

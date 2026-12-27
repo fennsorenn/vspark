@@ -33,6 +33,7 @@ import {
 import { displayPlayhead } from '@vspark/shared/clipPlayback';
 import { paramBaseValue } from '@vspark/shared/paramPaths';
 import { HelpButton } from '../../help/HelpButton';
+import { DraftNumber, DraftText } from './actions/draftInputs';
 import type {
   TrackClipRecord,
   TrackClipLaneRecord,
@@ -334,26 +335,23 @@ function TimelineEditor({ clip }: { clip: TrackClipRecord }) {
           flexShrink: 0,
         }}
       >
-        <input
+        {/* Name and duration commit on Enter / blur (one write, one undo
+            step); Escape or an invalid duration reverts. */}
+        <DraftText
           className="vs-clip-name"
           value={clip.name}
-          onChange={(e) => handlePatchClip({ name: e.target.value })}
+          onCommit={(name) => handlePatchClip({ name })}
           style={inputStyle}
         />
         <label style={{ color: '#888', fontSize: 11 }}>
           {t('header.duration')}
         </label>
-        <input
+        <DraftNumber
           className="vs-clip-duration"
-          type="number"
           step={0.1}
           min={0.1}
           value={clip.duration}
-          onChange={(e) =>
-            handlePatchClip({
-              duration: Number(e.target.value) || clip.duration,
-            })
-          }
+          onCommit={(duration) => handlePatchClip({ duration })}
           style={{ ...inputStyle, width: 60 }}
         />
         <label style={{ color: '#888', fontSize: 11 }}>

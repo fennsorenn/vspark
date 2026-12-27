@@ -5,6 +5,7 @@
  * with its looks, then the built-in looks. Clicking a theme or a look opens
  * it in the look editor on the right.
  */
+import { isDeleteKey } from '../../lib/keys';
 import {
   useEffect,
   useMemo,
@@ -477,7 +478,7 @@ export function LooksLibrary() {
         } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
           e.preventDefault();
           sel.selectAll();
-        } else if (e.key === 'Delete' && sel.ids.length) {
+        } else if (isDeleteKey(e) && sel.ids.length) {
           // The looks, not the selected scene element.
           e.preventDefault();
           e.stopPropagation();

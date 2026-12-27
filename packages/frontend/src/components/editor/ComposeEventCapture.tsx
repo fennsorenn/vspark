@@ -24,6 +24,7 @@ import { arrangeMenu } from './composeArrange';
 import { canSendTo3D, sendComposeLayerTo3D } from './composeSendTo3D';
 import { composeLayersNow } from '../../mesh/compose';
 import { effectiveLayersNow } from './composeGeometry';
+import { useComposeKeys } from './composeKeys';
 
 const DRAG_THRESHOLD_PX = 3;
 
@@ -53,6 +54,8 @@ interface ComposeEventCaptureProps {
 export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
   const { t } = useTranslation('compose');
   const captureRef = useRef<HTMLDivElement>(null);
+  // Arrow nudges the selected layers, Escape clears the selection.
+  useComposeKeys(parentFrameFor);
   // Or, with several layers selected and one of them under the cursor, the
   // Arrange menu for the selection (`layerId` null, `ids` the selection).
   const [ctxMenu, setCtxMenu] = useState<{

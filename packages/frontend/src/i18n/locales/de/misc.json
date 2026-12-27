@@ -11,7 +11,7 @@
     "setKeyframe": "Keyframe am Abspielkopf setzen",
     "setKeyframeAll": "Keyframe am Abspielkopf setzen (alle Komponenten)",
     "setGroupBtn": "◆ Gruppe setzen",
-    "doubleClickEdit": "Doppelklick zum Bearbeiten"
+    "clickEdit": "Klicken, um einen Wert einzugeben"
   },
   "toast": {
     "dismiss": "Schließen"

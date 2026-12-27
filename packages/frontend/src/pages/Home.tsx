@@ -37,6 +37,17 @@ export function Home() {
   } | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
 
+  const cancelNewForm = () => {
+    setShowNewForm(false);
+    setNewName('');
+    setNewDesc('');
+  };
+
+  const onFormKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !creating) void handleCreate();
+    else if (e.key === 'Escape') cancelNewForm();
+  };
+
   const handleCreate = async () => {
     if (!newName.trim()) return;
     setCreating(true);
@@ -225,7 +236,7 @@ export function Home() {
           </div>
         )}
 
-        {/* New Project Form */}
+        {/* New Project Form: Enter in either field creates, Escape cancels. */}
         {showNewForm && (
           <div
             style={{
@@ -246,7 +257,7 @@ export function Home() {
                 placeholder={t('form.namePlaceholder')}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                onKeyDown={onFormKey}
                 autoFocus
                 className="vs-new-project-name"
               />
@@ -255,6 +266,7 @@ export function Home() {
                 placeholder={t('form.descPlaceholder')}
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
+                onKeyDown={onFormKey}
               />
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
@@ -267,11 +279,7 @@ export function Home() {
                 </button>
                 <button
                   style={{ ...btnStyle, background: '#2a2a2a' }}
-                  onClick={() => {
-                    setShowNewForm(false);
-                    setNewName('');
-                    setNewDesc('');
-                  }}
+                  onClick={cancelNewForm}
                 >
                   {t('form.cancel')}
                 </button>

@@ -1,3 +1,4 @@
+import { isDeleteKey } from '../../lib/keys';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { elementRoots } from '../../store/listSelection';
 import { Puzzle, Palette } from 'lucide-react';
@@ -644,7 +645,7 @@ export function PresetLibrary() {
           } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
             e.preventDefault();
             sel.selectAll();
-          } else if (e.key === 'Delete' && sel.ids.length) {
+          } else if (isDeleteKey(e) && sel.ids.length) {
             // The presets, not the selected scene element.
             e.preventDefault();
             e.stopPropagation();

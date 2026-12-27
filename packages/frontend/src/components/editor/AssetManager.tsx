@@ -1,3 +1,4 @@
+import { isDeleteKey } from '../../lib/keys';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { commitBehaviorCreate } from '../../mesh/behaviorWrites';
 import { useTranslation } from 'react-i18next';
@@ -2138,7 +2139,7 @@ export function AssetManager() {
                     ) {
                       e.preventDefault();
                       fileSel.selectAll();
-                    } else if (e.key === 'Delete' && fileSel.ids.length) {
+                    } else if (isDeleteKey(e) && fileSel.ids.length) {
                       // The files, not the selected scene element.
                       e.preventDefault();
                       e.stopPropagation();

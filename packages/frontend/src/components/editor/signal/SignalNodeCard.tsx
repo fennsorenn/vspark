@@ -235,18 +235,47 @@ function StaticInput({
           ...staticInputStyle,
           width: port.typeTag === 'Float' ? 70 : 140,
         }}
+        // Commit on blur / Enter, like the Actions forms' DraftText /
+        // DraftNumber: Escape puts the stored value back, and an empty or
+        // invalid number reverts instead of becoming 0.
         onBlur={(e) => {
-          const raw = e.target.value;
-          onChange(port.typeTag === 'Float' ? parseFloat(raw) || 0 : raw);
+          const el = e.target;
+          const stored = (configValue as string | number | undefined) ?? '';
+          if (cancelledInputs.delete(el)) {
+            el.value = String(stored);
+            return;
+          }
+          const raw = el.value;
+          if (port.typeTag !== 'Float') {
+            if (raw !== stored) onChange(raw);
+            return;
+          }
+          const n = Number(raw);
+          if (raw.trim() === '' || !Number.isFinite(n))
+            el.value = String(stored);
+          else if (n !== stored) onChange(n);
         }}
-        // Prevent ReactFlow from stealing keyboard events
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          // Prevent ReactFlow from stealing keyboard events
+          e.stopPropagation();
+          const el = e.target as HTMLInputElement;
+          if (e.key === 'Enter') el.blur();
+          else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelledInputs.add(el);
+            el.blur();
+          }
+        }}
         onClick={(e) => e.stopPropagation()}
       />
       {suggestions && <SuggestionList id={listId} suggestions={suggestions} />}
     </>
   );
 }
+
+/** Inline fields whose pending blur comes from Escape: it reverts instead of
+ *  committing. */
+const cancelledInputs = new WeakSet<HTMLInputElement>();
 
 /** The kinds whose `paramPath` names a property of their target. */
 const PARAM_SETTERS: Record<string, ParamTargetKind> = {
@@ -290,10 +319,25 @@ function ParamPathInput({
         key={JSON.stringify(configValue)}
         placeholder="paramPath"
         style={{ ...staticInputStyle, width: 140 }}
-        onBlur={(e) => onChange(e.target.value.trim())}
+        onBlur={(e) => {
+          const el = e.target;
+          const stored = typeof configValue === 'string' ? configValue : '';
+          if (cancelledInputs.delete(el)) {
+            el.value = stored;
+            return;
+          }
+          const next = el.value.trim();
+          if (next !== stored) onChange(next);
+        }}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          const el = e.target as HTMLInputElement;
+          if (e.key === 'Enter') el.blur();
+          else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelledInputs.add(el);
+            el.blur();
+          }
         }}
         onClick={(e) => e.stopPropagation()}
       />

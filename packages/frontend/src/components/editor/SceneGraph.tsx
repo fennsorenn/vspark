@@ -1,4 +1,6 @@
+import { isDeleteKey } from '../../lib/keys';
 import { useState, useRef, useEffect, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import {
   commitBehaviorCreate,
   commitBehaviorPatch,
@@ -338,25 +340,18 @@ interface CtxMenu {
   y: number;
 }
 
-/** The "Share with ▶" item + its fly-out, reused by the object menu
+/** The "Share with ▶" submenu, reused by the object menu
  *  (`shareKind: 'object'`) and the scene menu (`shareKind: 'scene'`). Owns its
- *  grantee list + the "Allow editing" toggle; the parent owns the open state so
- *  it can keep sibling submenus mutually exclusive. `entityId` is the
- *  scene_node id being shared (an object root or a scene root — the backend
- *  treats both as a read/write grant on that node + its subtree). */
-function ShareWithMenuItem({
-  entityId,
-  shareKind,
-  itemStyle,
-  open,
-  onOpen,
-}: {
-  entityId: string;
-  shareKind: 'object' | 'scene';
-  itemStyle: React.CSSProperties;
-  open: boolean;
-  onOpen: () => void;
-}) {
+ *  grantee list + the "Allow editing" toggle. `entityId` is the scene_node id
+ *  being shared (an object root or a scene root — the backend treats both as a
+ *  read/write grant on that node + its subtree). The grantee list loads when
+ *  the context menu opens. */
+function useShareWithItem(
+  entityId: string,
+  shareKind: 'object' | 'scene',
+  /** False when the menu doesn't offer sharing: skips the grantee fetch. */
+  enabled: boolean
+): ContextMenuItem {
   const { t } = useTranslation('sceneGraph');
   const connectedIds = useConnectionsStore((s) => s.connectedIds);
   const nameById = useConnectionsStore((s) => s.nameById);
@@ -365,7 +360,7 @@ function ShareWithMenuItem({
   const [shareWithEdit, setShareWithEdit] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!enabled) return;
     let alive = true;
     void getObjectGrantees(entityId)
       .then((g) => alive && setGrantees(g))
@@ -373,7 +368,7 @@ function ShareWithMenuItem({
     return () => {
       alive = false;
     };
-  }, [open, entityId]);
+  }, [entityId, enabled]);
 
   // Share only — clicking an already-shared peer is a no-op. Un-sharing lives in
   // the Connections window ("Shared by you" section), not here. A scene share is
@@ -397,118 +392,111 @@ function ShareWithMenuItem({
     }
   };
 
-  const hover = (e: React.MouseEvent<HTMLDivElement>, on: boolean) =>
-    ((e.currentTarget as HTMLDivElement).style.background = on
-      ? '#2a2a2a'
-      : 'transparent');
-
-  return (
-    <div
-      style={itemStyle}
-      onMouseEnter={(e) => {
-        hover(e, true);
-        onOpen();
-      }}
-      onMouseLeave={(e) => hover(e, false)}
+  const tick = (on: boolean) => (
+    <span
+      style={{ color: '#4ade80', display: 'inline-flex', alignItems: 'center' }}
     >
-      <span>{t('context.shareWith')}</span>
-      <span style={{ color: '#666' }}>▶</span>
-      {open && (
-        <div
-          style={{
-            position: 'absolute',
-            left: '100%',
-            top: 0,
-            background: '#1e1e1e',
-            border: '1px solid #3a3a3a',
-            borderRadius: 6,
-            minWidth: 180,
-            maxHeight: 280,
-            overflowY: 'auto',
-            boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-          }}
-        >
-          {connectedIds.length === 0 && (
-            <div style={{ ...itemStyle, color: '#888', cursor: 'default' }}>
-              {t('context.shareNobody')}
-            </div>
-          )}
-          {connectedIds.length > 0 && (
-            <div
-              style={{
-                ...itemStyle,
-                borderBottom: '1px solid #3a3a3a',
-                color: shareWithEdit ? '#4ade80' : '#aaa',
-              }}
-              onClick={() => setShareWithEdit((v) => !v)}
-              title={t('context.shareCanEditHint')}
-            >
-              <span>{t('context.shareCanEdit')}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+      {on ? <Check size={14} /> : null}
+    </span>
+  );
+  const row = (label: ReactNode, right: ReactNode) => (
+    <span
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+        minWidth: 0,
+      }}
+    >
+      <span
+        style={{
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+      </span>
+      {right}
+    </span>
+  );
+
+  const items: ContextMenuItem[] =
+    connectedIds.length === 0
+      ? [
+          {
+            kind: 'item',
+            label: t('context.shareNobody'),
+            disabled: true,
+            onClick: () => {},
+          },
+        ]
+      : [
+          {
+            kind: 'item',
+            keepOpen: true,
+            label: (
+              <span
+                title={t('context.shareCanEditHint')}
+                style={{
+                  display: 'flex',
+                  flex: 1,
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  color: shareWithEdit ? '#4ade80' : '#aaa',
+                }}
+              >
+                <span>{t('context.shareCanEdit')}</span>
                 {shareWithEdit ? (
                   <SquareCheck size={14} />
                 ) : (
                   <Square size={14} />
                 )}
               </span>
-            </div>
-          )}
-          {connectedIds.length > 0 && (
-            <div
-              style={itemStyle}
-              onMouseEnter={(e) => hover(e, true)}
-              onMouseLeave={(e) => hover(e, false)}
-              onClick={() => void share('*')}
-            >
-              <span>{t('context.shareEveryone')}</span>
-              <span
-                style={{
-                  color: '#4ade80',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
-              >
-                {grantees.includes('*') ? <Check size={14} /> : null}
-              </span>
-            </div>
-          )}
-          {connectedIds.map((peerId) => (
-            <div
-              key={peerId}
-              style={itemStyle}
-              onMouseEnter={(e) => hover(e, true)}
-              onMouseLeave={(e) => hover(e, false)}
-              onClick={() => void share(peerId)}
-            >
-              <span
-                style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {nameById[peerId] || peerId.slice(0, 12)}
-              </span>
-              <span
-                style={{
-                  color: '#4ade80',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
-              >
-                {grantees.includes(peerId) ? <Check size={14} /> : null}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+            ),
+            onClick: () => setShareWithEdit((v) => !v),
+          },
+          { kind: 'divider' },
+          {
+            kind: 'item',
+            keepOpen: true,
+            label: row(
+              t('context.shareEveryone'),
+              tick(grantees.includes('*'))
+            ),
+            onClick: () => void share('*'),
+          },
+          ...connectedIds.map(
+            (peerId): ContextMenuItem => ({
+              kind: 'item',
+              keepOpen: true,
+              label: row(
+                nameById[peerId] || peerId.slice(0, 12),
+                tick(grantees.includes(peerId))
+              ),
+              onClick: () => void share(peerId),
+            })
+          ),
+        ];
+  return { kind: 'submenu', label: t('context.shareWith'), items };
+}
+
+/** Icon + name, for the node-kind and node lists in the tree menus. */
+function KindLabel({ kind, name }: { kind: string; name: string }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <KindIcon kind={kind} size={13} />
+      {name}
+    </span>
   );
 }
 
-/** Right-click menu for a *scene* root row — currently just sharing the whole
- *  scene with connected peers (the backend treats a scene share as a grant on
- *  the scene node + its subtree, same as an object). */
+/** Right-click menu for a *scene* root row: add a top-level node, paste, and
+ *  share the whole scene with connected peers (the backend treats a scene
+ *  share as a grant on the scene node + its subtree, same as an object). */
 function SceneContextMenu({
   sceneId,
   x,
@@ -530,168 +518,65 @@ function SceneContextMenu({
   canPasteNode: boolean;
   canPasteLogic: boolean;
 }) {
-  const { t } = useTranslation('sceneGraph');
+  const { t } = useTranslation(['sceneGraph', 'common']);
   const mpEnabled = useConnectionsStore((s) => s.enabled);
-  const [showShare, setShowShare] = useState(false);
-  const [showAddNode, setShowAddNode] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const shareItem = useShareWithItem(sceneId, 'scene', mpEnabled);
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onClose]);
-
-  const itemStyle: React.CSSProperties = {
-    padding: '7px 14px',
-    fontSize: 13,
-    color: '#e0e0e0',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    userSelect: 'none',
-  };
+  const items: ContextMenuItem[] = [
+    // Add node submenu — create a node at the scene's top level.
+    {
+      kind: 'submenu',
+      label: t('context.addNode'),
+      items: NODE_TYPES.map((def) => ({
+        kind: 'item',
+        label: (
+          <KindLabel
+            kind={def.kind}
+            name={t(`kinds:node.${def.i18nKey}`, { defaultValue: def.label })}
+          />
+        ),
+        onClick: () => onAddNode(def),
+      })),
+    },
+  ];
+  if (canPasteNode)
+    items.push({
+      kind: 'item',
+      label: t('context.pasteNodeAtRoot'),
+      onClick: onPasteNode,
+    });
+  if (canPasteLogic)
+    items.push({
+      kind: 'item',
+      label: t('context.pasteLogicHere'),
+      onClick: onPasteLogic,
+    });
+  items.push({ kind: 'divider' });
+  items.push(
+    mpEnabled
+      ? shareItem
+      : {
+          kind: 'item',
+          label: t('context.shareDisabled'),
+          disabled: true,
+          onClick: () => {},
+        }
+  );
 
   return (
-    <div
-      ref={ref}
-      style={{
-        position: 'fixed',
-        top: y,
-        left: x,
-        background: '#1e1e1e',
-        border: '1px solid #3a3a3a',
-        borderRadius: 6,
-        zIndex: 9999,
-        minWidth: 180,
-        boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-        fontFamily: 'system-ui, sans-serif',
-        // fly-out submenu escapes to the right; must not be clipped.
-        overflow: 'visible',
-      }}
-    >
-      {/* Add node submenu — create a node at the scene's top level. */}
-      <div
-        style={itemStyle}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLDivElement).style.background = '#2a2a2a';
-          setShowAddNode(true);
-          setShowShare(false);
-        }}
-        onMouseLeave={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
-        }
-      >
-        <span>{t('context.addNode')}</span>
-        <span style={{ color: '#666' }}>▶</span>
-        {showAddNode && (
-          <div
-            style={{
-              position: 'absolute',
-              left: '100%',
-              top: 0,
-              background: '#1e1e1e',
-              border: '1px solid #3a3a3a',
-              borderRadius: 6,
-              minWidth: 160,
-              maxHeight: 320,
-              overflowY: 'auto',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-            }}
-          >
-            {NODE_TYPES.map((def) => (
-              <div
-                key={def.i18nKey}
-                style={itemStyle}
-                onMouseEnter={(e) =>
-                  ((e.currentTarget as HTMLDivElement).style.background =
-                    '#2a2a2a')
-                }
-                onMouseLeave={(e) =>
-                  ((e.currentTarget as HTMLDivElement).style.background =
-                    'transparent')
-                }
-                onClick={() => {
-                  onAddNode(def);
-                  onClose();
-                }}
-              >
-                <KindIcon kind={def.kind} size={13} />{' '}
-                {t(`kinds:node.${def.i18nKey}`, { defaultValue: def.label })}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {canPasteNode && (
-        <div
-          style={itemStyle}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background =
-              'transparent')
-          }
-          onClick={() => {
-            onPasteNode();
-            onClose();
-          }}
-        >
-          {t('context.pasteNodeAtRoot')}
-        </div>
-      )}
-
-      {canPasteLogic && (
-        <div
-          style={itemStyle}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background =
-              'transparent')
-          }
-          onClick={() => {
-            onPasteLogic();
-            onClose();
-          }}
-        >
-          {t('context.pasteLogicHere')}
-        </div>
-      )}
-
-      <div style={{ height: 1, background: '#2a2a2a', margin: '3px 0' }} />
-
-      {mpEnabled ? (
-        <ShareWithMenuItem
-          entityId={sceneId}
-          shareKind="scene"
-          itemStyle={itemStyle}
-          open={showShare}
-          onOpen={() => {
-            setShowShare(true);
-            setShowAddNode(false);
-          }}
-        />
-      ) : (
-        <div style={{ ...itemStyle, color: '#888', cursor: 'default' }}>
-          {t('context.shareDisabled')}
-        </div>
-      )}
-    </div>
+    <ContextMenu
+      x={x}
+      y={y}
+      onClose={onClose}
+      items={items}
+      className="vs-scene-ctx-menu"
+    />
   );
 }
 
-/** Scene-tree-specific right-click menu. Older than the generic
- *  ContextMenu in ./ContextMenu.tsx; renamed away from `ContextMenu` so
- *  the two don't collide. Worth eventually rewriting on top of the
- *  generic one once we settle the submenu-by-hover pattern there. */
+/** Scene-tree right-click menu for one node. Built on the generic
+ *  ContextMenu (./ContextMenu.tsx), so it shares its keyboard handling and
+ *  edge clamping; named apart from it so the two don't collide. */
 function SceneNodeContextMenu({
   menu,
   nodes,
@@ -719,131 +604,38 @@ function SceneNodeContextMenu({
   canPasteNode: boolean;
   canPasteLogic: boolean;
 }) {
-  const { t } = useTranslation('sceneGraph');
+  const { t } = useTranslation(['sceneGraph', 'common']);
   const node = nodes.find((n) => n.id === menu.nodeId)!;
-  const [showAddChild, setShowAddChild] = useState(false);
-  const [showMoveInto, setShowMoveInto] = useState(false);
   const moveTargets = useMemo(
     () => moveIntoTargets(nodes, menu.nodeId),
     [nodes, menu.nodeId]
   );
-  const [showShare, setShowShare] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
 
-  // Sharing is offered (the ShareWithMenuItem) only when multiplayer is on and
-  // this is a local, shareable node (not a projected remote object).
+  // Sharing is offered only when multiplayer is on and this is a local,
+  // shareable node (not a projected remote object).
   const mpEnabled = useConnectionsStore((s) => s.enabled);
   const canShare = mpEnabled && !node.remote && node.kind !== 'remote_object';
+  const shareItem = useShareWithItem(menu.nodeId, 'object', canShare);
+  const id = menu.nodeId;
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onClose]);
-
-  const menuStyle: React.CSSProperties = {
-    position: 'fixed',
-    top: menu.y,
-    left: menu.x,
-    background: '#1e1e1e',
-    border: '1px solid #3a3a3a',
-    borderRadius: 6,
-    zIndex: 9999,
-    minWidth: 180,
-    boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-    fontFamily: 'system-ui, sans-serif',
-    // NB: must stay `visible` — the Add Child / Move Into / Share with fly-out
-    // submenus are positioned at `left: 100%`, so `hidden` would clip them away.
-    overflow: 'visible',
-  };
-
-  const itemStyle: React.CSSProperties = {
-    padding: '7px 14px',
-    fontSize: 13,
-    color: '#e0e0e0',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    userSelect: 'none',
-  };
-
-  const dividerStyle: React.CSSProperties = {
-    height: 1,
-    background: '#2a2a2a',
-    margin: '3px 0',
-  };
-
-  return (
-    <div ref={ref} style={menuStyle}>
-      {/* Add Child submenu */}
-      <div
-        style={itemStyle}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLDivElement).style.background = '#2a2a2a';
-          setShowAddChild(true);
-          setShowMoveInto(false);
-        }}
-        onMouseLeave={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
-        }
-      >
-        <span>{t('context.addChild')}</span>
-        <span style={{ color: '#666' }}>▶</span>
-        {showAddChild && (
-          <div
-            style={{
-              position: 'absolute',
-              left: '100%',
-              top: 0,
-              background: '#1e1e1e',
-              border: '1px solid #3a3a3a',
-              borderRadius: 6,
-              minWidth: 160,
-              boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-              overflow: 'hidden',
-            }}
-          >
-            {NODE_TYPES.map((def) => (
-              <div
-                key={def.i18nKey}
-                style={itemStyle}
-                onMouseEnter={(e) =>
-                  ((e.currentTarget as HTMLDivElement).style.background =
-                    '#2a2a2a')
-                }
-                onMouseLeave={(e) =>
-                  ((e.currentTarget as HTMLDivElement).style.background =
-                    'transparent')
-                }
-                onClick={() => {
-                  onAddChild(menu.nodeId, def);
-                  onClose();
-                }}
-              >
-                <KindIcon kind={def.kind} size={13} />{' '}
-                {t(`kinds:node.${def.i18nKey}`, { defaultValue: def.label })}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Move Into submenu */}
-      <div
-        style={itemStyle}
-        onMouseEnter={(e) => {
-          (e.currentTarget as HTMLDivElement).style.background = '#2a2a2a';
-          setShowMoveInto(true);
-          setShowAddChild(false);
-        }}
-        onMouseLeave={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
-        }
-      >
+  const items: ContextMenuItem[] = [
+    {
+      kind: 'submenu',
+      label: t('context.addChild'),
+      items: NODE_TYPES.map((def) => ({
+        kind: 'item',
+        label: (
+          <KindLabel
+            kind={def.kind}
+            name={t(`kinds:node.${def.i18nKey}`, { defaultValue: def.label })}
+          />
+        ),
+        onClick: () => onAddChild(id, def),
+      })),
+    },
+    {
+      kind: 'submenu',
+      label: (
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           {t('context.moveInto')}
           <HelpButton
@@ -853,200 +645,97 @@ function SceneNodeContextMenu({
             size={11}
           />
         </span>
-        <span style={{ color: '#666' }}>▶</span>
-        {showMoveInto && (
-          <div
-            style={{
-              position: 'absolute',
-              left: '100%',
-              top: 32,
-              background: '#1e1e1e',
-              border: '1px solid #3a3a3a',
-              borderRadius: 6,
-              minWidth: 180,
-              maxHeight: 240,
-              overflowY: 'auto',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.6)',
-            }}
-          >
-            {moveTargets.length === 0 && (
-              <div style={{ ...itemStyle, color: '#777', cursor: 'default' }}>
-                {t('context.moveIntoNone')}
-              </div>
-            )}
-            {moveTargets.map(({ node: n, path }) => (
-              <div
-                key={n.id}
-                style={itemStyle}
-                onMouseEnter={(e) =>
-                  ((e.currentTarget as HTMLDivElement).style.background =
-                    '#2a2a2a')
-                }
-                onMouseLeave={(e) =>
-                  ((e.currentTarget as HTMLDivElement).style.background =
-                    'transparent')
-                }
-                onClick={() => {
-                  onReparent(menu.nodeId, n.id);
-                  onClose();
-                }}
-              >
-                <KindIcon kind={n.kind} size={13} />{' '}
-                {path.length > 0 && (
-                  <span style={{ color: '#777' }}>{path.join(' / ')} / </span>
-                )}
-                {n.name}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      ),
+      items:
+        moveTargets.length === 0
+          ? [
+              {
+                kind: 'item',
+                label: t('context.moveIntoNone'),
+                disabled: true,
+                onClick: () => {},
+              },
+            ]
+          : moveTargets.map(({ node: n, path }) => ({
+              kind: 'item',
+              label: (
+                <span
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <KindIcon kind={n.kind} size={13} />
+                  <span>
+                    {path.length > 0 && (
+                      <span style={{ color: '#777' }}>{path.join(' / ')} / </span>
+                    )}
+                    {n.name}
+                  </span>
+                </span>
+              ),
+              onClick: () => onReparent(id, n.id),
+            })),
+    },
+  ];
+  if (canShare) items.push(shareItem);
+  if (node.parentId)
+    items.push({
+      kind: 'item',
+      label: t('context.unparent'),
+      onClick: () => onUnparent(id),
+    });
+  if (isCompositeRoot('scene_node', id))
+    items.push({
+      kind: 'item',
+      className: 'vs-node-ctx-dissolve',
+      label: t('composites:dissolve'),
+      onClick: () => dissolveComposite('scene_node', id),
+    });
+  items.push(
+    { kind: 'divider' },
+    {
+      kind: 'item',
+      label: t('context.copyNode'),
+      shortcut: t('common:shortcuts.copy'),
+      onClick: () => onCopy(id),
+    },
+    {
+      kind: 'item',
+      className: 'vs-node-ctx-duplicate',
+      label: t('context.duplicateNode'),
+      shortcut: t('common:shortcuts.duplicate'),
+      onClick: () => void duplicateElements('scene_node', [id]),
+    }
+  );
+  if (canPasteNode)
+    items.push({
+      kind: 'item',
+      label: t('context.pasteNodeAsChild'),
+      onClick: () => onPasteNode(id),
+    });
+  if (canPasteLogic)
+    items.push({
+      kind: 'item',
+      label: t('context.pasteLogicHere'),
+      onClick: () => onPasteLogic(id),
+    });
+  items.push(
+    { kind: 'divider' },
+    {
+      kind: 'item',
+      danger: true,
+      label: t('context.delete'),
+      shortcut: t('common:shortcuts.delete'),
+      onClick: () => onDelete(id),
+    }
+  );
 
-      {/* Share with (multiplayer) submenu */}
-      {canShare && (
-        <ShareWithMenuItem
-          entityId={menu.nodeId}
-          shareKind="object"
-          itemStyle={itemStyle}
-          open={showShare}
-          onOpen={() => {
-            setShowShare(true);
-            setShowAddChild(false);
-            setShowMoveInto(false);
-          }}
-        />
-      )}
-
-      {node.parentId && (
-        <div
-          style={itemStyle}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background =
-              'transparent')
-          }
-          onClick={() => {
-            onUnparent(menu.nodeId);
-            onClose();
-          }}
-        >
-          {t('context.unparent')}
-        </div>
-      )}
-
-      {isCompositeRoot('scene_node', menu.nodeId) && (
-        <div
-          className="vs-node-ctx-dissolve"
-          style={itemStyle}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background =
-              'transparent')
-          }
-          onClick={() => {
-            dissolveComposite('scene_node', menu.nodeId);
-            onClose();
-          }}
-        >
-          {t('composites:dissolve')}
-        </div>
-      )}
-
-      <div style={dividerStyle} />
-
-      <div
-        style={itemStyle}
-        onMouseEnter={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-        }
-        onMouseLeave={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
-        }
-        onClick={() => {
-          onCopy(menu.nodeId);
-          onClose();
-        }}
-      >
-        {t('context.copyNode')}
-      </div>
-
-      <div
-        className="vs-node-ctx-duplicate"
-        style={itemStyle}
-        onMouseEnter={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-        }
-        onMouseLeave={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
-        }
-        onClick={() => {
-          void duplicateElements('scene_node', [menu.nodeId]);
-          onClose();
-        }}
-      >
-        {t('context.duplicateNode')}
-      </div>
-
-      {canPasteNode && (
-        <div
-          style={itemStyle}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background =
-              'transparent')
-          }
-          onClick={() => {
-            onPasteNode(menu.nodeId);
-            onClose();
-          }}
-        >
-          {t('context.pasteNodeAsChild')}
-        </div>
-      )}
-
-      {canPasteLogic && (
-        <div
-          style={itemStyle}
-          onMouseEnter={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-          }
-          onMouseLeave={(e) =>
-            ((e.currentTarget as HTMLDivElement).style.background =
-              'transparent')
-          }
-          onClick={() => {
-            onPasteLogic(menu.nodeId);
-            onClose();
-          }}
-        >
-          {t('context.pasteLogicHere')}
-        </div>
-      )}
-
-      <div style={dividerStyle} />
-
-      <div
-        style={{ ...itemStyle, color: '#e05555' }}
-        onMouseEnter={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = '#2a2a2a')
-        }
-        onMouseLeave={(e) =>
-          ((e.currentTarget as HTMLDivElement).style.background = 'transparent')
-        }
-        onClick={() => {
-          onDelete(menu.nodeId);
-          onClose();
-        }}
-      >
-        {t('context.delete')}
-      </div>
-    </div>
+  return (
+    <ContextMenu
+      x={menu.x}
+      y={menu.y}
+      onClose={onClose}
+      items={items}
+      className="vs-node-ctx-menu"
+    />
   );
 }
 
@@ -1996,7 +1685,7 @@ function LogicListPanel() {
         } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
           e.preventDefault();
           logicSel.sel.selectAll();
-        } else if (e.key === 'Delete' && ids.length) {
+        } else if (isDeleteKey(e) && ids.length) {
           // The graphs, not the selected scene element.
           e.preventDefault();
           e.stopPropagation();
@@ -3906,6 +3595,7 @@ export function SceneGraph() {
                   label: t('nodes.multi.ctxCopy', {
                     count: selectedNodeIds!.length,
                   }),
+                  shortcut: t('common:shortcuts.copy'),
                   onClick: () => void handleCopyNodes(selectedNodeIds!),
                 },
                 {
@@ -3913,6 +3603,7 @@ export function SceneGraph() {
                   label: t('nodes.multi.ctxDuplicate', {
                     count: selectedNodeIds!.length,
                   }),
+                  shortcut: t('common:shortcuts.duplicate'),
                   onClick: () =>
                     void duplicateElements('scene_node', selectedNodeIds!),
                 },
@@ -3922,6 +3613,7 @@ export function SceneGraph() {
                   label: t('nodes.multi.ctxDelete', {
                     count: selectedNodeIds!.length,
                   }),
+                  shortcut: t('common:shortcuts.delete'),
                   danger: true,
                   onClick: () => void deleteSceneNodes(selectedNodeIds!),
                 },

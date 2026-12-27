@@ -62,7 +62,8 @@ the preview too, and the new layer appears where you drop it.
 - **Click** a layer to select it; **Ctrl-click** (**⌘-click** on a Mac) adds
   a layer or takes it out again; **Shift-click** selects every layer between
   the last one you clicked and this one, as the list shows them. **Ctrl+A**
-  selects all layers of that compose scene, **Esc** clears the selection.
+  selects all layers of that compose scene, **Esc** (in the list or the
+  preview) clears the selection.
 - The preview outlines every selected layer and draws one dashed box around
   them all. Dragging on the preview moves all of them together (locked
   layers stay put), and **Ctrl+Z** undoes it in one step. The handles to
@@ -75,7 +76,7 @@ the preview too, and the new layer appears where you drop it.
   settings stay. With only one kind selected, its settings are open right
   away. A field shows **mixed** when the layers have different values in it.
   The name stays per layer.
-- **Delete** (the key or the right-click menu) removes all selected layers
+- **Delete** (the Delete or Backspace key, or the right-click menu) removes all selected layers
   after one question — and if some of them contain other layers, one choice
   for all: delete those too, or keep them. **Ctrl+Z** brings everything back
   in one step. Parts of a composite stay where they are.
@@ -168,6 +169,16 @@ button in the compose toolbar (top-right).
 
 You can lock a layer in 2D so it cannot be accidentally dragged in the preview,
 or lock its 3D interaction if it overlaps the 3D viewport.
+
+### Keys while placing layers {#layer-keys}
+
+- The **arrow keys** move the selected layers by one pixel of the canvas,
+  **Shift+arrow** by ten. A quick series of presses is undone in one step.
+- Hold **Shift** while dragging a layer to move it straight along one axis,
+  while resizing to keep its proportions, and while rotating to turn it in
+  15° steps.
+- **Esc** while dragging, resizing or rotating cancels it: the layer goes back
+  to where it was.
 
 When an image or video layer overlaps a **camera view** layer, right-clicking it
 (in the layer list **or** in the preview) offers **Send to 3D**: this creates a

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHelpStore } from './helpStore';
 import { DocViewer } from './DocViewer';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 /**
  * Floating, draggable in-app documentation window. Mounted once near the root
@@ -35,15 +36,8 @@ export function HelpWindow() {
     if (!open) setPlaced(false);
   }, [open, placed]);
 
-  // Close on Escape.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeHelp();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, closeHelp]);
+  // Close on Escape (only while it is the topmost overlay).
+  useEscapeKey(closeHelp, open);
 
   // Drag: attach listeners synchronously on pointer-down so a press always
   // starts a drag (an effect-based listener would miss presses that don't
