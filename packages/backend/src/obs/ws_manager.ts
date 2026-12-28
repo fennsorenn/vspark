@@ -32,7 +32,7 @@ import { getDb } from '../db/index.js';
 import { logicManager } from '../logic/manager.js';
 import { ObsWsClient, type ObsWsClientOptions } from './ws_client.js';
 import type { WSSync } from '../ws/index.js';
-import { publishStatus } from '../mesh/status.js';
+import { clearStatus, publishStatus } from '../mesh/status.js';
 import { programComposeScenes, setOnAir, windowTitles } from './onAir.js';
 import {
   refreshWindowCaptures,
@@ -158,8 +158,13 @@ export class ObsWsManager {
   refreshProject(projectId: string): void {
     // An inactive project connects nothing (projects/activation.ts).
     const row = isProjectActive(projectId) ? this._loadRow(projectId) : null;
+    const prevId = this._byProject.get(projectId)?.id;
     this._teardown(projectId);
     if (row) this._connect(row);
+    // A connection that was removed, disabled or replaced (or whose project
+    // went inactive) no longer has a state: drop its status, so the editor
+    // doesn't keep showing it (the top bar's Output button reads these).
+    if (prevId && prevId !== row?.id) clearStatus('obs_connection', prevId);
   }
 
   close(): void {
@@ -471,11 +476,15 @@ export class ObsWsManager {
     }
     const conn = this._byProject.get(projectId);
     if (!conn) {
-      console.warn(`[obs-ws] ${what}: project ${projectId} has no OBS connection`);
+      console.warn(
+        `[obs-ws] ${what}: project ${projectId} has no OBS connection`
+      );
       return null;
     }
     if (!conn.client.identified) {
-      console.warn(`[obs-ws] ${what}: OBS connection not identified (status=${conn.status})`);
+      console.warn(
+        `[obs-ws] ${what}: OBS connection not identified (status=${conn.status})`
+      );
       return null;
     }
     return conn.client;
@@ -512,10 +521,7 @@ export class ObsWsManager {
     if (!sceneName) return;
     const client = this._clientFor(projectId, what);
     if (!client) return;
-    this._report(
-      `${what}(${sceneName})`,
-      client.request(what, { sceneName })
-    );
+    this._report(`${what}(${sceneName})`, client.request(what, { sceneName }));
   }
 
   /** Set OBS's active scene transition (fire-and-forget). */
@@ -562,10 +568,15 @@ export class ObsWsManager {
     if (typeof value.mul === 'number') data.inputVolumeMul = value.mul;
     else if (typeof value.db === 'number') data.inputVolumeDb = value.db;
     else {
-      console.warn('[obs-ws] SetInputVolume: neither `db` nor `mul` was provided');
+      console.warn(
+        '[obs-ws] SetInputVolume: neither `db` nor `mul` was provided'
+      );
       return;
     }
-    this._report(`SetInputVolume(${inputName})`, client.request('SetInputVolume', data));
+    this._report(
+      `SetInputVolume(${inputName})`,
+      client.request('SetInputVolume', data)
+    );
   }
 
   /** Mute / unmute / toggle an input (fire-and-forget). */

@@ -6,16 +6,18 @@ import { logicManager } from '../src/logic/manager.js';
 import type { WSSync } from '../src/ws/index.js';
 
 // Connection status is a mesh document now (mesh/status.ts).
-const { statusCalls } = vi.hoisted(() => ({
+const { statusCalls, clearedStatus } = vi.hoisted(() => ({
   statusCalls: [] as {
     kind: string;
     key: string;
     fields: Record<string, unknown>;
   }[],
+  clearedStatus: [] as { kind: string; key: string }[],
 }));
 vi.mock('../src/mesh/status.js', () => ({
   publishStatus: (kind: string, key: string, fields: Record<string, unknown>) =>
     statusCalls.push({ kind, key, fields }),
+  clearStatus: (kind: string, key: string) => clearedStatus.push({ kind, key }),
 }));
 
 /**
@@ -88,6 +90,21 @@ describe('ObsWsManager connection status', () => {
       fields: { projectId: 'p1', status: 'connected' },
     });
     expect(mgr.isConnected('p1')).toBe(true);
+  });
+
+  it('drops the status of a connection that was removed or disabled', async () => {
+    await insertConnection();
+    const mgr = new ObsWsManager(makeWsStub().ws, () => fake);
+    mgr.refreshProject('p1');
+    clearedStatus.length = 0;
+    // Reconnecting the same connection keeps its status.
+    mgr.refreshProject('p1');
+    expect(clearedStatus).toEqual([]);
+    const { getDb } = await import('../src/db/index.js');
+    getDb().prepare('UPDATE obs_connections SET enabled = 0').run();
+    mgr.refreshProject('p1');
+    expect(clearedStatus).toEqual([{ kind: 'obs_connection', key: 'c1' }]);
+    expect(mgr.isConnected('p1')).toBe(false);
   });
 
   it('fires obs_connection_state nodes on connect', async () => {
