@@ -263,7 +263,7 @@ describe('GettingStartedCard', () => {
       });
       vi.runAllTimers();
       expect(vi.mocked(highlightControl).mock.calls.map((c) => c[0])).toEqual([
-        'vs-upload-model',
+        'vs-upload',
         'vs-topbar-output',
       ]);
     } finally {

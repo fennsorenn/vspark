@@ -34,7 +34,7 @@ test('Getting started card: Show me per step, Hide is remembered', async ({
 
   // Show me on the model step opens the Models tab and the avatar help.
   await card.locator('.vs-getting-started-show-model').click();
-  await expect(page.locator('.vs-upload-model')).toBeVisible();
+  await expect(page.locator('.vs-upload')).toBeVisible();
   await card.locator('.vs-getting-started-show-avatar').click();
   await card.locator('.vs-getting-started-show-tracking').click();
   await card.locator('.vs-getting-started-show-obs').click();

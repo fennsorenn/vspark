@@ -125,7 +125,7 @@ const SHOW_ME: Record<
   },
   model: {
     tab: 'models',
-    handle: 'vs-upload-model',
+    handle: 'vs-upload',
     topic: 'avatar',
     anchor: 'loading',
   },

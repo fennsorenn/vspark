@@ -121,7 +121,12 @@ test('cov-logic-canvas: a behavior graph’s header shows Modified and resets', 
     timeout: 30_000,
   });
   // Open it from the behavior's Properties (Open graph).
-  await page.locator('button[title="Show components"]').first().click();
+  // Open the section under the node: the ⚙ toggle shows on row hover.
+  {
+    const nodeRow = page.locator('.vs-node-row').first();
+    await nodeRow.hover();
+    await nodeRow.locator('.vs-node-components-toggle').click();
+  }
   await page.getByText('Breathing', { exact: true }).first().click();
   await page.locator('.vs-behavior-open-graph').click();
 
