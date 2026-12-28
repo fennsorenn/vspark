@@ -164,6 +164,13 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   await page.locator('.vs-looks-theme', { hasText: 'Sets' }).first().click();
   await chooseLook(page, '.vs-theme-default-colours', 'Red');
   await chooseLook(page, '.vs-theme-default-colours_fallback', 'Blue');
+  // "Edit ›" opens the theme's default set; ← comes back (LOOKS-3).
+  await page.locator('.vs-theme-colours-edit').click();
+  await expect(page.locator('.vs-look-editing-kind')).toHaveText(
+    'Editing colour set'
+  );
+  await page.locator('.vs-look-editor-back').click();
+  await expect(page.locator('.vs-theme-default-colours')).toBeVisible();
   await expect
     .poll(async () => reddish(await drawn(page, bannerId, '--background')), {
       timeout: 10_000,
@@ -182,6 +189,19 @@ test('cov-colour-sets: sets, choices, single colours, a picture', async ({
   await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Inherited');
   await chooseLook(page, '.vs-look-colour-set', 'Blue');
   await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Blue');
+  // "Edit ›" opens the named set on the trail; its crumb leads back.
+  await page.locator('.vs-look-colour-set-edit').click();
+  await expect(page.locator('.vs-look-trail [aria-current="page"]')).toHaveText(
+    'Blue'
+  );
+  await page.locator('.vs-look-trail-crumb').last().click();
+  await expect(chosenLook(page, '.vs-look-colour-set')).toHaveText('Blue');
+  // The look's Frame folds, saying what it is (LOOKS-4).
+  await expect(page.locator('.vs-look-frame-fold')).toContainText(
+    'No preference'
+  );
+  await page.locator('.vs-look-frame-fold').click();
+  await expect(page.locator('.vs-look-frame')).toBeVisible();
 
   // ── The element picks Blue, then changes its accent ──
   await page.locator('.vs-layer-row', { hasText: 'Banner' }).first().click();

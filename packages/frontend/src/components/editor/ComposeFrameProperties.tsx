@@ -39,6 +39,7 @@ export function ComposeFrameProperties({
         own={own}
         name={layer.name}
         vsPrefix="vs-frame"
+        origin={{ kind: 'compose_layer', id: layer.id }}
         onPick={(id) => pickFrameLook(layer, id, looks)}
         onWrite={(path, v) => writeFrame(layer, path, v)}
         onPreview={(path, v) => previewFrame(layer, path, v)}

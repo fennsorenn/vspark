@@ -178,7 +178,9 @@ function SingleColours({
         }}
       >
         {open
-          ? t('properties.coloursSingleHide')
+          ? changed > 0
+            ? t('properties.coloursSingleHideCount', { count: changed })
+            : t('properties.coloursSingleHide')
           : t('properties.coloursSingle', { count: changed })}
       </button>
       {open && (

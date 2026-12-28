@@ -83,6 +83,8 @@
   "lengthTip": "A size: a plain number gets px added; em, %, rem and other units work too.",
   "noImage": "(no image)",
   "editCode": "Detach and edit code…",
+  "editLook": "Edit look",
+  "editLookTip": "Open “{{look}}” in the look editor",
   "detach": {
     "title": "Detach from the look?",
     "message": "This element stops following “{{look}}” and gets its own copy of the code (Custom), so changes to the look no longer reach it. Undo, or picking the look again, attaches it again.",
@@ -143,9 +145,6 @@
     "image": "Image"
   },
   "editor": {
-    "theme": "Theme",
-    "look": "Look",
-    "builtinLook": "Built-in look",
     "name": "Name",
     "kind": "For",
     "inTheme": "Theme",
@@ -158,7 +157,6 @@
     "values": "Values",
     "builtinHint": "Built-in looks can't be changed — duplicate one to make your own.",
     "editVars": "Edit variables",
-    "hideVars": "Hide variables",
     "newVarKey": "new variable",
     "keyRule": "A name starting with a letter (letters, digits, - and _), not used yet",
     "addVar": "Add",
@@ -202,7 +200,31 @@
     "frameLook": "Frame",
     "frameNoPref": "No preference",
     "frameTip": "The frame this look is made for. Elements whose frame is set to \"From look\" wear it; values below fill in the frame.",
-    "slotsHint": "The standard colours (paler: not set here) are shared by every theme, so built-in looks and picture colours can use them. Derived ones follow their formula until you set them."
+    "editLink": "Edit ›",
+    "editThemeTip": "Edit this theme",
+    "editSetTip": "Edit this colour set",
+    "code": "Code",
+    "codeSummary": "CSS · template",
+    "varsSummary": "types, theme links",
+    "varsSummaryFound_one": "types, theme links, {{count}} used in code not declared",
+    "varsSummaryFound_other": "types, theme links, {{count}} used in code not declared",
+    "palerHint": "Paler: not set by this theme (standard colour or formula).",
+    "moreSlots_one": "{{count}} more standard colour",
+    "moreSlots_other": "{{count}} more standard colours",
+    "ownVars": "Own values",
+    "themeColours": "Colours of this theme",
+    "trail": {
+      "label": "Editing path",
+      "back": "Back one step",
+      "originTip": "Close the editor and show {{name}}",
+      "gone": "(removed)",
+      "esc": "Esc",
+      "escTip": "Escape closes the editor",
+      "editingTheme": "Editing theme",
+      "editingLook": "Editing look · {{kind}}",
+      "editingBuiltin": "Built-in look · {{kind}} (read-only)",
+      "editingSet": "Editing colour set"
+    }
   },
   "remove": {
     "title": "Still in use",
@@ -393,7 +415,6 @@
     "lookSetTip": "The colour set this look uses. Inherited: the set of its group or scene, else the theme’s default set.",
     "inherited": "Inherited",
     "theme": {
-      "section": "Colours",
       "colours": "Colour set",
       "colours_fallback": "Fallback set",
       "fallbackTip": "Used by sets following a picture while there is none, unless they name their own. Only sets that follow nothing can be picked."

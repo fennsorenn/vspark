@@ -30,6 +30,7 @@ export function Text3dLookSection({ node }: { node: StageObject }) {
       own={own}
       name={node.name}
       vsPrefix="vs-text3d"
+      origin={{ kind: 'scene_node', id: node.id }}
       onPick={(id) => {
         const raw = tc.look;
         const cur =

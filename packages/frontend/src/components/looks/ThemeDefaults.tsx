@@ -3,7 +3,11 @@
  * take a look (frame layers, text, images), the frame each framed element
  * kind starts with, and the widgets — one row per widget type with its look
  * and its frame (3D widgets have none), plugin widgets under their plugin's
- * name (user decision 2026-12-20: table by section).
+ * name (user decision 2026-12-20: table by section). Each part is a
+ * foldable group with its count (LOOKS-7). The theme's colour sets are a
+ * section of their own, `ThemeColours` (**Decided**, user 2026-12-28, plan
+ * decision 49: a separate "Colours of this theme" section, since they
+ * recolour existing elements at once).
  */
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,15 +34,13 @@ import {
 import type { PluginNameDoc } from '@vspark/shared/types';
 import { setThemeField } from '../../mesh/looks';
 import { pluginForKind } from '../../plugins/loader';
+import { FoldSection } from '../FoldHeader';
 import { useFromLookLabel, useKindLabel, useLookItems } from './LookPicker';
 import { LookChooser } from './LookChooser';
+import { EditLink } from './EditLink';
 
-const sub: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 600,
-  color: '#8a9',
-  margin: '10px 0 4px',
-};
+/** A sub-group header inside a section (FoldSection `group`). */
+const subFold: CSSProperties = { marginTop: 4 };
 const row: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -138,8 +140,8 @@ function SlotSelect({
 /** The theme's colour sets (colour sets plan, user decision 2026-12-21):
  *  the one looks use unless something picks another, and the one any
  *  set following a source falls back to while it has no picture — which
- *  must not follow a source itself. */
-function ColourDefaults({
+ *  must not follow a source itself. The default set has "Edit ›". */
+export function ThemeColours({
   theme,
   looks,
   themes,
@@ -176,12 +178,21 @@ function ColourDefaults({
       />
     );
   };
+  const dflt = theme.defaults?.[COLOURS_DEFAULT];
   return (
     <>
-      <div style={sub}>{t('colourSet.theme.section')}</div>
       <div style={row}>
         <span style={lbl}>{t(`colourSet.theme.${COLOURS_DEFAULT}`)}</span>
         {pick(COLOURS_DEFAULT, false)}
+        <EditLink
+          className="vs-theme-colours-edit"
+          tip={t('editor.editSetTip')}
+          target={
+            typeof dflt === 'string' && dflt && sets.some((l) => l.id === dflt)
+              ? { kind: 'look', id: dflt }
+              : null
+          }
+        />
       </div>
       <div style={row}>
         <span style={lbl} title={t('colourSet.theme.fallbackTip')}>
@@ -271,42 +282,64 @@ export function ThemeDefaults({
     </div>
   );
 
+  const layerSlots = DEFAULT_SLOTS.filter((s) => LAYER_SLOTS.includes(s.key));
   return (
     <>
-      <ColourDefaults theme={theme} looks={looks} themes={themes} />
-      <div style={sub}>{t('editor.defaultsLayers')}</div>
-      {DEFAULT_SLOTS.filter((s) => LAYER_SLOTS.includes(s.key)).map((s) => {
-        const label = t(`slot.${s.key}`, { defaultValue: kindLabel(s.key) });
-        return (
-          <div key={s.key} style={row}>
-            <span style={lbl}>{label}</span>
-            {select(s.key, s.lookKind, label)}
-          </div>
-        );
-      })}
+      <FoldSection
+        fold="themeDefaults.layers"
+        variant="group"
+        className="vs-theme-defaults-layers"
+        title={t('editor.defaultsLayers')}
+        count={layerSlots.length}
+        style={subFold}
+      >
+        {layerSlots.map((s) => {
+          const label = t(`slot.${s.key}`, { defaultValue: kindLabel(s.key) });
+          return (
+            <div key={s.key} style={row}>
+              <span style={lbl}>{label}</span>
+              {select(s.key, s.lookKind, label)}
+            </div>
+          );
+        })}
+      </FoldSection>
 
-      <div style={sub}>{t('editor.defaultsFrames')}</div>
-      {ELEMENT_FRAME_KINDS.map((k) => {
-        const label = t(`frameKind.${k}`, { defaultValue: k });
-        return (
-          <div key={k} style={row}>
-            <span style={lbl}>{label}</span>
-            {select(
-              frameSlotKey(k),
-              'frame',
-              t(`slot.${frameSlotKey(k)}`),
-              DEFAULT_SLOTS.some((s) => s.key === k) ? k : undefined
-            )}
-          </div>
-        );
-      })}
+      <FoldSection
+        fold="themeDefaults.frames"
+        variant="group"
+        className="vs-theme-defaults-frames"
+        title={t('editor.defaultsFrames')}
+        count={ELEMENT_FRAME_KINDS.length}
+        style={subFold}
+      >
+        {ELEMENT_FRAME_KINDS.map((k) => {
+          const label = t(`frameKind.${k}`, { defaultValue: k });
+          return (
+            <div key={k} style={row}>
+              <span style={lbl}>{label}</span>
+              {select(
+                frameSlotKey(k),
+                'frame',
+                t(`slot.${frameSlotKey(k)}`),
+                DEFAULT_SLOTS.some((s) => s.key === k) ? k : undefined
+              )}
+            </div>
+          );
+        })}
+      </FoldSection>
 
       {[...groups.entries()]
         .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)))
         .map(([plugin, types]) => (
-          <div key={plugin || 'builtin'}>
-            <div style={sub}>
-              {plugin
+          <FoldSection
+            key={plugin || 'builtin'}
+            // One memory per plugin (its widgets' group), the built-in
+            // widgets under their own.
+            fold={`themeDefaults.widgets:${plugin}`}
+            variant="group"
+            className="vs-theme-defaults-widgets"
+            title={
+              plugin
                 ? t('editor.defaultsPluginWidgets', {
                     name:
                       pluginForKind(
@@ -315,10 +348,13 @@ export function ThemeDefaults({
                         i18n.resolvedLanguage
                       ) ?? plugin,
                   })
-                : t('editor.defaultsWidgets')}
-            </div>
+                : t('editor.defaultsWidgets')
+            }
+            count={types.length}
+            style={subFold}
+          >
             {widgetTable(types)}
-          </div>
+          </FoldSection>
         ))}
     </>
   );

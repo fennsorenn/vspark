@@ -65,6 +65,7 @@ export function ImageLookSection({ layer }: { layer: ComposeLayerRecord }) {
         own={own}
         name={layer.name}
         vsPrefix="vs-image"
+        origin={{ kind: 'compose_layer', id: layer.id }}
         onPick={(id) => pickImageLook(layer, id, looks)}
         onNone={() => commitLayerPath(layer.id, 'config.look', null)}
         onWrite={(path, v) => commitLayerPath(layer.id, `config.${path}`, v)}
