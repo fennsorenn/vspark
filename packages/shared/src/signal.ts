@@ -1011,3 +1011,30 @@ export function toDescriptorDoc(d: GraphDescriptor): GraphDescriptorDoc {
     edges,
   };
 }
+
+/** Why a logic graph cannot hold a node of `kind`, or null if it can.
+ *  Shared by the backend check on every logic write and the node palette,
+ *  which leaves such nodes out:
+ *  - `behavior_id` reads the behavior a graph belongs to, so it only works
+ *    in behavior graphs;
+ *  - `settings` reads the owner's settings, which only Actions have;
+ *  - `scene_entity` stands for the owning object, so it needs scene-node or
+ *    compose-layer logic.
+ *  Behavior graphs (`ownerKind` 'behavior') may hold all three. */
+export type LogicKindRefusal = 'behavior_context' | 'settings' | 'scene_entity';
+
+export function logicKindRefusal(
+  kind: string,
+  ownerKind: string
+): LogicKindRefusal | null {
+  if (ownerKind === 'behavior') return null;
+  if (kind === 'behavior_id') return 'behavior_context';
+  if (kind === 'settings' && ownerKind !== 'action') return 'settings';
+  if (
+    kind === 'scene_entity' &&
+    ownerKind !== 'scene_node' &&
+    ownerKind !== 'compose_layer'
+  )
+    return 'scene_entity';
+  return null;
+}

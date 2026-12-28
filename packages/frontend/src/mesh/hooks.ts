@@ -206,6 +206,14 @@ export function useLogicRecord(id: string): LogicRecord | undefined {
   );
 }
 
+/** Who owns a signal graph ('behavior', 'action', 'project', …): just that
+ *  string, so a reader isn't re-rendered by every edit to the graph. */
+export function useLogicOwnerKind(id: string | null): string | undefined {
+  return useMeshSelector(useCollection<RawLogic>('logic'), id ?? '', (c) =>
+    id ? c.get(id)?.ownerKind : undefined
+  );
+}
+
 /** Clip document (children keyed by id) → the ordered record the timeline and
  *  evaluator work with, once per document version. */
 const clipCache = new WeakMap<object, TrackClipRecord>();
