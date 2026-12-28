@@ -11,7 +11,13 @@
     "receiveShadow": "Schatten empfangen",
     "shadows": "Schatten",
     "cast": "Werfen",
-    "receive": "Empfangen"
+    "receive": "Empfangen",
+    "attachedTo": "Befestigt an",
+    "attachedToTip": "Der Knochen von „{{avatar}}“, dem dieses Objekt folgt. Klicken, um einen anderen Knochen zu wählen; das Objekt bleibt, wo es ist.",
+    "attachedToNoBones": "Die Knochen von „{{avatar}}“ erscheinen, sobald sein Modell geladen ist.",
+    "attachedToMap": "Knochen von {{avatar}}",
+    "detach": "Lösen",
+    "detachTip": "Vom Knochen lösen und auf die oberste Ebene der Szene verschieben; die Stelle im Bild bleibt."
   },
   "light": {
     "header": "Licht-Eigenschaften",

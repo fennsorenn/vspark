@@ -14,7 +14,6 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
-import { foldsWithPrefix, setFoldOpen } from '../lib/folds';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -379,6 +378,9 @@ export interface EditorState {
   live2dParamsByNode: Record<string, string[]>; // nodeId → Live2D parameter ids
   vrmMaterialsByNode: Record<string, string[]>; // nodeId → VRM material (surface) names
   hoveredBoneName: string | null;
+  /** The avatar whose bone `hoveredBoneName` is; null highlights that bone
+   *  on every avatar. */
+  hoveredBoneNodeId: string | null;
   behaviorKinds: BehaviorKindMeta[];
   /** Overlive login accounts for the current project. Populated lazily by Editor.tsx;
    *  consumed by signal-graph Account port dropdowns. */
@@ -402,7 +404,9 @@ export interface EditorState {
   /** The wire selected on the graph canvas (shown in the side panel, with
    *  Remove); null when none. Set by SignalGraphCanvas. */
   selectedGraphWire: SelectedGraphWire | null;
-  boneListExpanded: Record<string, boolean>; // nodeId → bone list open in SceneGraph
+  /** The avatar whose body map (BoneBodyMap) is open, in the scene tree or
+   *  in Properties; the viewport shows its skeleton meanwhile. */
+  bodyMapNodeId: string | null;
   fbxDebugVisible: Record<string, boolean>; // nodeId → FBX debug model shown
   previewEffectsCamera: string | null; // nodeId of the camera with Preview Effects active
   selectedEffect: { nodeId: string; kind: string } | null;
@@ -515,7 +519,7 @@ export interface EditorState {
   clearLive2dParamsForNode: (nodeId: string) => void;
   setVrmMaterialsForNode: (nodeId: string, names: string[]) => void;
   clearVrmMaterialsForNode: (nodeId: string) => void;
-  setHoveredBone: (name: string | null) => void;
+  setHoveredBone: (name: string | null, nodeId?: string | null) => void;
   setBehaviorKinds: (kinds: BehaviorKindMeta[]) => void;
   setOverliveAccounts: (
     accounts: import('../api/client').OverliveAccountRecord[]
@@ -530,7 +534,7 @@ export interface EditorState {
   setActiveLogicWritable: (writable: boolean) => void;
   setSelectedSignalNode: (id: string | null) => void;
   setSelectedGraphWire: (wire: SelectedGraphWire | null) => void;
-  setBoneListExpanded: (nodeId: string, expanded: boolean) => void;
+  setBodyMapNode: (nodeId: string | null) => void;
   setFbxDebugVisible: (nodeId: string, visible: boolean) => void;
   setPreviewEffectsCamera: (nodeId: string | null) => void;
   selectEffect: (nodeId: string, kind: string) => void;
@@ -688,6 +692,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   vrmMorphTargetsByNode: {},
   vrmMaterialsByNode: {},
   hoveredBoneName: null,
+  hoveredBoneNodeId: null,
   behaviorKinds: [],
   overliveAccounts: [],
   obsConnections: [],
@@ -699,7 +704,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectedSignalNodeId: null,
   selectedGraphWire: null,
   // Remembered per node in this browser (lib/folds.ts).
-  boneListExpanded: foldsWithPrefix('boneList:'),
+  bodyMapNodeId: null,
   fbxDebugVisible: {},
 
   previewEffectsCamera: null,
@@ -811,7 +816,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       delete next[nodeId];
       return { vrmMaterialsByNode: next };
     }),
-  setHoveredBone: (name) => set({ hoveredBoneName: name }),
+  setHoveredBone: (name, nodeId = null) =>
+    set({ hoveredBoneName: name, hoveredBoneNodeId: name ? nodeId : null }),
   setBehaviorKinds: (kinds) => set({ behaviorKinds: kinds }),
   setOverliveAccounts: (accounts) => set({ overliveAccounts: accounts }),
   setObsConnections: (connections) => set({ obsConnections: connections }),
@@ -835,12 +841,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setActionGrouping: (g) => set({ actionGrouping: g }),
   setSelectedSignalNode: (id) => set({ selectedSignalNodeId: id }),
   setSelectedGraphWire: (wire) => set({ selectedGraphWire: wire }),
-  setBoneListExpanded: (nodeId, expanded) => {
-    setFoldOpen(`boneList:${nodeId}`, expanded, false);
-    set((s) => ({
-      boneListExpanded: { ...s.boneListExpanded, [nodeId]: expanded },
-    }));
-  },
+  setBodyMapNode: (nodeId) => set({ bodyMapNodeId: nodeId }),
   setFbxDebugVisible: (nodeId, visible) =>
     set((s) => ({
       fbxDebugVisible: { ...s.fbxDebugVisible, [nodeId]: visible },

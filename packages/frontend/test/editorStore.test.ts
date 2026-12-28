@@ -33,12 +33,13 @@ const INITIAL_STATE = {
   vrmExpressionsByNode: {},
   vrmMorphTargetsByNode: {},
   hoveredBoneName: null,
+  hoveredBoneNodeId: null,
   behaviorKinds: [],
   overliveAccounts: [],
   activeLogicWritable: false,
   activeLogicId: null,
   selectedSignalNodeId: null,
-  boneListExpanded: {},
+  bodyMapNodeId: null,
   fbxDebugVisible: {},
   cameraEffects: [],
   previewEffectsCamera: null,
@@ -196,8 +197,12 @@ describe('VRM bones / expressions / morph targets', () => {
   test('setHoveredBone stores the hovered bone name', () => {
     useEditorStore.getState().setHoveredBone('leftShoulder');
     expect(useEditorStore.getState().hoveredBoneName).toBe('leftShoulder');
-    useEditorStore.getState().setHoveredBone(null);
+    expect(useEditorStore.getState().hoveredBoneNodeId).toBeNull();
+    useEditorStore.getState().setHoveredBone('head', 'avatar-1');
+    expect(useEditorStore.getState().hoveredBoneNodeId).toBe('avatar-1');
+    useEditorStore.getState().setHoveredBone(null, 'avatar-1');
     expect(useEditorStore.getState().hoveredBoneName).toBeNull();
+    expect(useEditorStore.getState().hoveredBoneNodeId).toBeNull();
   });
 });
 
@@ -418,12 +423,12 @@ describe('setUpdateAvailable / setPendingReload', () => {
 
 // ── Misc ──────────────────────────────────────────────────────────────────────
 
-describe('setBoneListExpanded / setFbxDebugVisible', () => {
-  test('setBoneListExpanded stores per-node expanded state', () => {
-    useEditorStore.getState().setBoneListExpanded('node-1', true);
-    expect(useEditorStore.getState().boneListExpanded['node-1']).toBe(true);
-    useEditorStore.getState().setBoneListExpanded('node-1', false);
-    expect(useEditorStore.getState().boneListExpanded['node-1']).toBe(false);
+describe('setBodyMapNode / setFbxDebugVisible', () => {
+  test('setBodyMapNode stores the avatar whose body map is open', () => {
+    useEditorStore.getState().setBodyMapNode('node-1');
+    expect(useEditorStore.getState().bodyMapNodeId).toBe('node-1');
+    useEditorStore.getState().setBodyMapNode(null);
+    expect(useEditorStore.getState().bodyMapNodeId).toBeNull();
   });
 
   test('setFbxDebugVisible stores per-node debug visibility', () => {

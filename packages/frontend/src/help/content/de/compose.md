@@ -262,7 +262,8 @@ Einrasten-Umschalter in der Compose-Werkzeugleiste (oder halte beim Ziehen die
 **Umschalttaste**), ziehe dann ein Objekt auf ein Modell und lasse es über dem
 gewünschten Körperteil los. Das Objekt bindet sich an den Knochen, der diesen Teil
 steuert — den mit dem stärksten Einfluss dort — lege es also auf eine Hand, folgt es
-der Hand; lege es auf den Kopf, folgt es dem Kopf. Seine Bildschirmposition bleibt
+der Hand; lege es auf den Kopf, folgt es dem Kopf. Während du ziehst, leuchtet
+dieser Knochen am Modell auf. Seine Bildschirmposition bleibt
 erhalten, und ab da wird seine Transformation relativ zu diesem Knochen gemessen.
 Lasse es frei von jedem Modell los, kehrt es auf die oberste Ebene der Szene zurück
 und behält dabei seine Position. So bekommst du am schnellsten ein Schwert in die

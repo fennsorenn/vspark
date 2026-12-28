@@ -11,6 +11,7 @@ import { MixedMark } from '../mixedValues';
 import { LiveMark } from '../liveMark';
 import { PropSection } from './PropSection';
 import { LABEL_COL, LabelRow, UnderControl } from './LabelRow';
+import { AttachedToRow } from './AttachedToRow';
 
 export interface Transform {
   x: number;
@@ -118,6 +119,9 @@ export function TransformSection({
       {/* Position / rotation / scale — the multi-selection panel has its own. */}
       {!embedded && (
         <>
+          {/* A node on a bone: which bone, re-attach and detach. Its
+              position below is measured from that bone. */}
+          <AttachedToRow node={node} />
           <VecInput
             className="vs-transform-position"
             groupLabel={t('transform.position')}

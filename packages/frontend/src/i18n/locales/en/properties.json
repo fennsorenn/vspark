@@ -11,7 +11,13 @@
     "receiveShadow": "Receive shadows",
     "shadows": "Shadows",
     "cast": "Cast",
-    "receive": "Receive"
+    "receive": "Receive",
+    "attachedTo": "Attached to",
+    "attachedToTip": "The bone of “{{avatar}}” this object follows. Click to pick another bone; the object stays where it is.",
+    "attachedToNoBones": "The bones of “{{avatar}}” show once its model has loaded.",
+    "attachedToMap": "Bone of {{avatar}}",
+    "detach": "Detach",
+    "detachTip": "Detach from the bone and move to the scene’s top level, keeping the place on screen."
   },
   "light": {
     "header": "Light Properties",

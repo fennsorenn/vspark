@@ -57,18 +57,24 @@
 .sg-ib.sg-lit {
   color: #7ab8d8;
 }
-/* Bones list toggle: always visible and outlined so it stands out as the
- * way to attach objects to bones (kept as on dev until B23). */
-.sg-ib.sg-bones {
-  border: 1px solid #3a3a3a;
-  border-radius: 3px;
-  color: #9aa3b0;
+/* "· on Head": the bone a row is attached to, after its name. */
+.sg-bone-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #8fa6c0;
 }
-/* Bones list toggle while the list is open. */
-.sg-ib.sg-pressed {
-  border-color: #2a4060;
-  background: #16202e;
-  color: #8af;
+/* "drop on a bone": on an avatar row while its body map is open. */
+.sg-drop-cap {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #8fc89a;
 }
 
 /* "⚙ N": opens and closes the section under the object. */

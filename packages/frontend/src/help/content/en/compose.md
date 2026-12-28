@@ -232,7 +232,8 @@ Inside a **camera view** layer you can drag the 3D objects it shows. Turn on
 toolbar (or hold **Shift** while dragging), then drag an object onto a model and
 release it over the body part you want. The object binds to the bone that drives
 that part — the one with the strongest influence there — so drop it on a hand and
-it follows the hand, drop it on the head and it follows the head. Its on-screen
+it follows the hand, drop it on the head and it follows the head. While you
+drag, that bone lights up on the model. Its on-screen
 position is preserved, and from then on its Transform is measured relative to that
 bone. Drop it clear of any model and it returns to the scene's top level, again
 keeping its position. This is the quickest way to put a sword in a hand or a hat
