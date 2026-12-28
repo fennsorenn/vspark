@@ -5,8 +5,8 @@
 > `~/projects/vspark-wt/ux-layout-mockups/`, per-item data in `board-items.json`
 > there) onto dev @ 96c3286b.
 >
-> **Implemented 2026-12-28** on `feature/ux-b-integration` (all bundles, not yet
-> merged into `dev`); open questions in
+> **Implemented 2026-12-28** on `feature/ux-b-integration` (all bundles), merged
+> into `dev` as `25539b47`; open questions in
 > [ux-layout-b-open-questions.md](ux-layout-b-open-questions.md).
 >
 > **Decided (user, 2026-12-28):** every recommendation in section 3 is accepted
