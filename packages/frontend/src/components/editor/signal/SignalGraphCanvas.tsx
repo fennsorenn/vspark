@@ -44,11 +44,18 @@ import {
 } from '../../../mesh/logicWrites';
 import { SignalNodeCard } from './SignalNodeCard';
 import type { SignalNodeData } from './SignalNodeCard';
-import { buildMirror, buildNodes, resolvedToPortMeta } from './graphModel';
+import {
+  buildMirror,
+  buildNodes,
+  nodeConfigOverridesOf,
+  resolvedToPortMeta,
+} from './graphModel';
+import { behaviorIdOfGraph } from './logicHeaderModel';
+import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
 export { missingKindPorts } from './graphModel';
 import { FlashEdge } from './FlashEdge';
 import type { FlashEdgeData } from './FlashEdge';
-import { useEditorStore } from '../../../store/editorStore';
+import { useEditorStore, type Behavior } from '../../../store/editorStore';
 import { api, getSignalGraphStates } from '../../../api/client';
 import {
   OWN_CLIPBOARD_KEYS_CLASS,
@@ -324,6 +331,20 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
   // refetch, which is the point of keying the descriptor's elements.
   const storeRecord = useLogicRecord(graphId);
 
+  // A behavior's graph: the behavior's `config.nodeConfig` is what
+  // commitNodeSetting writes and the managers lay over `defaultConfig`, so the
+  // cards show it (as the inspector does), running graph or not.
+  const behaviorId = graphId
+    ? behaviorIdOfGraph(graphId, storeRecord ?? undefined)
+    : null;
+  const behavior = useMeshDoc(
+    useCollection<Behavior>('behavior'),
+    behaviorId ?? ''
+  );
+  const nodeConfigOverrides = behaviorId
+    ? nodeConfigOverridesOf(behavior)
+    : undefined;
+
   // A running graph with no document (none should remain since behaviors
   // store theirs, migration 047): fetched from the managers, read-only.
   const [behaviorDescriptor, setBehaviorDescriptor] =
@@ -457,10 +478,25 @@ function SignalGraphCanvasInner({ graphId, kindMeta }: Props) {
     setNodes((prev) =>
       mergeNodes(
         prev,
-        buildNodes(descriptor, kindMap, mirror, nodeStates, graphId) as Node[]
+        buildNodes(
+          descriptor,
+          kindMap,
+          mirror,
+          nodeStates,
+          graphId,
+          nodeConfigOverrides
+        ) as Node[]
       )
     );
-  }, [descriptor, kindMap, mirror, nodeStates, setNodes, graphId]);
+  }, [
+    descriptor,
+    kindMap,
+    mirror,
+    nodeStates,
+    setNodes,
+    graphId,
+    nodeConfigOverrides,
+  ]);
 
   // Rebuild edges whenever flashing or values change (separate from nodes for perf).
   // Same selection-preservation rationale as nodes above: merge by id rather

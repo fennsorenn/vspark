@@ -31,8 +31,15 @@ import {
   NODE_HELP_ANCHORS,
   nodeHelpAnchor,
 } from '../src/components/editor/signal/nodeHelp';
-import { useEditorStore } from '../src/store/editorStore';
+import { useEditorStore, type Behavior } from '../src/store/editorStore';
 import type { LogicRecord } from '../src/api/client';
+import { useCollection, useMeshDoc } from '@fennsorenn/mesh-react';
+import { useLogicRecord } from '../src/mesh/hooks';
+import {
+  buildMirror,
+  buildNodes,
+  nodeConfigOverridesOf,
+} from '../src/components/editor/signal/graphModel';
 
 vi.mock('../src/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/api/client')>()),
@@ -309,6 +316,93 @@ describe('node inspector', () => {
       <SignalNodeProperties graphId="g1" nodeId="gone" />
     );
     expect(container.querySelector('.vs-signal-inspector')).toBeNull();
+  });
+});
+
+// ── the card on a behavior's graph ──────────────────────────────────────────
+
+/** The card for one node, built from the replica the way the canvas builds
+ *  it: no running graph (no node state), the behavior's nodeConfig laid over. */
+function BehaviorGraphCard({
+  graphId,
+  behaviorId,
+  nodeId,
+}: {
+  graphId: string;
+  behaviorId: string;
+  nodeId: string;
+}) {
+  const record = useLogicRecord(graphId);
+  const behavior = useMeshDoc(useCollection<Behavior>('behavior'), behaviorId);
+  if (!record) return null;
+  const kindMap = new Map(META.map((m) => [m.kind, m]));
+  const mirror = buildMirror(record.descriptor, kindMap, 'scene_node');
+  const data = buildNodes(
+    record.descriptor,
+    kindMap,
+    mirror,
+    {},
+    graphId,
+    nodeConfigOverridesOf(behavior)
+  ).find((n) => n.id === nodeId)!.data;
+  return (
+    <ReactFlowProvider>
+      <SignalNodeCard {...({ id: nodeId, data, selected: false } as never)} />
+    </ReactFlowProvider>
+  );
+}
+
+describe("the card on a behavior's graph", () => {
+  it("shows the behavior's nodeConfig over defaultConfig with no running graph", () => {
+    put('behavior', {
+      id: 'b1',
+      nodeId: 'n1',
+      kind: 'breathing',
+      enabled: false,
+      config: { nodeConfig: { tc: { needle: 'from-behavior' } } },
+    });
+    seedGraph({ id: 'breathing:b1', ownerKind: 'behavior', ownerId: 'b1' });
+    const { container } = renderWithProviders(
+      <BehaviorGraphCard graphId="breathing:b1" behaviorId="b1" nodeId="tc" />
+    );
+    const field = () =>
+      container.querySelector<HTMLInputElement>('input[type=text]')!;
+    expect(field().value).toBe('from-behavior');
+    // A card edit lands in nodeConfig and the card shows it.
+    fireEvent.change(field(), { target: { value: '12' } });
+    fireEvent.blur(field());
+    expect(
+      (
+        testPeer().collection('behavior').get('b1') as {
+          config: { nodeConfig: Record<string, Record<string, unknown>> };
+        }
+      ).config.nodeConfig.tc!.needle
+    ).toBe('12');
+    expect(field().value).toBe('12');
+    // defaultConfig is untouched; settings the behavior does not set show it.
+    expect(defaultConfigOf('breathing:b1', 'tc')?.needle).toBe('!hug');
+  });
+
+  it("the overrides lie over a running node's config too", () => {
+    const mirror = buildMirror(GRAPH, new Map(META.map((m) => [m.kind, m])));
+    const nodes = buildNodes(
+      GRAPH,
+      new Map(META.map((m) => [m.kind, m])),
+      mirror,
+      {
+        tc: {
+          lastExecutedAt: null,
+          portValues: {},
+          config: { needle: 'running', caseSensitive: true },
+        } as never,
+      },
+      'breathing:b1',
+      { tc: { needle: 'doc' } }
+    );
+    expect(nodes.find((n) => n.id === 'tc')!.data.config).toEqual({
+      needle: 'doc',
+      caseSensitive: true,
+    });
   });
 });
 

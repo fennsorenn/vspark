@@ -21,7 +21,7 @@ import { useLogicRecord } from '../../../mesh/hooks';
 import { commitNodeSetting } from '../../../mesh/logicWrites';
 import { meshBatch } from '../../../mesh/peer';
 import { HelpButton } from '../../../help/HelpButton';
-import { buildMirror, buildNodes } from './graphModel';
+import { buildMirror, buildNodes, nodeConfigOverridesOf } from './graphModel';
 import { behaviorIdOfGraph } from './logicHeaderModel';
 import { nodeHelpAnchor } from './nodeHelp';
 import {
@@ -48,8 +48,6 @@ const rowStyle: React.CSSProperties = {
   gap: 8,
 };
 
-type NodeConfigOverrides = Record<string, Record<string, unknown> | undefined>;
-
 /** The inspector for one node; null when the graph or node is not in the
  *  replica (Properties then keeps its "select nodes" text). */
 export function SignalNodeProperties({
@@ -75,6 +73,7 @@ export function SignalNodeProperties({
     () => new Map(kindMeta.map((m) => [m.kind, m])),
     [kindMeta]
   );
+  const overrides = behaviorId ? nodeConfigOverridesOf(behavior) : undefined;
   const data = useMemo(() => {
     if (!record) return undefined;
     const descriptor = record.descriptor;
@@ -84,22 +83,17 @@ export function SignalNodeProperties({
         ? 'scene_node'
         : (record.ownerKind as LogicOwnerKind) || undefined;
     const mirror = buildMirror(descriptor, kindMap, ownerKind);
-    return buildNodes(descriptor, kindMap, mirror, {}, graphId).find(
+    return buildNodes(descriptor, kindMap, mirror, {}, graphId, overrides).find(
       (n) => n.id === nodeId
     )?.data;
-  }, [record, kindMap, graphId, nodeId]);
+  }, [record, kindMap, graphId, nodeId, overrides]);
 
   if (!record || !data) return null;
 
   const { kind, display, missing, inputPorts, inputSources } = data;
   const labelKind = data.labelKind ?? { kind };
-  const overrides = ((
-    behavior?.config as { nodeConfig?: NodeConfigOverrides } | undefined
-  )?.nodeConfig ?? {})[nodeId];
-  const config: Record<string, unknown> = {
-    ...((data.config as Record<string, unknown> | null) ?? {}),
-    ...(behaviorId ? (overrides ?? {}) : {}),
-  };
+  const config: Record<string, unknown> =
+    (data.config as Record<string, unknown> | null) ?? {};
   const connected = new Set(data.connectedInputPorts);
   const nameCtx = nameCtxOf({
     kind,

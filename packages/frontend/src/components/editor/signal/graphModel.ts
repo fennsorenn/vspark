@@ -111,12 +111,36 @@ export function missingKindPorts(
   return { inputPorts: [...ins.values()], outputPorts: [...outs.values()] };
 }
 
+/** A behavior's `config.nodeConfig`: per node, the settings the managers lay
+ *  over the node's `defaultConfig`. */
+export type NodeConfigOverrides = Record<
+  string,
+  Record<string, unknown> | undefined
+>;
+
+/** The `config.nodeConfig` of a behavior document, if it has one. */
+export function nodeConfigOverridesOf(
+  behavior: { config?: unknown } | undefined | null
+): NodeConfigOverrides | undefined {
+  const nc = (behavior?.config as { nodeConfig?: unknown } | undefined)
+    ?.nodeConfig;
+  return nc && typeof nc === 'object' ? (nc as NodeConfigOverrides) : undefined;
+}
+
+/**
+ * The card data per node. `nodeConfigOverrides` is the owning behavior's
+ * `config.nodeConfig` for a behavior's graph: its entry for a node is laid
+ * over the running node's config (or, with no running graph, its
+ * `defaultConfig`), so the card and the inspector show the document value
+ * commitNodeSetting writes.
+ */
 export function buildNodes(
   descriptor: GraphDescriptor,
   kindMap: Map<string, NodeKindMeta>,
   mirror: InferGraph,
   nodeStates: Record<string, NodeStateSnapshot>,
-  graphId: string
+  graphId: string,
+  nodeConfigOverrides?: NodeConfigOverrides
 ): Node<SignalNodeData>[] {
   // Pre-compute which input ports have an incoming edge per node, and what
   // feeds each (the card shows "← source" where the field would be).
@@ -163,6 +187,11 @@ export function buildNodes(
     const resolved = meta
       ? mirror.portsOf(n.id)
       : missingKindPorts(descriptor, n.id);
+    const base = state?.config ?? n.defaultConfig ?? null;
+    const override = nodeConfigOverrides?.[n.id];
+    const config = override
+      ? { ...((base as Record<string, unknown> | null) ?? {}), ...override }
+      : base;
     return {
       id: n.id,
       type: 'signalNode',
@@ -183,7 +212,7 @@ export function buildNodes(
         readonly: descriptor.readonly,
         lastExecutedAt: state?.lastExecutedAt ?? null,
         portValues: state?.portValues ?? {},
-        config: state?.config ?? n.defaultConfig ?? null,
+        config,
       },
     };
   });
