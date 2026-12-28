@@ -91,7 +91,6 @@ import { colourChoiceOf } from './colourSets';
 import { EditLink } from './EditLink';
 import { useComposeAll, useComposeLayers } from '../../mesh/compose';
 import { useSceneNodes } from '../../mesh/nodes';
-import { setFoldOpen } from '../../lib/folds';
 import { isTypingTarget } from '../../lib/keys';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { FoldSection } from '../FoldHeader';
@@ -375,9 +374,14 @@ function TrailHeader() {
     return l ? lookName(l) : t('editor.trail.gone');
   };
   /** Back to the element: close and show its Properties (selecting it
-   *  again if the selection moved meanwhile). */
+   *  again if the selection moved meanwhile). An element removed meanwhile
+   *  is not selected: the editor just closes. */
   const toOrigin = () => {
     if (!origin) return;
+    if (originName === null) {
+      editLook(null);
+      return;
+    }
     const st = useEditorStore.getState();
     if (origin.kind === 'compose_layer') {
       if (st.selectedComposeLayerId !== origin.id)
@@ -1125,6 +1129,10 @@ function LookColoursEditor({ look }: { look: Look }) {
   );
 }
 
+/** The copy of a built-in look just made by Duplicate: its Code section
+ *  opens once, without changing the remembered Code fold of other looks. */
+let codeOpenFor: string | null = null;
+
 function LookEditor({ look }: { look: Look }) {
   const { t } = useTranslation('looks');
   const themes = useThemes();
@@ -1166,6 +1174,11 @@ function LookEditor({ look }: { look: Look }) {
     (k) => look.vars?.[k] === undefined
   ).length;
   const codeFold = builtin ? 'lookEditor.codeBuiltin' : 'lookEditor.code';
+  // Read once at mount (the editor is keyed by the look), then forgotten.
+  const [freshCopy] = useState(() => codeOpenFor === look.id);
+  useEffect(() => {
+    if (codeOpenFor === look.id) codeOpenFor = null;
+  }, [look.id]);
 
   const duplicate = async () => {
     const target = theme ?? (await ensureOwnTheme(t('dock.ownThemeName')));
@@ -1175,7 +1188,7 @@ function LookEditor({ look }: { look: Look }) {
       t('editor.copyName', { name: lookName(look) })
     );
     // The copy of a built-in look is made to be changed: its code opens.
-    if (builtin) setFoldOpen('section:lookEditor.code', true, false);
+    if (builtin) codeOpenFor = copy.id;
     replaceLookEdit({ kind: 'look', id: copy.id });
   };
 
@@ -1299,7 +1312,7 @@ function LookEditor({ look }: { look: Look }) {
 
           <FoldSection
             fold={codeFold}
-            defaultOpen={builtin}
+            defaultOpen={builtin || freshCopy}
             className="vs-look-code-fold"
             title={t('editor.code')}
             summary={t('editor.codeSummary')}

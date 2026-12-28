@@ -12,6 +12,7 @@ import {
   fireEvent,
   renderWithProviders,
   userEvent,
+  waitFor,
 } from './helpers/render';
 import { resetFoldsForTests } from '../src/lib/folds';
 import { useEscapeKey } from '../src/hooks/useEscapeKey';
@@ -89,6 +90,7 @@ vi.mock('../src/mesh/looks', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/looks')>()),
   useLooks: () => LOOKS,
   useThemes: () => [THEME],
+  ensureOwnTheme: async () => THEME,
 }));
 vi.mock('../src/mesh/compose', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/compose')>()),
@@ -102,6 +104,8 @@ vi.mock('../src/mesh/nodes', async (orig) => ({
 vi.mock('../src/mesh/lookActions', async (orig) => ({
   ...(await orig<typeof import('../src/mesh/lookActions')>()),
   elementsUsingLooks: () => [],
+  // Duplicating a built-in look makes "Outline" here.
+  duplicateLook: async () => LOOKS[0],
 }));
 
 const { useEditorStore, currentLookEntry } =
@@ -195,6 +199,16 @@ describe('trail header', () => {
     await userEvent
       .setup()
       .click(container.querySelector('.vs-look-trail-origin')!);
+    expect(store().lookEditing).toBeNull();
+    expect(store().selectedComposeLayerId).toBe('title1');
+  });
+
+  it('the element crumb of a removed element closes without selecting', async () => {
+    store().editLook(look('outline'), { kind: 'compose_layer', id: 'gone' });
+    const { container } = renderWithProviders(<LookEditorPanel />);
+    const crumb = container.querySelector('.vs-look-trail-origin')!;
+    expect(crumb.textContent).toBe('(removed)');
+    await userEvent.setup().click(crumb);
     expect(store().lookEditing).toBeNull();
     expect(store().selectedComposeLayerId).toBe('title1');
   });
@@ -308,6 +322,25 @@ describe('look editor sections', () => {
         .getAttribute('aria-expanded')
     ).toBe('true');
     expect(container.querySelector('.vs-look-colour-set')).toBeTruthy();
+  });
+
+  it("a built-in look's copy opens its Code once, not remembered", async () => {
+    store().editLook(look('builtin:text.plain'));
+    const { container } = renderWithProviders(<LookEditorPanel />);
+    await userEvent
+      .setup()
+      .click(container.querySelector('.vs-look-duplicate')!);
+    await waitFor(() =>
+      expect(currentLookEntry(store().lookEditing)).toEqual(look('outline'))
+    );
+    expect(container.querySelector('.vs-look-editor-css')).toBeTruthy();
+    expect(localStorage.getItem('vspark.folds') ?? '{}').not.toContain(
+      'lookEditor.code'
+    );
+    // Another visit to an own look: Code is folded as usual.
+    act(() => store().editLook(theme('t1')));
+    act(() => store().editLook(look('outline')));
+    expect(container.querySelector('.vs-look-editor-css')).toBeNull();
   });
 
   it('Edit › opens the theme, and the set Inherited resolves to', async () => {
