@@ -565,7 +565,7 @@ API:
 - `useFold(key, default)` → `[open, setOpen]` — one collapsible control.
 - `useFoldMap(prefix)` → `{ isOpen(key, dflt), toggle(key, dflt) }` — many folds under one prefix (per-item lists).
 - `useFoldSet(name)` → `[ReadonlySet, updater]` — a set of open ids.
-- `foldOpen` / `setFoldOpen` / `foldsWithPrefix` — non-hook access; `editorStore`'s `boneListExpanded` is loaded from the `boneList:` folds.
+- `foldOpen` / `setFoldOpen` / `foldsWithPrefix` — non-hook access.
 - `resetFoldsForTests` — called (with `localStorage` cleanup) in `packages/frontend/test/setup.ts` `afterEach`.
 
 Keying, as built (implementation choices, not user decisions):
@@ -582,7 +582,7 @@ Help: `overview#remembered` (`help/content/{en,de}/overview.md`).
 ## Editor panels
 
 ### `SceneGraph.tsx`
-Node hierarchy tree. Context menu: Add Child, Move Into, Unparent, Delete. The Move Into submenu lists `moveIntoTargets()` (`components/editor/moveIntoTargets.ts`): nodes of the same scene that are not the node itself, its current parent or one of its descendants, each with its ancestor path so same-named nodes tell apart. Expandable bone list per avatar node with VRM expression/bone visualization. Hidden node toggle.
+Node hierarchy tree. Context menu: Add Child, Move Into, Unparent, Delete. The Move Into submenu lists `moveIntoTargets()` (`components/editor/moveIntoTargets.ts`): nodes of the same scene that are not the node itself, its current parent or one of its descendants, each with its ancestor path so same-named nodes tell apart. Bone-attached children carry an "on <bone>" note; attaching goes through the body map (`BoneBodyMap.tsx`, see [scene-graph.md](scene-graph.md), "Body map"). Hidden node toggle.
 
 ### Main view ↔ tab binding
 The center view is bound strictly to the left-dock tab (`leftTab`, `Editor.tsx`): **Scene** → 3D `Viewport` (kept mounted, just hidden under other tabs, to preserve the WebGL context), **Logic** (the tab labelled "Logic"; `leftTab` value is still `'graphs'`) → `SignalGraphCanvas` (or a placeholder when no logic is open), **Compose** → `ComposeView`. The bottom dock shows the signal `NodePalette` on the Logic tab and the `AssetManager` otherwise. Opening any logic routes through `setActiveLogic`, which also switches `leftTab` to `'graphs'` (see [project-graphs.md](project-graphs.md)).
