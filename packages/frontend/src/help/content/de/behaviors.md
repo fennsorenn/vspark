@@ -593,7 +593,7 @@ Pegelanzeiger sichtbar ist, damit das System deine Stimmstärke erlernt.
 ### Die Medien-Schaltfläche {#media-button}
 
 Die Schaltfläche **Medien** in der oberen Leiste erscheint nur, solange das
-Projekt ein eingeschaltetes Behavior **Lippensynchronisation** oder
+Projekt ein eingeschaltetes Verhalten **Lippensynchronisation** oder
 **MediaPipe-Tracking** hat: Nur diese bedient das Medienfenster. Fügst du eines
 hinzu, kommt die Schaltfläche zurück.
 
@@ -607,7 +607,7 @@ weiterhin nur, dass das Fenster offen ist. Ein Klick auf die Schaltfläche
 - **Alle stoppen** hält Mikrofon und Kamera an.
 
 Läuft nichts, öffnet oder schließt ein Klick das Fenster direkt. Löschst du
-das letzte Behavior für Lippensynchronisation oder Tracking, während noch
+das letzte Verhalten für Lippensynchronisation oder Tracking, während noch
 aufgenommen wird, bleibt die Schaltfläche, bis du die Aufnahme anhältst.
 
 Der rote Punkt gilt nur für das Medienfenster dieses Browser-Tabs. Eine
