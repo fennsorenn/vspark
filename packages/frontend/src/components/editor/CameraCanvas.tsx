@@ -14,6 +14,12 @@ import { ComposeSceneInteractions } from './ComposeSceneInteractions';
 import { useSceneFadeIn } from '../../hooks/useSceneFadeIn';
 import { FrameBudget } from '../frameBudget';
 import { SceneDefaultLights } from '../defaultLights';
+import {
+  ModelGlow,
+  ModelGlowTag,
+  ModelGlowTracker,
+  useModelGlowRefs,
+} from './composeModelGlow';
 
 /**
  * Renders one camera's 3D scene into a self-contained R3F canvas: what the
@@ -32,6 +38,10 @@ import { SceneDefaultLights } from '../defaultLights';
  * input; in-layer 3D interaction is wired through ComposeSceneInteractions,
  * keyed by composeLayerId.
  *
+ * In the editor (`selectionGlow` set) the selected 3D model gets a warm glow
+ * behind it and a name tag (composeModelGlow.tsx); viewers and the output
+ * never pass it.
+ *
  * NOTE: this is the per-camera-Canvas implementation. A future change will swap
  * the rendering behind this boundary to a single shared WebGLRenderer
  * (createPortal + priority useFrame + drawImage blit) without changing callers.
@@ -41,6 +51,7 @@ export function CameraCanvas({
   sceneId,
   composeLayerId,
   active = true,
+  selectionGlow,
 }: {
   cameraNode: StageObject;
   sceneId: string;
@@ -48,6 +59,9 @@ export function CameraCanvas({
   composeLayerId?: string;
   /** When false, the canvas pauses its render loop (its layer is hidden). */
   active?: boolean;
+  /** Editor only: glow and tag the selected model; `viewName` is the camera
+   *  view layer's name for the tag. */
+  selectionGlow?: { viewName: string };
 }) {
   const cc = cameraNode.components?.camera as
     | {
@@ -63,6 +77,7 @@ export function CameraCanvas({
   // Hide the view until the avatar(s) have loaded and the first pose frames
   // settle, then fade in — avoids the pop-in/glitch when a scene first opens.
   const fadeIn = useSceneFadeIn();
+  const glowRefs = useModelGlowRefs();
 
   return (
     <div
@@ -87,6 +102,7 @@ export function CameraCanvas({
           alt=""
         />
       )}
+      {selectionGlow && <ModelGlow refs={glowRefs} />}
       <Canvas
         // Rendered by the page's shared, budgeted loop (see frameBudget.tsx).
         frameloop="never"
@@ -107,6 +123,7 @@ export function CameraCanvas({
         onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
       >
         <FrameBudget active={active} />
+        {selectionGlow && <ModelGlowTracker refs={glowRefs} />}
         <ComposeSceneInteractions composeLayerId={composeLayerId}>
           <SceneNodes
             omitKinds={['camera']}
@@ -121,6 +138,9 @@ export function CameraCanvas({
         <SafeEnvironment preset="city" environmentIntensity={envIntensity} />
         <CameraEffects forceNodeId={cameraNode.id} sceneId={sceneId} />
       </Canvas>
+      {selectionGlow && (
+        <ModelGlowTag refs={glowRefs} viewName={selectionGlow.viewName} />
+      )}
     </div>
   );
 }

@@ -285,7 +285,8 @@
     "noUrl": "no URL",
     "emptyTemplate": "empty template",
     "templateSyntaxError": "template syntax error",
-    "noFrameImage": "no frame image"
+    "noFrameImage": "no frame image",
+    "modelTag": "{{name}} · 3D in {{view}}"
   },
   "help": {
     "compose": "Learn about Compose: what it is, scenes, and how layers build your stream layout.",

@@ -285,7 +285,8 @@
     "noUrl": "keine URL",
     "emptyTemplate": "leere Vorlage",
     "templateSyntaxError": "Vorlagen-Syntaxfehler",
-    "noFrameImage": "kein Rahmenbild"
+    "noFrameImage": "kein Rahmenbild",
+    "modelTag": "{{name}} · 3D in {{view}}"
   },
   "help": {
     "compose": "Mehr zu Compose: was es ist, Szenen und wie Ebenen dein Stream-Layout aufbauen.",
