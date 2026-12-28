@@ -56,6 +56,10 @@ every object has (for example **Materials**) are remembered once for all
 objects; tree branches, material slots and bones each for themselves. A
 different browser or computer starts with its own.
 
+Floating windows (Help, Media, Connections, the assistant, the camera preview)
+open where you left them, and Help at the size you left it. If the screen got
+smaller, a window is moved back onto it.
+
 ## Renaming a project {#rename}
 
 On the start page, click a project's name on its card (or **Rename…**) and type
@@ -133,6 +137,11 @@ Click outside the picker or press Escape to close it.
 - **Esc** closes the window or menu on top, one at a time: a question asked
   inside Settings closes and Settings stays open. In a field you have just
   changed, **Esc** first puts the old value back.
+- **Floating windows** that stay open beside your work (Media, Connections,
+  the assistant, the camera preview) close with **Esc** only while you are
+  working in them — click into one first. Elsewhere **Esc** keeps its usual
+  job, such as clearing the layer selection in Compose. In the assistant's
+  attach mode, the first **Esc** only ends attach mode.
 - **Right-click menus** work with the keyboard too: the **arrow keys** move
   through the entries, **Enter** runs one, **→** opens a submenu and **←**
   closes it, **Esc** closes the menu. Where an entry has a key of its own

@@ -527,7 +527,7 @@
       "open": "Kameravorschau",
       "closeButton": "Kameravorschau schließen",
       "title": "Gelerntes Tracking: Kamera",
-      "close": "Schließen",
+      "help": "Was die Kameravorschau zeigt. Klicken für mehr.",
       "image": "Bild",
       "landmarks": "Landmarks",
       "nothing": "Wähle Bild, Landmarks oder beides.",

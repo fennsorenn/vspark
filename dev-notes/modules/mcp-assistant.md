@@ -608,7 +608,7 @@ New `WSMessageKind` values: `assistant_user_message`, `assistant_reset`,
 | File | Role |
 |------|------|
 | `store/assistantStore.ts` | Standalone Zustand store (mirrors `helpStore`'s self-contained pattern). Flat `entries` transcript (`user` / `assistant` / `tool` / `error`), plus `open`, `streaming`, and `available` (null until `/api/config` is probed). |
-| `components/editor/AssistantWindow.tsx` | Draggable floating chat window (mirrors `HelpWindow`), mounted in `Editor.tsx`. Renders the transcript + a tool-activity trace; probes `/api/config` **on mount** for availability (`available` ← `assistant.enabled && assistant.baseUrl`). |
+| `components/editor/AssistantWindow.tsx` | Draggable floating chat window (on the shared `components/FloatingWindow.tsx` shell; Escape closes it while focus is inside, the draft is kept in the store as `draft`), mounted in `Editor.tsx`. Renders the transcript + a tool-activity trace; probes `/api/config` **on mount** for availability (`available` ← `assistant.enabled && assistant.baseUrl`). |
 | `hooks/useWsSync.ts` | `sendAssistantMessage` / `sendAssistantReset` helpers + inbound `assistant_*` handlers that feed `assistantStore`. |
 | `components/editor/TopBar.tsx` | `🤖 Assistant` toggle (`AssistantToggle`, `vs-topbar-assistant`). |
 

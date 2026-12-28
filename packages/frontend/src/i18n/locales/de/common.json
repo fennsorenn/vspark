@@ -15,6 +15,13 @@
     "copied": "Kopiert",
     "copyFailed": "Kopieren fehlgeschlagen"
   },
+  "window": {
+    "close": "Schließen (Esc)",
+    "collapse": "Einklappen",
+    "expand": "Ausklappen",
+    "popOut": "In separatem Fenster öffnen",
+    "resize": "Zum Ändern der Größe ziehen"
+  },
   "connecting": "Verbindung zum vspark-Server wird hergestellt …",
   "staleTab": {
     "title": "Diese Seite ist veraltet",

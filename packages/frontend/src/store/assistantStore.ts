@@ -32,6 +32,9 @@ interface AssistantState {
   attachMode: boolean;
   /** Elements the user attached to the next message. */
   attachments: AssistantAttachment[];
+  /** The message being typed; kept here so closing the window (✕ or
+   *  Escape) doesn't lose it. */
+  draft: string;
 
   openAssistant: () => void;
   closeAssistant: () => void;
@@ -41,6 +44,7 @@ interface AssistantState {
   addAttachment: (a: AssistantAttachment) => void;
   removeAttachment: (id: string) => void;
   clearAttachments: () => void;
+  setDraft: (text: string) => void;
 
   pushUser: (text: string) => void;
   pushAssistantText: (text: string) => void;
@@ -60,6 +64,7 @@ export const useAssistantStore = create<AssistantState>((set) => ({
   available: null,
   attachMode: false,
   attachments: [],
+  draft: '',
 
   openAssistant: () => set({ open: true }),
   closeAssistant: () => set({ open: false, attachMode: false }),
@@ -75,6 +80,7 @@ export const useAssistantStore = create<AssistantState>((set) => ({
   removeAttachment: (id) =>
     set((s) => ({ attachments: s.attachments.filter((a) => a.id !== id) })),
   clearAttachments: () => set({ attachments: [] }),
+  setDraft: (text) => set({ draft: text }),
 
   pushUser: (text) =>
     set((s) => ({

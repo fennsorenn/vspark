@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAssistantStore } from '../../store/assistantStore';
 import {
   sendAssistantMessage,
   sendAssistantReset,
 } from '../../hooks/useWsSync';
-import { HelpButton } from '../../help/HelpButton';
+import { FloatingWindow } from '../FloatingWindow';
 
 /**
- * Floating chat window for the in-app Assistant. Mirrors HelpWindow's
- * draggable shell. Sends user turns to the backend agent over WS and renders
+ * Floating chat window for the in-app Assistant, on the shared
+ * FloatingWindow shell. Escape closes it while focus is inside it; in attach
+ * mode the first Escape only ends attach mode (AttachOverlay). Sends user turns to the backend agent over WS and renders
  * the streamed transcript (assistant text + tool-call activity).
  */
 export function AssistantWindow() {
@@ -28,9 +29,8 @@ export function AssistantWindow() {
   const removeAttachment = useAssistantStore((s) => s.removeAttachment);
   const clearAttachments = useAssistantStore((s) => s.clearAttachments);
 
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [placed, setPlaced] = useState(false);
-  const [input, setInput] = useState('');
+  const input = useAssistantStore((s) => s.draft);
+  const setInput = useAssistantStore((s) => s.setDraft);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // Probe once on mount whether an LLM endpoint is configured, so the whole AI
@@ -40,18 +40,12 @@ export function AssistantWindow() {
     fetch('/api/config')
       .then((r) => r.json())
       .then((j) =>
-        setAvailable(Boolean(j?.data?.assistant?.enabled && j?.data?.assistant?.baseUrl))
+        setAvailable(
+          Boolean(j?.data?.assistant?.enabled && j?.data?.assistant?.baseUrl)
+        )
       )
       .catch(() => setAvailable(false));
   }, [available, setAvailable]);
-
-  // Initial placement: bottom-right.
-  useEffect(() => {
-    if (open && !placed) {
-      setPos({ x: window.innerWidth - 440, y: 80 });
-      setPlaced(true);
-    }
-  }, [open, placed]);
 
   // Auto-scroll to the newest entry.
   useEffect(() => {
@@ -60,30 +54,11 @@ export function AssistantWindow() {
 
   if (!open) return null;
 
-  const startDrag = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const dx = e.clientX - pos.x;
-    const dy = e.clientY - pos.y;
-    const onMove = (ev: PointerEvent) =>
-      setPos({
-        x: Math.min(Math.max(0, ev.clientX - dx), window.innerWidth - 120),
-        y: Math.min(Math.max(0, ev.clientY - dy), window.innerHeight - 40),
-      });
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-  };
-
   const submit = () => {
     const text = input.trim();
     if (!text || streaming) return;
     const atts = attachments.length ? attachments : undefined;
-    pushUser(
-      atts ? `${text}\n📎 ${atts.map((a) => a.name).join(', ')}` : text
-    );
+    pushUser(atts ? `${text}\n📎 ${atts.map((a) => a.name).join(', ')}` : text);
     sendAssistantMessage(text, atts);
     setInput('');
     clearAttachments();
@@ -91,59 +66,36 @@ export function AssistantWindow() {
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        left: pos.x,
-        top: pos.y,
-        width: 420,
-        height: 520,
-        background: '#1b1b1b',
-        border: '1px solid #3a3a3a',
-        borderRadius: 8,
-        display: 'flex',
-        flexDirection: 'column',
-        zIndex: 9400,
-        boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
-      }}
-    >
-      {/* Header */}
-      <div
-        onPointerDown={startDrag}
-        style={{
-          cursor: 'move',
-          touchAction: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '6px 10px',
-          borderBottom: '1px solid #3a3a3a',
-          background: '#222',
-          borderTopLeftRadius: 8,
-          borderTopRightRadius: 8,
-        }}
-      >
-        <span style={{ fontSize: 13, color: '#60a5fa' }}>🤖 {t('title')}</span>
-        <div style={{ flex: 1 }} />
-        <HelpButton topic="assistant" anchor="how-to-use" tip={t('helpTip')} size={15} />
+    <FloatingWindow
+      id="assistant"
+      title={t('title')}
+      icon={<span style={{ fontSize: 13 }}>🤖</span>}
+      headerExtra={
         <button
-          className="vs-assistant-clear"
+          type="button"
+          className="ui-win-btn vs-assistant-clear"
           onClick={clear}
+          aria-label={t('clear')}
           title={t('clear')}
-          style={headerBtn}
         >
           ⟲
         </button>
-        <button
-          className="vs-assistant-close"
-          onClick={closeAssistant}
-          title={t('close')}
-          style={headerBtn}
-        >
-          ×
-        </button>
-      </div>
-
+      }
+      onClose={closeAssistant}
+      help={{ topic: 'assistant', anchor: 'how-to-use', tip: t('helpTip') }}
+      defaultPlace={(vw) => ({ x: vw - 440, y: 80 })}
+      width={420}
+      height={520}
+      zIndex={9400}
+      className="vs-assistant-window"
+      closeClassName="vs-assistant-close"
+      bodyStyle={{
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        background: '#1b1b1b',
+      }}
+    >
       {/* Transcript */}
       <div
         ref={listRef}
@@ -174,7 +126,10 @@ export function AssistantWindow() {
             );
           if (e.kind === 'error')
             return (
-              <div key={e.id} style={{ ...bubble, background: '#3a1a1a', color: '#f87171' }}>
+              <div
+                key={e.id}
+                style={{ ...bubble, background: '#3a1a1a', color: '#f87171' }}
+              >
                 {e.text}
               </div>
             );
@@ -187,9 +142,7 @@ export function AssistantWindow() {
           return (
             <div key={e.id} style={{ margin: '2px 0' }}>
               <div style={toolRow} title={e.toolName}>
-                <span
-                  style={{ color: e.ok === false ? '#f87171' : '#4ade80' }}
-                >
+                <span style={{ color: e.ok === false ? '#f87171' : '#4ade80' }}>
                   {e.ok === undefined ? '…' : e.ok ? '✓' : '✗'}
                 </span>
                 <span style={{ color: '#9aa', fontSize: 11 }}>
@@ -253,7 +206,11 @@ export function AssistantWindow() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {a.kind === 'asset' ? '🖼' : a.kind === 'scene_node' ? '🧊' : '🗂'}{' '}
+                {a.kind === 'asset'
+                  ? '🖼'
+                  : a.kind === 'scene_node'
+                    ? '🧊'
+                    : '🗂'}{' '}
                 {a.name}
               </span>
               <button
@@ -360,18 +317,10 @@ export function AssistantWindow() {
       >
         {t('resetConversation')}
       </button>
-    </div>
+    </FloatingWindow>
   );
 }
 
-const headerBtn: React.CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  color: '#aaa',
-  cursor: 'pointer',
-  fontSize: 14,
-  padding: '0 4px',
-};
 const bubble: React.CSSProperties = {
   borderRadius: 8,
   padding: '7px 10px',
