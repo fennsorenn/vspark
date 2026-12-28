@@ -16,6 +16,7 @@ import { FrameBudget } from '../frameBudget';
 import { SceneDefaultLights } from '../defaultLights';
 import {
   ModelGlow,
+  ModelGlowRing,
   ModelGlowTag,
   ModelGlowTracker,
   useModelGlowRefs,
@@ -138,6 +139,7 @@ export function CameraCanvas({
         <SafeEnvironment preset="city" environmentIntensity={envIntensity} />
         <CameraEffects forceNodeId={cameraNode.id} sceneId={sceneId} />
       </Canvas>
+      {selectionGlow && <ModelGlowRing refs={glowRefs} />}
       {selectionGlow && (
         <ModelGlowTag refs={glowRefs} viewName={selectionGlow.viewName} />
       )}

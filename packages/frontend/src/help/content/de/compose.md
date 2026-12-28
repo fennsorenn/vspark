@@ -360,10 +360,12 @@ das Ganze rückgängig.
 Klicke ein in einer **Kameraansicht**-Ebene gezeigtes 3D-Objekt an, um es
 auszuwählen, und bearbeite es direkt dort, ohne die Compose-Ansicht zu
 verlassen. Das ausgewählte Modell bekommt ein warmes oranges Leuchten hinter
-sich und darüber ein kleines Schild, zum Beispiel **Avatar · 3D in
-Kameraansicht**, egal wie du es ausgewählt hast (auf der Leinwand, im
-Bühnen-Baum oder anderswo). Leuchten und Schild gibt es nur im Editor; deine
-Zuschauer und OBS sehen sie nie.
+sich, einen dünnen orangen Rahmen und darüber ein kleines Schild, zum Beispiel
+**Avatar · 3D in Kameraansicht**, egal wie du es ausgewählt hast (auf der
+Leinwand, im Bühnen-Baum oder anderswo). Feste 3D-Kulissen um das Modell, etwa
+ein Raum oder ein Boden dahinter, können das Leuchten verdecken; Rahmen und
+Schild bleiben sichtbar. Das alles gibt es nur im Editor; deine Zuschauer und
+OBS sehen es nie.
 
 - **Ziehen** — bewegt es auf der zur Kamera zeigenden Ebene.
 - **Strg + Ziehen** — dreht es um seine eigenen Achsen: nach links/rechts ziehen

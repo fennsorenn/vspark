@@ -82,3 +82,61 @@ describe('visibleMeshBox', () => {
     );
   });
 });
+
+describe('visibleMeshBox on a skinned mesh', () => {
+  /** A unit cube skinned wholly to `hand`, a child of an unweighted root
+   *  bone at the origin. */
+  function rig() {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    geo.translate(0, 1, 0);
+    const n = geo.getAttribute('position').count;
+    geo.setAttribute(
+      'skinIndex',
+      new THREE.Uint16BufferAttribute(
+        new Array(n * 4).fill(0).map((_, i) => (i % 4 === 0 ? 1 : 0)),
+        4
+      )
+    );
+    geo.setAttribute(
+      'skinWeight',
+      new THREE.Float32BufferAttribute(
+        new Array(n * 4).fill(0).map((_, i) => (i % 4 === 0 ? 1 : 0)),
+        4
+      )
+    );
+    const root = new THREE.Bone();
+    const hand = new THREE.Bone();
+    hand.position.set(0, 1, 0);
+    root.add(hand);
+    const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial());
+    mesh.add(root);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new THREE.Skeleton([root, hand]));
+    const group = new THREE.Group();
+    group.add(mesh);
+    group.updateMatrixWorld(true);
+    return { group, mesh, hand };
+  }
+
+  it('follows the pose after the first measurement', () => {
+    const { group, mesh, hand } = rig();
+    const first = visibleMeshBox(group, new THREE.Box3());
+    expect(first.min.x).toBeCloseTo(-0.5, 5);
+    expect(first.max.x).toBeCloseTo(0.5, 5);
+    expect(first.min.y).toBeCloseTo(0.5, 5);
+    expect(first.max.y).toBeCloseTo(1.5, 5);
+
+    // Root motion: the bone moves, the mesh object doesn't.
+    hand.position.set(5, 3, 0);
+    group.updateMatrixWorld(true);
+    const moved = visibleMeshBox(group, new THREE.Box3());
+    expect(moved.min.x).toBeCloseTo(4.5, 5);
+    expect(moved.max.x).toBeCloseTo(5.5, 5);
+    expect(moved.min.y).toBeCloseTo(2.5, 5);
+    expect(moved.max.y).toBeCloseTo(3.5, 5);
+    // The unweighted root bone at the origin doesn't stretch the box.
+    expect(moved.containsPoint(new THREE.Vector3(0, 0, 0))).toBe(false);
+    // Raycasting's box on the mesh is left alone.
+    expect(mesh.boundingBox).toBeNull();
+  });
+});
