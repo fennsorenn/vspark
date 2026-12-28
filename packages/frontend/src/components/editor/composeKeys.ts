@@ -14,7 +14,7 @@ import { commitLayerPatch, previewLayerFields } from '../../mesh/layerWrites';
 import { meshBatch } from '../../mesh/peer';
 import { topmostIds } from '../../store/listSelection';
 import { isTypingTarget } from '../../lib/keys';
-import { overlayOpen } from '../../hooks/useEscapeKey';
+import { inEscapeScope, overlayOpen } from '../../hooks/useEscapeKey';
 import {
   movedLayerPosition,
   type ComposeFrame,
@@ -35,6 +35,8 @@ const ARROWS: Record<string, [number, number]> = {
 function keyBelongsElsewhere(e: KeyboardEvent): boolean {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return true;
   if (isTypingTarget(e.target) || overlayOpen()) return true;
+  // Focus inside a floating window: Escape closes it, arrows stay with it.
+  if (inEscapeScope(e.target)) return true;
   const el = e.target as HTMLElement | null;
   // Menus, list boxes and the logic graph canvas use the arrows themselves.
   return !!el?.closest?.('[role="menu"], [role="listbox"], .react-flow');
