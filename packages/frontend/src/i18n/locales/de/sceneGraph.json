@@ -34,7 +34,7 @@
     "confirmDelete": "Szene „{{name}}“ und alle Knoten löschen? Rückgängig (Strg+Z) holt alles zurück.",
     "failCreate": "Szene konnte nicht erstellt werden",
     "failDelete": "Szene konnte nicht gelöscht werden",
-    "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie. Rückgängig holt sie zurück, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
+    "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie. Rückgängig holt sie zurück, und du kannst sie unter „Mit dir geteilt“ im Fenster Mehrspieler wieder hinzufügen.",
     "removeMounted": "Entfernen",
     "nameLabel": "Szenenname",
     "renameHint": "Zum Umbenennen klicken (oder F2)"

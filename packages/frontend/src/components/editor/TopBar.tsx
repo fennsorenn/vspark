@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Mic, Settings, Volume2, VolumeX } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import {
+  Bot,
+  ExternalLink,
+  Mic,
+  Pencil,
+  Redo2,
+  Settings,
+  Undo2,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useEditorStore } from '../../store/editorStore';
+import { useEditorStore, type LeftDockTab } from '../../store/editorStore';
 import { useConnectionsStore } from '../../store/connectionsStore';
 import { api } from '../../api/client';
 import { useConnectionsSeed } from '../../hooks/useConnectionsSeed';
@@ -10,8 +22,10 @@ import { MediaInputWindow } from '../MediaInputWindow';
 import { LearnedPreviewWindow } from '../LearnedPreviewWindow';
 import { ConnectionsWindow } from '../ConnectionsWindow';
 import { SettingsWindow, usePluginBadge } from './SettingsWindow';
-import { LanguageSwitcher } from '../LanguageSwitcher';
-import { HelpButton } from '../../help/HelpButton';
+import { EditableName } from '../EditableName';
+import { MenuButton } from '../MenuButton';
+import type { ContextMenuItem } from '../ContextMenu';
+import { useHelpStore } from '../../help/helpStore';
 import { useAssistantStore } from '../../store/assistantStore';
 import {
   meshUndo,
@@ -19,6 +33,8 @@ import {
   onMeshUndoChange,
   getMeshUndoStatus,
 } from '../../mesh/peer';
+import { updateProject, useProjectDoc } from '../../mesh/projects';
+import { useServerLink } from '../../mesh/serverLink';
 
 /** Track the tab peer's undo/redo availability for button enablement. */
 function useMeshUndoStatus() {
@@ -27,23 +43,35 @@ function useMeshUndoStatus() {
   return status;
 }
 
-const undoBtnStyle = (enabled: boolean): React.CSSProperties => ({
+const undoBtnStyle = (enabled: boolean): CSSProperties => ({
   background: 'none',
   border: 'none',
   color: enabled ? '#ccc' : '#555',
   cursor: enabled ? 'pointer' : 'default',
-  fontSize: 16,
-  lineHeight: 1,
-  padding: '2px 4px',
+  lineHeight: 0,
+  padding: '4px 5px',
+  borderRadius: 4,
 });
+
+/** The plain top-bar button look (Settings, Sound, Media, …). */
+const barBtn: CSSProperties = {
+  background: '#2a2a2a',
+  border: '1px solid #3a3a3a',
+  color: '#ccc',
+  borderRadius: 5,
+  padding: '3px 10px',
+  cursor: 'pointer',
+  fontSize: 12,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 5,
+};
 
 export function TopBar() {
   const navigate = useNavigate();
   const { t } = useTranslation('topbar');
   const { canUndo, canRedo } = useMeshUndoStatus();
-  const { projectId, projectName, updateAvailable, setUpdateAvailable } =
-    useEditorStore();
-  const [connected, setConnected] = useState(false);
+  const { projectId, updateAvailable, setUpdateAvailable } = useEditorStore();
   // Store-driven open flags so the assistant can open these via a ui_action;
   // the *mounted* flags stay local (lazy-mount, keep alive while hidden).
   const mediaOpen = useEditorStore((s) => s.mediaModalOpen);
@@ -72,16 +100,6 @@ export function TopBar() {
   const pluginBadge = usePluginBadge();
 
   useEffect(() => {
-    const ws = new WebSocket(
-      `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`
-    );
-    ws.onopen = () => setConnected(true);
-    ws.onclose = () => setConnected(false);
-    ws.onerror = () => setConnected(false);
-    return () => ws.close();
-  }, []);
-
-  useEffect(() => {
     void api
       .getUpdateStatus()
       .then((s) => {
@@ -96,7 +114,9 @@ export function TopBar() {
       .catch(() => {});
   }, []);
 
-  const barStyle: React.CSSProperties = {
+  const mpConnected = mpConnectedIds.length > 0;
+
+  const barStyle: CSSProperties = {
     height: 48,
     background: '#1a1a1a',
     borderBottom: '1px solid #2a2a2a',
@@ -132,9 +152,7 @@ export function TopBar() {
           ← vspark
         </button>
         <span style={{ color: '#444' }}>|</span>
-        <span style={{ color: '#e0e0e0', fontWeight: 500 }}>
-          {projectName || t('loading')}
-        </span>
+        <ProjectName projectId={projectId} />
 
         {/* Undo / redo (mesh-native, this tab's actions) */}
         <span style={{ color: '#444' }}>|</span>
@@ -147,7 +165,7 @@ export function TopBar() {
             title={t('undo.title')}
             aria-label={t('undo.label')}
           >
-            ↶
+            <Undo2 size={16} aria-hidden />
           </button>
           <button
             className="vs-topbar-redo"
@@ -157,82 +175,94 @@ export function TopBar() {
             title={t('redo.title')}
             aria-label={t('redo.label')}
           >
-            ↷
+            <Redo2 size={16} aria-hidden />
           </button>
-          <HelpButton topic="scene" anchor="undo" tip={t('undo.help')} />
         </div>
 
         {/* Spacer */}
         <div style={{ flex: 1 }} />
 
-        {/* Right - Media input + WS status */}
+        {/* Right: Sound | Media | Multiplayer | server | Update | Settings |
+            Assistant | ? */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <AudioPreviewToggle />
-          <button
-            className="vs-topbar-media"
-            style={{
-              background: mediaOpen ? '#1a3a2a' : '#2a2a2a',
-              border: `1px solid ${mediaOpen ? '#4ade80' : '#3a3a3a'}`,
-              color: mediaOpen ? '#4ade80' : '#ccc',
-              borderRadius: 5,
-              padding: '3px 10px',
-              cursor: 'pointer',
-              fontSize: 12,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-            }}
-            onClick={() => {
-              setMediaOpen(!mediaOpen);
-              setMediaMounted(true);
-            }}
-            title={t('media.title')}
-          >
-            <Mic size={14} />
-            {t('media.label')}
-          </button>
+          {/* Media: a split button, the right half opens it in a new tab. */}
+          <div style={{ display: 'flex' }}>
+            <button
+              className="vs-topbar-media"
+              style={{
+                ...barBtn,
+                background: mediaOpen ? '#1a3a2a' : '#2a2a2a',
+                border: `1px solid ${mediaOpen ? '#4ade80' : '#3a3a3a'}`,
+                color: mediaOpen ? '#4ade80' : '#ccc',
+                borderRadius: '5px 0 0 5px',
+              }}
+              onClick={() => {
+                setMediaOpen(!mediaOpen);
+                setMediaMounted(true);
+              }}
+              title={t('media.title')}
+            >
+              <Mic size={14} aria-hidden />
+              {t('media.label')}
+            </button>
+            <button
+              className="vs-topbar-media-newtab"
+              style={{
+                ...barBtn,
+                borderLeft: 'none',
+                borderRadius: '0 5px 5px 0',
+                padding: '3px 7px',
+              }}
+              onClick={() =>
+                projectId && window.open(`/media-input/${projectId}`, '_blank')
+              }
+              title={t('media.openNewTab')}
+              aria-label={t('media.openNewTab')}
+            >
+              <ExternalLink size={13} aria-hidden />
+            </button>
+          </div>
           <button
             className="vs-topbar-connections"
+            aria-pressed={connectionsOpen}
             style={{
+              ...barBtn,
               position: 'relative',
-              background: connectionsOpen ? '#1a2a3a' : '#2a2a2a',
-              border: `1px solid ${connectionsOpen ? '#60a5fa' : '#3a3a3a'}`,
+              // Open: blue fill; someone connected: green border (and a
+              // green fill while closed). Both: green border, blue fill.
+              background: connectionsOpen
+                ? '#1a2a3a'
+                : mpConnected
+                  ? '#16261c'
+                  : '#2a2a2a',
+              border: `1px solid ${
+                mpConnected
+                  ? '#2f6b4a'
+                  : connectionsOpen
+                    ? '#60a5fa'
+                    : '#3a3a3a'
+              }`,
               color: connectionsOpen ? '#60a5fa' : '#ccc',
-              borderRadius: 5,
-              padding: '3px 10px',
-              cursor: 'pointer',
-              fontSize: 12,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
             }}
             onClick={() => {
               setConnectionsOpen(!connectionsOpen);
               setConnectionsMounted(true);
             }}
             title={
-              mpConnectedIds.length > 0
+              mpConnected
                 ? mpConnectedIds
                     .map((id) => mpNameById[id] || id.slice(0, 8))
                     .join('\n')
                 : t('connections.none')
             }
           >
-            {/* chain icon tinted by connection status: green = ≥1 connected */}
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke={mpConnectedIds.length > 0 ? '#4ade80' : '#888'}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            {/* people icon tinted by connection status: green = ≥1 connected */}
+            <Users
+              size={14}
+              color={mpConnected ? '#4ade80' : '#888'}
               aria-hidden
-            >
-              <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
-              <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
-            </svg>
+            />
             {t('connections.label')}
             {mpIncoming.length > 0 && (
               <span
@@ -257,35 +287,7 @@ export function TopBar() {
               </span>
             )}
           </button>
-          <button
-            className="vs-topbar-media-newtab"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#555',
-              cursor: 'pointer',
-              fontSize: 11,
-              padding: 0,
-            }}
-            onClick={() =>
-              projectId && window.open(`/media-input/${projectId}`, '_blank')
-            }
-            title={t('media.openNewTab')}
-          >
-            ↗
-          </button>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              color: connected ? '#4ade80' : '#f87171',
-            }}
-          >
-            <span style={{ fontSize: 10 }}>{connected ? '●' : '○'}</span>
-            {connected ? t('status.connected') : t('status.disconnected')}
-          </div>
+          <ServerStatus />
           {updateAvailable && (
             <button
               className="vs-topbar-update-available"
@@ -307,22 +309,10 @@ export function TopBar() {
           <button
             className="vs-topbar-settings"
             onClick={() => openSettings()}
-            style={{
-              background: '#2a2a2a',
-              border: '1px solid #3a3a3a',
-              color: '#ccc',
-              borderRadius: 5,
-              padding: '3px 10px',
-              cursor: 'pointer',
-              fontSize: 12,
-              position: 'relative',
-            }}
+            style={{ ...barBtn, position: 'relative' }}
             title={t('settings.buttonTitle')}
           >
-            <Settings
-              size={13}
-              style={{ verticalAlign: '-2px', marginRight: 5 }}
-            />
+            <Settings size={13} aria-hidden />
             {t('settings.label')}
             {pluginBadge && (
               <span
@@ -340,8 +330,7 @@ export function TopBar() {
             )}
           </button>
           <AssistantToggle />
-          <LanguageSwitcher compact />
-          <HelpButton topic="overview" tip={t('help.tip')} size={18} />
+          <HelpMenu />
         </div>
       </div>
       {mediaMounted && <MediaInputWindow visible={mediaOpen} />}
@@ -379,9 +368,13 @@ function AssistantToggle() {
         padding: '3px 10px',
         cursor: 'pointer',
         fontSize: 12,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
       }}
     >
-      🤖 {t('label')}
+      <Bot size={14} aria-hidden />
+      {t('label')}
     </button>
   );
 }
@@ -415,5 +408,191 @@ function AudioPreviewToggle() {
       {on ? <Volume2 size={14} /> : <VolumeX size={14} />}
       {on ? t('audio.labelOn') : t('audio.labelOff')}
     </button>
+  );
+}
+
+/** The open project's name, from its document; click it to rename it in
+ *  place (Enter keeps the new name, Esc leaves it as it was). */
+function ProjectName({ projectId }: { projectId: string | null }) {
+  const { t } = useTranslation('topbar');
+  const name = useProjectDoc(projectId)?.name;
+  const [editing, setEditing] = useState(false);
+  if (editing && projectId && name != null)
+    return (
+      <span style={{ width: 220 }}>
+        <EditableName
+          value={name}
+          editing
+          onCommit={(next) => updateProject(projectId, { name: next })}
+          onDone={() => setEditing(false)}
+          ariaLabel={t('project.nameField')}
+          inputClassName="vs-topbar-project-name-input"
+          style={{ fontSize: 13, fontWeight: 500 }}
+        />
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className="vs-topbar-project-name"
+      disabled={name == null}
+      onClick={() => setEditing(true)}
+      aria-label={name != null ? t('project.rename', { name }) : undefined}
+      title={t('project.renameTip')}
+      style={{
+        background: 'none',
+        border: '1px solid transparent',
+        borderRadius: 5,
+        color: '#e0e0e0',
+        fontWeight: 500,
+        fontSize: 13,
+        padding: '3px 6px',
+        margin: '0 -6px',
+        cursor: name != null ? 'pointer' : 'default',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        maxWidth: 260,
+      }}
+    >
+      <span
+        style={{
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {name ?? t('loading')}
+      </span>
+      {name != null && <Pencil size={12} color="#8a8a8a" aria-hidden />}
+    </button>
+  );
+}
+
+/** Whether the editor has its link to the vspark server (the mesh link,
+ *  which reconnects by itself). */
+function ServerStatus() {
+  const { t } = useTranslation('topbar');
+  const link = useServerLink();
+  if (link === 'online')
+    return (
+      <span
+        title={t('server.onlineTip')}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 12,
+          color: '#9a9a9a',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: '50%',
+            background: '#4ade80',
+          }}
+        />
+        {t('server.online')}
+      </span>
+    );
+  return (
+    <span
+      role="status"
+      title={
+        link === 'refused' ? t('server.refusedTip') : t('server.offlineTip')
+      }
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        fontSize: 12,
+        color: '#f87171',
+        padding: '2px 8px',
+        border: '1px solid #5a2a2a',
+        borderRadius: 5,
+        background: '#2a1414',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <span
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: '50%',
+          border: '1.5px solid #f87171',
+          boxSizing: 'border-box',
+        }}
+      />
+      {link === 'refused' ? t('server.refused') : t('server.offline')}
+    </span>
+  );
+}
+
+/** Help topic of each left dock tab, for "Help for this screen". */
+const SCREEN_HELP: Record<LeftDockTab, string> = {
+  scene: 'scene',
+  compose: 'compose',
+  graphs: 'logic',
+  actions: 'actions',
+};
+
+/** The top-right "?": a menu of help pages. */
+function HelpMenu() {
+  const { t } = useTranslation('topbar');
+  const openHelp = useHelpStore((s) => s.openHelp);
+  const items = (): ContextMenuItem[] => [
+    {
+      kind: 'item',
+      label: t('help.screen'),
+      className: 'vs-topbar-help-screen',
+      onClick: () => openHelp(SCREEN_HELP[useEditorStore.getState().leftTab]),
+    },
+    {
+      kind: 'item',
+      label: t('help.start'),
+      className: 'vs-topbar-help-start',
+      onClick: () => openHelp('overview', 'first-session'),
+    },
+    {
+      kind: 'item',
+      label: t('help.keyboard'),
+      className: 'vs-topbar-help-keyboard',
+      onClick: () => openHelp('overview', 'keyboard'),
+    },
+    {
+      kind: 'item',
+      label: t('undo.help'),
+      className: 'vs-topbar-help-undo',
+      onClick: () => openHelp('scene', 'undo'),
+    },
+    {
+      kind: 'item',
+      label: t('help.all'),
+      className: 'vs-topbar-help-all',
+      onClick: () => window.open('/docs', '_blank'),
+    },
+  ];
+  return (
+    <MenuButton
+      items={items}
+      label={t('help.menu')}
+      className="vs-topbar-help"
+      menuClassName="vs-topbar-help-menu"
+      minWidth={210}
+      style={{
+        ...barBtn,
+        width: 28,
+        height: 24,
+        padding: 0,
+        justifyContent: 'center',
+        fontSize: 13,
+        fontWeight: 600,
+      }}
+    >
+      ?
+    </MenuButton>
   );
 }

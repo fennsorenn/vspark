@@ -126,6 +126,7 @@ export type RuntimeOverrideMap = Record<string, RuntimeOverrideValue>;
 export type LeftDockTab = 'scene' | 'compose' | 'graphs' | 'actions';
 /** Tabs of the Settings window (top bar → settings). */
 export type SettingsTab =
+  | 'general'
   | 'video'
   | 'audio'
   | 'accounts'

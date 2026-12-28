@@ -1,6 +1,6 @@
 {
   "window": {
-    "title": "Connections"
+    "title": "Multiplayer"
   },
   "disabled": "Multiplayer is turned off on this server.",
   "status": {
@@ -62,7 +62,7 @@
   },
   "pairing": {
     "title": "Connect this browser",
-    "message": "This browser is not on the computer running vspark. Enter the 6-digit device code shown in vspark's console window, or under Connections on that computer.",
+    "message": "This browser is not on the computer running vspark. Enter the 6-digit device code shown in vspark's console window, or in the Multiplayer window on that computer.",
     "confirm": "Connect"
   },
   "pairingPeer": {

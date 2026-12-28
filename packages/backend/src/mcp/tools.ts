@@ -1407,7 +1407,8 @@ export function buildToolSpecs(): ToolSpec[] {
         'are not on air), "audio" (Settings window, Audio tab: which page plays the project’s sound), ' +
         '"accounts" (Settings window, Accounts tab: Twitch/StreamElements accounts — where the user ' +
         'connects an account via OAuth, which you cannot do yourself), "media" (mic/camera input ' +
-        'window), "connections" (multiplayer/peer connections), "update" (Settings window, Updates ' +
+        'window), "connections" (the Multiplayer window: pair and connect with other servers), ' +
+        '"update" (Settings window, Updates ' +
         'tab), or "plugins" (Settings window, Plugins tab: install / manage plugins — installing is ' +
         'the user’s decision). `open` true/false (default true).',
       inputShape: {

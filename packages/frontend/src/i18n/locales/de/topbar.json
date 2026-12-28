@@ -1,18 +1,27 @@
 {
   "loading": "Wird geladen…",
+  "project": {
+    "rename": "Projekt „{{name}}“ umbenennen",
+    "renameTip": "Klicken, um das Projekt umzubenennen",
+    "nameField": "Projektname"
+  },
   "media": {
-    "label": "Medien",
+    "label": "Medien · Mikrofon, Kamera",
     "title": "Medieneingänge (Mikrofon / Kamera)",
     "openNewTab": "Medieneingang in neuem Tab öffnen"
   },
   "connections": {
-    "label": "Verbindungen",
-    "title": "Mehrspieler-Verbindungen (mit anderen Servern koppeln & verbinden)",
+    "label": "Mehrspieler",
+    "title": "Mehrspieler: mit anderen Servern koppeln und verbinden",
     "none": "Keine aktiven Verbindungen"
   },
-  "status": {
-    "connected": "Verbunden",
-    "disconnected": "Getrennt"
+  "server": {
+    "online": "Server online",
+    "onlineTip": "Der Editor ist mit dem vspark-Server verbunden. Er verbindet sich von selbst neu.",
+    "offline": "Server offline · verbinde neu…",
+    "offlineTip": "Der Editor hat die Verbindung zum vspark-Server verloren. Er versucht weiter, sich neu zu verbinden.",
+    "refused": "Server offline",
+    "refusedTip": "Der vspark-Server läuft in einer anderen Version als diese Seite. Lade die Seite neu."
   },
   "undo": {
     "label": "Rückgängig",
@@ -28,7 +37,11 @@
     "availableTitle": "Ein Update ist verfügbar"
   },
   "help": {
-    "tip": "Hilfe & Dokumentation öffnen"
+    "menu": "Hilfe",
+    "screen": "Hilfe zu dieser Ansicht",
+    "start": "Erste Schritte",
+    "keyboard": "Tastatur und Maus",
+    "all": "Alle Hilfeseiten"
   },
   "plugins": {
     "badge": "Plugin-Updates oder ein Neustart warten"
@@ -41,12 +54,14 @@
   },
   "settings": {
     "label": "Einstellungen",
-    "buttonTitle": "Einstellungen: Video, Audio, Konten, Updates, Plugins",
+    "buttonTitle": "Einstellungen: Allgemein, Video, Audio, Konten, Updates, Plugins",
     "title": "Einstellungen",
     "close": "Einstellungen schließen",
     "busy": "Ein Update wird heruntergeladen und nach dem Download installiert: Warte bis dahin",
+    "busyPill": "Update läuft · Esc und Klick daneben sind aus",
     "help": "Was die Einstellungs-Tabs enthalten",
     "tab": {
+      "general": "Allgemein",
       "video": "Video",
       "audio": "Audio",
       "accounts": "Konten",
@@ -56,6 +71,11 @@
     "badge": {
       "updates": "Ein Update ist verfügbar",
       "plugins": "Plugin-Updates oder ein Neustart warten"
+    },
+    "general": {
+      "language": "Sprache",
+      "languageHelp": "Die Sprache ändern",
+      "languageHint": "English oder Deutsch. Von der oberen Leiste des Editors hierher verschoben; die Startseite hat ihre eigene Auswahl."
     }
   }
 }

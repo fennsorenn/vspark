@@ -1,16 +1,19 @@
 /**
- * The Settings window: one window with Accounts / Updates / Plugins tabs,
+ * The Settings window: one window with General / Video / Audio / Accounts /
+ * Updates / Plugins tabs,
  * opened from the top bar, by `openAccounts` and by the assistant's
  * `open_window` action.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
-import { renderWithProviders, userEvent } from './helpers/render';
+import { i18n, renderWithProviders, userEvent } from './helpers/render';
 import { useEditorStore } from '../src/store/editorStore';
 
 // The panels talk to the backend; only the window's frame is under test here.
 vi.mock('../src/components/editor/AccountsPanel', () => ({
   AccountsPanel: () => <div>accounts-panel</div>,
+  sectionStyle: {},
+  sectionHeaderStyle: {},
 }));
 vi.mock('../src/components/editor/UpdatesPanel', () => ({
   UpdatesPanel: ({ onBusyChange }: { onBusyChange?: (b: boolean) => void }) => (
@@ -47,6 +50,34 @@ describe('Settings window', () => {
     unmount();
     act(() => useEditorStore.getState().openSettings());
     expect(useEditorStore.getState().settingsTab).toBe('plugins');
+  });
+
+  it('opens on Accounts; General comes first and holds the language', async () => {
+    act(() => useEditorStore.getState().openSettings());
+    const { container } = renderWithProviders(<SettingsWindow />);
+    expect(screen.getByText('accounts-panel')).toBeTruthy();
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(tabs[0]).toBe('General');
+    await userEvent.click(screen.getByRole('tab', { name: 'General' }));
+    const select = container.querySelector(
+      'select.vs-settings-language'
+    ) as HTMLSelectElement;
+    expect(screen.getByLabelText('Language')).toBe(select);
+    await userEvent.selectOptions(select, 'de');
+    expect(i18n.language).toBe('de');
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+  });
+
+  it('shows the Updating pill while an update downloads', async () => {
+    act(() => useEditorStore.getState().openSettings('updates'));
+    renderWithProviders(<SettingsWindow />);
+    expect(screen.queryByText(/^Updating/)).toBeNull();
+    await userEvent.click(screen.getByText('updates-panel')); // busy
+    expect(
+      screen.getByText('Updating · Esc and outside click are off')
+    ).toBeTruthy();
   });
 
   it('marks the Updates tab when an update is offered', () => {

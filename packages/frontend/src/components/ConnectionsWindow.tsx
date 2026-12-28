@@ -12,7 +12,7 @@
  */
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Clapperboard, Package, Link2, X } from 'lucide-react';
+import { Clapperboard, Package, Users, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { useEditorStore } from '../store/editorStore';
 import { HelpButton } from '../help/HelpButton';
@@ -635,7 +635,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
     <FloatingWindow
       id="connections"
       title={t('window.title')}
-      icon={<Link2 size={14} style={{ flexShrink: 0 }} />}
+      icon={<Users size={14} style={{ flexShrink: 0 }} />}
       // Until the plain status line (B4) replaces it, the rendezvous dot
       // stays in the title bar.
       headerExtra={

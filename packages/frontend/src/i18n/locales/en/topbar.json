@@ -1,18 +1,27 @@
 {
   "loading": "Loading…",
+  "project": {
+    "rename": "Rename project “{{name}}”",
+    "renameTip": "Click to rename the project",
+    "nameField": "Project name"
+  },
   "media": {
-    "label": "Media",
+    "label": "Media · mic, camera",
     "title": "Media Inputs (mic / camera)",
     "openNewTab": "Open Media Input in new tab"
   },
   "connections": {
-    "label": "Connections",
-    "title": "Multiplayer connections (pair & connect with other servers)",
+    "label": "Multiplayer",
+    "title": "Multiplayer: pair and connect with other servers",
     "none": "No active connections"
   },
-  "status": {
-    "connected": "Connected",
-    "disconnected": "Disconnected"
+  "server": {
+    "online": "Server online",
+    "onlineTip": "The editor is connected to the vspark server. It reconnects by itself.",
+    "offline": "Server offline · reconnecting…",
+    "offlineTip": "The editor lost the vspark server. It keeps trying to reconnect.",
+    "refused": "Server offline",
+    "refusedTip": "The vspark server runs another version than this page. Reload the page."
   },
   "undo": {
     "label": "Undo",
@@ -28,7 +37,11 @@
     "availableTitle": "An update is available"
   },
   "help": {
-    "tip": "Open help & documentation"
+    "menu": "Help",
+    "screen": "Help for this screen",
+    "start": "Getting started",
+    "keyboard": "Keyboard and mouse",
+    "all": "All help pages"
   },
   "plugins": {
     "badge": "Plugin updates or a restart are waiting"
@@ -41,12 +54,14 @@
   },
   "settings": {
     "label": "Settings",
-    "buttonTitle": "Settings: video, audio, accounts, updates, plugins",
+    "buttonTitle": "Settings: general, video, audio, accounts, updates, plugins",
     "title": "Settings",
     "close": "Close settings",
     "busy": "An update is downloading and installs when it is done: wait until then",
+    "busyPill": "Updating · Esc and outside click are off",
     "help": "What the settings tabs hold",
     "tab": {
+      "general": "General",
       "video": "Video",
       "audio": "Audio",
       "accounts": "Accounts",
@@ -56,6 +71,11 @@
     "badge": {
       "updates": "An update is available",
       "plugins": "Plugin updates or a restart are waiting"
+    },
+    "general": {
+      "language": "Language",
+      "languageHelp": "Changing the language",
+      "languageHint": "English or Deutsch. Moved here from the editor top bar; the start page keeps its own picker."
     }
   }
 }
