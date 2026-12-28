@@ -8,6 +8,10 @@
  * the reply carries its reference; the reply grants the tab access to it.
  * Import: the request carries the tab's reference; we fetch it into our store
  * (streamed to disk) and read it from there.
+ * Duplicate: the whole project (data, asset files and logins — the copy stays
+ * on this machine) is exported to a temp file and imported from it, so the
+ * file never goes through the tab. The copy arrives switched off, like an
+ * import, so it doesn't compete with the original for ports and accounts.
  */
 import { open } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
@@ -23,6 +27,7 @@ import {
   exportProject,
   importArchive,
 } from '../projectArchive/archive.js';
+import { getDb } from '../db/index.js';
 
 export const PROJECT_ARCHIVE_RTYPE = 'project_archive';
 /** An export stays fetchable this long. */
@@ -103,7 +108,49 @@ export async function runCommand(
     );
     return { ok: true, ...res };
   }
+  if (cmd?.action === 'duplicate') return duplicate(cmd.projectId, cmd.name);
   return { ok: false, error: 'failed', message: 'unknown action' };
+}
+
+async function duplicate(
+  projectId: string,
+  name: string | undefined
+): Promise<ProjectArchiveReply> {
+  const out = await exportProject(projectId, {
+    data: true,
+    assets: true,
+    secrets: true,
+  });
+  try {
+    const fh = await open(out.path, 'r');
+    try {
+      const res = await importArchive(
+        {
+          size: out.size,
+          read: async (offset, length) => {
+            const buf = new Uint8Array(length);
+            const { bytesRead } = await fh.read(buf, 0, length, offset);
+            return buf.subarray(0, bytesRead);
+          },
+        },
+        { projectName: name?.trim() || defaultCopyName(projectId) }
+      );
+      return { ok: true, ...res };
+    } finally {
+      await fh.close();
+    }
+  } finally {
+    rmSync(out.path, { force: true });
+  }
+}
+
+/** "<name> (copy)", for a request that names no copy (the tab sends its own,
+ *  localized). The export above has already refused a missing project. */
+function defaultCopyName(projectId: string): string {
+  const row = getDb()
+    .prepare('SELECT name FROM projects WHERE id = ?')
+    .get(projectId) as { name: string } | undefined;
+  return `${row?.name ?? ''} (copy)`;
 }
 
 function failure(e: unknown): ProjectArchiveReply {

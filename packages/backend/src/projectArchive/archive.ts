@@ -269,14 +269,19 @@ export interface ArchiveSource {
 
 export async function importArchive(
   src: ArchiveSource,
-  opts: { targetProjectId?: string } = {}
+  opts: {
+    targetProjectId?: string;
+    /** A project file: the new project's name (a duplicate's "… (copy)")
+     *  instead of the one in the file. */
+    projectName?: string;
+  } = {}
 ): Promise<ImportResult> {
   const staging = join(UPLOADS_DIR, `.import-${randomUUID()}`);
   mkdirSync(staging, { recursive: true });
   try {
     const { manifest, data, files } = await unpack(src, staging);
     if (manifest.contents.data && data)
-      return importProject(manifest, data, files, staging);
+      return importProject(manifest, data, files, staging, opts.projectName);
     return importAssetPack(manifest, files, staging, opts.targetProjectId);
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -370,7 +375,8 @@ function importProject(
   manifest: ArchiveManifest,
   data: { tables: Rows },
   files: string[],
-  staging: string
+  staging: string,
+  projectName?: string
 ): ImportResult {
   const db = getDb();
   // Only tables this install knows, only rows that are objects.
@@ -416,6 +422,11 @@ function importProject(
 
   let rows = remapRows(tables, map);
   if (pathRewrites.size) rows = rewritePaths(rows, pathRewrites);
+  if (projectName)
+    rows.projects = [
+      { ...rows.projects[0], name: projectName },
+      ...rows.projects.slice(1),
+    ];
   // Connection state of the install that wrote the file does not carry over,
   // and the project arrives switched off. Applied whether or not the row has
   // the column (a file from before a migration lacks it); the insert below
