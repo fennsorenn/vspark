@@ -778,16 +778,30 @@ result swatch (`vs-look-var-result`, title = hex), the adjust button
 (`vs-look-var-adjust`) and Σ to go back (keeps the shown colour as a plain value). A
 full-width line under it holds the formula field (`vs-look-var-formula`, also
 `vs-look-var-<key>`), the error (`vs-look-var-error`, text from
-`looks:formula.error.<code>`) and the adjust panel (`vs-color-adjust`, with `-base`,
-`-lightness`, `-saturation`, `-hue`, `-opacity`, `-mix`, `-mix-amount`, `-reset`,
-`-cancel`, `-apply`; previews live via `onPreview`; `HelpButton` → `looks#derived-colours`).
+`looks:formula.error.<code>`) and the "waiting for" hint. Adjust (and Σ on a plain colour)
+opens `FormulaWindow.tsx` (B21, LOOKS-10; plan decision 3): a shared `FloatingWindow`
+(`vs-color-formula-window`, ✕ `vs-color-formula-close`, ? → `looks#derived-colours`)
+portaled to `document.body`, holding `vs-color-adjust` with before/after swatches
+(`-before`, `-after`, `-hex`; "after" is the draft computed over the scope with
+`computeColor`), the editable formula (`-formula`, error `-error`; typing re-reads the
+sliders with `readAdjust`), `-base` (+ `-base-swatch`), `-lightness`, `-saturation`, `-hue`,
+`-opacity`, `-mix`, `-mix-amount`, `-reset`, `-cancel`, `-apply`. It previews live via
+`onPreview`; Cancel / ✕ / Escape (focus inside) preview the value captured at open and
+close; when the window unmounts without Apply/Cancel after previewing (its row went away)
+the row restores that value too (`onAbandon`). A module-level slot keeps one formula window
+open at a time (opening another cancels the first). Σ back to plain while it is open keeps
+the previewed colour, as before. The row's formula line stays editable while the window
+is open.
 `LookVarsEditor` builds the scope list (the level's colour values, the edited one
 excluded) and lays colour rows out through the field's `layout` (value line + full-width
 line). `ThemeEditor` uses `resolveThemeVars`.
 
 **i18n / help.** `looks.json` `formula.*` (en/de); help `looks.md`
 `### Colours from other colours {#derived-colours}` (en) / `### Farben aus anderen Farben`
-(de).
+(de). The "How restyling works" diagram is `looks.md#restyling` (B21, LOOKS-11), checked
+against `lookColourSetId` / `themeColourSetId` / `resolveColourSet`; the theme editor
+links to it (`vs-theme-restyling-help`, `editor.restyling`) — **Decided (user, plan
+decision 52):** a link only, the diagram lives in the help.
 
 **Tests.** `shared/test/colorFormula.test.ts` (absolute colours against browser values,
 relative + calc, color-mix, contrast-color, readable, var / fallback / loops / errors,
