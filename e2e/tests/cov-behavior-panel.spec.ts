@@ -101,7 +101,18 @@ test('behavior panel: Delete on the tree row still removes the behavior', async 
   await expect(page.getByText('DelAvatar', { exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await page.locator('button[title="Show components"]').first().click();
+  // Open the section under the node: the ⚙ toggle (shown on hover once the
+  // one-line tree rows land, a plain button before).
+  {
+    const nodeRow = page.locator('.vs-node-row').first();
+    await nodeRow.hover();
+    await page
+      .locator(
+        '.vs-node-row .vs-node-components-toggle, button[title="Show components"]'
+      )
+      .first()
+      .click();
+  }
   const row = page.locator('.vs-behavior-row').first();
   await row.click();
   await expect(page.locator('.vs-behavior-enabled')).toBeVisible();
