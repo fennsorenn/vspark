@@ -42,8 +42,8 @@ async function listNodeClips(
 // ---------------------------------------------------------------------------
 // 1. vs-merged-add — the scene tree's shared add menu ("New clip")
 //
-// vs-clip-add still exists, but only on the compose tree, where ClipsSection
-// renders with its own footer; under a scene node the section renders flat and
+// vs-clip-add still exists, but only in a compose layer's Properties, where
+// ClipsSection renders with its own footer; under a scene node the section renders flat and
 // the merged "+ Add…" menu owns creation.
 // ---------------------------------------------------------------------------
 test('cov-trackclip: the add menu creates a clip and persists it via REST', async ({
