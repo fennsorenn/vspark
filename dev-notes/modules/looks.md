@@ -953,7 +953,23 @@ preset deserialize finds them by hash. Migration `062_theme_files` adds
   theme's looks are listed one row per kind, labelled with the kind name like the
   built-in rows — see [Looks dock rows](#looks-dock-rows)),
   `LookEditorPanel` (shown in place of the Properties panel while
-  `editorStore.lookEditing` is set).
+  `editorStore.lookEditing` is set). As built (UX bundle B19):
+  `lookEditing` is `{ origin, trail }` — `origin` is the element whose
+  `LookSection` "Edit look" opened it (`compose_layer` / `scene_node`, null from
+  the dock), `trail` the themes / looks opened since, current last
+  (`currentLookEntry`). Store actions: `editLook(sel, origin?)` (new trail /
+  close), `pushLookEdit` ("Edit ›", `EditLink.tsx`; an entry already on the
+  trail truncates back to it), `replaceLookEdit` (Duplicate), `lookEditBack`
+  (← ; closes from the first entry), `lookEditTo`. The trail header's element
+  crumb closes the editor and reselects the origin if the selection moved.
+  Escape closes it through `useEscapeKey`, enabled only while focus is inside
+  the panel (the panel takes focus when its opener unmounted); in a text field
+  Escape first moves focus to the panel. Sections are `FoldSection`s; the theme
+  editor splits standard colours (`COLOR_SLOTS` order, 9 shown, rest folded)
+  from own values, passing the full list as `LookVarsEditor`'s `scopeFrom` so
+  formulas still see every colour. `ThemeDefaults.tsx` exports `ThemeColours`
+  (the theme's default and fallback sets, its own section) and folds Layers /
+  Frames / Widgets groups.
 - Frame layers: `components/editor/composeFrame.ts` — see
   [compose.md](compose.md#frame-layer).
 - Frames on elements: `components/editor/elementFrame.ts` +
