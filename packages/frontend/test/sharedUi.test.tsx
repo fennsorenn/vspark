@@ -123,6 +123,25 @@ describe('FoldHeader', () => {
     );
     expect(screen.getByText('body')).toBeTruthy();
   });
+
+  it('shows the summary only while closed; group is the lighter variant', () => {
+    render(
+      <FoldSection
+        fold="sum"
+        title="Code"
+        summary="CSS · template"
+        variant="group"
+        className="vs-test-fold"
+      >
+        <p>body</p>
+      </FoldSection>
+    );
+    const btn = screen.getByRole('button', { name: /Code/ });
+    expect(btn.textContent).toContain('CSS · template');
+    expect(btn.closest('.ui-fold')!.classList).toContain('ui-fold-group');
+    fireEvent.click(btn);
+    expect(btn.textContent).not.toContain('CSS · template');
+  });
 });
 
 describe('MenuButton', () => {
