@@ -301,7 +301,13 @@
     "fewerExpressions": "Weniger anzeigen",
     "showMorphList": "Liste anzeigen",
     "hideMorphList": "Liste ausblenden",
-    "advancedHeader": "Erweitert"
+    "advancedHeader": "Erweitert",
+    "modelDrop": "Modell hier ablegen — aus dem Tab „Modelle“ oder von deinem Computer",
+    "modelDropHover": "Loslassen, um dieses Modell zu verwenden",
+    "modelDropUploading": "{{file}} wird hochgeladen…",
+    "modelDropOpenTab": "Tab „Modelle“ öffnen",
+    "modelDropNotModel": "Das ist keine Modelldatei. Lege eine .vrm-, .glb- oder .gltf-Datei ab.",
+    "modelDropFailed": "{{file}} konnte nicht hochgeladen werden"
   },
   "eyeRange": {
     "header": "Blick",
@@ -425,7 +431,18 @@
     "shaderToonTip": "MToon: Toon-/Anime-Schattierung",
     "shaderPbr": "Realistisch",
     "shaderPbrTip": "PBR: physikalisch basiert, reagiert auf die Lichter der Szene",
-    "shaderApbr": "Erweitert"
+    "shaderApbr": "Erweitert",
+    "groupSurface": "Oberfläche",
+    "groupGlow": "Leuchten",
+    "groupToon": "Toon-Schattierung",
+    "groupRim": "Randlicht",
+    "groupOutline": "Kontur",
+    "groupReflections": "Reflexionen",
+    "editButton": "Materialien bearbeiten…",
+    "openSlot": "{{name}} im Materialien-Fenster bearbeiten",
+    "windowTitle": "Materialien — {{name}}",
+    "windowTitleMany_one": "Materialien — {{count}} Avatar",
+    "windowTitleMany_other": "Materialien — {{count}} Avatare"
   },
   "calibration": {
     "header": "Kalibrierung",
@@ -987,7 +1004,8 @@
     "tracking": "Wie getrackte Bewegung gefiltert und gemischt wird",
     "blendTransition": "Wie schnell der Avatar zwischen Animation und Tracking überblendet",
     "behaviorKind": "Hilfe zu diesem Verhalten ({{kind}})",
-    "behaviorsList": "Was Verhalten sind und wie du die Einstellungen eines Verhaltens öffnest"
+    "behaviorsList": "Was Verhalten sind und wie du die Einstellungen eines Verhaltens öffnest",
+    "materialsWindow": "Das Materialien-Fenster: alle Materialien dieses Avatars mit allen Einstellungen"
   },
   "behaviorGraph": {
     "title": "Graph",

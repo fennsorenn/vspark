@@ -10,6 +10,11 @@ data drive it in real time.
 Add an avatar node to your scene, then pick a `.vrm` file to load into it. The
 file is stored with your project, so it loads again automatically next time.
 
+While the avatar has no model, its **Model** section shows a drop area: drag a
+model card from the **Models** tab onto it, or drop a `.vrm` file from your
+computer, which is uploaded to the project first. **Open the Models tab**
+next to it takes you to your uploaded models.
+
 A freshly loaded avatar stands in a neutral rest pose. It only starts moving
 once a [behavior](topic:behaviors) feeds it motion — for example webcam
 tracking or a VMC connection.
@@ -29,7 +34,8 @@ panel remembers which ones you keep open:
   [tracking mix](#tracking-mix).
 - **Face** — the [default expression](#expressions) and the model's morph
   targets.
-- **Materials** — the look of each [material](#materials).
+- **Materials** — the list of the model's [materials](#materials);
+  **Edit materials…** opens the Materials window.
 - **Advanced** — [forearm twist](#twist) and a debug view of the FBX
   animation model, shown only in your own editor.
 - **Behaviors** — the [behaviors](topic:behaviors#settings) on the avatar,
@@ -215,7 +221,9 @@ the model can use one of a few styles:
   physical look.
 
 You can switch styles per material and reset back to how the model was authored
-at any time.
+at any time. The Properties panel lists the materials with their style; the
+settings themselves are in the
+[Materials window](topic:materials#window), opened with **Edit materials…**.
 
 ## Calibration {#calibration}
 

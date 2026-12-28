@@ -301,7 +301,13 @@
     "fewerExpressions": "Show fewer",
     "showMorphList": "Show list",
     "hideMorphList": "Hide list",
-    "advancedHeader": "Advanced"
+    "advancedHeader": "Advanced",
+    "modelDrop": "Drop a model here — from the Models tab or from your computer",
+    "modelDropHover": "Drop to use this model",
+    "modelDropUploading": "Uploading {{file}}…",
+    "modelDropOpenTab": "Open the Models tab",
+    "modelDropNotModel": "That is not a model file. Drop a .vrm, .glb or .gltf file.",
+    "modelDropFailed": "Could not upload {{file}}"
   },
   "eyeRange": {
     "header": "Gaze",
@@ -425,7 +431,18 @@
     "shaderToonTip": "MToon: toon/anime shading",
     "shaderPbr": "Realistic",
     "shaderPbrTip": "PBR: physically based, responds to scene lights",
-    "shaderApbr": "Advanced"
+    "shaderApbr": "Advanced",
+    "groupSurface": "Surface",
+    "groupGlow": "Glow",
+    "groupToon": "Toon shading",
+    "groupRim": "Rim",
+    "groupOutline": "Outline",
+    "groupReflections": "Reflections",
+    "editButton": "Edit materials…",
+    "openSlot": "Edit {{name}} in the Materials window",
+    "windowTitle": "Materials — {{name}}",
+    "windowTitleMany_one": "Materials — {{count}} avatar",
+    "windowTitleMany_other": "Materials — {{count}} avatars"
   },
   "calibration": {
     "header": "Calibration",
@@ -987,7 +1004,8 @@
     "tracking": "How tracked movement is filtered and mixed",
     "blendTransition": "How fast the avatar blends between animation and tracking",
     "behaviorKind": "Help for this behavior ({{kind}})",
-    "behaviorsList": "What behaviors are, and how to open a behavior's settings"
+    "behaviorsList": "What behaviors are, and how to open a behavior's settings",
+    "materialsWindow": "The Materials window: every material of this avatar with all its settings"
   },
   "behaviorGraph": {
     "title": "Graph",
