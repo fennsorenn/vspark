@@ -183,9 +183,14 @@ test('pair, connect, share, disconnect and unpair from the window', async ({
   // A second click on Share… closes its menu.
   await share.click();
   await expect(tabA.locator('.vs-connections-share-menu')).toBeHidden();
+  // The count is every share on server A (earlier specs in this run leave
+  // theirs), so compare it with A's own list.
+  const sharesOnA = (
+    await data<unknown[]>(await A.get('/api/connections/shares'))
+  ).length;
   await expect(
     winA.locator('.vs-connections-section-shared-by-you')
-  ).toContainText('(1)', { timeout: 15_000 });
+  ).toContainText(`(${sharesOnA})`, { timeout: 15_000 });
 
   // B disconnects, then unpairs (✕, then "Unpair?").
   await winB.locator('.vs-contact-disconnect').click();
