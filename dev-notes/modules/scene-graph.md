@@ -247,6 +247,8 @@ the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
 
 ### Node row controls
 
+**Row layout** (`bugfix/ux-b-layout-fixes`, 2026-12-29; `SceneGraph.tsx`, `ComposeTree.tsx`, `sceneGraph.css`). A row's buttons sit in `.sg-actions`. `.sg-reveal` buttons that are not `.sg-on` are visually hidden while the row is idle (1 px, `clip-path`, still focusable) and take no room. On hover, focus-within or selection the `.sg-actions` group is `position: absolute` at the row's right end, on the row's background (`#141414`, or `#1a3a6a` when selected) with a fade shadow, so the name keeps its width and does not move. On hover the group can cover the end of a long name (camera rows have 5 buttons). **Decided:** user chose (2026-12-29) that hover-only tree row buttons float over the row end rather than reserving room. The Stage row's name has class `.sg-name` (`flex-shrink: 0`, `max-width: 100%`) and the bone note `.sg-bone-note` has `flex-shrink: 100`, so the note gives way before the name. The same layout is used by the Compose tree (see [compose.md](compose.md)). e2e: `cov-tree-row-room.spec.ts` (uses `sidewaysOverflow` / `isTruncated` from `e2e/fixtures/layout.ts`).
+
 - **Visibility toggle** (eye icon) → `PUT /scene-nodes/:id` with `{ hidden: !current }`
 - **Camera preview** (✦, camera nodes only) → `setPreviewEffectsCamera(nodeId)` — enables post-processing in the viewport for this camera
 - **Viewer link** (↗, camera nodes only) → opens `/viewer/:projectId/:nodeId` in a new tab

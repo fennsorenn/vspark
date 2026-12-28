@@ -486,7 +486,8 @@ text and frame layers are wrapped too (`LayerView`); children are wrapped in
   `config.colours.vars` per slot through `LookVarsEditor`.
 - `ColourSetEditor.tsx` — the look editor for kind `colours`: mode buttons explicit /
   harmonic / dynamic (`vs-colour-set-mode-*`, the dynamic one and tooltips added in
-  ada05583); explicit colour rows; harmonic / dynamic: in dynamic mode only, the Follow
+  ada05583; they and the help button wrap in their own flex-wrap container,
+  `bugfix/ux-b-layout-fixes`); explicit colour rows; harmonic / dynamic: in dynamic mode only, the Follow
   select (`vs-colour-set-source`, see [below](#dynamic-sets-and-plugin-picture-sources-as-built))
   and the fallback select; harmony select, `HueWheel` (click sets the hue; read-only while a source drives it), hue /
   spread sliders, intensity preset buttons + light / dark toggle, lightness / strength
