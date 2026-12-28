@@ -45,7 +45,7 @@ Text the backend creates is named by the frontend where it can be: Home sends `s
 
 ### Language switcher — `components/LanguageSwitcher.tsx`
 
-An EN/DE toggle button rendered in both `TopBar` and the `Home` page header.
+A language `<select>` (English / Deutsch) rendered in the `Home` page header, the `DocsPage` header and the editor's Settings › General tab (`GeneralPanel.tsx`, handle `vs-settings-language`). Its tooltip stays the bilingual "Language / Sprache". The editor top bar no longer has one (UX B3, plan decision MAIN-7).
 
 ### Component usage convention
 
@@ -133,6 +133,9 @@ carried the original copy; this table is the durable source of truth.)
 | Look (a reusable design of an element kind, themes plan) | Design (*Eigenes* when custom code) |
 | Image look (properties section of an image layer) | Bilddesign |
 | Theme (a project's set of looks) | Theme |
+| Multiplayer (the window and its top-bar button; formerly "Connections") | Mehrspieler |
+
+**Decided (user, 2026-12-28, UX plan decision 13):** the window that pairs and connects with other servers, and its top-bar button, are called *Multiplayer* / *Mehrspieler* everywhere (UI text and help); "Connections" is no longer a UI name for it. Code identifiers (`ConnectionsWindow`, `connections.json`, `vs-topbar-connections`, the assistant's `ui_open_window` value `connections`) keep the old name. "OBS Connections" in Settings › Accounts is a different thing and keeps its name. *Mehrspieler* is the German term decision 13 gave as its example (`dev-notes/plans/ux-layout-b-bundles.md`).
 
 **Decided (user):** a composite is a *Widget* in German (neuter: *das Widget*, *eines Widgets*) — the term German streamers know from alert/chat widgets, chosen over the literal *Baugruppe*. The other three composite rows (Teil, Auflösen, Benannter Auslöser) were chosen by Claude on `feature/composites` and are not yet confirmed by the user.
 
@@ -186,7 +189,7 @@ Help pages and hints name tabs by the label the UI shows in that locale
 | Left dock | Stage / Compose / Logic / Actions | Bühne / Komposition / Logik / Aktionen |
 | Bottom dock | Create / Models / Animations / Images / Videos / Audio | Erstellen / Modelle / Animationen / Bilder / Videos / Audio |
 | Bottom dock | Behaviors / Effects / Timeline / Presets / Looks | Verhalten / Effekte / Timeline / Vorlagen / Designs |
-| Settings window | Video / Audio / Accounts / Updates / Plugins | Video / Audio / Konten / Updates / Plugins |
+| Settings window | General / Video / Audio / Accounts / Updates / Plugins | Allgemein / Video / Audio / Konten / Updates / Plugins |
 
 Avatar and Behaviors are not tabs of their own: they are worked on inside
 Stage. The track clip editor is the **Timeline** tab, not "Clips".
@@ -256,7 +259,7 @@ Available anchors per topic:
 
 | Topic | Anchors |
 |-------|---------|
-| `overview` | `overview`, `pieces`, `first-session`, `editor-audio`, `language`, `active`, `export-import`, `colours` (the colour picker, `ColorPicker.tsx`), `settings`, `updates` |
+| `overview` | `overview`, `pieces`, `first-session`, `editor-audio`, `server` (the top bar's server status), `language`, `remembered`, `rename`, `active`, `export-import`, `colours` (the colour picker, `ColorPicker.tsx`), `keyboard` ("Keyboard and mouse", the top-bar help menu's target), `settings`, `updates` |
 | `avatar` | `loading`, `animation`, `expressions`, `materials`, `calibration` |
 | `scene` | `nodes`, `hierarchy`, `cameras`, `lights`, `compose` |
 | `behaviors` | `behaviors`, `graph`, `vmc`, `ifacialmocap`, `ifacialmocap-firewall`, `eye-range`, `tracking`, `arm-solve`, `learned`, `lipsync`, `breathing`, `stylized`, `expression-limits`, `devices`, `api` |
