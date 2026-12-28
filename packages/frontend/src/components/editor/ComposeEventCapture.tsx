@@ -14,8 +14,11 @@ import {
 import {
   composeViewportRect,
   composeStageScale,
+  clientPointInLayerFrame,
+  hoverLayerAt,
   layersAtClientPoint,
   layerParentFrame,
+  layerShownNow,
   selectionMovableAt,
 } from './composeHitTest';
 import type { ComposeFrame } from './composeLayerInteractions';
@@ -31,6 +34,9 @@ const DRAG_THRESHOLD_PX = 3;
 interface ComposeEventCaptureProps {
   /** The viewport container. The capture div fills its bounds. */
   viewportRef: RefObject<HTMLDivElement>;
+  /** The layer under the pointer while no button is pressed (null when none,
+   *  or while dragging), for the hover outline. */
+  onHover?: (layerId: string | null) => void;
 }
 
 /** A single full-viewport invisible div that captures every pointer and wheel
@@ -51,9 +57,16 @@ interface ComposeEventCaptureProps {
  *  below the selection chrome (which has its own precise handles for resize/
  *  rotate). The chrome's drag body is no longer needed for moves — drags from
  *  the capture overlay handle that. */
-export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
+export function ComposeEventCapture({
+  viewportRef,
+  onHover,
+}: ComposeEventCaptureProps) {
   const { t } = useTranslation('compose');
   const captureRef = useRef<HTMLDivElement>(null);
+  const onHoverRef = useRef(onHover);
+  onHoverRef.current = onHover;
+  // 'move' over the selected layer's body, where a drag moves it.
+  const [cursor, setCursor] = useState<'default' | 'move'>('default');
   // Arrow nudges the selected layers, Escape clears the selection.
   useComposeKeys(parentFrameFor);
   // Or, with several layers selected and one of them under the cursor, the
@@ -101,9 +114,46 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
     const el = captureRef.current;
     if (!el) return;
 
+    // Hover: the layer a click would pick gets an outline, and the cursor
+    // says 'move' over the selected layer. Hit-tested once per frame.
+    let hoverFrame = 0;
+    let lastHover: string | null = null;
+    let lastCursor: 'default' | 'move' = 'default';
+    const setHover = (id: string | null, cur: 'default' | 'move') => {
+      if (id !== lastHover) {
+        lastHover = id;
+        onHoverRef.current?.(id);
+      }
+      if (cur !== lastCursor) {
+        lastCursor = cur;
+        setCursor(cur);
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.buttons !== 0) {
+        cancelAnimationFrame(hoverFrame);
+        hoverFrame = 0;
+        setHover(null, lastCursor);
+        return;
+      }
+      const { clientX, clientY } = e;
+      if (hoverFrame) cancelAnimationFrame(hoverFrame);
+      hoverFrame = requestAnimationFrame(() => {
+        hoverFrame = 0;
+        const h = hoverAt(clientX, clientY);
+        setHover(h.layerId, h.cursor);
+      });
+    };
+    const onPointerLeave = () => {
+      cancelAnimationFrame(hoverFrame);
+      hoverFrame = 0;
+      setHover(null, 'default');
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      setHover(null, lastCursor);
       const start = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
       let dragging = false;
 
@@ -132,6 +182,8 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
     };
 
     const onWheel = (ev: WheelEvent) => {
+      // Alt+wheel zooms the canvas (ComposeView).
+      if (ev.altKey) return;
       const store = useEditorStore.getState();
       if (!store.selectedNodeId) return;
       // Don't dolly through a camera_view whose 3D interaction is locked.
@@ -152,10 +204,16 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
     };
 
     el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerleave', onPointerLeave);
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => {
+      cancelAnimationFrame(hoverFrame);
       el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerleave', onPointerLeave);
       el.removeEventListener('wheel', onWheel);
+      if (lastHover) onHoverRef.current?.(null);
     };
   }, [viewportRef]);
 
@@ -169,7 +227,7 @@ export function ComposeEventCapture({ viewportRef }: ComposeEventCaptureProps) {
           inset: 0,
           zIndex: 50,
           background: 'transparent',
-          cursor: 'default',
+          cursor,
         }}
       />
       {ctxMenu && (
@@ -310,6 +368,32 @@ function startDragOnCurrentTarget(x: number, y: number, pointerId: number) {
   } else if (s2.selectedNodeId) {
     composeSceneStartDrag(s2.selectedNodeId, x, y, pointerId);
   }
+}
+
+/** What the pointer at (x, y) hovers: the layer a click would pick, and the
+ *  cursor — 'move' over the body of the selected layer (shown and not
+ *  locked), where a drag moves it. */
+function hoverAt(
+  x: number,
+  y: number
+): { layerId: string | null; cursor: 'default' | 'move' } {
+  const rect = composeViewportRect.current?.();
+  if (!rect) return { layerId: null, cursor: 'default' };
+  const store = useEditorStore.getState();
+  const all = composeLayersNow();
+  const layers = all.filter(
+    (l) => l.rootComposeSceneId === store.activeComposeSceneId
+  );
+  const layerId = hoverLayerAt(rect, layers, x, y);
+  const selId = store.selectedComposeLayerId;
+  const sel = selId ? layers.find((l) => l.id === selId) : undefined;
+  const byId = new Map(all.map((l) => [l.id, l] as const));
+  const overSelected =
+    !!sel &&
+    sel.config.locked !== true &&
+    layerShownNow(sel, byId) &&
+    clientPointInLayerFrame(rect, layers, sel.id, x, y);
+  return { layerId, cursor: overSelected ? 'move' : 'default' };
 }
 
 /** {@link selectionMovableAt} for the live viewport. */
