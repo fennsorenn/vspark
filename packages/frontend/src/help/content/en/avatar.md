@@ -14,6 +14,29 @@ A freshly loaded avatar stands in a neutral rest pose. It only starts moving
 once a [behavior](topic:behaviors) feeds it motion — for example webcam
 tracking or a VMC connection.
 
+## The avatar's settings {#settings}
+
+Select the avatar to see its settings in the Properties panel, next to its
+kind icon, its name and a **?** that opens this page. They are grouped into
+sections; click a section's title to fold it away or open it again, and the
+panel remembers which ones you keep open:
+
+- **Model** — the `.vrm` file, with its path below.
+- **Animation** — the idle and base animations, and under **Switching** the
+  blend transition and **Idle after** (see [Animation](#animation)).
+- **Transform** — position, rotation, scale, opacity and shadows.
+- **Tracking** — the [motion filter](#motion-filter) and the
+  [tracking mix](#tracking-mix).
+- **Face** — the [default expression](#expressions) and the model's morph
+  targets.
+- **Materials** — the look of each [material](#materials).
+- **Advanced** — [forearm twist](#twist) and a debug view of the FBX
+  animation model, shown only in your own editor.
+- **Behaviors** — the [behaviors](topic:behaviors#settings) on the avatar,
+  each with **Settings ›** to open its settings. Shown once the avatar has one.
+
+Model, Transform, Materials and Behaviors start open, the others closed.
+
 ## Animation {#animation}
 
 Animation is movement applied to the avatar's skeleton over time. It comes from
@@ -29,7 +52,8 @@ else is driving the avatar. It is timed against a shared clock, so every viewer
 — including collaborators — sees it at the same point in the loop.
 
 When both are active, vspark blends them so the transition looks smooth rather
-than snapping. The blend time is adjustable per avatar.
+than snapping. The blend time is adjustable per avatar: **Blend transition** in
+the **Switching** group of the Animation section, in seconds.
 
 Tracking is rarely perfect: the signal can freeze for a moment, or a few packets
 can go missing, without the connection actually dropping. **Idle after** sets how
@@ -42,6 +66,17 @@ camera tracking) shares the one setting.
 
 > Tip: if your avatar looks frozen, check that a motion-capture behavior is
 > attached and connected — see [Behaviors](topic:behaviors).
+
+## Tracking {#tracking}
+
+The avatar's **Tracking** section decides what happens to the movement your
+tracking behaviors send. It has two groups:
+
+- **Motion filter** — how the avatar moves between tracking updates: gliding,
+  calming jitter or adding spring. See [Motion filter](#motion-filter).
+- **Tracking mix** — how strongly each source (the animation and each
+  tracking behavior) moves each part of the avatar. See
+  [Tracking mix](#tracking-mix).
 
 ## Motion filter {#motion-filter}
 
@@ -63,8 +98,8 @@ Choose a **preset**:
   for a livelier feel.
 - **Custom**: your own values.
 
-Under **Advanced** you can tune the four dials yourself (changing one switches
-the preset to Custom):
+Under **Smoothing, speed, damping, response** you can tune the four dials
+yourself (changing one switches the preset to Custom):
 
 - **Smoothing**: 0 only glides between updates; higher values calm jitter more
   while you're still.
@@ -165,6 +200,10 @@ or vowel mouth shapes. They are driven separately from body motion:
 - **Face tracking** copies your real expressions from the webcam.
 - **Default expression** lets you set a resting face the avatar holds when
   nothing else is overriding it.
+
+The default expression is in the avatar's **Face** section, once the model has
+loaded. It shows the first five expressions; click **… more** for the rest.
+Below it, **Show list** opens the names of the model's morph targets.
 
 ## Materials {#materials}
 
