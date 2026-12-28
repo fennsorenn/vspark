@@ -610,13 +610,13 @@ New `WSMessageKind` values: `assistant_user_message`, `assistant_reset`,
 | `store/assistantStore.ts` | Standalone Zustand store (mirrors `helpStore`'s self-contained pattern). Flat `entries` transcript (`user` / `assistant` / `tool` / `error`), plus `open`, `streaming`, and `available` (null until `/api/config` is probed). |
 | `components/editor/AssistantWindow.tsx` | Draggable floating chat window (on the shared `components/FloatingWindow.tsx` shell; Escape closes it while focus is inside, the draft is kept in the store as `draft`), mounted in `Editor.tsx`. Renders the transcript + a tool-activity trace; probes `/api/config` **on mount** for availability (`available` ← `assistant.enabled && assistant.baseUrl`). |
 | `hooks/useWsSync.ts` | `sendAssistantMessage` / `sendAssistantReset` helpers + inbound `assistant_*` handlers that feed `assistantStore`. |
-| `components/editor/TopBar.tsx` | `🤖 Assistant` toggle (`AssistantToggle`, `vs-topbar-assistant`). |
+| `components/editor/TopBar.tsx` | Assistant toggle with the lucide `Bot` icon (`AssistantToggle`, `vs-topbar-assistant`). |
 
 **The whole AI surface stays hidden until an LLM endpoint is configured.**
 `AssistantWindow` probes `/api/config` once on mount (not on first open), and
 `AssistantToggle` renders nothing unless `available === true` (i.e.
 `assistant.enabled && assistant.baseUrl`). With no endpoint set,
-`resolveAssistantConfig()` reports `enabled: false`, so the 🤖 button is absent
+`resolveAssistantConfig()` reports `enabled: false`, so the Assistant button is absent
 entirely rather than disabled.
 
 i18n: new `assistant` namespace (en + de). Help: new `assistant.md` page (en +

@@ -528,6 +528,14 @@ TopBar checks update status on mount (`GET /api/update-status`). When an update 
 
 TopBar also hosts the editor sound switch (`AudioPreviewToggle`, "Sound on / Sound off", `vs-topbar-audio-preview`), which flips the session-only `editorAudioPreviewEnabled` store flag; see [media.md](media.md#audibility-gate).
 
+Layout, left to right: `← vspark` (`vs-topbar-home`), the project name, undo/redo (`vs-topbar-undo` / `vs-topbar-redo`, mesh-native), then on the right Sound | Media | Multiplayer | server status | Update | Settings | Assistant | `?`.
+
+- **Project name** (`ProjectName`): read from the project document (`useProjectDoc`). Clicking it (`vs-topbar-project-name`) renames it in place through `EditableName` (`vs-topbar-project-name-input`; Enter commits via `updateProject`, Esc cancels).
+- **Media** is a split button: the left half (`vs-topbar-media`) toggles the floating `MediaInputWindow` (store flag `mediaModalOpen`), the right half (`vs-topbar-media-newtab`) opens `/media-input/:projectId` in a new tab.
+- **Multiplayer** (`vs-topbar-connections`, label "Multiplayer", formerly "Connections") toggles `ConnectionsWindow`; the people icon turns green while at least one peer is connected, a red counter shows incoming requests.
+- **Server status** (`ServerStatus`) reads `useServerLink()` from [`mesh/serverLink.ts`](../../packages/frontend/src/mesh/serverLink.ts), which watches the tab mesh peer's link to its server through the peer's status observers: `online` (green dot), `offline` (red pill; the transport reconnects by itself) or `refused` (the server refused the link because the versions differ). TopBar opens no WebSocket of its own for this; the earlier TopBar `/ws` socket was replaced by the mesh link.
+- **Help** (`HelpMenu`, `vs-topbar-help`, menu `vs-topbar-help-menu`) is a `MenuButton` with five entries: help for the current left-dock tab (`vs-topbar-help-screen`), getting started (`vs-topbar-help-start`), keyboard shortcuts (`vs-topbar-help-keyboard`), undo help (`vs-topbar-help-undo`) and all help pages in a new `/docs` tab (`vs-topbar-help-all`).
+
 ## Settings window — `components/editor/SettingsWindow.tsx`
 
 One modal window with tabs, mounted once in the editor (`vs-settings-window`; tabs `vs-settings-tab-<video|audio|accounts|updates|plugins>`; close `vs-settings-close`). Each tab renders a frameless panel — the content of the former separate windows moved in unchanged:
@@ -730,7 +738,7 @@ Visual graph editor. Renders `SignalNodeCard` components connected by bezier edg
 
 ## AI Assistant window — `components/editor/AssistantWindow.tsx`
 
-A draggable floating chat window (mirrors `HelpWindow`), mounted in `Editor.tsx` and toggled from the TopBar `🤖 Assistant` button (`vs-topbar-assistant`). It renders the conversation transcript plus a tool-activity trace, and probes `/api/config` on mount to learn whether an assistant LLM endpoint is configured (`available`).
+A draggable floating chat window (mirrors `HelpWindow`), mounted in `Editor.tsx` and toggled from the TopBar Assistant button (lucide `Bot` icon) (`vs-topbar-assistant`). It renders the conversation transcript plus a tool-activity trace, and probes `/api/config` on mount to learn whether an assistant LLM endpoint is configured (`available`).
 
 State lives in a **standalone** `store/assistantStore.ts` (Zustand, mirroring `helpStore`'s self-contained pattern), not the main editor store. The transcript is a flat `entries` list of `user` / `assistant` / `tool` / `error` items; `tool` entries are created on call and patched in place when the result arrives. `useWsSync` gains `sendAssistantMessage` / `sendAssistantReset` helpers and inbound `assistant_text` / `assistant_tool_call` / `assistant_tool_result` / `assistant_error` / `assistant_done` handlers that feed the store. New `vs-` handles: `vs-assistant-input/-send/-close/-clear/-reset`. The agent itself runs server-side — see [mcp-assistant.md](mcp-assistant.md).
 
