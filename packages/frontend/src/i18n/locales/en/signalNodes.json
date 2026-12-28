@@ -426,5 +426,9 @@
     "random": {
       "fire": "Picked"
     }
+  },
+  "patterns": {
+    "cycleOut": "Output {{n}}",
+    "regexGroup": "Group {{n}}"
   }
 }

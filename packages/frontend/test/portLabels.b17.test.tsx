@@ -13,6 +13,7 @@ import { cleanup, i18n, renderWithProviders, screen } from './helpers/render';
 import {
   portLabel,
   settingLabel,
+  PORT_PATTERN_KEYS,
   type LabelKind,
   type LabelT,
 } from '../src/components/editor/signal/portLabel';
@@ -23,7 +24,7 @@ import {
 import { GraphWireProperties } from '../src/components/editor/signal/GraphWireProperties';
 import { useEditorStore } from '../src/store/editorStore';
 
-const t = ((keys: string[], opts: { defaultValue: string }) =>
+const t = ((keys: string[], opts: { defaultValue: string; n?: number }) =>
   i18n.t(keys, { ns: 'signalNodes', ...opts })) as LabelT;
 
 const port = (name: string, typeTag = 'String', transport = 'value') =>
@@ -103,6 +104,45 @@ describe('portLabel / settingLabel', () => {
     };
     expect(portLabel(t, regex, 'target_user', 'output')).toBe('target_user');
     expect(portLabel(t, regex, 'groups', 'output')).toBe('Parts');
+  });
+
+  it('names ports a kind adds from a fixed pattern', async () => {
+    const cycle: LabelKind = { kind: 'cycle' };
+    expect(portLabel(t, cycle, 'out0', 'output')).toBe('Output 1');
+    expect(portLabel(t, cycle, 'out2', 'output')).toBe('Output 3');
+    expect(portLabel(t, cycle, 'in', 'input')).toBe('Input');
+    // Unnamed regex groups get the pattern name, with or without the catalog.
+    const regex: LabelKind = {
+      kind: 'regex',
+      inputPorts: [port('text'), port('pattern'), port('flags')],
+      outputPorts: [port('matched', 'Bool'), port('groups', 'Any')],
+    };
+    expect(portLabel(t, regex, 'group1', 'output')).toBe('Group 1');
+    expect(portLabel(t, { kind: 'regex' }, 'group2', 'output')).toBe('Group 2');
+    await i18n.changeLanguage('de');
+    expect(portLabel(t, cycle, 'out1', 'output')).toBe('Ausgang 2');
+    expect(portLabel(t, regex, 'group1', 'output')).toBe('Gruppe 1');
+    for (const key of PORT_PATTERN_KEYS)
+      expect(i18n.exists(key, { ns: 'signalNodes' })).toBe(true);
+  });
+
+  it('keeps the record fields Unpack Event splits out as typed', async () => {
+    await i18n.changeLanguage('de');
+    // Declared ports or not, a field keeps the name typed upstream —
+    // `message` would otherwise read "Nachricht" through `names.message`.
+    const unpack: LabelKind = {
+      kind: 'unpack_event',
+      inputPorts: [port('event', 'Any', 'event')],
+      outputPorts: [port('trigger', 'Trigger', 'event')],
+    };
+    expect(portLabel(t, unpack, 'message', 'output')).toBe('message');
+    expect(portLabel(t, { kind: 'unpack_event' }, 'count', 'output')).toBe(
+      'count'
+    );
+    expect(portLabel(t, unpack, 'userName', 'output')).toBe('userName');
+    // Its own fixed ports keep their translated names.
+    expect(portLabel(t, unpack, 'trigger', 'output')).not.toBe('trigger');
+    expect(portLabel(t, unpack, 'event', 'input')).not.toBe('event');
   });
 });
 

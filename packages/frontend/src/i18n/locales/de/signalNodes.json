@@ -426,5 +426,9 @@
     "random": {
       "fire": "Gezogen"
     }
+  },
+  "patterns": {
+    "cycleOut": "Ausgang {{n}}",
+    "regexGroup": "Gruppe {{n}}"
   }
 }

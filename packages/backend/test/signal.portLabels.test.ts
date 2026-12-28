@@ -31,7 +31,13 @@ interface Labels {
   outputs: Table;
   kinds: Record<string, Table>;
   kindOutputs: Record<string, Table>;
+  patterns: Table;
 }
+
+/** The `patterns.*` keys portLabel uses for ports a kind adds at run time
+ *  from a fixed pattern (Cycle's `out<i>`, Regex Match's `group<n>`) — kept
+ *  in step with `PORT_PATTERNS` in `portLabel.ts`. */
+const PATTERN_KEYS = ['cycleOut', 'regexGroup'];
 
 const load = (lng: string): Labels =>
   JSON.parse(readFileSync(join(LOCALES, lng, 'signalNodes.json'), 'utf8'));
@@ -116,6 +122,16 @@ describe('plain port and setting names (signalNodes namespace)', () => {
       expect(missing).toEqual([]);
     });
 
+    it(`names every run-time port pattern in ${lng}`, () => {
+      for (const key of PATTERN_KEYS) {
+        expect(has(labels.patterns, key), `patterns.${key}`).toBe(true);
+        expect(labels.patterns[key]).toContain('{{n}}');
+      }
+      expect(Object.keys(labels.patterns).sort()).toEqual(
+        [...PATTERN_KEYS].sort()
+      );
+    });
+
     it(`names every built-in setting in ${lng}`, () => {
       const missing: string[] = [];
       for (const m of metas) {
@@ -139,6 +155,7 @@ describe('plain port and setting names (signalNodes namespace)', () => {
         ...Object.entries(l.kindOutputs).flatMap(([kind, t]) =>
           Object.keys(t).map((k) => `kindOutputs.${kind}.${k}`)
         ),
+        ...Object.keys(l.patterns).map((k) => `patterns.${k}`),
       ].sort();
     expect(flat(LANGS.de)).toEqual(flat(LANGS.en));
   });
