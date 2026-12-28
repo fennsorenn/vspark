@@ -212,15 +212,21 @@ export function ExportProjectPanel({
 }
 
 /** The header's Import button, its progress and the asset-pack target
- *  question. `onImported` gets the project the file went into. */
+ *  question. `onImported` gets the project the file went into. `label` and
+ *  `className` replace the button's text and `vs-project-import` handle (the
+ *  empty Home offers a second one). */
 export function ImportProjectButton({
   projects,
   onImported,
   style,
+  label,
+  className = 'vs-project-import',
 }: {
   projects: ProjectRef[];
   onImported: (reply: ProjectArchiveReply, message: string) => void;
   style?: React.CSSProperties;
+  label?: string;
+  className?: string;
 }) {
   const { t } = useTranslation('home');
   const errorText = useErrorText();
@@ -310,11 +316,11 @@ export function ImportProjectButton({
       />
       <button
         style={style ?? secondary}
-        className="vs-project-import"
+        className={className}
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        {t('header.import')}
+        {label ?? t('header.import')}
       </button>
       {(status || error || pending) && (
         <div

@@ -13,6 +13,10 @@ import {
   useProjects,
 } from '../mesh/projects';
 import { HelpButton } from '../help/HelpButton';
+import { HelpWindow } from '../help/HelpWindow';
+import { useHelpStore } from '../help/helpStore';
+import { Switch } from '../components/Switch';
+import { MenuButton } from '../components/MenuButton';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useConfirm } from '../components/DialogProvider';
@@ -25,6 +29,7 @@ export function Home() {
   const navigate = useNavigate();
   const { t } = useTranslation('home');
   const confirm = useConfirm();
+  const openHelp = useHelpStore((s) => s.openHelp);
   const projects = useProjects();
   useDocumentTitle();
   // Until the tab reaches the backend the list is simply not known yet.
@@ -299,16 +304,58 @@ export function Home() {
         {loading ? (
           <div style={{ color: '#888', fontSize: 14 }}>{t('list.loading')}</div>
         ) : projects.length === 0 ? (
-          <div
-            style={{
-              color: '#666',
-              fontSize: 14,
-              textAlign: 'center',
-              marginTop: 64,
-            }}
-          >
-            {t('list.empty')}
-          </div>
+          // While the New-project form is open it is the next step; the
+          // empty-state block would only repeat it.
+          !showNewForm && (
+            <div
+              className="vs-empty-home"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 16,
+                marginTop: 64,
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>
+                {t('list.emptyTitle')}
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  style={btnStyle}
+                  onClick={() => setShowNewForm(true)}
+                  className="vs-empty-new-project"
+                >
+                  {t('header.newProject')}
+                </button>
+                <ImportProjectButton
+                  projects={projects}
+                  label={t('list.emptyImport')}
+                  className="vs-empty-import"
+                  style={{ ...btnStyle, background: '#2a2a2a' }}
+                  onImported={(reply, message) =>
+                    setNotice({ message, projectId: reply.projectId })
+                  }
+                />
+              </div>
+              <button
+                className="vs-empty-guide"
+                onClick={() => openHelp('overview', 'first-session')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  color: '#6aa8ff',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  textDecoration: 'underline',
+                }}
+              >
+                {t('list.emptyGuide')}
+              </button>
+            </div>
+          )
         ) : (
           <div
             style={{
@@ -352,31 +399,33 @@ export function Home() {
                       }}
                     />
                   </div>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: 12,
-                      color: p.active ? '#7c7' : '#888',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                    title={t('card.activeHint')}
-                  >
-                    <input
-                      type="checkbox"
-                      className="vs-project-active"
-                      checked={p.active}
-                      onChange={(e) => setProjectActive(p.id, e.target.checked)}
-                    />
-                    {p.active ? t('card.active') : t('card.inactive')}
-                  </label>
-                  <HelpButton
-                    topic="overview"
-                    anchor="active"
-                    tip={t('help.active')}
-                    size={12}
+                  <MenuButton
+                    label={t('card.more', { name: p.name })}
+                    className="vs-project-menu"
+                    menuClassName="vs-project-menu-list"
+                    items={[
+                      {
+                        kind: 'item',
+                        label: t('card.rename'),
+                        className: 'vs-project-menu-rename',
+                        onClick: () => setEditing({ id: p.id, field: 'name' }),
+                      },
+                      {
+                        kind: 'item',
+                        label: t('card.editDescription'),
+                        className: 'vs-project-menu-description',
+                        onClick: () =>
+                          setEditing({ id: p.id, field: 'description' }),
+                      },
+                      { kind: 'divider' },
+                      {
+                        kind: 'item',
+                        label: t('card.deleteProject'),
+                        danger: true,
+                        className: 'vs-project-menu-delete',
+                        onClick: () => void handleDelete(p.id, p.name),
+                      },
+                    ]}
                   />
                 </div>
                 <EditableName
@@ -405,6 +454,35 @@ export function Home() {
                     whiteSpace: 'pre-wrap',
                   }}
                 />
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 12,
+                  }}
+                >
+                  <Switch
+                    checked={p.active}
+                    onChange={(on) => setProjectActive(p.id, on)}
+                    label={t('card.active')}
+                    title={t('card.activeHint')}
+                    className="vs-project-active"
+                    style={{ color: p.active ? '#7c7' : '#aaa' }}
+                  />
+                  <span
+                    className="vs-project-active-note"
+                    style={{ color: '#777', flex: 1, minWidth: 0 }}
+                  >
+                    {p.active ? t('card.activeOn') : t('card.activeOff')}
+                  </span>
+                  <HelpButton
+                    topic="overview"
+                    anchor="active"
+                    tip={t('help.active')}
+                    size={12}
+                  />
+                </div>
                 <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>
                   {p.createdAt &&
                     t('list.created', {
@@ -428,24 +506,6 @@ export function Home() {
                   >
                     {t('card.export')}
                   </button>
-                  <button
-                    style={{ ...btnStyle, background: '#2a2a2a' }}
-                    onClick={() => setEditing({ id: p.id, field: 'name' })}
-                    disabled={isEditing(p.id, 'name')}
-                    className="vs-project-rename"
-                  >
-                    {t('card.rename')}
-                  </button>
-                  <button
-                    style={{
-                      ...btnStyle,
-                      background: '#3a1a1a',
-                      color: '#f88',
-                    }}
-                    onClick={() => handleDelete(p.id, p.name)}
-                  >
-                    {t('card.delete')}
-                  </button>
                 </div>
                 {exporting === p.id && (
                   <ExportProjectPanel
@@ -458,6 +518,7 @@ export function Home() {
           </div>
         )}
       </div>
+      <HelpWindow />
     </div>
   );
 }

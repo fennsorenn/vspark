@@ -13,17 +13,23 @@
   },
   "list": {
     "loading": "Projekte werden geladen…",
-    "empty": "Noch keine Projekte vorhanden. Klicke auf „Neues Projekt“, um zu starten.",
-    "created": "Erstellt am {{date}}"
+    "created": "Erstellt am {{date}}",
+    "emptyTitle": "Erstelle dein erstes Projekt",
+    "emptyImport": "Ein Projekt importieren…",
+    "emptyGuide": "Die Einführung lesen"
   },
   "card": {
     "open": "Öffnen",
     "delete": "Löschen",
     "export": "Exportieren…",
     "active": "Aktiv",
-    "inactive": "Inaktiv",
     "activeHint": "Schaltet das Projekt ein oder aus. Ein inaktives Projekt behält seine Daten, aber nichts darin läuft.",
-    "rename": "Umbenennen…"
+    "rename": "Umbenennen…",
+    "activeOn": "· Tracking und Ausgabe laufen",
+    "activeOff": "· aus",
+    "more": "Weitere Aktionen für {{name}}",
+    "editDescription": "Beschreibung bearbeiten…",
+    "deleteProject": "Projekt löschen…"
   },
   "confirm": {
     "delete": "Projekt „{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden."

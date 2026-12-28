@@ -72,7 +72,15 @@ describe('Home', () => {
       ...document.querySelectorAll<HTMLInputElement>('.vs-project-active'),
     ];
     expect(switches.map((s) => s.checked)).toEqual([false, true]);
-    expect(screen.getByText('Inactive')).toBeTruthy();
+    // A fixed label, with a note that says what the state means.
+    expect(switches.every((s) => s.getAttribute('role') === 'switch')).toBe(
+      true
+    );
+    expect(
+      [...document.querySelectorAll('.vs-project-active-note')].map(
+        (n) => n.textContent
+      )
+    ).toEqual(['· off', '· tracking and output are live']);
 
     await userEvent.click(switches[0]);
     expect(projects().get('new')?.active).toBe(true);
@@ -202,8 +210,12 @@ describe('renaming a project', () => {
         <Home />
       </DialogProvider>
     );
-    // Rename… (or a click on the name) turns the name into a field.
-    await userEvent.click(screen.getByRole('button', { name: 'Rename…' }));
+    // Rename… in the ⋯ menu (or a click on the name) turns the name into a
+    // field.
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More actions for Typo' })
+    );
+    await userEvent.click(screen.getByText('Rename…'));
     const name = screen.getByLabelText('Project name');
     await userEvent.clear(name);
     await userEvent.type(name, 'Fixed{Enter}');
@@ -218,5 +230,59 @@ describe('renaming a project', () => {
     await userEvent.click(screen.getByText('Fixed'));
     await userEvent.type(screen.getByLabelText('Project name'), 'xx{Escape}');
     expect(projects().get('r2')?.name).toBe('Fixed');
+  });
+});
+
+describe('Home card ⋯ menu (HOME-2)', () => {
+  const render = () =>
+    renderWithProviders(
+      <DialogProvider>
+        <Home />
+      </DialogProvider>
+    );
+
+  it('keeps only Open and Export… in the card row', () => {
+    seed({ id: 'm0', name: 'Row' });
+    render();
+    const card = document.querySelector('.vs-project-card')!;
+    expect(card.querySelector('.vs-project-open')).toBeTruthy();
+    expect(card.querySelector('.vs-project-export')).toBeTruthy();
+    expect(card.querySelector('.vs-project-rename')).toBeNull();
+    expect(
+      [...card.querySelectorAll('button')].some(
+        (b) => b.textContent === 'Delete'
+      )
+    ).toBe(false);
+  });
+
+  it('Edit description… opens the description field', async () => {
+    seed({ id: 'm1', name: 'Desc', description: 'old' });
+    render();
+    await userEvent.click(
+      document.querySelector<HTMLElement>('.vs-project-menu')!
+    );
+    await userEvent.click(
+      document.querySelector<HTMLElement>('.vs-project-menu-description')!
+    );
+    const desc = screen.getByLabelText('Project description');
+    expect(document.activeElement).toBe(desc);
+    await userEvent.clear(desc);
+    await userEvent.type(desc, 'new{Control>}{Enter}{/Control}');
+    expect(projects().get('m1')?.description).toBe('new');
+  });
+
+  it('Delete project… asks first and deletes on confirm', async () => {
+    seed({ id: 'm2', name: 'Doomed' });
+    render();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More actions for Doomed' })
+    );
+    await userEvent.click(
+      document.querySelector<HTMLElement>('.vs-project-menu-delete')!
+    );
+    expect(screen.getByText(/Delete project "Doomed"\?/)).toBeTruthy();
+    expect(projects().get('m2')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() => expect(projects().get('m2')).toBeUndefined());
   });
 });

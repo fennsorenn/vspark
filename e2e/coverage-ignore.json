@@ -4,5 +4,10 @@
     "components/editor/numericInputs.tsx",
     "components/editor/actions/draftInputs.tsx"
   ],
-  "controls": ["vs-color-picker"]
+  "controls": [
+    "vs-color-picker",
+    "vs-empty-new-project",
+    "vs-empty-import",
+    "vs-empty-guide"
+  ]
 }
