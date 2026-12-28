@@ -3,11 +3,24 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
+/** Class on every compose toolbar popover's root. */
+const POPOVER_CLASS = 'compose-tb-popover';
+
+/** Blur the focused control if it is inside a compose toolbar popover, so a
+ *  field that commits on blur (the scene name, the resolution) commits before
+ *  the popover unmounts: an input removed while focused gets no blur event,
+ *  and its draft would be lost. Call it before closing a popover. */
+export function blurPopoverFocus(): void {
+  const a = document.activeElement;
+  if (a instanceof HTMLElement && a.closest(`.${POPOVER_CLASS}`)) a.blur();
+}
+
 /** A panel that opens under a compose toolbar button (decision 33: scene
  *  settings and Add to OBS open in a popover, so the layer selection stays).
- *  Closes on Escape, on a mouse press outside it and its button, and on a
- *  second click of the button (the caller toggles). A press inside another
- *  dialog (a colour picker's popover, the help window) leaves it open. */
+ *  Closes on Escape, on a press outside it and its button, and on a second
+ *  click of the button (the caller toggles, calling {@link blurPopoverFocus}
+ *  first). A press inside another dialog (a colour picker's popover, the help
+ *  window) leaves it open. Closing commits the field being edited. */
 export function ComposeToolbarPopover({
   anchor,
   label,
@@ -26,18 +39,27 @@ export function ComposeToolbarPopover({
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  useEscapeKey(onClose);
+  const close = () => {
+    blurPopoverFocus();
+    closeRef.current();
+  };
+  const closeFnRef = useRef(close);
+  closeFnRef.current = close;
+  useEscapeKey(close);
 
+  // A pointerdown in the capture phase: the compose canvas cancels its
+  // pointerdown (layer drags, pans), and a cancelled pointerdown sends no
+  // mousedown, so a mousedown listener would miss presses on the canvas.
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
       if (!target || !(target instanceof Node)) return;
       if (ref.current?.contains(target) || anchor.contains(target)) return;
       if (target.closest?.('[role="dialog"], [role="menu"]')) return;
-      closeRef.current();
+      closeFnRef.current();
     };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
   }, [anchor]);
 
   // Under the button, kept inside the window.
@@ -61,7 +83,7 @@ export function ComposeToolbarPopover({
       ref={ref}
       role="dialog"
       aria-label={label}
-      className={className}
+      className={className ? `${POPOVER_CLASS} ${className}` : POPOVER_CLASS}
       style={{
         position: 'fixed',
         left: pos?.left ?? -9999,

@@ -31,30 +31,43 @@ export function fitScale(
   return Math.min(containerW / canonW, containerH / canonH);
 }
 
-export function clampZoom(s: number): number {
-  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, s));
+/** Clamp a manual zoom to the ladder's range, widened to include the fit
+ *  scale when that lies outside it (a small scene in a large panel fits above
+ *  200 %, a 4K scene in a narrow panel below 10 %), so zooming never jumps
+ *  past the fit scale or moves the wrong way. */
+export function clampZoom(s: number, fit?: number): number {
+  const lo = fit === undefined ? ZOOM_MIN : Math.min(ZOOM_MIN, fit);
+  const hi = fit === undefined ? ZOOM_MAX : Math.max(ZOOM_MAX, fit);
+  return Math.min(hi, Math.max(lo, s));
 }
 
 /** The next ladder step above (`dir` 1) or below (-1) the scale `s`. From a
  *  scale between two steps (the fit scale, or after wheel zooming) it goes to
- *  the neighbouring step, not two away. */
+ *  the neighbouring step, not two away. Past the end of the ladder (a fit
+ *  scale above 200 % or below 10 %) it stays where it is. */
 export function nextZoomStep(s: number, dir: 1 | -1): number {
   const eps = 0.005;
   if (dir > 0) {
     const up = ZOOM_LADDER.find((z) => z > s + eps);
-    return up ?? ZOOM_MAX;
+    return up ?? Math.max(s, ZOOM_MAX);
   }
   const down = [...ZOOM_LADDER].reverse().find((z) => z < s - eps);
-  return down ?? ZOOM_MIN;
+  return down ?? Math.min(s, ZOOM_MIN);
 }
 
 /** The scale after one wheel event: smooth, so a trackpad's many small
  *  deltas zoom gently and a mouse notch (about 100 px) zooms about 20 %.
- *  `deltaMode` 1 (lines, Firefox) counts a line as 16 px. */
-export function wheelZoom(s: number, deltaY: number, deltaMode = 0): number {
+ *  `deltaMode` 1 (lines, Firefox) counts a line as 16 px. `fit` widens the
+ *  clamp (see {@link clampZoom}). */
+export function wheelZoom(
+  s: number,
+  deltaY: number,
+  deltaMode = 0,
+  fit?: number
+): number {
   const px =
     deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY;
-  return clampZoom(s * Math.exp(-px * 0.002));
+  return clampZoom(s * Math.exp(-px * 0.002), fit);
 }
 
 /** The pan that keeps the canvas point under `at` (screen px relative to the

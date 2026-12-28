@@ -4,7 +4,10 @@ import {
   useEditorStore,
   type ComposeLayerRecord,
 } from '../../store/editorStore';
-import { ComposeToolbarPopover } from './ComposeToolbarPopover';
+import {
+  ComposeToolbarPopover,
+  blurPopoverFocus,
+} from './ComposeToolbarPopover';
 import { ComposeSceneProperties } from './ComposeLayerProperties';
 import { AddToObsSection } from './AddToObsSection';
 import { sectionHeader } from './composePropStyles';
@@ -51,6 +54,8 @@ export function ComposeToolbar({
   /** Open the popover of `kind` under the clicked button, or close it. */
   const toggle = (kind: 'settings' | 'obs') => (e: React.MouseEvent) => {
     const anchor = e.currentTarget as HTMLElement;
+    // Commit a field being edited in the open popover before it unmounts.
+    blurPopoverFocus();
     setOpen((cur) =>
       cur && cur.kind === kind && cur.anchor === anchor
         ? null

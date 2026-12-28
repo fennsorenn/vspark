@@ -12,7 +12,7 @@ import {
   fireEvent,
   i18n,
 } from './helpers/render';
-import { seedEditor } from './helpers/mesh';
+import { seedEditor, testPeer } from './helpers/mesh';
 import { useEditorStore } from '../src/store/editorStore';
 import type { ComposeLayerRecord } from '../src/store/editorStore';
 import { ComposeToolbar } from '../src/components/editor/ComposeToolbar';
@@ -131,8 +131,73 @@ describe('ComposeToolbar', () => {
     });
     expect(q('.vs-compose-scene-settings-popover')).toBeNull();
     fireEvent.click(q('.vs-compose-resolution-button')!);
-    fireEvent.mouseDown(document.body);
+    fireEvent.pointerDown(document.body);
     expect(q('.vs-compose-scene-settings-popover')).toBeNull();
+  });
+
+  it('a press on the canvas closes it even though the canvas cancels its pointerdown', () => {
+    renderToolbar();
+    // Like ComposeEventCapture / the pan handler: preventDefault on pointerdown,
+    // so the browser sends no mousedown.
+    const canvas = document.createElement('div');
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    document.body.appendChild(canvas);
+    fireEvent.click(q('.vs-compose-scene-settings')!);
+    expect(q('.vs-compose-scene-settings-popover')).not.toBeNull();
+    fireEvent.pointerDown(canvas);
+    expect(q('.vs-compose-scene-settings-popover')).toBeNull();
+    canvas.remove();
+  });
+
+  it('a press inside the popover leaves it open', () => {
+    renderToolbar();
+    fireEvent.click(q('.vs-compose-scene-settings')!);
+    fireEvent.pointerDown(q('.vs-compose-scene-name')!);
+    expect(q('.vs-compose-scene-settings-popover')).not.toBeNull();
+  });
+
+  /** The committed name (not a preview). */
+  const name = () =>
+    testPeer().store().get<ComposeLayerRecord>('compose_layer', 'cs1')?.name;
+
+  /** Open the settings, type a new name and leave the field focused. */
+  const typeName = (value: string) => {
+    fireEvent.click(q('.vs-compose-scene-settings')!);
+    const input = q('.vs-compose-scene-name') as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value } });
+    expect(document.activeElement).toBe(input);
+    // Typing only previews.
+    expect(name()).toBe('Main Output');
+  };
+
+  it('closing with an outside press commits the name being typed', () => {
+    renderToolbar();
+    typeName('Renamed');
+    fireEvent.pointerDown(document.body);
+    expect(q('.vs-compose-scene-settings-popover')).toBeNull();
+    expect(name()).toBe('Renamed');
+  });
+
+  it('closing with Escape commits the name being typed', () => {
+    renderToolbar();
+    typeName('Renamed by Escape');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(q('.vs-compose-scene-settings-popover')).toBeNull();
+    expect(name()).toBe('Renamed by Escape');
+  });
+
+  it('closing with a second click of the button commits the name being typed', () => {
+    renderToolbar();
+    typeName('Renamed by toggle');
+    fireEvent.click(q('.vs-compose-scene-settings')!);
+    expect(q('.vs-compose-scene-settings-popover')).toBeNull();
+    expect(name()).toBe('Renamed by toggle');
   });
 
   it('Add to OBS opens the Add to OBS section in a popover', () => {

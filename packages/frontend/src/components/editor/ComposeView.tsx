@@ -267,15 +267,15 @@ export function ComposeView() {
   }, [activeComposeSceneId]);
 
   // The latest view for the native listeners below.
-  const viewRef = useRef({ scale, pan, canonW, canonH });
-  viewRef.current = { scale, pan, canonW, canonH };
+  const viewRef = useRef({ scale, pan, canonW, canonH, fitScale });
+  viewRef.current = { scale, pan, canonW, canonH, fitScale };
 
   /** Zoom to `next` around `at` (screen px from the canvas centre; the centre
    *  by default), keeping the canvas point there in place. */
   const zoomTo = useCallback((next: number, at: Pan = NO_PAN) => {
     const v = viewRef.current;
     const el = containerRef.current;
-    const z = clampZoom(next);
+    const z = clampZoom(next, v.fitScale);
     const p = zoomAround(v.pan, v.scale, z, at);
     const r = el?.getBoundingClientRect();
     const nextPan = r
@@ -316,7 +316,8 @@ export function ComposeView() {
         y: e.clientY - (r.top + r.height / 2),
       };
       const delta = e.deltaY || e.deltaX;
-      zoomTo(wheelZoom(viewRef.current.scale, delta, e.deltaMode), at);
+      const v = viewRef.current;
+      zoomTo(wheelZoom(v.scale, delta, e.deltaMode, v.fitScale), at);
     };
 
     const onPointerDown = (e: PointerEvent) => {
