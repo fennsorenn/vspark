@@ -6095,124 +6095,124 @@ function Live2DProperties({ node }: { node: StageObject }) {
               {t('live2d.licenseAccepted')}
             </span>
           )}
-
-          <PropSection
-            fold="live2d.paramMapping"
-            title={t('live2d.paramMapping')}
-            bodyStyle={{ display: 'block' }}
-          >
-            {modelParams.length === 0 ? (
-              <span style={{ fontSize: 11, color: '#666' }}>
-                {t('live2d.paramNoModel')}
-              </span>
-            ) : (
-              <>
-                <datalist id="live2d-src-suggest">
-                  {LIVE2D_SOURCE_SUGGESTIONS.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-                {mappedIds.length === 0 && (
-                  <span style={{ fontSize: 11, color: '#666' }}>
-                    {t('live2d.paramNoOverrides', {
-                      count: modelParams.length,
-                    })}
-                  </span>
-                )}
-                {mappedIds.map((pid) => {
-                  const e = paramMap[pid];
-                  return (
-                    <div
-                      key={pid}
-                      style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 11,
-                          color: '#bbb',
-                          width: 100,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                        title={pid}
-                      >
-                        {pid}
-                      </span>
-                      <input
-                        list="live2d-src-suggest"
-                        style={{ ...sel, width: 84 }}
-                        value={e.source}
-                        placeholder={t('live2d.paramSource')}
-                        title={t('live2d.paramSourceTip')}
-                        onChange={(ev) =>
-                          setEntry(pid, { ...e, source: ev.target.value })
-                        }
-                      />
-                      <input
-                        type="number"
-                        step={0.1}
-                        style={{ ...sel, width: 46 }}
-                        value={e.gain ?? 1}
-                        title={t('live2d.paramGainTip')}
-                        onChange={(ev) =>
-                          setEntry(pid, { ...e, gain: Number(ev.target.value) })
-                        }
-                      />
-                      <label
-                        style={{
-                          fontSize: 10,
-                          color: '#888',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 2,
-                        }}
-                        title={t('live2d.paramInvertTip')}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={Boolean(e.invert)}
-                          onChange={(ev) =>
-                            setEntry(pid, { ...e, invert: ev.target.checked })
-                          }
-                        />
-                        {t('live2d.paramInvert')}
-                      </label>
-                      <button
-                        style={removeBtn}
-                        title={t('live2d.paramRemoveTip')}
-                        onClick={() => setEntry(pid, null)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  );
-                })}
-                {unmapped.length > 0 && (
-                  <select
-                    style={sel}
-                    value=""
-                    onChange={(ev) => {
-                      if (ev.target.value)
-                        setEntry(ev.target.value, { source: '' });
-                    }}
-                  >
-                    <option value="">{t('live2d.paramAdd')}</option>
-                    {unmapped.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </>
-            )}
-
-            <span style={{ fontSize: 11, color: '#666' }}>
-              {t('live2d.paramFooter')}
-            </span>
-          </PropSection>
         </div>
+      </PropSection>
+
+      <PropSection
+        fold="live2d.paramMapping"
+        title={t('live2d.paramMapping')}
+        bodyStyle={{ gap: 8 }}
+      >
+        {modelParams.length === 0 ? (
+          <span style={{ fontSize: 11, color: '#666' }}>
+            {t('live2d.paramNoModel')}
+          </span>
+        ) : (
+          <>
+            <datalist id="live2d-src-suggest">
+              {LIVE2D_SOURCE_SUGGESTIONS.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+            {mappedIds.length === 0 && (
+              <span style={{ fontSize: 11, color: '#666' }}>
+                {t('live2d.paramNoOverrides', {
+                  count: modelParams.length,
+                })}
+              </span>
+            )}
+            {mappedIds.map((pid) => {
+              const e = paramMap[pid];
+              return (
+                <div
+                  key={pid}
+                  style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                >
+                  <span
+                    style={{
+                      fontSize: 11,
+                      color: '#bbb',
+                      width: 100,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={pid}
+                  >
+                    {pid}
+                  </span>
+                  <input
+                    list="live2d-src-suggest"
+                    style={{ ...sel, width: 84 }}
+                    value={e.source}
+                    placeholder={t('live2d.paramSource')}
+                    title={t('live2d.paramSourceTip')}
+                    onChange={(ev) =>
+                      setEntry(pid, { ...e, source: ev.target.value })
+                    }
+                  />
+                  <input
+                    type="number"
+                    step={0.1}
+                    style={{ ...sel, width: 46 }}
+                    value={e.gain ?? 1}
+                    title={t('live2d.paramGainTip')}
+                    onChange={(ev) =>
+                      setEntry(pid, { ...e, gain: Number(ev.target.value) })
+                    }
+                  />
+                  <label
+                    style={{
+                      fontSize: 10,
+                      color: '#888',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 2,
+                    }}
+                    title={t('live2d.paramInvertTip')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(e.invert)}
+                      onChange={(ev) =>
+                        setEntry(pid, { ...e, invert: ev.target.checked })
+                      }
+                    />
+                    {t('live2d.paramInvert')}
+                  </label>
+                  <button
+                    style={removeBtn}
+                    title={t('live2d.paramRemoveTip')}
+                    onClick={() => setEntry(pid, null)}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+            {unmapped.length > 0 && (
+              <select
+                style={sel}
+                value=""
+                onChange={(ev) => {
+                  if (ev.target.value)
+                    setEntry(ev.target.value, { source: '' });
+                }}
+              >
+                <option value="">{t('live2d.paramAdd')}</option>
+                {unmapped.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            )}
+          </>
+        )}
+
+        <span style={{ fontSize: 11, color: '#666' }}>
+          {t('live2d.paramFooter')}
+        </span>
       </PropSection>
     </>
   );
@@ -8078,84 +8078,84 @@ export function PropertiesPanel({
                       onSave={saveAc}
                     />
                   </div>
-                  {isDirectional && (
-                    <>
-                      <PropSection
-                        fold="audio.spatialHeader"
-                        title={t('audio.spatialHeader')}
-                        help={
-                          <HelpButton
-                            topic="props"
-                            anchor="audio-spatial"
-                            tip={t('help.audioSpatial')}
-                            size={12}
-                          />
-                        }
-                        bodyStyle={{ display: 'block' }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 8,
-                          }}
-                        >
-                          <EffectRow
-                            label={t('audio.refDistance')}
-                            cfg={ac}
-                            field="refDistance"
-                            step={0.1}
-                            min={0}
-                            onSave={saveAc}
-                          />
-                          <EffectRow
-                            label={t('audio.rolloff')}
-                            cfg={ac}
-                            field="rolloffFactor"
-                            step={0.1}
-                            min={0}
-                            onSave={saveAc}
-                          />
-                          <EffectRow
-                            label={t('audio.maxDistance')}
-                            cfg={ac}
-                            field="maxDistance"
-                            step={1}
-                            min={0}
-                            onSave={saveAc}
-                          />
-                          <EffectRow
-                            label={t('audio.coneInner')}
-                            cfg={ac}
-                            field="coneInnerAngle"
-                            step={1}
-                            min={0}
-                            max={360}
-                            onSave={saveAc}
-                          />
-                          <EffectRow
-                            label={t('audio.coneOuter')}
-                            cfg={ac}
-                            field="coneOuterAngle"
-                            step={1}
-                            min={0}
-                            max={360}
-                            onSave={saveAc}
-                          />
-                          <EffectRow
-                            label={t('audio.coneOuterGain')}
-                            cfg={ac}
-                            field="coneOuterGain"
-                            step={0.05}
-                            min={0}
-                            max={1}
-                            onSave={saveAc}
-                          />
-                        </div>
-                      </PropSection>
-                    </>
-                  )}
                 </PropSection>
+                {isDirectional && (
+                  <>
+                    <PropSection
+                      fold="audio.spatialHeader"
+                      title={t('audio.spatialHeader')}
+                      help={
+                        <HelpButton
+                          topic="props"
+                          anchor="audio-spatial"
+                          tip={t('help.audioSpatial')}
+                          size={12}
+                        />
+                      }
+                      bodyStyle={{ display: 'block' }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                        }}
+                      >
+                        <EffectRow
+                          label={t('audio.refDistance')}
+                          cfg={ac}
+                          field="refDistance"
+                          step={0.1}
+                          min={0}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.rolloff')}
+                          cfg={ac}
+                          field="rolloffFactor"
+                          step={0.1}
+                          min={0}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.maxDistance')}
+                          cfg={ac}
+                          field="maxDistance"
+                          step={1}
+                          min={0}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.coneInner')}
+                          cfg={ac}
+                          field="coneInnerAngle"
+                          step={1}
+                          min={0}
+                          max={360}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.coneOuter')}
+                          cfg={ac}
+                          field="coneOuterAngle"
+                          step={1}
+                          min={0}
+                          max={360}
+                          onSave={saveAc}
+                        />
+                        <EffectRow
+                          label={t('audio.coneOuterGain')}
+                          cfg={ac}
+                          field="coneOuterGain"
+                          step={0.05}
+                          min={0}
+                          max={1}
+                          onSave={saveAc}
+                        />
+                      </div>
+                    </PropSection>
+                  </>
+                )}
               </>
             );
           })()}

@@ -207,6 +207,37 @@ describe('other kinds', () => {
     fireEvent.click(container.querySelector('.vs-section-light-header')!);
     expect(container.querySelector('.vs-light-type')).toBeNull();
   });
+
+  it('a directional audio source folds Playback and Spatial independently', () => {
+    seed(
+      makeNode({
+        kind: 'audio',
+        components: { audio: { audioType: 'directional' } },
+      })
+    );
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    expect(
+      container.querySelector('.vs-section-audio-spatialHeader')
+    ).not.toBeNull();
+    fireEvent.click(
+      container.querySelector('.vs-section-audio-playbackHeader')!
+    );
+    expect(sections(container).map(([t]) => t)).toContain(
+      tp('audio.spatialHeader')
+    );
+    expect(screen.getByText(tp('audio.refDistance'))).toBeTruthy();
+  });
+
+  it('Live2D folds its settings without hiding Parameter mapping', () => {
+    seed(makeNode({ kind: 'live2d' }));
+    const { container } = renderWithProviders(<PropertiesPanel />);
+    fireEvent.click(container.querySelector('.vs-section-live2d-header')!);
+    expect(sections(container)).toContainEqual([
+      tp('live2d.paramMapping'),
+      true,
+    ]);
+    expect(screen.getByText(tp('live2d.paramFooter'))).toBeTruthy();
+  });
 });
 
 describe('embedded in the multi-selection panel', () => {
