@@ -331,8 +331,12 @@ function LayerLinks({ layerId }: { layerId: string }) {
     <span
       className="cl-links-line"
       style={{
+        // One line; what doesn't fit is cut off (the links are also in
+        // Properties).
         display: 'flex',
-        flexWrap: 'wrap',
+        flexWrap: 'nowrap',
+        overflow: 'hidden',
+        whiteSpace: 'nowrap',
         alignItems: 'baseline',
         columnGap: 4,
         fontSize: 11,
@@ -760,49 +764,55 @@ function LayerRow({
         )}
         {/* Lock, eye and trash show on hover, focus or selection
             (sceneGraph.css). When idle, a locked layer keeps a grey lock
-            and a hidden layer its red crossed eye (decision 5). */}
-        <button
-          className={`vs-layer-lock sg-ib sg-reveal${
-            locked ? ' sg-on cl-locked' : ''
-          }`}
-          title={
-            locked ? t('tree.lockTitle_locked') : t('tree.lockTitle_unlocked')
-          }
-          aria-label={
-            locked ? t('tree.lockTitle_locked') : t('tree.lockTitle_unlocked')
-          }
-          aria-pressed={locked}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLayerFlag([layer.id], 'locked');
-          }}
-        >
-          <LockIcon locked={locked} size={13} />
-        </button>
-        <button
-          className={`vs-layer-visibility sg-ib sg-reveal${
-            layer.visible ? '' : ' sg-on cl-hidden'
-          }`}
-          title={layer.visible ? t('tree.hideTitle') : t('tree.showTitle')}
-          aria-label={layer.visible ? t('tree.hideTitle') : t('tree.showTitle')}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLayerFlag([layer.id], 'hidden');
-          }}
-        >
-          <EyeIcon hidden={!layer.visible} size={14} />
-        </button>
-        <button
-          className="vs-layer-delete sg-ib sg-reveal"
-          title={t('tree.deleteLayerTitle')}
-          aria-label={t('tree.deleteLayerTitle')}
-          onClick={(e) => {
-            e.stopPropagation();
-            void deleteComposeLayer(layer.id);
-          }}
-        >
-          <Trash2 size={14} />
-        </button>
+            and a hidden layer its red crossed eye (decision 5); the others
+            take no room, and the group floats over the row's end while
+            shown, so the name keeps its width. */}
+        <span className="sg-actions">
+          <button
+            className={`vs-layer-lock sg-ib sg-reveal${
+              locked ? ' sg-on cl-locked' : ''
+            }`}
+            title={
+              locked ? t('tree.lockTitle_locked') : t('tree.lockTitle_unlocked')
+            }
+            aria-label={
+              locked ? t('tree.lockTitle_locked') : t('tree.lockTitle_unlocked')
+            }
+            aria-pressed={locked}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleLayerFlag([layer.id], 'locked');
+            }}
+          >
+            <LockIcon locked={locked} size={13} />
+          </button>
+          <button
+            className={`vs-layer-visibility sg-ib sg-reveal${
+              layer.visible ? '' : ' sg-on cl-hidden'
+            }`}
+            title={layer.visible ? t('tree.hideTitle') : t('tree.showTitle')}
+            aria-label={
+              layer.visible ? t('tree.hideTitle') : t('tree.showTitle')
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleLayerFlag([layer.id], 'hidden');
+            }}
+          >
+            <EyeIcon hidden={!layer.visible} size={14} />
+          </button>
+          <button
+            className="vs-layer-delete sg-ib sg-reveal"
+            title={t('tree.deleteLayerTitle')}
+            aria-label={t('tree.deleteLayerTitle')}
+            onClick={(e) => {
+              e.stopPropagation();
+              void deleteComposeLayer(layer.id);
+            }}
+          >
+            <Trash2 size={14} />
+          </button>
+        </span>
       </div>
       {!isFolded &&
         children

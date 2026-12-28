@@ -4,13 +4,56 @@
  * Row buttons marked .sg-reveal stay out of sight until the row is hovered,
  * holds keyboard focus, or is selected (also as part of a multi-selection).
  * Done in CSS rather than React hover state so a mouse move doesn't
- * re-render the recursive tree. Hidden buttons keep their place (no jump
- * when they appear) and take no pointer events, so a tap on a touch screen
- * selects the row instead of hitting a button nobody can see; they stay
- * focusable, so Tab reaches them and :focus-within shows them. */
-.sg-row .sg-reveal {
+ * re-render the recursive tree.
+ *
+ * The buttons sit in .sg-actions at the row's end. While hidden they take no
+ * room (visually hidden, still focusable, so Tab reaches them and
+ * :focus-within shows them), and the name gets the row's width. While shown,
+ * the group floats over the row's end on the row's own background, so the
+ * name doesn't move. Buttons that stay in view (.sg-on, a pill with a count)
+ * keep their place in the row while idle. */
+.sg-row {
+  position: relative;
+}
+.sg-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.sg-row .sg-reveal:not(.sg-on) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   opacity: 0;
   pointer-events: none;
+}
+.sg-row:hover .sg-actions,
+.sg-row:focus-within .sg-actions,
+.sg-row[aria-selected='true'] .sg-actions {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  padding-left: 4px;
+  background: #141414;
+  box-shadow: -10px 0 8px -2px #141414;
+  border-radius: 4px;
+}
+.sg-row[aria-selected='true'] .sg-actions {
+  background: #1a3a6a;
+  box-shadow: -10px 0 8px -2px #1a3a6a;
+}
+.sg-row:hover .sg-reveal,
+.sg-row:focus-within .sg-reveal,
+.sg-row[aria-selected='true'] .sg-reveal {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
 }
 .sg-row:hover .sg-reveal,
 .sg-row:focus-within .sg-reveal,
@@ -18,6 +61,21 @@
 .sg-row .sg-reveal.sg-on {
   opacity: 1;
   pointer-events: auto;
+}
+.sg-row:hover .sg-ib.sg-reveal,
+.sg-row:focus-within .sg-ib.sg-reveal,
+.sg-row[aria-selected='true'] .sg-ib.sg-reveal {
+  width: 22px;
+  height: 22px;
+}
+/* The name keeps its room ahead of the "on Head" note, which gives way
+ * first (the full bone is in its tooltip). */
+.sg-name {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.sg-bone-note {
+  flex-shrink: 100;
 }
 
 /* Small square icon button on a tree row. */
