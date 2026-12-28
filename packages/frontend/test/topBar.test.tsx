@@ -101,6 +101,18 @@ describe('TopBar', () => {
     ).toContain('vs-topbar-connections');
   });
 
+  it('has the Output button between Multiplayer and the server status', () => {
+    const { container } = renderWithProviders(<TopBar />);
+    const multiplayer = container.querySelector('.vs-topbar-connections')!;
+    const output = container.querySelector('.vs-topbar-output')!;
+    expect(output.textContent).toContain('Output');
+    expect(
+      multiplayer.compareDocumentPosition(output) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(output.nextElementSibling?.textContent).toContain('Server');
+  });
+
   it('shows the server as offline while the mesh link is down', () => {
     // The test peer is its own "server", so it never has a link to it.
     renderWithProviders(<TopBar />);

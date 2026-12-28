@@ -18,6 +18,7 @@ import { useConnectionsSeed } from '../../hooks/useConnectionsSeed';
 import { useTranslation } from 'react-i18next';
 import { MediaInputWindow } from '../MediaInputWindow';
 import { MediaButton } from './MediaButton';
+import { OutputButton } from './OutputPopover';
 import { LearnedPreviewWindow } from '../LearnedPreviewWindow';
 import { ConnectionsWindow } from '../ConnectionsWindow';
 import { SettingsWindow, usePluginBadge } from './SettingsWindow';
@@ -180,8 +181,8 @@ export function TopBar() {
         {/* Spacer */}
         <div style={{ flex: 1 }} />
 
-        {/* Right: Sound | Media | Multiplayer | server | Update | Settings |
-            Assistant | ? */}
+        {/* Right: Sound | Media | Multiplayer | Output | server | Update |
+            Settings | Assistant | ? */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <AudioPreviewToggle />
           {/* Media: a split button, the right half opens it in a new tab. */}
@@ -250,6 +251,7 @@ export function TopBar() {
               </span>
             )}
           </button>
+          <OutputButton projectId={projectId} barBtn={barBtn} />
           <ServerStatus />
           {updateAvailable && (
             <button

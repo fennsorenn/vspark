@@ -25,6 +25,37 @@
     "title": "Multiplayer: pair and connect with other servers",
     "none": "No active connections"
   },
+  "output": {
+    "label": "Output",
+    "labelConnected": "Output · OBS connected",
+    "labelOffline": "Output · OBS offline",
+    "title": "Output: get compose scenes and cameras into OBS",
+    "heading": "Output",
+    "help": "How to get the stream into OBS",
+    "obs": {
+      "connected": "OBS connected",
+      "none": "No OBS connection",
+      "setup": "Set up…",
+      "connection": "Connection…",
+      "status": {
+        "connecting": "OBS offline · connecting…",
+        "reconnecting": "OBS offline · reconnecting…",
+        "disconnected": "OBS offline",
+        "error": "OBS offline · the connection failed"
+      }
+    },
+    "composeScenes": "Compose scenes",
+    "noComposeScenes": "No compose scenes yet. Make one on the Compose tab.",
+    "cameras": "Cameras",
+    "noCameras": "No cameras yet.",
+    "cameraOnly": "3D view only",
+    "addToObsTip": "Add “{{name}}” to the scene OBS is showing now",
+    "addToObsOffline": "Connect OBS first to add this scene to OBS from here",
+    "open": "Open",
+    "openOf": "Open “{{name}}” in a new tab",
+    "copyLink": "Copy link",
+    "copyLinkOf": "Copy link to “{{name}}”"
+  },
   "server": {
     "online": "Server online",
     "onlineTip": "The editor is connected to the vspark server. It reconnects by itself.",

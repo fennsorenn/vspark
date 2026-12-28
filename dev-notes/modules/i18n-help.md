@@ -153,6 +153,7 @@ carried the original copy; this table is the durable source of truth.)
 | Audio page | Tonseite |
 | Output window | Ausgabefenster |
 | Output device | Ausgabegerät |
+| Output (top-bar button: OBS state, viewer links, Add to OBS) | Ausgabe |
 | On air | Auf Sendung |
 | Emotion overlap (Expression Limits rule) | Emotionsüberlappung |
 | Child (in the tree; *Add Child*, *Paste as child*) | Unterelement |

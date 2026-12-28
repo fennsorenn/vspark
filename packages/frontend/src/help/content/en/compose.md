@@ -394,6 +394,10 @@ Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set 
 settings can put the scene into OBS for you — no copying links or picking
 windows by hand.
 
+For a quick add, the top bar's [Output button](topic:obs#output-button) has an
+**Add to OBS** button for every compose scene: it always adds into the scene
+OBS is showing right now.
+
 1. Choose where it goes: **Into the current OBS scene** (the scene OBS is
    showing right now) or **Into a new OBS scene**, and give the new scene a
    name.

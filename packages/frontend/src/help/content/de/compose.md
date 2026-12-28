@@ -438,6 +438,10 @@ Sobald OBS verbunden ist (**Einstellungen → Konten → OBS-Verbindungen**; der
 Einstellungen der Compose-Szene die Szene für dich in OBS einfügen — ohne Links
 zu kopieren oder Fenster von Hand auszuwählen.
 
+Schneller geht es über die [Ausgabe-Schaltfläche](topic:obs#output-button) in
+der oberen Leiste: Sie hat für jede Compose-Szene ein **Zu OBS hinzufügen**,
+das immer in die Szene einfügt, die OBS gerade zeigt.
+
 1. Wähle das Ziel: **In die aktuelle OBS-Szene** (die Szene, die OBS gerade
    zeigt) oder **In eine neue OBS-Szene**, und gib der neuen Szene einen Namen.
 2. Klicke auf **Zu OBS hinzufügen**.

@@ -208,6 +208,7 @@ const UI_CONTROLS: Record<string, string[]> = {
     'vs-topbar-home',
     'vs-topbar-media',
     'vs-topbar-connections',
+    'vs-topbar-output',
     'vs-topbar-assistant',
     'vs-topbar-settings',
     'vs-topbar-update-available',

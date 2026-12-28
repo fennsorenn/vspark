@@ -25,6 +25,37 @@
     "title": "Mehrspieler: mit anderen Servern koppeln und verbinden",
     "none": "Keine aktiven Verbindungen"
   },
+  "output": {
+    "label": "Ausgabe",
+    "labelConnected": "Ausgabe · OBS verbunden",
+    "labelOffline": "Ausgabe · OBS offline",
+    "title": "Ausgabe: Compose-Szenen und Kameras in OBS bringen",
+    "heading": "Ausgabe",
+    "help": "So kommt der Stream in OBS",
+    "obs": {
+      "connected": "OBS verbunden",
+      "none": "Keine OBS-Verbindung",
+      "setup": "Einrichten…",
+      "connection": "Verbindung…",
+      "status": {
+        "connecting": "OBS offline · verbinde…",
+        "reconnecting": "OBS offline · verbinde neu…",
+        "disconnected": "OBS offline",
+        "error": "OBS offline · die Verbindung ist fehlgeschlagen"
+      }
+    },
+    "composeScenes": "Compose-Szenen",
+    "noComposeScenes": "Noch keine Compose-Szenen. Lege eine im Tab „Komposition“ an.",
+    "cameras": "Kameras",
+    "noCameras": "Noch keine Kameras.",
+    "cameraOnly": "nur 3D-Ansicht",
+    "addToObsTip": "„{{name}}“ zur Szene hinzufügen, die OBS gerade zeigt",
+    "addToObsOffline": "Verbinde zuerst OBS, um diese Szene von hier aus zu OBS hinzuzufügen",
+    "open": "Öffnen",
+    "openOf": "„{{name}}“ in neuem Tab öffnen",
+    "copyLink": "Link kopieren",
+    "copyLinkOf": "Link zu „{{name}}“ kopieren"
+  },
   "server": {
     "online": "Server online",
     "onlineTip": "Der Editor ist mit dem vspark-Server verbunden. Er verbindet sich von selbst neu.",
