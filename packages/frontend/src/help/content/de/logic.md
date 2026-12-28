@@ -61,6 +61,23 @@ Zum Umbenennen öffnest du sie und klickst in der Liste auf ihren Namen, drücks
 **F2** oder rechtsklickst sie und wählst **Umbenennen…**. Tippe den neuen Namen
 und drücke **Enter**; mit **Esc** bleibt der alte.
 
+### Die Leiste über der Arbeitsfläche {#graph-header}
+
+Solange ein Graph offen ist, zeigt eine schmale Leiste über der Arbeitsfläche
+seinen Namen und wem er gehört — dem Projekt, einem Szenenknoten oder einer
+Ebene. Klick auf den Namen, um ihn direkt dort umzubenennen, und schalte die
+Automatisierung mit dem Schalter **An** ein oder aus (wie mit dem Punkt in
+der Liste).
+
+- Der Graph einer **Aktion** zeigt den Namen der Aktion; sein Schalter
+  schaltet die Aktion ein oder aus, wie in der Aktionen-Liste.
+- Der Graph eines **Verhaltens** zeigt dieselben Markierungen **Geändert**,
+  **Vorlagen-Update** und **Kein Graph** wie die Eigenschaften des Verhaltens
+  und **Graph zurücksetzen** (siehe
+  [der Graph eines Verhaltens](topic:behaviors#graph)).
+- **Schreibgeschützt** heißt: Der Graph läuft, hat aber keine gespeicherte
+  Kopie und lässt sich hier nicht ändern.
+
 ### Mehrere Graphen auf einmal {#select-several}
 
 In der Graphenliste des Tabs **Logik** oder unter einem Element im Baum wählst du mit
@@ -85,11 +102,30 @@ eine kleine Sache — auf ein Ereignis warten, eine Zufallszahl wählen, eine
 Animation abspielen —, und die Verbindungen tragen Informationen von einem Knoten
 zum nächsten, von links nach rechts.
 
-Um etwas zu bauen, ziehe Knoten aus der Palette auf die Arbeitsfläche und
-verbinde einen Ausgang eines Knotens mit einem Eingang eines anderen. Um eine
+Um etwas zu bauen, ziehe Knoten aus der Palette auf die Arbeitsfläche — oder
+klicke eine Karte der Palette an (oder drücke **Enter** darauf), dann landet
+der Knoten in der Mitte der Arbeitsfläche — und verbinde einen Ausgang eines
+Knotens mit einem Eingang eines anderen. Ein leerer Graph schlägt ein paar
+häufige Auslöser für den Anfang vor: Klick einen an, um ihn abzulegen. Um eine
 Verbindung zu entfernen, klicke sie an: Sie leuchtet auf, und das Feld rechts
 zeigt, wo sie verläuft, mit **Verbindung entfernen**. **Entf** oder die
 **Rücktaste** entfernen sie ebenfalls.
+
+### Einen Knoten lesen {#node-cards}
+
+Der Kopf eines Knotens zeigt seinen Namen und wann er zuletzt lief („vor
+120 ms“ in Grün, solange es frisch ist, „nie“, wenn er noch nicht lief). Jede
+Zeile ist ein Verbindungspunkt, in einfachen Worten (`minRank` heißt *Min
+rank*). Ein Eingang, der einen eintippbaren Wert nimmt — Text, eine Zahl, ein
+Häkchen, eine Auswahl —, zeigt sein Feld in derselben Zeile: Tippe einen Wert
+ein oder schließ stattdessen eine Verbindung an. Sobald eine Verbindung ihn
+speist, macht das Feld Platz für **← Name dessen, was ihn speist**; fahr
+darüber, um zu sehen, welcher Knoten das ist. Darunter können nach einer Linie
+ein paar weitere Einstellungen stehen, dann **+N weitere…**. Fahr über den
+Namen des Knotens, um seine Art und Kategorien zu sehen.
+
+Die **Legende** unten links auf der Arbeitsfläche fasst Formen und Farben
+zusammen; ein Klick auf ihren Titel klappt sie ein.
 
 ## Ereignisse und Werte {#events}
 

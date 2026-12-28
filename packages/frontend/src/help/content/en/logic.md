@@ -55,6 +55,21 @@ To rename one, open it and click its name in the list, or press **F2**, or
 right-click it and choose **Rename…**. Type the new name and press **Enter**;
 **Esc** keeps the old one.
 
+### The bar above the canvas {#graph-header}
+
+While a graph is open, a slim bar above the canvas shows its name and who it
+belongs to — the project, a scene node or a layer. Click the name to rename
+it right there, and use the **On** switch to turn the automation on or off
+(the same as the dot in the list).
+
+- An **action's** graph shows the action's name; its switch turns the action
+  on or off, as the Actions list does.
+- A **behavior's** graph shows the same **Modified**, **Template update** and
+  **No graph** badges as the behavior's properties, and **Reset graph** (see
+  [the behavior's graph](topic:behaviors#graph)).
+- **Read-only** means the graph is running but has no stored copy, so it
+  can't be changed here.
+
 ### Several graphs at once {#select-several}
 
 In the graph list of the **Logic** tab or under an element in the tree, **Ctrl**-click (**⌘** on a
@@ -76,10 +91,27 @@ lines between them). Each node does a small thing — wait for an event, pick a
 random number, play an animation — and the wires carry information from one node
 to the next, left to right.
 
-To build something, drag nodes from the palette onto the canvas and connect an
-output of one node to an input of another. To remove a wire, click it: it
-lights up and the panel on the right shows where it runs, with **Remove wire**.
-**Delete** or **Backspace** removes it too.
+To build something, drag nodes from the palette onto the canvas — or click a
+palette card (or press **Enter** on it) to place it in the middle of the
+canvas — and connect an output of one node to an input of another. An empty
+graph suggests a few common triggers to start with: click one to place it.
+To remove a wire, click it: it lights up and the panel on the right shows
+where it runs, with **Remove wire**. **Delete** or **Backspace** removes it
+too.
+
+### Reading a node {#node-cards}
+
+A node's header shows its name and when it last ran ("120ms ago" in green
+while fresh, "never" if it hasn't yet). Each row is one connection point, in
+plain words (`minRank` reads *Min rank*). An input that takes a value you can
+type — text, a number, a tick box, a picker — shows its field on the same row:
+type a value, or connect a wire instead. Once a wire feeds it, the field
+steps aside for **← name of what feeds it**; hover it to see which node that
+is. A few more settings may show under a line, then **+N more…**. Hover the
+node's name for its kind and categories.
+
+The **Legend** at the bottom left of the canvas sums up shapes and colours;
+click its title to fold it away.
 
 ## Events and values {#events}
 
