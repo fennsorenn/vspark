@@ -14,6 +14,8 @@ import { HelpButton } from '../../help/HelpButton';
 import { commitBehaviorPatch } from '../../mesh/behaviorWrites';
 import type { Behavior } from '../../store/editorStore';
 import { NumInput } from './numericInputs';
+import { SubHeading } from './properties/SubHeading';
+import { LABEL_COL } from './properties/LabelRow';
 
 /** Matches the backend's DEFAULT_EYE_INPUT_MAX_DEG. */
 const DEFAULT_INPUT_MAX_DEG = 30;
@@ -50,26 +52,18 @@ export function EyeRangeSettings({
 
   return (
     <>
-      <div
-        style={{
-          fontSize: 10,
-          color: '#666',
-          textTransform: 'uppercase',
-          letterSpacing: 0.4,
-          marginTop: 4,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
+      <SubHeading
+        help={
+          <HelpButton
+            topic="behaviors"
+            anchor="eye-range"
+            tip={t('help.eyeRange')}
+            size={12}
+          />
+        }
       >
         {t('eyeRange.header')}
-        <HelpButton
-          topic="behaviors"
-          anchor="eye-range"
-          tip={t('help.eyeRange')}
-          size={12}
-        />
-      </div>
+      </SubHeading>
       <label
         style={{
           display: 'flex',
@@ -92,7 +86,12 @@ export function EyeRangeSettings({
       {enabled && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span
-            style={{ fontSize: 12, color: '#888', width: 120, flexShrink: 0 }}
+            style={{
+              fontSize: 12,
+              color: '#888',
+              width: LABEL_COL,
+              flexShrink: 0,
+            }}
           >
             {t('eyeRange.inputMax')}
           </span>

@@ -23,13 +23,3 @@ export const textInput: React.CSSProperties = {
   outline: 'none',
   boxSizing: 'border-box',
 };
-
-export const sectionHeader: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  color: '#888',
-  textTransform: 'uppercase',
-  letterSpacing: 0.5,
-  marginBottom: 8,
-  marginTop: 16,
-};

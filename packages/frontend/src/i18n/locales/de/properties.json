@@ -4,11 +4,14 @@
   "transform": {
     "header": "Transformation",
     "position": "Position",
-    "rotation": "Rotation (Grad)",
+    "rotation": "Rotation (°)",
     "scale": "Skalierung",
     "opacity": "Deckkraft",
     "castShadow": "Schatten werfen",
-    "receiveShadow": "Schatten empfangen"
+    "receiveShadow": "Schatten empfangen",
+    "shadows": "Schatten",
+    "cast": "Werfen",
+    "receive": "Empfangen"
   },
   "light": {
     "header": "Licht-Eigenschaften",
@@ -234,13 +237,12 @@
     "morphHeader": "Morph-Targets",
     "defaultExpressionHeader": "Standard-Mimik",
     "defaultExpressionHint": "Ruhende Mimik-Gewichtungen, die so lange gehalten werden, bis eine Blendshape-Übertragung (VMC, Lipsync, Tracking) sie überschreibt.",
-    "propertiesHeader": "Eigenschaften",
-    "blendTransition": "Überblendzeit",
-    "trackingGracePeriod": "Zurück zum Leerlauf nach",
+    "blendTransition": "Überblendzeit (s)",
+    "trackingGracePeriod": "Zurück zum Leerlauf nach (s)",
     "poseFilter": {
       "header": "Bewegungsfilter",
       "preset": "Voreinstellung",
-      "advanced": "Erweitert",
+      "advanced": "Glättung, Tempo, Dämpfung, Reaktion",
       "presets": {
         "minimal": "Minimal (Interpolation)",
         "smooth": "Glatt",
@@ -251,7 +253,7 @@
         "minimal": "Gleitet nur zwischen den Tracking-Updates. Reagiert am schnellsten; am besten für Gelerntes Tracking, das schon ruhig ist.",
         "smooth": "Beruhigt Zittern, solange du stillhältst; schnelle Bewegungen bleiben flott. Für unruhige Quellen wie Kamera-Tracking.",
         "springy": "Beruhigt Zittern in Ruhe und fügt etwas Überschwingen und Nachschwingen hinzu.",
-        "custom": "Deine eigenen Werte, einstellbar unter „Erweitert“."
+        "custom": "Deine eigenen Werte, einstellbar über den Schalter darunter."
       },
       "smoothing": "Glättung",
       "adaptation": "Tempo-Anpassung",
@@ -265,7 +267,7 @@
       }
     },
     "debugHeader": "Debug",
-    "showFbxModel": "FBX-Animationsmodell anzeigen",
+    "showFbxModel": "FBX-Animationsmodell anzeigen (nur in diesem Editor)",
     "modelHeader": "Modell",
     "modelPlaceholder": "Suchen oder URL einfügen…",
     "modelNoAssets": "Noch keine Modelle hochgeladen",
@@ -289,7 +291,17 @@
         "notFound": "Animationsdatei nicht gefunden: {{file}}.",
         "unreadable": "Die Animation {{file}} kann nicht abgespielt werden. Nur FBX-Animationen laufen auf einem Modell."
       }
-    }
+    },
+    "modelLabel": "Modell",
+    "animClip": "Clip",
+    "switchingHeader": "Wechsel",
+    "trackingHeader": "Tracking",
+    "faceHeader": "Gesicht",
+    "moreExpressions": "{{count}} weitere…",
+    "fewerExpressions": "Weniger anzeigen",
+    "showMorphList": "Liste anzeigen",
+    "hideMorphList": "Liste ausblenden",
+    "advancedHeader": "Erweitert"
   },
   "eyeRange": {
     "header": "Blick",
@@ -353,7 +365,7 @@
   "pickButton": "Aus der Asset-Bibliothek im unteren Dock auswählen",
   "pickLabel": "Wählen…",
   "material": {
-    "header": "Material",
+    "header": "Materialien",
     "noModel": "Lade ein Modell, um seine Materialien zu bearbeiten.",
     "toonHint": "Toon (MToon) ist der gezeichnete Look und ignoriert Umgebungslicht. Realistisch (PBR) reagiert auf Szenenlichter und die Umgebungsintensität der Kamera — wechsle zu Realistisch für vollständiges Licht-Abklingen und Dunkelheit.",
     "shader": "Shader",
@@ -970,7 +982,10 @@
     "expressionLimits": "Erfahren, wie Mimik-Begrenzungen übertriebene oder kaputte Gesichter verhindern",
     "emotionDetection": "Erfahren, wie du Emotionen auf dein eigenes Gesicht kalibrierst",
     "behaviorGraph": "Erfahre, wie du den Graphen eines Verhaltens bearbeitest und was „Geändert“ und „Zurücksetzen“ bedeuten",
-    "live2dSettings": "Mehr zu den Live2D-Modelleinstellungen und der Parameter-Zuordnung"
+    "live2dSettings": "Mehr zu den Live2D-Modelleinstellungen und der Parameter-Zuordnung",
+    "kind": "Hilfe zu dieser Art von Objekt ({{kind}})",
+    "tracking": "Wie getrackte Bewegung gefiltert und gemischt wird",
+    "blendTransition": "Wie schnell der Avatar zwischen Animation und Tracking überblendet"
   },
   "behaviorGraph": {
     "title": "Graph",

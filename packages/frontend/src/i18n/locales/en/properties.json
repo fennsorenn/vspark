@@ -4,11 +4,14 @@
   "transform": {
     "header": "Transform",
     "position": "Position",
-    "rotation": "Rotation (deg)",
+    "rotation": "Rotation (°)",
     "scale": "Scale",
     "opacity": "Opacity",
     "castShadow": "Cast shadows",
-    "receiveShadow": "Receive shadows"
+    "receiveShadow": "Receive shadows",
+    "shadows": "Shadows",
+    "cast": "Cast",
+    "receive": "Receive"
   },
   "light": {
     "header": "Light Properties",
@@ -231,16 +234,15 @@
     "angularVelocityRandom": "Angular Vel ±"
   },
   "avatar": {
-    "morphHeader": "Morph Targets",
-    "defaultExpressionHeader": "Default Expression",
+    "morphHeader": "Morph targets",
+    "defaultExpressionHeader": "Default expression",
     "defaultExpressionHint": "Resting expression weights held until a blendshape broadcast (VMC, lipsync, tracking) overrides them.",
-    "propertiesHeader": "Properties",
-    "blendTransition": "Blend transition",
-    "trackingGracePeriod": "Idle after",
+    "blendTransition": "Blend transition (s)",
+    "trackingGracePeriod": "Idle after (s)",
     "poseFilter": {
       "header": "Motion filter",
       "preset": "Preset",
-      "advanced": "Advanced",
+      "advanced": "Smoothing, speed, damping, response",
       "presets": {
         "minimal": "Minimal (interpolation)",
         "smooth": "Smooth",
@@ -251,7 +253,7 @@
         "minimal": "Only glides between tracking updates. Quickest response; best for Learned Tracking, which is already smooth.",
         "smooth": "Calms jitter while you hold still; fast moves stay quick. For noisy sources such as camera tracking.",
         "springy": "Calms jitter at rest and adds a little overshoot and follow-through.",
-        "custom": "Your own values, set under Advanced."
+        "custom": "Your own values, set with the toggle below."
       },
       "smoothing": "Smoothing",
       "adaptation": "Speed adaptation",
@@ -265,14 +267,14 @@
       }
     },
     "debugHeader": "Debug",
-    "showFbxModel": "Show FBX animation model",
+    "showFbxModel": "Show FBX animation model (this editor only)",
     "modelHeader": "Model",
     "modelPlaceholder": "Search or paste URL…",
     "modelNoAssets": "No models uploaded yet",
     "modelClear": "Clear model",
     "animationHeader": "Animation",
-    "idleAnimation": "Idle Animation",
-    "baseAnimation": "Base Animation",
+    "idleAnimation": "Idle animation",
+    "baseAnimation": "Base animation",
     "animPlaceholder": "Search or paste URL…",
     "animNoAssets": "No animations uploaded yet",
     "animClear": "Clear animation",
@@ -289,7 +291,17 @@
         "notFound": "Animation file not found: {{file}}.",
         "unreadable": "Couldn’t play the animation {{file}}. Only FBX animations play on a model."
       }
-    }
+    },
+    "modelLabel": "Model",
+    "animClip": "Clip",
+    "switchingHeader": "Switching",
+    "trackingHeader": "Tracking",
+    "faceHeader": "Face",
+    "moreExpressions": "{{count}} more…",
+    "fewerExpressions": "Show fewer",
+    "showMorphList": "Show list",
+    "hideMorphList": "Hide list",
+    "advancedHeader": "Advanced"
   },
   "eyeRange": {
     "header": "Gaze",
@@ -298,7 +310,7 @@
     "hint": "Tracked eye rotation up to this angle is scaled onto how far the model's eyes are built to turn, so the iris doesn't roll under the eyelids."
   },
   "trackingMix": {
-    "header": "Tracking Mix",
+    "header": "Tracking mix",
     "hint": "How strongly each source drives the avatar. Tracking sources stack on the animation; weights above 1 amplify. Open the mixer for per-region, per-bone and face control.",
     "animation": "Animation",
     "animationBase": "Animation (base)",
@@ -353,7 +365,7 @@
   "pickButton": "Pick from the asset library in the bottom dock",
   "pickLabel": "Pick…",
   "material": {
-    "header": "Material",
+    "header": "Materials",
     "noModel": "Load a model to edit its materials.",
     "toonHint": "Toon (MToon) is the drawn look and ignores environment light. Realistic (PBR) responds to scene lights and the camera's environment intensity — switch to Realistic for full light falloff and darkness.",
     "shader": "Shader",
@@ -970,7 +982,10 @@
     "expressionLimits": "Learn how expression limits stop exaggerated or broken faces",
     "emotionDetection": "Learn how to calibrate emotions on your own face",
     "behaviorGraph": "Learn how to edit a behavior's graph, and what Modified and Reset mean",
-    "live2dSettings": "Learn about the Live2D model settings and parameter mapping"
+    "live2dSettings": "Learn about the Live2D model settings and parameter mapping",
+    "kind": "Help for this kind of object ({{kind}})",
+    "tracking": "How tracked movement is filtered and mixed",
+    "blendTransition": "How fast the avatar blends between animation and tracking"
   },
   "behaviorGraph": {
     "title": "Graph",

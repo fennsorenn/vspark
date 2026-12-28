@@ -18,14 +18,15 @@ import {
   type AlphaMode,
   type EmissiveMapMode,
 } from '../../materialOverrides';
-import { CollapsibleSection } from '../CollapsibleSection';
+import { PropSection } from '../PropSection';
+import { LABEL_COL } from '../LabelRow';
 
 // ---------- Material editor (MToon ⇄ PBR) ----------
 
 const matLabel: React.CSSProperties = {
   fontSize: 11,
   color: '#888',
-  width: 96,
+  width: LABEL_COL,
   flexShrink: 0,
 };
 const matRow: React.CSSProperties = {
@@ -788,7 +789,8 @@ function MaterialRow({
   );
 }
 
-/** Lists every material on the loaded VRM with per-material shader controls. */
+/** The Materials section of an avatar: every material on the loaded VRM
+ *  with its shader controls (or why there is nothing to edit yet). */
 export function MaterialSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
   // Re-render when the VRM (re)loads. The materials slice is written LAST in the
@@ -797,22 +799,35 @@ export function MaterialSection({ node }: { node: StageObject }) {
   const loadedMaterials = useEditorStore((s) => s.vrmMaterialsByNode[node.id]);
   const modelFailed = useLoadErrorStore((s) => !!s.errors[node.id]?.model);
   const vrm = getVrm(node.id);
+  const help = (
+    <HelpButton
+      topic="materials"
+      anchor="materials"
+      tip={t('help.materials')}
+    />
+  );
   if (!vrm || !loadedMaterials) {
     return (
-      <CollapsibleSection fold="material.header" title={t('material.header')}>
+      <PropSection
+        fold="material.header"
+        title={t('material.header')}
+        help={help}
+      >
         <div style={{ fontSize: 11, color: '#555' }}>
           {modelFailed ? t('material.modelFailed') : t('material.noModel')}
         </div>
-      </CollapsibleSection>
+      </PropSection>
     );
   }
   const slots = getMaterialSlots(vrm);
   if (slots.length === 0) return null;
   return (
-    <CollapsibleSection
+    <PropSection
       fold="material.header"
       title={t('material.header')}
       count={slots.length}
+      help={help}
+      bodyStyle={{ display: 'block' }}
     >
       <div
         style={{
@@ -827,6 +842,6 @@ export function MaterialSection({ node }: { node: StageObject }) {
       {slots.map((slot) => (
         <MaterialRow key={slot.key} node={node} slot={slot} />
       ))}
-    </CollapsibleSection>
+    </PropSection>
   );
 }

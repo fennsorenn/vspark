@@ -8,9 +8,16 @@ import { useAssets } from '../../../../mesh/assets';
 import { useAnimationClips } from '../../../../mesh/hooks';
 import { AssetUrlInput } from '../../AssetOptions';
 import { PickButton } from '../PickButton';
-import { sectionHeader, textInput } from '../styles';
+import { textInput } from '../styles';
+import { previewNodePath } from '../../../../mesh/writes';
+import { NumInput } from '../../numericInputs';
+import { PropSection } from '../PropSection';
+import { SubHeading } from '../SubHeading';
+import { LabelRow } from '../LabelRow';
 
-/** Idle and base animation of an avatar or model node. */
+/** The Animation section of an avatar or model node: the idle clip and its
+ *  speed, and for avatars the base clip and the Switching group (blend
+ *  transition, idle after). */
 export function AnimationSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
@@ -73,183 +80,192 @@ export function AnimationSection({ node }: { node: StageObject }) {
       url ? { url, speed } : undefined
     );
   };
+  const speedInput = (
+    className: string | undefined,
+    value: number,
+    key: string,
+    commit: (speed: number) => void
+  ) => (
+    // Commits on blur; keyed by the value so a change made elsewhere shows.
+    <input
+      className={className}
+      type="number"
+      aria-label={t('avatar.animSpeed')}
+      style={{ ...textInput, flex: 1, minWidth: 0 }}
+      step={0.1}
+      min={0}
+      defaultValue={value}
+      key={key}
+      onBlur={(e) => {
+        const speed = parseFloat(e.target.value);
+        if (isNaN(speed) || speed < 0) return;
+        commit(speed);
+      }}
+    />
+  );
+  const clearButton = (className: string | undefined, onClick: () => void) => (
+    <button
+      className={className}
+      title={t('avatar.animClear')}
+      aria-label={t('avatar.animClear')}
+      style={{
+        background: 'none',
+        border: 'none',
+        color: '#666',
+        cursor: 'pointer',
+        fontSize: 16,
+        padding: '0 2px',
+        flexShrink: 0,
+      }}
+      onClick={onClick}
+    >
+      ×
+    </button>
+  );
+  const placeholder = animAssets.length
+    ? t('avatar.animPlaceholder')
+    : t('avatar.animNoAssets');
+  const isAvatar = node.kind === 'avatar';
   return (
-    <>
-      {/* Animation. Idle is a content-addressed clip (auto-migrated from the
-            legacy URL). Speed is on the raw number input pending the planned
-            NumInput unification; the clock-anchored transport has no local
-            seek/pause (playback is driven by the synced timeline). */}
-      {(node.kind === 'avatar' || node.kind === 'model') && (
-        <>
-          <div
-            style={{
-              ...sectionHeader,
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
-            {t('avatar.animationHeader')}
-            <PickButton onClick={() => flashBottomTab('animations')} />
-          </div>
-          <div style={{ fontSize: 12, color: '#888', marginBottom: 6 }}>
-            {t('avatar.idleAnimation')}
-          </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <AssetUrlInput
-              listId="anim-list"
-              assets={animAssets}
-              style={{ ...textInput, flex: 1 }}
-              placeholder={
-                animAssets.length
-                  ? t('avatar.animPlaceholder')
-                  : t('avatar.animNoAssets')
-              }
-              value={idleUrlDisplay}
-              onCommit={(url) => writeIdle(url || null, idleSpeedDisplay)}
-            />
-            {idleUrlDisplay && (
-              <button
-                title={t('avatar.animClear')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#666',
-                  cursor: 'pointer',
-                  fontSize: 16,
-                  padding: '0 2px',
-                  flexShrink: 0,
-                }}
-                onClick={() => {
-                  writeIdle(null, idleSpeedDisplay);
-                }}
-              >
-                ×
-              </button>
-            )}
-          </div>
-          {/* Speed */}
-          {idleUrlDisplay && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <label
-                style={{
-                  flex: 1,
-                  fontSize: 12,
-                  color: '#888',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3,
-                }}
-              >
-                {t('avatar.animSpeed')}
-                <input
-                  type="number"
-                  style={{ ...textInput }}
-                  step={0.1}
-                  min={0}
-                  defaultValue={idleSpeedDisplay}
-                  key={`${node.id}-speed-${idleSpeedDisplay}`}
-                  onBlur={(e) => {
-                    const speed = parseFloat(e.target.value);
-                    if (isNaN(speed) || speed < 0) return;
-                    writeIdle(idleUrlDisplay || null, speed);
-                  }}
-                />
-              </label>
-            </div>
+    <PropSection
+      fold="avatar.animation"
+      title={t('avatar.animationHeader')}
+      defaultOpen={false}
+      action={<PickButton onClick={() => flashBottomTab('animations')} />}
+    >
+      {/* Idle. A content-addressed clip (auto-migrated from the legacy URL);
+          the clock-anchored transport has no local seek/pause (playback is
+          driven by the synced timeline). */}
+      <SubHeading>{t('avatar.idleAnimation')}</SubHeading>
+      <LabelRow label={t('avatar.animClip')}>
+        <AssetUrlInput
+          listId="anim-list"
+          assets={animAssets}
+          style={{ ...textInput, flex: 1, minWidth: 0 }}
+          placeholder={placeholder}
+          value={idleUrlDisplay}
+          onCommit={(url) => writeIdle(url || null, idleSpeedDisplay)}
+        />
+        {idleUrlDisplay &&
+          clearButton(undefined, () => writeIdle(null, idleSpeedDisplay))}
+      </LabelRow>
+      {idleUrlDisplay && (
+        <LabelRow label={t('avatar.animSpeed')}>
+          {speedInput(
+            undefined,
+            idleSpeedDisplay,
+            `${node.id}-speed-${idleSpeedDisplay}`,
+            (speed) => writeIdle(idleUrlDisplay || null, speed)
           )}
+        </LabelRow>
+      )}
 
-          {/* Base animation — the layer live tracking stacks onto (avatars
-                only). Played while a source is connected; falls back to the idle
-                when tracking drops. */}
-          {node.kind === 'avatar' && (
-            <>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: '#888',
-                  marginTop: 12,
-                  marginBottom: 6,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                {t('avatar.baseAnimation')}
-                <HelpButton
-                  topic="avatar"
-                  anchor="base-animation"
-                  tip={t('help.baseAnimation')}
-                />
-              </div>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <AssetUrlInput
-                  className="vs-base-anim-url"
-                  listId="anim-base-list"
-                  assets={animAssets}
-                  style={{ ...textInput, flex: 1 }}
-                  placeholder={
-                    animAssets.length
-                      ? t('avatar.animPlaceholder')
-                      : t('avatar.animNoAssets')
-                  }
-                  value={baseUrlDisplay}
-                  onCommit={(url) => writeBase(url || null, baseSpeedDisplay)}
-                />
-                {baseUrlDisplay && (
-                  <button
-                    className="vs-base-anim-clear"
-                    title={t('avatar.animClear')}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#666',
-                      cursor: 'pointer',
-                      fontSize: 16,
-                      padding: '0 2px',
-                      flexShrink: 0,
-                    }}
-                    onClick={() => {
-                      writeBase(null, baseSpeedDisplay);
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-              {baseUrlDisplay && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <label
-                    style={{
-                      flex: 1,
-                      fontSize: 12,
-                      color: '#888',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 3,
-                    }}
-                  >
-                    {t('avatar.animSpeed')}
-                    <input
-                      className="vs-base-anim-speed"
-                      type="number"
-                      style={{ ...textInput }}
-                      step={0.1}
-                      min={0}
-                      defaultValue={baseSpeedDisplay}
-                      key={`${node.id}-base-speed-${baseSpeedDisplay}`}
-                      onBlur={(e) => {
-                        const speed = parseFloat(e.target.value);
-                        if (isNaN(speed) || speed < 0) return;
-                        writeBase(baseUrlDisplay || null, speed);
-                      }}
-                    />
-                  </label>
-                </div>
+      {/* Base animation — the layer live tracking stacks onto (avatars
+          only). Played while a source is connected; falls back to the idle
+          when tracking drops. */}
+      {isAvatar && (
+        <>
+          <SubHeading
+            help={
+              <HelpButton
+                topic="avatar"
+                anchor="base-animation"
+                tip={t('help.baseAnimation')}
+                size={12}
+              />
+            }
+          >
+            {t('avatar.baseAnimation')}
+          </SubHeading>
+          <LabelRow label={t('avatar.animClip')}>
+            <AssetUrlInput
+              className="vs-base-anim-url"
+              listId="anim-base-list"
+              assets={animAssets}
+              style={{ ...textInput, flex: 1, minWidth: 0 }}
+              placeholder={placeholder}
+              value={baseUrlDisplay}
+              onCommit={(url) => writeBase(url || null, baseSpeedDisplay)}
+            />
+            {baseUrlDisplay &&
+              clearButton('vs-base-anim-clear', () =>
+                writeBase(null, baseSpeedDisplay)
               )}
-            </>
+          </LabelRow>
+          {baseUrlDisplay && (
+            <LabelRow label={t('avatar.animSpeed')}>
+              {speedInput(
+                'vs-base-anim-speed',
+                baseSpeedDisplay,
+                `${node.id}-base-speed-${baseSpeedDisplay}`,
+                (speed) => writeBase(baseUrlDisplay || null, speed)
+              )}
+            </LabelRow>
           )}
         </>
       )}
-    </>
+
+      {/* Switching (avatars only): how fast the avatar blends between
+          animation and tracking, and when it returns to idle. */}
+      {isAvatar && (
+        <>
+          <SubHeading>{t('avatar.switchingHeader')}</SubHeading>
+          <LabelRow
+            label={t('avatar.blendTransition')}
+            help={
+              <HelpButton
+                topic="avatar"
+                anchor="animation"
+                tip={t('help.blendTransition')}
+                size={12}
+              />
+            }
+          >
+            <NumInput
+              className="vs-avatar-blend-transition"
+              value={node.properties?.blendTransitionTime ?? 0.5}
+              step={0.05}
+              min={0}
+              style={{ flex: 1, minWidth: 0 }}
+              onChange={(v) =>
+                previewNodePath(node.id, 'properties.blendTransitionTime', v)
+              }
+              onCommit={(v) =>
+                commitNodePath(node.id, 'properties.blendTransitionTime', v)
+              }
+            />
+          </LabelRow>
+          {/* Sits next to the blend time on purpose: that one is how *fast*
+              the return to idle runs, this one is *when* it starts. Every
+              tracking source on the avatar (VMC, MediaPipe) shares it. */}
+          <LabelRow
+            label={t('avatar.trackingGracePeriod')}
+            help={
+              <HelpButton
+                topic="avatar"
+                anchor="animation"
+                tip={t('help.trackingGracePeriod')}
+                size={12}
+              />
+            }
+          >
+            <NumInput
+              className="vs-avatar-tracking-grace"
+              value={node.properties?.trackingGracePeriod ?? 2}
+              step={0.1}
+              min={0.1}
+              max={60}
+              style={{ flex: 1, minWidth: 0 }}
+              onChange={(v) =>
+                previewNodePath(node.id, 'properties.trackingGracePeriod', v)
+              }
+              onCommit={(v) =>
+                commitNodePath(node.id, 'properties.trackingGracePeriod', v)
+              }
+            />
+          </LabelRow>
+        </>
+      )}
+    </PropSection>
   );
 }

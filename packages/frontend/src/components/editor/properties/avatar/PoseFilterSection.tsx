@@ -12,7 +12,8 @@ import { previewNodePath } from '../../../../mesh/writes';
 import { commitNodePath } from '../../../../mesh/multiEdit';
 import { useFold } from '../../../../lib/folds';
 import { NumInput } from '../../numericInputs';
-import { sectionHeader } from '../styles';
+import { SubHeading } from '../SubHeading';
+import { LabelRow, UnderControl } from '../LabelRow';
 
 export const POSE_FILTER_PRESET_ORDER: PoseFilterPreset[] = [
   'minimal',
@@ -21,9 +22,9 @@ export const POSE_FILTER_PRESET_ORDER: PoseFilterPreset[] = [
   'custom',
 ];
 
-/** Per-avatar motion filter for tracking poses (poseFilter.ts): a preset
- *  dropdown for casual use, the four parameters behind a collapsed "Advanced"
- *  toggle. Editing a parameter switches the preset to Custom, starting from
+/** Per-avatar motion filter for tracking poses (poseFilter.ts), a group of
+ *  the Tracking section: a preset dropdown for casual use, the four
+ *  parameters behind a collapsed toggle. Editing a parameter switches the preset to Custom, starting from
  *  the values the preset had. */
 export function PoseFilterSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
@@ -38,12 +39,6 @@ export function PoseFilterSection({ node }: { node: StageObject }) {
     preset: 'custom' as const,
     [key]: v,
   });
-  const labelStyle = {
-    fontSize: 12,
-    color: '#888',
-    width: 110,
-    flexShrink: 0,
-  } as const;
   const params: Array<{ key: keyof PoseFilterParams; step: number }> = [
     { key: 'smoothing', step: 0.05 },
     { key: 'adaptation', step: 0.1 },
@@ -52,25 +47,22 @@ export function PoseFilterSection({ node }: { node: StageObject }) {
   ];
   return (
     <>
-      <div
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
+      <SubHeading
+        help={
+          <HelpButton
+            topic="avatar"
+            anchor="motion-filter"
+            tip={t('help.poseFilter')}
+            size={12}
+          />
+        }
       >
         {t('avatar.poseFilter.header')}
-        <HelpButton
-          topic="avatar"
-          anchor="motion-filter"
-          tip={t('help.poseFilter')}
-        />
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={labelStyle}>{t('avatar.poseFilter.preset')}</span>
+      </SubHeading>
+      <LabelRow label={t('avatar.poseFilter.preset')}>
         <select
           className="vs-pose-filter-preset"
+          aria-label={t('avatar.poseFilter.preset')}
           value={cfg.preset}
           onChange={(e) => {
             const preset = e.target.value as PoseFilterPreset;
@@ -99,46 +91,49 @@ export function PoseFilterSection({ node }: { node: StageObject }) {
             </option>
           ))}
         </select>
-      </div>
-      <div style={{ fontSize: 10, color: '#777', lineHeight: 1.4 }}>
+      </LabelRow>
+      <UnderControl style={{ fontSize: 10, color: '#777', lineHeight: 1.4 }}>
         {t(`avatar.poseFilter.hints.${cfg.preset}`)}
-      </div>
-      <button
-        className="vs-pose-filter-advanced"
-        onClick={() => setAdvanced((a) => !a)}
-        style={{
-          alignSelf: 'flex-start',
-          background: 'none',
-          border: 'none',
-          color: '#888',
-          fontSize: 11,
-          cursor: 'pointer',
-          padding: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-        }}
-      >
-        <span
+      </UnderControl>
+      <UnderControl>
+        <button
+          className="vs-pose-filter-advanced"
+          aria-expanded={advanced}
+          onClick={() => setAdvanced((a) => !a)}
           style={{
-            fontSize: 9,
-            display: 'inline-block',
-            transform: advanced ? 'rotate(90deg)' : 'none',
-            transition: 'transform 120ms',
+            background: 'none',
+            border: 'none',
+            color: '#93b4f5',
+            fontSize: 12,
+            cursor: 'pointer',
+            padding: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            textAlign: 'left',
           }}
         >
-          ▶
-        </span>
-        {t('avatar.poseFilter.advanced')}
-      </button>
+          <span
+            aria-hidden="true"
+            style={{
+              fontSize: 9,
+              display: 'inline-block',
+              transform: advanced ? 'rotate(90deg)' : 'none',
+              transition: 'transform 120ms',
+            }}
+          >
+            ▶
+          </span>
+          {t('avatar.poseFilter.advanced')}
+        </button>
+      </UnderControl>
       {advanced &&
         params.map(({ key, step }) => (
-          <div
+          <LabelRow
             key={key}
-            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
             title={t(`avatar.poseFilter.tips.${key}`)}
+            label={t(`avatar.poseFilter.${key}`)}
           >
-            <span style={labelStyle}>{t(`avatar.poseFilter.${key}`)}</span>
             <NumInput
               className={`vs-pose-filter-${key}`}
               value={cfg[key]}
@@ -150,7 +145,7 @@ export function PoseFilterSection({ node }: { node: StageObject }) {
               onChange={(v) => live(custom(key, v))}
               onCommit={(v) => commit(custom(key, v))}
             />
-          </div>
+          </LabelRow>
         ))}
     </>
   );

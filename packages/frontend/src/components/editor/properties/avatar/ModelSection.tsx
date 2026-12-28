@@ -8,7 +8,9 @@ import { commitNodePath } from '../../../../mesh/multiEdit';
 import { useAssets } from '../../../../mesh/assets';
 import { AssetUrlInput } from '../../AssetOptions';
 import { PickButton } from '../PickButton';
-import { sectionHeader, textInput } from '../styles';
+import { textInput } from '../styles';
+import { PropSection } from '../PropSection';
+import { LabelRow, UnderControl } from '../LabelRow';
 
 /** The node's model or animation failed to load in the viewport: say which
  *  file and why (the loader's own message as a tooltip). */
@@ -38,111 +40,108 @@ function NodeLoadErrors({ nodeId }: { nodeId: string }) {
   );
 }
 
-/** The model file of an avatar or model node. */
+/** The Model section of an avatar or model node: the model file (field, ×,
+ *  load errors, one chip per uploaded model) and its path. */
 export function ModelSection({ node }: { node: StageObject }) {
   const { t } = useTranslation('properties');
   const flashBottomTab = useEditorStore((s) => s.flashBottomTab);
   const assets = useAssets();
   const modelAssets: AssetFile[] = assets.filter((a) => a.kind === 'model');
   return (
-    <>
-      {/* Model (avatar/model file) */}
-      {(node.kind === 'avatar' || node.kind === 'model') && (
-        <>
-          <div
-            style={{
-              ...sectionHeader,
-              display: 'flex',
-              alignItems: 'center',
+    <PropSection
+      fold="avatar.model"
+      title={t('avatar.modelHeader')}
+      help={
+        node.kind === 'avatar' ? (
+          <HelpButton topic="avatar" anchor="loading" tip={t('help.avatar')} />
+        ) : undefined
+      }
+      action={<PickButton onClick={() => flashBottomTab('models')} />}
+    >
+      <LabelRow label={t('avatar.modelLabel')}>
+        <AssetUrlInput
+          listId="model-list"
+          assets={modelAssets}
+          style={{ ...textInput, flex: 1, minWidth: 0 }}
+          placeholder={
+            modelAssets.length
+              ? t('avatar.modelPlaceholder')
+              : t('avatar.modelNoAssets')
+          }
+          value={node.filePath}
+          // '' (not null) is the cleared value: REST's field-presence
+          // merge drops a null, so the fallback would never clear it.
+          onCommit={(url) => commitNodePath(node.id, 'filePath', url)}
+        />
+        {node.filePath && (
+          <button
+            title={t('avatar.modelClear')}
+            aria-label={t('avatar.modelClear')}
+            style={clearBtn}
+            onClick={() => {
+              commitNodePath(node.id, 'filePath', '');
             }}
           >
-            {node.kind === 'avatar' ? (
-              <>
-                {t('avatar.modelHeader')}
-                <HelpButton
-                  topic="avatar"
-                  anchor="loading"
-                  tip={t('help.avatar')}
-                />
-              </>
-            ) : (
-              t('avatar.modelHeader')
-            )}
-            <PickButton onClick={() => flashBottomTab('models')} />
-          </div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <AssetUrlInput
-              listId="model-list"
-              assets={modelAssets}
-              style={{ ...textInput, flex: 1 }}
-              placeholder={
-                modelAssets.length
-                  ? t('avatar.modelPlaceholder')
-                  : t('avatar.modelNoAssets')
-              }
-              value={node.filePath}
-              // '' (not null) is the cleared value: REST's field-presence
-              // merge drops a null, so the fallback would never clear it.
-              onCommit={(url) => commitNodePath(node.id, 'filePath', url)}
-            />
-            {node.filePath && (
-              <button
-                title={t('avatar.modelClear')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#666',
-                  cursor: 'pointer',
-                  fontSize: 16,
-                  padding: '0 2px',
-                  flexShrink: 0,
-                }}
-                onClick={() => {
-                  commitNodePath(node.id, 'filePath', '');
-                }}
-              >
-                ×
-              </button>
-            )}
-          </div>
-          <NodeLoadErrors nodeId={node.id} />
-          {modelAssets.length > 0 && (
-            <div
+            ×
+          </button>
+        )}
+      </LabelRow>
+      <UnderControl>
+        <NodeLoadErrors nodeId={node.id} />
+      </UnderControl>
+      {modelAssets.length > 0 && (
+        <UnderControl style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {modelAssets.map((a) => (
+            <button
+              key={a.id}
               style={{
-                marginTop: 6,
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 4,
+                background: node.filePath === a.url ? '#1a3a5a' : '#1e1e1e',
+                border: '1px solid #3a3a3a',
+                color: '#ccc',
+                borderRadius: 4,
+                padding: '2px 8px',
+                cursor: 'pointer',
+                fontSize: 11,
+                maxWidth: '100%',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+              title={a.name}
+              onClick={() => {
+                commitNodePath(node.id, 'filePath', a.url);
               }}
             >
-              {modelAssets.map((a) => (
-                <button
-                  key={a.id}
-                  style={{
-                    background: node.filePath === a.url ? '#1a3a5a' : '#1e1e1e',
-                    border: '1px solid #3a3a3a',
-                    color: '#ccc',
-                    borderRadius: 4,
-                    padding: '2px 8px',
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    maxWidth: 220,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                  title={a.name}
-                  onClick={() => {
-                    commitNodePath(node.id, 'filePath', a.url);
-                  }}
-                >
-                  {a.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
+              {a.name}
+            </button>
+          ))}
+        </UnderControl>
       )}
-    </>
+      {node.filePath && (
+        <LabelRow label={t('file.header')}>
+          <span
+            title={node.filePath}
+            style={{
+              fontSize: 11,
+              color: '#888',
+              fontFamily: 'monospace',
+              wordBreak: 'break-all',
+            }}
+          >
+            {node.filePath}
+          </span>
+        </LabelRow>
+      )}
+    </PropSection>
   );
 }
+
+const clearBtn = {
+  background: 'none',
+  border: 'none',
+  color: '#666',
+  cursor: 'pointer',
+  fontSize: 16,
+  padding: '0 2px',
+  flexShrink: 0,
+} as const;

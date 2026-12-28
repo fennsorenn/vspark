@@ -1,10 +1,10 @@
 import type React from 'react';
-import { useFold } from '../../../lib/folds';
-import { sectionHeader } from './styles';
+import { PropSection } from './PropSection';
 
-/** A section header that toggles its children open/closed. Reuses the flat
- *  `sectionHeader` look with a disclosure caret. Open / closed is remembered
- *  per `fold` (lib/folds.ts), the same for every node. */
+/** A folding section with the shared, accessible header (PropSection),
+ *  open / closed remembered per `fold` (lib/folds.ts), the same for every
+ *  node. Kept for the behavior panels' sections; its body is laid out as
+ *  before (plain block). */
 export function CollapsibleSection({
   fold,
   title,
@@ -18,50 +18,21 @@ export function CollapsibleSection({
   title: string;
   count?: number;
   defaultCollapsed?: boolean;
-  /** Optional node rendered after the title (e.g. a HelpButton). It receives
-   *  a stopPropagation wrapper so clicks don't toggle open/closed. */
+  /** Optional node rendered after the title (e.g. a HelpButton), outside
+   *  the toggle so clicking it doesn't fold the section. */
   extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useFold(`section:${fold}`, !defaultCollapsed);
   return (
-    <>
-      <div
-        onClick={() => setOpen((o) => !o)}
-        style={{
-          ...sectionHeader,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-      >
-        <span
-          style={{
-            fontSize: 9,
-            color: '#666',
-            display: 'inline-block',
-            transform: open ? 'rotate(90deg)' : 'none',
-            transition: 'transform 120ms',
-          }}
-        >
-          ▶
-        </span>
-        <span>
-          {title}
-          {count != null ? ` (${count})` : ''}
-        </span>
-        {extra && (
-          <span
-            onClick={(e) => e.stopPropagation()}
-            style={{ display: 'inline-flex', alignItems: 'center' }}
-          >
-            {extra}
-          </span>
-        )}
-      </div>
-      {open && children}
-    </>
+    <PropSection
+      fold={fold}
+      title={title}
+      count={count}
+      defaultOpen={!defaultCollapsed}
+      help={extra}
+      bodyStyle={{ display: 'block', paddingBottom: 4 }}
+    >
+      {children}
+    </PropSection>
   );
 }
