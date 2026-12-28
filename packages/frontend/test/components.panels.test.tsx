@@ -540,6 +540,111 @@ describe('SceneGraph', () => {
     });
   });
 
+  describe('stage rows (B7)', () => {
+    const scene = makeScene({ id: 'scene-1', name: 'Stage' });
+
+    it('puts eye and trash on the one row line, revealed by CSS', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar', hidden: true })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-node-row')!;
+      expect(row.classList.contains('sg-row')).toBe(true);
+      const eye = row.querySelector('.vs-node-visibility')!;
+      const trash = row.querySelector('.vs-node-delete')!;
+      expect(trash.classList.contains('sg-reveal')).toBe(true);
+      expect(trash.classList.contains('sg-on')).toBe(false);
+      // A hidden node keeps its crossed eye in view when idle.
+      expect(eye.classList.contains('sg-on')).toBe(true);
+      // Trash is the last control, apart from the toggles.
+      const buttons = row.querySelectorAll('button');
+      expect(buttons[buttons.length - 1]).toBe(trash);
+    });
+
+    it('the ⚙ pill counts behaviors and effects and toggles the section', () => {
+      const cam = makeNode({ id: 'cam-1', name: 'Cam', kind: 'camera' });
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [cam],
+        behaviors: [
+          { id: 'b1', nodeId: 'cam-1', kind: 'breathing', enabled: true },
+        ] as Behavior[],
+        cameraEffects: [
+          {
+            id: 'fx1',
+            nodeId: 'cam-1',
+            kind: 'fx_bloom',
+            enabled: true,
+            config: {},
+          },
+        ],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const pill = container.querySelector(
+        '.vs-node-components-toggle'
+      ) as HTMLButtonElement;
+      expect(pill.textContent).toBe('2');
+      expect(pill.classList.contains('sg-reveal')).toBe(false);
+      expect(pill.getAttribute('aria-pressed')).toBe('false');
+      fireEvent.click(pill);
+      expect(pill.getAttribute('aria-pressed')).toBe('true');
+      expect(container.querySelector('.vs-behavior-enable')).toBeTruthy();
+      expect(container.querySelector('.vs-effect-enable')).toBeTruthy();
+    });
+
+    it('an empty ⚙ pill only shows on hover, focus or selection', () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'g1', name: 'Group', kind: 'group' })],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const pill = container.querySelector('.vs-node-components-toggle')!;
+      expect(pill.textContent).toBe('0');
+      expect(pill.classList.contains('sg-reveal')).toBe(true);
+    });
+
+    it('the behavior switch turns the behavior off', async () => {
+      seedEditor({
+        scenes: [scene],
+        activeSceneId: 'scene-1',
+        nodes: [makeNode({ id: 'node-1', name: 'Avatar' })],
+        behaviors: [
+          { id: 'b1', nodeId: 'node-1', kind: 'breathing', enabled: true },
+        ] as Behavior[],
+      });
+      const { container } = renderWithProviders(<SceneGraph />);
+      fireEvent.click(container.querySelector('.vs-node-components-toggle')!);
+      const sw = container.querySelector(
+        '.vs-behavior-enable'
+      ) as HTMLInputElement;
+      expect(sw.getAttribute('role')).toBe('switch');
+      expect(sw.checked).toBe(true);
+      fireEvent.click(sw);
+      await waitFor(() =>
+        expect(
+          docsOf<Behavior>('behavior').find((b) => b.id === 'b1')?.enabled
+        ).toBe(false)
+      );
+      // Toggling doesn't select the behavior row.
+      expect(useEditorStore.getState().selectedBehaviorId).toBeNull();
+    });
+
+    it('the scene ⋯ menu holds Delete scene', () => {
+      seedEditor({ scenes: [scene], activeSceneId: 'scene-1' });
+      const { container } = renderWithProviders(<SceneGraph />);
+      const row = container.querySelector('.vs-scene-row')!;
+      // No delete button on the row itself any more.
+      expect(row.querySelector('.vs-scene-delete')).toBeNull();
+      fireEvent.click(row.querySelector('.vs-scene-more')!);
+      const item = document.querySelector('.vs-scene-delete');
+      expect(item?.textContent).toContain('Delete scene');
+    });
+  });
+
   it('switches to Compose tab and renders the compose tree stub', async () => {
     const user = userEvent.setup();
     const { container } = renderWithProviders(<SceneGraph />);

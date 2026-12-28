@@ -36,6 +36,7 @@
     "failDelete": "Failed to delete scene",
     "confirmRemoveMounted": "Remove the shared scene \"{{name}}\" from this project? {{author}} keeps it. Undo puts it back, and you can add it again under \"Shared with you\" in Connections.",
     "removeMounted": "Remove",
+    "more": "More",
     "nameLabel": "Scene name",
     "renameHint": "Click to rename (or F2)"
   },
@@ -124,8 +125,8 @@
     "hide": "Hide"
   },
   "components": {
-    "show": "Show components",
-    "hide": "Hide components"
+    "show": "Show behaviors, effects, clips and logic",
+    "hide": "Hide behaviors, effects, clips and logic"
   },
   "vmc": {
     "clientConnected": "Client connected",

@@ -37,6 +37,9 @@ import { ClipsSection } from './ClipsSection';
 import { LogicSection } from './LogicSection';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { HelpButton } from '../../help/HelpButton';
+import { Switch } from '../Switch';
+import { MenuButton } from '../MenuButton';
+import './sceneGraph.css';
 import { useConnectionsStore } from '../../store/connectionsStore';
 import { isWritableRemoteNode as isWritableRemote } from '../../sync/remoteEdit';
 import {
@@ -970,26 +973,18 @@ function BehaviorsSection({
                 }}
               />
             )}
-            <button
+            <Switch
+              className="vs-behavior-enable"
+              checked={comp.enabled}
+              onChange={() => handleToggleEnabled(comp)}
+              aria-label={
+                comp.enabled ? t('behaviors.disable') : t('behaviors.enable')
+              }
               title={
                 comp.enabled ? t('behaviors.disable') : t('behaviors.enable')
               }
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: comp.enabled ? '#4a9' : '#555',
-                fontSize: 13,
-                padding: '0 2px',
-                lineHeight: 1,
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleEnabled(comp);
-              }}
-            >
-              {comp.enabled ? '●' : '○'}
-            </button>
+              style={{ display: 'inline-flex', marginLeft: 2 }}
+            />
           </div>
         );
       })}
@@ -1314,26 +1309,18 @@ function CameraEffectsSection({
                 ? t(`kinds:effect.${ek.kind}.label`, { defaultValue: ek.label })
                 : effect.kind}
             </span>
-            <button
+            <Switch
+              className="vs-effect-enable"
+              checked={effect.enabled}
+              onChange={() => handleToggleEnabled(effect)}
+              aria-label={
+                effect.enabled ? t('effects.disable') : t('effects.enable')
+              }
               title={
                 effect.enabled ? t('effects.disable') : t('effects.enable')
               }
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: effect.enabled ? '#4a9' : '#555',
-                fontSize: 13,
-                padding: '0 2px',
-                lineHeight: 1,
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleEnabled(effect);
-              }}
-            >
-              {effect.enabled ? '●' : '○'}
-            </button>
+              style={{ display: 'inline-flex', marginLeft: 2 }}
+            />
           </div>
         );
       })}
@@ -1483,6 +1470,7 @@ import {
 } from '../../hooks/useComponentSelection';
 import {
   useAllBehaviors,
+  useAllCameraEffects,
   useCameraEffects,
   useLogicRecords,
   useNodeBehaviors,
@@ -2174,6 +2162,7 @@ export function SceneGraph() {
   }, [setSharingScenes]);
   const shares = useShares();
   const behaviors = useAllBehaviors();
+  const allEffects = useAllCameraEffects();
   const {
     activeSceneId,
     selectedNodeId,
@@ -2748,11 +2737,13 @@ export function SceneGraph() {
       (bones && showBones && bones.length > 0);
     const isCollapsed = collapsedNodes.has(node.id);
     const showBehaviors = expandedBehaviors.has(node.id);
-    const compCount = behaviors.filter(
-      (c) =>
-        c.nodeId === node.id &&
-        !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
-    ).length;
+    // The pill counts behaviors and camera effects (decision 28).
+    const sectionCount =
+      behaviors.filter(
+        (c) =>
+          c.nodeId === node.id &&
+          !CAMERA_EFFECT_KINDS.some((k) => k.kind === c.kind)
+      ).length + allEffects.filter((fx) => fx.nodeId === node.id).length;
     const NodeIco = NODE_KIND_ICON[node.kind] ?? NODE_KIND_FALLBACK;
     const isDragOver = dragOverNodeId === node.id;
     const dropZone = isDragOver ? dragOverZone : null;
@@ -2761,7 +2752,7 @@ export function SceneGraph() {
       <div key={node.id}>
         {/* Node row */}
         <div
-          className="vs-node-row"
+          className="vs-node-row sg-row"
           data-attach-kind="scene_node"
           data-attach-id={node.id}
           data-attach-name={node.name}
@@ -2789,7 +2780,8 @@ export function SceneGraph() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            padding: `4px 8px 4px ${8 + depth * 16}px`,
+            minHeight: 26,
+            padding: `1px 4px 1px ${8 + depth * 16}px`,
             cursor: 'pointer',
             background: isSelected
               ? '#1a3a6a'
@@ -2797,7 +2789,7 @@ export function SceneGraph() {
                 ? '#1a2a1a'
                 : 'transparent',
             borderRadius: 4,
-            margin: '1px 4px',
+            margin: '0 4px',
             fontSize: 13,
             color: '#e0e0e0',
             userSelect: 'none',
@@ -2857,243 +2849,193 @@ export function SceneGraph() {
               flexShrink: 0,
               marginRight: 6,
               alignSelf: 'center',
+              color: isHidden ? '#5a5a5a' : undefined,
             }}
           >
             <NodeIco size={15} />
           </span>
-          {/* Two-row body: name on top, action controls beneath. Keeping the
-              actions on their own row stops them from crowding or being
-              clipped by long node names. */}
-          <div
+          {/* One line: name and its badges, then the row buttons. Buttons
+              marked sg-reveal show on hover, focus or selection
+              (sceneGraph.css). */}
+          <span
             style={{
               flex: 1,
               minWidth: 0,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 2,
+              alignItems: 'center',
+              gap: 4,
+              overflow: 'hidden',
             }}
           >
             <span
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
                 overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color: isHidden ? '#6a6a6a' : undefined,
               }}
             >
-              <span
-                style={{
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {node.name}
-              </span>
-              {loadErrors[node.id] && (
-                <span
-                  className="vs-node-load-error-badge"
-                  title={(['model', 'animation'] as const)
-                    .map((slot) => {
-                      const e = loadErrors[node.id]?.[slot];
-                      return e
-                        ? t(`properties:avatar.loadError.${slot}.${e.code}`, {
-                            file: decodeURIComponent(
-                              e.url.split('/').pop() ?? e.url
-                            ),
-                          })
-                        : null;
-                    })
-                    .filter(Boolean)
-                    .join('\n')}
-                  style={{
-                    flexShrink: 0,
-                    color: '#f87171',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  <TriangleAlert size={12} />
-                </span>
-              )}
-              {isCompositeRoot('scene_node', node.id) && <CompositeTag />}
-              {/* Opaque container for a peer's shared object: editable
-                  placement, but its contents live on the owner's server
-                  (read-only internals). */}
-              {node.kind === 'remote_object' && (
-                <span
-                  title={t('remote.tip')}
-                  style={{
-                    flexShrink: 0,
-                    opacity: 0.7,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  <Antenna size={12} />
-                </span>
-              )}
+              {node.name}
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {/* Bones toggle — avatar/model only, shown once VRM is loaded.
-                  Given a subtle border/background so it reads as a distinct,
-                  discoverable control (it's the entry point for attaching
-                  objects to bones) rather than blending into the icon row. */}
-              {bones && (
-                <button
-                  title={showBones ? t('bones.collapse') : t('bones.expand')}
-                  style={{
-                    background: showBones ? '#16202e' : 'transparent',
-                    border: `1px solid ${showBones ? '#2a4060' : '#3a3a3a'}`,
-                    color: showBones ? '#8af' : '#9aa3b0',
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    padding: '1px 4px',
-                    borderRadius: 3,
-                    flexShrink: 0,
-                    lineHeight: 1,
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleBones(node.id);
-                  }}
-                >
-                  <Bone size={13} />
-                </button>
-              )}
-              {bones && (
-                <HelpButton
-                  topic="scene"
-                  anchor="attach-bone"
-                  tip={t('bones.help')}
-                  size={12}
-                />
-              )}
+            {loadErrors[node.id] && (
+              <span
+                className="vs-node-load-error-badge"
+                title={(['model', 'animation'] as const)
+                  .map((slot) => {
+                    const e = loadErrors[node.id]?.[slot];
+                    return e
+                      ? t(`properties:avatar.loadError.${slot}.${e.code}`, {
+                          file: decodeURIComponent(
+                            e.url.split('/').pop() ?? e.url
+                          ),
+                        })
+                      : null;
+                  })
+                  .filter(Boolean)
+                  .join('\n')}
+                style={{
+                  flexShrink: 0,
+                  color: '#f87171',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <TriangleAlert size={12} />
+              </span>
+            )}
+            {isCompositeRoot('scene_node', node.id) && <CompositeTag />}
+            {/* Opaque container for a peer's shared object: editable
+                placement, but its contents live on the owner's server
+                (read-only internals). */}
+            {node.kind === 'remote_object' && (
+              <span
+                title={t('remote.tip')}
+                style={{
+                  flexShrink: 0,
+                  opacity: 0.7,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Antenna size={12} />
+              </span>
+            )}
+          </span>
+          {/* Bones toggle — avatar/model only, shown once VRM is loaded. The
+              entry point for attaching objects to bones; stays in view while
+              the bone list is open. */}
+          {bones && (
+            <button
+              className={`sg-ib sg-reveal${showBones ? ' sg-on sg-pressed' : ''}`}
+              title={showBones ? t('bones.collapse') : t('bones.expand')}
+              aria-pressed={showBones}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleBones(node.id);
+              }}
+            >
+              <Bone size={13} />
+            </button>
+          )}
+          {bones && (
+            <span
+              className={`sg-reveal${showBones ? ' sg-on' : ''}`}
+              style={{ display: 'inline-flex', flexShrink: 0 }}
+            >
+              <HelpButton
+                topic="scene"
+                anchor="attach-bone"
+                tip={t('bones.help')}
+                size={12}
+              />
+            </span>
+          )}
 
-              {/* Components toggle */}
+          {/* Camera-only controls: the effect preview stays in view while it
+              is on; Open viewer only on hover, focus or selection. */}
+          {node.kind === 'camera' && (
+            <>
               <button
-                className="vs-node-components-toggle"
+                className={`sg-ib sg-reveal${
+                  previewEffectsCamera === node.id ? ' sg-on sg-lit' : ''
+                }`}
                 title={
-                  showBehaviors ? t('components.hide') : t('components.show')
+                  previewEffectsCamera === node.id
+                    ? t('camera.previewDisable')
+                    : t('camera.previewEnable')
                 }
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: showBehaviors
-                    ? '#4a8'
-                    : compCount > 0
-                      ? '#666'
-                      : '#333',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  padding: '0 3px',
-                  flexShrink: 0,
-                  lineHeight: 1,
-                }}
+                aria-pressed={previewEffectsCamera === node.id}
                 onClick={(e) => {
                   e.stopPropagation();
-                  toggleBehaviors(node.id);
+                  setPreviewEffectsCamera(node.id);
                 }}
               >
-                <Settings2 size={13} />
-                {compCount > 0 ? (
-                  <sup style={{ fontSize: 8 }}>{compCount}</sup>
-                ) : null}
+                <Sparkle size={13} />
               </button>
-
-              {/* Camera-only controls */}
-              {node.kind === 'camera' && (
-                <>
-                  <button
-                    title={
-                      previewEffectsCamera === node.id
-                        ? t('camera.previewDisable')
-                        : t('camera.previewEnable')
-                    }
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: previewEffectsCamera === node.id ? '#7ab' : '#444',
-                      cursor: 'pointer',
-                      fontSize: 11,
-                      padding: '0 2px',
-                      flexShrink: 0,
-                      lineHeight: 1,
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPreviewEffectsCamera(node.id);
-                    }}
-                  >
-                    <Sparkle size={13} />
-                  </button>
-                  {projectId && (
-                    <a
-                      href={`/viewer/${projectId}/${node.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={t('camera.openViewer')}
-                      style={{
-                        color: '#555',
-                        fontSize: 12,
-                        padding: '0 2px',
-                        flexShrink: 0,
-                        lineHeight: 1,
-                        textDecoration: 'none',
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <ExternalLink size={12} />
-                    </a>
-                  )}
-                </>
+              {projectId && (
+                <a
+                  className="sg-ib sg-reveal"
+                  href={`/viewer/${projectId}/${node.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={t('camera.openViewer')}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <ExternalLink size={12} />
+                </a>
               )}
+            </>
+          )}
 
-              {/* Visibility toggle */}
-              <button
-                className="vs-node-visibility"
-                title={isHidden ? t('visibility.show') : t('visibility.hide')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: isHidden ? '#444' : '#666',
-                  cursor: 'pointer',
-                  padding: '0 2px',
-                  fontSize: 12,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  commitNodePatch(node.id, { hidden: !isHidden });
-                }}
-              >
-                {isHidden ? <EyeOff size={13} /> : <Eye size={13} />}
-              </button>
+          {/* "⚙ N" opens the section under the object (behaviors, effects,
+              clips, logic and + Add…). With nothing in it, the pill only
+              shows on hover, focus or selection (decision 29). */}
+          <button
+            className={`vs-node-components-toggle sg-pill${
+              sectionCount === 0 && !showBehaviors ? ' sg-reveal' : ''
+            }`}
+            aria-pressed={showBehaviors}
+            title={showBehaviors ? t('components.hide') : t('components.show')}
+            aria-label={`${
+              showBehaviors ? t('components.hide') : t('components.show')
+            } (${sectionCount})`}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleBehaviors(node.id);
+            }}
+          >
+            <Settings2 size={11} aria-hidden />
+            {sectionCount}
+          </button>
 
-              {/* Delete button */}
-              <button
-                className="vs-node-delete"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#555',
-                  cursor: 'pointer',
-                  padding: '0 2px',
-                  fontSize: 14,
-                  lineHeight: 1,
-                  flexShrink: 0,
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(node.id);
-                }}
-                title={t('nodes.deleteTitle')}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          </div>
+          {/* Visibility toggle; a hidden node keeps its crossed eye in view. */}
+          <button
+            className={`vs-node-visibility sg-ib sg-reveal${
+              isHidden ? ' sg-on sg-eye-off' : ''
+            }`}
+            title={isHidden ? t('visibility.show') : t('visibility.hide')}
+            aria-label={isHidden ? t('visibility.show') : t('visibility.hide')}
+            onClick={(e) => {
+              e.stopPropagation();
+              commitNodePatch(node.id, { hidden: !isHidden });
+            }}
+          >
+            {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+
+          {/* Delete button: rightmost, apart from the toggles. */}
+          <button
+            className="vs-node-delete sg-ib sg-reveal"
+            style={{ marginLeft: 2 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleDelete(node.id);
+            }}
+            title={t('nodes.deleteTitle')}
+            aria-label={t('nodes.deleteTitle')}
+          >
+            <Trash2 size={14} />
+          </button>
         </div>
 
         {/* Inline attachments: behaviors, camera effects, clips and logic
@@ -3374,18 +3316,10 @@ export function SceneGraph() {
               palette and flashes it as a hint, rather than opening its own
               menu. The palette adds to whichever scene is active. */}
           <button
-            className="vs-scene-add-node"
+            className="vs-scene-add-node sg-ib"
             title={t('nodes.addNodeTitle')}
-            style={{
-              background: '#2563eb',
-              border: 'none',
-              color: '#fff',
-              borderRadius: 4,
-              padding: '2px 7px',
-              cursor: 'pointer',
-              fontSize: 11,
-              fontWeight: 500,
-            }}
+            aria-label={t('nodes.addNodeTitle')}
+            style={{ fontSize: 16 }}
             onClick={(e) => {
               e.stopPropagation();
               setActiveScene(scene.id);
@@ -3397,27 +3331,35 @@ export function SceneGraph() {
           >
             +
           </button>
-          {/* Delete scene */}
-          <button
-            className="vs-scene-delete"
-            title={t('nodes.deleteScene')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: '#555',
-              cursor: 'pointer',
-              padding: '0 2px',
-              fontSize: 14,
-              lineHeight: 1,
-              flexShrink: 0,
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleDeleteScene(scene);
-            }}
-          >
-            ×
-          </button>
+          {/* More: Delete scene (Remove for a scene mounted from a peer).
+              The right-click menu keeps everything else (decision 30). */}
+          <MenuButton
+            className="vs-scene-more"
+            label={t('scenes.more')}
+            style={{ marginLeft: 2 }}
+            items={() => [
+              {
+                kind: 'item',
+                label: (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    {scene.mount
+                      ? t('scenes.removeMounted')
+                      : t('nodes.deleteScene')}
+                  </span>
+                ),
+                danger: true,
+                className: 'vs-scene-delete',
+                onClick: () => void handleDeleteScene(scene),
+              },
+            ]}
+          />
         </div>
 
         {/* Scene-level clips + graphs (owned by the scene node itself), merged

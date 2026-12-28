@@ -36,6 +36,7 @@
     "failDelete": "Szene konnte nicht gelöscht werden",
     "confirmRemoveMounted": "Die geteilte Szene „{{name}}“ aus diesem Projekt entfernen? {{author}} behält sie. Rückgängig holt sie zurück, und du kannst sie unter „Mit dir geteilt“ in den Verbindungen wieder hinzufügen.",
     "removeMounted": "Entfernen",
+    "more": "Mehr",
     "nameLabel": "Szenenname",
     "renameHint": "Zum Umbenennen klicken (oder F2)"
   },
@@ -124,8 +125,8 @@
     "hide": "Ausblenden"
   },
   "components": {
-    "show": "Verhalten anzeigen",
-    "hide": "Verhalten ausblenden"
+    "show": "Verhalten, Effekte, Clips und Logik anzeigen",
+    "hide": "Verhalten, Effekte, Clips und Logik ausblenden"
   },
   "vmc": {
     "clientConnected": "Client verbunden",
