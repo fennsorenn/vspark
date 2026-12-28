@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HolisticLandmarkerResult } from '@mediapipe/tasks-vision';
 import { CameraCapture } from '../media/CameraCapture';
 import { editorWsRef } from '../hooks/useWsSync';
 import { useEditorStore } from '../store/editorStore';
+import { FloatingWindow } from './FloatingWindow';
 import { useAllBehaviors, useTrackingStatuses } from '../mesh/hooks';
 import {
   onLearnedPreview,
@@ -78,16 +79,6 @@ function asResult(
   } as unknown as HolisticLandmarkerResult;
 }
 
-const btn: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  color: '#888',
-  cursor: 'pointer',
-  fontSize: 14,
-  lineHeight: 1,
-  padding: '0 2px',
-};
-
 export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
   const { t } = useTranslation('properties');
   const { t: tm } = useTranslation('media');
@@ -96,9 +87,6 @@ export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
   const exists = behaviors.some((b) => b.id === behaviorId);
   const status = useTrackingStatuses()[behaviorId]?.runtime;
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
-  const [pos, setPos] = useState({ x: 360, y: 72 });
-  const [dragging, setDragging] = useState(false);
-  const dragStart = useRef({ mx: 0, my: 0, wx: 0, wy: 0 });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [lastFrameAt, setLastFrameAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -177,36 +165,6 @@ export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
     });
   }, [behaviorId]);
 
-  const onMouseDownBar = useCallback(
-    (e: React.MouseEvent) => {
-      if ((e.target as HTMLElement).closest('button, select, input')) return;
-      setDragging(true);
-      dragStart.current = {
-        mx: e.clientX,
-        my: e.clientY,
-        wx: pos.x,
-        wy: pos.y,
-      };
-      e.preventDefault();
-    },
-    [pos]
-  );
-  useEffect(() => {
-    if (!dragging) return;
-    const onMove = (e: MouseEvent) =>
-      setPos({
-        x: dragStart.current.wx + e.clientX - dragStart.current.mx,
-        y: dragStart.current.wy + e.clientY - dragStart.current.my,
-      });
-    const onUp = () => setDragging(false);
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-    return () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    };
-  }, [dragging]);
-
   const nothing = !prefs.image && !prefs.landmarks;
   const stale = Math.max(now, Date.now()) - lastFrameAt > STALE_MS;
   const notice = nothing
@@ -238,49 +196,21 @@ export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
   );
 
   return (
-    <div
-      className="vs-learned-preview-window"
-      style={{
-        position: 'fixed',
-        left: pos.x,
-        top: pos.y,
-        width: prefs.width + 2,
-        background: '#181818',
-        border: '1px solid #333',
-        borderRadius: 8,
-        boxShadow: '0 4px 24px rgba(0,0,0,.6)',
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: 12,
-        color: '#ccc',
-        zIndex: 9000,
-        userSelect: 'none',
+    <FloatingWindow
+      id="learnedPreview"
+      title={t('learned.preview.title')}
+      onClose={() => close(null)}
+      help={{
+        topic: 'behaviors',
+        anchor: 'learned-preview',
+        tip: t('learned.preview.help'),
       }}
+      defaultPlace={() => ({ x: 360, y: 72 })}
+      width={prefs.width + 2}
+      className="vs-learned-preview-window"
+      closeClassName="vs-learned-preview-close"
+      bodyStyle={{ userSelect: 'none', overflow: 'hidden' }}
     >
-      <div
-        onMouseDown={onMouseDownBar}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '6px 10px',
-          background: '#222',
-          borderRadius: '8px 8px 0 0',
-          borderBottom: '1px solid #2a2a2a',
-          cursor: 'grab',
-        }}
-      >
-        <span style={{ flex: 1, fontWeight: 600, color: '#e0e0e0' }}>
-          {t('learned.preview.title')}
-        </span>
-        <button
-          className="vs-learned-preview-close"
-          style={btn}
-          title={t('learned.preview.close')}
-          onClick={() => close(null)}
-        >
-          ×
-        </button>
-      </div>
       <div
         style={{
           display: 'flex',
@@ -346,6 +276,6 @@ export function LearnedPreviewWindow({ behaviorId }: { behaviorId: string }) {
           </div>
         )}
       </div>
-    </div>
+    </FloatingWindow>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AssistantAttachment } from '@vspark/shared';
 import { useAssistantStore } from '../../store/assistantStore';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
 
 /**
  * Attach-picker overlay. While the assistant's attach mode is on, it dims the
@@ -26,7 +27,12 @@ function collect(): Hotspot[] {
     if (!kind || !id) return;
     out.push({
       rect: { top: r.top, left: r.left, width: r.width, height: r.height },
-      att: { kind, id, name: el.dataset.attachName ?? id, url: el.dataset.attachUrl },
+      att: {
+        kind,
+        id,
+        name: el.dataset.attachName ?? id,
+        url: el.dataset.attachUrl,
+      },
     });
   });
   return out;
@@ -48,15 +54,12 @@ export function AttachOverlay() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAttachMode(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [attachMode, setAttachMode]);
+    return () => cancelAnimationFrame(raf);
+  }, [attachMode]);
+
+  // Escape ends attach mode, from anywhere, before anything below it (the
+  // assistant window) takes the key (plan D68).
+  useEscapeKey(() => setAttachMode(false), attachMode);
 
   if (!attachMode) return null;
   const isAttached = (h: Hotspot) =>
@@ -67,7 +70,11 @@ export function AttachOverlay() {
       {/* Dim backdrop — blocks the dimmed UI; click = no-op (Esc / 📎 exits). */}
       <div
         onClick={() => setAttachMode(false)}
-        style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'rgba(0,0,0,0.55)',
+        }}
       />
       {/* Hint banner */}
       <div
@@ -103,7 +110,9 @@ export function AttachOverlay() {
               height: h.rect.height + 4,
               border: `2px solid ${on ? '#34d399' : '#63b3ff'}`,
               borderRadius: 6,
-              background: on ? 'rgba(52,211,153,0.25)' : 'rgba(99,179,255,0.18)',
+              background: on
+                ? 'rgba(52,211,153,0.25)'
+                : 'rgba(99,179,255,0.18)',
               boxShadow: `0 0 0 3px ${on ? 'rgba(52,211,153,0.35)' : 'rgba(99,179,255,0.3)'}`,
               cursor: 'pointer',
               padding: 0,

@@ -15,6 +15,13 @@
     "copied": "Copied",
     "copyFailed": "Couldn't copy"
   },
+  "window": {
+    "close": "Close (Esc)",
+    "collapse": "Collapse",
+    "expand": "Expand",
+    "popOut": "Open in a separate window",
+    "resize": "Drag to resize"
+  },
   "connecting": "Connecting to the vspark server…",
   "staleTab": {
     "title": "This page is out of date",

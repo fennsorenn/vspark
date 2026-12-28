@@ -10,19 +10,13 @@
  * Live updates arrive via the mp_* WS messages → connectionsStore; this
  * component drives the REST actions. See dev-notes/plans/multiplayer-phase5.md.
  */
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clapperboard, Package, Link2, X } from 'lucide-react';
 import { useConnectionsStore } from '../store/connectionsStore';
 import { useEditorStore } from '../store/editorStore';
 import { HelpButton } from '../help/HelpButton';
+import { FloatingWindow } from './FloatingWindow';
 import { useConfirm } from './DialogProvider';
 import { useSceneNodes, useScenes } from '../mesh/nodes';
 import { remoteRefOf } from '@vspark/shared/models';
@@ -556,8 +550,9 @@ function SharedByYou() {
 export function ConnectionsWindow({ visible }: { visible: boolean }) {
   const { t } = useTranslation('connections');
   const projectId = useEditorStore((s) => s.projectId);
-  const [pos, setPos] = useState({ x: 80, y: 90 });
-  const dragRef = useRef<{ dx: number; dy: number } | null>(null);
+  const setConnectionsModalOpen = useEditorStore(
+    (s) => s.setConnectionsModalOpen
+  );
 
   const {
     enabled,
@@ -612,24 +607,6 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
       .catch(() => {});
   }, [enabled, revision, setPeers]);
 
-  const onDragDown = (e: React.MouseEvent) => {
-    dragRef.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
-    const move = (ev: MouseEvent) => {
-      if (dragRef.current)
-        setPos({
-          x: ev.clientX - dragRef.current.dx,
-          y: ev.clientY - dragRef.current.dy,
-        });
-    };
-    const up = () => {
-      dragRef.current = null;
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
-    };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
-  };
-
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setErr(null);
@@ -655,46 +632,27 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
   const contacts = peers.filter((p) => !p.connected);
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        left: pos.x,
-        top: pos.y,
-        width: 340,
-        maxHeight: '80vh',
-        overflowY: 'auto',
-        background: C.bg,
-        border: `1px solid ${C.border}`,
-        borderRadius: 8,
-        boxShadow: '0 4px 24px rgba(0,0,0,.6)',
-        color: C.text,
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: 12,
-        zIndex: 9000,
-      }}
-    >
-      <div
-        onMouseDown={onDragDown}
-        style={{
-          ...S.row,
-          padding: '6px 10px',
-          background: C.panel,
-          borderRadius: '8px 8px 0 0',
-          cursor: 'grab',
-          borderBottom: `1px solid ${C.border}`,
-        }}
-      >
-        <span style={{ fontWeight: 600, flex: 1 }}>
-          <Link2 size={14} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-          {t('window.title')}
-        </span>
+    <FloatingWindow
+      id="connections"
+      title={t('window.title')}
+      icon={<Link2 size={14} style={{ flexShrink: 0 }} />}
+      // Until the plain status line (B4) replaces it, the rendezvous dot
+      // stays in the title bar.
+      headerExtra={
         <span
           style={{ ...S.dot(false), background: statusColor }}
           title={t(`status.${status}`)}
         />
-        <HelpButton topic="multiplayer" tip={t('help.tip')} size={12} />
-      </div>
-
+      }
+      onClose={() => setConnectionsModalOpen(false)}
+      help={{ topic: 'multiplayer', tip: t('help.tip') }}
+      defaultPlace={() => ({ x: 80, y: 90 })}
+      width={340}
+      maxHeight="80vh"
+      className="vs-connections-window"
+      closeClassName="vs-connections-close"
+      bodyStyle={{ background: C.bg, color: C.text }}
+    >
       <div style={{ padding: 10 }}>
         <DeviceCode />
         {!enabled && (
@@ -902,7 +860,7 @@ export function ConnectionsWindow({ visible }: { visible: boolean }) {
           </>
         )}
       </div>
-    </div>
+    </FloatingWindow>
   );
 }
 

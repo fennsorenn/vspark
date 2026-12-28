@@ -67,6 +67,11 @@ aus. Abschnitte, die jedes Objekt hat (zum Beispiel **Materialien**), merkt er
 sich einmal für alle Objekte; Zweige im Baum, Material-Slots und Knochen jeweils
 für sich. Ein anderer Browser oder Computer fängt mit seinen eigenen an.
 
+Schwebende Fenster (Hilfe, Medien, Verbindungen, der Assistent, die
+Kameravorschau) öffnen sich dort, wo du sie gelassen hast, die Hilfe auch in
+der zuletzt gewählten Größe. Ist der Bildschirm kleiner geworden, rückt ein
+Fenster wieder auf ihn.
+
 ## Ein Projekt umbenennen {#rename}
 
 Klicke auf der Startseite in der Karte eines Projekts auf seinen Namen (oder auf
@@ -153,6 +158,11 @@ Ein Klick neben die Farbauswahl oder Escape schließt sie.
   Eine Rückfrage in den Einstellungen schließt sich, die Einstellungen
   bleiben offen. In einem Feld, das du gerade geändert hast, setzt **Esc**
   zuerst den alten Wert zurück.
+- **Schwebende Fenster**, die neben deiner Arbeit offen bleiben (Medien,
+  Verbindungen, der Assistent, die Kameravorschau), schließt **Esc** nur,
+  während du darin arbeitest — klicke zuerst hinein. Anderswo behält **Esc**
+  seine übliche Aufgabe, etwa die Ebenenauswahl in Compose aufzuheben. Im
+  Anhängen-Modus des Assistenten beendet das erste **Esc** nur diesen Modus.
 - **Rechtsklick-Menüs** lassen sich auch mit der Tastatur bedienen: Die
   **Pfeiltasten** wechseln zwischen den Einträgen, **Enter** führt einen aus,
   **→** öffnet ein Untermenü und **←** schließt es, **Esc** schließt das

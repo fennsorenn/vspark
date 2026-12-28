@@ -539,7 +539,7 @@
       "open": "Camera preview",
       "closeButton": "Close camera preview",
       "title": "Learned Tracking: camera",
-      "close": "Close",
+      "help": "What the camera preview shows. Click to learn more.",
       "image": "Picture",
       "landmarks": "Landmarks",
       "nothing": "Pick picture, landmarks or both.",

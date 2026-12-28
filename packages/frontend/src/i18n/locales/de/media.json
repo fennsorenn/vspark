@@ -8,10 +8,6 @@
     "tracking": "Tracking",
     "trackingStopped": "Tracking angehalten"
   },
-  "titleBar": {
-    "collapse": "Einklappen",
-    "expand": "Ausklappen"
-  },
   "lipsync": {
     "sectionTitle": "LIPPENSYNCHRONISATION",
     "deviceLabel": "Gerät",
