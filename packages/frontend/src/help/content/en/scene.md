@@ -134,6 +134,11 @@ The **Compose** view places 2D layers — overlays, images, browser sources, you
 webcam frame — in front of or behind the 3D render. This is where you build the
 final framing for your stream, independent of the 3D scene itself.
 
+While Compose is open, the dock at the bottom shows only what a compose scene
+can use: **Create** is called **Layers**, and the 3D-only tabs (**Models**,
+**Animations**, **Behaviors**, **Effects**) are hidden (see
+[The dock's tabs](topic:assets#tabs)).
+
 ## Undo & redo {#undo}
 
 The **↶** and **↷** buttons in the top bar (or **Ctrl+Z** / **Ctrl+Shift+Z**,

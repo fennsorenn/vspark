@@ -38,11 +38,11 @@ ist.
 
 Es gibt drei Wege, und alle erhalten die Ordnerstruktur:
 
-- **Live2D hochladen** (Tab „Modelle“) — öffnet eine Ordnerauswahl. Wähle den
+- **Live2D hochladen** (das **▾** neben **Hochladen…** im Assets-Bereich) — öffnet eine Ordnerauswahl. Wähle den
   **Ordner** mit der `*.model3.json`, nicht eine einzelne Datei darin.
-- **Live2D-Zip** (Tab „Modelle“) — wähle die `.zip` genau so, wie du sie
-  heruntergeladen hast. vspark entpackt sie für dich; vorheriges Entpacken ist
-  nicht nötig.
+- **Live2D-Zip** (dasselbe **▾**-Menü) — wähle die `.zip` genau so, wie du
+  sie heruntergeladen hast. vspark entpackt sie für dich; vorheriges Entpacken
+  ist nicht nötig. Über **Hochladen…** gewählt, klappt das ebenfalls.
 - **Drag & Drop** — zieh den Modell**ordner** oder seine `.zip` auf den
   Assets-Dock. Ordner funktionieren: vspark steigt hinein und behält den Platz
   jeder Datei innerhalb des Modells bei.

@@ -30,11 +30,22 @@ Es gibt zwei Wege, Dateien in den Assets-Bereich zu laden:
    Dateimanager und lasse sie irgendwo auf dem Assets-Bereich fallen. vspark
    erkennt den Dateityp automatisch und wechselt nach dem Hochladen zum
    richtigen Reiter.
-2. **Upload-Schaltfläche** — wechsle zum gewünschten Reiter (z. B.
-   **Modelle**) und klicke auf die Upload-Schaltfläche oben rechts im Bereich.
-   Es öffnet sich ein Datei-Dialog, in dem du die Datei auswählen kannst.
+2. **Hochladen…** — die Schaltfläche am rechten Ende der Reiterleiste, auf
+   jedem Reiter. Es öffnet sich ein Datei-Dialog, in dem du eine oder mehrere
+   Dateien jeder Art wählen kannst (Modelle, Animationen, Bilder, Videos,
+   Audio); vspark erkennt den Typ jeder Datei und wechselt nach dem Hochladen
+   zum richtigen Reiter. Eine `.zip` mit einem Live2D-Modell wird entpackt und
+   als dieses Modell hochgeladen.
 
-Während des Hochladens zeigen die Upload-Schaltflächen **Wird hochgeladen…** — bei
+Das **▾** neben **Hochladen…** öffnet ein Menü:
+
+- **Dateien…** — derselbe Dialog wie **Hochladen…**.
+- **Live2D hochladen** — wählt einen Live2D-Modell**ordner** (siehe
+  [Live2D](topic:live2d#uploading)).
+- **Live2D-Zip** — wählt ein gezipptes Live2D-Modell; vspark entpackt es für
+  dich.
+
+Während des Hochladens zeigt die Schaltfläche **Wird hochgeladen…** — bei
 mehreren Dateien zeigt **Lade 2 von 5 hoch…**, wie weit der Stapel ist. Einen
 Prozentwert pro Datei gibt es nicht; ein großes Modell oder Video kann also
 eine Weile bei einer Datei bleiben. Schlägt das Hochladen einer Datei fehl,
@@ -65,8 +76,37 @@ Der Bereich ist in Reiter unterteilt, einen pro Dateityp:
 | **Videos** | `.mp4`, `.webm`, `.mov`, … | Video-Objekte oder Compose-Ebenen |
 | **Audio** | `.mp3`, `.wav`, `.ogg`, … | Hintergrundmusik oder Soundeffekte |
 
-Mit der Suchleiste rechts oben kannst du innerhalb eines Reiters suchen —
-praktisch, wenn du viele Dateien verwaltest.
+Mit dem Suchfeld rechts in der Reiterleiste kannst du innerhalb eines
+Reiters suchen — praktisch, wenn du viele Dateien verwaltest. Die Suche
+funktioniert auf diesen fünf Datei-Reitern; auf den anderen Reitern bleibt das
+Feld an seinem Platz, ist aber ausgegraut.
+
+## Die Reiter des Bereichs {#tabs}
+
+Die Reiter oben im Bereich sind gruppiert:
+
+- **Hinzufügen** — **Erstellen**, also alles, was du zur Szene hinzufügen
+  kannst.
+- **Dateien** — **Modelle**, **Animationen**, **Bilder**, **Videos** und
+  **Audio**.
+- **Anhängen** — **Verhalten** und **Effekte**, die zum ausgewählten Objekt
+  hinzukommen.
+- **Bibliotheken** — **Vorlagen** und **Designs**.
+- **Timeline** steht am Ende.
+
+Der offene Reiter ist gefüllt und blau unterstrichen. Ein kleiner gelber Punkt
+hinter dem Namen eines Reiters bedeutet, dass er zum ausgewählten Objekt passt
+— wählst du einen Avatar, bekommt **Animationen** einen Punkt, wählst du eine
+Kamera, bekommt ihn **Effekte**. Rechts stehen immer an derselben Stelle das
+Suchfeld, **Hochladen…** und das **?** für den offenen Reiter.
+
+Solange links **Compose** offen ist, zeigt der Bereich nur, was eine
+Compose-Szene nutzen kann: Aus **Erstellen** wird **Ebenen**, und **Modelle**,
+**Animationen**, **Verhalten** und **Effekte** sind ausgeblendet. Hattest du
+einen davon offen, kommt er zurück, sobald du wieder zu **Bühne** wechselst.
+Schickt dich etwas zu einem ausgeblendeten Reiter — zum Beispiel das
+Hochladen eines Modells oder **Wählen…** für ein Modell in den Eigenschaften —,
+wechselt die linke Seite zu **Bühne**, damit der Reiter erscheinen kann.
 
 ## Ein Asset in der Szene verwenden {#using}
 

@@ -153,6 +153,11 @@ Die **Compose**-Ansicht platziert 2D-Ebenen — Overlays, Bilder, Browserquellen
 deinen Webcam-Rahmen — vor oder hinter dem 3D-Bild. Hier baust du das endgültige
 Layout für deinen Stream auf, unabhängig von der 3D-Szene selbst.
 
+Solange Compose offen ist, zeigt der Bereich unten nur, was eine Compose-Szene
+nutzen kann: **Erstellen** heißt dort **Ebenen**, und die reinen 3D-Reiter
+(**Modelle**, **Animationen**, **Verhalten**, **Effekte**) sind ausgeblendet
+(siehe [Die Reiter des Bereichs](topic:assets#tabs)).
+
 ## Rückgängig & Wiederholen {#undo}
 
 Die Schaltflächen **↶** und **↷** in der oberen Leiste (oder **Strg+Z** /

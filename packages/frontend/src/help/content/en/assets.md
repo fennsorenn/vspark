@@ -27,11 +27,20 @@ There are two ways to add files to the Assets dock:
 1. **Drag and drop** — drag one or more files from your file manager and drop
    them anywhere onto the Assets dock. vspark detects the file type
    automatically and switches to the right tab when the upload finishes.
-2. **Upload button** — switch to the tab you want (for example **Models**),
-   then click the upload button in the top-right corner of the dock. A file
-   picker opens so you can choose the file.
+2. **Upload…** — the button at the right end of the dock's tab bar, on every
+   tab. A file picker opens where you can choose one or more files of any
+   kind (models, animations, images, videos, audio); vspark works out each
+   file's type and switches to the right tab when the upload finishes. A
+   `.zip` that holds a Live2D model is unpacked and uploaded as that model.
 
-While files upload, the upload buttons read **Uploading…** — with several
+The **▾** next to **Upload…** opens a menu:
+
+- **Files…** — the same picker as **Upload…**.
+- **Upload Live2D** — picks a Live2D model **folder** (see
+  [Live2D](topic:live2d#uploading)).
+- **Live2D Zip** — picks a zipped Live2D model; vspark unpacks it for you.
+
+While files upload, the button reads **Uploading…** — with several
 files, **Uploading 2 of 5…** shows how far along the batch is. There is no
 per-file percentage, so a large model or video can sit on one file for a
 while. If a file fails to upload, a message names it and says why; click
@@ -59,8 +68,32 @@ The dock is split into tabs, one per file type:
 | **Videos** | `.mp4`, `.webm`, `.mov`, … | Video props or Compose layers |
 | **Audio** | `.mp3`, `.wav`, `.ogg`, … | Background music or sound effects |
 
-You can also search within a tab using the search bar on the right — useful
-when you have many files.
+You can also search within a tab using the search box on the right of the
+tab bar — useful when you have many files. Search works on these five file
+tabs; on the other tabs the box stays in its place but is greyed out.
+
+## The dock's tabs {#tabs}
+
+The tabs at the top of the dock are grouped:
+
+- **Add** — **Create**, the things you can add to the scene.
+- **Files** — **Models**, **Animations**, **Images**, **Videos** and **Audio**.
+- **Attach** — **Behaviors** and **Effects**, added to the selected object.
+- **Libraries** — **Presets** and **Looks**.
+- **Timeline** comes last.
+
+The open tab is filled and underlined in blue. A small yellow dot after a
+tab's name means it fits the object you have selected — select an avatar and
+**Animations** gets a dot, select a camera and **Effects** does. On the right,
+always in the same place, are the search box, **Upload…** and the **?** for
+the open tab.
+
+While the left side shows **Compose**, the dock only shows what a compose
+scene can use: **Create** becomes **Layers**, and **Models**, **Animations**,
+**Behaviors** and **Effects** are hidden. If you had one of those open, it
+comes back when you switch back to **Stage**. When something sends you to a
+hidden tab — for example an upload of a model, or **Pick…** for a model in
+the properties — the left side switches to **Stage** so the tab can show.
 
 ## Using an asset in your scene {#using}
 
