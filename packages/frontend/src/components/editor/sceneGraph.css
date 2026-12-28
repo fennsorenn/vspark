@@ -1,4 +1,5 @@
-/* Stage tree rows (SceneGraph.tsx).
+/* Stage tree rows (SceneGraph.tsx); the compose tree (ComposeTree.tsx) uses
+ * the same row classes, plus the cl- rules at the end.
  *
  * Row buttons marked .sg-reveal stay out of sight until the row is hovered,
  * holds keyboard focus, or is selected (also as part of a multi-selection).
@@ -95,4 +96,39 @@
   border-color: #2f6a4f;
   background: #16281e;
   color: #8fd8a8;
+}
+
+/* Compose layer rows (ComposeTree.tsx). When idle, a locked layer keeps a
+ * grey lock; on hover, focus or selection it brightens with the other
+ * buttons. A hidden layer keeps its crossed eye in red. */
+.sg-ib.cl-locked {
+  color: #6a6a6a;
+}
+.sg-row:hover .sg-ib.cl-locked,
+.sg-row:focus-within .sg-ib.cl-locked,
+.sg-row[aria-selected='true'] .sg-ib.cl-locked {
+  color: #e0e0e0;
+}
+.sg-ib.cl-hidden,
+.sg-ib.cl-hidden:hover {
+  color: #e0483b;
+}
+/* "1 clip" / "no logic" on the selected row: links into Properties. */
+.cl-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #b8cdea;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: #4a6080;
+  text-underline-offset: 2px;
+}
+.cl-link:hover {
+  color: #fff;
+}
+.cl-link:focus-visible {
+  outline: 2px solid #4a8eff;
+  outline-offset: 1px;
 }

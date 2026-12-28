@@ -77,7 +77,19 @@
       "centresV": "Even centres vertically",
       "sameWidth": "Same width (average)",
       "sameHeight": "Same height (average)"
-    }
+    },
+    "foldTitle": "Fold: hide the layers inside",
+    "unfoldTitle": "Unfold: show the layers inside",
+    "layerCount_one": "{{count}} layer",
+    "layerCount_other": "{{count}} layers",
+    "clipCount_zero": "no clips",
+    "clipCount_one": "{{count}} clip",
+    "clipCount_other": "{{count}} clips",
+    "logicCount_zero": "no logic",
+    "logicCount_one": "{{count}} logic graph",
+    "logicCount_other": "{{count}} logic graphs",
+    "openInProperties": "Show in Properties",
+    "more": "More"
   },
   "view": {
     "noSceneSelected": "No compose scene selected.",
@@ -106,8 +118,6 @@
     "obsWindowUnavailable": "OBS window capture is not available in this installation."
   },
   "properties": {
-    "scopeAllCameras": "Scene-wide (all cameras)",
-    "scopeCamera": "Camera · {{name}}",
     "scopeUnknown": "unknown",
     "pickBtn": "Pick…",
     "pickBtnTitle": "Pick from the asset drawer",
@@ -232,7 +242,9 @@
     "fitContain": "Fit inside",
     "fitFill": "Stretch",
     "weightNormal": "Normal",
-    "weightBold": "Bold"
+    "weightBold": "Bold",
+    "sectionClips": "Clips",
+    "sectionLogic": "Logic"
   },
   "stack": {
     "noCamera": "No camera",

@@ -22,12 +22,15 @@ import { LogicRowName } from './RowNames';
 export function LogicSection({
   owner,
   flat = false,
+  inPanel = false,
   addSignal = 0,
   onCount,
 }: {
   owner: { kind: 'node'; id: string } | { kind: 'layer'; id: string };
   /** Render without the standalone bordered box (used inside a merged section). */
   flat?: boolean;
+  /** The bordered box in the Properties panel: no indent under a tree row. */
+  inPanel?: boolean;
   /** Bumped by a parent to trigger "add graph" (used by the merged section's
    *  unified add menu, since the logic list lives in this component's state). */
   addSignal?: number;
@@ -136,8 +139,8 @@ export function LogicSection({
         flat
           ? { overflow: 'hidden' }
           : {
-              marginLeft: 28,
-              marginRight: 4,
+              marginLeft: inPanel ? 0 : 28,
+              marginRight: inPanel ? 0 : 4,
               marginBottom: 4,
               background: '#111',
               borderRadius: 4,

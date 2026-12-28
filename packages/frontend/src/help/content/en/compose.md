@@ -21,6 +21,10 @@ to the copy don't affect the original.
 
 To rename a scene, select it and click its name at the top of its settings.
 
+On a scene row, **+** adds a layer (it opens the Create palette), the arrow
+icon opens the scene's broadcast viewer, and **⋯** holds **Delete scene**.
+Right-click the row for everything else.
+
 ## Layers {#layers}
 
 A layer is one flat element in your Compose Scene. Among the kinds:
@@ -43,6 +47,22 @@ A layer is one flat element in your Compose Scene. Among the kinds:
 
 Select a layer in the tree to edit its settings in the Properties panel on
 the right. To rename it, click its name at the top of the settings.
+
+Each layer row shows its name and, below it, its kind — with the camera of a
+camera view, the scene a scene include shows, or how many layers a group holds.
+The lock, eye and **trash** buttons show when you point at the row, move to it
+with **Tab**, or select it (also when several are selected): the lock keeps the
+layer from being moved in the preview, the eye hides or shows it, and the trash
+deletes it. When idle, a locked layer keeps a grey lock, and a hidden layer
+its red crossed eye and a dimmed name. On a camera view, the **3D** lock stays
+in view: gold while 3D objects in it can't be clicked. A layer with layers
+inside has an arrow to fold them away; the tree remembers it. Shift-click and
+**Ctrl+A** skip the layers of a folded group, and dropping a layer into a
+folded group unfolds it.
+
+The selected row also reads, for example, **1 clip · no logic**: click either
+to jump to the layer's **Clips** or **Logic** section at the bottom of its
+Properties, where you add, paste and open its clips and logic graphs.
 
 A hidden layer can't be clicked in the preview, and neither can a layer inside a
 hidden group or a hidden included scene — select it in the tree instead. A
