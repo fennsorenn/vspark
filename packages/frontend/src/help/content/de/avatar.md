@@ -46,6 +46,26 @@ ihn zu oder wieder auf, und das Panel merkt sich, welche du offen lässt:
 
 Modell, Transformation, Materialien und Verhalten sind zu Beginn offen, die
 anderen zugeklappt.
+## Woher bekomme ich ein Modell? {#get-a-model}
+
+Jede Figur im **VRM**-Format (`.vrm`) funktioniert als Avatar; `.glb`- und
+`.gltf`-Dateien funktionieren als Requisiten.
+
+- **Selbst erstellen** — [VRoid Studio](https://vroid.com/en/studio) ist ein
+  kostenloses Programm, mit dem du eine Figur im Anime-Stil baust und als
+  `.vrm` exportierst.
+- **Herunterladen** — auf [VRoid Hub](https://hub.vroid.com/en) und anderen
+  Modell-Seiten gibt es viele fertige VRM-Figuren. Live2D-Modelle (für eine
+  flache 2D-Figur) lädst du über **Live2D hochladen** hoch (siehe
+  [Live2D](topic:live2d#uploading)).
+- **Lizenz prüfen** — jedes heruntergeladene Modell kommt mit
+  Nutzungsbedingungen seiner Erstellerin oder seines Erstellers. Sieh sie dir
+  an, bevor du damit streamst: Manche Modelle dürfen nicht kommerziell, nicht
+  zum Streamen oder nicht verändert genutzt werden. VRM-Dateien tragen diese
+  Bedingungen in sich, und Modell-Seiten zeigen sie auf der Seite des Modells.
+
+Sobald du eine Datei hast, lege sie im Tab **Modelle** des Docks ab oder nutze
+**Hochladen…** (siehe [Dateien hochladen](topic:assets#uploading)).
 
 ## Animation {#animation}
 
@@ -207,8 +227,10 @@ auf den Leerlauf zurück. Ohne gesetzte Basis-Animation dient der Leerlauf als
 Basis.
 
 Beide Schleifen lassen sich direkt im **Assets**-Panel zuweisen: bei
-ausgewähltem Avatar zeigt jeder Animations-Clip die Schaltflächen **Als Idle
-setzen** und **Als Basis setzen**.
+ausgewähltem Avatar ist die Hauptschaltfläche jeder Animationskarte **Als Idle
+setzen**, **Als Basis setzen** findest du in ihrem **⋯**-Menü (oder per
+Rechtsklick auf die Karte). Siehe
+[Ein Asset in der Szene verwenden](topic:assets#using).
 
 > Hinweis: Beine per Tracking brauchen eine Ganzkörperquelle (ein Ganzkörper-
 > VMC-Sender). Webcam-Tracking sendet noch keine Beine — mit einer Webcam folgen

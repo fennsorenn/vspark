@@ -14,6 +14,7 @@ import type { ClipPlaybackDoc } from '@vspark/shared/clipPlayback';
 import { useHelpStore } from '../help/helpStore';
 import { useAssistantStore } from './assistantStore';
 import { highlightControl } from '../lib/uiHighlight';
+import { COMPOSE_HIDDEN_TABS } from './dockTabs';
 import {
   EMPTY_SELECTION,
   nextSelection,
@@ -590,8 +591,12 @@ export interface EditorState {
   /** Merge live display fields for a layer; `null` drops them. */
   setLiveLayer: (id: string, patch: Partial<ComposeLayerRecord> | null) => void;
   setLeftTab: (tab: LeftDockTab) => void;
+  /** Switch the bottom dock to `tab`. A tab the Compose dock hides (Models,
+   *  Animations, Behaviors, Effects) switches the left dock to Stage, so the
+   *  tab can show. */
   setBottomTab: (tab: BottomDockTab) => void;
-  /** Switch the bottom dock to `tab` and pulse it as a hint. */
+  /** Switch the bottom dock to `tab` (as `setBottomTab`) and pulse it as a
+   *  hint. */
   flashBottomTab: (tab: BottomDockTab) => void;
   /** Top-bar windows, store-driven so the assistant can open them via a
    *  ui_action (open_window). The Settings window and its current tab (kept
@@ -731,6 +736,19 @@ function applySelection(kind: SelectionKind, next: ListSelection): void {
     useEditorStore.setState((st) => ({
       selections: { ...st.selections, [kind]: next },
     }));
+}
+
+/** Decided (user, 2026-12-28, plan D74): something that sends the bottom dock
+ *  to a tab the Compose dock hides switches the left dock to Stage, so the tab
+ *  shows. Returns the state patch for that (empty when nothing changes). */
+function stageForHiddenTab(tab: BottomDockTab): Partial<EditorState> {
+  if (
+    useEditorStore.getState().leftTab !== 'compose' ||
+    !COMPOSE_HIDDEN_TABS.has(tab)
+  )
+    return {};
+  lsSet(LS.leftTab, 'scene');
+  return { leftTab: 'scene' };
 }
 
 export const useEditorStore = create<EditorState>((set, get) => ({
@@ -958,11 +976,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
   setBottomTab: (tab) => {
     lsSet(LS.bottomTab, tab);
-    set({ bottomTab: tab });
+    set({ bottomTab: tab, ...stageForHiddenTab(tab) });
   },
   flashBottomTab: (tab) => {
     lsSet(LS.bottomTab, tab);
-    set({ bottomTab: tab, bottomTabFlash: Date.now() });
+    set({
+      bottomTab: tab,
+      bottomTabFlash: Date.now(),
+      ...stageForHiddenTab(tab),
+    });
   },
   settingsOpen: false,
   settingsTab: 'accounts',

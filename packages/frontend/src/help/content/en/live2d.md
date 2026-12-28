@@ -37,10 +37,11 @@ and the model cannot load — even though every file is technically still there.
 
 There are three ways, and all of them keep the folder structure intact:
 
-- **Upload Live2D** (Models tab) — opens a folder picker. Choose the **folder**
+- **Upload Live2D** (the **▾** next to **Upload…** in the dock) — opens a folder picker. Choose the **folder**
   containing the `*.model3.json`, not an individual file inside it.
-- **Live2D Zip** (Models tab) — choose the `.zip` exactly as you downloaded it.
-  vspark unpacks it for you; there is no need to extract it first.
+- **Live2D Zip** (the same **▾** menu) — choose the `.zip` exactly as you
+  downloaded it. vspark unpacks it for you; there is no need to extract it
+  first. Picking the `.zip` through **Upload…** works too.
 - **Drag and drop** — drag the model **folder**, or its `.zip`, onto the Assets
   dock. Dropping a folder works: vspark walks into it and keeps every file's
   place inside the model.
@@ -49,8 +50,9 @@ Archives usually wrap everything in one top-level folder (`Hiyori/…`). That
 wrapper is removed automatically, so you do not need to dig into the archive to
 find the right level.
 
-Once uploaded, the model appears in the Models tab. Use **Add to Scene** to place
-it, or select an existing Live2D object and use **Apply**.
+Once uploaded, the model appears in the Models tab. Use **Add to 3D scene** on
+its card to place it, or select an existing Live2D object and pick **Apply to
+[name]** from the card's **⋯** menu.
 
 vspark uploads **one model at a time**. If a folder or archive contains several
 `*.model3.json` files, it asks which model you meant rather than guessing — pick

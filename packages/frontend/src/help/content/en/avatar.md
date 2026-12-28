@@ -42,6 +42,24 @@ panel remembers which ones you keep open:
   each with **Settings ›** to open its settings. Shown once the avatar has one.
 
 Model, Transform, Materials and Behaviors start open, the others closed.
+## Where do I get a model? {#get-a-model}
+
+Any character in the **VRM** format (`.vrm`) works as an avatar; `.glb` and
+`.gltf` files work as props.
+
+- **Make your own** — [VRoid Studio](https://vroid.com/en/studio) is a free
+  program for building an anime-style character and exporting it as `.vrm`.
+- **Download one** — [VRoid Hub](https://hub.vroid.com/en) and other model
+  sites have many ready-made VRM characters. Live2D models (for a flat, 2D
+  character) are uploaded through **Upload Live2D** (see
+  [Live2D](topic:live2d#uploading)).
+- **Check the licence** — every downloaded model comes with terms of use set
+  by its creator. Look at them before you stream with it: some models may
+  not be used commercially, for streaming, or edited. VRM files carry these
+  terms inside the file, and model sites show them on the model's page.
+
+Once you have a file, drop it onto the dock's **Models** tab or use
+**Upload…** (see [Uploading files](topic:assets#uploading)).
 
 ## Animation {#animation}
 
@@ -190,7 +208,9 @@ animation**. When tracking drops, the avatar falls back to the idle. If you
 don't set a base animation, the idle doubles as the base.
 
 You can assign either loop straight from the **Assets** panel: with the avatar
-selected, each animation clip shows **Set as idle** and **Set as base** buttons.
+selected, each animation card's main button is **Set as idle**, and **Set as
+base** is in its **⋯** menu (or right-click the card). See
+[Using an asset in your scene](topic:assets#using).
 
 > Note: driving the **legs** from tracking needs a full-body tracking source
 > (a full-body VMC sender). Webcam tracking doesn't send legs yet, so with a

@@ -159,7 +159,8 @@ test('cov-element-frames: frames on elements', async ({ page, request }) => {
   await expect(chosenLook(page, '.vs-theme-default-image_frame')).toHaveText(
     'Gradient'
   );
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  // The dock's Create tab, called "Layers" on Compose.
+  await page.locator('.vs-tab-create').click();
   await page.getByRole('button', { name: 'Image', exact: true }).click();
   await expect
     .poll(async () => {

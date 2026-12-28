@@ -30,11 +30,22 @@ Es gibt zwei Wege, Dateien in den Assets-Bereich zu laden:
    Dateimanager und lasse sie irgendwo auf dem Assets-Bereich fallen. vspark
    erkennt den Dateityp automatisch und wechselt nach dem Hochladen zum
    richtigen Reiter.
-2. **Upload-Schaltfläche** — wechsle zum gewünschten Reiter (z. B.
-   **Modelle**) und klicke auf die Upload-Schaltfläche oben rechts im Bereich.
-   Es öffnet sich ein Datei-Dialog, in dem du die Datei auswählen kannst.
+2. **Hochladen…** — die Schaltfläche am rechten Ende der Reiterleiste, auf
+   jedem Reiter. Es öffnet sich ein Datei-Dialog, in dem du eine oder mehrere
+   Dateien jeder Art wählen kannst (Modelle, Animationen, Bilder, Videos,
+   Audio); vspark erkennt den Typ jeder Datei und wechselt nach dem Hochladen
+   zum richtigen Reiter. Eine `.zip` mit einem Live2D-Modell wird entpackt und
+   als dieses Modell hochgeladen.
 
-Während des Hochladens zeigen die Upload-Schaltflächen **Wird hochgeladen…** — bei
+Das **▾** neben **Hochladen…** öffnet ein Menü:
+
+- **Dateien…** — derselbe Dialog wie **Hochladen…**.
+- **Live2D hochladen** — wählt einen Live2D-Modell**ordner** (siehe
+  [Live2D](topic:live2d#uploading)).
+- **Live2D-Zip** — wählt ein gezipptes Live2D-Modell; vspark entpackt es für
+  dich.
+
+Während des Hochladens zeigt die Schaltfläche **Wird hochgeladen…** — bei
 mehreren Dateien zeigt **Lade 2 von 5 hoch…**, wie weit der Stapel ist. Einen
 Prozentwert pro Datei gibt es nicht; ein großes Modell oder Video kann also
 eine Weile bei einer Datei bleiben. Schlägt das Hochladen einer Datei fehl,
@@ -65,8 +76,37 @@ Der Bereich ist in Reiter unterteilt, einen pro Dateityp:
 | **Videos** | `.mp4`, `.webm`, `.mov`, … | Video-Objekte oder Compose-Ebenen |
 | **Audio** | `.mp3`, `.wav`, `.ogg`, … | Hintergrundmusik oder Soundeffekte |
 
-Mit der Suchleiste rechts oben kannst du innerhalb eines Reiters suchen —
-praktisch, wenn du viele Dateien verwaltest.
+Mit dem Suchfeld rechts in der Reiterleiste kannst du innerhalb eines
+Reiters suchen — praktisch, wenn du viele Dateien verwaltest. Die Suche
+funktioniert auf diesen fünf Datei-Reitern; auf den anderen Reitern bleibt das
+Feld an seinem Platz, ist aber ausgegraut.
+
+## Die Reiter des Bereichs {#tabs}
+
+Die Reiter oben im Bereich sind gruppiert:
+
+- **Hinzufügen** — **Erstellen**, also alles, was du zur Szene hinzufügen
+  kannst.
+- **Dateien** — **Modelle**, **Animationen**, **Bilder**, **Videos** und
+  **Audio**.
+- **Anhängen** — **Verhalten** und **Effekte**, die zum ausgewählten Objekt
+  hinzukommen.
+- **Bibliotheken** — **Vorlagen** und **Designs**.
+- **Timeline** steht am Ende.
+
+Der offene Reiter ist gefüllt und blau unterstrichen. Ein kleiner gelber Punkt
+hinter dem Namen eines Reiters bedeutet, dass er zum ausgewählten Objekt passt
+— wählst du einen Avatar, bekommt **Animationen** einen Punkt, wählst du eine
+Kamera, bekommt ihn **Effekte**. Rechts stehen immer an derselben Stelle das
+Suchfeld, **Hochladen…** und das **?** für den offenen Reiter.
+
+Solange links **Compose** offen ist, zeigt der Bereich nur, was eine
+Compose-Szene nutzen kann: Aus **Erstellen** wird **Ebenen**, und **Modelle**,
+**Animationen**, **Verhalten** und **Effekte** sind ausgeblendet. Hattest du
+einen davon offen, kommt er zurück, sobald du wieder zu **Bühne** wechselst.
+Schickt dich etwas zu einem ausgeblendeten Reiter — zum Beispiel das
+Hochladen eines Modells oder **Wählen…** für ein Modell in den Eigenschaften —,
+wechselt die linke Seite zu **Bühne**, damit der Reiter erscheinen kann.
 
 ## Ein Asset in der Szene verwenden {#using}
 
@@ -76,20 +116,32 @@ nutzen:
 - **In die Szene ziehen** — ziehe eine Asset-Karte aus dem Bereich auf den
   Szenenbaum links oder in das 3D-Ansichtsfenster. Ein neues Objekt wird
   automatisch für dich erstellt.
-- **Zur Szene hinzufügen / Als Billboard / Als Video hinzufügen** — klicke
-  die Schaltfläche auf einer Asset-Karte, um sie sofort als passendes Objekt
-  in die aktuelle Szene einzufügen.
-- **Auf ein ausgewähltes Objekt anwenden** — wähle zunächst ein Objekt in der
-  Szene aus, und klicke dann auf **Auf [Name] anwenden**, um dessen Modell,
-  Textur oder Animation auszutauschen.
-- **Als Hintergrund festlegen** — wähle eine Kamera aus und klicke bei einem
-  Bild auf **Als Hintergrund**, um es als Hintergrund dieser Kamera zu
-  verwenden.
+- **Zur 3D-Szene hinzufügen / Zur Compose-Szene hinzufügen** — die
+  Hauptschaltfläche einer Karte sagt, wohin die Datei kommt. Zeigt die linke
+  Seite die **Bühne**, landet die Datei in der 3D-Szene (ein Modell oder
+  Avatar, ein Bild als Billboard, ein Video- oder Audio-Objekt). Zeigt sie
+  **Compose**, wird ein Bild, Video oder Audio zu einer Ebene in der offenen
+  Compose-Szene.
+- **Als Idle setzen** — die Hauptschaltfläche einer Animationskarte. Sie
+  spielt den Clip als Idle-Schleife des ausgewählten Avatars. Solange kein
+  Avatar und kein Modell ausgewählt ist, ist sie ausgegraut, und ihr Tooltip
+  sagt, was du auswählen musst.
+- **⋯ (Weitere Aktionen)** — öffnet dasselbe Menü wie ein Rechtsklick auf
+  die Karte:
+  - **Auf [Name] anwenden** tauscht Modell, Textur, Video, Audio oder
+    Live2D-Modell des ausgewählten Objekts aus (oder die Quelle der
+    ausgewählten Ebene).
+  - **Als Basis setzen** (Animationen) macht den Clip zur Schleife, auf die
+    Live-Tracking stapelt.
+  - **Als Hintergrund** (Bilder, mit ausgewählter Kamera) nutzt das Bild als
+    Hintergrund dieser Kamera.
+  - **Verschieben nach** / **Kopieren nach** in ein Theme und **Datei
+    löschen…**.
 
-Wenn eine Schaltfläche auf einer Karte nicht erscheint, überprüfe, ob das
-richtige Objekt in der Szene ausgewählt ist. Zum Beispiel wird die
-**Anwenden**-Schaltfläche für eine Animation nur angezeigt, wenn ein Avatar
-oder ein Modell ausgewählt ist.
+Ein Anwenden-Eintrag erscheint nur im Menü, wenn die passende Art von Objekt
+ausgewählt ist. Lässt er sich noch nicht nutzen, ist er ausgegraut, und sein
+Tooltip sagt, was du auswählen musst — bei einem Bild zum Beispiel ein
+Billboard, ein Partikelsystem oder eine Kamera.
 
 ## Mehrere Dateien auswählen {#select}
 
@@ -104,8 +156,9 @@ Im Assets-Bereich kannst du mit mehreren Dateien gleichzeitig arbeiten:
 - **Ziehe** eine der ausgewählten Karten auf den Abschnitt eines Themes, um
   alle dorthin zu verschieben; halte beim Ablegen **Strg** gedrückt, um sie
   stattdessen zu kopieren.
-- **Rechtsklicke** auf eine ausgewählte Karte: **Verschieben nach**,
-  **Kopieren nach** und **Löschen** gelten für alle ausgewählten Dateien.
+- **Rechtsklicke** auf eine ausgewählte Karte oder klicke ihr **⋯** an:
+  **Verschieben nach**, **Kopieren nach** und **Löschen** gelten für alle
+  ausgewählten Dateien.
 - **Strg+Z** macht das Verschieben oder Kopieren mehrerer Dateien in einem
   Schritt rückgängig (beim Kopieren werden die Kopien wieder gelöscht).
   Löschen lässt sich nicht rückgängig machen, deshalb fragt vspark vorher

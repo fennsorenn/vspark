@@ -10,9 +10,11 @@ import type { APIRequestContext } from '@playwright/test';
  *   Tab bar: vs-tab-create, vs-tab-models, vs-tab-animations, vs-tab-images,
  *            vs-tab-videos, vs-tab-audio, vs-tab-components, vs-tab-effects,
  *            vs-tab-clips, vs-tab-presets
- *   Upload:  vs-upload-model, vs-upload-image
+ *   Upload:  vs-upload, vs-upload-menu, vs-upload-files
  *   Search:  vs-asset-search
- *   Actions: vs-asset-add-to-scene, vs-asset-add-image, vs-asset-delete
+ *   Actions: vs-asset-add-to-scene, vs-asset-add-image, vs-asset-more,
+ *            vs-asset-delete (in the card's ⋯ menu)
+ *   Empty:   vs-empty-upload, vs-empty-help-link
  *
  * Each test seeds its own project so tests are fully isolated.
  */
@@ -132,7 +134,7 @@ test('AssetManager tab bar: all 10 tabs are clickable', async ({
 });
 
 // ---------------------------------------------------------------------------
-// Test 2: Models tab — upload button (vs-upload-model) and add-to-scene
+// Test 2: Models tab — Upload button (vs-upload) and add-to-scene
 // ---------------------------------------------------------------------------
 test('AssetManager models tab: upload button and add-to-scene action', async ({
   page,
@@ -144,7 +146,8 @@ test('AssetManager models tab: upload button and add-to-scene action', async ({
   // Switch to Models tab — exercises vs-tab-models.
   await page.locator('.vs-tab-models').click();
 
-  // Upload a GLB via the hidden file input (the upload button is vs-upload-model).
+  // Upload a GLB via the hidden file input (the Upload button is vs-upload;
+  // its picker takes every supported type).
   const fileName = `e2e-model-${Date.now()}.glb`;
   const modelInput = page.locator('input[type="file"][accept*=".glb"]');
   await modelInput.setInputFiles({
@@ -174,7 +177,8 @@ test('AssetManager models tab: upload button and add-to-scene action', async ({
 });
 
 // ---------------------------------------------------------------------------
-// Test 3: Images tab — upload button (vs-upload-image) and asset actions
+// Test 3: Images tab — Upload split button (vs-upload, vs-upload-menu,
+// vs-upload-files) and asset actions
 // ---------------------------------------------------------------------------
 test('AssetManager images tab: upload button and add-as-billboard action', async ({
   page,
@@ -186,14 +190,16 @@ test('AssetManager images tab: upload button and add-as-billboard action', async
   // Switch to Images tab — exercises vs-tab-images.
   await page.locator('.vs-tab-images').click();
 
-  // Click the upload button to focus it (exercises vs-upload-image handle).
-  // We don't open a real file dialog; just asserting the button is reachable.
-  await expect(page.locator('.vs-upload-image')).toBeVisible();
-
-  // Upload an image via the hidden file input.
+  // The one Upload button sits on every tab. Clicking it (or Files… in the ▾
+  // menu) opens the OS picker, so drive both through a filechooser.
+  await expect(page.locator('.vs-upload')).toBeVisible();
   const fileName = `e2e-img-${Date.now()}.png`;
-  const imageInput = page.locator('input[type="file"][accept*=".png"]');
-  await imageInput.setInputFiles({
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('.vs-upload-menu').click();
+  await page.locator('.vs-upload-files').click();
+  const chooser = await chooserPromise;
+  expect(chooser.isMultiple()).toBe(true);
+  await chooser.setFiles({
     name: fileName,
     mimeType: 'image/png',
     buffer: TINY_PNG,
@@ -247,9 +253,11 @@ test('AssetManager: search filters the list; delete removes an asset', async ({
   await page.locator('.vs-asset-search').fill('');
   await expect(page.getByText(nameB, { exact: true })).toBeVisible();
 
-  // Delete the first visible asset — exercises vs-asset-delete.
-  await page.locator('.vs-asset-delete').first().click();
-  // The × asks first (U133), like the menu and the Delete key.
+  // Delete the first visible asset from its ⋯ menu — exercises
+  // vs-asset-more and vs-asset-delete.
+  await page.locator('.vs-asset-more').first().click();
+  await page.locator('.vs-asset-delete').click();
+  // Delete file… asks first (U133), like right-click and the Delete key.
   await page.locator('.vs-dialog-confirm').click();
 
   // Confirm the deletion propagated to the backend.
@@ -265,46 +273,59 @@ test('AssetManager: search filters the list; delete removes an asset', async ({
 });
 
 // ---------------------------------------------------------------------------
-// Test 5: Upload buttons exercise their vs- handles via direct click
+// Test 5: the one Upload split button — same place on every tab, ▾ menu with
+// the Live2D routes; on Compose the 3D-only tabs are hidden
 // ---------------------------------------------------------------------------
-test('AssetManager: upload buttons on each media tab are clickable', async ({
+test('AssetManager: one Upload split button on every tab; Compose tab set', async ({
   page,
   request,
 }) => {
   const { projectId } = await seedProjectScene(request);
   await openEditor(page, projectId);
 
-  // Models tab: click the upload button (vs-upload-model).
-  await page.locator('.vs-tab-models').click();
-  const modelUploadBtn = page.locator('.vs-upload-model');
-  await expect(modelUploadBtn).toBeVisible();
-  // Click the button to exercise the handle; the file dialog won't open in
-  // headless mode but the click IS captured by the coverage recorder.
-  await modelUploadBtn.click({ force: true });
+  // The Upload button stays put across file and non-file tabs.
+  for (const tab of ['models', 'animations', 'create', 'presets', 'audio']) {
+    await page.locator(`.vs-tab-${tab}`).click();
+    await expect(page.locator('.vs-upload')).toBeVisible();
+  }
 
-  // Animations tab: vs-upload-animation.
-  await page.locator('.vs-tab-animations').click();
-  const animUploadBtn = page.locator('.vs-upload-animation');
-  await expect(animUploadBtn).toBeVisible();
-  await animUploadBtn.click({ force: true });
+  // The main part opens a multi-file picker (vs-upload).
+  let chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('.vs-upload').click();
+  expect((await chooserPromise).isMultiple()).toBe(true);
 
-  // Images tab: vs-upload-image.
+  // ▾ → Upload Live2D opens the folder picker; ▾ → Live2D Zip the zip one.
+  chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('.vs-upload-menu').click();
+  await page.locator('.vs-upload-live2d').click();
+  await chooserPromise;
+  chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('.vs-upload-menu').click();
+  await page.locator('.vs-upload-live2d-zip').click();
+  expect((await chooserPromise).isMultiple()).toBe(false);
+
+  // Search is disabled off the file tabs and names the tab on them.
+  await page.locator('.vs-tab-create').click();
+  await expect(page.locator('.vs-asset-search')).toBeDisabled();
   await page.locator('.vs-tab-images').click();
-  const imageUploadBtn = page.locator('.vs-upload-image');
-  await expect(imageUploadBtn).toBeVisible();
-  await imageUploadBtn.click({ force: true });
+  await expect(page.locator('.vs-asset-search')).toHaveAttribute(
+    'placeholder',
+    'Search Images…'
+  );
 
-  // Videos tab: vs-upload-video.
-  await page.locator('.vs-tab-videos').click();
-  const videoUploadBtn = page.locator('.vs-upload-video');
-  await expect(videoUploadBtn).toBeVisible();
-  await videoUploadBtn.click({ force: true });
-
-  // Audio tab: vs-upload-audio.
-  await page.locator('.vs-tab-audio').click();
-  const audioUploadBtn = page.locator('.vs-upload-audio');
-  await expect(audioUploadBtn).toBeVisible();
-  await audioUploadBtn.click({ force: true });
+  // On Compose: 3D-only tabs hidden, Create reads "Layers".
+  await page.locator('.vs-tab-models').click();
+  await page.locator('.vs-tab-compose').click();
+  await expect(page.locator('.vs-tab-models')).toHaveCount(0);
+  await expect(page.locator('.vs-tab-effects')).toHaveCount(0);
+  await expect(page.locator('.vs-tab-create')).toHaveText('Layers');
+  await expect(page.locator('.vs-upload')).toBeVisible();
+  // Back on Stage the remembered Models tab returns.
+  await page.locator('.vs-tab-stage').click();
+  await expect(page.locator('.vs-tab-models')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -335,5 +356,31 @@ test('AssetManager: API-seeded model renders in Models tab and can be added to s
   // The asset is still listed (we added it to the scene but did not delete it).
   await expect(
     page.getByText(modelName, { exact: true }).first()
+  ).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------
+// Test 7: an empty file tab is a drop area with Upload… and, on Models, a
+// link to the "Where do I get a model?" help
+// ---------------------------------------------------------------------------
+test('AssetManager: empty Models tab offers Upload… and model help', async ({
+  page,
+  request,
+}) => {
+  const { projectId } = await seedProjectScene(request);
+  await openEditor(page, projectId);
+
+  await page.locator('.vs-tab-models').click();
+  await expect(page.getByText('No models yet', { exact: true })).toBeVisible();
+
+  // Upload… opens the same multi-file picker as the main button.
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.locator('.vs-empty-upload').click();
+  expect((await chooserPromise).isMultiple()).toBe(true);
+
+  // The help link opens the help window on the new section.
+  await page.locator('.vs-empty-help-link').click();
+  await expect(
+    page.getByRole('heading', { name: 'Where do I get a model?' })
   ).toBeVisible();
 });

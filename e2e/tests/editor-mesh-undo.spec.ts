@@ -408,7 +408,8 @@ test('a created compose layer undoes away and redoes back', async ({
     timeout: 30_000,
   });
   await page.getByRole('button', { name: 'Compose', exact: true }).click();
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  // The dock's Create tab, called "Layers" on Compose.
+  await page.locator('.vs-tab-create').click();
   await page.getByRole('button', { name: 'Image', exact: true }).click();
 
   await expect
