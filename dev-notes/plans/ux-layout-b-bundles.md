@@ -3,8 +3,13 @@
 > **Status:** design-only — produced 2026-12-28 by an analysis workflow that mapped
 > the nine mockup boards (artifact `2333f0ac-…`, local copy
 > `~/projects/vspark-wt/ux-layout-mockups/`, per-item data in `board-items.json`
-> there) onto dev @ 96c3286b. The decisions in section 3 are open; the
-> recommendations in it are the analysis's, **not** user decisions.
+> there) onto dev @ 96c3286b.
+>
+> **Decided (user, 2026-12-28):** every recommendation in section 3 is accepted
+> as written. Follow-ups the user asked to be reminded of once the B bundles are
+> done: the "on air" indicator in the Output popover (decision 23, option b), and
+> refining the bone picker (decision 7's zoomed finger view and the rest of the
+> picker polish).
 
 
 I spot-checked the places where boards overlap. Everything below holds on dev:
