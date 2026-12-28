@@ -19,7 +19,39 @@ To start a new layout from an existing one, right-click the scene and choose
 such as alerts with their logic and animations, and works on its own: changes
 to the copy don't affect the original.
 
-To rename a scene, select it and click its name at the top of its settings.
+To rename a scene, select it and click its name at the top of its settings
+(or open **Scene settings** in the preview toolbar).
+
+## The preview toolbar {#canvas-view}
+
+The bar above the preview always shows, whatever is selected:
+
+- The scene's **name**, its **resolution** (for example **1920 × 1080**) and how
+  many layers it has. Click the resolution to open the scene settings.
+- **Scene settings** — the scene's name, resolution, OBS window capture, Add to
+  OBS and preview background, in a panel under the button. Your layer
+  selection stays as it is.
+- **Add to OBS** — puts this scene into OBS (see [Add to OBS](#add-to-obs)).
+- **Snap** and **Attach to bone** — switch [snapping](#positioning) and
+  [attach mode](#attach-bone) on and off. A highlighted button is on.
+- **−**, the zoom level, **+** and **Fit** — zoom the preview. **Fit** shows
+  the whole stage and follows the panel's size; the zoom level is the real
+  size, so **100 %** is one stage pixel per screen pixel (click the
+  percentage to jump there). A zoom you chose stays the same when the panel
+  is resized. Switching to another scene goes back to **Fit**.
+- **↗ Viewer** — opens what your viewers see (the same page OBS shows) in a
+  new tab. The **↗** on the scene row in the tree does the same.
+
+With the mouse over the preview:
+
+- **Alt + scroll** zooms in or out around the mouse pointer.
+- Hold **Space** and drag, or drag with the **middle mouse button**, to move
+  the stage around.
+- The layer a click would select gets a thin outline, and over the selected
+  layer the cursor turns into a move cursor.
+
+Zoom and position are only for you while editing; they don't change the
+output.
 
 ## Layers {#layers}
 
@@ -164,11 +196,15 @@ centre, and a pink guide line shows each active snap. It also snaps to the other
 layers at the same level (in the same group, or other top-level layers): their
 edges and centres line up with yours. Hidden layers don't count; a rotated layer
 counts by the box around it. Hold **Alt** while dragging
-to move freely without snapping, or toggle snapping off entirely with the magnet
-button in the compose toolbar (top-right).
+to move freely without snapping, or toggle snapping off entirely with the **Snap**
+button in the preview toolbar.
 
 You can lock a layer in 2D so it cannot be accidentally dragged in the preview,
-or lock its 3D interaction if it overlaps the 3D viewport.
+or lock its 3D interaction if it overlaps the 3D viewport. A locked layer looks
+in the preview exactly as your viewers see it: clicks pass through it, and even
+when you select it in the tree it gets no outline and no handles (the lock
+shows in the layer list). That way you can lock away whatever you don't need
+to touch while live.
 
 ### Keys while placing layers {#layer-keys}
 
@@ -208,8 +244,8 @@ manipulate it right there without leaving compose:
 ## Attach to a bone {#attach-bone}
 
 Inside a **camera view** layer you can drag the 3D objects it shows. Turn on
-**Attach mode** with the bone button next to the snap toggle in the compose
-toolbar (or hold **Shift** while dragging), then drag an object onto a model and
+**Attach mode** with the **Attach to bone** button next to **Snap** in the
+preview toolbar (or hold **Shift** while dragging), then drag an object onto a model and
 release it over the body part you want. The object binds to the bone that drives
 that part — the one with the strongest influence there — so drop it on a hand and
 it follows the hand, drop it on the head and it follows the head. Its on-screen
@@ -390,8 +426,9 @@ source when not visible** on Browser Sources you don't need in every scene.
 
 ## Add to OBS {#add-to-obs}
 
-Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the compose scene's
-settings can put the scene into OBS for you — no copying links or picking
+Once OBS is connected (**Settings → Accounts → OBS Connections**; the **Set up OBS connection** link opens it), the **Add to OBS**
+button in the preview toolbar (or the same section in the compose scene's
+settings) puts the scene into OBS for you — no copying links or picking
 windows by hand.
 
 1. Choose where it goes: **Into the current OBS scene** (the scene OBS is

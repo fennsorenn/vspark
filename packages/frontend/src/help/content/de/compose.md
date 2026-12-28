@@ -20,7 +20,43 @@ Maustaste auf die Szene und wähle **Szene duplizieren**. Die Kopie bekommt alle
 Ebenen der Szene, auch Widgets wie Alerts mit ihrer Logik und ihren Animationen,
 und ist eigenständig: Änderungen an der Kopie betreffen das Original nicht.
 
-Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf ihren Namen.
+Zum Umbenennen wähle die Szene aus und klicke oben in ihren Einstellungen auf ihren Namen
+(oder öffne **Szeneneinstellungen** in der Vorschau-Werkzeugleiste).
+
+## Die Vorschau-Werkzeugleiste {#canvas-view}
+
+Die Leiste über der Vorschau ist immer da, egal was ausgewählt ist:
+
+- Der **Name** der Szene, ihre **Auflösung** (zum Beispiel **1920 × 1080**) und
+  wie viele Ebenen sie hat. Ein Klick auf die Auflösung öffnet die
+  Szeneneinstellungen.
+- **Szeneneinstellungen** — Name, Auflösung, OBS-Fensteraufnahme, Zu OBS
+  hinzufügen und Vorschauhintergrund der Szene, in einem Feld unter der
+  Schaltfläche. Deine Ebenenauswahl bleibt dabei erhalten.
+- **Zu OBS hinzufügen** — fügt diese Szene in OBS ein (siehe
+  [Zu OBS hinzufügen](#add-to-obs)).
+- **Einrasten** und **An Knochen anheften** — schalten das
+  [Einrasten](#positioning) und den [Anheften-Modus](#attach-bone) ein und
+  aus. Eine hervorgehobene Schaltfläche ist eingeschaltet.
+- **−**, die Zoomstufe, **+** und **Einpassen** — zoomen die Vorschau.
+  **Einpassen** zeigt die ganze Fläche und folgt der Größe des Bereichs; die
+  Zoomstufe ist die echte Größe, **100 %** heißt also ein Pixel der Fläche
+  pro Bildschirmpixel (ein Klick auf die Prozentzahl springt dorthin). Ein
+  selbst gewählter Zoom bleibt gleich, wenn sich die Größe des Bereichs
+  ändert. Beim Wechsel zu einer anderen Szene gilt wieder **Einpassen**.
+- **↗ Viewer** — öffnet in einem neuen Tab, was deine Zuschauer sehen (dieselbe
+  Seite, die OBS zeigt). Das **↗** an der Szenenzeile im Baum macht dasselbe.
+
+Mit der Maus über der Vorschau:
+
+- **Alt + Scrollen** zoomt um den Mauszeiger herum hinein oder heraus.
+- Halte die **Leertaste** und ziehe, oder ziehe mit der **mittleren
+  Maustaste**, um die Fläche zu verschieben.
+- Die Ebene, die ein Klick auswählen würde, bekommt einen dünnen Rahmen, und
+  über der ausgewählten Ebene wird der Mauszeiger zum Verschieben-Zeiger.
+
+Zoom und Position gelten nur für dich beim Bearbeiten; die Ausgabe ändern sie
+nicht.
 
 ## Ebenen {#layers}
 
@@ -183,12 +219,16 @@ Sie rastet auch an den anderen Ebenen auf derselben Stufe ein (in derselben
 Gruppe oder an den anderen Ebenen der obersten Stufe): Deren Kanten und Mitten
 richten sich mit deinen aus. Ausgeblendete Ebenen zählen nicht; eine gedrehte
 Ebene zählt mit dem Rahmen um sie herum. Halte beim Ziehen **Alt** gedrückt, um frei ohne Einrasten zu verschieben, oder
-schalte das Einrasten mit der Magnet-Schaltfläche in der Compose-Symbolleiste
-(oben rechts) ganz aus.
+schalte das Einrasten mit der Schaltfläche **Einrasten** in der
+Vorschau-Werkzeugleiste ganz aus.
 
 Du kannst eine Ebene in 2D sperren, damit sie in der Vorschau nicht versehentlich
 verschoben wird, oder die 3D-Interaktion sperren, falls sie den 3D-Viewport
-überlappt.
+überlappt. Eine gesperrte Ebene sieht in der Vorschau genau so aus, wie deine
+Zuschauer sie sehen: Klicks gehen durch sie hindurch, und selbst wenn du sie im
+Baum auswählst, bekommt sie keinen Rahmen und keine Griffe (das Schloss zeigt
+die Ebenenliste). So kannst du alles wegsperren, was du im Livebetrieb nicht
+anfassen musst.
 
 ### Tasten beim Platzieren von Ebenen {#layer-keys}
 
@@ -232,8 +272,8 @@ auszuwählen, und bearbeite es direkt dort, ohne die Compose-Ansicht zu verlasse
 ## An einen Knochen anheften {#attach-bone}
 
 Innerhalb einer **Kameraansicht**-Ebene kannst du die dort gezeigten 3D-Objekte
-ziehen. Aktiviere den **Anheften-Modus** über die Knochen-Schaltfläche neben dem
-Einrasten-Umschalter in der Compose-Werkzeugleiste (oder halte beim Ziehen die
+ziehen. Aktiviere den **Anheften-Modus** über die Schaltfläche **An Knochen anheften**
+neben **Einrasten** in der Vorschau-Werkzeugleiste (oder halte beim Ziehen die
 **Umschalttaste**), ziehe dann ein Objekt auf ein Modell und lasse es über dem
 gewünschten Körperteil los. Das Objekt bindet sich an den Knochen, der diesen Teil
 steuert — den mit dem stärksten Einfluss dort — lege es also auf eine Hand, folgt es
@@ -434,9 +474,10 @@ nicht in jeder Szene brauchst.
 
 ## Zu OBS hinzufügen {#add-to-obs}
 
-Sobald OBS verbunden ist (**Einstellungen → Konten → OBS-Verbindungen**; der Link **OBS-Verbindung einrichten** öffnet sie), können die
-Einstellungen der Compose-Szene die Szene für dich in OBS einfügen — ohne Links
-zu kopieren oder Fenster von Hand auszuwählen.
+Sobald OBS verbunden ist (**Einstellungen → Konten → OBS-Verbindungen**; der Link **OBS-Verbindung einrichten** öffnet sie), fügt die
+Schaltfläche **Zu OBS hinzufügen** in der Vorschau-Werkzeugleiste (oder derselbe
+Abschnitt in den Einstellungen der Compose-Szene) die Szene für dich in OBS
+ein — ohne Links zu kopieren oder Fenster von Hand auszuwählen.
 
 1. Wähle das Ziel: **In die aktuelle OBS-Szene** (die Szene, die OBS gerade
    zeigt) oder **In eine neue OBS-Szene**, und gib der neuen Szene einen Namen.

@@ -1,0 +1,92 @@
+/* The compose canvas toolbar (ComposeToolbar.tsx). */
+.compose-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #2a2a2a;
+  background: #141414;
+  flex-shrink: 0;
+  font-family: system-ui, sans-serif;
+}
+.compose-tb-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e0e0e0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compose-tb-note {
+  font-size: 11px;
+  color: #8a8a8a;
+  white-space: nowrap;
+}
+.compose-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #3a3a3a;
+  border-radius: 5px;
+  background: #1e1e1e;
+  color: #e0e0e0;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.compose-tb-btn:hover {
+  background: #262626;
+  border-color: #4a4a4a;
+}
+.compose-tb-btn:focus-visible {
+  outline: 2px solid #4a8eff;
+  outline-offset: 1px;
+}
+.compose-tb-btn[aria-pressed='true'],
+.compose-tb-btn[aria-expanded='true'] {
+  background: #1e2a3a;
+  border-color: #2a4060;
+  color: #cfe2ff;
+}
+.compose-tb-btn.compose-tb-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.compose-tb-btn.compose-tb-primary:hover {
+  background: #2f6ff0;
+}
+.compose-tb-btn.compose-tb-small {
+  height: 20px;
+  font-size: 11px;
+  color: #b0b0b0;
+  padding: 0 6px;
+}
+.compose-tb-btn.compose-tb-square {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.compose-tb-zoom {
+  min-width: 44px;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+}
+.compose-tb-sep {
+  width: 1px;
+  height: 18px;
+  background: #2e2e2e;
+}
+.compose-tb-spacer {
+  flex: 1;
+}
