@@ -420,7 +420,11 @@ Wires MediaPipe camera result callback. On each frame, sends `{ kind: 'tracking_
 - **`components/CopyButton.tsx`** — copies `text` and shows ✓ (copied) or ✕ (the browser refused) for a moment, with a matching tooltip. Props: `text`, `className` (the `vs-` handle), `label` (default ⎘), `title` (default "Copy"; give a specific one, e.g. "Copy the redirect URL", when other Copy buttons are near), `style`.
 - **`hooks/useDocumentTitle(...parts)`** — sets the browser tab title to the parts, most specific first, then the app name ("My Project — Editor — vspark"), so several vspark tabs tell apart. Home, Editor, viewer, media input, audio and docs pages call it; a new page can too.
 - **Toast action** — `pushToast(kind, message, action?)` (`store/toastStore.ts`) takes an optional `{ label, run }`; the toast shows a button that runs it and dismisses the toast. Send to 3D (`composeSendTo3D.ts`) uses it: the toast says which scene the new node went to, and "Show in 3D" switches to that scene on the Stage tab and selects the node.
-- **Planned (B1 of [the UX layout plan](../plans/ux-layout-b-bundles.md), WIP):** shared `components/Switch.tsx`, `components/FoldHeader.tsx`, `components/MenuButton.tsx`, and `ContextMenu` moved here from `components/editor/` (re-exported at the old path).
+- **Shared building blocks** (B1 of [the UX layout plan](../plans/ux-layout-b-bundles.md)), styled by `components/ui.css`; each forwards `className` for a `vs-` handle:
+  - `Switch` — a native `<input type=checkbox role=switch>` drawn as a 26×14 track, so `.checked` and `.click()` work as for a checkbox. Controlled (`checked`, `onChange(next)`); optional visible `label`. Its clicks don't reach the row around it.
+  - `FoldHeader` / `FoldSection` — a `<button aria-expanded>` with caret, title and `count`; `help` and `action` sit beside the button, so they never fold the section. `FoldSection` remembers open / closed with `useFold('section:<fold>')`, the key PropertiesPanel's `CollapsibleSection` uses, so states carry over when sections switch to it.
+  - `MenuButton` — opens `ContextMenu` below itself (click, Enter, Space, ArrowDown); a second click, Escape or an outside click closes it and focus returns to the button. `items` may be a function, built when the menu opens. The menu's clicks and keys don't bubble to the surrounding row.
+  - `ContextMenu` lives in `components/ContextMenu.tsx`; `components/editor/ContextMenu.tsx` re-exports it.
 
 ## 3D Viewport — `components/editor/Viewport.tsx`
 
