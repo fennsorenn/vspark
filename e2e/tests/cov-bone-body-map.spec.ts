@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '../fixtures/controlCoverage';
 import { seedProjectScene, listNodes } from '../fixtures/seed';
 
@@ -159,6 +159,40 @@ test('Paste onto bone… opens the body map on the avatar row', async ({
   await expect(page.locator('.vs-bone-map')).toHaveCount(0);
 });
 
+/**
+ * Dispatch an HTML5 drag event at a viewport point, on the element under it,
+ * the way the browser would. Playwright's mouse-driven drag in Chromium
+ * delivers dragstart/dragenter but no dragover, while a real browser repeats
+ * dragover every few tens of ms while the drag is held still, which is what
+ * the avatar row's "hold to open the map" delay relies on. So the drag is
+ * dispatched directly; one DataTransfer is shared across the whole gesture.
+ */
+async function dragEventAt(page: Page, type: string, x: number, y: number) {
+  await page.evaluate(
+    ([evType, cx, cy]) => {
+      const el = document.elementFromPoint(cx, cy);
+      if (!el) throw new Error(`nothing at ${cx},${cy}`);
+      const w = window as unknown as { __dndTransfer?: DataTransfer };
+      if (evType === 'dragstart') w.__dndTransfer = new DataTransfer();
+      el.dispatchEvent(
+        new DragEvent(evType, {
+          bubbles: true,
+          cancelable: true,
+          clientX: cx,
+          clientY: cy,
+          dataTransfer: w.__dndTransfer,
+        })
+      );
+    },
+    [type, x, y] as const
+  );
+}
+
+const centerOf = async (loc: Locator) => {
+  const b = (await loc.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
 test('dragging a node onto the avatar row opens the body map to drop on', async ({
   page,
   request,
@@ -173,27 +207,33 @@ test('dragging a node onto the avatar row opens the body map to drop on', async 
   const avatarRow = page.locator(`.vs-node-row[data-attach-id="${avatarId}"]`);
   await expect(swordRow).toBeVisible({ timeout: 30_000 });
 
+  const from = await centerOf(swordRow);
+  await dragEventAt(page, 'dragstart', from.x, from.y);
+  // Let React commit the dragged id before the row's handlers read it.
+  await page.waitForTimeout(100);
+
   // Hold the drag over the avatar row: the map opens under it.
-  await swordRow.hover();
-  await page.mouse.down();
-  await avatarRow.hover();
-  await page.waitForTimeout(150);
-  await avatarRow.hover({ position: { x: 40, y: 10 } });
-  await page.waitForTimeout(400);
-  await avatarRow.hover({ position: { x: 44, y: 12 } });
   const map = page.locator('.vs-bone-map');
+  const over = await centerOf(avatarRow);
+  await dragEventAt(page, 'dragenter', over.x, over.y);
+  for (let i = 0; i < 6; i++) {
+    await dragEventAt(page, 'dragover', over.x, over.y);
+    await page.waitForTimeout(100);
+  }
   await expect(map).toBeVisible();
+
   // Release over the right hand's dot.
-  const dot = map.locator('.vs-bone-dot[title="Right hand"]');
-  const box = (await dot.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
-    steps: 4,
-  });
-  await page.mouse.up();
+  const dot = await centerOf(map.locator('.vs-bone-dot[title="Right hand"]'));
+  await dragEventAt(page, 'dragenter', dot.x, dot.y);
+  await dragEventAt(page, 'dragover', dot.x, dot.y);
+  await page.waitForTimeout(50);
+  await dragEventAt(page, 'drop', dot.x, dot.y);
+  await dragEventAt(page, 'dragend', from.x, from.y);
   await expect
     .poll(async () => {
       const n = await nodeOf(request, sceneId, swordId);
       return [n?.parent_id, n?.bone_attachment];
     })
     .toEqual([avatarId, 'rightHand']);
+  await expect(map).toHaveCount(0);
 });
