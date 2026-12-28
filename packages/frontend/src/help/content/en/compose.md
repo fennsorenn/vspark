@@ -127,6 +127,9 @@ Over an empty part of the canvas nothing opens.
   composite** (on a composite).
 - **Bring to front** (**Ctrl+]**) and **Send to back** (**Ctrl+[**) move the
   layer to the top or the bottom of its level (see [Layer ordering](#ordering)).
+- **Group selection** (**Ctrl+G**) puts the layer into a new group, and on a
+  group **Ungroup** (**Ctrl+Shift+G**) takes its layers out again (see
+  [Grouping layers](#group)).
 - **Frame** picks a frame look, **Remove frame** takes it off (see
   [Frames on elements](#element-frames)).
 - **Lock** / **Unlock**, **Lock 3D** / **Unlock 3D** (camera views) and
@@ -137,7 +140,8 @@ Over an empty part of the canvas nothing opens.
 
 With several layers selected, right-click one of them for the menu of the whole
 selection: **Copy N layers**, **Duplicate N layers**, **Arrange** (see
-[Arranging layers](#arrange)), **Lock**, **Lock 3D**, **Hide** and **Delete N
+[Arranging layers](#arrange)), **Group selection** (and **Ungroup** when a
+group is among them), **Lock**, **Lock 3D**, **Hide** and **Delete N
 layers**. Lock and Hide act on all of them: if every one is locked (or hidden)
 already they unlock (show) them all, otherwise they lock (hide) them all.
 
@@ -196,6 +200,28 @@ Spacing needs three layers, a size match two. Layers are arranged with the
 others in the same group (layers in different groups each with their own
 group), a rotated layer by the box around it. Locked layers are left out.
 **Ctrl+Z** undoes an arrangement in one step.
+
+## Grouping layers {#group}
+
+**Group selection** (**Ctrl+G**, **⌘+G** on a Mac) puts the selected layers
+into a new group layer. The group's box fits around them, and nothing moves
+on the canvas: each layer keeps its units (px or %) and its anchor, only its
+numbers change to measure from the group. The group takes the place of the
+front-most of them in the list, and they keep their order inside it. The new
+group is selected, so you can move, turn or hide them together right away.
+
+**Ungroup** (**Ctrl+Shift+G**) does the opposite for the selected groups:
+their layers move out into the group's place in the list, again without
+moving on the canvas, and the group itself is deleted. If the group was
+turned, its layers keep its turn. What was set on the group itself (its
+opacity, colour set or logic) goes with it.
+
+Both are in the [layer menu](#layer-menu) too, and **Ctrl+Z** undoes either
+in one step. Only layers with the same parent can be grouped (all at the top
+level, or all in the same group); a layer inside another selected one goes
+along with it. Locked layers and the parts of a composite can't be grouped,
+and a composite can't be ungrouped. When grouping isn't possible the menu
+entry is greyed out; point at it to see why.
 
 ## Layer ordering {#ordering}
 
@@ -273,6 +299,8 @@ to touch while live.
   to where it was.
 - **Ctrl+]** brings the selected layer to the front of its level, **Ctrl+[**
   sends it to the back (on a German keyboard **Ctrl++** and **Ctrl+Ü**).
+- **Ctrl+G** groups the selected layers, **Ctrl+Shift+G** ungroups the
+  selected groups (see [Grouping layers](#group)).
 - **F2** renames the selected layer in its row.
 
 When an image or video layer overlaps a **camera view** layer, right-clicking it
@@ -289,7 +317,11 @@ move.
 ## Editing 3D objects in a camera view {#camera-view-editing}
 
 Click a 3D object shown inside a **camera view** layer to select it, then
-manipulate it right there without leaving compose:
+manipulate it right there without leaving compose. The selected model gets a
+warm orange glow behind it and a small tag above it, for example
+**Avatar · 3D in Camera View**, however you selected it (on the canvas, in the
+Stage tree, or elsewhere). The glow and tag only show in the editor; your
+viewers and OBS never see them.
 
 - **Drag** — move it on the plane facing the camera.
 - **Ctrl + drag** — rotate it around its own axes: drag left/right to spin around
