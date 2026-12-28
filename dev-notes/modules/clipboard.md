@@ -86,7 +86,7 @@ Cmd/Ctrl+C / Cmd/Ctrl+V have two handlers:
 - `SignalGraphCanvas` (while the canvas has focus; window-level, runs after the
   document handler): `graph-nodes` copy / paste.
 
-Logic, behaviors, camera effects and track clips have no keyboard copy / paste; right-click context menus surface explicit "Copy" / "Paste …" entries that gate on the clipboard holding items of the menu's accepted kinds (`clipboardItems`, see *Several items*). In the scene tree, behaviors and effects are pasted from the "+ Add…" menu (`MergedSections`: "Paste behavior(s)" / "Paste effect(s)") — added in step 9 because the older paste buttons exist only in non-flat sections, which the tree does not use. Menus use the generic `components/editor/ContextMenu.tsx` (see `13f0021`, `47af189`); the scene tree's node-row and scene-row menus (`SceneNodeContextMenu`, `SceneContextMenu` in `SceneGraph.tsx`) moved onto it too.
+Logic, behaviors, camera effects and track clips have no keyboard copy / paste; right-click context menus surface explicit "Copy" / "Paste …" entries that gate on the clipboard holding items of the menu's accepted kinds (`clipboardItems`, see *Several items*). In the scene tree, behaviors and effects are pasted from the "+ Add…" menu (`MergedSections`: "Paste behavior(s)" / "Paste effect(s)") — added in step 9 because the older paste buttons exist only in non-flat sections, which the tree does not use. Menus use the generic `components/ContextMenu.tsx` (see `13f0021`, `47af189`); the scene tree's node-row and scene-row menus (`SceneNodeContextMenu`, `SceneContextMenu` in `SceneGraph.tsx`) moved onto it too.
 
 ## Cross-references
 

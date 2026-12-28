@@ -232,7 +232,7 @@ onto a section moves it; Ctrl/⌘-drop copies it through the `library_command`
 (user, 2026-12-17): a file belongs to at most one theme, copies allowed; every asset kind,
 models included, can be theme-owned.
 
-Each item in a section has a context menu (`components/editor/ContextMenu.tsx`) with
+Each item in a section has a context menu (`components/ContextMenu.tsx`) with
 **Move to** and **Copy to** submenus listing the project and every theme; Move to leaves
 out the item's current place. Section headers collapse (button `vs-section-toggle`; a
 collapsed header shows the item count). Both are described with the `ThemeSections`
