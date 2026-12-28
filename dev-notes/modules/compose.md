@@ -35,7 +35,7 @@ The interaction layer is **scale-aware** so gestures map screen pixels back to c
 
 The same settings open from the compose toolbar's **Scene settings** popover (see above). Selecting a compose scene (compose tab, no layer selected) shows its settings in the right inspector via **`ComposeSceneProperties`** (exported from `ComposeLayerProperties.tsx`, wired from `PropertiesPanel.tsx` after the layer-selected branch: no `selectedComposeLayerId` → look up `activeComposeSceneId` in `composeScenes` → render `ComposeSceneProperties`). It holds:
 
-- **Resolution** — a `VecInput` (`vs-compose-resolution`, W×H, floor 16) persisted to the `compose_scene` row's `width`/`height` (`updateComposeSceneLocal` + `PUT /compose-layers/:id`). This replaces the two `NumInput`s that used to live in the `ComposeView` header.
+- **Resolution** — a `VecInput` (`vs-compose-resolution`, W×H, floor 16) written to the compose scene's `width`/`height` through the mesh (`commitLayerPatch` from `mesh/multiEdit.ts`; a compose scene is a `compose_layer` document). The toolbar's resolution button (`vs-compose-resolution-button`) opens the same settings. This replaces the two `NumInput`s that used to live in the `ComposeView` header.
 - **Preview background** — a source picker (`vs-compose-bg-mode`: transparent / color / image) writing `config.previewBg` (see below), with a color swatch (`vs-compose-bg-color`) or image-asset select (`vs-compose-bg-image`) shown per mode.
 
 i18n keys under `compose.sceneProps.*` (`resolution`, `previewBgHeader`, `previewBgHint`, `previewBgMode`, `bgTransparent` / `bgColor` / `bgImage`).

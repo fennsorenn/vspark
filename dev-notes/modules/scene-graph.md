@@ -253,24 +253,23 @@ the selection. The behavior menu strings (`behaviors.ctxCopy` / `ctxRemove` /
 - **Context menu** (right-click): real popup menu (was `window.prompt` based; refactored in `13f0021`) using the generic `components/ContextMenu.tsx`. `SceneNodeContextMenu` and `SceneContextMenu` build item lists for the generic menu (they used to render their own markup), so they share its keyboard support and shortcut hints (see [frontend.md § Keyboard](frontend.md#keyboard--overlays-menus-fields)). Items include Add Child, Move Into, Unparent, Delete, plus Copy / Paste entries that gate on the editor clipboard kind (`d26518a`, `47af189`) — see [clipboard.md](clipboard.md).
 - **Scene-root context menu** (`SceneContextMenu`, right-click the scene row): offers **Add node**, **Paste node at top level**, and **Paste logic here** so the user can create or paste directly at the scene's top level (`parentId: null`). `handlePasteNodeAsChild` and `refreshSceneNodes` take an explicit `sceneId`. i18n keys: `sceneGraph.context.addNode`, `sceneGraph.context.pasteNodeAtRoot`.
 
-### Bone list source (asset metadata)
+### Bone list source (live bones, then asset metadata)
 
-The body map (`useBoneLookup` in `BoneBodyMap.tsx`) derives its bone list from **persistent
-asset metadata** keyed by the avatar node's `filePath` (extracted server-side at
-upload, stored on `asset_files.metadata` — see [backend-api.md](backend-api.md)
-and [shared-types.md](shared-types.md)), falling back to live `vrmBonesByNode`
-only when the viewport hasn't loaded the VRM. This makes the bone list a pure,
-synchronous function of `filePath → metadata` rather than a side-effect of the
-viewport's async GLTF load, fixing two failure modes: avatars in a non-active
-scene (never mounted by `SceneNodes`, so no live bones) and model swaps that went stale until page reload.
-It replaced the canonical `VRM_BONE_NAMES` stopgap fallback.
+The body map (`useBoneLookup` in `BoneBodyMap.tsx`) takes an avatar/model's bone list
+from the live `vrmBonesByNode` entry when the viewport has loaded that VRM (the exact
+set for the loaded instance), and otherwise from the **persistent asset metadata**
+whose asset URL matches the node's `filePath` (extracted server-side at upload, stored
+on `asset_files.metadata` — see [backend-api.md](backend-api.md) and
+[shared-types.md](shared-types.md)). The metadata fallback is what makes the map work
+for avatars the viewport has not loaded (for example in a non-active scene, never
+mounted by `SceneNodes`). Bone rows are gone (B23); the list now feeds only the body
+map's dots and its "Type a bone…" search. (The tree's old bone affordance on `dev`
+used the same order: live first, metadata second.)
 
-This is the **live-vs-metadata fallback pattern**, also used by the
-PropertiesPanel expression / morph-target lists (see [frontend.md](frontend.md)):
-read the persisted-metadata list keyed by `node.filePath`; use the live VRM data
-only when the metadata is absent. Live manipulation (rendering, material-apply)
-still goes through the loaded VRM — only the **name lists** that populate UI moved
-to metadata.
+Live manipulation (rendering, material-apply) goes through the loaded VRM; only the
+**name lists** that populate UI read metadata. The PropertiesPanel expression /
+morph-target lists also read persisted metadata keyed by `node.filePath` (see
+[frontend.md](frontend.md)); their exact live-vs-metadata order was not re-checked here.
 
 ### Inline sections
 
